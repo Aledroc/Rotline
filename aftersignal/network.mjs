@@ -25,6 +25,7 @@ async function join(id,key=""){
  await once(socket,'message')
  return socket
 }
+import {cfg} from './sim.ts'
 import {regions,revision} from './regions.ts'
 const region='55.79,49.12'
 const ids=[randomUUID(),randomUUID()]
@@ -44,19 +45,26 @@ for(const key of Object.keys(regions)){
 const other=await join(ids[0],region)
 assert.ok(other.world.region===region&&other.world.sites.length>5)
 other.send(use)
-await delay(180)
+await waitForState(()=>other.world.sites[0].open,'Открытие двери модели')
 assert.ok(other.world.sites[0].open&&!a.world.sites[0].open)
 other.close()
-a.send(use)
-await delay(160)
+const first=JSON.stringify({x:0,y:0,key:'KeyE',inputSeq:1})
+a.send(first)
+await waitForState(()=>a.world.sites[0].open&&b.world.sites[0].open&&a.world.inputAck===1,'Общая дверь')
+assert.ok(!('inputAck' in b.world))
+assert.ok(!('inputAck' in JSON.parse(readFileSync(SAVE))))
+const opened=a.world.t
+a.send(first)
+await waitForState(()=>a.world.t>opened+2,'Проверка повтора команды')
+assert.equal(a.world.sites[0].open,true)
 for(const s of [a,b])s.send(JSON.stringify({x:0,y:1}))
-await delay(1350)
+await waitForState(()=>[a,b].every(socket=>ids.every(id=>socket.world.players[id].y>=919)),'Подход к ящику')
 const loot=JSON.stringify({x:0,y:0,key:'KeyE',loot:{site:'laundry',revision:0}})
 for(const s of [a,b]){s.send(JSON.stringify({x:0,y:0}));s.send(loot)}
-await delay(180)
+await waitForState(()=>a.conflicts+b.conflicts>=1&&a.world.sites[0].empty&&b.world.sites[0].empty,'Результат гонки обыска')
 assert.equal(a.conflicts+b.conflicts,1)
 a.send(loot);b.send(loot)
-await delay(160)
+await waitForState(()=>a.conflicts+b.conflicts>=3,'Отклонены устаревшие ревизии')
 assert.equal(a.conflicts+b.conflicts,3)
 await delay(200)
 for(const socket of [a,b])for(const id of ids)assert.ok(socket.world.players[id].y>918)
@@ -70,7 +78,7 @@ const [denied]=await once(fifth,'close')
 assert.equal(denied.code,4001)
 const previous=b.world.t
 a.close()
-await delay(200)
+await waitForState(()=>[b,c,d].every(socket=>socket.world.t>previous&&!socket.world.players[ids[0]].online),'Состояние после выхода')
 for(const socket of [b,c,d]){
  assert.ok(socket.world.t>previous&&!socket.world.players[ids[0]].online)
  assert.equal(Object.values(socket.world.players).filter(p=>p.online).length,3)
@@ -105,7 +113,7 @@ Object.assign(fixture,{power:true,charge:100,caseTaken:true,stored:true,cold:2,r
 writeFileSync(SAVE,JSON.stringify(fixture))
 await start()
 const warm=await join(ids[0])
-await delay(200)
+await waitForState(()=>warm.world.spoiled,'Окончание запаса холода')
 assert.equal(warm.world.players[ids[0]].body.length,12)
 assert.ok(warm.world.spoiled)
 assert.ok(warm.world.players[ids[0]].water>99)
@@ -143,7 +151,7 @@ old.sites.forEach(s=>{s.empty=true;s.open=true})
 writeFileSync(SAVE,JSON.stringify(old))
 await start()
 const courier=await join(ids[0]),receiver=await join(ids[1])
-assert.equal(courier.world.version,8)
+assert.equal(courier.world.version,cfg.version)
 assert.equal('reserve' in courier.world.campaign,false)
 courier.send(use)
 await waitForState(()=>courier.world.campaign.reserveUsed,'Выдача резерва')
@@ -163,5 +171,3 @@ resumedCourier.close()
 console.log('OK: снабжение v7 → v8, два игрока и перезапуск')
 console.log('OK: два сокета, общий обыск, единственный приёмник и рестарт')
 }finally{if(server?.exitCode===null&&!server.killed)await stop();for(const f of [SAVE,SAVE+'.'+region+'.world.json',...Object.keys(regions).map(key=>SAVE+'.'+key+'.'+revision+'.world.json')])for(const path of [f,f+'.tmp'])if(existsSync(path))unlinkSync(path)}
-
-

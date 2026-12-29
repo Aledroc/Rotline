@@ -1,0 +1,167 @@
+import {byId,cells,around,contains,between,distance,grow,SpatialIndex,type Bounds,type XY} from './spatial.ts'
+import {inShape,segmentDistance2,orientedBox,edges,intersects,lerp,offset,nearest,distance2,type Shape,type Edge} from './shape.ts'
+import {roadBox,type Road} from './roads.ts'
+import type {Solid} from './solids.ts'
+import type {Mask} from './osm.ts'
+import type {Use} from './roles.ts'
+
+import type {Track} from './transport.ts'
+export type Position=XY & {level?:number,track?:Track}
+export type Piece=Edge & {
+ id:string,owner:string,kind:'wall'|'window'|'door'|'arch'|'inside',level:number,
+ shared?:boolean,court?:boolean,normal?:XY,key?:string
+}
+export type Plan=Solid & {
+ uses:Use[],walls:Piece[],entry?:string,synthetic?:boolean,colour:number,
+ history:string,access?:XY,approach?:XY
+}
+export type Landmark=Position & {plan?:string,door?:XY,outside?:XY,kind?:string}
+export type Header={
+ id:string,source:string,date:string,lat:number,lon:number,name:string,bounds:Bounds,terrain:string,
+ seed:string,version:number,mode:'fill'|'map',kind:'osm'|'synthetic',roles:number,medical:number,
+ count:number,modeled:number,missing:number,coverage:number
+}
+export type MissingPoint=XY & {kind:string}
+export type Overview={header:Header,paths:number[][],footprints:Shape[],water:Shape[],green:Shape[],missing?:MissingPoint[]}
+export type DistrictMap={
+ header:Header,plans:Plan[],masks:Mask[],roads:Road[],places:Landmark[],missing?:MissingPoint[],
+ cot:XY,case:XY,spawn:XY[],routes:XY[][],overview:Overview
+}
+export type Patch={open?:boolean,broken?:boolean,empty?:boolean,rev?:number}
+export type GeoState={
+ version:number,id:string,seed:string,source:string,changes:Record<string,Patch>,blocked:string[]
+}
+export type GeoSite=Landmark & {id:string,open:boolean,empty:boolean}
+export type GeoWorld={geo?:GeoState,sites:GeoSite[]}
+type Segment=Piece & {bounds:Bounds}
+type RoadWithBounds=Road & {bounds:Bounds}
+export type Scene={
+ map:DistrictMap,plans:Map<string,Plan>,index:SpatialIndex<Plan>,walls:SpatialIndex<Segment>,
+ water:SpatialIndex<Mask>,roads:SpatialIndex<RoadWithBounds>,byEntry:Map<string,Piece>,
+ obstacles:SpatialIndex<Mask>,warm?:Set<string>
+}
+const scenes=new WeakMap<object,Scene>()
+export function sceneOf(w:GeoWorld){return scenes.get(w)}
+export function bindScene(w:GeoWorld,scene:Scene){
+ if(w.geo?.id!==scene.map.header.id||w.geo?.version!==scene.map.header.version||
+  w.geo?.source!==scene.map.header.source||w.geo.seed!==scene.map.header.seed)throw Error('Снимок района не соответствует сохранённому плану')
+ scenes.set(w,scene)
+}
+export function createScene(map:DistrictMap,warm?:Set<string>):Scene{
+ const plans=new Map<string,Plan>(),segments:Segment[]=[],byEntry=new Map<string,Piece>()
+ for(const p of map.plans){
+  if(plans.has(p.id))throw Error('Повторный план '+p.id)
+  plans.set(p.id,p)
+  for(const s of p.walls){
+   segments.push({...s,bounds:between(s.a,s.b)})
+   if(s.kind==='door'||s.kind==='arch')byEntry.set(s.id,s)
+  }
+ }
+ return {map,plans,index:new SpatialIndex(map.plans,32),walls:new SpatialIndex(segments,12),
+  water:new SpatialIndex(map.masks.filter(m=>m.kind==='water'),64),
+  obstacles:new SpatialIndex(map.masks,64),byEntry,
+  roads:new SpatialIndex(map.roads.map(r=>({...r,bounds:roadBox(r)})),32),warm}
+}
+export const pointOf=({a,b}:Edge)=>lerp(a,b,.5)
+export const levelOf=(p:Position)=>p.level??0
+export function siteFor(w:GeoWorld,id:string){
+ return w.sites.find(s=>s.plan===id)
+}
+export function isOpen(w:GeoWorld,p:Piece,scene=sceneOf(w)){
+ if(p.kind==='arch')return true
+ if(p.kind!=='door')return false
+ if(scene?.plans.get(p.owner)?.entry===p.id){
+  const s=siteFor(w,p.owner)
+  if(s)return s.open
+ }
+ return !!w.geo?.changes[p.id]?.open
+}
+export function change(w:GeoWorld,id:string,value:Patch){
+ const entry=w.geo!.changes[id]??={}
+ Object.assign(entry,value)
+ entry.rev=(entry.rev??0)+1
+}
+export function setOpen(w:GeoWorld,p:Piece,value:boolean){
+ const scene=sceneOf(w)
+ if(scene?.plans.get(p.owner)?.entry===p.id){
+  const s=siteFor(w,p.owner)
+  if(s)s.open=value
+ }
+ change(w,p.id,{open:value})
+}
+export function planAt(scene:Scene,p:Position){
+ if(p.track)return
+ return scene.index.query(around(p,.01)).find(b=>b.level===levelOf(p)&&inShape(p,b.shape))
+}
+export function waterAt(scene:Scene,p:XY,pad=0){
+ const water=scene.water.query(around(p,pad)).some(m=>inShape(p,m.shape)||
+  pad>0&&edges(m.shape).some(e=>distance2(p,e.a,e.b)<pad*pad))
+ return water
+}
+export function onMap(scene:Scene,p:XY,r=0){
+ if(!contains(scene.map.header.bounds,p,r))return false
+ if(scene.warm&&cells(around(p,r)).some(c=>!scene.warm!.has(c)))return false
+ return true
+}
+
+export type Passage='walk'|'cart'|'car'|'vision'|'hand'|'unlocked'
+export const blocking=(w:GeoWorld,p:Piece,kind:Passage,scene:Scene)=>{
+ if(p.kind==='arch')return false
+ if(p.kind==='window')return kind!=='vision'
+ if(p.kind==='door')return kind==='car'||(kind==='unlocked'?!(!p.key||isOpen(w,p,scene)):!isOpen(w,p,scene))
+ return true
+}
+
+/** One continuous capsule/segment predicate for motion, sight and reach. */
+export function traversable(scene:Scene,w:GeoWorld,a:Position,b:Position,kind:Passage='walk',ignore=''){
+ if(levelOf(a)!==levelOf(b)||(a.track?.deck??0)!==(b.track?.deck??0))return false
+ const level=levelOf(a),r=kind==='walk'||kind==='unlocked'?.32:kind==='cart'?.45:kind==='car'?1.5:0
+ const area=grow(between(a,b),r+.09)
+ if(!onMap(scene,b,r))return false
+ if(a.track&&b.track)return true
+ if(r>0){
+  if(level>0&&!planAt(scene,b))return false
+  if(!level){
+   const waters=scene.water.query(area)
+   if(waters.length){
+    const steps=Math.max(1,Math.ceil(distance(a,b)/.5))
+    for(let i=1;i<=steps;i++)if(waterAt(scene,lerp(a,b,i/steps),r))return false
+   }
+   if(kind==='car'&&planAt(scene,b))return false
+  }
+ }
+ for(const s of scene.walls.query(area)){
+  if(s.level!==level||s.id===ignore||!blocking(w,s,kind,scene))continue
+  if(!r){
+   if(intersects(a,b,s.a,s.b))return false
+  }else if(segmentDistance2(a,b,s.a,s.b)<(r+(s.kind==='inside'?.05:.09))**2-1e-8)return false
+ }
+ return true
+}
+export function carFits(scene:Scene,p:XY,direction:XY,halfLength=2.4,halfWidth=1.04){
+ const hull=orientedBox(p,direction,halfLength,halfWidth)
+ const box=around(p,Math.hypot(halfLength,halfWidth)+.09)
+ if(planAt(scene,p)||hull[0].some(([x,y])=>!onMap(scene,{x,y},.09)||waterAt(scene,{x,y},.09)))return false
+ const sides=edges(hull)
+ for(const s of scene.walls.query(box)){
+  if(s.level!==0)continue
+  if(inShape(s.a,hull)||sides.some(e=>segmentDistance2(e.a,e.b,s.a,s.b)<.09**2))return false
+ }
+ return true
+}
+
+export function nearbyDoor(w:GeoWorld,p:Position,reach=1.4){
+ const scene=sceneOf(w)
+ if(!scene||p.track)return
+ const candidates=scene.walls.query(around(p,reach)).filter(e=>e.kind==='door'&&e.level===levelOf(p))
+  .map(e=>({e,q:nearest(p,{a:lerp(e.a,e.b,.06),b:lerp(e.a,e.b,.94)})})).filter(({q,e})=>distance(p,q)<=reach&&traversable(scene,w,p,q,'hand',e.id))
+  .sort((a,b)=>distance(a.q,p)-distance(b.q,p)||byId(a.e,b.e))
+ return candidates[0]?.e
+}
+export function doorwayFree(p:Piece,bodies:Position[]){
+ return !bodies.some(v=>levelOf(v)===p.level&&distance2(v,p.a,p.b)<.41**2)
+}
+export function doorwayPoint(plan:Plan,depth=0){
+ const entry=plan.walls.find(w=>w.id===plan.entry)
+ return entry?offset(pointOf(entry),entry.normal!,depth):plan.anchor
+}

@@ -1,60 +1,45 @@
-import {weapon} from './reload.ts'
-import {campaign,dropCargo} from './campaign.ts'
+import {directions} from './worldgen/transport.ts'
+import {directory} from './worldgen/directory.ts'
+import {restore} from './persistence.ts'
+import {loadScene} from './worldgen/loader.ts'
+import {known,identify} from './worldgen/catalog.ts'
+import {encodeTiles,nextTiles,tilesMessage,streamState,confirmTiles} from './worldgen/sync.ts'
+import type {Scene} from './worldgen/scene.ts'
+import {dropCargo} from './campaign.ts'
 import {regions,revision} from './regions.ts'
 import {createServer} from 'node:http'
 import {existsSync,readFileSync,writeFileSync,renameSync,unlinkSync} from 'node:fs'
 import {WebSocketServer} from 'ws'
 import {createServer as vite} from 'vite'
-import {locationKey} from "./earth.ts"
-import {give,answer,body,lootRequest,district,checkLots,needs,spawnHero,stepRoom,action,cfg,type Input,type World} from './sim.ts'
+import {locationKey,legacyLocationKey} from "./earth.ts"
+import {cfg,give,answer,lootRequest,doorRequest,district,spawnHero,stepRoom,action,type Input,type World} from './sim.ts'
 const app=process.env.SIM_ONLY?undefined:await vite({server:{fs:{deny:['**/*.osm.pbf','**/*world.json*','**/.env*','**/.git/**']},middlewareMode:true,hmr:false,ws:{port:Number(process.env.PORT||5173)+10000,host:'127.0.0.1'}},appType:'spa'})
-const server=createServer(app?.middlewares)
-const sockets=new WebSocketServer({server,path:'/play',maxPayload:1024})
-function room(key:string){
+const points=directory(process.env.SAVE||'world.json')
+const server=createServer(async (req,res)=>{
+ const url=new URL(req.url||'/','http://localhost')
+ if(url.pathname==='/world-point'){await points(req,res,url);return}
+ if(url.pathname==='/region-preview'){
+  const key=url.searchParams.get('region')||''
+  if(!known(key)){res.writeHead(404).end();return}
+  try{
+   const scene=await loadScene(key)
+   res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'private, max-age=3600'})
+   res.end(JSON.stringify(scene.map.overview))
+  }catch(error){console.error('Не загружена обзорная карта',error);res.writeHead(503).end()}
+  return
+ }
+ if(app)app.middlewares(req,res)
+ else res.writeHead(404).end()
+})
+const sockets=new WebSocketServer({server,path:'/play',maxPayload:1024,perMessageDeflate:{threshold:1024,serverNoContextTakeover:true}})
+function room(key:string,scene?:Scene){
 const base=process.env.SAVE||'world.json'
 const file=key?base+'.'+key+(regions[key]?'.'+revision:'')+'.world.json':base
 const journal=file+'.wal'
 const latest=existsSync(journal)&&(!existsSync(file)||JSON.parse(readFileSync(journal,'utf8')).t>=JSON.parse(readFileSync(file,'utf8')).t)?journal:file
-const w:World=existsSync(latest)?JSON.parse(readFileSync(latest,'utf8')):district(key)
-w.exchange??=0;w.offers=[]
-if(w.version===1){
- Object.assign(w,{version:2,caseTaken:w.sites[4].empty,stored:w.sent,spoiled:false,cold:18000,charge:w.power?600:0,fridge:w.power,radio:w.power})
- if(w.sent)for(const p of [...Object.values(w.players),...w.dead])for(const k of ['clinic_05','clinic_06','clinic_12'])delete p.bag[k]
-}
-if(w.version===2){
- for(const p of Object.values(w.players))Object.assign(p,needs())
- w.version=3
-}
-if(w.version===3){
- for(const p of Object.values(w.players))p.body=body()
- w.version=4
-}
-if(w.version===4){w.campaign=campaign();w.version=5}
-if(w.version===5){for(const z of w.mobs)z.hp=Math.ceil(z.hp*100/3);w.version=6}
-if(w.version===6){
- for(const p of Object.values(w.players)){
- const ammo=p.ammo
- const inserted=!!ammo&&!!p.bag.ammo_08
- if(inserted)p.bag.ammo_08--
- Object.assign(p,weapon(),{ammo,chamber:ammo>0,inserted})
- }
- w.version=7
-}
-if(w.version===7){
- // Старый общий резерв не имел владельца. Возвращаем его на склад.
- const legacy=w.campaign as typeof w.campaign & {reserve?:boolean}
- delete legacy.reserve
- legacy.reserveUsed=false
- w.version=8
-}
-if(w.version!==cfg.version)throw Error('Несовместимый мир')
-for(const p of Object.values(w.players)){p.online=false;p.wake=0;p.alertness??=100}
-dropCargo(w,w.campaign.carrier)
-w.driver=''
-w.lamps??=false
-w.region??=''
-checkLots(w)
+const w:World=existsSync(latest)?restore(JSON.parse(readFileSync(latest,'utf8')),key,scene):district(key,scene)
 function spawn(role:string){
+ if(scene)return spawnHero(w,role,inputs.size)
  const p=spawnHero(w,role)
  p.x+=([0,-1.15,1.15,0][inputs.size]||0)
  if(inputs.size===3)p.y+=.9
@@ -70,19 +55,39 @@ function save(){
  if(existsSync(journal))unlinkSync(journal)
 }
 let dirty=false
-const clients=new Set<import('ws').WebSocket>()
+const clients=new Map<import('ws').WebSocket,string>()
+// Номера команд относятся только к текущему соединению и никогда не попадают в мир.
+const applied=new WeakMap<import('ws').WebSocket,number>()
 function join(ws:import('ws').WebSocket,req:import('node:http').IncomingMessage){
  const url=new URL(req.url!,'http://localhost'),id=url.searchParams.get('id')||''
  if(!/^[a-f0-9-]{36}$/.test(id)||inputs.has(id)||inputs.size>=4){ws.close(4001);return}
  const p=w.players[id]??=spawn(url.searchParams.get('role')==='medic'?'medic':'mechanic')
- clients.add(ws)
+ clients.set(ws,id)
  p.online=true
- inputs.set(id,{x:0,y:0,run:false,slow:false})
- let last=-1
+ const tiles=scene?streamState():undefined
+ inputs.set(id,{x:0,y:0,run:false,slow:false,tiles})
+ let last=-1,lastRoute=-5
  ws.on('message',raw=>{
  try{
- const {x,y,run,slow,key,loot,head,item,serial}=JSON.parse(raw.toString())
+ const message=JSON.parse(raw.toString())
+ if(!message||typeof message!=='object')return
+ const {x,y,run,slow,key,loot,head,item,serial,door}=message
+ if(scene&&message.type==='Route'){
+  const {target,mode,avoid}=message
+  if(w.t-lastRoute<3||!Number.isInteger(target)||target<0||target>=w.sites.length||
+   !['car','foot'].includes(mode)||avoid!==undefined&&(typeof avoid!=='string'||avoid.length>100))return
+  lastRoute=w.t
+  const start=mode==='car'?w.sites[1]:p
+  ws.send(JSON.stringify({directions:directions(scene,w,start,target,mode,avoid)}))
+  return
+ }
+ if(tiles&&message.type==='MapReady'){confirmTiles(tiles,serial);return}
+ if(tiles&&message.type==='MapRefresh'&&ws.bufferedAmount<65536){
+  ws.send(JSON.stringify({tiles:encodeTiles(nextTiles(scene!,tiles,p,true)!)}));return
+ }
  if(!Number.isFinite(x)||!Number.isFinite(y)||Math.abs(x)+Math.abs(y)>10000)return
+ const seq=message.inputSeq
+ if(seq!==undefined&&(!Number.isSafeInteger(seq)||seq<1||seq<=(applied.get(ws)??0)))return
  if(key==='KeyP'){if(last!==w.t&&typeof item==='string'){give(w,id,item);last=w.t}return}
  if(key==='KeyY'||key==='KeyN'){
  if(!inputs.get(id)?.run&&answer(w,id,serial,key==='KeyY')){
@@ -90,15 +95,27 @@ function join(ws:import('ws').WebSocket,req:import('node:http').IncomingMessage)
  }
  return
  }
+ if(key==='KeyE'&&door){
+ const expected=doorRequest(w,id)
+ if(!expected||expected.id!==door.id||expected.rev!==door.rev||expected.open!==door.open){
+ ws.send(JSON.stringify({conflict:'door'}));return
+ }
+ }
  if(key==='KeyE'&&loot){
  const expected=lootRequest(w,id)
  if(!expected||expected.site!==loot.site||expected.revision!==loot.revision){
  ws.send(JSON.stringify({conflict:true}));return
  }
  }
- if(key){if(last!==w.t){action(w,id,key,{x,y},head===true);dirty=true;last=w.t}}
- else inputs.set(id,{x,y,run:!!run,slow:!!slow})
- }catch{return}
+ if(key){
+  if(last===w.t)return
+  action(w,id,key,{x,y},head===true);dirty=true;last=w.t
+ }else inputs.set(id,{x,y,run:!!run,slow:!!slow,tiles})
+ if(seq!==undefined)applied.set(ws,seq)
+ }catch(error){
+  if(!(error instanceof SyntaxError))console.error('Ошибка обработки команды',error)
+  return
+ }
  })
  ws.on('close',()=>{clients.delete(ws);inputs.delete(id);p.online=false;p.wake=0;w.offers=w.offers.filter(o=>o.from!==id&&o.to!==id);dropCargo(w,id);if(w.driver===id)w.driver='';save();if(!clients.size)rooms.delete(key)})
 }
@@ -108,21 +125,41 @@ function step(){
  stepRoom(w,inputs)
  if(dirty||Math.floor(prev/20)!==Math.floor(w.t/20)){save();dirty=false}
  const msg=JSON.stringify(w)
- for(const ws of clients)if(ws.readyState===1&&ws.bufferedAmount<65536)ws.send(msg)
+ for(const [ws,id] of clients){
+  if(ws.readyState!==1||ws.bufferedAmount>=65536)continue
+  const input=inputs.get(id)!
+  if(scene&&input.tiles){
+   const p=w.players[id],len=Math.hypot(input.x,input.y)||1
+   const packet=tilesMessage(scene,input.tiles,{x:p.x,y:p.y,driving:w.driver===id,vx:12*input.x/len,vy:12*input.y/len})
+   if(packet)ws.send(packet)
+   if(input.tiles.warning)ws.send(JSON.stringify({boundary:true}))
+  }
+  const ack=applied.get(ws)
+  ws.send(ack===undefined?msg:msg.slice(0,-1)+',"inputAck":'+ack+'}')
+ }
 
 }
 return {join,step}
 }
 
 const rooms=new Map<string,ReturnType<typeof room>>()
-sockets.on('connection',(ws,req)=>{
+sockets.on('connection',async(ws,req)=>{
  const key=new URL(req.url!,'http://localhost').searchParams.get('region')||''
- if(key&&!Object.hasOwn(regions,key)){
+ const spot=identify(key)
+ if(spot&&!spot.mapped&&key!==locationKey(spot.lat,spot.lon)+'~'+spot.terrain){ws.close(4002);return}
+ if(key&&!spot&&!Object.hasOwn(regions,key)){
  const [a,b]=key.split(',').map(Number)
- if(key.length>24||locationKey(a,b)!==key){ws.close(4002);return}
+ if(key.length>24||(locationKey(a,b)!==key&&legacyLocationKey(a,b)!==key)){ws.close(4002);return}
  }
- if(!rooms.has(key))rooms.set(key,room(key))
- rooms.get(key)!.join(ws,req)
+ try{
+  const scene=spot&&!rooms.has(key)?await loadScene(key):undefined
+  if(ws.readyState!==1)return
+  if(!rooms.has(key))rooms.set(key,room(key,scene))
+  rooms.get(key)!.join(ws,req)
+ }catch(error){
+  console.error('Ошибка загрузки мира',error)
+  ws.close(4003,'Region unavailable')
+ }
 })
 setInterval(()=>{for(const r of rooms.values())r.step()},process.env.SIM_ONLY && process.env.FAST_TEST ? 6 : 1000/cfg.hz)
 server.listen(Number(process.env.PORT||5173),'127.0.0.1',()=>console.log('После сигнала • http://127.0.0.1:'+ (process.env.PORT||5173)))

@@ -1,0 +1,120 @@
+{
+  "source": {
+    "date": "2026-12-28",
+    "name": "liechtenstein",
+    "license": "ODbL-1.0",
+    "url": "https://download.geofabrik.de/europe/liechtenstein/liechtenstein-261228.osm.pbf",
+    "digest": "83e3683f01fce4e289c6c37c2eb1f4cdcfed1bf4708d0ce9dba5d9b8aec4005a"
+  },
+  "areas": [
+    {
+      "path": "city.json.gz",
+      "sha256": "ad51bd0a321189348e6586a34d80a117d108f684419d9dc16f7fef7f4c560ef8",
+      "map": {
+        "name": "Вадуц",
+        "lat": 47.141,
+        "lon": 9.521,
+        "terrain": "city",
+        "kind": "osm",
+        "id": "osm-47.141,9.521~map",
+        "mode": "map",
+        "seed": "osm-47.141,9.521",
+        "source": "83e3683f01fce4e289c6c37c2eb1f4cdcfed1bf4708d0ce9dba5d9b8aec4005a",
+        "date": "2026-12-28",
+        "bounds": {
+          "left": 0,
+          "bottom": 0,
+          "right": 2048,
+          "top": 2048
+        },
+        "version": 2,
+        "roles": 415,
+        "medical": 3,
+        "count": 1386,
+        "modeled": 0,
+        "missing": 3,
+        "coverage": 30
+      },
+      "fill": {
+        "name": "Вадуц",
+        "lat": 47.141,
+        "lon": 9.521,
+        "terrain": "city",
+        "kind": "osm",
+        "id": "osm-47.141,9.521~fill",
+        "mode": "fill",
+        "seed": "osm-47.141,9.521",
+        "source": "83e3683f01fce4e289c6c37c2eb1f4cdcfed1bf4708d0ce9dba5d9b8aec4005a",
+        "date": "2026-12-28",
+        "bounds": {
+          "left": 0,
+          "bottom": 0,
+          "right": 2048,
+          "top": 2048
+        },
+        "version": 2,
+        "roles": 415,
+        "medical": 3,
+        "count": 1506,
+        "modeled": 120,
+        "missing": 3,
+        "coverage": 30
+      }
+    },
+    {
+      "path": "rural.json.gz",
+      "sha256": "b93519397da79dd94cfdd97541a162271b0a98fe6ff97ec94d84e1746f5ab54e",
+      "map": {
+        "name": "Шелленберг",
+        "lat": 47.231,
+        "lon": 9.546,
+        "terrain": "rural",
+        "kind": "osm",
+        "id": "osm-47.231,9.546~map",
+        "mode": "map",
+        "seed": "osm-47.231,9.546",
+        "source": "83e3683f01fce4e289c6c37c2eb1f4cdcfed1bf4708d0ce9dba5d9b8aec4005a",
+        "date": "2026-12-28",
+        "bounds": {
+          "left": 0,
+          "bottom": 0,
+          "right": 2048,
+          "top": 2048
+        },
+        "version": 2,
+        "roles": 72,
+        "medical": 0,
+        "count": 1239,
+        "modeled": 0,
+        "missing": 0,
+        "coverage": 6
+      },
+      "fill": {
+        "name": "Шелленберг",
+        "lat": 47.231,
+        "lon": 9.546,
+        "terrain": "rural",
+        "kind": "osm",
+        "id": "osm-47.231,9.546~fill",
+        "mode": "fill",
+        "seed": "osm-47.231,9.546",
+        "source": "83e3683f01fce4e289c6c37c2eb1f4cdcfed1bf4708d0ce9dba5d9b8aec4005a",
+        "date": "2026-12-28",
+        "bounds": {
+          "left": 0,
+          "bottom": 0,
+          "right": 2048,
+          "top": 2048
+        },
+        "version": 2,
+        "roles": 72,
+        "medical": 0,
+        "count": 1330,
+        "modeled": 91,
+        "missing": 0,
+        "coverage": 6
+      }
+    }
+  ],
+  "reportDigest": "991a331101bad0a56cd6e1c8ca7da3ff0d814286667b8544e4b73e3517a9a3d9"
+}

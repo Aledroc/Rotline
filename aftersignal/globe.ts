@@ -1,98 +1,283 @@
-import {regions} from './regions.ts'
 import {geoOrthographic,geoPath,geoGraticule10,geoDistance,geoContains} from 'd3-geo'
-import {countries,locationKey} from './earth.ts'
+import {countries,locationKey,legacyLocationKey,nearestLand} from './earth.ts'
+import {regions} from './regions.ts'
+import {OSM,known,identify,terrainNames,provisional} from './worldgen/catalog.ts'
+import {citiesList,findPlaces,caption,coordinates,type LonLat} from './worldgen/places.ts'
+import {paintPreview} from './cartography.ts'
+import type {Overview} from './worldgen/scene.ts'
+
+const keyPoint=(key:string):LonLat|undefined=>{
+ const spot=identify(key)
+ if(spot&&(spot.mapped||locationKey(spot.lat,spot.lon)+'~'+spot.terrain===key))return [spot.lon,spot.lat]
+ const value=Object.hasOwn(regions,key)?key.slice(4):key
+ const p=coordinates(value)
+ if(p&&(locationKey(p[1],p[0])===value||legacyLocationKey(p[1],p[0])===value))return p
+}
+
 export function globe(){
  const $=(id:string)=>document.getElementById(id)!
+ const selectBox=(id:string)=>$(id) as HTMLSelectElement
+ const mode=selectBox('mode'),terrain=selectBox('terrain'),pins=selectBox('pinlist')
  const dialog=$('earth') as HTMLDialogElement,canvas=$('planet') as HTMLCanvasElement
  const c=canvas.getContext('2d')!,search=$('search') as HTMLInputElement
- const cities:Record<string,[number,number]>={
- Москва:[37.62,55.75],Казань:[49.12,55.79],Новосибирск:[82.92,55.03],Екатеринбург:[60.6,56.84],Минск:[27.56,53.9],Киев:[30.52,50.45],Алматы:[76.93,43.24],Париж:[2.35,48.86],Берлин:[13.4,52.52],Лондон:[-.13,51.51],Мадрид:[-3.7,40.42],Пекин:[116.4,39.9],Дели:[77.21,28.61],Каир:[31.24,30.04],Мехико:[-99.13,19.43],Чикаго:[-87.65,41.88],Бразилиа:[-47.88,-15.79],Канберра:[149.13,-35.28],Токио:[139.69,35.69],Краснодар:[38.98,45.04],Омск:[73.37,54.99],Самара:[50.15,53.2],Уфа:[55.97,54.74],Воронеж:[39.2,51.67],Пермь:[56.25,58],Тюмень:[65.53,57.15],'Санкт-Петербург':[30.35,59.93]}
- for(const name in cities)($('cities') as HTMLDataListElement).append(new Option(name,name))
- let region=localStorage.getItem('district')||'',pending='',point:[number,number]=cities.Москва
- if(region){const coords=regions[region]?region.slice(4):region;const [lat,lon]=coords.split(',').map(Number);if(locationKey(lat,lon)===coords)point=[lon,lat];else region=''}
- let lon=point[0],lat=point[1],scale=275
+ const accept=$('accept') as HTMLButtonElement,notice=$('notice')
+ const help=$('mapHelp').innerHTML
+ const option=(name:string,key:string)=>{
+  const opt=document.createElement('option')
+  opt.textContent=name;opt.value=key
+  return opt
+ }
+ for(const name of new Set(citiesList.map(p=>p.name)))$('cities').append(option(name,name))
+ for(const value of provisional)terrain.append(option('Модель · '+terrainNames[value],value))
+ let region=localStorage.getItem('district')||'',pending=''
+ if(!keyPoint(region))region=''
+ let point:LonLat=keyPoint(region)??[37.62,55.75]
+ let [lon,lat]=point,scale=275,quarter=0,zoom=1
+ let overview:Overview|undefined
  const projection=geoOrthographic().translate([300,300]).precision(.5)
  const path=geoPath(projection,c)
+ const grid=geoGraticule10()
  function draw(){
- projection.rotate([-lon,-lat]).scale(scale)
- c.clearRect(0,0,600,600)
- c.beginPath();path({type:'Sphere'});c.fillStyle='#153647';c.fill()
- c.strokeStyle='#45616a';c.lineWidth=.6;c.beginPath();path(geoGraticule10());c.stroke()
- c.beginPath();path(countries);c.fillStyle='#496d60';c.fill();c.strokeStyle='#91ac92';c.stroke()
- c.font='bold 14px Arial'
- for(const [name,q] of Object.entries(cities)){
- if(geoDistance([lon,lat],q)>1.5)continue
- const [x,y]=projection(q)!
- c.fillStyle='#f6ddb0';c.fillRect(x-2,y-2,4,4)
- if(scale>1200||['Москва','Пекин','Каир','Мехико','Канберра'].includes(name)){
- c.lineWidth=3;c.strokeStyle='#152a2c';c.strokeText(name,x+8,y-7);c.fillText(name,x+8,y-7)
- }}
- if(geoDistance([lon,lat],point)<Math.PI/2){
- const [x,y]=projection(point)!
- c.strokeStyle=pending?'#ffb463':'#fa7866';c.lineWidth=3;c.strokeRect(x-9,y-9,18,18)
+  if(overview){paintPreview(c,overview,quarter,zoom);return}
+  projection.rotate([-lon,-lat]).scale(scale)
+  c.clearRect(0,0,600,600)
+  const ocean=c.createRadialGradient(216,150,0,300,300,scale)
+  ocean.addColorStop(0,'#1b4755');ocean.addColorStop(1,'#0b2637')
+  c.beginPath();path({type:'Sphere'});c.fillStyle=ocean;c.fill();c.strokeStyle='#66adab';c.lineWidth=1.5;c.stroke()
+  c.strokeStyle='#4b6d7333';c.lineWidth=1;c.beginPath();path(grid);c.stroke()
+  c.beginPath();path(countries);c.fillStyle='#476e60';c.fill();c.strokeStyle='#94ae92';c.lineWidth=.85;c.stroke()
+  const labels:number[][]=[]
+  c.font='bold 14px Arial'
+  for(const [i,town] of citiesList.entries()){
+   const q=town.point
+   if(geoDistance([lon,lat],q)>1.5)continue
+   const [x,y]=projection(q)!
+   if(x<0||y<0||x>600||y>600)continue
+   if(scale>1200||i<80){c.fillStyle='#f6ddb0';c.fillRect(x-1.6,y-1.6,3.2,3.2)}
+   if(scale<780&&i>38||x<24||y<26||x>515||y>570||
+    labels.some(([u,v])=>Math.abs(u-x)<105&&Math.abs(v-y)<34))continue
+   labels.push([x,y])
+   c.fillStyle='#f6ddb0';c.lineWidth=3;c.strokeStyle='#152a2c'
+   c.strokeText(town.name,x+7,y-7);c.fillText(town.name,x+7,y-7)
+  }
+  if(geoDistance([lon,lat],point)<Math.PI/2){
+   const [x,y]=projection(point)!
+   c.strokeStyle=pending?'#ffb463':'#fa7866';c.lineWidth=3;c.strokeRect(x-9,y-9,18,18)
+   c.strokeStyle='#102120';c.lineWidth=1;c.strokeRect(x-11,y-11,22,22)
+  }
  }
+ function setPreview(view?:Overview){
+  overview=view
+  $('previewButtons').hidden=!view
+  $('mapHelp').innerHTML=view?'Обзор района · 2,048 × 2,048 км<br>Колесо меняет масштаб. Планировки игровые.':help
+  canvas.style.cursor=view?'zoom-in':'grab'
+  draw()
  }
- function select(q:[number,number]){
- point=q;pending=locationKey(q[1],q[0])
- const osm='osm-'+pending
- if(regions[osm])pending=osm
- $('synthetic').hidden=!regions[pending]
- const city=regions[pending]?.name||Object.keys(cities).find(k=>geoDistance(cities[k],q)<.0008)
- const country=countries.features.find(f=>geoContains(f,q))?.properties?.name
- $('place').textContent=pending?[city,country,regions[pending]?'Улицы OSM':pending].filter(Boolean).join(' · '):'Выберите сушу. Береговая линия упрощена.'
- ;($('accept') as HTMLButtonElement).disabled=!pending
- draw()
+ let request=0
+ const cache=new Map<string,Overview>()
+ async function preview(key:string){
+  const seq=++request
+  const loaded=cache.get(key)
+  if(loaded){setPreview(loaded);return}
+  $('mapHelp').textContent='Загружаем контуры и дороги…'
+  try{
+   const res=await fetch('/region-preview?region='+encodeURIComponent(key))
+   if(!res.ok)throw Error()
+   const data:Overview=await res.json()
+   cache.set(key,data)
+   if(seq===request&&pending===key)setPreview(data)
+  }catch{if(seq===request)$('mapHelp').textContent='Предпросмотр недоступен. Выберите точку ещё раз.'}
+ }
+ function display(key:string){
+  if(!key)return 'Учебный район'
+  const q=keyPoint(key)
+  const spot=identify(key)
+  const name=known(key)?.name||regions[key]?.name||(q&&citiesList.find(p=>geoDistance(p.point,q)<.00015)?.name)
+  return [name||(q&&[q[1],q[0]].join(', ')),!spot?'Архив':spot.mapped?key.endsWith('~fill')?'OSM + модель':'OSM':terrainNames[spot.terrain]].join(' · ')
+ }
+ let saved:string[]=[]
+ try{
+  const list=JSON.parse(localStorage.getItem('pins')||'[]')
+  if(Array.isArray(list))saved=list.filter(k=>typeof k==='string'&&keyPoint(k)).slice(0,50)
+ }catch{saved=[]} // Ignore a malformed bookmark list without touching saved worlds.
+ function pinList(){
+  pins.replaceChildren(option('Сохранённые точки · '+saved.length,''),...saved.map(k=>option(display(k),k)))
+  pins.hidden=!saved.length
+  $('pin').textContent=saved.includes(pending)?'Убрать точку':'Сохранить'
+ }
+ function clear(){
+  request++
+  pending='';notice.textContent='';$('details').textContent=''
+  $('choices').replaceChildren()
+  $('shore').hidden=$('synthetic').hidden=mode.hidden=terrain.hidden=$('pointTools').hidden=accept.disabled=true
+  setPreview()
+ }
+ function select(q:LonLat,intent=''){
+  clear()
+  point=q;quarter=0;zoom=1
+  const coords=locationKey(q[1],q[0])
+  if(!coords){
+   $('place').textContent='На этой точке вода'
+   $('details').textContent='Береговая линия упрощена. Выберите другую точку или подтвердите переход на сушу.'
+   const coast=nearestLand(q[1],q[0])
+   if(coast){
+    const button=$('shore')
+    button.hidden=false
+    button.textContent='К ближайшему берегу · ≈ '+coast.km.toLocaleString('ru')+' км'
+    button.onclick=()=>focus(coordinates(coast.key)!)
+   }
+   draw();return
+  }
+  const exact=OSM.find(r=>r.map.seed==='osm-'+coords)
+  const intentSpot=identify(intent)
+  const mapped=exact&&(!intentSpot||intentSpot.mapped)
+  if(!intent||!intentSpot){
+   mode.value='map'
+   terrain.value=Math.abs(q[1])>=66.5?'polar':citiesList.some(p=>geoDistance(p.point,q)<.0018)?'city':'rural'
+  }else if(intentSpot.mapped)mode.value=known(intent)!.mode
+  else terrain.value=intentSpot.terrain
+  pending=mapped?exact![mode.value==='fill'?'fill':'map'].id:coords+'~'+terrain.value
+  const header=known(pending)
+  const town=citiesList.find(p=>geoDistance(p.point,q)<.00015)
+  const country=town?.country||countries.features.find(f=>geoContains(f,q))?.properties?.name
+  $('place').textContent=[header?.name||town?.name||coords,country].filter(Boolean).join(' · ')
+  mode.hidden=!mapped;terrain.hidden=!!mapped
+  $('synthetic').hidden=!exact;$('queue').hidden=!!exact
+  $('synthetic').textContent=mapped?'Создать отдельную модель':'Вернуться к снимку OSM'
+  $('pointTools').hidden=accept.disabled=false
+  if(header){
+   $('details').textContent=[
+    'Снимок '+header.date+' · '+terrainNames[header.terrain]+' · дороги OSM',
+    'Контуров '+header.count+' · назначение известно у '+header.coverage+'% · мед. объектов '+header.medical,
+    header.modeled?'Смоделировано ещё '+header.modeled+' зданий.':'Пустые участки сохранены.',
+    (header.medical?'':'Медпункт вымышлен. ')+'Входы и обстановка игровые.'
+   ].join('\n')
+   preview(pending)
+  }else{
+   const remote=['island','forest','polar'].includes(terrain.value)
+   $('details').textContent=(exact?'Отдельная предварительная версия.':'Снимок OSM ещё не подготовлен.')+
+    (remote?'\nПолевой старт без уличной сети.':'\nДома и дороги смоделированы.')+' Новая карта получит отдельное сохранение.'
+  }
+  pinList();draw()
+ }
+ function focus(q:LonLat,key=''){
+  ;[lon,lat]=q;scale=950;select(q,key)
  }
  function commit(key:string){
- region=key;localStorage.setItem('district',key)
- $('choose').textContent=key?'◎  '+(regions[key]?.name||key)+'  ·  Сменить район':'◎  Выбрать место на Земле'
- $('info').textContent=(regions[key]?'Улицы OSM · игровые дома':key?'Дома смоделированы':'Учебный район')+' · 1–4 игрока'
- dialog.close()
+  const archive=localStorage.getItem('archivedDistrict')
+  if(region&&!identify(region)&&region!==key)localStorage.setItem('archivedDistrict',region)
+  const old=region&&!identify(region)?region:archive
+  $('archive').hidden=!old||!keyPoint(old)||old===key
+  if(old&&keyPoint(old)){
+   $('archive').textContent='Вернуться · '+display(old)
+   $('archive').onclick=()=>commit(old)
+  }
+  region=key;localStorage.setItem('district',key)
+  localStorage.setItem('districtLabel',display(key))
+  $('choose').textContent=key?'◎  '+display(key)+'  ·  Сменить район':'◎  Выбрать место на Земле'
+  const h=known(key)
+  $('info').textContent=(h?'Снимок '+h.date+' · здания '+h.count:key?identify(key)?'Предварительная модель':'Архивный район':'Учебный район')+' · 1–4 игрока'
+  if(dialog.open)dialog.close()
  }
- for(const [key,r] of Object.entries(regions)){
- const [a,b]=key.slice(4).split(',').map(Number)
- cities[r.name]=[b,a]
- ;($('cities') as HTMLDataListElement).append(new Option(r.name,r.name))
- const button=document.createElement('button')
- button.textContent=r.name
- button.onclick=()=>{search.value=r.name;find()}
- $('real').append(button)
+ async function publish(operation:'store'|'queue'){
+  const key=pending
+  if(!key)return
+  try{
+   const res=await fetch('/world-point',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({key,operation})})
+   if(!res.ok)throw Error()
+   const result=await res.json()
+   if(pending!==key)return
+   if(result.queued){notice.textContent='Точка добавлена в очередь импорта этого сервера.';return}
+   let copied=false
+   try{await navigator.clipboard.writeText(result.code);copied=true}catch{copied=false} // The selectable text is also the fallback when clipboard access is off.
+   if(pending===key)notice.textContent=(copied?'Скопировано · ':'Код мира · ')+result.code+'\nКод показывает место на этом сервере.'
+  }catch{if(pending===key)notice.textContent='Сервер отклонил запрос. Повторите позже.'}
  }
- $('choose').onclick=()=>{dialog.showModal();select(point)}
- $('synthetic').onclick=()=>{if(regions[pending])commit(pending.slice(4))}
- $('accept').onclick=()=>commit(pending)
+ function choose(p:typeof citiesList[number]){search.value=p.name;focus(p.point)}
+ function find(){
+  const value=search.value.trim()
+  const coord=coordinates(value)
+  if(coord){focus(coord);return}
+  const towns=findPlaces(value)
+  if(towns.length===1){choose(towns[0]);return}
+  clear()
+  if(towns.length){
+   $('place').textContent='Уточните место'
+   for(const p of towns){
+    const button=document.createElement('button')
+    button.textContent=caption(p);button.onclick=()=>choose(p)
+    $('choices').append(button)
+   }
+  }else if(/^R\d+-[A-Z0-9]{7}-[A-Z0-9]{7}$/i.test(value)){
+   const seq=++request
+   $('place').textContent='Поиск по коду…'
+   fetch('/world-point?code='+value.toUpperCase()).then(resp=>resp.json()).then(({key})=>{
+    if(seq!==request)return
+    if(!key||!keyPoint(key))throw Error()
+    focus(keyPoint(key)!,key)
+   }).catch(()=>{if(seq===request)$('place').textContent='Этот код мира на сервере не найден'})
+  }else $('place').textContent='Укажите город, широту и долготу (55.75, 37.62) или код мира'
+ }
+ for(const area of OSM){
+  const button=document.createElement('button')
+  button.textContent=area.map.name
+  button.onclick=()=>{search.value=area.map.name;focus([area.map.lon,area.map.lat])}
+  $('real').append(button)
+ }
+ $('pin').onclick=()=>{
+  if(!pending)return
+  saved=saved.includes(pending)?saved.filter(k=>k!==pending):[pending,...saved].slice(0,50)
+  localStorage.setItem('pins',JSON.stringify(saved))
+  pinList()
+ }
+ pins.onchange=()=>{if(pins.value)focus(keyPoint(pins.value)!,pins.value)}
+ $('copyCode').onclick=()=>publish('store')
+ $('queue').onclick=()=>publish('queue')
+ $('choose').onclick=()=>{
+  dialog.showModal();dialog.scrollTop=0;search.value=''
+  if(region)point=keyPoint(region)!
+  ;[lon,lat]=point;select(point,region)
+ }
+ $('synthetic').onclick=()=>select(point,known(pending)?locationKey(lat,lon)+'~city':'')
+ $('backEarth').onclick=()=>{request++;setPreview()}
+ $('turnPreview').onclick=()=>{quarter=(quarter+1)%4;draw()}
+ mode.onchange=()=>select(point,pending.split('~')[0]+'~'+mode.value)
+ terrain.onchange=()=>select(point,pending.split('~')[0]+'~'+terrain.value)
+ accept.onclick=()=>{if(pending)commit(pending)}
  $('tutorial').onclick=()=>commit('')
  $('cancel').onclick=()=>dialog.close()
- function find(){
- const value=search.value.trim()
- const name=Object.keys(cities).find(k=>k.toLowerCase()===value.toLowerCase())
- const [a,b]=value.split(/[,\s]+/).map(Number)
- if(!name&&(!Number.isFinite(a+b)||Math.abs(a)>90||Math.abs(b)>180)){
- $('place').textContent='Выберите город из списка или введите широту и долготу'
- ;($('accept') as HTMLButtonElement).disabled=true;return}
- ;[lon,lat]=name?cities[name]:[b,a];scale=950;select([lon,lat])
- }
- search.onchange=find
- search.onkeydown=e=>{if(e.key==='Enter')find()}
+ search.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();find()}}
  $('find').onclick=find
  let drag:number[]=[]
- canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);drag=[e.clientX,e.clientY,lon,lat]}
+ canvas.onpointerdown=e=>{
+  if(overview)return
+  canvas.setPointerCapture(e.pointerId);drag=[e.clientX,e.clientY,lon,lat]
+ }
  canvas.onpointermove=e=>{
- if(!drag.length)return
- const factor=34377/(canvas.clientWidth*scale)
- lon=drag[2]-(e.clientX-drag[0])*factor
- lat=Math.max(-90,Math.min(90,drag[3]+(e.clientY-drag[1])*factor));draw()
+  if(!drag.length)return
+  const factor=34377/(canvas.clientWidth*scale)
+  lon=((drag[2]-(e.clientX-drag[0])*factor)%360+540)%360-180
+  lat=Math.max(-90,Math.min(90,drag[3]+(e.clientY-drag[1])*factor));draw()
  }
  canvas.onpointerup=e=>{
- const r=canvas.getBoundingClientRect()
- if(drag.length&&Math.hypot(e.clientX-drag[0],e.clientY-drag[1])<5){
- const x=(e.clientX-r.left)*600/r.width,y=(e.clientY-r.top)*600/r.height
- if(Math.hypot(x-300,y-300)<=scale)select(projection.invert!([x,y])!)
- }
- drag=[]
+  const r=canvas.getBoundingClientRect()
+  if(drag.length&&Math.hypot(e.clientX-drag[0],e.clientY-drag[1])<5){
+   const x=(e.clientX-r.left)*600/r.width,y=(e.clientY-r.top)*600/r.height
+   if(Math.hypot(x-300,y-300)<=scale)select(projection.invert!([x,y])!)
+  }
+  drag=[]
  }
  canvas.onpointercancel=()=>{drag=[]}
- canvas.onwheel=e=>{e.preventDefault();scale=Math.min(30000,Math.max(260,scale*Math.exp(-e.deltaY*.0015)));draw()}
+ canvas.onwheel=e=>{
+  e.preventDefault()
+  if(overview)zoom=Math.min(8,Math.max(1,zoom*Math.exp(-e.deltaY*.0015)))
+  else scale=Math.min(30000,Math.max(260,scale*Math.exp(-e.deltaY*.0015)))
+  draw()
+ }
+ dialog.onclose=()=>{
+  request++;cache.clear();overview=undefined
+  c.clearRect(0,0,600,600)
+ }
  commit(region)
  return ()=>region
 }

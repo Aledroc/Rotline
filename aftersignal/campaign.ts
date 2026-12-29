@@ -33,10 +33,11 @@ const items=['drink_01','pantry_07','med_01']
 const titles=['воду','галеты','бинт']
 export function mission(w:World,id:string){
  const p=w.players[id],c=w.campaign
+ const island=w.region.endsWith('~island')
  function goal(i:number,text:string,label='',run=()=>{},point:Point=w.sites[i]){
  return {i,p:point,text,label,run}
  }
- if(c.won)return goal(2,'Конвой прибыл · район снабжён')
+ if(c.won)return goal(2,island?'Груз на причале · остров снабжён':'Конвой прибыл · район снабжён')
  if(c.cargo){
  if(c.carrier&&c.carrier!==id)return goal(2,'Напарник спасает груз')
  if(c.carrier)return goal(2,'Донести спасённый груз','Сдать груз • частичная доставка',()=>{
@@ -48,7 +49,7 @@ export function mission(w:World,id:string){
  c.carrier=id;c.deadline=0
  },c.cargo)
  }
- if(c.carrier)return goal(2,c.carrier===id?'Доставить груз в мастерскую':'Груз в пути',c.carrier===id?'Завершить первый рейс':'',()=>{
+ if(c.carrier)return goal(2,c.carrier===id?(island?'Доставить груз на причал':'Доставить груз в мастерскую'):'Груз в пути',c.carrier===id?'Завершить первый рейс':'',()=>{
  c.won=true;c.carrier=''
  })
  if(!online(w))return goal(0,w.charge?'Включить приёмник [2]':'Подзарядить блок')
@@ -56,7 +57,7 @@ export function mission(w:World,id:string){
  if(w.spoiled&&!c.aid)return goal(4,'Организовать помощь в больнице','Открыть перевязочную с врачом',()=>{c.aid=true})
  if(c.supplies<3){
  const n=c.supplies,key=items[n]
- const text='Доставить '+titles[n]+' в мастерскую'
+ const text='Доставить '+titles[n]+(island?' на причал':' в мастерскую')
  if(p.bag[key]>0)return goal(2,text,'Передать '+titles[n],()=>{
    if(c.supplies!==n||!(p.bag[key]>0))return
    p.bag[key]--

@@ -2,12 +2,19 @@ import {weapon,beginReload,interrupt,advanceReload,stripWeapon} from './reload.t
 import {campaign,dropCargo,mission,missionAction,updateCampaign,hour} from './campaign.ts'
 import {regions,layout} from './regions.ts'
 import {intersection} from './geometry.ts'
+import {bindScene,carFits,onMap,change,doorwayFree,isOpen,nearbyDoor,planAt,sceneOf,setOpen,siteFor,traversable,
+ type GeoState,type GeoSite,type Scene,type Position,type Landmark} from './worldgen/scene.ts'
+import {nextSurface,type Track} from './worldgen/transport.ts'
+import {roleName} from './worldgen/roles.ts'
+import {stream} from './worldgen/spatial.ts'
+import {canAdvance,type RegionStream} from './worldgen/sync.ts'
 import data from './data.json' with {type:'json'}
-export const cfg={version:8,hz:20,walk:3.6,run:6,drive:12,reach:2.6,attack:12}
+export const cfg={version:9,hz:20,walk:3.6,run:6,drive:12,reach:2.6,attack:12}
 export type Point={x:number,y:number}
 export const dist=(a:Point,b:Point)=>Math.hypot(a.x-b.x,a.y-b.y)
-export const names=['Прачечная','Фургон','Мастерская','Участок','Больница']
-export const title=(id:string)=>data.items.find(i=>i.id===id)?.name??id
+import {localNames,fieldSupplies} from './worldgen/scenario.ts'
+export {names} from './worldgen/scenario.ts'
+export const title=(id:string)=>data.catalog.find(i=>i.id===id)?.name??id
 export const zones=['Голова','Торс','Левое предплечье','Правое предплечье','Левое плечо','Правое плечо','Левая голень','Правая голень','Левое бедро','Правое бедро','Левая стопа','Правая стопа']
 export function body(){
  return zones.map(()=>({trauma:0,pain:0,loss:0,bandaged:false,wound:'',remaining:0}))
@@ -30,19 +37,33 @@ export function needs(){
  return {wake:0,alertness:100,energy:100,water:100,food:100,winded:false,rest:0,damage:0}
 }
 export function hero(role:string){
- return {x:900,y:915,role,hp:100,body:body(),...needs(),bag:{drink_01:1,pantry_07:1,tools_04:role==='mechanic'?1:0,med_01:role==='medic'?3:1} as Record<string,number>,...weapon(),cool:0,light:false,online:true}
+ return {x:900,y:915,level:0,track:undefined as Track|undefined,role,hp:100,body:body(),...needs(),bag:{drink_01:1,pantry_07:1,tools_04:role==='mechanic'?1:0,med_01:role==='medic'?3:1} as Record<string,number>,...weapon(),cool:0,light:false,online:true}
+}
+export type Mob=Position & {
+ hp:number,cool:number,strike?:{start:number,target:string,x:number,y:number,hit:boolean}
 }
 export function fresh(){
  return {exchange:0,offers:[] as {from:string,to:string,item:string,until:number,serial:number}[],campaign:campaign(),region:"",version:cfg.version,t:0,players:{} as Record<string,ReturnType<typeof hero>>,driver:'',fixed:false,power:false,sent:false,caseTaken:false,stored:false,spoiled:false,cold:18000,charge:0,fridge:false,lamps:false,radio:false,
- sites:data.sites.map(s=>({x:s.xM,y:s.yM,id:s.id,open:false,empty:false})),
+ geo:undefined as GeoState|undefined,
+ sites:data.sites.map((s):GeoSite=>({x:s.xM,y:s.yM,id:s.id,open:false,empty:false})),
  dead:[] as (Point & {bag:Record<string,number>})[],
  noise:{x:0,y:0,end:0},events:[] as (Point & {t:number,type:string})[],
- mobs:[[957,937],[981,951],[1006,959],[1020,964],[1078,992],[1094,985],[1100,993]].map(([x,y])=>({x,y,hp:100,cool:0,strike:undefined as undefined|{start:number,target:string,x:number,y:number,hit:boolean}}))}
+ mobs:[[957,937],[981,951],[1006,959],[1020,964],[1078,992],[1094,985],[1100,993]].map(([x,y]):Mob=>({x,y,hp:100,cool:0}))}
 }
 export type World=ReturnType<typeof fresh>
-export const door=(s:Point)=>({x:s.x,y:s.y-6})
-export const inside=(p:Point,s:Point)=>Math.abs(p.x-s.x)<7&&Math.abs(p.y-s.y)<6
-export function clear(w:World,p:Point,car=false,ray=false){
+export const door=(s:Landmark)=>s.door??({x:s.x,y:s.y-6})
+export function inside(p:Position,s:Landmark,w?:World){
+ if(s.plan&&w){
+  const scene=sceneOf(w)
+  return !!scene&&planAt(scene,p)?.id===s.plan
+ }
+ return Math.abs(p.x-s.x)<7&&Math.abs(p.y-s.y)<6
+}
+export function clear(w:World,p:Position,car=false,ray=false){
+ if(w.geo){
+  const scene=sceneOf(w)
+  return !!scene&&traversable(scene,w,p,p,car?'car':ray?'vision':'walk')
+ }
  if(p.x<860||p.x>1130||p.y<880||p.y>1040)return false
  return !w.sites.some((s,i)=>{
  if(i===1)return false
@@ -51,18 +72,39 @@ export function clear(w:World,p:Point,car=false,ray=false){
  return x<7+r&&Math.abs(y)<6+r&&(car||x>7-r||y>6-r||(y< -6+r&&(!s.open||x>1.3)))
  })
 }
-export function visible(w:World,a:Point,b:Point,windows=true){
+export function visible(w:World,a:Position,b:Position,windows=true){
+ if((a.level??0)!==(b.level??0)||(a.track?.deck??0)!==(b.track?.deck??0))return false
+ if(w.geo){
+  const scene=sceneOf(w)
+  return !!scene&&traversable(scene,w,a,b,windows?'vision':'hand')
+ }
  const n=Math.ceil(dist(a,b)*4)
  for(let i=1;i<n;i++)if(!clear(w,{x:a.x+(b.x-a.x)*i/n,y:a.y+(b.y-a.y)*i/n},false,windows))return false
  return true
 }
-function move(w:World,p:Point,d:Point,speed:number,car=false){
+function move(w:World,p:Position,d:Point,speed:number,car=false,tiles?:RegionStream){
+ if(!d.x&&!d.y)return
  const k=speed/cfg.hz/(Math.hypot(d.x,d.y)||1)
  const x=p.x+d.x*k,y=p.y+d.y*k
+ if(w.geo){
+  const scene=sceneOf(w)
+  if(!scene||tiles&&!canAdvance(tiles,{x,y},car?2.7:.41))return
+  const attempt=(x:number,y:number)=>{
+   const next={x,y,level:p.level}
+   const track=nextSurface(scene,w,p,next,car)
+   if(track===null)return false
+   if(track){
+    if(!onMap(scene,next,car?2.7:.41))return false
+   }else if(car?!carFits(scene,next,{x:1,y:0}):!traversable(scene,w,p.track?next:p,next))return false
+   p.track=track;p.x=x;p.y=y;return true
+  }
+  if(!attempt(x,y)){attempt(x,p.y);attempt(p.x,y)}
+  return
+ }
  if(clear(w,{x,y:p.y},car))p.x=x
  if(clear(w,{x:p.x,y},car))p.y=y
 }
-export const caseSpot=(w:World)=>({x:w.sites[4].x+3,y:w.sites[4].y})
+export const caseSpot=(w:World)=>sceneOf(w)?.map.case??({x:w.sites[4].x+3,y:w.sites[4].y})
 export const loadWatts=(w:World)=>(w.fridge?48:0)+(w.radio?8:0)+(w.lamps?16:0)
 export const cooling=(w:World)=>w.power&&w.fridge&&w.charge>0
 export const ready=(w:World)=>cooling(w)&&w.radio
@@ -70,10 +112,10 @@ export function target(w:World,id?:string){
  if(w.sent&&id){
  const g=mission(w,id),p=w.players[id],s=w.sites[g.i]
  if(g.i===-1){
-   const room=w.sites.find((r,i)=>i!==1&&!r.open&&inside(g.p,r)&&!inside(p,r))
+   const room=w.sites.find((r,i)=>i!==1&&!r.open&&inside(g.p,r,w)&&!inside(p,r,w))
    if(room)return {...g,p:door(room)}
  }
- if(s&&g.i!==1&&!inside(p,s)&&!s.open)return {...g,p:door(s)}
+ if(s&&g.i!==1&&!inside(p,s,w)&&!s.open)return {...g,p:door(s)}
  return g
  }
  let i=!w.sites[0].empty?0:!w.sites[2].empty?2:!w.fixed?1:!w.sites[3].empty?3:!w.sites[4].empty?4:0
@@ -84,8 +126,8 @@ export function target(w:World,id?:string){
  const needed=i===1?'auto_01':i===0&&s.empty&&!w.power&&!player?.bag.clinic_12?'power_05':i===0&&w.caseTaken&&!w.stored&&w.power?'clinic_12':''
  const me=id?w.players[id]:undefined
  if(me){
- const room=w.sites.find((r,j)=>j!==1&&inside(me,r)&&r!==s)
- if(room)return {i:w.sites.indexOf(room),p:room.open?{x:room.x,y:room.y-8}:door(room),text:'Выйти через дверь'}
+ const room=w.sites.find((r,j)=>j!==1&&inside(me,r,w)&&r!==s)
+ if(room)return {i:w.sites.indexOf(room),p:room.open?room.outside??{x:room.x,y:room.y-8}:door(room),text:'Выйти через дверь'}
  if(needed&&!me.bag[needed]){
  const pack=w.dead.find(b=>b.bag[needed])||Object.values(w.players).find(a=>!a.online&&a.bag[needed])
  if(pack)return {i,p:pack,text:'Забрать груз из рюкзака'}
@@ -93,18 +135,33 @@ export function target(w:World,id?:string){
  }
  }
  
- if(i===4&&me&&inside(me,s)&&!w.caseTaken&&(s.empty||dist(me,caseSpot(w))<1.6))return {i,p:caseSpot(w),text:'Забрать термокейс'}
+ if(i===4&&me&&inside(me,s,w)&&!w.caseTaken&&(s.empty||dist(me,caseSpot(w))<1.6))return {i,p:caseSpot(w),text:'Забрать термокейс'}
  if(i===0&&s.empty){
  const text=w.sent?w.spoiled?'Врач остался в больнице':'Врач в пути':me?.bag.clinic_12&&!me.bag.power_05?'Положить кейс в холодильник':!w.power?'Подключить блок':!w.charge?'Подзарядить блок':!ready(w)?'Включить холодильник и радио':!w.stored?'Доставить препараты':'Передать сигнал'
- return {i,p:s.open&&me&&inside(me,s)?s:door(s),text}
+ return {i,p:(s.open||w.geo)&&me&&inside(me,s,w)?s:door(s),text}
  }
- return {i,p:i===1||(s.open&&(!me||inside(me,s)))?s:door(s),text:w.sent?'Врач на связи':w.power?'Передать сигнал':!w.sites[0].empty?'Взять ключ и приёмник':['Подключить блок','Починить фургон','Найти батарею','Забрать рацию','Забрать резервный блок'][i]}
+ return {i,p:i===1||(s.open&&(!me||inside(me,s,w)))||!!(w.geo&&me&&inside(me,s,w))?s:door(s),text:w.sent?'Врач на связи':w.power?'Передать сигнал':!w.sites[0].empty?'Взять ключ и приёмник':['Подключить блок','Починить фургон','Найти батарею','Забрать рацию','Забрать резервный блок'][i]}
 }
 // Одноразовые контейнеры переходят из ревизии 0 в 1 при опустошении.
+function withinReach(w:World,p:Position,q:Position,reach=cfg.reach){
+ return dist(p,q)<=(w.geo?Math.min(1.4,reach):reach)&&visible(w,p,q,false)
+}
+function extraChest(w:World,p:Position){
+ const scene=sceneOf(w)
+ if(!scene)return
+ const plan=planAt(scene,p)
+ if(!plan?.access||siteFor(w,plan.id)||w.geo!.changes[plan.id]?.empty||!withinReach(w,p,plan.access))return
+ return plan
+}
+export function doorRequest(w:World,id:string){
+ const p=w.players[id],door=nearbyDoor(w,p)
+ if(door&&w.geo)return {id:door.id,open:isOpen(w,door),rev:w.geo.changes[door.id]?.rev??0}
+}
 export function lootRequest(w:World,id:string){
  const p=w.players[id]
  if(w.driver===id)return
- const s=w.sites.find((s,i)=>i!==1&&!s.empty&&dist(p,s)<=cfg.reach)
+ if(w.geo&&nearbyDoor(w,p))return
+ const s=w.sites.find((s,i)=>i!==1&&!s.empty&&withinReach(w,p,s))??extraChest(w,p)
  if(!s||dist(p,caseSpot(w))<1.6&&!w.caseTaken)return
  if(w.dead.some(b=>dist(p,b)<2&&visible(w,p,b,false))||
  Object.values(w.players).some(a=>!a.online&&Object.values(a.bag).some(Boolean)&&dist(a,p)<2&&visible(w,p,a,false)))return
@@ -146,19 +203,38 @@ export function interaction(w:World,id:string){
  const body=w.dead.find(b=>dist(p,b)<2&&visible(w,p,b,false))
  function add(key:string,n:number){p.bag[key]=(p.bag[key]||0)+n}
  if(body)return {label:'Поднять рюкзак',run:()=>{for(const k in body.bag)add(k,body.bag[k]);w.dead.splice(w.dead.indexOf(body),1)}}
+ if(w.geo){
+  const entry=nearbyDoor(w,p)
+  if(entry){
+   const open=isOpen(w,entry)
+   return {label:open?'Закрыть дверь':'Открыть дверь',run:()=>{
+    if(isOpen(w,entry)!==open||open&&!doorwayFree(entry,[...Object.values(w.players),...w.mobs]))return
+    setOpen(w,entry,!open)
+   }}
+  }
+  const plan=extraChest(w,p)
+  if(plan)return {label:'Обыскать • '+roleName(plan.uses[0]?.kind),run:()=>{
+   if(w.geo!.changes[plan.id]?.empty)return
+   change(w,plan.id,{empty:true})
+   const roll=stream(w.geo!.seed,'supplies',plan.id)()
+   const kind=plan.uses[0]?.kind
+   add(['ward','clinic','pharmacy'].includes(kind)?'med_01':kind==='car_repair'?'tools_04':roll<.5?'drink_01':'pantry_07',1)
+  }}
+ }
  for(const [i,s] of w.sites.entries()){
  if(i===1)continue
- if(dist(p,door(s))<2.35)return {label:s.open?'Закрыть дверь':'Открыть дверь',run:()=>{
+ if(!w.geo&&dist(p,door(s))<2.35)return {label:s.open?'Закрыть дверь':'Открыть дверь',run:()=>{
  if(s.open&&[...Object.values(w.players),...w.mobs].some(a=>Math.abs(a.x-s.x)<1.7&&Math.abs(a.y-s.y+6)<.4))return
  s.open=!s.open}}
- if(i===4&&!w.caseTaken&&dist(p,caseSpot(w))<1.6)return {label:'Взять термокейс • холод на 6 ч',run:()=>{
+ if(i===4&&!w.caseTaken&&withinReach(w,p,caseSpot(w),1.6))return {label:'Взять термокейс • холод на 6 ч',run:()=>{
+ if(w.caseTaken)return
  w.caseTaken=true
  for(const g of data.sites[4].guaranteed)if(g.def!=='power_05')add(g.def,g.count)
  }}
- if(dist(p,s)>cfg.reach)continue
- if(i===4&&!s.empty)return {label:'Взять резервный блок • 9 кг',run:()=>{s.empty=true;add('power_05',1)}}
+ if(!withinReach(w,p,s))continue
+ if(i===4&&!s.empty)return {label:'Взять резервный блок • 9 кг',run:()=>{if(s.empty)return;s.empty=true;add('power_05',1)}}
  if(i>=5&&!s.empty)return {label:"Обыскать дом",run:()=>{s.empty=true;add(i%2?"drink_01":"pantry_07",1)}}
- if(!s.empty)return {label:'Обыскать • '+names[i],run:()=>{s.empty=true;for(const g of data.sites[i].guaranteed)add(g.def,g.count);if(i===3)for(const item of locker(w.region+'|police',true))add(item,1)}}
+ if(!s.empty)return {label:'Обыскать • '+localNames(w)[i],run:()=>{if(s.empty)return;s.empty=true;for(const g of data.sites[i].guaranteed)add(g.def,g.count);if(i===3)for(const item of locker(w.region+'|police',true))add(item,1)}}
  if(!i){
  if(!w.power&&p.bag.power_05)return {label:'Подключить блок • 600 Вт·ч',run:()=>{add('power_05',-1);w.power=true;w.charge=600}}
  if(!w.stored&&p.bag.clinic_12)return {label:'Убрать кейс в холодильник',run:()=>{
@@ -209,9 +285,9 @@ export function answer(w:World,id:string,serial:number,accept:boolean){
  bag[o.item]=(bag[o.item]||0)+1
  return true
 }
-export function bed(w:World){return {x:w.sites[0].x+3,y:w.sites[0].y+3}}
+export function bed(w:World){return sceneOf(w)?.map.cot??{x:w.sites[0].x+3,y:w.sites[0].y+3}}
 export function canSleep(w:World,p:Hero){
- return dist(p,bed(w))<=2.4&&!p.body.some(b=>b.loss)&&p.food>5&&p.water>5&&
+ return withinReach(w,p,bed(w),2.4)&&!p.body.some(b=>b.loss)&&p.food>5&&p.water>5&&
  !w.mobs.some(z=>dist(z,p)<10&&visible(w,z,p))&&!w.campaign.carrier
 }
 export function action(w:World,id:string,key:string,aim:Point,head=false){
@@ -224,7 +300,7 @@ export function action(w:World,id:string,key:string,aim:Point,head=false){
  if(key==='KeyT'&&canSleep(w,p)){p.wake=w.t+4*hour;return}
  function sound(type:string,pos:Point=p){w.events.push({x:pos.x,y:pos.y,type,t:w.t})}
  if(key==='KeyE'){const a=interaction(w,id);if(a){a.run();sound('use')}}
- if(w.power&&dist(p,w.sites[0])<=cfg.reach){
+ if(w.power&&withinReach(w,p,w.sites[0])){
  const c=w.campaign
  if((key==='Digit4'||key==='Digit5')&&w.sent&&!c.won&&!c.carrier&&!c.cargo&&c.uptime>=4*hour&&!c.scheduled)
  c.scheduled=w.t+(key==='Digit4'?hour/4:hour)
@@ -254,7 +330,7 @@ export function action(w:World,id:string,key:string,aim:Point,head=false){
  if(gun){
  const length=Math.hypot(aim.x,aim.y)
  if(!length)return
- const muzzle={x:p.x+.85*aim.x/length,y:p.y+.85*aim.y/length}
+ const muzzle={x:p.x+.85*aim.x/length,y:p.y+.85*aim.y/length,level:p.level,track:p.track}
  if(!clear(w,muzzle,false,true)||!visible(w,p,muzzle))return
  p.ammo--;p.chamber=p.ammo>0;w.noise={x:p.x,y:p.y,end:w.t+50}}
  sound(gun?'shot':'hit');p.cool=gun?5:11
@@ -271,7 +347,7 @@ export function action(w:World,id:string,key:string,aim:Point,head=false){
  z.hp-=gun?23*(head?1.6:1)*falloff:34
  w.mobs=w.mobs.filter(m=>m.hp>0)
  }}
-export type Input=Point & {run:boolean,slow:boolean}
+export type Input=Point & {run:boolean,slow:boolean,tiles?:RegionStream}
 type Hero=ReturnType<typeof hero>
 function respawn(w:World,p:Hero){
  if(w.players[w.campaign.carrier]===p)dropCargo(w,w.campaign.carrier)
@@ -333,12 +409,12 @@ export function tick(w:World,inputs:Map<string,Input>){
  const sprint=(p.alertness>=10||p.energy>=75)&&leg<70&&d.run&&!d.slow&&!p.winded&&!car
  const speed=d.slow?1.7:sprint?cfg.run:p.bag.power_05?2.7:cfg.walk
  const {x,y}=p
- move(w,p,d,car?cfg.drive:speed*(leg>=45?.65:1)*(p.food<25&&p.bag.power_05?.9:1),car)
+ move(w,p,d,car?cfg.drive:speed*(leg>=45?.65:1)*(p.food<25&&p.bag.power_05?.9:1),car,d.tiles)
  const moving=!car&&(p.x!==x||p.y!==y)
  metabolism(p,moving,moving&&sprint)
  if(p.wake&&w.t>=p.wake)p.wake=0
  if(p.hp<=0){respawn(w,p);continue}
- if(car)Object.assign(w.sites[1],{x:p.x,y:p.y})
+ if(car)Object.assign(w.sites[1],{x:p.x,y:p.y,track:p.track})
  }
  for(const z of w.mobs){
  if(z.cool)z.cool--
@@ -372,6 +448,12 @@ export function tick(w:World,inputs:Map<string,Input>){
 
 // Дома занимают 14 × 12 м. Резервируем ещё по 3 м по периметру.
 export function checkLots(w:World){
+ if(w.geo){
+  const scene=sceneOf(w)
+  if(!scene||scene.map.places.some((s,i)=>i!==1&&(!s.plan||s.plan!==w.sites[i]?.plan||dist(s,w.sites[i])>.01)))
+   throw Error('Привязки зданий изменились')
+  return
+ }
  const lots=w.sites.filter((_,i)=>i!==1).map(s=>({...s,left:s.x-10,right:s.x+10,bottom:s.y-9,top:s.y+9}))
  for(const [i,a] of lots.entries()){
  if(!Number.isFinite(a.x+a.y)||a.x<870||a.x>1120||a.y<890||a.y>1030)throw Error('Дом за границей участка')
@@ -380,13 +462,38 @@ export function checkLots(w:World){
  }
  }
 }
-export function spawnHero(w:World,role:string){
+export function spawnHero(w:World,role:string,index=0){
  const p=hero(role)
+ const scene=sceneOf(w)
+ if(scene){
+  Object.assign(p.bag,fieldSupplies(scene.map.header.terrain))
+  return Object.assign(p,scene.map.spawn[index%scene.map.spawn.length])
+ }
  p.x=w.sites[0].x;p.y=w.sites[0].y-5
  return p
 }
-export function district(key:string){
+export function district(key:string,scene?:Scene){
  const w=fresh()
+ if(scene){
+  const {header:h,places}=scene.map
+  if(key!==h.id)throw Error('Неизвестный регион')
+  w.geo={version:h.version,id:key,seed:h.seed,source:h.source,changes:{},blocked:[]}
+  w.region=key
+  bindScene(w,scene)
+  places.forEach((s,i)=>Object.assign(w.sites[i],s))
+  for(const [j,z] of w.mobs.entries()){
+   const q=places[2+j%3].outside!
+   const random=stream(h.seed,'population',String(j))
+   let at=q
+   for(let n=0;n<16;n++){
+    const candidate={x:q.x+(random()-.5)*16,y:q.y+(random()-.5)*16}
+    if(clear(w,candidate)&&!planAt(scene,candidate)&&dist(candidate,scene.map.spawn[0])>18){at=candidate;break}
+   }
+   Object.assign(z,{x:at.x,y:at.y})
+  }
+  checkLots(w)
+  return w
+ }
  if(!key){checkLots(w);return w}
  let seed=123
  for(const c of key)seed=(Math.imul(seed,31)+c.charCodeAt(0))>>>0

@@ -1,37 +1,90 @@
 import {chromium} from 'playwright'
 import {spawn} from 'node:child_process'
 import {once} from 'node:events'
-import {rmSync,mkdtempSync} from 'node:fs'
+import {rmSync,mkdtempSync,existsSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import assert from 'node:assert/strict'
+const executablePath=process.env.WEBVIEW||(['/usr/bin/chromium','/usr/bin/google-chrome'].find(path=>existsSync(path)))
 const dir=mkdtempSync(join(tmpdir(),'aftersignal-play-'))
 const server=spawn(process.execPath,['server.ts'],{env:{...process.env,PORT:'5199',SAVE:join(dir,'world.json')},windowsHide:true,stdio:['ignore','pipe','inherit']})
 let browser
 try{
  await Promise.race([once(server.stdout,'data'),once(server,'exit').then(()=>{throw Error('server exit')})])
- browser=await chromium.launch({executablePath:process.env.WEBVIEW,headless:true,timeout:12000})
+ browser=await chromium.launch({executablePath,headless:true,timeout:12000})
  console.log(browser.version())
  const errors=[]
  const pages=[]
+ const views=[]
+ const shot=async(page,name)=>{if(process.env.MAP_OUT)await page.screenshot({path:join(process.env.MAP_OUT,name+'.png')})}
  for(const i of [1,2]){
  const page=await browser.newPage({viewport:{width:1280,height:720},locale:'ru-RU'})
  pages.push(page)
- page.setDefaultTimeout(7500)
+ page.setDefaultTimeout(15000)
+ const view={}
+ views.push(view)
+ page.on('websocket',socket=>{
+  const url=new URL(socket.url())
+  if(url.pathname!=='/play')return
+  view.id=url.searchParams.get('id')
+  socket.on('framereceived',({payload})=>{
+   const packet=JSON.parse(payload.toString())
+   if(packet.tiles)view.tiles=packet.tiles
+   if(packet.directions)view.directions=packet.directions
+   if(packet.players)view.world=packet
+  })
+ })
  page.on('pageerror',err=>errors.push(err.stack))
- await page.goto('http://127.0.0.1:5199/?player='+i)
+ page.on('console',message=>{if(message.type()==='error')errors.push(message.text())})
+ await page.goto('http://127.0.0.1:5199/?profile=1&player='+i)
  await page.locator('#scale').click()
  await page.locator('#choose').click()
+ if(i===1){
+  await shot(page,'browser-globe')
+  const search=page.locator('#search')
+  await search.fill('0, 0');await search.press('Enter')
+  assert.ok(await page.locator('#accept').isDisabled())
+  await page.locator('#shore').filter({hasText:'км'}).click()
+  assert.ok(await page.locator('#accept').isEnabled())
+  await search.fill('Казань');await search.press('Enter')
+  await page.locator('#place').filter({hasText:'Казань'}).waitFor()
+  await page.locator('#pin').click()
+  await page.locator('#queue').click()
+  await page.locator('#notice').filter({hasText:'добавлена'}).waitFor()
+  await page.locator('#copyCode').click()
+  await page.locator('#notice').filter({hasText:'Код'}).waitFor()
+  const code=(await page.locator('#notice').innerText()).match(/R\d+-[A-Z0-9]{7}-[A-Z0-9]{7}/)[0]
+  assert.ok(!code.includes(','))
+  await search.fill(code);await search.press('Enter')
+  await page.locator('#place').filter({hasText:'Казань'}).waitFor()
+  await page.locator('#real button').nth(1).click()
+  await page.locator('#details').filter({hasText:'Медпункт вымышлен'}).waitFor()
+ }
  await page.locator('#real button').first().click()
  assert.match(await page.locator('#place').innerText(),/Вадуц/)
+ if(i===1){
+  await page.locator('#turnPreview').click()
+  await page.locator('#mode').selectOption('fill')
+  await page.locator('#details').filter({hasText:'Смоделировано ещё'}).waitFor()
+  await page.locator('#turnPreview').waitFor()
+  await page.locator('#mode').selectOption('map')
+  await page.locator('#turnPreview').waitFor()
+  await shot(page,'browser-preview')
+ }
  await page.locator('#accept').click()
  if(i===2)await page.locator('#medic').click()
+ const entered=performance.now()
  await page.locator('#enter').click()
  await page.locator('#task').waitFor()
  await page.locator('#use').filter({hasText:'Открыть дверь'}).waitFor()
+ console.log('Вход профиля '+i+' в тёплый район',Math.round(performance.now()-entered),'мс')
+ assert.equal(view.world.region,'osm-47.141,9.521~map')
+ assert.equal(view.tiles.warm.length,81)
+ assert.ok(view.tiles.plans.some(p=>p.id===view.world.sites[0].plan))
  }
  const [a,b]=pages
  await a.locator('#clock').filter({hasText:'2/4'}).waitFor()
+ await shot(a,'browser-spawn')
  await a.keyboard.press('Tab')
  await a.keyboard.press('p')
  await b.locator('#task').filter({hasText:'Вам предлагают'}).waitFor()
@@ -46,18 +99,71 @@ try{
  await b.keyboard.press('m')
  await b.waitForTimeout(300)
  if(process.env.MAP_OUT)await b.screenshot({path:join(process.env.MAP_OUT,'browser-map.png')})
+ await b.keyboard.press('Shift+5')
+ const until=Date.now()+5000
+ while(!views[1].directions&&Date.now()<until)await b.waitForTimeout(100)
+ const route=views[1].directions
+ assert.ok(route?.mode==='car'&&route.path.distance>700&&route.target===4)
+ await b.mouse.move(440,360);await b.mouse.wheel(0,-400)
+ await b.waitForTimeout(300)
+ await shot(b,'browser-route')
+ await b.keyboard.press('r')
+ while(!views[1].directions.avoid&&Date.now()<until)await b.waitForTimeout(75)
+ const alt=views[1].directions
+ assert.ok(alt.avoid&&!alt.path?.lanes.includes(alt.avoid))
  await b.keyboard.press('m')
  await b.locator('#clock').waitFor()
- await a.keyboard.down('w');await a.keyboard.down('d')
- await a.waitForTimeout(1250)
- await a.keyboard.up('w');await a.keyboard.up('d')
+ // Move with real keys. A mapped entrance can face any direction. Only read incoming snapshots.
+ const view=views[0],held=new Set()
+ const start=view.world.players[view.id]
+ for(let step=0;step<60;step++){
+  const q=view.world.players[view.id],s=view.world.sites[0]
+  const x=s.x-q.x,y=s.y-q.y
+  if(Math.hypot(x,y)<1.02)break
+  const best=['d','w','a','s'].map((key,i)=>({key,advance:[x+y,y-x,-x-y,x-y][i]}))
+    .sort((a,b)=>b.advance-a.advance)[0].key
+  for(const key of held)if(key!==best){await a.keyboard.up(key);held.delete(key)}
+  if(!held.has(best)){await a.keyboard.down(best);held.add(best)}
+  await a.waitForTimeout(75)
+ }
+ for(const key of held)await a.keyboard.up(key)
+ const moved=view.world.players[view.id]
+ assert.ok(Math.hypot(moved.x-start.x,moved.y-start.y)>1.8)
+ assert.equal(view.world.sites[0].open,true)
+ assert.equal(views[1].world.sites[0].open,true)
  await a.locator('#use').filter({hasText:'Обыскать'}).waitFor()
  await a.keyboard.press('e')
  await a.keyboard.press('Tab')
  await a.locator('#bag').filter({hasText:'Приёмник'}).waitFor()
  if(process.env.MAP_OUT)await a.screenshot({path:join(process.env.MAP_OUT,'browser-bag.png')})
+ assert.equal(view.world.sites[0].empty,true)
+ await a.keyboard.press('Tab')
+ for(let j=0;j<4;j++){
+  await a.keyboard.press('x');await a.waitForTimeout(120)
+  await shot(a,'browser-angle-'+j)
+ }
+ const report=async (page)=>{
+  await page.waitForFunction(()=>performance.getEntriesByName('rotline.draw').length>=60)
+  const metrics=await page.evaluate(()=>{
+   const frames=performance.getEntriesByName('rotline.draw').map(m=>m.duration).sort((a,b)=>a-b)
+   return {size:[innerWidth,innerHeight],frames:frames.length,p95:Math.round(frames[Math.ceil(frames.length*.95)-1]*100)/100,heapMiB:Math.round(performance.memory.usedJSHeapSize/1048576)}
+  })
+  console.log('Отрисовка, мс',metrics)
+ }
+ await report(a)
+ await a.setViewportSize({width:1920,height:1080})
+ await a.evaluate(()=>performance.clearMeasures('rotline.draw'))
+ await report(a)
+ await shot(a,'browser-1080')
+ await a.setViewportSize({width:1280,height:720})
+ await a.reload()
+ await a.locator('#enter').click()
+ await a.locator('#clock').filter({hasText:'2/4'}).waitFor()
+ await a.keyboard.press('Tab')
+ await a.locator('#bag').filter({hasText:'Приёмник'}).waitFor()
+ assert.equal(view.world.sites[0].empty,true)
  assert.deepEqual(errors,[])
- console.log('OK • два профиля, 1280×720, 160%, Вадуц, общая дверь, карта и обыск')
+ console.log('OK • два профиля, 1280×720, 160%, Вадуц, перенос на сушу, очередь, код, оба режима, общая дверь, карта, обыск, 4 ракурса и переподключение')
 }finally{
  await browser?.close()
  if(server.exitCode===null){server.kill();await once(server,'exit')}

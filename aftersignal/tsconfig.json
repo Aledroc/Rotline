@@ -1,1 +1,26 @@
-{"compilerOptions":{"target":"ES2023","module":"ESNext","moduleResolution":"bundler","resolveJsonModule":true,"allowImportingTsExtensions":true,"skipLibCheck":true,"noEmit":true,"types":["node","vite/client"]},"include":["*.ts"]}
+{
+  "compilerOptions": {
+    "target": "ES2023",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "resolveJsonModule": true,
+    "allowImportingTsExtensions": true,
+    "skipLibCheck": true,
+    "noEmit": true,
+    "allowJs": true,
+    "types": [
+      "node",
+      "vite/client"
+    ],
+    "lib": [
+      "es2024",
+      "dom",
+      "dom.iterable"
+    ]
+  },
+  "include": [
+    "*.ts",
+    "worldgen/**/*.ts",
+    "tests/**/*.ts"
+  ]
+}

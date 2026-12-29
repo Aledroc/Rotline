@@ -1,8 +1,7 @@
 import {spawn} from 'node:child_process'
 import {once} from 'node:events'
 import {randomUUID} from 'node:crypto'
-import {unlinkSync,existsSync,writeFileSync,readFileSync} from 'node:fs'
-import {setTimeout as delay} from 'node:timers/promises'
+import {unlinkSync,existsSync} from 'node:fs'
 import assert from 'node:assert/strict'
 const SAVE='test-'+randomUUID()+'-world.json'
 let server
@@ -22,10 +21,11 @@ const ids=[randomUUID(),randomUUID()]
 const connect=()=>Promise.all(ids.map((id,i)=>join(id,i?'medic':'mechanic')))
 function controller(s,i){
  const me=()=>s.world.players[ids[i]]
- const next=()=>once(s,'message',{signal:AbortSignal.timeout(3000)})
+ let sequence=0
  async function send(x=0,y=0,key=undefined){
- s.send(JSON.stringify({x,y,key,run:true}))
- await next()
+ const inputSeq=++sequence,signal=AbortSignal.timeout(3000)
+ s.send(JSON.stringify({x,y,key,run:true,inputSeq}))
+ do{await once(s,'message',{signal})}while(s.world.inputAck!==inputSeq)
  }
  const use=(key='KeyE')=>send(0,0,key)
  async function go(x,y){
@@ -45,7 +45,7 @@ function controller(s,i){
  if(!s.world.sites[i].open)await use()
  await go(x,y);await use();await go(x,y-8)
  }
- return {go,path,visit,use,me,next}
+ return {go,path,visit,use,me,send}
 }
 try{
  await start()
@@ -66,7 +66,7 @@ try{
  await m.path([1090,996],[1090,985],[1009,955],[979,933],[919,921],[900,910],[900,920])
  await m.use()
  })()])
- await use();await m.next()
+ await use();await m.send()
  for(const s of [a,b]){
  assert.ok(s.world.sent&&s.world.stored&&!s.world.spoiled)
  assert.equal(s.world.dead.length,0)

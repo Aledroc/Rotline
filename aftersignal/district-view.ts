@@ -1,0 +1,259 @@
+import {localNames} from './worldgen/scenario.ts'
+import {ready,type World} from './sim.ts'
+import {around,byId,distance,type XY} from './worldgen/spatial.ts'
+import {outlinePath,lerp,offset,nearest,distance2,inShape,type Shape} from './worldgen/shape.ts'
+import {isOpen,planAt,pointOf,siteFor,type Scene,type Piece,type Plan} from './worldgen/scene.ts'
+import {roleName} from './worldgen/roles.ts'
+
+type Tools={
+ c:CanvasRenderingContext2D,k:number,rad:number,
+ xy:(x:number,y:number,h?:number)=>number[],queue:(pos:XY,paint:()=>void)=>void,
+ box:(x:number,y:number,w:number,d:number,h:number,top:string,l:string,r:string)=>void,
+ label:(x:number,y:number,text:string,color?:string)=>void,
+ glow:(x:number,y:number,r:number,color:string)=>void
+}
+const roofs=['#596668','#835b47','#526362','#726964','#625d57','#69524c']
+const fronts=['#acafa2','#bfaa8e','#8d9f9b','#ac9482','#b3a78a','#9b8776']
+type SurfaceLayer={image:HTMLCanvasElement,key:string,tx:number,ty:number}
+const layers=new WeakMap<Scene,SurfaceLayer>()
+const mathNoise=(x:number,y:number)=>Math.abs(Math.sin(x*128.3+y*71.7)*43758)%1
+/** Local metric geometry, projected by the same camera as the hero and vehicle. */
+export function drawDistrict(w:World,scene:Scene,id:string,goal:number,tools:Tools){
+ const {xy,k,rad,queue,box,glow,label}=tools
+ let c=tools.c
+ const player=w.players[id],level=player.level??0,home=planAt(scene,player)
+ const {width:W,height:H}=c.canvas
+ const area=around(player,rad+19)
+ const plans=scene.index.query(area).filter(p=>p.level===level).sort(byId)
+ const terrain=scene.map.header.terrain
+ const snow=terrain==='polar'
+ const [x0,y0]=xy(0,0),[x1,y1]=xy(1,0),[x2,y2]=xy(0,1)
+ const M=[x1-x0,y1-y0,x2-x0,y2-y0,x0,y0] as const
+ const pos=(p:XY,h=0)=>xy(p.x,p.y,h)
+ const depth=(q:XY)=>pos(q)[1]
+ function fill(color:string,...points:number[][]){
+  c.beginPath()
+  for(const [x,y] of points)c.lineTo(x,y)
+  c.closePath();c.fillStyle=color;c.fill()
+ }
+ function polygon(shape:Shape,h:number,colour:string,edge?:string,size=1,dx=0,dy=0){
+  outlinePath(c,shape,(x,y)=>xy(x+dx,y+dy,h))
+  c.fillStyle=colour;c.fill('evenodd')
+  if(edge){c.lineWidth=size;c.strokeStyle=edge;c.stroke()}
+ }
+ function line(a:number[],b:number[],color:string,width=1){
+  c.beginPath();c.moveTo(a[0],a[1]);c.lineTo(b[0],b[1]);c.strokeStyle=color;c.lineWidth=width;c.stroke()
+ }
+ function surface(margin=0){
+  const streets=scene.roads.query(area).sort((a,b)=>a.level-b.level||byId(a,b))
+  c.fillStyle=snow?'#b0c1c6':terrain==='island'?'#9c9566':'#4a584b'
+  c.fillRect(-margin,-margin,W+margin*2,H+margin*2)
+  const masks=scene.obstacles.query(area)
+  const shades:Record<string,string>={forest:snow?'#acbdc1':'#314b40',park:'#52674b',water:'#305968'}
+  for(const kind of ['forest','park','water'])for(const mask of masks)if(mask.kind===kind){
+   polygon(mask.shape,0,shades[kind],kind==='water'?'#719796':undefined,k*.28)
+  }
+  // Ground grain is anchored in world metres. Changing camera quadrant never changes generation.
+  c.save()
+  c.transform(...M)
+  for(let i=0;i<2;i++){
+   c.fillStyle=i?'#d4d29927':'#142f3244'
+   c.beginPath()
+   for(let x=Math.floor(area.left);x<area.right;x++)for(let y=Math.floor(area.bottom);y<area.top;y++){
+    const n=mathNoise(x,y)
+    if(i?n>.12:n<.86)continue
+    c.rect(x+n,y+n*.5,.12+n*.26,.08)
+   }
+   c.fill()
+  }
+  c.lineCap='round';c.lineJoin='round'
+  for(const layer of [-1,0,1]){
+   const roads=streets.filter(r=>Math.sign(r.level)===layer)
+   for(let pass=0;pass<3;pass++)for(const r of roads){
+    if(pass===2&&(!r.vehicle||r.width<5.5||r.tunnel))continue
+    const road=r.vehicle?(r.tunnel?'#313f41':r.bridge?'#535c5b':snow?'#66767c':'#3e4544'):'#857c63'
+    c.lineWidth=pass===0?r.width+(r.vehicle?1.6:.4):pass===1?r.width:.12
+    c.setLineDash(pass===2?[2,3]:r.tunnel?[3,3]:[])
+    c.strokeStyle=pass===0?(r.bridge?'#bbb7a3':r.vehicle?'#747769':'#596255'):pass===1?road:'#c6b375'
+    c.beginPath();c.moveTo(r.a.x,r.a.y);c.lineTo(r.b.x,r.b.y);c.stroke()
+   }
+  }
+  c.restore()
+ }
+ // A static surface includes roads, water and floors. Moving entities and door leaves
+ // are always drawn on top. Reuse an overscanned layer throughout short steps.
+ const layerKey=[W,H,k,level,Math.sign(M[1]),Math.sign(M[3])].join('/')
+ const margin=Math.ceil(k*6)
+ let layer=layers.get(scene)
+ function ground(pad:number){
+  surface(pad)
+  for(const p of plans)polygon(p.shape,0,'#11262750',undefined,1,1.3,-1.7)
+  for(const p of plans)paving(p,0,false)
+ }
+ if(!layer||layerKey!==layer.key||Math.abs(x0-layer.tx)>margin-1||Math.abs(y0-layer.ty)>margin-1){
+  const image=layer?.image??document.createElement('canvas')
+  const ctx=image.getContext('2d')
+  if(ctx){
+   image.width=W+margin*2;image.height=H+margin*2
+   ctx.translate(margin,margin)
+   c=ctx;ground(margin);c=tools.c
+   layer={image,key:layerKey,tx:x0,ty:y0}
+   layers.set(scene,layer)
+  }else ground(0)
+ }
+ if(layer)c.drawImage(layer.image,x0-layer.tx-margin,y0-layer.ty-margin)
+ if(terrain==='island'){
+  for(let i=0;i<11;i++){
+   const y=948+i*.72
+   box(1056,y,1.9,.34,.21,'#aa845d','#564336','#775744')
+   if(i%3===0)for(const x of [1054,1058])box(x,y,.16,.17,.6,'#cfb482','#614531','#85694b')
+  }
+ }
+ if(terrain==='forest'||terrain==='island'){
+  for(let x=Math.floor(area.left/4)*4;x<area.right;x+=4)for(let y=Math.floor(area.bottom/4)*4;y<area.top;y+=4){
+   const n=mathNoise(x,y)
+   if(n<.46)continue
+   const q={x:x+n*4,y:y+mathNoise(y,x)*4}
+   const [u,v]=pos(q)
+   if(u< -k*2||u>W+2*k||v<0||v>H+k*6||distance(player,q)<2||
+    plans.some(p=>inShape(q,p.shape)||p.walls.some(e=>distance2(q,e.a,e.b)<4))||
+    scene.water.query(around(q,.4)).some(m=>inShape(q,m.shape)))continue
+   queue(q,()=>{
+    const size=.7+n*.4
+    box(q.x,q.y,.13,.13,1.4*size,'#8e735a','#554333','#3d372f')
+    for(let i=0;i<4;i++){
+     const b=(1.34-i*.16)*k*size,h=v-k*(1+i*.7)*size
+     fill(i<2?'#203f34':'#2f5441',[u-b,h],[u,h-2*k],[u+b,h],[u,h+.42*k])
+     fill(i<2?'#2a4d3e':'#416248',[u-b,h],[u,h-2*k],[u-b*.14,h],[u,h+.42*k])
+    }
+   })
+  }
+ }
+ function paving(p:Plan,h:number,roof:boolean){
+  const tone=roof?(snow?'#b1bdbc':roofs[p.colour]):p.kind==='garage'?'#686f6c':'#918d79'
+  polygon(p.shape,h,tone,roof?'#273a3b':'#303e3a',roof?k*.22:1.6)
+  c.save()
+  c.clip('evenodd')
+  const m=roof?1.2:1,box=p.bounds
+  const dx=Math.max(box.left,area.left),dy=Math.max(box.bottom,area.bottom)
+  const u=Math.min(box.right,area.right),v=Math.min(box.top,area.top)
+  for(let x=Math.floor(dx/m)*m;x<=u;x+=m){
+   line(xy(x,dy,h),xy(x,v,h),roof?'#14262765':'#534d404c',roof?2:1)
+   if(roof)line(xy(x+.08,dy,h),xy(x+.08,v,h),'#fafbc02c')
+  }
+  for(let y=Math.floor(dy);y<=v;y+=roof?6:m)line(xy(dx,y,h),xy(u,y,h),roof?'#2634355a':'#534d404c')
+  c.restore()
+  if(roof){
+   outlinePath(c,p.shape,(x,y)=>xy(x,y,h))
+   c.strokeStyle='#b9bca962';c.lineWidth=k*.08;c.stroke()
+  }
+ }
+ function wall(p:Plan,s:Piece,cut:boolean){
+  const q=pointOf(s),{a,b}=s
+  const [u,v]=pos(a),[x,y]=pos(b)
+  if(Math.max(x,u)<-10||Math.min(x,u)>W+10||Math.min(v,y)>H+4*k||Math.max(v,y)<-6)return
+  const shade=(x-u)*(v-y)>0
+  const colour=shade?'#6a736b':fronts[p.colour]
+  const isDoor=s.kind==='door',isWindow=s.kind==='window',open=isOpen(w,s)
+  // Strip facing walls down to their sills when the camera is inside a room.
+  const h=cut&&depth(nearest(player,s))>H/2-5?.43:3.1
+  const quad=(low:number,high:number,colour:string,l=a,r=b)=>{
+   if(high>low)fill(colour,pos(l,low),pos(r,low),pos(r,high),pos(l,high))
+  }
+  if(open){
+   line(pos(a),pos(b),isDoor?'#ace0ad':'#87aa8d',k*.24)
+   if(isDoor){
+    const leaf=offset(a,s.normal!,distance(a,b))
+    quad(0,Math.min(h,2.25),'#895236',a,leaf)
+    line(pos(a,Math.min(h,2.25)),pos(leaf,Math.min(h,2.25)),'#ffb957',k*.12)
+   }
+   if(h>2.5)quad(2.5,h,colour)
+  }else{
+   quad(0,h,colour)
+   quad(0,.27,shade?'#43504d':'#5a6157')
+   if(isDoor){
+    const cap=Math.min(2.4,h)
+    quad(0,cap,'#503727')
+    const l=lerp(a,b,.06),r=lerp(a,b,.94)
+    quad(.06,cap-.04,shade?'#a25735':'#c77d45',l,r)
+    if(cap>1){
+     quad(1.42,2.06,'#5d6151',lerp(l,r,.18),lerp(l,r,.82))
+     quad(.96,1.05,'#f3d9a1',lerp(a,b,.66),lerp(a,b,.86))
+    }
+    line(pos(a,cap),pos(b,cap),'#ffc576',k*.12)
+   }
+   if(isWindow){
+    if(h>1){
+     quad(.82,2.45,'#2c3c3a')
+     quad(.97,2.31,shade?'#34525b':'#51717a',lerp(a,b,.06),lerp(a,b,.94))
+     line(pos(q,.92),pos(q,2.38),'#b2b7a3',.085*k)
+     line(pos(a,1.78),pos(b,1.78),'#a6a996',k*.05)
+     line(pos(a,.92),pos(b,.92),'#d0d1b3',k*.14)
+    }else line(pos(a,h),pos(b,h),'#81c7cd',k*.21)
+   }
+  }
+  if(!open||h>2.5)line(pos(a,h),pos(b,h),isDoor&&h<1?'#ffc475':isWindow&&h<1?'#97ddd9':'#d7cfae',k*.1)
+  if(isDoor){
+   const [dx,dy]=pos(q,.14)
+   glow(dx,dy,1.65*k,open?'#c1ffbd66':'#ffb35588')
+   line(pos(a),pos(b),open?'#acf6c5':'#ffd083',k*.1)
+  }
+ }
+ function fixtures(p:Plan,index:number){
+  const access=p.access
+  if(!access)return
+  const empty=siteFor(w,p.id)?.empty||w.geo?.changes[p.id]?.empty
+  const {x,y}=access
+  queue(access,()=>{
+   box(x,y,.62,.44,.72,empty?'#565d55':'#f6b865','#63513b','#88663b')
+   if(!empty)box(x,y,.08,.45,.74,'#65553e','#493b2c','#5a4631')
+   if(index===0&&w.power){
+    const [u,v]=xy(x,y,.88)
+    glow(u,v,k*1.6,ready(w)?'#77ff88':'#ffb35588')
+    c.fillStyle=ready(w)?'#88ff87':'#ffab50';c.fillRect(u-3,v-3,6,6)
+   }
+  })
+  if(index===0){
+   const b=scene.map.cot
+   queue(b,()=>{
+    box(b.x,b.y,1.08,.46,.48,'#678e87','#384c46','#4b615c')
+    box(b.x+.72,b.y,.28,.42,.55,'#e1d7bc','#a29980','#b9ac92')
+    if(distance(player,b)<2.4){
+     const [u,v]=pos(b,1.1);label(u,v,'T · Сон','#e5e3c9')
+    }
+   })
+   if(w.lamps&&w.charge>0){const [u,v]=pos(access,1.5);glow(u,v,k*8,'#ffe39288')}
+  }else if(index===4&&!w.caseTaken){
+   const b=scene.map.case
+   queue(b,()=>{
+    box(b.x,b.y,.59,.38,.55,'#b3f6ef','#1c545d','#348998')
+    box(b.x,b.y,.11,.39,.57,'#fffada','#ddd','#fff')
+   })
+  }
+ }
+ const ranked=plans.map(p=>({p,front:Math.max(...p.shape[0].map(([x,y])=>xy(x,y)[1]))})).sort((a,b)=>a.front-b.front)
+ for(const {p} of ranked){
+  const index=w.sites.findIndex(s=>s.plan===p.id)
+  const isHere=p===home
+  const close=p.walls.some(e=>distance2(player,e.a,e.b)<1.9**2)
+  const cut=isHere||close
+  const parts=p.walls.slice().sort((a,b)=>depth(pointOf(a))-depth(pointOf(b)))
+  if(cut){
+   for(const s of parts)queue(nearest(player,s),()=>wall(p,s,true))
+   if(isHere||p.access&&distance(p.access,player)<3)fixtures(p,index)
+  }else{
+   // A narrow street may put the hero behind a foreground roof. Reveal the silhouette.
+   const obscures=inShape({x:player.x+Math.sign(M[1])*3.1,y:player.y+Math.sign(M[3])*3.1},p.shape)
+   if(obscures)c.globalAlpha=.48
+   for(const s of parts)wall(p,s,false)
+   paving(p,3.1,true)
+   c.globalAlpha=1
+  }
+  if(index>=0||isHere){
+   const name=index>=0?localNames(w)[index]:roleName(p.uses[0]?.kind??p.kind)
+   const spot=isHere?p.access??p.anchor:p.approach??p.anchor
+   const [u,v]=pos(spot,isHere?2.8:4.7)
+   if(u>0&&u<W&&v>0&&v<H)label(u,v,name+(index===0&&w.power?' • 220 В':''),index===goal?'#ffbf6a':'#edecd6')
+  }
+ }
+}

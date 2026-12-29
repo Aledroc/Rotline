@@ -224,3 +224,119 @@ THIS SOFTWARE.
 ## География районов
 © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). Набор regions.json предоставляется по [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). [Снимок Geofabrik 261228](https://download.geofabrik.de/europe/liechtenstein/liechtenstein-261228.osm.pbf), SHA-256 83e3683f01fce4e289c6c37c2eb1f4cdcfed1bf4708d0ce9dba5d9b8aec4005a. Region-import.mjs выделяет центры и отрезки дорог в местной системе. При распространении сохранять указание авторства, ссылку на лицензию и доступ к производной базе на тех же условиях. В игре карта рисуется из локальных данных.
 Инструмент импорта [osm-pbf-parser 2.3.0](https://github.com/substack/osm-pbf-parser) сообщает MIT and LGPL. Только для разработки. Ревизии зависимостей зафиксированы в package-lock.json.
+
+## [earcut 3.3.0](https://registry.npmjs.org/earcut/-/earcut-3.3.0.tgz) · ISC
+
+ISC License
+
+Copyright (c) 2026, Mapbox
+
+Permission to use, copy, modify, and/or distribute this software for any purpose
+with or without fee is hereby granted, provided that the above copyright notice
+and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH
+REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY AND
+FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY SPECIAL, DIRECT,
+INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS
+OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER
+TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF
+THIS SOFTWARE.
+
+## [geographiclib-geodesic 2.2.0](https://registry.npmjs.org/geographiclib-geodesic/-/geographiclib-geodesic-2.2.0.tgz) · MIT
+
+The MIT License (MIT).
+
+Copyright (c) 2011-2022, Charles Karney
+
+Permission is hereby granted, free of charge, to any person
+obtaining a copy of this software and associated documentation
+files (the "Software"), to deal in the Software without
+restriction, including without limitation the rights to use, copy,
+modify, merge, publish, distribute, sublicense, and/or sell copies
+of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be
+included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+NONINFRINGEMENT.  IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT
+HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+DEALINGS IN THE SOFTWARE.
+
+## [polygon-clipping 0.15.7](https://registry.npmjs.org/polygon-clipping/-/polygon-clipping-0.15.7.tgz) · MIT
+
+The MIT License (MIT)
+
+Copyright (c) 2018 Mike Fogel <mike@fogel.ca> - covers everything not specially attributed to others below.
+
+Copyright (c) 2016 Alexander Milevski <info@w8r.name> - covers all portions originally part of github:w8r/martinez, from which this project was forked on Febuary 2, 2018.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+## [robust-predicates 3.0.3](https://registry.npmjs.org/robust-predicates/-/robust-predicates-3.0.3.tgz) · Unlicense
+
+This is free and unencumbered software released into the public domain.
+
+Anyone is free to copy, modify, publish, use, compile, sell, or
+distribute this software, either in source code form or as a compiled
+binary, for any purpose, commercial or non-commercial, and by any
+means.
+
+In jurisdictions that recognize copyright laws, the author or authors
+of this software dedicate any and all copyright interest in the
+software to the public domain. We make this dedication for the benefit
+of the public at large and to the detriment of our heirs and
+successors. We intend this dedication to be an overt act of
+relinquishment in perpetuity of all present and future rights to this
+software under copyright law.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
+IN NO EVENT SHALL THE AUTHORS BE LIABLE FOR ANY CLAIM, DAMAGES OR
+OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE,
+ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
+OTHER DEALINGS IN THE SOFTWARE.
+
+For more information, please refer to <http://unlicense.org>
+
+## [splaytree 3.2.4](https://registry.npmjs.org/splaytree/-/splaytree-3.2.4.tgz) · MIT
+
+The MIT License (MIT)
+
+Copyright (c) 2019 Alexander Milevski <info@w8r.name>
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of
+this software and associated documentation files (the "Software"), to deal in
+the Software without restriction, including without limitation the rights to
+use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software is furnished to do so,
+subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS
+FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR
+COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER
+IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
+CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+## Снимки карт новых районов
+
+База в geo/city.json.gz и geo/rural.json.gz (каждый файл содержит основной и дополненный варианты), сведения в geo/manifest.json и отчёт geo/report.json получены из указанного выше снимка Лихтенштейна Geofabrik 28 декабря 2026 года. © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). Производная база предоставляется на условиях [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Свободный доступ к ней есть на экране «Авторы и источники» и в папке geo распространяемой сборки. Новый импортёр tools/import-geography.mjs переводит WGS84 в локальные метры, соединяет отношения, исключает личные контакты, разрешает перекрытия, связывает функции, размещает игровые двери и дополнительные здания, сохраняет производный пакет. Обстановка и сценарий вымышлены. Не использовать для навигации вне игры. Условия программы и игровых ресурсов учитываются отдельно.
+
+[Города](https://naturalearth.s3.amazonaws.com/5.1.2/50m_cultural/ne_50m_populated_places.zip) v5.1.2 и [реки](https://naturalearth.s3.amazonaws.com/5.1.2/50m_physical/ne_50m_rivers_lake_centerlines.zip) v5.0.0 из Natural Earth 1:50m, [public domain](https://www.naturalearthdata.com/about/terms-of-use/). В geo/places.json 1 251 населённый пункт, локализация, координаты и приближённая привязка крупной реки для различения названий. Это ближайший подписанный объект упрощённого слоя. Файлы получены 29.12.2026, контрольные суммы и состав полей в tools/import-places.mjs. Внешняя утилита GDAL ogr2ogr использована только при подготовке.
+
+Уведомления о библиотеках, попавших в клиент, собирает Vite в dist/THIRD-PARTY-NOTICES.md. Новые серверные зависимости в этом документе включают ISC, MIT и Unlicense. Контрольные суммы исходных пакетов в package-lock.json. До публичного выпуска требуется отдельная проверка условий распространения.

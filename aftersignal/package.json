@@ -2,14 +2,27 @@
   "name": "aftersignal",
   "version": "1.0.0",
   "description": "",
+  "imports": {
+    "#atlas": {
+      "browser": "./worldgen/atlas.browser.ts",
+      "default": "./worldgen/atlas.node.ts"
+    }
+  },
   "scripts": {
-    "test": "node audit.mjs && node --test test.ts && node network.mjs && node trade.mjs",
+    "test": "node audit.mjs && node --test test.ts tests/*.test.ts && node network.mjs && node trade.mjs",
+    "test:world": "node tools/test-world.mjs",
+    "test:render": "node render-check.mjs",
+    "test:performance": "node --expose-gc tools/benchmark.mjs",
+    "test:seeds": "node tools/validate-seeds.mjs",
     "test:browser": "node browser-test.mjs",
     "test:route": "node route.mjs",
     "dev": "node server.ts",
-    "build": "node assets.mjs && tsc && vite build",
-    "import:regions": "node region-import.mjs",
-    "import": "node import.mjs"
+    "build": "node assets.mjs && tsc && vite build && node tools/package-data.mjs",
+    "debug:regions": "node tools/geo-report.mjs",
+    "import:regions": "node tools/import-geography.mjs",
+    "import": "node import.mjs",
+    "import:legacy": "node region-import.mjs",
+    "import:places": "node tools/import-places.mjs"
   },
   "keywords": [],
   "author": "",
@@ -20,8 +33,11 @@
     "@types/topojson-client": "^3.1.5",
     "@types/ws": "^8.18.2",
     "d3-geo": "^3.1.2",
+    "earcut": "3.3.0",
+    "geographiclib-geodesic": "2.2.0",
     "pixi.js": "^8.24.0",
     "playwright": "^1.66.1",
+    "polygon-clipping": "0.15.7",
     "topojson-client": "^3.1.0",
     "tsx": "^4.23.16",
     "typescript": "^7.1.2",
