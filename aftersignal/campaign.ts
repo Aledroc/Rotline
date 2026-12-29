@@ -2,7 +2,7 @@ import type {World,Point} from './sim.ts'
 
 export const hour=3000
 export function campaign(){
- return {reserve:false,antenna:false,aid:false,supplies:0,uptime:0,scheduled:0,deadline:0,
+ return {reserveUsed:false,antenna:false,aid:false,supplies:0,uptime:0,scheduled:0,deadline:0,
  carrier:'',cargo:null as Point|null,partial:0,won:false,attempts:0}
 }
 const distance=(a:Point,b:Point)=>Math.hypot(a.x-b.x,a.y-b.y)
@@ -38,7 +38,9 @@ export function mission(w:World,id:string){
  }
  if(c.won)return goal(2,'Конвой прибыл · район снабжён')
  if(c.cargo){
- if(c.carrier)return goal(2,c.carrier===id?'Донести спасённый груз':'Напарник спасает груз','Сдать груз • частичная доставка',()=>{
+ if(c.carrier&&c.carrier!==id)return goal(2,'Напарник спасает груз')
+ if(c.carrier)return goal(2,'Донести спасённый груз','Сдать груз • частичная доставка',()=>{
+ if(c.carrier!==id||!c.cargo)return
  c.partial++;c.carrier='';c.cargo=null;c.scheduled=0
  p.bag.med_01=(p.bag.med_01||0)+1
  })
@@ -55,15 +57,29 @@ export function mission(w:World,id:string){
  if(c.supplies<3){
  const n=c.supplies,key=items[n]
  const text='Доставить '+titles[n]+' в мастерскую'
- if(!c.reserve&&!p.bag[key])return goal(0,'Пополнить запасы для рейса','Взять из резерва • '+titles[n],()=>{
- c.reserve=true
+ if(p.bag[key]>0)return goal(2,text,'Передать '+titles[n],()=>{
+   if(c.supplies!==n||!(p.bag[key]>0))return
+   p.bag[key]--
+   c.supplies++
+   c.reserveUsed=false
  })
- return goal(2,text,'Передать '+titles[n],()=>{if(!c.reserve)p.bag[key]--;c.reserve=false;c.supplies++})
+ const holder=Object.values(w.players).find(a=>a.online&&a.bag[key]>0)
+ if(holder)return goal(-1,'Попросить у напарника '+titles[n]+' · он передаёт через Tab → P','',undefined,holder)
+ const pack=w.dead.find(a=>a.bag[key]>0)||
+   Object.values(w.players).find(a=>!a.online&&a.bag[key]>0)
+ if(pack)return goal(-1,'Забрать '+titles[n]+' из оставленной сумки','',undefined,pack)
+ if(c.reserveUsed)return goal(2,'Резерв исчерпан · найти '+titles[n]+' для мастерской')
+ return goal(0,'Взять '+titles[n]+' в прачечной','Взять из резерва • '+titles[n],()=>{
+   if(c.supplies!==n||c.reserveUsed||p.bag[key]>0)return
+   p.bag[key]=1
+   c.reserveUsed=true
+ })
  }
  if(c.uptime<4*hour)return goal(0,'До готовности '+Math.ceil((4*hour-c.uptime)/50)+' игровых мин')
  if(!c.scheduled)return goal(0,'Выбрать отправление [4] +15 мин  [5] +60 мин')
  if(w.t<c.scheduled)return goal(0,'Выезд через '+Math.ceil((c.scheduled-w.t)/50)+' игровых мин')
- return goal(0,'Окно отправления открыто','Принять груз • 2 игровых часа',()=>{
+ if(w.t>c.scheduled+hour)return goal(0,'Окно закрыто · назначить новый рейс')
+ return goal(0,'До закрытия окна '+Math.ceil((c.scheduled+hour-w.t)/50)+' игровых мин','Принять груз • 2 игровых часа',()=>{
  c.carrier=id;c.attempts++;c.deadline=w.t+2*hour;c.scheduled=0
  })
 }

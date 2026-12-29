@@ -40,6 +40,13 @@ if(w.version===6){
  }
  w.version=7
 }
+if(w.version===7){
+ // Старый общий резерв не имел владельца. Возвращаем его на склад.
+ const legacy=w.campaign as typeof w.campaign & {reserve?:boolean}
+ delete legacy.reserve
+ legacy.reserveUsed=false
+ w.version=8
+}
 if(w.version!==cfg.version)throw Error('Несовместимый мир')
 for(const p of Object.values(w.players)){p.online=false;p.wake=0;p.alertness??=100}
 dropCargo(w,w.campaign.carrier)

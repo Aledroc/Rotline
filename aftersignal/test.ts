@@ -374,3 +374,83 @@ test('COM-03 • шесть отмен с пустым и полным патр�
  stripWeapon(p);assert.equal(p.bag.ammo_01,chamber?16:12);assert.equal(p.bag.ammo_08,2)
  }
 })
+
+import {mission,missionAction} from './campaign.ts'
+import {give,answer,target} from './sim.ts'
+
+function convoyFixture(){
+ const w=fresh()
+ Object.assign(w,{sent:true,power:true,charge:500,radio:true,stored:true})
+ w.campaign.antenna=true
+ for(const s of w.sites){s.open=true;s.empty=true}
+ const a=w.players.a=hero('mechanic'),b=w.players.b=hero('medic')
+ a.bag={};b.bag={}
+ const at=(p:Point,i:number)=>Object.assign(p,{x:w.sites[i].x,y:w.sites[i].y})
+ at(a,0);at(b,2)
+ const use=(id:string)=>action(w,id,'KeyE',w.players[id])
+ return {w,a,b,at,use}
+}
+
+test('Снабжение • два пустых рюкзака не заменяют доставку, обмен переносит предмет',()=>{
+ const {w,a,b,at,use}=convoyFixture()
+ const stale=missionAction(w,'a')!
+ use('a');stale.run()
+ assert.equal(a.bag.drink_01,1)
+ use('b')
+ assert.equal(w.campaign.supplies,0)
+ assert.match(target(w,'b').text,/напарника/)
+ at(b,0);use('b')
+ assert.equal(b.bag.drink_01,undefined)
+ give(w,'a','drink_01')
+ assert.ok(answer(w,'b',w.offers[0].serial,true))
+ assert.equal(a.bag.drink_01,0)
+ at(b,2);use('b');use('b')
+ assert.equal(b.bag.drink_01,0)
+ assert.equal(w.campaign.supplies,1)
+ assert.equal(w.campaign.reserveUsed,false)
+})
+
+test('Снабжение • выход, рюкзак погибшего и расход последнего резерва',()=>{
+ const {w,a,b,at,use}=convoyFixture()
+ use('a');a.online=false
+ w.sites[0].open=false
+ assert.deepEqual(target(w,'b').p,door(w.sites[0]))
+ w.sites[0].open=true
+ at(b,0);use('b')
+ assert.equal(b.bag.drink_01,1)
+ assert.deepEqual(a.bag,{})
+ w.dead.push({x:b.x,y:b.y,bag:b.bag});b.bag={}
+ assert.match(target(w,'b').text,/сумки/)
+ use('b');assert.equal(w.dead.length,0)
+ b.water=50;action(w,'b','KeyV',b);use('b')
+ assert.equal(b.bag.drink_01,0)
+ assert.match(target(w,'b').text,/исчерпан/)
+})
+
+test('QUEST-01 • обыск до заказа, удаление исходного контейнера, одна сдача',()=>{
+ const {w,a,at,use}=convoyFixture()
+ w.sent=false
+ w.sites.push({id:'house5',x:1100,y:920,empty:false,open:true})
+ at(a,5);use('a')
+ assert.equal(a.bag.drink_01,1)
+ w.sites.pop()
+ w.sent=true
+ at(a,0);use('a')
+ assert.equal(a.bag.drink_01,1)
+ assert.equal(w.campaign.reserveUsed,false)
+ at(a,2);use('a');use('a')
+ assert.equal(a.bag.drink_01,0)
+ assert.equal(w.campaign.supplies,1)
+})
+
+test('QUEST-02 • повторное подтверждение спасения не удваивает награду',()=>{
+ const {w,a,b,at}=convoyFixture()
+ at(a,2)
+ Object.assign(w.campaign,{cargo:{x:b.x,y:b.y},carrier:'a'})
+ assert.equal(mission(w,'b').label,'')
+ const delivery=missionAction(w,'a')!
+ delivery.run();delivery.run()
+ assert.equal(w.campaign.partial,1)
+ assert.equal(a.bag.med_01,1)
+ assert.equal(w.campaign.cargo,null)
+})

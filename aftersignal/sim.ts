@@ -3,7 +3,7 @@ import {campaign,dropCargo,mission,missionAction,updateCampaign,hour} from './ca
 import {regions,layout} from './regions.ts'
 import {intersection} from './geometry.ts'
 import data from './data.json' with {type:'json'}
-export const cfg={version:7,hz:20,walk:3.6,run:6,drive:12,reach:2.6,attack:12}
+export const cfg={version:8,hz:20,walk:3.6,run:6,drive:12,reach:2.6,attack:12}
 export type Point={x:number,y:number}
 export const dist=(a:Point,b:Point)=>Math.hypot(a.x-b.x,a.y-b.y)
 export const names=['Прачечная','Фургон','Мастерская','Участок','Больница']
@@ -69,6 +69,10 @@ export const ready=(w:World)=>cooling(w)&&w.radio
 export function target(w:World,id?:string){
  if(w.sent&&id){
  const g=mission(w,id),p=w.players[id],s=w.sites[g.i]
+ if(g.i===-1){
+   const room=w.sites.find((r,i)=>i!==1&&!r.open&&inside(g.p,r)&&!inside(p,r))
+   if(room)return {...g,p:door(room)}
+ }
  if(s&&g.i!==1&&!inside(p,s)&&!s.open)return {...g,p:door(s)}
  return g
  }

@@ -6,6 +6,13 @@ import {setTimeout as delay} from 'node:timers/promises'
 import assert from 'node:assert/strict'
 const SAVE='test-'+randomUUID()+'-world.json'
 let server
+async function waitForState(check,label){
+ const deadline=Date.now()+5000
+ while(!check()){
+  if(Date.now()>=deadline)assert.fail(label)
+  await delay(25)
+ }
+}
 async function start(){
 server=spawn(process.execPath,['server.ts'],{env:{...process.env,SIM_ONLY:'1',PORT:'5197',SAVE},windowsHide:true,stdio:['ignore','pipe','inherit']})
 await Promise.race([once(server.stdout,'data'),once(server,'exit').then(()=>{throw Error('server stopped')})])
@@ -30,7 +37,7 @@ for(const key of Object.keys(regions)){
  const base=client.world.sites[0]
  assert.equal(client.world.players[ids[0]].x,base.x)
  assert.equal(client.world.players[ids[0]].y,base.y-5)
- client.send(use);await delay(160)
+ client.send(use);await waitForState(()=>client.world.sites[0].open,'Открытие двери OSM')
  assert.ok(client.world.sites[0].open)
  client.close()
 }
@@ -103,12 +110,12 @@ assert.equal(warm.world.players[ids[0]].body.length,12)
 assert.ok(warm.world.spoiled)
 assert.ok(warm.world.players[ids[0]].water>99)
 warm.send(JSON.stringify({key:'Digit1',x:0,y:0}))
-await delay(200)
+await waitForState(()=>warm.world.fridge,'Холодильник')
 warm.send(use)
-await delay(200)
+await waitForState(()=>warm.world.sent,'Выход в эфир')
 assert.ok(warm.world.sent&&warm.world.spoiled)
 warm.send(use)
-await delay(200)
+await waitForState(()=>warm.world.campaign.antenna,'Антенна')
 assert.ok(warm.world.campaign.antenna)
 warm.close()
 await delay(200)
@@ -119,6 +126,41 @@ assert.ok(back.world.players[ids[0]].water<warm.world.players[ids[0]].water)
 assert.ok(back.world.campaign.antenna)
 assert.ok(back.world.sent&&back.world.spoiled&&back.world.charge<100)
 back.close()
+await once(back,'close')
+await stop()
+// В версии 7 общий флаг позволял сдать груз другому клиенту без переноса.
+const old=JSON.parse(readFileSync(SAVE))
+old.version=7
+delete old.campaign.reserveUsed
+Object.assign(old.campaign,{reserve:true,aid:true})
+old.mobs=[]
+for(const id of extra)delete old.players[id]
+for(const [i,id] of ids.entries()){
+ const {x,y}=old.sites[i*2]
+ Object.assign(old.players[id],{x,y,bag:{}})
+}
+old.sites.forEach(s=>{s.empty=true;s.open=true})
+writeFileSync(SAVE,JSON.stringify(old))
+await start()
+const courier=await join(ids[0]),receiver=await join(ids[1])
+assert.equal(courier.world.version,8)
+assert.equal('reserve' in courier.world.campaign,false)
+courier.send(use)
+await waitForState(()=>courier.world.campaign.reserveUsed,'Выдача резерва')
+const issuedAt=courier.world.t
+receiver.send(use)
+await waitForState(()=>receiver.world.t>issuedAt+2,'Синхронизация мастерской')
+assert.equal(receiver.world.campaign.supplies,0)
+assert.equal(courier.world.players[ids[0]].bag.drink_01,1)
+await Promise.all([courier,receiver].map(ws=>{const done=once(ws,'close');ws.close();return done}))
+await stop()
+await start()
+const resumedCourier=await join(ids[0])
+assert.ok(resumedCourier.world.campaign.reserveUsed)
+assert.equal(resumedCourier.world.players[ids[0]].bag.drink_01,1)
+assert.equal(resumedCourier.world.campaign.supplies,0)
+resumedCourier.close()
+console.log('OK: снабжение v7 → v8, два игрока и перезапуск')
 console.log('OK: два сокета, общий обыск, единственный приёмник и рестарт')
 }finally{if(server?.exitCode===null&&!server.killed)await stop();for(const f of [SAVE,SAVE+'.'+region+'.world.json',...Object.keys(regions).map(key=>SAVE+'.'+key+'.'+revision+'.world.json')])for(const path of [f,f+'.tmp'])if(existsSync(path))unlinkSync(path)}
 
