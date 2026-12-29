@@ -3,16 +3,24 @@ import {dist,visible,type World} from '../sim.ts'
 
 /** One shared frame, then per-client visibility, acknowledgments and private ledgers. */
 export function commonFrame(w:World){
- const {store,drops,players,offers,traces,insights,...state}=w
+ const {store,drops,players,offers,traces,insights,settlement,dead,...state}=w
  const roster=Object.fromEntries(Object.entries(players).map(([k,p])=>{
-  const {packing,notes,pinned,knowledge,gunId,book,skills,...hero}=p
-  return [k,packing?{...hero,packing:{label:packing.label,start:packing.start,until:packing.until}}:hero]
+  const {packing,notes,pinned,knowledge,gunId,book,skills,vital,body,...hero}=p
+  const {exposures,jumps,drain,down,job,syndrome,...status}=vital
+  const symptom=syndrome&&w.t>=syndrome.symptoms?syndrome:undefined
+  const health={...status,syndrome:symptom,down:down?{at:down.at,until:down.until,signal:down.signal}:undefined,
+   job:job?{label:job.label,start:job.start,until:job.until}:undefined}
+  return [k,{...hero,clothing:down?.loadout.clothing??p.clothing,vital:health,
+   body:body.map(({contaminated,healedAt,recovery,...z})=>z),
+   packing:packing?{label:packing.label,start:packing.start,until:packing.until}:undefined}]
  }))
  const trades=offers.map(({instance,itemRev,...proposal})=>proposal)
- return JSON.stringify({...state,players:roster,offers:trades}).slice(0,-1)
+ return JSON.stringify({...state,settlement:{debt:settlement.debt},dead:dead.filter(b=>!b.down&&!b.converted),players:roster,offers:trades}).slice(0,-1)
 }
 export function worldFrame(w:World,id:string,base=commonFrame(w),ack?:number){
  const actor=w.players[id]
  const drops=w.drops.filter(b=>dist(actor,b)<=45&&visible(w,actor,b))
- return base+',"insights":'+JSON.stringify(fieldInsights(w,id))+',"drops":'+JSON.stringify(drops)+(ack===undefined?'':',"inputAck":'+ack)+'}'
+ const blood=w.settlement.blood.filter(b=>w.t-b.at<3000&&dist(actor,b)<=18&&visible(w,actor,b))
+ const fires=w.store?.spots?.filter(q=>q.kind==='fire'&&q.until>w.t&&dist(actor,q)<=24&&visible(w,actor,q))??[]
+ return base+',"fires":'+JSON.stringify(fires)+',"blood":'+JSON.stringify(blood)+',"insights":'+JSON.stringify(fieldInsights(w,id))+',"drops":'+JSON.stringify(drops)+(ack===undefined?'':',"inputAck":'+ack)+'}'
 }

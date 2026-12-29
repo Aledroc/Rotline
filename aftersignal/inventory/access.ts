@@ -1,3 +1,4 @@
+import {armPain} from '../survival/conditions.ts'
 import {emit} from '../sound/events.ts'
 import {itemInsight} from '../characters/expertise.ts'
 import {duration} from '../characters/work.ts'
@@ -43,6 +44,7 @@ export function adjacent(w:World,id:string){
    else contacts.push({id:b.id,rev:b.rev,label:b.label,ms:b.opened?250:b.searchMs!})
   }else if((b.kind==='ground'||b.kind==='remains')&&b.where&&b.contents.length&&inReach(w,id,b.where))roots.push(b)
  }
+ if(armPain(p)>=45)for(const contact of contacts)if(!contact.break&&contact.ms)contact.ms=Math.round(contact.ms*1.35)
  return {roots,contacts}
 }
 export function reachables(w:World,id:string){
@@ -141,7 +143,7 @@ export function refreshStorage(w:World){
   if(state&&!!state.empty!==!b.contents.length)change(w,b.object,{empty:!b.contents.length})
  }
  for(const body of w.dead.slice()){
-  if(body.root&&!s.roots[body.root].contents.length){
+  if(body.root&&!body.down&&!body.converted&&!body.carrier&&!s.roots[body.root].contents.length){
    delete s.roots[body.root];w.dead.splice(w.dead.indexOf(body),1)
   }
  }

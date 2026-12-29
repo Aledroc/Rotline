@@ -359,3 +359,33 @@ test('В маленьком магазине касса делит стойку 
  assert.equal(desk.story,recipes.office.story)
  assert.deepEqual(f.unplaced,['b2'])
 })
+
+test('Осколки · опасный переход и уборка из меню настоящего окна',()=>{
+ for(const cleaned of [false,true]){
+  const {w,p,run}=sample()
+  const plan=scene.plans.get(at(0).id)!
+  const e=plan.walls.find(e=>{
+   if(e.kind!=='window')return false
+   const normal=leftNormal(axis(e.a,e.b)),mid=pointOf(e)
+   return [-.75,.75].every(d=>clear(w,offset(mid,normal,d)))
+  })!
+  assert.ok(e)
+  Object.assign(p,offset(pointOf(e),leftNormal(axis(e.a,e.b)),-.75))
+  const perform=(op:string)=>{
+   const choice=roomOptions(w,'p').find(v=>v.subject===e.id&&v.op===op)!
+   assert.ok(choice,op)
+   assert.ok(!choice.reason,choice.reason)
+   assert.ok(useRoom(w,'p',choice))
+   run(Math.ceil(choice.seconds*20))
+  }
+  perform('smash')
+  if(cleaned)perform('clearGlass')
+  const before={...p}
+  perform('climb')
+  assert.ok(distance(before,p)>1)
+  assert.equal(p.body[3].kind,cleaned?undefined:'deep')
+  const saved=restore(w,w.region,scene)
+  assert.equal(saved.geo!.changes[e.id].cleaned,cleaned||undefined)
+  assert.equal(saved.players.p.body[3].loss,cleaned?0:.5)
+ }
+})

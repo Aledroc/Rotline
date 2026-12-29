@@ -81,6 +81,7 @@ export function coldLoss(w:World){
 export function decay(w:World){
  const s=w.store
  if(!s)return
+ if(s.spots?.some(q=>q.until<=w.t))s.spots=s.spots.filter(q=>q.until>w.t)
  for(const b of Object.values(s.roots))if(b.contents.length||b.cold!==undefined)ageStock(w,b)
  for(const box of Object.values(s.items)){
   if(box.definitionId!=='clinic_05'||!box.sealed)continue

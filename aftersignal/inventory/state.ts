@@ -155,7 +155,9 @@ export function leavePack(w:World,id:string){
  delete p.packing
 }
 export function recover(w:World,id:string,body:World['dead'][number]){
+ if(!w.dead.includes(body)||body.down||body.converted||body.carrier||!w.players[id]?.online||w.players[id].hp<=0)return
  const s=w.store!,root=legacyRemains(w,body)
+ if(root.unavailable)return
  collect(w,id,root)
  if(!root.contents.length){
   w.dead.splice(w.dead.indexOf(body),1)
@@ -167,7 +169,7 @@ export function recoverOffline(w:World,id:string,holder:string){
  const s=w.store!
  equip(w,holder)
  const p=w.players[holder]
- if(p.online)return
+ if(p.online||p.hp<=0)return
  const loaded=personal(s,holder,'loaded')
  for(const v of children(s,loaded)){
   if(stow(s,holder,v,v.count,1e9).code)move(s,v,personal(s,holder,'overflow'))

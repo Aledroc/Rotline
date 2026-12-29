@@ -1,0 +1,213 @@
+import {caseSpot,dist,visible,type World} from '../sim.ts'
+import {emit} from '../sound/events.ts'
+import {duration} from '../characters/work.ts'
+import {level,practice,talent,workTime} from '../characters/growth.ts'
+import {discharge} from '../inventory/loadout.ts'
+import {care,drain,useUnit} from '../inventory/care.ts'
+import {notify,onFoot,owned,updateCarry,type Hero} from '../inventory/actors.ts'
+import {item,line,rootOf,touch} from '../inventory/ledger.ts'
+import {definition,waterTypes} from '../inventory/catalog.ts'
+import {actionName} from '../inventory/verbs.ts'
+import type {Thing} from '../inventory/model.ts'
+import {armPain,waterSupply} from './conditions.ts'
+import {movable,releaseDrag,revive} from './lifecycle.ts'
+import {clamp,freeHands,zones,type Procedure,type Treatment} from './model.ts'
+
+export type CareChoice={key:string,op:Procedure,title:string,ms:number,reason?:string,item?:string}
+type Option=CareChoice & {subject?:string,rev?:number}
+const canSee=(w:World,a:Hero,q:Hero)=>a===q||a.hp>0&&
+ (q.online||q.vital.down)&&!q.vital.deceased&&dist(a,q)<=1.4&&visible(w,a,q,false)
+const base=(w:World,p:Hero)=>dist(p,w.sites[0])<2&&visible(w,p,w.sites[0],false)
+export function atClinic(w:World,p:Hero){
+ return [w.sites[4],caseSpot(w)].some(a=>dist(a,p)<=1.4&&visible(w,p,a,false))||
+  w.sent&&!w.spoiled&&base(w,p)
+}
+function usedChance(w:World,p:Hero){
+ return w.rules.mode==='silence'&&p.vital.saved
+}
+export function urgent(p:Hero){
+ const severity=(i:number)=>{
+  const z=p.body[i]
+  return z.loss*1000+(z.complication??0)+z.trauma+z.pain
+ }
+ const press=p.vital.pressure
+ if(press!==undefined)return press
+ return p.body.reduce((best,_,i)=>severity(i)>severity(best)?i:best,1)
+}
+export function available(w:World,id:string,who=id,zone=1):Option[]{
+ const p=w.players[id],q=w.players[who],options:Option[]=[],s=w.store!
+ if(!p?.online||p.vital.deceased||!q||!canSee(w,p,q)||!Number.isInteger(zone)||!q.body[zone])return options
+ const b=p.vital,fallen=q.vital.down,self=who===id,z=q.body[zone]
+ const stock=owned(s,id).filter(v=>v.durability>0&&!line(s,v).some(k=>'sealed' in k&&k.sealed))
+ const find=(d:string)=>stock.find(v=>v.definitionId===d)
+ const add=(op:Procedure,title:string,ms:number,reason?:string,v?:Thing,subject?:string)=>{
+  const rev=v?.rev??(subject?s.roots[subject]?.rev:0)
+  const key=[b.life,b.revision,who,q.vital.life,fallen?.at,zone,z.episode,op,v?.id,rev,subject].join('/')
+  options.push({key,op,title,ms,reason,item:v?.id,subject,rev})
+ }
+ if(b.drag){if(self)add('drop','Оставить тело',0);return options}
+ if(fallen){
+  const strict=usedChance(w,q)?'В режиме «Тишина» шанс уже использован до отдыха':''
+  if(self){
+   const kit=fallen.loadout.kit?item(s,fallen.loadout.kit):undefined
+   add('signal','Тихо позвать на помощь',0,(fallen.signal??-60)>w.t-60?'Подождите 3 с':undefined)
+   add('self','Самопомощь',10000,strict||(b.selfUsed?'Уже использовано в этой вылазке':
+    !kit||rootOf(s,kit).id!==fallen.root?'Заранее отметьте комплект стабилизации звёздочкой в рюкзаке':undefined),kit)
+   if(w.rules.mode==='first'&&(w.region==='training'||!w.region))add('neighbour','Вызвать соседей · долг 1 порция галет',6000,
+    strict||(b.neighbour?'Соседи уже помогали':Object.values(w.players).some(a=>a!==p&&a.online&&!a.vital.deceased)?'Только в одиночном обучении':undefined))
+  }else{
+   const kit=find('clinic_07')
+   add('help','Стабилизировать · комплект',workTime(p,'medicine',6000)*(level(p,'medicine')>=7?.8:1),
+    strict||(!kit?'Нужен комплект стабилизации':!freeHands(p)?'Освободите руки':undefined),kit)
+  }
+  return options
+ }
+ if(p.hp<=0)return []
+ const busy=!freeHands(p)?'Освободите руки':undefined
+ if(self){
+  if(b.pressure!==undefined)add('release','Освободить руку',0)
+  else if(z.loss>=.5)add('pressure','Удерживать рану · потеря −70%',0,busy)
+ }
+ const treated=new Set<string>()
+ for(const v of stock){
+  const d=definition(v.definitionId),a=d.action
+  if(treated.has(d.id)||!['med','clinic'].includes(d.tag))continue
+  if(a==='dress'||a==='compress'||a==='patch'||a==='wipe'){
+   if(!z.loss&&!(z.bandaged&&(z.complication||z.bandageWet||z.kind==='burn')))continue
+   if(z.loss>.18&&d.id!=='med_14'||z.loss>.03&&(a==='wipe'||a==='patch'))continue
+  }else if(a==='pain'){if(!z.pain)continue}
+  else if(a==='cleanTool'||a==='clean'||a==='coolWound'||a==='burn'){
+   if(!z.trauma&&!z.pain&&!z.complication||a==='burn'&&z.kind!=='burn')continue
+  }else if(a==='splint'){if(zone<6||!z.trauma||(q.support??0)>w.t)continue}
+  else if(a==='fever'){if(!q.fever)continue}
+  else if(a==='rehydrate'){if(q.water>=100)continue}
+  else continue
+  treated.add(d.id)
+  add('treat',actionName(v)+' · '+d.name,duration(p,v),busy,v)
+ }
+ if(z.loss&&!options.some(o=>o.op==='treat'&&o.item&&['dress','wipe','patch','compress'].includes(definition(s.items[o.item].definitionId).action)))
+  add('treat','Остановить кровотечение',0,z.loss>.18?'Нужен перевязочный набор':'Нужен бинт'+(z.loss<=.03?' или салфетка':''))
+ if(!self)return options
+ if(b.syndrome&&w.t>=b.syndrome.symptoms&&!b.syndrome.strict){
+  add('clinic','Обратиться в клинику',6000,atClinic(w,p)?undefined:'Подойдите к медпункту или аптечному блоку')
+  const ration=find('pantry_07')
+  const dispatch=find('signal_01')||base(w,p)&&w.radio&&w.charge
+  const radio=stock.find(v=>v.definitionId==='signal_02'&&v.charge>=2)
+  add('medic',dispatch?'Встретить медика по сводке · галеты':'Вызвать передвижного медика · галеты',12000,
+   !ration?'Нужна порция галет':!(dispatch||radio)?'Нужен приёмник или заряженная рация':undefined,ration,dispatch?undefined:radio?.id)
+ }
+ if(p.cleanliness){
+  const soap=find('wash_01'),water=cleanWater(stock)
+  add('wash','Вымыться · мыло и 100 мл воды',3000,!soap?'Нужно мыло':!water?'Нужна чистая вода':busy,soap)
+ }
+ if(w.settlement.debt){
+  const ration=find('pantry_07')
+  add('settle','Вернуть долг соседям · галеты',1200,!base(w,p)?'Подойдите к прачечной':!ration?'Нужна порция галет':undefined,ration)
+ }
+ const body=w.dead.find(a=>a.root&&movable(a)&&dist(a,p)<=1.4&&visible(w,p,a,false))
+ if(body)add('drag','Перенести тело · грязь +10',1000,armPain(p)>=70?'Сильная травма руки':p.carry.hands||b.pressure!==undefined?'Освободите обе руки':undefined,undefined,body.root)
+ return options
+}
+function cleanWater(stock:Thing[]){
+ return stock.find(v=>v.fluid&&waterTypes.includes(v.fluid.type)&&v.fluid.quality>=80&&v.fluid.ml>=100)
+}
+export function healthView(w:World,id:string,who?:string,index=-1){
+ const p=w.players[id]
+ const people=Object.keys(w.players).filter(k=>canSee(w,p,w.players[k]))
+ const target=who&&people.includes(who)?who:id,q=w.players[target]
+ const zone=Number.isInteger(index)&&q.body[index]?index:urgent(q)
+ const list=available(w,id,target,zone)
+ const actions=list.map(({key,op,title,ms,reason})=>({key,op,title,ms,reason}))
+ const water=base(w,p)?waterSupply(w):undefined
+ const medical=p.role==='medic'||level(p,'medicine')>=3
+ const forecast=level(p,'medicine')>=3
+ const journal=w.settlement.records.slice(-10).reverse().map(({call,reason,at,last,turn,read})=>({call,reason,at,last,turn,read:!!read}))
+ return {people,who:target,zone,actions,water,medical,forecast,journal}
+}
+export type HealthView=ReturnType<typeof healthView>
+export function startAid(w:World,id:string,who:string,zone:number,key:string){
+ const p=w.players[id]
+ if(!p?.online||!Object.hasOwn(w.players,who)||typeof key!=='string')return false
+ const b=p.vital
+ if(b.job||p.job||p.packing||p.reloading||p.push||p.wake||w.driver===id){notify(w,id,'BUSY');return false}
+ const q=w.players[who]
+ const choice=available(w,id,who,zone).find(o=>o.key===key)
+ if(!choice||choice.reason){notify(w,id,choice?.reason??'Условия помощи изменились');return false}
+ const {op,title,item:instance,rev,ms,subject}=choice
+ const v=instance?item(w.store!,instance):undefined
+ const job:Treatment={op,label:title,who,zone,item:instance,rev,object:subject,from:v?.parent,
+  start:w.t,until:w.t+Math.ceil(ms/50),origin:onFoot(p),hp:p.hp,revision:b.revision,
+  life:b.life,episode:q.body[zone].episode,downAt:q.vital.down?.at,victimLife:q.vital.life}
+ b.job=job
+ if(!ms)advanceAid(w,id,false)
+ return true
+}
+function complete(w:World,id:string,r:Treatment){
+ const p=w.players[id],s=w.store!,b=p.vital,who=r.who!,q=w.players[who],zone=r.zone!,target=q.body[zone]
+ if(b.life!==r.life||q.vital.life!==r.victimLife||q.vital.down?.at!==r.downAt||
+  b.revision!==r.revision||r.episode!==target.episode||!canSee(w,p,q))return 'NO_ACCESS'
+ const v=r.item?item(s,r.item):undefined
+ if(r.item&&(!v||r.rev!==v.rev||v.parent!==r.from))return 'STALE_CONTAINER'
+ const ok=available(w,id,who,zone).find(a=>a.op===r.op&&a.item===r.item&&a.subject===r.object)
+ if(!ok||ok.reason)return ok?.reason??'Условия помощи изменились'
+ switch(r.op){
+  case 'pressure':b.pressure=zone;break
+  case 'release':delete b.pressure;break
+  case 'signal':
+   b.down!.signal=w.t
+   for(const [other,a] of Object.entries(w.players))if(a.online&&a!==p&&
+     (w.rules.mode!=='silence'||visible(w,p,a)||owned(s,other,'signal_02').some(v=>v.charge>0)))
+    a.mark={...onFoot(p),label:'Нужна помощь · '+p.profile.call,until:w.t+160}
+   emit(w,{...onFoot(p),type:'radio',radius:4,t:w.t})
+   break
+  case 'neighbour':case 'self':case 'help':{
+   if(r.op==='neighbour'){b.neighbour=true;w.settlement.debt++}
+   else useUnit(s,v!)
+   if(r.op==='self')b.selfUsed=true
+   if(!revive(w,who,talent(p,'medicine',2,1)?27:20))throw Error('Пострадавший потерян')
+   if(r.op==='help')practice(w,id,{skill:'medicine',op:'revive',object:who+'/'+q.vital.life+'/'+r.downAt,source:'Стабилизация',kind:'expert'})
+   break
+  }
+  case 'treat':{
+   const error=care(w,id,v!,undefined,String(zone),who)
+   if(error)return error
+   if(id!==who)notify(w,who,p.profile.call+' · '+zones[zone]+' · помощь оказана')
+   break
+  }
+  case 'drag':{
+   const body=w.dead.find(a=>a.root===r.object),root=s.roots[r.object!]
+   if(!body||!movable(body)||root.rev!==r.rev)return 'NO_ACCESS'
+   root.unavailable=true;touch(s,root);body.carrier=id;b.drag=body.root
+   p.cleanliness=clamp((p.cleanliness??0)+10)
+   break
+  }
+  case 'drop':releaseDrag(w,p);break
+  case 'wash':{
+   const water=cleanWater(owned(s,id).filter(x=>!line(s,x).some(t=>'sealed' in t&&t.sealed)))
+   if(!water||!drain(s,water,100))return 'NO_STOCK'
+   useUnit(s,v!);p.cleanliness=clamp((p.cleanliness??0)-65);break
+  }
+  case 'settle':useUnit(s,v!);w.settlement.debt--;break
+  case 'medic':case 'clinic':
+   if(r.op==='medic'){
+    if(r.object&&!discharge(w,id,s.items[r.object],2))return 'NO_CHARGE'
+    useUnit(s,v!)
+   }
+   delete b.syndrome;p.fever=0
+   break
+ }
+ emit(w,{...onFoot(p),type:'use',action:'dress',radius:2,t:w.t})
+ updateCarry(w)
+ return ''
+}
+export function advanceAid(w:World,id:string,moving:boolean){
+ const p=w.players[id],b=p.vital,job=b.job
+ if(!job)return
+ const q=w.players[job.who!]
+ if(!moving&&p.online&&p.hp>=job.hp-.01&&dist(p,job.origin)<=.12&&job.origin.level===p.level&&q&&canSee(w,p,q)){
+  if(w.t<job.until)return
+  const error=complete(w,id,job)
+  notify(w,id,error||job.label+' · готово')
+ }else notify(w,id,'Помощь прервана')
+ delete b.job;b.revision++;w.settlement.changes++
+}

@@ -30,7 +30,7 @@ export type Practice={at:number,skill:Skill,xp:number,source:string,taught:boole
 export type Logbook={
  revision:number,lessons:number,lessonDay:number,actions:Record<string,number[]>,orders:string[],recent:Practice[],
  induction:number,coffeeAt:number,distance:number,vehicle:number,walkFrom?:{x:number,y:number},
- avoiding?:Record<string,Avoidance>,examined?:string[],streets?:string[],reports?:string[]
+ mentored?:Skill[],avoiding?:Record<string,Avoidance>,examined?:string[],streets?:string[],reports?:string[]
 }
 export type Character={
  profile:Profile,skills:Grades,book:Logbook,clothing:Clothing,
@@ -100,7 +100,9 @@ export function practice(w:World,id:string,e:Event){
  const mentor=b.lessons<3&&Object.values(w.players).some(a=>a.online&&a!==p&&a.hp>0&&!a.wake&&
   level(a,key)-g.level>=3&&distance(a,p)<=(key==='medicine'&&talent(a,'medicine',10,1)?8:4)&&visible(w,a,p,false))
  if(mentor)b.lessons++
- const xp=(order?20:e.kind==='expert'?8:3)*(prior.length?.25:1)*(mentor?1.2:1)
+ const diary=b.mentored?.includes(key)&&g.level<3?1.2:1
+ const spirits=e.kind==='expert'&&(p.morale??60)<25?.9:1
+ const xp=(order?20:e.kind==='expert'?8:3)*(prior.length?.25:1)*(mentor?1.2:1)*diary*spirits
  g.xp=Math.round((g.xp+xp)*100)/100
  if(g.xp>=cost(g.level)){
   g.xp=Math.round((g.xp-cost(g.level))*100)/100
@@ -115,7 +117,7 @@ export function practice(w:World,id:string,e:Event){
  return b.recent[0].xp
 }
 export function staffInfo(p:Character){
- const {revision,lessons,lessonDay,induction,coffeeAt,recent,streets}=p.book
- return {profile:p.profile,skills:p.skills,revision,lessons,lessonDay,induction,coffeeAt,recent,streets,job:jobs[p.profile.role].name}
+ const {revision,lessons,lessonDay,induction,coffeeAt,recent,streets,mentored}=p.book
+ return {profile:p.profile,skills:p.skills,revision,lessons,lessonDay,induction,coffeeAt,recent,streets,mentored,job:jobs[p.profile.role].name}
 }
 export type Sheet=ReturnType<typeof staffInfo>

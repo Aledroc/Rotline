@@ -1,7 +1,7 @@
 import {palette,type Look,type Clothing} from './catalog.ts'
 import {shapes} from './shapes.ts'
 export const directions=['Юг','Юго-восток','Восток','Северо-восток','Север','Северо-запад','Запад','Юго-запад']
-export type Pose={turn:number,time:number,step:number,walk:number,crouch:number,hold?:string,aim?:number,action?:number,push?:number,hurt?:number[],sick?:boolean}
+export type Pose={turn:number,time:number,step:number,walk:number,crouch:number,hold?:string,aim?:number,action?:number,push?:number,hurt?:number[],sick?:boolean,down?:boolean}
 export type Piece={id:string,x:number,y:number,rotation:number,sx:number,sy:number}
 type Joint={x:number,y:number}
 export const vertical=132
@@ -67,6 +67,43 @@ export function figure(a:Look,gear:Clothing,q:Pose){
  const bone=(id:string,from:Joint,to:Joint,length:number,width:number)=>{
   const dx=to.x-from.x,dy=to.y-from.y
   place(id,from.x,from.y,width,Math.max(.32,Math.hypot(dx,dy)/length),Math.atan2(-dx,dy))
+ }
+ if(q.down){
+  // Crawl on forearms and knees. Project the planted contacts before drawing each limb.
+  const floor=(along:number,across:number,height:number)=>pt(pivot.x+fx*along+forward*across,
+   pivot.y+.47*(forward*along-fx*across)-height)
+  const cycle=Math.min(1,gait*6)
+  const hip=floor(-4,0,10),shoulder=floor(31,0,16+breath*1.35)
+  const reach=Math.hypot(shoulder.x-hip.x,shoulder.y-hip.y)
+  const angle=Math.atan2(shoulder.x-hip.x,hip.y-shoulder.y)
+  function crawl(j:number){
+   const a0=j*Math.sin(step)*cycle
+   const seat=floor(-4,j*6*build,9)
+   const knee=floor(-30+a0*7,j*(14+a0*3),4)
+   const ankle=floor(-57+a0*8,j*10,3+Math.max(0,a0)*4)
+   bone('thigh',seat,knee,33,build)
+   bone(gear.pants==='wear_13'?'calf':'shin',knee,ankle,30,build)
+   if(gear.knees)place('pad',knee.x,knee.y)
+   place('sole',ankle.x,ankle.y,-side*.82,.9)
+   const arm=floor(31,j*13*build,15)
+   const elbow=floor(25-6*a0,j*20*build,3)
+   const hand=floor(44-6*a0,j*16*build,2+Math.max(0,-a0)*4)
+   bone('upper',arm,elbow,21,build)
+   bone(sleeves?'lower':'forearm',elbow,hand,18,build)
+   place(gear.gloves?'glove':'hand',hand.x,hand.y,j*build,build,-fx*1.2)
+  }
+  crawl(far)
+  place('hips',hip.x,hip.y,build,.9,angle)
+  place('torso',hip.x,hip.y,build,reach/36,angle)
+  if(gear.vest)place('vest',hip.x,hip.y,build,reach/36,angle)
+  if(pack)place('ruck',hip.x,hip.y-6,build,reach/42,angle)
+  crawl(near)
+  const skull=floor(45,0,17+breath)
+  place('face',skull.x,skull.y)
+  if(front)place('nose',skull.x+fx*4,skull.y+4)
+  else place('backHead',skull.x,skull.y)
+  place(gear.head?'helmet':'hair'+a.hair,skull.x,skull.y+3,side,1)
+  return result
  }
  function leg(j:number){
   const swing=gait*Math.cos(step)*j

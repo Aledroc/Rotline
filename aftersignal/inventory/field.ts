@@ -1,3 +1,4 @@
+import {readDiary} from '../survival/lifecycle.ts'
 import {emit} from '../sound/events.ts'
 import {level} from '../characters/growth.ts'
 import {definition,tickHour} from './catalog.ts'
@@ -58,8 +59,9 @@ export function outdoors(w:World,id:string,v:Thing,c:Request):string|undefined{
    mark(goal.text,onFoot(goal.p))
   }
   if(a==='read'){
-   const clue=({paper_01:'В мастерской работает обмен. Откройте I рядом со стойкой.',paper_05:'Служебный ключ ищите в ключнице дежурного.',paper_06:'Груз предназначен мастерской.',paper_07:'Холод и приёмник расходуют 56 Вт.',paper_08:'Пуск требует заряда не ниже 15%.',paper_09:'Мокрую ткань можно высушить полотенцем.',paper_10:'Четыре порции воды на грядку.',paper_11:'Овощи готовьте в кастрюле у тепла.',paper_12:'В рацию входят две батарейки AA.'} as Record<string,string>)[d.id]
+   const clue=readDiary(w,id,v.id)??({paper_01:'В мастерской работает обмен. Откройте I рядом со стойкой.',paper_05:'Служебный ключ ищите в ключнице дежурного.',paper_06:'Груз предназначен мастерской.',paper_07:'Холод и приёмник расходуют 56 Вт.',paper_08:'Пуск требует заряда не ниже 15%.',paper_09:'Мокрую ткань можно высушить полотенцем.',paper_10:'Четыре порции воды на грядку.',paper_11:'Овощи готовьте в кастрюле у тепла.',paper_12:'В рацию входят две батарейки AA.'} as Record<string,string>)[d.id]
    p.knowledge=Array.from(new Set([...(p.knowledge??[]),d.id]))
+   if(!w.settlement.knowledge.includes(d.id))w.settlement.knowledge.push(d.id)
    write(w,id,d.name+' · '+(clue??('Отметка смены · '+Math.round(p.x)+' / '+Math.round(p.y))))
   }
   if(a==='record'){
@@ -91,8 +93,14 @@ export function outdoors(w:World,id:string,v:Thing,c:Request):string|undefined{
   touch(s,v);return ''
  }
  if(a==='ignite'){
-  p.heatUntil=w.t+tickHour
-  active('fire',tickHour)
+  const positions=Array.from({length:8},(_,i)=>{
+   const yaw=p.motion.yaw+i*Math.PI/4
+   return {x:p.x+.9*Math.cos(yaw),y:p.y+.9*Math.sin(yaw),level:p.level}
+  })
+  const at=(c.point?[opt]:positions).find(q=>distance(q,p)>=.5&&distance(q,p)<=1.4&&clear(w,q)&&visible(w,p,q,false))
+  if(!at)return 'Нужно свободное место рядом для огня'
+  ;(s.spots??=[]).push({...at,kind:'fire',until:w.t+tickHour})
+  mark('Огонь · не наступайте',at, w.t+120)
   if(d.id==='camp_12')wear(s,v,3)
   else useUnit(s,v)
   return ''

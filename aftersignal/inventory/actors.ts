@@ -1,3 +1,4 @@
+import {freeHands} from '../survival/model.ts'
 import {capacityOf} from '../characters/growth.ts'
 import type {World} from '../sim.ts'
 import type {Ledger,Root,RootKind,Thing} from './model.ts'
@@ -106,10 +107,11 @@ function targets(s:Ledger,id:string,v:Thing){
  targets.push(root('hands'))
  return targets
 }
-export function stow(s:Ledger,id:string,v:Thing,count:number,max:number,preview=false){
+export function stow(s:Ledger,id:string,v:Thing,count:number,max:number,preview=false,actor?:Hero){
  let code='NO_VOLUME'
  for(const dest of targets(s,id,v)){
   if(dest.id===v.parent)continue
+  if('kind' in dest&&dest.kind==='hands'&&actor&&pickupHands(v)>freeHands(actor))return {code:'NEED_HANDS'}
   const result=move(s,v,dest,count,{limit:max,preview})
   if(!result.code)return result
   if(['OVERLOAD','BAD_COUNT'].includes(result.code))return result
@@ -119,8 +121,9 @@ export function stow(s:Ledger,id:string,v:Thing,count:number,max:number,preview=
 }
 export function collect(w:World,id:string,source:Root,all=true){
  const s=w.store!,p=w.players[id],picked:string[]=[]
+ if(source.unavailable||p.hp<=0)return picked
  for(const v of children(s,source)){
-  const {code}=stow(s,id,v,v.count,limit(p))
+  const {code}=stow(s,id,v,v.count,limit(p),false,p)
   if(code){notify(w,id,code);break}
   picked.push(definition(v.definitionId).name)
   if(!all)break
@@ -131,7 +134,7 @@ export function collect(w:World,id:string,source:Root,all=true){
 }
 export function grant(w:World,id:string,d:string,n=1){
  const s=w.store!,p=w.players[id],here=ground(s,p),v=issue(s,here,d,n,w.t)
- const result=stow(s,id,v,n,limit(p))
+ const result=stow(s,id,v,n,limit(p),false,p)
  if(result.code){notify(w,id,'На земле · '+definition(d).name+' · '+reason(result.code));rollDrops(w);recoverable(w)}
  refresh(w,id)
  return v
@@ -203,7 +206,7 @@ export function handover(w:World,from:string,to:string,d:string,preview=false,in
  const v=instance?item(s,instance):carrying(s,from,d)
  if(!v||v.definitionId!==d||rootOf(s,v).owner!==from||v.bound||v.keyOwner&&d==='pocket_03')return false
  if(reservedWeapon(w,from,v)||v.contents.length&&inside(s,v).some(c=>c.bound))return false
- const result=stow(s,to,v,1,limit(p),preview)
+ const result=stow(s,to,v,1,limit(p),preview,p)
  if(!result.code&&!preview){refresh(w,from);refresh(w,to)}
  return !result.code
 }

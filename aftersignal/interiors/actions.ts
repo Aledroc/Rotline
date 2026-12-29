@@ -1,3 +1,5 @@
+import {wound} from '../survival/trauma.ts'
+import {armPain} from '../survival/model.ts'
 import {emit} from '../sound/events.ts'
 import {electrical} from '../characters/work.ts'
 import {level} from '../characters/growth.ts'
@@ -99,8 +101,14 @@ export function portalOptions(w:World,id:string,e:Piece){
    const side=(p.x-mid.x)*n.x+(p.y-mid.y)*n.y>0?-1:1
    const dest={...offset(mid,n,.75*side),level:e.level}
    const ok=e.level===0&&traversable(s,w,p,dest,'walk',e.id)
-   list.push(pick('climb','Перелезть',1.45,()=>Object.assign(p,dest),{
-    noise:6,hands:2,manual:true,reason:e.level?'Высокий этаж':!ok?'Нет площадки с другой стороны':undefined}))
+   const shards=state.broken&&!state.cleaned
+   if(shards)list.push(pick('clearGlass','Убрать осколки',3,()=>change(w,e.id,{cleaned:true}),{noise:4,hands:1,manual:true}))
+   list.push(pick('climb','Перелезть',1.45,()=>{
+    Object.assign(p,dest)
+    if(shards)wound(w,id,3,7,p.clothing.gloves?'graze':'deep',.15)
+   },{
+    noise:6,hands:2,manual:true,tool:shards?p.clothing.gloves?'Осколки · ссадина':'Осколки · глубокая рана':undefined,
+    reason:e.level?'Высокий этаж':!ok?'Нет площадки с другой стороны':undefined}))
   }
  }else if(e.kind!=='arch'){
   list.push(pick('inspect','Осмотреть',.25,()=>{
@@ -215,6 +223,10 @@ export function roomOptions(w:World,id:string){
  const f=floorAt(w,p)
  const list=f?nearbyFixtures(w,p).flatMap(v=>fixtureOptions(w,id,f,v)):[]
  for(const wall of localWalls(w,p))list.push(...portalOptions(w,id,wall))
+ for(const v of list)if(v.hands===2&&!v.reason){
+  if(p.vital.pressure!==undefined)v.reason='Рука занята · H'
+  else if(armPain(p)>=70)v.reason='Сильная травма руки'
+ }
  return list.sort((a,b)=>a.dist-b.dist||a.subject.localeCompare(b.subject,'en'))
 }
 export const intentOf=({subject,op,rev}:Intent):Intent=>({subject,op,rev})
@@ -228,7 +240,7 @@ export function cancelRoomJob(w:World,p:Character,reason='Действие пр�
 }
 export function useRoom(w:World,id:string,intent:Intent){
  const p=w.players[id]
- if(!p?.online||p.job||p.push||p.packing||p.reloading||p.wake||p.hp<=0)return false
+ if(!p?.online||p.job||p.push||p.vital.job||p.vital.drag||p.packing||p.reloading||p.wake||p.hp<=0)return false
  readyActor(w,id)
  const option=match(w,id,intent)
  if(!option)return false

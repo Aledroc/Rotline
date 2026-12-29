@@ -1,3 +1,6 @@
+import {gameRules} from './survival/rules.ts'
+import {healthPanel} from './survival/panel.ts'
+import {lossRate} from './survival/trauma.ts'
 import {newCues} from './sound/events.ts'
 import {contacts} from './sound/contact.ts'
 import {editor} from './characters/editor.ts'
@@ -68,23 +71,39 @@ const roster=editor(id,()=>selected(),()=>{
  ac??=new AudioContext();ac.resume();return ac
 })
 const career=journal(packet=>{if(ws?.readyState===1)ws.send(JSON.stringify(packet))})
-$('enter').onclick=()=>{
+const rules=gameRules(()=>selected())
+const health=healthPanel(id,packet=>{if(ws?.readyState===1)ws.send(JSON.stringify(packet))},roster.successor)
+function openHealth(){
+ if(!w||ws?.readyState!==1||$('hud').hidden)return
+ actions.close();bag=false;showFloor=showMap=false;keys.clear();send()
+ if(pack.shown())pack.reset()
+ if(career.shown())career.close()
+ health.open()
+}
+$('injuryHint').onclick=openHealth
+$('enter').onclick=async()=>{
  const enter=$('enter') as HTMLButtonElement
  if(enter.disabled)return
  enter.disabled=true;enter.textContent='Готовим район…'
+ if(location.protocol&&!rules.ready()&&!await rules.refresh()){
+  enter.disabled=false;enter.textContent='Войти в мир  →'
+  $('info').textContent='Условия недоступны. Проверьте район и соединение.'
+  return
+ }
  keys.clear();actions.close();bag=false;showMap=showFloor=false;scene=undefined;mapView.zoom=selected()===TRAINING?6:1;mapView.x=mapView.y=0;mapView.directions=undefined
  $('hud').classList.remove('mapOpen')
  ac??=new AudioContext();ac.resume()
  const stream=newCues(),fx=contacts(ac)
  const motor=ac.createOscillator(),volume=ac.createGain()
- let welcomed=false
+ let welcomed=0
  motor.frequency.value=64
  volume.gain.value=0
  motor.connect(volume).connect(ac.destination)
  motor.start()
- ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/play?region='+encodeURIComponent(selected())+'&id='+id+'&build='+roster.code())
+ ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/play?region='+encodeURIComponent(selected())+'&id='+id+'&build='+roster.code()+rules.query())
  ws.onmessage=e=>{
  const packet=JSON.parse(e.data)
+ if(packet.health){health.receive(packet.health,packet.viewSeq);return}
  if(packet.sheet){career.receive(packet.sheet);return}
  if(packet.inventory){pack.receive(packet.inventory);return}
  if(packet.receipt){pack.receipt(packet.receipt);return}
@@ -107,7 +126,8 @@ $('enter').onclick=()=>{
  }
  $('start').style.display='none';$('hud').hidden=false
  const actor=w.players[id]
- if(!welcomed){roster.sync(actor.profile);welcomed=true}
+ if(welcomed!==actor.vital.life){roster.sync(actor.profile);welcomed=actor.vital.life}
+ if(health.update(w))openHealth()
  const fresh=stream(w.events)
  const attacked=fresh.some(a=>a.type==='hurt'&&dist(a,actor)<.5&&a.level===actor.level)
  pack.update(actor.hp,w.t,attacked)
@@ -118,10 +138,11 @@ $('enter').onclick=()=>{
  draw()
  }
  ws.onclose=e=>{
-  career.close();pack.reset();actions.close();motor.stop();volume.disconnect();fx.close();$('start').style.display='flex'
+  health.reset();roster.reset();career.close();pack.reset();actions.close();motor.stop();volume.disconnect();fx.close();$('start').style.display='flex'
   $('hud').hidden=true;$('osmCredit').hidden=true
   enter.disabled=false;enter.textContent='Войти в мир  →'
-  $('info').textContent=e.code===4004?'Проверьте профессию и код сборки.':e.code===4001?'Мир заполнен или герой уже в игре. Откройте новую вкладку.':
+  void rules.refresh()
+  $('info').textContent=e.code===4005?'Проверьте условия мира. Их уже задал другой игрок.':e.code===4004?'Проверьте профессию и код сборки.':e.code===4001?'Мир заполнен или герой уже в игре. Откройте новую вкладку.':
    e.code===4002?'Район не найден. Проверьте точку на суше.':
    e.code===4003?'Не удалось загрузить сохранение или снимок. Попробуйте позже.':'Связь потеряна. Войдите снова.'
  }
@@ -164,10 +185,18 @@ onkeydown=e=>{
  if(e.repeat)return
  if(e.code==='F2'){e.preventDefault();textSize(!document.body.classList.contains('large'));return}
  if(!w||$('hud').hidden||document.hidden||career.shown())return
+ if(health.shown()){
+  if(health.key(e))e.preventDefault()
+  return
+ }
  if(pack.shown()){
   if(pack.key(e))e.preventDefault()
   return
  }
+ if(e.code==='KeyH'&&!e.altKey&&!e.ctrlKey&&!e.metaKey){
+  e.preventDefault();openHealth();draw();return
+ }
+ if(w.players[id].vital.deceased||e.ctrlKey||e.metaKey||e.altKey&&e.code!=='AltLeft')return
  if(e.code==='KeyJ'&&!e.altKey&&!e.ctrlKey&&!e.metaKey){
   e.preventDefault();actions.close();bag=false;showFloor=showMap=false;keys.clear();send()
   career.open(w.t);draw();return
@@ -199,7 +228,7 @@ onkeydown=e=>{
  }
  if(e.code==='KeyP'&&!bag)return
  if(e.code==='Escape'){
-  if(w.players[id].job||w.players[id].packing)send('Escape')
+  if(w.players[id].job||w.players[id].packing||w.players[id].vital.job||w.players[id].vital.drag)send('Escape')
   actions.close();bag=false;showMap=showFloor=false
  }
  if(e.code==='KeyM'){
@@ -219,6 +248,7 @@ onkeydown=e=>{
   }
   return
  }
+ if(e.code==='Digit5'&&!w.sent){send('KeyH');return}
  if(e.code==='KeyQ')angle--
  if(e.code==='KeyX')angle++
  keys.add(e.code)
@@ -227,7 +257,7 @@ onkeydown=e=>{
 }
 onkeyup=e=>{
  keys.delete(e.code)
- if(pack.shown()||career.shown())return
+ if(pack.shown()||career.shown()||health.shown())return
  if(e.code==='KeyE'&&actions.release())send('KeyE')
  send()
 }
@@ -243,7 +273,7 @@ canvas.onmousemove=e=>{
  }
  mouse={x:e.clientX,y:e.clientY}
 }
-canvas.onmousedown=e=>{mouse={x:e.clientX,y:e.clientY};if(!e.button&&!document.hidden&&!showMap&&!actions.visible()&&!pack.shown()&&!career.shown())send('hit')}
+canvas.onmousedown=e=>{mouse={x:e.clientX,y:e.clientY};if(!e.button&&!document.hidden&&!showMap&&!actions.visible()&&!pack.shown()&&!career.shown()&&!health.shown())send('hit')}
 canvas.onwheel=e=>{
  if(showMap&&showFloor)return
  if(showMap&&w?.geo)zoomMap(e.deltaY)
@@ -432,6 +462,18 @@ function drawFrame(){
  if(!near&&matrix.d>0)return
  const [m,n]=xy(x,y-6,.15);glow(m,n,46,'#ffb45788');oval(m,n,5,3,s.open?'#bcffc1':'#ffb561')
  })
+ if(!health.privacy())for(const mark of w.blood??[]){
+  const [x,y]=xy(mark.x,mark.y,.012)
+  const r=k*.1
+  oval(x,y,r*1.25,r*.65,'#8b392fa8');oval(x+r*1.55,y-r*.71,r*.48,r*.28,'#9b453bbd')
+ }
+ for(const source of w.fires??[]){
+  const [x,y]=xy(source.x,source.y,.08)
+  const size=k*(.42+.04*Math.sin(w.t*.9))
+  glow(x,y,k*1.7,'#ffb16188');oval(x,y,k*.37,k*.18,'#5b3730')
+  polygon('#ff963d',[x-k*.22,y],[x-k*.19,y-size],[x,y-size*.6],[x+k*.11,y-size*1.45],[x+k*.25,y])
+  oval(x,y-size*.24,size*.24,size*.36,'#ffe693')
+ }
  for(const drop of w.drops??[])if(visible(w,p,drop))queue(drop,()=>{
   const [x,y]=xy(drop.x,drop.y)
   drawDrop(c,x,y,drop.definitionId,drop.cart?k*2:k*1.35)
@@ -449,6 +491,7 @@ function drawFrame(){
  for(const b of [...w.dead,...Object.values(w.players).filter(a=>!a.online&&Object.values(a.bag).some(Boolean))]){if(visible(w,p,b))box(b.x,b.y,.4,.36,.6,'#c1a577','#765637','#927345')}
  function survivor(key:string){
   const actor=w.players[key],self=key===id,m=actor.motion
+  if(actor.vital.deceased)return
   const [x,y]=xy(actor.x,actor.y)
   const turn=cameraTurn(m.yaw,angle,turns.get(key))
   turns.set(key,turn)
@@ -463,9 +506,10 @@ function drawFrame(){
    const hold=thrust?undefined:actor.ammo?actor.carry.held?.startsWith('ranged_')?actor.carry.held:'ranged_01':actor.carry.held
    paintPerson(c,x,y,k*1.225*1.75,actor.profile.look,actor.clothing,{
     turn,time:w.t*.05,step:m.step,walk:Math.min(1,m.pace/1.65),crouch:m.crouch,hold,
-    push:thrust,action:actor.job||actor.packing?1:0,hurt:actor.body.flatMap((b,i)=>b.loss>0?[i]:[])
+    down:!!actor.vital.down,push:thrust,action:actor.job||actor.packing||actor.vital.job?1:0,hurt:health.privacy()?[]:actor.body.flatMap((b,i)=>b.loss>0?[i]:[])
    })
-   if(!self||keys.has('AltLeft'))label(x,y-k*2.35,actor.profile.call,self?'#ffcc7c':'#a0ebd4')
+   if(actor.vital.down)label(x,y-k*1.45,'SOS · '+Math.ceil((actor.vital.down.until-w.t)/20)+' с','#ffc59f')
+   else if(!self||keys.has('AltLeft'))label(x,y-k*2.35,actor.profile.call,self?'#ffcc7c':'#a0ebd4')
    c.restore()
   })
  }
@@ -487,7 +531,7 @@ function drawFrame(){
  c.restore()})
  }
  for(const z of w.mobs)if(dist(p,z)<rad&&visible(w,p,z))person(z,z.strike&&w.t-z.strike.start<12?'#ff9b42':'#a24e3d',true)
- for(const [key,a] of Object.entries(w.players))if(key!==id&&a.online&&key!==w.driver&&visible(w,p,a))survivor(key)
+ for(const [key,a] of Object.entries(w.players))if(key!==id&&(a.online||a.vital.down)&&key!==w.driver&&visible(w,p,a))survivor(key)
  if(id!==w.driver&&p.online)survivor(id)
  for(const hero of Object.values(w.players))if(hero.online&&hero.carry?.cart&&visible(w,p,hero)){
   const [x,y]=xy(hero.x,hero.y)
@@ -519,8 +563,14 @@ function drawFrame(){
  const home=p.level===0&&dist(p,w.sites[0])<=2.6
  const watts=loadWatts(w)
  const injuries=p.body.map((z,i)=>z.trauma?zones[i]+' · '+z.wound+' · '+Math.ceil(z.trauma)+(z.bandaged?' · бинт':z.loss?' · −'+z.loss+'/с':''):'').filter(Boolean)
- const loss=p.body.reduce((n,z)=>n+z.loss,0)
+ const loss=lossRate(p)
  const status=[]
+ if(p.vital.drag)status.push('Перенос тела · E оставить')
+ if(p.vital.syndrome)status.push('◎ Синдром укуса · H')
+ if(p.vital.wet>60)status.push('Промокание · укройтесь от дождя')
+ if(p.vital.cold>60)status.push('Переохлаждение · ищите тепло')
+ if(p.body.some(z=>z.complication))status.push('◆ Местное осложнение · H')
+ if(p.vital.pressure!==undefined)status.push('Рука удерживает рану · H')
  if(p.perkToast)status.push(p.perkToast.text)
  if(performance.now()<boundaryUntil)status.push('Загрузка местности · остановка у границы')
  if(!w.sites[0].empty&&w.region.endsWith('~forest'))status.push('Вода на западе · дальний сигнал у радиопоста')
@@ -531,7 +581,7 @@ function drawFrame(){
  if(request)status.push('Вам предлагают '+title(request.item)+' · Y принять / N отказаться')
  if(sent)status.push('Предложено · '+title(sent.item))
  if(choice>=inventory().length)choice=0
- if(p.wake)status.push('Сон · '+(Object.values(w.players).every(a=>!a.online||a.wake)?'×20':'ждём группу')+' · T встать')
+ if(p.wake)status.push('Сон · '+(Object.values(w.players).every(a=>!a.online||a.wake)?'×'+(!w.geo?20:Object.values(w.players).filter(a=>a.online).length===1?12:8):'ждём группу')+' · T встать')
  else if(!p.level&&dist(p,bed(w))<=2.4)status.push(canSleep(w,p)?'T · Сон до 4 часов':'Сон недоступен · проверьте угрозы, раны, груз и припасы')
  if(w.sent){
  const run=w.campaign
@@ -542,9 +592,9 @@ function drawFrame(){
  if(run.partial)status.push('Спасено грузов · '+run.partial)
  if(run.won)status.push('Рейсов · '+run.attempts+' · свободная игра')
  }
- if(loss){
+ if(p.hp>0&&loss){
   const measure=p.role==='medic'||(w.insights?.skills[0]??0)>=3
-  status.push('Кровотечение'+(measure?' −'+loss.toFixed(2)+'/с':'')+' · '+(p.bag.med_01?'H  Перевязать':'Нет бинта'))
+  status.push('Кровотечение'+(measure?' −'+loss.toFixed(2)+'/с':'')+' · '+'H  Здоровье')
   if(measure)status.push('Без помощи около '+Math.ceil(p.hp/loss)+' с')
  }
  for(const hint of w.insights?.hints??[])status.push(hint)
@@ -569,13 +619,16 @@ function drawFrame(){
  if(p.notice&&p.notice.until>w.t)status.push(p.notice.text)
  if(status.length)$('task').append((f?'':'\n')+status.join('\n'))
  const act=interaction(w,id),use=$('use')
- const busy=p.job??p.packing
+ const busy=p.job??p.packing??p.vital.job
  use.classList.toggle('busy',!!busy)
  if(busy){
   const progress=(w.t-busy.start)/Math.max(1,busy.until-busy.start)
   use.style.setProperty('--done',Math.min(100,progress*100)+'%')
   use.textContent='Esc   Прервать    ·    '+((busy.until-w.t)/20).toFixed(1).replace('.',',')+' с'
- }else use.textContent=act&&!actions.visible()?'E　'+act.label:''
+ }else if(p.vital.down)use.textContent='H  Помощь · WASD ползти · осталось '+Math.ceil((p.vital.down.until-w.t)/20)+' с'
+ else if(p.vital.deceased)use.textContent='H  Создать нового героя'
+ else if(Object.values(w.players).some(a=>a.vital.down&&dist(a,p)<=1.4&&visible(w,p,a,false)))use.textContent='H  Спасти напарника'
+ else use.textContent=act&&!actions.visible()?'E　'+act.label:''
  const stats='Бодрость '+Math.ceil(p.alertness)+'   Силы '+Math.ceil(p.energy)+'   Вода '+Math.ceil(p.water)+'   Сытость '+Math.ceil(p.food)
  const warnings=[
  p.alertness<10?'Недосып · бег рывками':'',

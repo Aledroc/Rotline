@@ -205,14 +205,18 @@ export function editor(id:string,place:()=>string,audio:()=>AudioContext){
   summary()
  }
  tabs.forEach((title,i)=>nav.append(btn(title,()=>change(i))))
- link.onclick=()=>{
+ let birth:((code:string)=>void)|undefined
+ function open(onCreate?:(code:string)=>void){
+  birth=onCreate
   active()
-  draft=structuredClone(chosen)
-  get('modeTitle').textContent=lesson()?'Зелёная лампа':'Свободная игра'
+  draft=onCreate?initial():structuredClone(chosen)
+  get('createTitle').textContent=onCreate?'Преемник':'Новый персонаж'
+  get('modeTitle').textContent=onCreate?'Личный опыт начнётся заново':lesson()?'Зелёная лампа':'Свободная игра'
   share.hidden=true
   change(0);rotate(0);panel.showModal()
   frame=requestAnimationFrame(animation)
  }
+ link.onclick=()=>open()
  get('exitCreator').onclick=()=>panel.close()
  panel.onclose=()=>{cancelAnimationFrame(frame);drag=undefined}
  get('randomize').onclick=()=>{draft=randomized(crypto.randomUUID(),lesson());change(tab)}
@@ -231,8 +235,10 @@ export function editor(id:string,place:()=>string,audio:()=>AudioContext){
  }
  save.onclick=()=>{
   if(validateProfile(draft,lesson())){summary();return}
-  saved(draft);panel.close()
+  if(birth)birth(encodeProfile(draft))
+  else saved(draft)
+  panel.close()
  }
  refresh()
- return {code:()=>{active();return encodeProfile(chosen)},sync:(p:Profile)=>saved(p)}
+ return {successor:open,reset:()=>{if(panel.open&&birth)panel.close();birth=undefined},code:()=>{active();return encodeProfile(chosen)},sync:(p:Profile)=>saved(p)}
 }

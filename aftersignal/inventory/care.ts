@@ -1,3 +1,5 @@
+import {clean,dress,functionOf} from '../survival/trauma.ts'
+import {besideFire,sharedMeal} from '../survival/conditions.ts'
 import {practice,talent} from '../characters/growth.ts'
 import {definition,tickHour,waterTypes} from './catalog.ts'
 import {bin,consume,move,touch} from './ledger.ts'
@@ -6,7 +8,7 @@ import {freshness} from './climate.ts'
 import {change} from '../worldgen/scene.ts'
 import {nearbyFixtures} from '../interiors/actions.ts'
 import {palette} from '../interiors/presets.ts'
-import type {World} from '../sim.ts'
+import {visible,type World} from '../sim.ts'
 import type {Ledger,Thing} from './model.ts'
 
 const increase=(n:number,v:number)=>Math.min(100,n+v)
@@ -61,6 +63,7 @@ function eat(w:World,id:string,v:Thing){
  if(freshness(v)==='spoiled')return 'WARM'
  const boost=p.bonus&&p.bonus.until>w.t?p.bonus.food:0
  p.food=increase(p.food,Math.min(28,d.food+(v.cooked?6:0)+(v.prepared??0)+boost))
+ if(v.cooked&&w.t-v.born<tickHour/2)sharedMeal(w,id)
  delete p.bonus
  useUnit(s,v)
  if(d.tag==='cans')grant(w,id,'salvage_12')
@@ -73,7 +76,7 @@ function portion(s:Ledger,v:Thing){
 }
 export function nourishment(w:World,id:string,v:Thing,other?:Thing):string|undefined{
  const s=w.store!,p=w.players[id],d=definition(v.definitionId)
- const warm=Math.hypot(w.sites[0].x-p.x,w.sites[0].y-p.y)<=1.4&&w.power&&w.charge>0||(p.heatUntil??0)>w.t
+ const warm=Math.hypot(w.sites[0].x-p.x,w.sites[0].y-p.y)<=1.4&&w.power&&w.charge>0||(p.heatUntil??0)>w.t||besideFire(w,p)
  if(v.cooked)return eat(w,id,v)
  const target=other??owned(s,id).find(x=>x!==v&&['fresh','cans','pantry'].includes(definition(x.definitionId).tag))
  switch(d.action){
@@ -141,13 +144,14 @@ function mostHurt(p:Hero,number?:string){
  const score=(a:Hero['body'][number])=>a.loss*1000+a.trauma+a.pain
  return p.body.reduce((a,b)=>score(a)>=score(b)?a:b)
 }
-export function care(w:World,id:string,v:Thing,other?:Thing,zone?:string):string|undefined{
- const s=w.store!,p=w.players[id],d=definition(v.definitionId)
+export function care(w:World,id:string,v:Thing,other?:Thing,zone?:string,patient=id):string|undefined{
+ const s=w.store!,actor=w.players[id],p=w.players[patient],d=definition(v.definitionId)
+ if(!p||p.hp<=0||patient!==id&&(!p.online||Math.hypot(p.x-actor.x,p.y-actor.y)>1.4||!visible(w,actor,p,false)))return 'NO_ACCESS'
  const target=mostHurt(p,zone)
  const helped=()=>{
   if(target.treated||!target.trauma&&!target.loss)return
   target.treated=true
-  practice(w,id,{skill:'medicine',op:'treat',object:p.body.indexOf(target)+'/'+(target.episode??0),
+  practice(w,id,{skill:'medicine',op:'treat',object:patient+'/'+p.vital.life+'/'+p.body.indexOf(target)+'/'+(target.episode??0),
    source:d.name,kind:target.loss>=.18||target.trauma>=25?'expert':undefined})
  }
  const wash=(action:string)=>{
@@ -169,39 +173,43 @@ export function care(w:World,id:string,v:Thing,other?:Thing,zone?:string):string
    p.notes=[...(p.notes??[]),'Пульс · силы '+Math.round(p.energy)+' · жизнеспособность '+Math.ceil(p.hp)+' · жар '+Math.round(p.fever??0)].slice(-25)
    wear(s,v,.25);return ''
   case 'compress':case 'dress':case 'wipe':case 'patch':
-   if(!target.loss)return 'NO_NEED'
+   if(!target.loss&&!(target.bandaged&&(target.bandageWet||target.complication||target.kind==='burn')))return 'NO_NEED'
    if(['patch','wipe'].includes(d.action)&&target.loss>.03)return 'Нужен бинт'
-   if(target.loss>.18&&!['med_14','med_12','med_07'].includes(d.id))return 'Нужен перевязочный набор'
+   if(target.loss>.18&&d.id!=='med_14')return 'Нужен перевязочный набор'
    helped()
-   target.loss=0;target.remaining=0;target.bandaged=true
-   if(talent(p,'medicine',2))p.cleanliness=Math.max(0,(p.cleanliness??0)-5)
+   dress(target,w.t,talent(actor,'medicine',10)?1.5:1)
+   if(p.vital.pressure===p.body.indexOf(target))delete p.vital.pressure
+   if(['wipe','patch'].includes(d.action))clean(target,w.t)
+   if(talent(actor,'medicine',2))p.cleanliness=Math.max(0,(p.cleanliness??0)-5)
    break
   case 'pain':
    if(!target.pain)return 'NO_NEED'
-   for(const zone of p.body)zone.pain=decrease(zone.pain,talent(p,'medicine',4)?35:25)
+   for(const zone of p.body)zone.pain=decrease(zone.pain,talent(actor,'medicine',4)?35:25)
    break
   case 'coolWound':case 'burn':case 'clean':case 'cleanTool':
-   if(!target.trauma&&!target.pain)return 'NO_NEED'
-   helped();target.pain=decrease(target.pain,talent(p,'medicine',6)?18:12)
+   if(!target.trauma&&!target.pain&&!target.complication&&!target.contaminated)return 'NO_NEED'
+   helped();target.pain=decrease(target.pain,talent(actor,'medicine',6)?18:12)
    target.trauma=decrease(target.trauma,3)
+   functionOf(target)
+   if(d.action!=='coolWound')clean(target,w.t)
+   if(d.action==='burn'&&target.kind==='burn')dress(target,w.t)
    if(d.action==='cleanTool'){wear(s,v,2);return ''}
    break
   case 'splint':
    if(!p.body.slice(6).some(b=>b.trauma>0))return 'NO_NEED'
-   p.support=w.t+(talent(p,'medicine',4,1)?30:24)*tickHour;break
+   p.support=w.t+(talent(actor,'medicine',4,1)?30:24)*tickHour;break
   case 'fever':
    if(!p.fever)return 'NO_NEED'
-   p.fever=decrease(p.fever,talent(p,'medicine',8)?42:30);break
+   p.fever=decrease(p.fever,talent(actor,'medicine',8)?42:30);break
   case 'rehydrate':
    if(p.water>=100)return 'NO_NEED'
-   p.water=increase(p.water,talent(p,'medicine',8,1)?18:14);break
+   p.water=increase(p.water,talent(actor,'medicine',8,1)?18:14);break
   case 'stabilize':{
-   const patient=Object.values(w.players).filter(a=>a.online&&a.level===p.level&&Math.hypot(a.x-p.x,a.y-p.y)<=1.4)
-    .sort((a,b)=>a.hp-b.hp)[0]
-   if(!patient||patient.hp>=100)return 'NO_NEED'
-   practice(w,id,{skill:'medicine',op:'stabilize',object:patient.profile.call,source:'Стабилизация',kind:'expert'})
-   patient.hp=increase(patient.hp,talent(p,'medicine',2,1)?27:20)
-   for(const z of patient.body){z.loss=0;z.remaining=0;z.bandaged=true}
+   if(p.hp>=100)return 'NO_NEED'
+   helped()
+   p.hp=increase(p.hp,talent(actor,'medicine',2,1)?27:20)
+   for(const z of p.body)if(z.loss)dress(z,w.t)
+   delete p.vital.pressure
    break
   }
   default:return

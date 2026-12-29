@@ -51,7 +51,7 @@ export function exchange(w:World,id:string,v:Thing,proposed:number,count=1){
  const {buy,value}=quote(s,v,count)
  if(value!==proposed)return 'STALE_CONTAINER'
  if(!value||value>(buy?p.marketCredit??0:m.cash))return 'INSUFFICIENT'
- const r=buy?stow(s,id,v,count,limit(p)):move(s,v,b,count)
+ const r=buy?stow(s,id,v,count,limit(p),false,p):move(s,v,b,count)
  if(r.code)return r.code
  p.marketCredit=(p.marketCredit??0)+(buy?-value:value)
  m.cash+=buy?value:-value

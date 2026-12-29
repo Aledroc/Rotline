@@ -1,0 +1,184 @@
+import type {World} from '../sim.ts'
+import type {HealthView} from './aid.ts'
+import {btn,fmt,get,selected,tag} from '../characters/ui.ts'
+import {modes,spreadModes,zones} from './model.ts'
+import {diagram,symbol} from './diagram.ts'
+import {localCare,memories,phase,readings,remaining,reserves} from './summary.ts'
+
+export function healthPanel(id:string,send:(packet:object)=>void,create:(fn:(code:string)=>void)=>void){
+ const popup=get<HTMLDialogElement>('health'),pick=get<HTMLSelectElement>('bodyZone')
+ const injured=get('injuryHint'),mild=get('gore')
+ const hint=diagram(),art=diagram(i=>select(view!.who,i))
+ const hudText=tag('span')
+ const privacy=()=>localStorage.getItem('lessBlood')==='true'
+ function display(){
+  selected(mild,privacy())
+  mild.textContent=privacy()?'Показать кровь':'Скрыть кровь'
+ }
+ mild.onclick=()=>{localStorage.setItem('lessBlood',String(!privacy()));display()}
+ display()
+ for(const [i,name] of zones.entries()){
+  const option=tag('option',name)
+  option.value=String(i);pick.append(option)
+ }
+ get('bodyArt').append(art.svg)
+ injured.append(hint.svg,hudText)
+ const shown=()=>popup.open
+ const progress=tag('progress'),jobTitle=tag('strong')
+ const cancel=btn('Прервать',()=>send({x:0,y:0,key:'Escape'}))
+ get('currentCare').append(jobTitle,progress,cancel)
+ let view:HealthView|undefined,past='',life=0,lastPaint=-1,sequence=0,desired=-1,patient=id
+ const state=new Map<string,string>()
+ function sendChoice(who:string,zone:number){
+  desired=zone;patient=who
+  send({type:'Health',open:true,who,zone,viewSeq:++sequence})
+ }
+ function select(who:string,zone=-1){
+  if(!shown())return
+  sendChoice(who,zone)
+ }
+ function open(){
+  if(shown())return
+  state.clear();view=undefined;lastPaint=-1
+  get('patients').replaceChildren();get('careActions').replaceChildren()
+  get('careMain').hidden=true
+  get('healthTitle').textContent='Осмотр…'
+  popup.showModal()
+  sendChoice(id,-1)
+ }
+ function close(){
+  if(shown())popup.close()
+  send({type:'Health',open:false})
+  view=undefined
+ }
+ get('healthClose').onclick=close
+ popup.oncancel=event=>{event.preventDefault();close()}
+ function key(e:KeyboardEvent){
+  if(!shown()||get<HTMLDialogElement>('creator').open||e.altKey||e.ctrlKey||e.metaKey)return false
+  if(e.code==='KeyH'||e.code==='Escape'){close();return true}
+  if((e.code==='KeyQ'||e.code==='KeyX')&&view){
+   select(patient,((desired>=0?desired:view.zone)+(e.code==='KeyQ'?-1:1)+zones.length)%zones.length)
+   return true
+  }
+  return false
+ }
+ pick.onchange=()=>{if(view)select(view.who,Number(pick.value))}
+ function render(w:World,v:HealthView){
+  const me=w.players[id],p=w.players[v.who]
+  if(!p||!me)return
+  get('careMain').hidden=false
+  const i=v.zone,own=v.who===id,b=p.vital,dead=!!b.deceased
+  const refresh=(k:string,sig:unknown,run:(el:HTMLElement)=>void)=>{
+   const next=JSON.stringify(sig)
+   if(state.get(k)===next)return
+   state.set(k,next);run(get(k))
+  }
+  const link=v.people.filter(k=>w.players[k])
+  get('healthTitle').textContent=p.profile.name+' · '+modes[w.rules.mode]+' · передача '+spreadModes[w.rules.spread].toLowerCase()
+  refresh('patients',[v.who,link.map(k=>[k,w.players[k].profile.call,!!w.players[k].vital.down])],el=>{
+   el.replaceChildren(...link.map(key=>{
+    const q=w.players[key]
+    const button=btn((key===id?'Вы · ':'')+q.profile.call+(q.vital.down?' · SOS':''),()=>select(key))
+    button.dataset.patient=key
+    selected(button,key===v.who)
+    return button
+   }))
+  })
+  get('bodyVitals').textContent=dead?'Погибший герой':b.down?'Критическое состояние':'Жизнь '+Math.ceil(p.hp)+' / 100'
+  art.update(p.body,i)
+  pick.value=String(i)
+  pick.hidden=dead
+  get('bodyArt').inert=dead
+  const rows=p.body.map((z,j)=>({j,status:symbol(z)})).filter(a=>a.status)
+  refresh('injuredZones',[rows,i,dead],el=>{
+   el.replaceChildren(...rows.map(({j,status})=>{
+    const b=btn(status+' '+zones[j],()=>select(v.who,j))
+    selected(b,j===i)
+    b.disabled=dead
+    return b
+   }))
+   if(!rows.length&&!dead)el.append(tag('p','Видимых травм нет.','sub'))
+  })
+  get('phase').replaceChildren(phase(w,p,own))
+  const job=me.vital.job
+  get('localCare').hidden=dead||!!b.down
+  if(!dead&&!b.down)get('localCare').replaceChildren(localCare(p,i,w.t,v.medical,v.forecast))
+  refresh('careActions',[v.who,i,v.actions,b.deceased,!!job],el=>{
+   el.replaceChildren()
+   if(dead){
+    const record=b.deceased!
+    const next=btn('Создать нового героя',()=>create(code=>send({type:'Successor',record,build:code})),'newLife')
+    next.id='nextLife'
+    el.append(next,tag('p','Ищите прежние вещи по последней точке в журнале потерь.','sub'))
+    return
+   }
+   if(job)return
+   if(!v.actions.length){
+    el.append(tag('p',own?'Выберите раненую зону. Для помощи другому игроку подойдите ближе чем на 1,4 м.':'Для этой зоны подходящих средств нет.','sub'))
+    return
+   }
+   el.append(tag('div','ДЕЙСТВИЯ','caption'))
+   for(const action of v.actions){
+    const b=btn(action.title,()=>send({type:'Aid',key:action.key,who:v.who,zone:i}))
+    b.dataset.op=action.op
+    if(action.reason){
+     b.disabled=true;b.append(tag('span',action.reason,'sub'))
+    }else if(action.ms)b.append(tag('span',fmt(Math.ceil(action.ms/50)/20)+' с · оставайтесь на месте','sub'))
+    el.append(b)
+   }
+  })
+  get('currentCare').hidden=!job
+  if(job){
+   jobTitle.textContent=job.label+' · '+remaining(job.until,w.t)
+   progress.max=Math.max(1,job.until-job.start)
+   progress.value=w.t-job.start
+   progress.setAttribute('aria-label',job.label)
+  }
+  const feedback=me.notice&&w.t<me.notice.until?me.notice.text:''
+  if(get('careResponse').textContent!==feedback)get('careResponse').textContent=feedback
+  refresh('reserves',[v.water,w.settlement.debt],el=>el.replaceChildren(reserves(w,v)))
+  const stats=readings(p).map(([label,num,bad,note])=>({label,num:Math.ceil(num),bad,note}))
+  refresh('conditionList',[stats,dead],el=>{
+   el.replaceChildren()
+   if(dead)return
+   el.append(tag('div','САМОЧУВСТВИЕ','caption'))
+   for(const {label,num,bad,note} of stats){
+    const row=tag('div','','reading'+((bad?num>60:num<25)?' urgent':''))
+    const bar=tag('i')
+    bar.style.setProperty('--value',num+'%')
+    row.append(tag('strong',label),tag('span',String(num)),bar,tag('p',note,'sub'))
+    el.append(row)
+   }
+  })
+  refresh('memories',v.journal,el=>el.replaceChildren(memories(v)))
+ }
+ function update(w:World){
+  const p=w.players[id],b=p.vital
+  const death=b.deceased??''
+  const firstDeath=!!death&&past!==death
+  if(life&&life!==b.life&&shown())close()
+  life=b.life;past=death
+  const problem=p.body.some(z=>z.trauma||z.loss||z.complication)
+  injured.hidden=!(problem||death||b.down||b.syndrome)
+  if(!injured.hidden){
+   hint.update(p.body)
+   const label=death?'Новый герой':b.down?'SOS · '+Math.ceil((b.down.until-w.t)/20)+' с':b.syndrome?'◎ Синдром':'Травма'
+   if(hudText.textContent!=='H · '+label)hudText.textContent='H · '+label
+  }
+  if(firstDeath){
+   if(shown())close()
+   return true
+  }
+  if(view&&shown()&&lastPaint!==w.t&&(lastPaint<0||w.t-lastPaint>=2)){
+   lastPaint=w.t;render(w,view)
+  }
+  return false
+ }
+ return {open,close,update,shown,key,privacy,receive(data:HealthView,viewSeq:number){
+  if(!shown()||viewSeq!==sequence)return
+  view=data;desired=data.zone;patient=data.who;lastPaint=-1
+ },reset(){
+  if(shown())popup.close()
+  past='';life=0;view=undefined;injured.hidden=true
+ }}
+}

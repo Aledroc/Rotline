@@ -1,3 +1,4 @@
+import {freeHands} from '../survival/model.ts'
 import {emit} from '../sound/events.ts'
 import type {World} from '../sim.ts'
 import type {Ledger,Receipt,Request,Revision,Root,Thing} from './model.ts'
@@ -56,7 +57,7 @@ export function stopInventory(w:World,id:string,code='INTERRUPTED'){
 type Context=ReturnType<typeof reachables>
 function check(w:World,id:string,c:Request,ctx:Context){
  const p=w.players[id],s=w.store!
- if(!p.online||p.wake||p.job||p.push||p.reloading||p.hp<=0||w.driver===id)return 'BUSY'
+ if(!p.online||p.wake||p.job||p.push||p.vital.job||p.vital.drag||p.reloading||p.hp<=0||w.driver===id)return 'BUSY'
  if(c.type==='Search'||c.type==='Dismantle'){
   if((w.geo?.changes[c.from.id]?.rev??s.roots[c.from.id]?.rev??0)!==c.from.rev)return 'STALE_CONTAINER'
   const b=ctx.contacts.find(v=>v.id===c.from.id&&!!v.break===(c.type==='Dismantle')&&
@@ -79,6 +80,7 @@ function check(w:World,id:string,c:Request,ctx:Context){
   return ''
  }
  if(!v||v.parent!==from.id||!ctx.allowed.has(v.id)||c.itemRev!==undefined&&v.rev!==c.itemRev)return 'STALE_CONTAINER'
+ if(c.to&&s.roots[c.to.id]?.kind==='hands'&&c.to.id!==v.parent&&definition(v.definitionId).hands>freeHands(p))return 'NEED_HANDS'
  if(c.other&&!item(s,c.other.id))return 'NO_TARGET'
  if(c.to&&s.roots[c.to.id]?.kind==='overflow')return 'NO_ACCESS'
  if(['UseItem','Load','Salvage','Refill','Trade'].includes(c.type)&&rootOf(s,v).owner!==id&&c.type!=='Trade')return 'NO_ACCESS'
@@ -148,7 +150,7 @@ function perform(w:World,id:string,c:Request,from:Root|Thing,v:Thing){
   if(rootOf(s,from).owner!==id)return {code:'NO_ACCESS'}
   return move(s,v,ground(s,p),c.count??v.count)
  }
- if(c.type==='Retrieve')return stow(s,id,v,c.count??v.count,max)
+ if(c.type==='Retrieve')return stow(s,id,v,c.count??v.count,max,false,p)
  if(c.type==='Unseal')return {code:closeCase(w,v)}
  if(c.type==='Pin'){
   const pinned=new Set(p.pinned)
@@ -177,7 +179,7 @@ export function advanceInventory(w:World,id:string,moving:boolean):Receipt|undef
  }else if(c.type==='TakeAll'){
   const v=item(s,q.queue!.shift()!)
   if(!v||v.parent!==c.from.id)return stopInventory(w,id,'STALE_CONTAINER')
-  result=stow(s,id,v,v.count,limit(p))
+  result=stow(s,id,v,v.count,limit(p),false,p)
   if(!result.code){
    q.moved=(q.moved??0)+1
    c.from.rev=bin(s,c.from.id)!.rev

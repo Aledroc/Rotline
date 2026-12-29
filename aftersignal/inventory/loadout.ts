@@ -1,3 +1,4 @@
+import {freeHands} from '../survival/model.ts'
 import {definition} from './catalog.ts'
 import {matchingAmmo} from './profiles.ts'
 import {children,move,rootOf,touch,syncCells} from './ledger.ts'
@@ -26,6 +27,7 @@ export function arm(w:World,id:string,v:Thing){
   if(!result.code&&p.gunId===v.id)delete p.gunId
   return result.code
  }
+ if(dest.kind==='hands'&&d.hands>freeHands(p))return 'NEED_HANDS'
  const result=move(s,v,dest,1,{limit:limit(p)})
  if(!result.code){
   if(d.tag==='ranged')p.gunId=v.id

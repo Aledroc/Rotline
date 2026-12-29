@@ -16,6 +16,10 @@ npm run build
 npm run test:route
 npm run test:browser
 npm run test:interiors
+npm run test:inventory
+npm run test:characters
+npm run test:health
+npm run test:week
 npm run dev
 ```
 

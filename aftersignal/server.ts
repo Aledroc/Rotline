@@ -1,3 +1,6 @@
+import {defaultRules,parseRules,type Rules} from './survival/model.ts'
+import {healthView,startAid} from './survival/aid.ts'
+import {disconnect,successor} from './survival/lifecycle.ts'
 import {decodeProfile} from './characters/creation.ts'
 import {pickBonus,staffInfo} from './characters/growth.ts'
 import {limited,type Profile} from './characters/catalog.ts'
@@ -26,6 +29,19 @@ const points=directory(process.env.SAVE||'world.json')
 const server=createServer(async (req,res)=>{
  const url=new URL(req.url||'/','http://localhost')
  if(url.pathname==='/world-point'){await points(req,res,url);return}
+ if(url.pathname==='/world-rules'){
+  const key=url.searchParams.get('region')||''
+  if(!validPlace(key)){res.writeHead(400).end();return}
+  try{
+   const active=rooms.get(key)
+   const {latest}=files(key)
+   const exists=!!active||existsSync(latest)
+   const rules=active?.rules??(exists?JSON.parse(readFileSync(latest,'utf8')).rules:undefined)??defaultRules(key)
+   res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'})
+   res.end(JSON.stringify({exists,rules:{mode:rules.mode,spread:rules.spread}}))
+  }catch(error){console.error('Не загружены правила мира',error);res.writeHead(503).end()}
+  return
+ }
  if(url.pathname==='/region-preview'){
   const key=url.searchParams.get('region')||''
   if(!known(key)){res.writeHead(404).end();return}
@@ -40,12 +56,26 @@ const server=createServer(async (req,res)=>{
  else res.writeHead(404).end()
 })
 const sockets=new WebSocketServer({server,path:'/play',maxPayload:1024,perMessageDeflate:{threshold:1024,serverNoContextTakeover:true}})
-function room(key:string,scene?:Scene){
+function validPlace(key:string){
+ if(!key||Object.hasOwn(regions,key))return true
+ if(!/^[a-z0-9.,~-]{1,60}$/.test(key))return false
+ const spot=identify(key)
+ if(spot)return spot.mapped||key===locationKey(spot.lat,spot.lon)+'~'+spot.terrain
+ const [a,b]=key.split(',').map(Number)
+ return key.length<=24&&(locationKey(a,b)===key||legacyLocationKey(a,b)===key)
+}
+function files(key:string){
 const base=process.env.SAVE||'world.json'
 const file=key?base+'.'+key+(regions[key]?'.'+revision:'')+'.world.json':base
 const journal=file+'.wal'
 const latest=existsSync(journal)&&(!existsSync(file)||JSON.parse(readFileSync(journal,'utf8')).t>=JSON.parse(readFileSync(file,'utf8')).t)?journal:file
-const w:World=existsSync(latest)?restore(JSON.parse(readFileSync(latest,'utf8')),key,scene):district(key,scene)
+return {file,journal,latest}
+}
+function room(key:string,scene?:Scene,rule?:Rules){
+const {file,journal,latest}=files(key)
+const exists=existsSync(latest)
+const w:World=exists?restore(JSON.parse(readFileSync(latest,'utf8')),key,scene):district(key,scene)
+if(rule&&!exists)w.rules=rule
 initialize(w)
 function spawn(role:string,profile?:Profile){
  if(scene)return spawnHero(w,role,inputs.size,profile)
@@ -67,19 +97,22 @@ let dirty=false
 const clients=new Map<import('ws').WebSocket,string>()
 // Номера команд относятся только к текущему соединению и никогда не попадают в мир.
 const applied=new WeakMap<import('ws').WebSocket,number>()
-const screens=new WeakMap<import('ws').WebSocket,{open:boolean,rev:number,seq:number,waiting:Set<string>,journal:boolean,edition:number}>()
+const screens=new WeakMap<import('ws').WebSocket,{open:boolean,rev:number,seq:number,waiting:Set<string>,journal:boolean,edition:number,health:boolean,who:string,zone:number,nextHealth:number,viewSeq:number}>()
 function join(ws:import('ws').WebSocket,req:import('node:http').IncomingMessage){
  const url=new URL(req.url!,'http://localhost'),id=url.searchParams.get('id')||''
  if(!/^[a-f0-9-]{36}$/.test(id)||inputs.has(id)||inputs.size>=4){ws.close(4001);return}
+ if(url.searchParams.has('mode')&&(url.searchParams.get('mode')!==w.rules.mode||url.searchParams.get('spread')!==w.rules.spread)){
+  ws.close(4005,'Rules changed');return
+ }
  const code=url.searchParams.get('build')
  const build=!w.players[id]&&code?decodeProfile(code,limited(key)):undefined
  if(!w.players[id]&&code!==null&&!build){ws.close(4004,'Invalid build');return}
  const p=w.players[id]??=spawn(build?.role??(url.searchParams.get('role')==='medic'?'medic':'mechanic'),build)
  readyActor(w,id)
  clients.set(ws,id)
- const screen={open:false,rev:-1,seq:0,waiting:new Set<string>(),journal:false,edition:-1}
+ const screen={open:false,rev:-1,seq:0,waiting:new Set<string>(),journal:false,edition:-1,health:false,who:id,zone:-1,nextHealth:0,viewSeq:0}
  screens.set(ws,screen)
- p.online=true
+ p.online=true;dirty=true
  const tiles=scene?streamState():undefined
  inputs.set(id,{x:0,y:0,run:false,slow:false,tiles})
  let last=-1,lastRoute=-5
@@ -88,12 +121,33 @@ function join(ws:import('ws').WebSocket,req:import('node:http').IncomingMessage)
  const message=JSON.parse(raw.toString())
  if(!message||typeof message!=='object')return
  const {x,y,run,slow,key,loot,head,item,serial,door}=message
+ if(message.type==='Health'){
+  screen.health=message.open===true;screen.nextHealth=0
+  screen.viewSeq=Number.isSafeInteger(message.viewSeq)?message.viewSeq:0
+  screen.who=typeof message.who==='string'&&Object.hasOwn(w.players,message.who)?message.who:id
+  screen.zone=Number.isInteger(message.zone)&&message.zone>=0&&message.zone<12?message.zone:-1
+  return
+ }
+ if(message.type==='Aid'){
+  if(screen.health&&last!==w.t&&typeof message.who==='string'&&typeof message.key==='string'&&
+    startAid(w,id,message.who,message.zone,message.key)){last=w.t;dirty=true}
+  screen.nextHealth=0;return
+ }
+ if(message.type==='Successor'){
+  const build=p.vital.deceased&&typeof message.build==='string'?decodeProfile(message.build,limited(key)):undefined
+  if(build&&successor(w,id,message.record,build)){
+   inputs.set(id,{x:0,y:0,run:false,slow:false,tiles})
+   screen.journal=screen.open=screen.health=false
+   dirty=true;last=w.t
+  }
+  return
+ }
  if(message.type==='Journal'){
   screen.journal=message.open===true;screen.edition=-1
   return
  }
  if(message.type==='Specialize'){
-  if(screen.journal&&typeof message.skill==='string'&&(message.skill==='medicine'||message.skill==='mechanics')&&
+  if(screen.journal&&p.hp>0&&typeof message.skill==='string'&&(message.skill==='medicine'||message.skill==='mechanics')&&
      message.revision===p.book.revision&&pickBonus(p,message.skill,message.tier,message.option))dirty=true
   screen.edition=-1;return
  }
@@ -173,15 +227,15 @@ function join(ws:import('ws').WebSocket,req:import('node:http').IncomingMessage)
   return
  }
  })
- ws.on('close',()=>{stopInventory(w,id);clients.delete(ws);inputs.delete(id);p.online=false;p.wake=0;delete p.job;delete p.push;w.offers=w.offers.filter(o=>o.from!==id&&o.to!==id);dropCargo(w,id);if(w.driver===id)w.driver='';save();if(!clients.size)rooms.delete(key)})
+ ws.on('close',()=>{stopInventory(w,id);disconnect(w,id);clients.delete(ws);inputs.delete(id);p.online=false;p.wake=0;delete p.job;delete p.push;w.offers=w.offers.filter(o=>o.from!==id&&o.to!==id);dropCargo(w,id);if(w.driver===id)w.driver='';save();if(!clients.size)rooms.delete(key)})
 }
 function step(){
  if(!inputs.size)return
  const prev=w.t
- const hasWork=Object.values(w.players).filter(p=>p.job||p.packing)
- const version=w.store!.rev
+ const hasWork=Object.values(w.players).filter(p=>p.job||p.packing||p.vital.job)
+ const version=w.store!.rev,life=w.settlement.changes
  stepRoom(w,inputs)
- if(hasWork.some(p=>!p.job&&!p.packing)||version!==w.store!.rev)dirty=true
+ if(life!==w.settlement.changes||hasWork.some(p=>!p.job&&!p.packing&&!p.vital.job)||version!==w.store!.rev)dirty=true
  if(dirty||Math.floor(prev/20)!==Math.floor(w.t/20)){save();dirty=false}
  const msg=commonFrame(w)
  for(const [ws,id] of clients){
@@ -194,6 +248,11 @@ function step(){
    if(input.tiles.warning)ws.send(JSON.stringify({boundary:true}))
   }
   const screen=screens.get(ws)!
+  if(screen.health&&screen.nextHealth<=w.t){
+   const health=healthView(w,id,screen.who,screen.zone)
+   ws.send(JSON.stringify({health,viewSeq:screen.viewSeq}))
+   screen.nextHealth=w.t+4
+  }
   if(screen.journal&&screen.edition!==w.players[id].book.revision){
    ws.send(JSON.stringify({sheet:staffInfo(w.players[id])}))
    screen.edition=w.players[id].book.revision
@@ -210,22 +269,23 @@ function step(){
  }
 
 }
-return {join,step}
+return {join,step,rules:w.rules}
 }
 
 const rooms=new Map<string,ReturnType<typeof room>>()
 sockets.on('connection',async(ws,req)=>{
- const key=new URL(req.url!,'http://localhost').searchParams.get('region')||''
+ const url=new URL(req.url!,'http://localhost'),key=url.searchParams.get('region')||''
+ if(!validPlace(key)){ws.close(4002);return}
  const spot=identify(key)
- if(spot&&!spot.mapped&&key!==locationKey(spot.lat,spot.lon)+'~'+spot.terrain){ws.close(4002);return}
- if(key&&!spot&&!Object.hasOwn(regions,key)){
- const [a,b]=key.split(',').map(Number)
- if(key.length>24||(locationKey(a,b)!==key&&legacyLocationKey(a,b)!==key)){ws.close(4002);return}
- }
+ const rules=parseRules(url.searchParams.get('mode'),url.searchParams.get('spread'))
+ if(!rules&&(url.searchParams.has('mode')||url.searchParams.has('spread'))){ws.close(4005);return}
+ const code=url.searchParams.get('build')
  try{
+ if(!rooms.has(key)&&!existsSync(files(key).latest)&&(!/^[a-f0-9-]{36}$/.test(url.searchParams.get('id')??'')||
+    code!==null&&!decodeProfile(code,limited(key)))){ws.close(code!==null?4004:4001);return}
   const scene=spot&&!rooms.has(key)?await loadScene(key):undefined
   if(ws.readyState!==1)return
-  if(!rooms.has(key))rooms.set(key,room(key,scene))
+  if(!rooms.has(key))rooms.set(key,room(key,scene,rules))
   rooms.get(key)!.join(ws,req)
  }catch(error){
   console.error('Ошибка загрузки мира',error)

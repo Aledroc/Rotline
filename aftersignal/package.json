@@ -12,6 +12,8 @@
     "test": "node audit.mjs && node --test test.ts tests/*.test.ts && node network.mjs && node trade.mjs",
     "art:hero": "node tools/actor-art.mjs --write",
     "test:characters": "node tools/test-heroes.mjs",
+    "test:week": "node tools/test-week.mjs",
+    "test:health": "node tools/test-health.mjs",
     "test:hero": "node tools/actor-art.mjs",
     "art:items": "node tools/draw-items.mjs --write",
     "test:items": "node tools/check-items.mjs",

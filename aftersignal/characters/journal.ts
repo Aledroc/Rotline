@@ -47,6 +47,7 @@ export function journal(send:(packet:object)=>void){
   }
   detail.replaceChildren(tag('div','УРОВЕНЬ '+g.level+' / 10','caption'),tag('h3',name[0]),tag('p',name[1]),
    tag('div',g.level===10?'Достигнут предел':fmt(g.xp)+' из '+cost(g.level)+' очков опыта','sub'))
+  if(sheet!.mentored?.includes(k))detail.append(tag('p',g.level<3?'Дневник · +20% к опыту до уровня 3':'Дневник · обучение завершено','sub'))
   for(const [tier,label] of [[3,name[2]],[7,name[3]]] as const){
    const b=tag('div',(tier<=g.level?'✓ ':'')+'Уровень '+tier,'block'+(tier<=g.level?' met':''))
    b.append(tag('div',label,'sub'))

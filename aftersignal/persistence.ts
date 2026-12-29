@@ -1,3 +1,6 @@
+import {validateLives,disconnect} from './survival/lifecycle.ts'
+import {vital,settlement,defaultRules,parseRules} from './survival/model.ts'
+import {functionOf} from './survival/trauma.ts'
 import {checkCharacter,oldCharacter} from './characters/growth.ts'
 import {restoreInventory} from './inventory/state.ts'
 import {weapon} from './reload.ts'
@@ -75,6 +78,22 @@ if(w.version===11&&target>=12){
  w.traces??=[]
  w.version=12
 }
+if(w.version===12&&target>=13){
+ w.rules=defaultRules(w.region)
+ w.settlement=settlement()
+ for(const p of Object.values(w.players)){
+  p.vital=vital(1,w.t)
+  p.morale??=60;p.cleanliness??=0;p.panic??=0;p.fever??=0
+  for(const z of p.body){
+   z.episode??=0;z.treated??=false
+   if(z.loss)z.kind=z.loss<=.03?'graze':z.loss<=.18?'cut':'deep'
+   if(z.trauma){z.recovery=z.trauma/144000;z.healedAt=w.t+144000}
+   functionOf(z)
+  }
+  for(const book of p.knowledge??[])if(!w.settlement.knowledge.includes(book))w.settlement.knowledge.push(book)
+ }
+ w.version=13
+}
 if(w.version!==target)throw Error('Несовместимый мир')
 return w
 }
@@ -105,6 +124,7 @@ function fitExisting(w:World,scene:Scene,actor:Position){
 
 export function restore(raw:World,key:string,scene?:Scene){
 const w=migrate(raw)
+if(!parseRules(w.rules?.mode,w.rules?.spread)||!w.settlement)throw Error('Повреждены правила сохранения')
 if((w.region??'')!==key||!!scene!==!!w.geo)throw Error('Сохранение относится к другому плану')
 if(scene){
  if(w.geo!.interiors!==INTERIOR_VERSION)throw Error('Версия интерьера не поддерживается')
@@ -118,5 +138,7 @@ w.lamps??=false
 w.region??=''
 checkLots(w)
 restoreInventory(w)
+validateLives(w)
+for(const id of Object.keys(w.players))disconnect(w,id)
 return w
 }

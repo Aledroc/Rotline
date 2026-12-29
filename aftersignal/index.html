@@ -1,6 +1,7 @@
 <!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="data:,"><title>После сигнала • Зелёная лампа</title>
 <link rel="stylesheet" href="/inventory/panel.css">
 <link rel="stylesheet" href="/characters/interface.css">
+<link rel="stylesheet" href="/survival/panel.css">
 <style>
 *{box-sizing:border-box}body{margin:0;background:#101b1e;color:#f4f1dc;font:16px Arial;overflow:hidden}canvas{display:block;cursor:crosshair}
 #start{position:absolute;inset:0;background:linear-gradient(90deg,#09151afc,#0d1b20db 27%,transparent 73%),url(/cover.svg) center/cover;display:flex;align-items:center;padding:6vw}
@@ -96,10 +97,47 @@ body.large #keys{font-size:1.31rem;padding:10px 24px}
 <small>ПРОФЕССИЯ</small>
 <article><button class="active" id="mechanic">Механик<span>Гаечный ключ на старте</span></button><button id="medic">Фельдшер<span>Два бинта на старте</span></button></article>
 <button id="customize">Настроить персонажа <span id="roleLabel"></span></button>
-<button id="choose"></button><button id="enter">Войти в мир &nbsp; →</button>
+<button id="choose"></button>
+<button id="survivalRules" aria-haspopup="dialog">Условия мира</button>
+<button id="enter">Войти в мир &nbsp; →</button>
 <p id="info">Учебный район · Тестовая геометрия · 1–4 игрока</p></section>
 <footer><button id="sources">Авторы и источники</button>18:20 &nbsp; // &nbsp; ДЕНЬ 01</footer></div>
-<div id="hud" hidden><aside id="task"></aside><aside id="clock"></aside><aside id="keys">WASD движение · Shift бег · E действие / удержать — выбор · Alt подсветка · G шум · ЛКМ бой · Пробел толчок · R зарядить · H бинт · T сон · F свет · Q/X камера · I инвентарь · J навыки · Z тихий шаг · Tab сводка · M карта · F2 текст</aside><aside id="use"></aside><aside id="bag"></aside><aside id="actions" aria-label="Действия рядом" hidden></aside></div>
+<div id="hud" hidden><aside id="task"></aside><aside id="clock"></aside><aside id="keys">WASD движение · Shift бег · E действие / удержать — выбор · Alt подсветка · G шум · ЛКМ бой · Пробел толчок · R зарядить · H здоровье · 5 бинт · T сон · F свет · Q/X камера · I инвентарь · J навыки · Z тихий шаг · Tab сводка · M карта · F2 текст</aside><aside id="use"></aside><aside id="bag"></aside><aside id="actions" aria-label="Действия рядом" hidden></aside></div>
+<button id="injuryHint" hidden type="button" aria-label="Открыть здоровье"></button>
+<dialog id="rulesWindow" class="personUI" aria-labelledby="rulesHeading">
+ <header><h2 id="rulesHeading">Условия мира</h2><button class="dismiss" id="closeRules" aria-label="Закрыть условия">×</button></header>
+ <div id="rulesContent">
+  <p id="rulesNotice"></p>
+  <label>Режим<select id="worldMode"></select></label>
+  <p class="sub" id="modeHint"></p>
+  <label>Передача заражения<select id="infectionMode"></select></label>
+  <p class="sub" id="infectionHint"></p>
+  <p>После гибели можно создать нового героя. Снаряжение остаётся на месте гибели или у обращённого. Знания сообщества и мир сохраняются.</p>
+ </div>
+ <div class="bar"><div>Механики здоровья и синдром укуса вымышлены.</div><button class="primary" id="acceptRules">Готово</button></div>
+</dialog>
+<dialog id="health" class="personUI" aria-labelledby="healthHeading">
+ <header><h2 id="healthHeading">Здоровье</h2><span id="healthTitle"></span>
+ <button id="healthClose" class="dismiss" aria-label="Закрыть здоровье">×</button></header>
+ <nav id="patients" aria-label="Кому помочь"></nav>
+ <main id="careMain">
+  <div id="bodyColumn">
+   <div id="bodyVitals"></div><div id="bodyArt"></div>
+   <select id="bodyZone" aria-label="Участок тела"></select>
+   <div id="injuredZones" aria-label="Проблемные зоны"></div>
+  </div>
+  <div id="procedures">
+   <div id="phase" role="status"></div><div id="localCare"></div>
+   <div id="careActions"></div><div id="currentCare"></div><div id="careResponse" role="status"></div>
+  </div>
+  <div id="conditionColumn">
+   <div id="reserves"></div><div id="conditionList"></div>
+   <div id="memories"></div>
+  </div>
+ </main>
+ <div class="bar"><div>H вернуться · Q / X сменить зону · время идёт</div>
+ <button id="gore" aria-pressed="false">Скрыть кровь</button></div>
+</dialog>
 <div id="kit" hidden role="region" aria-label="Инвентарь">
  <div class="rail holdings">
   <header><h2>Инвентарь</h2><button id="kitClose" aria-label="Закрыть инвентарь">×</button></header>
