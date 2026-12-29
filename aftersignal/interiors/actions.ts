@@ -94,8 +94,8 @@ export function portalOptions(w:World,id:string,e:Piece){
   if(!state.broken&&!e.interior)list.push(pick('window',state.open?'Закрыть окно':'Открыть окно',.5,
    ()=>change(w,e.id,{open:!state.open}),{noise:2}))
   if(!state.broken)list.push(pick('smash','Разбить стекло',.6,()=>{
-   change(w,e.id,{open:true,broken:true});event(w,q,'glass',22)
-  },{noise:22,hands:2,manual:true}))
+   change(w,e.id,{open:true,broken:true});event(w,q,'glass',32)
+  },{noise:32,hands:2,manual:true}))
   if(!e.interior&&(state.open||state.broken)){
    const mid=pointOf(e),n=leftNormal(axis(e.a,e.b))
    const side=(p.x-mid.x)*n.x+(p.y-mid.y)*n.y>0?-1:1

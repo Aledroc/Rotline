@@ -1,9 +1,10 @@
+import {audible} from '../sound/propagation.ts'
 import {fieldInsights} from '../characters/expertise.ts'
 import {dist,visible,type World} from '../sim.ts'
 
 /** One shared frame, then per-client visibility, acknowledgments and private ledgers. */
 export function commonFrame(w:World){
- const {store,drops,players,offers,traces,insights,settlement,dead,...state}=w
+ const {store,drops,players,offers,traces,insights,settlement,dead,events,noise,...state}=w
  const roster=Object.fromEntries(Object.entries(players).map(([k,p])=>{
   const {packing,notes,pinned,knowledge,gunId,book,skills,vital,body,...hero}=p
   const {exposures,jumps,drain,down,job,syndrome,...status}=vital
@@ -15,12 +16,12 @@ export function commonFrame(w:World){
    packing:packing?{label:packing.label,start:packing.start,until:packing.until}:undefined}]
  }))
  const trades=offers.map(({instance,itemRev,...proposal})=>proposal)
- return JSON.stringify({...state,settlement:{debt:settlement.debt},dead:dead.filter(b=>!b.down&&!b.converted),players:roster,offers:trades}).slice(0,-1)
+ return JSON.stringify({...state,noise:{x:0,y:0,end:0},settlement:{debt:settlement.debt},dead:dead.filter(b=>!b.down&&!b.converted),players:roster,offers:trades}).slice(0,-1)
 }
 export function worldFrame(w:World,id:string,base=commonFrame(w),ack?:number){
  const actor=w.players[id]
  const drops=w.drops.filter(b=>dist(actor,b)<=45&&visible(w,actor,b))
  const blood=w.settlement.blood.filter(b=>w.t-b.at<3000&&dist(actor,b)<=18&&visible(w,actor,b))
  const fires=w.store?.spots?.filter(q=>q.kind==='fire'&&q.until>w.t&&dist(actor,q)<=24&&visible(w,actor,q))??[]
- return base+',"fires":'+JSON.stringify(fires)+',"blood":'+JSON.stringify(blood)+',"insights":'+JSON.stringify(fieldInsights(w,id))+',"drops":'+JSON.stringify(drops)+(ack===undefined?'':',"inputAck":'+ack)+'}'
+ return base+',"events":'+JSON.stringify(audible(w,id))+',"fires":'+JSON.stringify(fires)+',"blood":'+JSON.stringify(blood)+',"insights":'+JSON.stringify(fieldInsights(w,id))+',"drops":'+JSON.stringify(drops)+(ack===undefined?'':',"inputAck":'+ack)+'}'
 }

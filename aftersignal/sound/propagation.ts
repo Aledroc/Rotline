@@ -1,0 +1,201 @@
+import type {World} from '../sim.ts'
+import {conditions} from '../survival/conditions.ts'
+import {floorOf} from '../interiors/layout.ts'
+import {Frontier} from '../worldgen/roads.ts'
+import {around,between,distance,type XY} from '../worldgen/spatial.ts'
+import {axis,inShape,intersects,leftNormal,offset,turn} from '../worldgen/shape.ts'
+import {isOpen,levelOf,planAt,pointOf,sceneOf,type Piece,type Plan,type Position,type Scene} from '../worldgen/scene.ts'
+import type {Cue} from './events.ts'
+
+export const radii:Record<string,number>={
+ step:5,glass:32,motor:18,horn:80,call:45,noise:28,shot:58,crack:26,hit:7,push:5,
+ gate:17,bash:14,hurt:9,scrape:5,shuffle:5,attack:4,breath:8,grasp:6,use:3
+}
+export const loudness=(e:Cue)=>e.radius??radii[e.type]??4
+export type Arrival=Position & {cost:number,gate?:string,loss:number}
+export function toll(w:World,e:Piece){
+ if(e.kind==='wall'||e.kind==='inside')return Infinity
+ if(isOpen(w,e)||w.geo?.changes[e.id]?.open)return 0
+ return e.kind==='door'?e.heavy?15:7:4
+}
+type Node=Position & {space:string,gate?:Piece,next?:Node,stairs?:string[],shaft?:string}
+type Section={street:Node[],indoors:Node[],walls:Piece[],built:boolean}
+const geometry=new WeakMap<Plan,Section>()
+const eps=.002
+
+// Two sides of each aperture. Only the crossing edge charges a toll. Geometry is
+// immutable and shared across rooms on the server. Door states always come from w.
+function portals(e:Piece,inside:Node[],outside:Node[],shell?:Plan){
+ const at=pointOf(e),n={...(e.normal??leftNormal(axis(e.a,e.b)))}
+ if(shell&&!inShape(offset(at,n,eps),shell.shape)){n.x=-n.x;n.y=-n.y}
+ const node=(sign:number,space:string):Node=>({...offset(at,n,sign*eps),level:e.level,space,gate:e})
+ const a=node(1,e.owner),b=node(-1,e.interior?e.owner:'')
+ a.next=b;b.next=a
+ inside.push(a);outside.push(b)
+}
+function section(scene:Scene,p:Plan,inside=false){
+ let g=geometry.get(p)
+ if(!g){
+  g={street:[],indoors:[],walls:p.walls,built:false}
+  if(!p.level)for(const e of p.walls)if(e.kind!=='wall')portals(e,g.indoors,g.street,p)
+  for(const ring of p.shape)for(let i=0;i<ring.length;i++){
+   const [x,y]=ring[i],q={x,y}
+   const prev=ring[(i+ring.length-1)%ring.length],next=ring[(i+1)%ring.length]
+   const u=leftNormal(axis({x:prev[0],y:prev[1]},q)),v=leftNormal(axis(q,{x:next[0],y:next[1]}))
+   const delta={x:u.x+v.x,y:u.y+v.y}
+   if(!p.level)g.street.push({...offset(q,delta,-eps),space:'',level:0})
+   g.indoors.push({...offset(q,delta,eps),space:p.id,level:p.level})
+  }
+  geometry.set(p,g)
+ }
+ if(inside&&!g.built){
+  const f=floorOf(scene,p)
+  if(f){
+   g.walls=[...p.walls,...f.walls]
+   for(const e of f.walls)if(e.kind!=='inside')portals(e,g.indoors,g.indoors)
+   for(const v of f.fixtures)if(v.link)g.indoors.push({...v.stand,stairs:v.link,shaft:v.id,space:p.id})
+  }
+  g.built=true
+ }
+ return g
+}
+function stairs(scene:Scene,n:Node){
+ const out:Node[]=[]
+ for(const id of n.stairs??[]){
+  const p=scene.plans.get(id)
+  if(!p||Math.abs(p.level-levelOf(n))!==1)continue
+  const to=section(scene,p,true).indoors.find(q=>q.stairs?.includes(n.space)&&distance(q,n)<.01)
+  if(to)out.push(to)
+ }
+ return out
+}
+function free(scene:Scene,a:Node,b:Node){
+ const plan=scene.plans.get(a.space)
+ const walls=plan?section(scene,plan,true).walls:scene.walls.query(between(a,b))
+ for(const e of walls)if(e.level===levelOf(a)&&intersects(a,b,e.a,e.b))return false
+ return true
+}
+function direct(w:World,scene:Scene,a:Node,b:Node,rain:number){
+ if(levelOf(a)!==levelOf(b))return
+ const box=between(a,b)
+ let street=!a.space||!b.space,loss=0,last=-1,gate:string|undefined
+ const plans=new Set([a.space,b.space])
+ function cross(e:Piece){
+  if(e.level!==levelOf(a)||!intersects(a,b,e.a,e.b))return true
+  const penalty=toll(w,e)
+  if(!Number.isFinite(penalty))return false
+  if(!e.interior){street=true;plans.add(e.owner)}
+  const u=turn(e.a,e.b,a),v=turn(e.a,e.b,b)
+  const t=u===v?0:u/(u-v)
+  if(t>last){last=t;gate=e.id}
+  loss+=penalty
+  return true
+ }
+ for(const e of scene.walls.query(box))if(!cross(e))return
+ for(const id of plans){
+  const p=scene.plans.get(id)
+  if(p&&w.geo?.interiors){
+   const f=floorOf(scene,p)
+   if(!f)return
+   for(const e of f.walls)if(!cross(e))return
+  }
+ }
+ const cost=distance(a,b)+loss+(street?rain:0)
+ const t=Math.max(0,last)
+ return {x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t,level:levelOf(b),cost,gate,loss}
+}
+type Step={point:Node,cost:number,loss:number,street:boolean,via?:Node,gate?:string}
+/** Search in metres. A listener learns the last opening on the path, never a
+ * target ID or the coordinates of a source concealed behind that opening. */
+export function propagate(w:World,source:Position,listener:Position,radius:number):Arrival|undefined{
+ const d=distance(source,listener)
+ if(d>=radius||radius<=0)return
+ const scene=sceneOf(w),rain=conditions(w).rain?3:0
+ if(!scene){
+  if(levelOf(source)!==levelOf(listener))return
+  return archived(w,source,listener,radius)
+ }
+ const node=(p:Position):Node=>({x:p.x,y:p.y,level:levelOf(p),space:planAt(scene,p)?.id??''})
+ const from=node(source),to=node(listener)
+ const directPath=direct(w,scene,from,to,rain)
+ let best:Arrival|undefined=directPath&&directPath.cost<radius?directPath:undefined
+ let limit=best?.cost??radius
+ if(best&&best.cost<=d+(!from.space||!to.space?rain:0)+1e-6)return best
+ if(d+(!from.space||!to.space?rain:0)>=limit)return best
+ const heap=new Frontier<Step>(),costs=new Map<Node,number>()
+ const seed={point:from,cost:from.space?0:rain,street:!from.space,loss:0}
+ heap.push(d,seed)
+ let street:Node[]|undefined
+ while(heap.heap.length){
+  const {key,value:cur}=heap.pop()!
+  const a=cur.point
+  if(key>=limit-.00001)break
+  if(cur.cost>(costs.get(a)??Infinity))continue
+  function visit(b:Node,jump?:number,gate?:string){
+   const enters=!b.space&&!cur.street,extra=jump??0
+   const c=cur.cost+distance(a,b)+extra+(enters?rain:0)
+   if(c>=(costs.get(b)??Infinity)-1e-7)return
+   const h=c+distance(b,to)
+   if(h>=limit-.00001||jump===undefined&&!free(scene!,a,b))return
+   const via=jump!==undefined?b:cur.via,loss=cur.loss+extra,name=gate??cur.gate
+   if(b===to){
+    const q=via??(a===from?from:a)
+    best={x:q.x,y:q.y,level:levelOf(to),cost:c,gate:name,loss}
+    limit=c;return
+   }
+   costs.set(b,c)
+   heap.push(h,{point:b,cost:c,loss,street:cur.street||enters,via,gate:name})
+  }
+  if(a.space===to.space&&a.level===to.level)visit(to)
+  if(a.next)visit(a.next,toll(w,a.gate!),a.gate!.id)
+  if(a.stairs)for(const b of stairs(scene,a))visit(b,3,a.shaft)
+  const plan=scene.plans.get(a.space)
+  if(plan){
+   for(const v of section(scene,plan,true).indoors)if(v!==a)visit(v)
+  }else if(!a.level){
+   street??=scene.index.query(around(from,limit)).filter(p=>!p.level).flatMap(p=>section(scene,p).street)
+    .filter(v=>distance(v,from)+distance(v,to)<limit)
+   for(const v of street)if(v!==a)visit(v)
+  }
+ }
+ return best
+}
+
+// Legacy five-site saves have fixed rectangular shells, no interior partitions.
+function archived(w:World,source:Position,target:Position,radius:number):Arrival|undefined{
+ let at=source,cost=0,loss=0,gate:string|undefined
+ const inside=(p:XY,b:XY)=>Math.abs(p.x-b.x)<7&&Math.abs(p.y-b.y)<6
+ for(const [index,b] of w.sites.entries()){
+  if(index===1||inside(at,b)===inside(target,b))continue
+  const choices=[{x:b.x,y:b.y-6,penalty:b.open?0:7},...[-4,4].flatMap(x=>[-6,6].map(y=>({x:b.x+x,y:b.y+y,penalty:4})))]
+  const score=(v:typeof choices[number])=>distance(v,at)+distance(v,target)+v.penalty
+  const q=choices.sort((a,b)=>score(a)-score(b))[0]
+  loss+=q.penalty;cost+=distance(at,q)+q.penalty;at=q;gate=b.id
+ }
+ cost+=distance(at,target)
+ if(cost<radius)return {x:at.x,y:at.y,level:levelOf(target),gate,cost,loss}
+}
+
+export function hear(w:World,cue:Cue,listener:Position){
+ return propagate(w,cue,listener,loudness(cue))
+}
+const arrivals=new WeakMap<Cue,Map<string,Cue|null>>()
+export function audible(w:World,id:string){
+ const cues:Cue[]=[]
+ for(const cue of w.events){
+  let map=arrivals.get(cue)
+  if(!map)arrivals.set(cue,map=new Map())
+  if(!map.has(id)){
+   const a=hear(w,cue,w.players[id])
+   if(!a)map.set(id,null)
+   else{
+    const {x,y,level,cost,loss}=a
+    const {emitter,...publicCue}=cue
+    map.set(id,{...publicCue,x,y,level,cost,loss,radius:loudness(cue),indirect:!!a.gate||cost>distance(cue,w.players[id])+3.01})
+   }
+  }
+  const event=map.get(id)
+  if(event)cues.push(event)
+ }
+ return cues
+}

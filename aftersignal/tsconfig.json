@@ -25,6 +25,7 @@
     "inventory/**/*.ts",
     "characters/**/*.ts",
     "sound/**/*.ts",
+    "infected/**/*.ts",
     "survival/**/*.ts",
     "tests/**/*.ts"
   ]

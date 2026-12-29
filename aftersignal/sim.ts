@@ -330,7 +330,7 @@ export function action(w:World,id:string,key:string,aim:Point,head=false){
  }
  if(key==='KeyL'){observe(w,id);return}
  if(key==='KeyT'&&canSleep(w,p)){p.wake=w.t+4*hour;return}
- function sound(type:string,pos:Point=p){emit(w,{x:pos.x,y:pos.y,type,t:w.t,level:p.level})}
+ function sound(type:string,pos:Point=p,radius?:number){emit(w,{x:pos.x,y:pos.y,type,t:w.t,level:p.level,radius})}
  if(key==='KeyE'){const a=interaction(w,id);if(a){a.run();if(!('intent' in a))sound('use')}}
  if(w.power&&withinReach(w,p,w.sites[0])){
  const c=w.campaign
@@ -380,7 +380,7 @@ export function action(w:World,id:string,key:string,aim:Point,head=false){
  if(!clear(w,muzzle,false,true)||!visible(w,p,muzzle))return
  if(!spendRound(w,id))return
  p.ammo--;p.chamber=p.ammo>0;w.noise={x:p.x,y:p.y,end:w.t+50,level:p.level}}
- sound(gun?'shot':'hit');p.cool=gun?Math.ceil(spec.cooldownMs/50*(level(p,'shooting')>=7?.86:1)):level(p,'melee')>=3?9:11
+ sound(gun?'shot':'hit',p,gun?spec.noise:7);p.cool=gun?Math.ceil(spec.cooldownMs/50*(level(p,'shooting')>=7?.86:1)):level(p,'melee')>=3?9:11
  const length=Math.hypot(aim.x,aim.y)||1
  const ray=(m:Point)=>{
  const dx=m.x-p.x,dy=m.y-p.y

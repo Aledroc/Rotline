@@ -58,7 +58,7 @@ export function samples(kind:keyof typeof sounds,variant:number,rate:number){
 export function contacts(ac:AudioContext){
  const cache=new Map<string,AudioBuffer>(),last=new Map<string,number>(),voices=new Set<AudioBufferSourceNode>()
  function play(w:World,id:string,angle:number,e:Cue){
-  const p=w.players[id],distance=dist(p,e),radius=e.radius??(e.type==='shot'?110:40)
+  const p=w.players[id],distance=e.cost??dist(p,e),radius=e.radius??(e.type==='shot'?110:40)
   if(voices.size>=32||distance>radius||ac.state!=='running')return
   const kind=texture(e)
   let n=e.seq%6
@@ -71,14 +71,14 @@ export function contacts(ac:AudioContext){
    cache.set(key,buffer)
   }
   const source=ac.createBufferSource(),gain=ac.createGain(),pan=ac.createStereoPanner()
-  const clear=distance<.1||visible(w,p,e,false)
+  const clear=!e.indirect&&(distance<.1||visible(w,p,e,false))
   pan.pan.value=stereo(e.x-p.x,e.y-p.y,angle)
   gain.gain.value=(clear?.56:.19)*(1-.75*distance/radius)/(1+distance*.12)
   source.buffer=cache.get(key)!
   if(clear)source.connect(gain)
   else{
    const filter=ac.createBiquadFilter()
-   filter.type='lowpass';filter.frequency.value=880
+   filter.type='lowpass';filter.frequency.value=Math.max(520,2150-(e.loss??11)*112)
    source.connect(filter).connect(gain)
   }
   gain.connect(pan).connect(ac.destination)

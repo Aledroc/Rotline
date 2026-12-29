@@ -1,7 +1,8 @@
 import type {World} from '../sim.ts'
 import type {Position} from '../worldgen/scene.ts'
 
-export type Cue=Position & {seq:number,t:number,type:string,radius?:number,action?:string,variant?:number}
+export type Cue=Position & {seq:number,t:number,type:string,radius?:number,action?:string,variant?:number,
+ emitter?:string,cost?:number,loss?:number,indirect?:boolean}
 export function emit(w:World,cue:Omit<Cue,'seq'>){
  const seq=++w.eventSerial
  w.events.push({...cue,seq})

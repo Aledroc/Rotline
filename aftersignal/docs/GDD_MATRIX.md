@@ -38,7 +38,7 @@ TODO означает отсутствие работающего результ
 | R08.3 | 389–393 | 06 | PARTIAL | Раздельные осложнения и синдром, однократная проверка, режим и сроки | survival/trauma.ts, aid.ts, lifecycle.ts, rules.ts | Сроки, расходник, приёмник и заряженная рация, повторная загрузка, скрытая фаза и обращение в tests/survival.test.ts, rescue.test.ts. Захват и пробитие в 07. |
 | R08.4 | 394–399 | 06 | IMPLEMENTED | Падение, помощь, спасение, новый герой, тело, обращение, знания и дневник | survival/lifecycle.ts, aid.ts, characters/growth.ts, editor.ts | tests/rescue.test.ts, health-network.test.ts, test:health. Два помощника, обрыв, перезапуск, 4 безопасных входа в каждом из 4 миров, дневник и выдача один раз. |
 | R09.1 | 400–418 | 07 | TODO | Шесть состояний тела, роли по месту, карманы и реальные ключи | sim.ts | — |
-| R09.2 | 419–426 | 07 | PARTIAL | Цикл поиска, два луча, накопление, обход препятствий и стоимость звука | sim.ts | test.ts проверяет только преграды |
+| R09.2 | 419–426 | 07 | PARTIAL | Цикл поиска, два луча, накопление, обход препятствий и стоимость звука | sim.ts, sound/propagation.ts, inventory/public.ts, sound/contact.ts | tests/propagation.test.ts проверяет путь звука у слушателя. Поиск и слух заражённых остаются в работе. |
 | R09.3 | 427–434 | 07 | PARTIAL | Контакт в окне, захваты, укус, конечности, переход на ползание | sim.ts | AI-02, сектор и один удар |
 | R09.4 | 435–440 | 07 | TODO | Резерв популяции, группы, миграция, постоянство и давление | sim.ts | — |
 | R10.1 | 441–450 | 08 | PARTIAL | Направление корпуса и ствола, препятствия, конус, отдача | sim.ts, client.ts | COM-02, угол |
@@ -112,7 +112,7 @@ TODO означает отсутствие работающего результ
 | LOOT-01 | R06.2 | VERIFIED | inventory/profiles.ts, tests/economy.test.ts, test.ts |
 | LOOT-02 | R06.1 | VERIFIED | server.ts, tests/inventory-network.test.ts, tools/test-inventory.mjs |
 | LOOT-03 | R06.3 | VERIFIED | inventory/ledger.ts, tests/ledger.test.ts, test:inventory |
-| AI-01 | R09.2 | TODO | — |
+| AI-01 | R09.2 | PARTIAL | sound/propagation.ts, tests/propagation.test.ts. Реакция ИИ ожидает подключения. |
 | AI-02 | R09.3 | VERIFIED | sim.ts, test.ts |
 | AI-03 | R09.4 | TODO | — |
 | COM-01 | R10.2 | VERIFIED | sim.ts, test.ts |
