@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" stroke-linejoin="round" stroke-linecap="round">
+<g transform="matrix(1.68 .26 -.32 1.22 21 15)"><g id="med_07_floor_shape"><g transform="translate(0 5)"><g transform="translate(32 32) rotate(9) scale(0.88 .9) translate(-32 -32)"><path d="M12 9H52L49 16L52 48L54 56H10L14 47L16 16Z" stroke="#1c2b31" stroke-width="2.3" fill="#90965d"/></g></g><g transform="translate(32 32) rotate(9) scale(0.88 .9) translate(-32 -32)"><path d="M12 9H52L49 16L52 48L54 56H10L14 47L16 16Z" stroke="#1c2b31" stroke-width="2.3" fill="#90965d"/></g></g>
+<g id="med_07_floor_material"><g transform="translate(32 32) rotate(9) scale(0.88 .9) translate(-32 -32)"><path d="M18 18H47V46H17Z" stroke="none" stroke-width="0" fill="#303e46"/><path d="M15 13H49M14 51H50" stroke="#e1e2ca" stroke-width="1.8" fill="none"/></g></g>
+<g id="med_07_floor_function"><g transform="translate(32 32) rotate(9) scale(0.88 .9) translate(-32 -32)"><g transform="translate(32 33) scale(1.2)"><path d="M-7 -7H-2V7H-7ZM2 -7H7V7H2Z" stroke="none" stroke-width="0" fill="#e1e2ca"/></g><path d="M19 11V15M23 11V15M27 11V15M31 11V15M35 11V15M39 11V15M43 11V15" stroke="#1c2b31" stroke-width="0.8" fill="none"/></g></g>
+<circle id="med_07_floor_grip" cx="32" cy="33" r=".2" fill="#303e46"/></g>
+</svg>

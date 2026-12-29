@@ -1,0 +1,60 @@
+import type {World} from '../sim.ts'
+import type {Thing,Request} from './model.ts'
+import {definition} from './catalog.ts'
+import {carrying,limit,grant} from './actors.ts'
+import {consume,move,rootOf} from './ledger.ts'
+import {closeCase,freshness} from './climate.ts'
+import {care,nourishment,refill} from './care.ts'
+import {arm,loadWeapon,supplyCharge,unload} from './loadout.ts'
+import {exchange,market} from './market.ts'
+import {work,garage,salvage} from './service.ts'
+import {outdoors} from './field.ts'
+import {actionName} from './verbs.ts'
+import {inReach} from './access.ts'
+export {actionName,actionMs} from './verbs.ts'
+
+function effect(w:World,id:string,v:Thing,other:Thing|undefined,c:Request){
+ const p=w.players[id],s=w.store!,d=definition(v.definitionId)
+ if(v.durability<=0)return 'BROKEN'
+ if(v===other)return 'NO_TARGET'
+ if(c.option==='empty')return unload(w,id)
+ if(c.option==='compost'&&d.tag==='fresh'&&freshness(v)==='spoiled'){
+  if(!consume(s,v))return 'NO_STOCK'
+  grant(w,id,'farm_11')
+  return ''
+ }
+ if(d.action==='supplyCharge')return supplyCharge(w,id,v,other)
+ if(['equip','wear','haul','strike','pry','shoot'].includes(d.action))return arm(w,id,v)
+ if(['load','chamber'].includes(d.action))return loadWeapon(w,id,v)
+ if(d.action==='insulate')return closeCase(w,v)
+ if(['deliver','cool'].includes(d.action)){
+  const box=other??carrying(s,id,'clinic_05')
+  if(!box||box.definitionId!=='clinic_05')return 'Нужен термокейс'
+  return move(s,v,box,1,{limit:limit(p)}).code
+ }
+ if(d.action==='barter'){
+  if(!inReach(w,id,w.sites[2]))return 'Подойдите к мастерской'
+  return exchange(w,id,v,Number(c.option))
+ }
+ return nourishment(w,id,v,other)??care(w,id,v,other,c.option)??work(w,id,v,other)??
+  garage(w,id,v)??outdoors(w,id,v,c)??'INCOMPATIBLE'
+}
+export function applyItem(w:World,id:string,v:Thing,other:Thing|undefined,c:Request){
+ const p=w.players[id],s=w.store!
+ const name=actionName(v),last=p.notes?.at(-1)
+ if(p.carry.hands>=2&&rootOf(s,v).kind!=='hands'&&!['equip','haul','deliver','cool'].includes(definition(v.definitionId).action))
+  return {code:'NEED_HANDS'}
+ const code=effect(w,id,v,other,c)
+ const note=p.notes?.at(-1)
+ return {code,message:note!==last?note:name+' · '+definition(v.definitionId).name}
+}
+export function extraItem(w:World,id:string,v:Thing,other:Thing|undefined,c:Request){
+ if(c.type==='Load')return {code:supplyCharge(w,id,v,other)}
+ if(c.type==='Refill')return {code:refill(w,id,v)}
+ if(c.type==='Salvage')return {code:salvage(w,id,v)}
+ if(c.type==='Trade'){
+  if(c.to?.id!==market&&v.parent!==market)return {code:'NO_TARGET'}
+  return {code:exchange(w,id,v,Number(c.option),c.count)}
+ }
+ return {code:'BAD_COMMAND'}
+}

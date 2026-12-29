@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" stroke-linejoin="round" stroke-linecap="round">
+<g transform="matrix(1.68 .26 -.32 1.22 21 15)"><g id="ranged_09_floor_shape"><g transform="translate(0 5)"><g transform="translate(32 32) rotate(5) scale(0.9199999999999999 .9) translate(-32 -32)"><path d="M17 6Q53 32 17 58" stroke="#b99267" stroke-width="4" fill="none"/></g></g><g transform="translate(32 32) rotate(5) scale(0.9199999999999999 .9) translate(-32 -32)"><path d="M17 6Q53 32 17 58" stroke="#b99267" stroke-width="4" fill="none"/></g></g>
+<g id="ranged_09_floor_material"><g transform="translate(32 32) rotate(5) scale(0.9199999999999999 .9) translate(-32 -32)"><path d="M17 6V58" stroke="#a6b6b8" stroke-width="1" fill="none"/></g></g>
+<g id="ranged_09_floor_function"><g transform="translate(32 32) rotate(5) scale(0.9199999999999999 .9) translate(-32 -32)"><path d="M42 28L54 32L42 36Z" stroke="#1c2b31" stroke-width="1.6" fill="#63727a"/><path d="M9 32H48" stroke="#e1e2ca" stroke-width="2" fill="none"/></g></g>
+<circle id="ranged_09_floor_grip" cx="32" cy="33" r=".2" fill="#303e46"/></g>
+</svg>

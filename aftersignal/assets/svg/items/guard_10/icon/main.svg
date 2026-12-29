@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" stroke-linejoin="round" stroke-linecap="round">
+<g transform="scale(2)"><g id="guard_10_icon_shape"><g transform="translate(8 -8)"><path d="M10 15H31V35L46 42V51L42 55H9Z" stroke="#1c2b31" stroke-width="1.6" fill="#955538"/><path d="M8 49H47V55L40 58H22V56H17V58H8Z" stroke="#1c2b31" stroke-width="1.6" fill="#303e46"/></g><path d="M10 15H31V35L46 42V51L42 55H9Z" stroke="#1c2b31" stroke-width="1.6" fill="#955538"/><path d="M8 49H47V55L40 58H22V56H17V58H8Z" stroke="#1c2b31" stroke-width="1.6" fill="#303e46"/></g>
+<g id="guard_10_icon_material"><path d="M11 19H17V47H11Z" stroke="none" stroke-width="0" fill="#955538"/><path d="M10 16h20v5h-20z" stroke="none" stroke-width="0" fill="#63727a"/></g>
+<g id="guard_10_icon_function"><path d="M22 25H31M22 30H31M22 35H31M23 40H34M33 45H43" stroke="#e1e2ca" stroke-width="1.7" fill="none"/><path d="M16 51V55M36 51V55M40 51V55" stroke="#1c2b31" stroke-width="2" fill="none"/></g>
+<circle id="guard_10_icon_grip" cx="32" cy="33" r=".2" fill="#303e46"/></g>
+</svg>

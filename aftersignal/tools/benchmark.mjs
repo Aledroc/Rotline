@@ -3,6 +3,9 @@ import {OSM} from '../worldgen/catalog.ts'
 import {firstView,attachView,tilesMessage,streamState} from '../worldgen/sync.ts'
 import {directions} from '../worldgen/transport.ts'
 import {traversable} from '../worldgen/scene.ts'
+import {worldFrame,commonFrame} from '../inventory/public.ts'
+import {readyActor} from '../inventory/state.ts'
+import {view} from '../inventory/access.ts'
 import {district,spawnHero,stepRoom} from '../sim.ts'
 import {deflateRawSync} from 'node:zlib'
 import assert from 'node:assert/strict'
@@ -33,6 +36,7 @@ for(const key of [OSM[0].map.id,OSM[1].fill.id,'55.79,49.12~city']){
  for(let i=0;i<4;i++){
   const id='00000000-0000-0000-0000-'+String(i).padStart(12,'0')
   w.players[id]=spawnHero(w,i%2?'medic':'mechanic',i)
+  readyActor(w,id)
   inputs.set(id,{x:0,y:0,run:false,slow:false})
  }
  const p=Object.values(w.players)[0]
@@ -54,13 +58,17 @@ for(const key of [OSM[0].map.id,OSM[1].fill.id,'55.79,49.12~city']){
    d.x=Math.sin(angle+j);d.y=Math.cos(angle+j)
   }
   stepRoom(w,inputs)
-  JSON.stringify(w)
+  const common=commonFrame(w)
+  for(const id of inputs.keys())worldFrame(w,id,common,i)
  })
- const logical=JSON.stringify(w)
+ const first=inputs.keys().next().value
+ const logical=worldFrame(w,first)
+ const inventory=JSON.stringify({inventory:view(w,first)})
+ assert.ok(!logical.includes(w.store.seed)&&!inventory.includes(w.store.seed))
  globalThis.gc?.()
  const stats={key,prepare,graph,initialAssembly,stream,step,collision100,navigation,
   initialBytes:Buffer.byteLength(tiles),compressedBytes:deflateRawSync(tiles).byteLength,
-  saveBytes:size(w),rawBytesSec:Buffer.byteLength(logical)*20,deflateBytesSec:deflateRawSync(logical).byteLength*20,
+  saveBytes:size(w),inventoryBytes:Buffer.byteLength(inventory),inventoryDeflated:deflateRawSync(inventory).byteLength,rawBytesSec:Buffer.byteLength(logical)*20,deflateBytesSec:deflateRawSync(logical).byteLength*20,
   heapMiB:rounded((process.memoryUsage().heapUsed-initial)/1048576),totalHeapMiB:rounded(process.memoryUsage().heapUsed/1048576)}
  results.push(stats)
  console.log(JSON.stringify(stats))

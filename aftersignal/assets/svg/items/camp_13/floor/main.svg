@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" stroke-linejoin="round" stroke-linecap="round">
+<g transform="matrix(1.68 .26 -.32 1.22 21 15)"><g id="camp_13_floor_shape"><g transform="translate(0 5)"><g transform="translate(32 32) rotate(-5) scale(0.8999999999999999 .9) translate(-32 -32)"><rect x="22" y="22" width="20" height="36" rx="4" fill="#e1e2ca" stroke="#1c2b31" stroke-width="1.8"/></g></g><g transform="translate(32 32) rotate(-5) scale(0.8999999999999999 .9) translate(-32 -32)"><rect x="22" y="22" width="20" height="36" rx="4" fill="#e1e2ca" stroke="#1c2b31" stroke-width="1.8"/></g></g>
+<g id="camp_13_floor_material"><g transform="translate(32 32) rotate(-5) scale(0.8999999999999999 .9) translate(-32 -32)"><path d="M32 13V25" stroke="#303e46" stroke-width="2" fill="none"/></g></g>
+<g id="camp_13_floor_function"><g transform="translate(32 32) rotate(-5) scale(0.8999999999999999 .9) translate(-32 -32)"><path d="M32 5Q17 22 32 21Q43 21 32 5Z" stroke="#1c2b31" stroke-width="1.6" fill="#e4a044"/></g></g>
+<circle id="camp_13_floor_grip" cx="32" cy="33" r=".2" fill="#303e46"/></g>
+</svg>

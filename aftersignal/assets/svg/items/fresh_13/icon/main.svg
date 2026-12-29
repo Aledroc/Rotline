@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" stroke-linejoin="round" stroke-linecap="round">
+<g transform="scale(2)"><g id="fresh_13_icon_shape"><g transform="translate(32 32) rotate(-2) scale(0.8999999999999999 .9) translate(-32 -32)"><path d="M6 33Q26 10 43 29L57 20L54 33L57 45L43 37Q24 51 6 33" stroke="#1c2b31" stroke-width="1.6" fill="#538494"/></g></g>
+<g id="fresh_13_icon_material"><g transform="translate(32 32) rotate(-2) scale(0.8999999999999999 .9) translate(-32 -32)"><path d="M10 34Q30 42 40 34" stroke="#84bdb3" stroke-width="4" fill="none"/></g></g>
+<g id="fresh_13_icon_function"><g transform="translate(32 32) rotate(-2) scale(0.8999999999999999 .9) translate(-32 -32)"><circle cx="16" cy="30" r="2" fill="#e1e2ca" stroke="#1c2b31" stroke-width="1.5"/><path d="M25 27L29 37M30 27L34 36" stroke="#303e46" stroke-width="1.5" fill="none"/></g></g>
+<circle id="fresh_13_icon_grip" cx="32" cy="33" r=".2" fill="#303e46"/></g>
+</svg>

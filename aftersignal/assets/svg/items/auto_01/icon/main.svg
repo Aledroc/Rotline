@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" stroke-linejoin="round" stroke-linecap="round">
+<g transform="scale(2)"><g id="auto_01_icon_shape"><path d="M7 23L13 16H55L58 21V50L53 55H7Z" stroke="#1c2b31" stroke-width="2.4" fill="#303e46"/><rect x="11" y="10" width="9" height="10" rx="1" fill="#a6b6b8" stroke="#1c2b31" stroke-width="1.8"/><rect x="44" y="10" width="9" height="10" rx="1" fill="#a6b6b8" stroke="#1c2b31" stroke-width="1.8"/></g>
+<g id="auto_01_icon_material"><path d="M9 29H52V52H9Z" stroke="none" stroke-width="0" fill="#63727a"/><path d="M8 21L15 17H54L51 21Z" stroke="none" stroke-width="0" fill="#a6b6b8"/><rect x="7" y="22" width="47" height="6" rx="1" fill="#303e46" stroke="#1c2b31" stroke-width="1.8"/><rect x="12" y="32" width="28" height="16" rx="1" fill="#e1e2ca" stroke="#303e46" stroke-width="1"/><path d="M41 32h7v17h-7z" stroke="none" stroke-width="0" fill="#b4443f"/></g>
+<g id="auto_01_icon_function"><path d="M16 40H26M21 35V45M30 40H36" stroke="#1c2b31" stroke-width="2.4" fill="none"/><path d="M11 11h8v4h-8z" stroke="none" stroke-width="0" fill="#b4443f"/><path d="M10 24H46M44 34V46" stroke="#a6b6b8" stroke-width="0.9" fill="none"/></g>
+<circle id="auto_01_icon_grip" cx="32" cy="33" r=".2" fill="#303e46"/></g>
+</svg>

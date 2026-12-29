@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" stroke-linejoin="round" stroke-linecap="round">
+<g transform="matrix(1.68 .26 -.32 1.22 21 15)"><g id="utility_01_floor_shape"><g transform="translate(0 5)"><g transform="translate(32 32) rotate(-2) scale(0.86 .9) translate(-32 -32)"><path d="M7 48L31 22L32 13L41 6L58 24L50 33L41 33L17 58Z" stroke="#1c2b31" stroke-width="2" fill="#303e46"/></g></g><g transform="translate(32 32) rotate(-2) scale(0.86 .9) translate(-32 -32)"><path d="M7 48L31 22L32 13L41 6L58 24L50 33L41 33L17 58Z" stroke="#1c2b31" stroke-width="2" fill="#303e46"/></g></g>
+<g id="utility_01_floor_material"><g transform="translate(32 32) rotate(-2) scale(0.86 .9) translate(-32 -32)"><path d="M14 47L35 25" stroke="#63727a" stroke-width="6" fill="none"/><path d="M40 8L56 24L52 28L36 13Z" stroke="#1c2b31" stroke-width="1.6" fill="#e4a044"/></g></g>
+<g id="utility_01_floor_function"><g transform="translate(32 32) rotate(-2) scale(0.86 .9) translate(-32 -32)"><path d="M20 38L26 44M16 42L22 48M12 46L18 52" stroke="#1c2b31" stroke-width="1.4" fill="none"/><path d="M43 11L53 22" stroke="#ffe2a0" stroke-width="2" fill="none"/><circle cx="34" cy="31" r="3" fill="#b4443f" stroke="#1c2b31" stroke-width="1.5"/></g></g>
+<circle id="utility_01_floor_grip" cx="32" cy="33" r=".2" fill="#303e46"/></g>
+</svg>

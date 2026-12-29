@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" stroke-linejoin="round" stroke-linecap="round">
+<g transform="scale(2)"><g id="ranged_02_icon_shape"><g transform="translate(32 32) rotate(2) scale(0.88 .9) translate(-32 -32)"><path d="M6 44L19 35L29 24L44 14L51 20L41 33L30 35L22 43L12 54Z" stroke="#1c2b31" stroke-width="2" fill="#63727a"/><path d="M41 22L58 7" stroke="#303e46" stroke-width="4" fill="none"/></g></g>
+<g id="ranged_02_icon_material"><g transform="translate(32 32) rotate(2) scale(0.88 .9) translate(-32 -32)"><path d="M23 36L40 20" stroke="#63727a" stroke-width="8" fill="none"/><rect x="29" y="31" width="9" height="13" rx="1" fill="#303e46" stroke="#1c2b31" stroke-width="1.8"/></g></g>
+<g id="ranged_02_icon_function"><g transform="translate(32 32) rotate(2) scale(0.88 .9) translate(-32 -32)"><path d="M28 25L44 13M51 12L56 7" stroke="#a6b6b8" stroke-width="1.8" fill="none"/><path d="M32 34h4v5h-4z" stroke="none" stroke-width="0" fill="#e4a044"/></g></g>
+<circle id="ranged_02_icon_grip" cx="32" cy="33" r=".2" fill="#303e46"/></g>
+</svg>

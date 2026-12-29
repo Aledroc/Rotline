@@ -1,3 +1,5 @@
+import {inventoryPanel} from './inventory/panel.ts'
+import {drawDrop} from './inventory/sprites.ts'
 import {roomMenu} from './interiors/menu.ts'
 import {zoneAt} from './interiors/layout.ts'
 import {floorAt} from './worldgen/scene.ts'
@@ -54,6 +56,7 @@ let showMap=false,showFloor=false
 const actions=roomMenu($('actions'),intent=>{
  if(ws?.readyState===1)ws.send(JSON.stringify({x:0,y:0,key:'RoomUse',intent}))
 })
+const pack=inventoryPanel(packet=>{if(ws?.readyState===1)ws.send(JSON.stringify(packet))})
 const keys=new Set<string>()
 for(const job of ['mechanic','medic'])$(job).onclick=()=>{ $(role).className='';role=job;$(role).className='active'}
 $('enter').onclick=()=>{
@@ -71,6 +74,8 @@ $('enter').onclick=()=>{
  ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/play?region='+encodeURIComponent(selected())+'&id='+id+'&role='+role)
  ws.onmessage=e=>{
  const packet=JSON.parse(e.data)
+ if(packet.inventory){pack.receive(packet.inventory);return}
+ if(packet.receipt){pack.receipt(packet.receipt);return}
  if(packet.tiles){
   scene=receiveTiles(scene,decodeTiles(packet.tiles))
   ws.send(JSON.stringify({type:'MapReady',serial:packet.tiles.serial}))
@@ -89,6 +94,8 @@ $('enter').onclick=()=>{
   bindScene(w,scene)
  }
  $('start').style.display='none';$('hud').hidden=false
+ const actor=w.players[id]
+ pack.update(actor.hp,w.t,w.events.some(a=>a.type==='hurt'&&dist(a,actor)<.5&&a.t>last))
  for(const a of w.events)if(a.t>last&&dist(a,w.players[id])<40){
  const osc=ac.createOscillator(),gain=ac.createGain(),now=ac.currentTime
  osc.type=a.type==='use'?'sine':'triangle'
@@ -102,7 +109,7 @@ $('enter').onclick=()=>{
  last=w.t-1;draw()
  }
  ws.onclose=e=>{
-  actions.close();motor.stop();volume.disconnect();$('start').style.display='flex'
+  pack.reset();actions.close();motor.stop();volume.disconnect();$('start').style.display='flex'
   $('hud').hidden=true;$('osmCredit').hidden=true
   enter.disabled=false;enter.textContent='Войти в мир  →'
   $('info').textContent=e.code===4001?'Мир заполнен или герой уже в игре. Откройте новую вкладку.':
@@ -148,6 +155,14 @@ onkeydown=e=>{
  if(e.repeat)return
  if(e.code==='F2'){e.preventDefault();textSize(!document.body.classList.contains('large'));return}
  if(!w||$('hud').hidden||document.hidden)return
+ if(pack.shown()){
+  if(pack.key(e))e.preventDefault()
+  return
+ }
+ if(e.code==='KeyI'&&!e.altKey&&!e.ctrlKey&&!e.metaKey){
+  e.preventDefault();actions.close();bag=false;showFloor=showMap=false;keys.clear();send()
+  pack.open(w.players[id].hp);draw();return
+ }
  if(actions.input(e.code)){e.preventDefault();return}
  if(e.code==='AltLeft'){e.preventDefault()}
  if(e.code==='Tab'){
@@ -171,7 +186,7 @@ onkeydown=e=>{
  }
  if(e.code==='KeyP'&&!bag)return
  if(e.code==='Escape'){
-  if(w.players[id].job)send('Escape')
+  if(w.players[id].job||w.players[id].packing)send('Escape')
   actions.close();bag=false;showMap=showFloor=false
  }
  if(e.code==='KeyM'){
@@ -199,6 +214,7 @@ onkeydown=e=>{
 }
 onkeyup=e=>{
  keys.delete(e.code)
+ if(pack.shown())return
  if(e.code==='KeyE'&&actions.release())send('KeyE')
  send()
 }
@@ -214,7 +230,7 @@ canvas.onmousemove=e=>{
  }
  mouse={x:e.clientX,y:e.clientY}
 }
-canvas.onmousedown=e=>{mouse={x:e.clientX,y:e.clientY};if(!e.button&&!document.hidden&&!showMap&&!actions.visible())send('hit')}
+canvas.onmousedown=e=>{mouse={x:e.clientX,y:e.clientY};if(!e.button&&!document.hidden&&!showMap&&!actions.visible()&&!pack.shown())send('hit')}
 canvas.onwheel=e=>{
  if(showMap&&showFloor)return
  if(showMap&&w?.geo)zoomMap(e.deltaY)
@@ -403,6 +419,15 @@ function drawFrame(){
  if(!near&&matrix.d>0)return
  const [m,n]=xy(x,y-6,.15);glow(m,n,46,'#ffb45788');oval(m,n,5,3,s.open?'#bcffc1':'#ffb561')
  })
+ for(const drop of w.drops??[])if(visible(w,p,drop))queue(drop,()=>{
+  const [x,y]=xy(drop.x,drop.y)
+  drawDrop(c,x,y,drop.definitionId,drop.cart?k*2:k*1.35)
+  if(keys.has('AltLeft'))label(x,y-k*1.6,title(drop.definitionId)+' · I','#99e4c4')
+ })
+ if(p.mark&&p.mark.until>w.t){
+  const [x,y]=xy(p.mark.x,p.mark.y)
+  glow(x,y,28,'#64e0c274');label(x,y-25,p.mark.label,'#99e4c4')
+ }
  for(const b of [...w.dead,...Object.values(w.players).filter(a=>!a.online&&Object.values(a.bag).some(Boolean))]){if(visible(w,p,b))box(b.x,b.y,.4,.36,.6,'#c1a577','#765637','#927345')}
  function person(q:Point,color:string,enemy=false){
  const [x,y]=xy(q.x,q.y)
@@ -424,6 +449,10 @@ function drawFrame(){
  for(const z of w.mobs)if(dist(p,z)<rad&&visible(w,p,z))person(z,z.strike&&w.t-z.strike.start<12?'#ff9b42':'#a24e3d',true)
  for(const [key,a] of Object.entries(w.players))if(key!==id&&a.online&&key!==w.driver&&visible(w,p,a))person(a,'#5acdb9')
  if(id!==w.driver&&p.online)person(p,'#e7a54c')
+ for(const hero of Object.values(w.players))if(hero.online&&hero.carry?.cart&&visible(w,p,hero)){
+  const [x,y]=xy(hero.x,hero.y)
+  queue(hero,()=>drawDrop(c,x-k,y+2,'carry_12',k*2))
+ }
  objects.sort((a,b)=>a[0]-b[0]).forEach(o=>o[1]())
  paintLabels()
  if(p.ammo){
@@ -487,14 +516,18 @@ function drawFrame(){
   place.textContent='Этаж '+(p.level+1)+' · '+zoneAt(f,p).label+(course?.stairs?' · к лестнице':'')
   $('task').append(place)
  }
+ if(w.drops?.some(b=>dist(p,b)<1.4))status.push('I · Рядом есть вещи')
+ if(p.carry?.massG>p.carry?.comfortG)status.push('Перегруз · '+(p.carry.massG/1000).toFixed(1)+' кг · '+(p.carry.massG>p.carry.comfortG*1.3?'спринт недоступен':'шаг медленнее'))
+ if(p.carry?.cart)status.push('Тележка · проход от 0,9 м')
  if(p.notice&&p.notice.until>w.t)status.push(p.notice.text)
  if(status.length)$('task').append((f?'':'\n')+status.join('\n'))
  const act=interaction(w,id),use=$('use')
- use.classList.toggle('busy',!!p.job)
- if(p.job){
-  const progress=(w.t-p.job.start)/Math.max(1,p.job.until-p.job.start)
+ const busy=p.job??p.packing
+ use.classList.toggle('busy',!!busy)
+ if(busy){
+  const progress=(w.t-busy.start)/Math.max(1,busy.until-busy.start)
   use.style.setProperty('--done',Math.min(100,progress*100)+'%')
-  use.textContent='Esc   Прервать    ·    '+((p.job.until-w.t)/20).toFixed(1).replace('.',',')+' с'
+  use.textContent='Esc   Прервать    ·    '+((busy.until-w.t)/20).toFixed(1).replace('.',',')+' с'
  }else use.textContent=act&&!actions.visible()?'E　'+act.label:''
  const stats='Бодрость '+Math.ceil(p.alertness)+'   Силы '+Math.ceil(p.energy)+'   Вода '+Math.ceil(p.water)+'   Сытость '+Math.ceil(p.food)
  const warnings=[

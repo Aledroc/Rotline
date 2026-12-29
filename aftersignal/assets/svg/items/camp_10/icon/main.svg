@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" stroke-linejoin="round" stroke-linecap="round">
+<g transform="scale(2)"><g id="camp_10_icon_shape"><g transform="translate(32 32) rotate(-3) scale(0.84 .9) translate(-32 -32)"><path d="M9 10H17L25 49H55" stroke="#303e46" stroke-width="6" fill="none"/><circle cx="26" cy="51" r="7" fill="#63727a" stroke="#1c2b31" stroke-width="1.5"/><circle cx="47" cy="51" r="7" fill="#63727a" stroke="#1c2b31" stroke-width="1.5"/></g></g>
+<g id="camp_10_icon_material"><g transform="translate(32 32) rotate(-3) scale(0.84 .9) translate(-32 -32)"><path d="M20 17H56L50 41H25Z" stroke="#1c2b31" stroke-width="1.6" fill="#53694b"/><path d="M21 21H55M26 40H49" stroke="#a6b6b8" stroke-width="2" fill="none"/></g></g>
+<g id="camp_10_icon_function"><g transform="translate(32 32) rotate(-3) scale(0.84 .9) translate(-32 -32)"><circle cx="26" cy="51" r="3" fill="#a6b6b8" stroke="#1c2b31" stroke-width="1.5"/><circle cx="47" cy="51" r="3" fill="#a6b6b8" stroke="#1c2b31" stroke-width="1.5"/><path d="M28 25L30 35M35 25V35M42 25V35M49 25L47 35" stroke="#e4a044" stroke-width="2.6" fill="none"/><rect x="5" y="6" width="14" height="7" rx="2" fill="#955538" stroke="#1c2b31" stroke-width="1.8"/></g></g>
+<circle id="camp_10_icon_grip" cx="32" cy="33" r=".2" fill="#303e46"/></g>
+</svg>

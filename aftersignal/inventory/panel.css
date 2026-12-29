@@ -1,0 +1,98 @@
+#kit{
+ --edge:#43605e;--ink:#f4f1dc;--muted:#b7c9c4;--accent:#ffbe72;--signal:#92e0c3;
+ color:var(--ink);font:16px/1.35 Arial,sans-serif;position:fixed;inset:0;pointer-events:none;
+ background:linear-gradient(90deg,#010b1075,transparent 45%,transparent 55%,#010b1075);
+ --gap:clamp(12px,1.35vw,32px);--width:clamp(340px,33vw,625px)
+}
+#kit [hidden],#kit[hidden],body.stockOpen #hud{display:none!important}
+body.large #kit{font-size:1.6rem;--width:clamp(370px,36vw,740px)}
+#kit .rail{pointer-events:auto;background:#0d1d21f7;border:1px solid var(--edge);
+ position:absolute;top:var(--gap);bottom:var(--gap);width:var(--width);display:flex;flex-direction:column;
+ gap:.62em;padding:1em;box-shadow:0 10px 38px #03101666;min-height:0;overflow:hidden}
+#kit .holdings{left:var(--gap);border-top:3px solid var(--accent)}
+#kit .info{right:var(--gap);border-top:3px solid var(--signal)}
+#kit .scrollable{min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-color:#698681 #182b30}
+#kitList{flex:1;padding-right:.22em}
+#kit header,#kit .filters,#kit .subject,#kit .row,#kit .bind{display:flex;align-items:center;gap:.45em;min-width:0}
+#kit header,#kit .row{justify-content:space-between}
+#kit h2,#kit h3{margin:0;line-height:1.14;letter-spacing:-.02em;color:var(--ink)}
+#kit h2{font-size:1.53em}
+#kit h3{font-size:1.28em;overflow-wrap:anywhere}
+#kit input,#kit select,#kit button{
+ font:inherit;line-height:1.25;color:var(--ink);background:#162b30;border:1px solid var(--edge);
+ padding:.55em .62em;min-width:0;max-width:100%;margin:0;min-height:2.55em;text-align:left;overflow-wrap:anywhere
+}
+#kit :focus-visible{outline:2px solid #ffcc80;outline-offset:-2px}
+#kit button{cursor:pointer;transition:background .12s}
+#kit button:hover,#kit button:focus-visible{border-color:var(--accent);background:#3e372a}
+#kit button:disabled{color:#a7b3ad;border-color:#374848;cursor:default;background:#142326}
+#kit #kitClose{font-size:1.3em;padding:0;width:1.9em;min-height:1.9em;text-align:center;line-height:1}
+#kit nav{display:grid;grid-template-columns:repeat(3,1fr);gap:.2em}
+#kit nav button{border:0;border-bottom:2px solid var(--edge);text-align:center;padding:.5em .1em}
+#kit nav button[aria-pressed=true]{color:var(--accent);border-color:var(--accent);background:#3e362b}
+#kitSearch{flex:1}
+#kitOrder{width:45%}
+#kit .hint,#kit small,#kit output{display:block;color:var(--muted);font:inherit;letter-spacing:normal;line-height:1.34}
+#kit .hint{margin:.65em 0;overflow-wrap:anywhere}
+#kitWeight{color:var(--signal);display:flex;justify-content:space-between;flex-wrap:wrap;gap:.2em}
+#kitWeight.heavy,#kit .trouble{color:#ffb08c}
+#kitMeter{display:block;width:100%;height:.65em;margin:-.35em 0 .1em}
+#kitMeter::-webkit-meter-bar{background:#324948;border:none}
+#kitMeter::-webkit-meter-optimum-value{background:var(--signal)}
+#kitMeter::-webkit-meter-suboptimum-value,#kitMeter::-webkit-meter-even-less-good-value{background:var(--accent)}
+#kit .sectionHead{font:bold .9em/1.35 Arial;letter-spacing:.025em;display:flex;justify-content:space-between;
+ gap:.3em;flex-wrap:wrap;color:var(--signal);margin:.75em 0 .38em;overflow-wrap:anywhere}
+#kit .sectionHead:first-child{margin-top:0}
+#kit .line{display:flex;align-items:center;width:100%;min-height:3.75em;gap:.6em;
+ position:relative;border:1px solid transparent;border-bottom-color:#2b4044;background:transparent;
+ padding:.32em .45em .32em .25em}
+#kit .line:hover{background:#1b3337}
+#kit .selected,#kit .selected:hover{background:#3c3428;border-color:#9c7242;border-left:3px solid var(--accent)}
+#kit .line.pending{opacity:.5}
+#kit .label{flex:1;min-width:0;overflow-wrap:anywhere}
+#kit .label small{font-size:.875em;margin-top:.18em;color:#aac0bb}
+#kit .line .amount{font-variant-numeric:tabular-nums;color:#ffcd94;white-space:nowrap;flex-shrink:0}
+#kit .indent{margin-left:.78em;border-left:1px solid #405253;padding-left:.2em}
+#kit .sprite{display:block;flex-shrink:0;width:2.85em;height:2.85em;background-size:2000% 2000%;background-repeat:no-repeat}
+#kit .subject .sprite{width:5.25em;height:5.25em;background-color:#1d3335;border:1px solid var(--edge)}
+#kit .subject small{margin-top:.35em;color:var(--signal)}
+#kit .full{display:block;width:100%;margin:.35em 0}
+#kit button.primary{font-weight:bold;background:var(--accent);color:#182128;border-color:var(--accent);text-align:center}
+#kit button.primary:hover{background:#ffcf95}
+#kit button.secondary{color:var(--signal)}
+#kit button.danger{color:#ffaf90;border-color:#835347}
+#kit .stats{margin:.82em 0;border-top:1px solid var(--edge);border-bottom:1px solid var(--edge);padding:.5em 0}
+#kit .stats .row{align-items:flex-start;color:var(--muted);line-height:1.52}
+#kit .stats .row strong{font-weight:normal;color:var(--ink);text-align:right}
+#kit .bind{margin-bottom:.48em;flex-wrap:wrap}
+#kit .bind>*{flex:1 1 4em}
+#kit .bind :is(input,select){flex:1 1 8em;width:100%}
+#kit .bind select:only-child,#kit label{width:100%}
+#kit label,#kit .mini{display:block;color:var(--muted);margin:.6em 0 .28em}
+#kit #kitDetail{flex:1;padding-right:.24em}
+#kitFeedback{padding:.52em .3em 0;line-height:1.36;min-height:2.05em;max-height:23%;overflow:auto;color:var(--signal);border-top:1px solid var(--edge)}
+#kitFeedback:empty{display:none}
+#kitFeedback.error{color:#ffb397}
+#kit .hotkeys,#kitWork{background:#08191eee;text-align:center;position:absolute;padding:.7em .8em;left:50%;transform:translateX(-50%);
+ width:max-content;max-width:calc(100% - 2*var(--width) - 3*var(--gap));line-height:1.5;color:var(--muted)}
+#kitWork{top:var(--gap);border-top:2px solid var(--signal);color:var(--ink);
+ background:linear-gradient(to right,#264d44ef var(--done),#0b181cee var(--done))}
+#kit .hotkeys{bottom:calc(var(--gap) + 32px);font-size:min(.94em,1.25vw)}
+body.stockOpen #osmCredit{left:50%;transform:translateX(-50%);bottom:8px;max-width:27vw;text-align:center;font-size:12px}
+@media(max-height:800px){
+ body.large #kit .rail{padding:.6em;gap:.36em}
+ body.large #kit .subject .sprite{width:3.2em;height:3.2em}
+ body.large #kit h2{font-size:1.13em}
+ body.large #kit input,body.large #kit select,body.large #kit button{min-height:2em;padding:.35em .4em}
+ body.large #kit .line .sprite{width:2em;height:2em}
+ body.large #kit .amount{font-size:.8em}
+}
+@media(max-width:980px){
+ #kit,body.large #kit{--width:45vw;--gap:7px}
+ #kit .hotkeys,#kitWork{display:none}
+}
+@media(max-width:680px){
+ #kit .rail{width:calc(100% - 2*var(--gap));right:var(--gap);height:46%}
+ #kit .info{top:auto;height:49%}
+}
+@media(prefers-reduced-motion:reduce){#kit button{transition:none}}

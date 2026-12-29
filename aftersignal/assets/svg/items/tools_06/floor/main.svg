@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" stroke-linejoin="round" stroke-linecap="round">
+<g transform="matrix(1.68 .26 -.32 1.22 21 15)"><g id="tools_06_floor_shape"><g transform="translate(0 5)"><g transform="translate(32 32) rotate(9) scale(0.86 .9) translate(-32 -32)"><g transform="rotate(36 32 32)"><rect x="28" y="16" width="8" height="43" rx="2" fill="#538494" stroke="#1c2b31" stroke-width="1.8"/></g></g></g><g transform="translate(32 32) rotate(9) scale(0.86 .9) translate(-32 -32)"><g transform="rotate(36 32 32)"><rect x="28" y="16" width="8" height="43" rx="2" fill="#538494" stroke="#1c2b31" stroke-width="1.8"/></g></g></g>
+<g id="tools_06_floor_material"><g transform="translate(32 32) rotate(9) scale(0.86 .9) translate(-32 -32)"><path d="M34 9L46 9L58 17L52 26L43 21L34 14Z" stroke="#1c2b31" stroke-width="1.6" fill="#a6b6b8"/></g></g>
+<g id="tools_06_floor_function"><g transform="translate(32 32) rotate(9) scale(0.86 .9) translate(-32 -32)"><path d="M42 12L54 20" stroke="#e1e2ca" stroke-width="1.7" fill="none"/><path d="M18 46L25 36" stroke="#303e46" stroke-width="2" fill="none"/></g></g>
+<circle id="tools_06_floor_grip" cx="32" cy="33" r=".2" fill="#303e46"/></g>
+</svg>

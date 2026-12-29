@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" stroke-linejoin="round" stroke-linecap="round">
+<g transform="matrix(1.68 .26 -.32 1.22 21 15)"><g id="ammo_07_floor_shape"><g transform="translate(0 5)"><g transform="translate(32 32) rotate(0) scale(0.83) translate(-32 -32)"><g transform="rotate(38 32 32)"><path d="M32 12V59" stroke="#b99267" stroke-width="3" fill="none"/></g></g></g><g transform="translate(32 32) rotate(0) scale(0.83) translate(-32 -32)"><g transform="rotate(38 32 32)"><path d="M32 12V59" stroke="#b99267" stroke-width="3" fill="none"/></g></g></g>
+<g id="ammo_07_floor_material"><g transform="translate(32 32) rotate(0) scale(0.83) translate(-32 -32)"><g transform="rotate(38 32 32)"><path d="M27 15L32 4L37 15Z" stroke="#1c2b31" stroke-width="1.6" fill="#a6b6b8"/></g></g></g>
+<g id="ammo_07_floor_function"><g transform="translate(32 32) rotate(0) scale(0.83) translate(-32 -32)"><g transform="rotate(38 32 32)"><path d="M32 42L24 49V58L32 54L41 58V49Z" stroke="#1c2b31" stroke-width="1.6" fill="#b4443f"/><path d="M32 41V56" stroke="#303e46" stroke-width="1" fill="none"/></g></g></g>
+<circle id="ammo_07_floor_grip" cx="32" cy="33" r=".2" fill="#303e46"/></g>
+</svg>

@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" stroke-linejoin="round" stroke-linecap="round">
+<g transform="matrix(1.68 .26 -.32 1.22 21 15)"><g id="fresh_05_floor_shape"><g transform="translate(0 5)"><g transform="translate(32 32) rotate(11) scale(0.84 .9) translate(-32 -32)"><path d="M9 55Q13 39 29 16Q38 11 46 25Q26 51 9 55" stroke="#1c2b31" stroke-width="1.6" fill="#53694b"/></g></g><g transform="translate(32 32) rotate(11) scale(0.84 .9) translate(-32 -32)"><path d="M9 55Q13 39 29 16Q38 11 46 25Q26 51 9 55" stroke="#1c2b31" stroke-width="1.6" fill="#53694b"/></g></g>
+<g id="fresh_05_floor_material"><g transform="translate(32 32) rotate(11) scale(0.84 .9) translate(-32 -32)"><path d="M36 15L37 6M43 20L56 16M41 14L49 7" stroke="#90965d" stroke-width="6" fill="none"/></g></g>
+<g id="fresh_05_floor_function"><g transform="translate(32 32) rotate(11) scale(0.84 .9) translate(-32 -32)"><path d="M24 28L31 33M30 21L37 25M15 43L20 46" stroke="#b99267" stroke-width="2" fill="none"/></g></g>
+<circle id="fresh_05_floor_grip" cx="32" cy="33" r=".2" fill="#303e46"/></g>
+</svg>

@@ -3,5 +3,3825 @@
     "source": "art.mjs",
     "rights": "original",
     "sha256": "59dc8bb00411610423bb1f00728b87d2cef82ba98245374db9cfef4e9d40668e"
+  },
+  "assets/svg/items/drink_01/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "78d2647ae0d76df6d2bac20f9db6c8c4ab4c1001360d8d946152e638f3a214cc"
+  },
+  "assets/svg/items/drink_01/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "301bc467dfcf36e56f51db87a546c00d137c81e11817df6b0f53041647686af3"
+  },
+  "assets/svg/items/drink_02/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "e6bcc48174c9c5ac74634287615843b4c8fcfe0ea16853d1c64f4960dc31ddce"
+  },
+  "assets/svg/items/drink_02/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "d15fb0bb32cd90c61018b496040bd4fee848884af391c8dc5178e4e2e02d9e5b"
+  },
+  "assets/svg/items/drink_03/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "4f4d12e861aabd81a0919d70bc3ec5e6d2370e80338354b350028720597af5e5"
+  },
+  "assets/svg/items/drink_03/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "c78958dd039fe4d5696d7dfe27ba0f1deea1d83dd57020ca2a5dd5b8f87205ba"
+  },
+  "assets/svg/items/drink_04/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "f902086b588757d18e4bb8ee58f932117e2362a339b490b607ad46af185013b9"
+  },
+  "assets/svg/items/drink_04/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "592bbf68c94c0b3923275c6c0fb1abe115e26638aad8121b2681a1748519cc96"
+  },
+  "assets/svg/items/drink_05/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "a35eeecc138fdc24a6cac1ddcbdf616a1d18c566826c4ce049d209f960980e25"
+  },
+  "assets/svg/items/drink_05/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "6afaaa95907b6e29287443fd11f833e82ef60859b3d42a014021054b11ccba36"
+  },
+  "assets/svg/items/drink_06/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "7656a2878279883df888d9df36947da478cae8bfb0b24f2b4203b99f8a50e19f"
+  },
+  "assets/svg/items/drink_06/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "a31095e2ff1798e979c7b3613b80fc4cab17226752e601f7c40cd19d66d8e493"
+  },
+  "assets/svg/items/drink_07/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "272338d6a90f219d3053ec33fa6c766ec5a1a33d6841cea9ce480bf5bbf47df7"
+  },
+  "assets/svg/items/drink_07/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "efa5c4e186a489f1b5bc08f7cdb7e8dbd89577bb092c0b636879c4b371febbe4"
+  },
+  "assets/svg/items/drink_08/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "e528e2b6ae0106f17db1a6902a3154c76fcd631bb5ac35bc94fd41be6498070c"
+  },
+  "assets/svg/items/drink_08/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "edf5224f762e9928086822e9bd4a3cdc74a64bbc9912911e81f434b9f0c6eeda"
+  },
+  "assets/svg/items/drink_09/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "8127f540a967bc135a5ea78a88da6bf56e5e1bb0e8510c7c8945d73e9213cb18"
+  },
+  "assets/svg/items/drink_09/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "14cdedab552c44065c2eb8359bc4802613130c894f8dcff8da777d54257d918d"
+  },
+  "assets/svg/items/drink_10/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "aa55107a909946feb0a2834875f031b0a9f72b9a7ba88303fbbc8e854963bf0d"
+  },
+  "assets/svg/items/drink_10/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "d9822d851480d04baea4baec8b5ff0102ff5c8e434017f4499a76f97d906831c"
+  },
+  "assets/svg/items/drink_11/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "14f24f6273f85f34341d67e765e93ea2fe4d133abbf3b63e2eebf9a11e93b941"
+  },
+  "assets/svg/items/drink_11/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "e36274067d7e7e7382a8ca502b568e86c62160f486635045ae8dd80408443260"
+  },
+  "assets/svg/items/drink_12/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "fb500d65b6dae0931a96a93f05db7f9a037624c1c04249923c27d05f700ab010"
+  },
+  "assets/svg/items/drink_12/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "c75dd300ca5b48c6332ccba398b63aa6bbddb1204d5d1d4b1d8facb43adcb283"
+  },
+  "assets/svg/items/pantry_01/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "8ed0e36a1780f15b0da0ee839b91aef1928b5581b984a7535f9e2fc3a06f84e3"
+  },
+  "assets/svg/items/pantry_01/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "467d7ea2bb61f5953ccd68b23bfebf2568121af54cb6a0805dc0f12c67a28454"
+  },
+  "assets/svg/items/pantry_02/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "c4362e33530417b3467e188d6177c3636e8336247993cf5eb6db691352b34f77"
+  },
+  "assets/svg/items/pantry_02/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "5e8fa19852007aea8c1b70963c9b546cf091c70a4985c0c3208e3cea5214cd6f"
+  },
+  "assets/svg/items/pantry_03/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "cc0eb3da45418b537f26077d55f4ac57355590942327d993b988e9996e542b84"
+  },
+  "assets/svg/items/pantry_03/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "41c013f6ded94bf09e58972a28997b8df9d353e359600a495aa30ac4c3651720"
+  },
+  "assets/svg/items/pantry_04/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "35a24ed597cf052474d97c45d56e0bd576641bad91ae624b6df7ac5244e19092"
+  },
+  "assets/svg/items/pantry_04/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "aefb6f0174491f452f71f13ba10ab83eefb4f5cbaa3ce945093215dea3410005"
+  },
+  "assets/svg/items/pantry_05/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "ae9379068c101cd9da05317ea43f40e712476f643161eac6c4062488f7164d6b"
+  },
+  "assets/svg/items/pantry_05/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "27e01812f98ecaa0695b0f6b5f926a01c9ca58f0176c9dfc82ff55958ad24f18"
+  },
+  "assets/svg/items/pantry_06/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "d9db3906724dbfc86eceb8b8357e650ddddf1f85937d6f0ac809e8841bba32fc"
+  },
+  "assets/svg/items/pantry_06/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "8f7f4b3e607340414f0061c9397f6264ff3678122a73c6bda278e1dfe7cd8fb5"
+  },
+  "assets/svg/items/pantry_07/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "473ddd7a8569d2357f6fe2a6d8e4d40817f91943841217d52ba26af350cfd6d1"
+  },
+  "assets/svg/items/pantry_07/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "0fe82d2f6e2ceb05fe8e9e3c144027bc3bb148283fde6048a63f1f64190d97b3"
+  },
+  "assets/svg/items/pantry_08/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "3b08de2d4705184c10d9ac046a8fe259a20c53bd33c9bfa5822f96b6074b1257"
+  },
+  "assets/svg/items/pantry_08/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "c82f88da2115a8b1fc279f4c8e3ffa75afe84e27b9f490b0f3d74ffc74da4e91"
+  },
+  "assets/svg/items/pantry_09/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "f862ae33244437c96b33246015cd01ca7c22246ba4ed9904b7695f2cc211ca41"
+  },
+  "assets/svg/items/pantry_09/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "388446c34a910d49c05498e341f137c175b547eafaef9d413fd8b5ecd0d262c5"
+  },
+  "assets/svg/items/pantry_10/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "a76c67bd5647c8c8b03c1c87ac2a2cc3b70048e38db205225de5fa263c3e99cc"
+  },
+  "assets/svg/items/pantry_10/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "27932fc110616d7a69fabc6227b22d03092d7a78ab0f2337b59f93d411f986be"
+  },
+  "assets/svg/items/pantry_11/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "4f0025859a0c34130b4f07ba45f3458d53fda1c1c8b70d228a41a0346e27629c"
+  },
+  "assets/svg/items/pantry_11/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "ce6a44ee985b3b4c2ecedfee8747dc0f4b278dd4851d47f04d9ae38326c59be0"
+  },
+  "assets/svg/items/pantry_12/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "5ad1ea76ff179691eb781a4857f42d79d78cb9db5c439bd160ded8613e8b7c78"
+  },
+  "assets/svg/items/pantry_12/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "084103f78a0d0e9b7ffa4a84507f27216e37f666772cfa5352a1f9a0c7225c75"
+  },
+  "assets/svg/items/pantry_13/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "1722c2ff28ed40fda8d1e3431732cd1618ccc8f36dced6123ddf0869a99083b5"
+  },
+  "assets/svg/items/pantry_13/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "c06c6f9e5599388651df4f789a4e6621bb3847d7fbb9a107e55297ad36e30ce9"
+  },
+  "assets/svg/items/pantry_14/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "8bbd9a266f86db1b191b199fbcc3a93ead88799d4975dcf70f9e0f9441236fe6"
+  },
+  "assets/svg/items/pantry_14/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "4ca4e655d197256f224ba0fdfb8592049b8637f902c7de1615670df7997e87ab"
+  },
+  "assets/svg/items/pantry_15/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "cb0fbe85c0ecbdf3b190269bf5e223e6988a37d15fcfb88b744bd450b80754a2"
+  },
+  "assets/svg/items/pantry_15/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "1aa7702095e81d3649956da0f061aa88677e41781b9a518fc5f1ea67a4b7e289"
+  },
+  "assets/svg/items/pantry_16/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "dc4d56ce3cbf907ea5df9a61e8208c468242eb3026d33256165ff0bbf82e3643"
+  },
+  "assets/svg/items/pantry_16/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "cdd2f040adbcbb422e378f19b3685aa342bf2585c138d65d4e8f3235c5172ae2"
+  },
+  "assets/svg/items/cans_01/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "7e6d1b89f653a0513c71a30b4e84a36a81fdea84334eda2f3186eaade5ea861d"
+  },
+  "assets/svg/items/cans_01/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "b3eccd343b227d48d1066cffcdb1a79f55b76e00ffb08d7f51242c18d59cbf44"
+  },
+  "assets/svg/items/cans_02/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "cf730212f87555055b3a6dbe74419cd558cdf5613901b6c38c443280c87ece22"
+  },
+  "assets/svg/items/cans_02/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "0d013f9e33edd015240c63e84ae8d68b1fe254e560bf8c71b9eab856a3b03f23"
+  },
+  "assets/svg/items/cans_03/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "1c8d9eae57d4d16e028f2d765525cc5eacb0e234302fdf166642fade8a78fbab"
+  },
+  "assets/svg/items/cans_03/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "e9b67b05376133b6eb5f5b818c8033ca0931bde58442cf0f815c21cb2edefcf8"
+  },
+  "assets/svg/items/cans_04/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "181b54c02ff06bcfde0201bef19369172ff4a51d778b634c7c2b15b35b027083"
+  },
+  "assets/svg/items/cans_04/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "b3dd1d957bfd7d0c04f6a4b322269f476752c6f4cd0d0a3d4cdd6de472fb23b2"
+  },
+  "assets/svg/items/cans_05/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "6b6280de275885cfdb783f61edeb9d025439061e8a43a395d508be5c04b0ba09"
+  },
+  "assets/svg/items/cans_05/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "a849b814d8d0e978b9d95cd8ab62b52b4bfacefaa67152bce99ce92b41779fdf"
+  },
+  "assets/svg/items/cans_06/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "23d28a5578edcf351ea29bb51cd821853e414587ff20d9065b0d40e9ab3485bf"
+  },
+  "assets/svg/items/cans_06/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "7eb28aefb40453d55835bb28ce9fed136706ea93dc6cfc2df60f4ecabc26c550"
+  },
+  "assets/svg/items/cans_07/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "39bdffae0659f84993a14f8324f3adb39229ee3638846349f5defaad97665375"
+  },
+  "assets/svg/items/cans_07/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "718f1ca8c8dd902f0441ae634006fdbf668f9b1e5f48faae7b7341ca7767ca4f"
+  },
+  "assets/svg/items/cans_08/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "0c149764201d5277b732a5c1cfc2bde8457d0f5c16973858e27ce8405b73bf87"
+  },
+  "assets/svg/items/cans_08/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "c455ed49458b539b898da8923b395282f1e45f1ebff77aefa2e6c77e4a85639f"
+  },
+  "assets/svg/items/cans_09/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "cfc8ac0bf9ed718d637a539c45ebd66188f3c1298d27828b125e547337027582"
+  },
+  "assets/svg/items/cans_09/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "7a9d9bd8ad78475703248e39c49d10f7889fed8f40f2a50b94535f6ad600d87e"
+  },
+  "assets/svg/items/cans_10/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "f754e1bfb7323c28c0bb12ed9fbd89458572e40cce52c60f9f7d73db17a3d406"
+  },
+  "assets/svg/items/cans_10/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "3dd51bba200de44d38bd6b02f60c57ff6cf6d94bb82b9477e5b367e27f5ca5fc"
+  },
+  "assets/svg/items/cans_11/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "f4dab5916ca16c25533446745749e1e55e34b09b65d24424443d8fe8ea35c1ed"
+  },
+  "assets/svg/items/cans_11/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "79942e8886c530aced31e8f491828b11e08270fd77c78cb2e0f6fbe6a356d462"
+  },
+  "assets/svg/items/cans_12/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "e4f5ee247279dfbb4fd79a3424b75e45f451f58a6083e9e407956ca0e458ddb4"
+  },
+  "assets/svg/items/cans_12/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "597a8743e36d3cad05678e0f9992441cbed1e94365b9be359e48a3ae3bcdcbc3"
+  },
+  "assets/svg/items/fresh_01/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "aef57c1b99fc000f92959da7bdb3e526a779eec1f9be04a2536df6e870fc391a"
+  },
+  "assets/svg/items/fresh_01/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "af39b85f41a3c36a50f0fc796003dd41f4b630a51f838850a1649f30f7831e03"
+  },
+  "assets/svg/items/fresh_02/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "c3c9fc6885ab437fefbd59951094b4b6217dcb549ad313dcd4e35ab63003c34f"
+  },
+  "assets/svg/items/fresh_02/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "a5b66fd6b86aa5d09918ae785090cfd08d260eb122f5b62de9235b031f7261f2"
+  },
+  "assets/svg/items/fresh_03/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "24f085494d3babc255885e541c49bc2dba48eaf361da4180c8df8f1553cd4e5e"
+  },
+  "assets/svg/items/fresh_03/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "b9cf9b8a52784855312b5d66e4fc4478bdf9fdc3572e7c49e86163381ac3944e"
+  },
+  "assets/svg/items/fresh_04/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "a61d0516823837a4d89dd88abd95adbfc30240ffe27d6ed6959501d8c0d8a8e7"
+  },
+  "assets/svg/items/fresh_04/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "bca391d27fefb5ae271db829e66566b520cb892035a323c74526104ccb8f6e46"
+  },
+  "assets/svg/items/fresh_05/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "8b47b2bcd458c69459ed42efc0ef1ea1c3f4b4e1a282d2be749afc4b6f57a6b7"
+  },
+  "assets/svg/items/fresh_05/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "5d15576b0ba9064c35cb2a3de23ce81829b08818c63121549accdc6667473eda"
+  },
+  "assets/svg/items/fresh_06/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "e64bd1a27bbc74e362dfed38a4898f3200f1765b1baca40bd8a926711ccab302"
+  },
+  "assets/svg/items/fresh_06/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "2165a727655024102555272aa993037f07efaf84d60904f5bbd3857dc80ff615"
+  },
+  "assets/svg/items/fresh_07/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "4d026c88b3a0d95716379eee5a792b68c1ba1a614d671032867ef67b92fa0080"
+  },
+  "assets/svg/items/fresh_07/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "2201820d462b3512f9a41145d6508b5aefe846a609f1a91c492ed4b48234e8c9"
+  },
+  "assets/svg/items/fresh_08/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "4ef7694770ca4e5512d531b75d5ec9a25e4caddacadd06bbd78307221da37648"
+  },
+  "assets/svg/items/fresh_08/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "cc6f51a95330315a5cee775ecbae0cb0fe239f0af97f6e489b5239a8de1b5ccb"
+  },
+  "assets/svg/items/fresh_09/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "d8d9d81dedec02a07bd39b50ffbb965e6dad92901010f2797da07cfb8110415b"
+  },
+  "assets/svg/items/fresh_09/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "89aab673d8201a471b12caddac3d0e0a9b46d5d0ec3698400ef02845e5a978c7"
+  },
+  "assets/svg/items/fresh_10/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "1ad3469b9c65abce229c1777ef3fb9a391795174a1f84e7e95dc322f4b66cee9"
+  },
+  "assets/svg/items/fresh_10/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "caffc57054f2724f260067031e173ddbb0311c2e0e2f274aa3d41f20b0242494"
+  },
+  "assets/svg/items/fresh_11/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "6e596f1c88c70897b7b2944b9852479b4083b997416e5b6b5aa227f3135bf170"
+  },
+  "assets/svg/items/fresh_11/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "ff44e7a764db414bacfa5c741ff8645bb6dc20ff5b6e3263b32fdf68fd3fbb9f"
+  },
+  "assets/svg/items/fresh_12/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "9befaaa8744557c8c035dbf07d6852ee4ae878ca9ca5b9308f2b229c018179d6"
+  },
+  "assets/svg/items/fresh_12/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "4e9e8d4676eddbc7a1879b93066417f65154bdd684779840ba217f7bd2b1186b"
+  },
+  "assets/svg/items/fresh_13/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "891aa0d10f84b74b45b47029648f865e4582207ad764ff88e6d20afa7dba3502"
+  },
+  "assets/svg/items/fresh_13/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "742687899d17f7b5e775576c740c2d0f4fbbe826648245f60e82a974ea2981cf"
+  },
+  "assets/svg/items/fresh_14/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "2d62b912dd015d7a8032eb0f291fc41203f2f12d64c9e635ea76a4c2a506496b"
+  },
+  "assets/svg/items/fresh_14/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "c8ad16087133a5aed5b1c62e1c36aa2865750d464681efd85c324bdca1302a62"
+  },
+  "assets/svg/items/fresh_15/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "c5b889fd2f5d1837526f2068b7c82d8058aded586a8b22cfafb4731a146de39b"
+  },
+  "assets/svg/items/fresh_15/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "bb6e43097f1d4307cb9f76e115548145599d4424ce02d35b23416c0629b35db2"
+  },
+  "assets/svg/items/fresh_16/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "aa8b2b5324575dc92ab508ac624bf6e077c6ba27c29caadf58c2abdd8bb58b09"
+  },
+  "assets/svg/items/fresh_16/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "1b7f67a26b030816ca209aedb98ecda986e2fd301250327e019f742629112cd4"
+  },
+  "assets/svg/items/snack_01/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "58e9e1a8aa24cef445e6c23aca20da3439fb5cf87325bc6896d503164e982872"
+  },
+  "assets/svg/items/snack_01/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "b7257ec98aaf515a2e529c8bbf61c8ce609aa02153694e15de30362072accaa7"
+  },
+  "assets/svg/items/snack_02/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "877b2955c930af1c6bac6bd5cc718ec1c782785f213deb049df1217494bd365f"
+  },
+  "assets/svg/items/snack_02/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "070c0ae6d3ca07b6b83542c8d3e27588a8d4587b493f5009b768dc79ebcc2edb"
+  },
+  "assets/svg/items/snack_03/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "38452362dc2e73a694ad36bd5927531d88aba28a8cd8808733c4dfd64abb21ee"
+  },
+  "assets/svg/items/snack_03/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "a019e65016ab2c9920642cfa9e3b68db28068029324a938b2a97acdc520881d3"
+  },
+  "assets/svg/items/snack_04/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "87f476b59bb9543d6fee23ab7a531e5e111f2baf79ab9a050796c376f4d0649c"
+  },
+  "assets/svg/items/snack_04/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "6333f26be5389ae0fa5160a6ec4f1bdbde71d17692b9ed4abac0258750419fa2"
+  },
+  "assets/svg/items/snack_05/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "85c3cc1b03c4d221c2184e9ccf6e6468d92f59ac4a7135afb59dfb0b2912334b"
+  },
+  "assets/svg/items/snack_05/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "7b1eada377a679049a0f46a6b9faedf3e8671bf49c04ffede4580d2b6692da09"
+  },
+  "assets/svg/items/snack_06/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "7346abc265e59f5bdc4afcc4cabad1cc13d177b4b7af8f4d965ba544d4931cf6"
+  },
+  "assets/svg/items/snack_06/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "6aec1d53ccf03fce14e6b6e90dee7b9f051fa1bbd5a9958dee18f1055f48755d"
+  },
+  "assets/svg/items/snack_07/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "58c0e719fdb48c00103018610938f8437af8092de2d8a8d69d8a72a2666164c6"
+  },
+  "assets/svg/items/snack_07/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "672d6327b03bb86dab7e3071132a3a7dc1e60bfecc839c54d4fe13d1a781fc92"
+  },
+  "assets/svg/items/snack_08/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "174af78241fe4a337e607f6c68fba0dd4c305ce96464e550fadde8b57be8d721"
+  },
+  "assets/svg/items/snack_08/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "1ba2f46cf57c17957abeb04d6d675c80650b10326e1668487a4994711822b492"
+  },
+  "assets/svg/items/snack_09/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "80ec7bb6a72c0e8fe11868984392096c0ef20daa0d8c67823831778942eaeaf4"
+  },
+  "assets/svg/items/snack_09/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "66fc32a496c9b53e705ec864afaf48a91fde0c3bd50425ad60606a759e623003"
+  },
+  "assets/svg/items/snack_10/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "aee19bbdf22888545b4064dfdc09b776b8518e2cc2620f2f85ca9a79a52a1358"
+  },
+  "assets/svg/items/snack_10/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "bfe41d12c36ba1ea66d255a3b5ca0b79db3706a9ec83a638c52e9acb657114eb"
+  },
+  "assets/svg/items/kitchen_01/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "718f7a54bbc144a63f79f6fb6158643a5465387a0cac41c721b89512bd492d4f"
+  },
+  "assets/svg/items/kitchen_01/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "832ba8cc8d00aa9d9b516e14d67b23fc955b26b88687b57aa0721e79468e291a"
+  },
+  "assets/svg/items/kitchen_02/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "2bb04aa1bac4badf3c039d0b8e09ca048dfd39a95371cb823f32a752a941bd54"
+  },
+  "assets/svg/items/kitchen_02/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "600f614830cfcbae79d03b77520c13e162c0587e8fb2559c193a6b99aaaee18e"
+  },
+  "assets/svg/items/kitchen_03/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "d431e60da6eec6af3698aa6708e711906fbcdee5be01267ddc69f1b2f0694db7"
+  },
+  "assets/svg/items/kitchen_03/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "17fcea10efab40b5b92822f1114224883b4a2ceedea751cf8563e16250976fd3"
+  },
+  "assets/svg/items/kitchen_04/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "0e685a47701f7e4d7e69552038d7b224100af2713042ca551500be054d2073f4"
+  },
+  "assets/svg/items/kitchen_04/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "6a865ce6bcd750beb05d2a7b26cc649662f5dd027748fccd2d359c5502e2b080"
+  },
+  "assets/svg/items/kitchen_05/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "f82ff6d3749c8a7df9de405622cd14449a5b0c2f3f546af80615c50ae322f15e"
+  },
+  "assets/svg/items/kitchen_05/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "9e1f1a98e445b01f32e4a0911ef581a5da7322906bd218edb68d0dbe881c65c4"
+  },
+  "assets/svg/items/kitchen_06/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "273c02d6a7cf05b3b6ccabe121ce22ed7ea0ad410d796ad0c58ce60e8fdf84b2"
+  },
+  "assets/svg/items/kitchen_06/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "5aa7bf36fc0f3db5e7c93e6b6c4229d4229422e8971482b637f64d3870089cdf"
+  },
+  "assets/svg/items/kitchen_07/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "d2bbfa1e61c4303a52673bc4a68f859cf5ee772d0d9596979c18ebbd9bfb30f5"
+  },
+  "assets/svg/items/kitchen_07/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "6a538212de33be82ad54780abcd11819468b8c0f0f463f5b8adfa948b68293f9"
+  },
+  "assets/svg/items/kitchen_08/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "ff8c3fd2701bc9b2e715a07abbf740cbb552cd25ec99b117827a847d5e48d069"
+  },
+  "assets/svg/items/kitchen_08/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "e3d17d173c93f3f8b2e4a8552603bab3062242056ac50c1977cac39a094a264b"
+  },
+  "assets/svg/items/kitchen_09/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "b5784f4a54e1cd1e6a34db2b2e1f451e6627cf87c1e7472f65d48feb1c5aa887"
+  },
+  "assets/svg/items/kitchen_09/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "b9e01710662bfdabcf74f51b4b38ba26ff7ad7b77d1db32ac5dec34011e98f9d"
+  },
+  "assets/svg/items/kitchen_10/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "f2a88ecc95badb3f9064f3747a9649f9edbbbe273aae4a75be399b1ca526663f"
+  },
+  "assets/svg/items/kitchen_10/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "9d4309c0055e1e186f1fa11a9f78eb980079139e8f0ee9af5cfe8d5469affcc2"
+  },
+  "assets/svg/items/kitchen_11/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "f91302f065ae464957eaa931398382067e32c5e2a207c359e7ac5cf266b61956"
+  },
+  "assets/svg/items/kitchen_11/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "037a1bf7603303fcf7517b3a4422fc7d54bc5849d771fb91124118ddd5c08680"
+  },
+  "assets/svg/items/kitchen_12/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "4f30c4b3c125a9a5ae092a0e9823abf197ac19d76159cde135528bab3104289b"
+  },
+  "assets/svg/items/kitchen_12/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "702cb68cfa87cd241bf62f61e943b5e65b194c7148d48a12ce79f5f5b82ae0c7"
+  },
+  "assets/svg/items/med_01/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "0cab3d8ffcbca027b2ac31d9c552c9f9de435bfd9107df634f5f0d2ff65651a6"
+  },
+  "assets/svg/items/med_01/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "01928bd06cd753a90bbaf5316211bde3c6364965ccf44c0671c7f7647d9cd4b5"
+  },
+  "assets/svg/items/med_02/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "df72d6a16b160f86f2b986780c64b9eeb82f88c5a9dc4e25b92250fa2f8c127c"
+  },
+  "assets/svg/items/med_02/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "6c09ad1a1e21da0916287f911025e8b7324c1a808e8b7d1e8541b604459464b3"
+  },
+  "assets/svg/items/med_03/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "ba2259c0bbbe4a2722c54f52bc73886e6417d61ffe4d191db04c8924ec248034"
+  },
+  "assets/svg/items/med_03/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "198a9310ef631ede93b8ae0e83b22da7c3b83e89fd07ca29787d97d22595c0d6"
+  },
+  "assets/svg/items/med_04/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "dc11aca51558750235406896736da8f4bd09119e150a6fac6eed4b6241cc857b"
+  },
+  "assets/svg/items/med_04/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "0912ba9beb7751d90eaae8d273275b2de785cec5802d0662efdbfa4317f5c2f4"
+  },
+  "assets/svg/items/med_05/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "3582c728f1c1ecdff24832b6fe6f53aefb1923e67835d6f0308d0a0db533b7d8"
+  },
+  "assets/svg/items/med_05/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "c011be46c4acbc48d63cb05dc14c6fb50bf635eda1e09f1a6b56bcbf46836cda"
+  },
+  "assets/svg/items/med_06/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "275002b59c87672a063cd144de069f4626e3b16789d62215431c69fceca21a73"
+  },
+  "assets/svg/items/med_06/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "d93e5c92642bfe0349a3b58f71fbf2e69f72dc9839bd0830ecb8b7dc97de070f"
+  },
+  "assets/svg/items/med_07/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "dd6c786b33b4cf82af62f57fbb25a1ee558c773efd667bd6d83659c3a67f61b2"
+  },
+  "assets/svg/items/med_07/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "ed76fca30462bddbd2c14a6f967ac5410903b3e34863638dc3e5e43fb2871f20"
+  },
+  "assets/svg/items/med_08/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "2117cc1276f074c2c86d7e30837fdf3f85ca1490d57c9a09b616ac8fb660c408"
+  },
+  "assets/svg/items/med_08/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "374a7f341a57dd3693a32d8245b6b439e48c4bab734a01cfd06f4229f69690d9"
+  },
+  "assets/svg/items/med_09/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "32264b0e770de9bd31af467da33d0391662f241bcf1e76f7af3f54020a5c9e18"
+  },
+  "assets/svg/items/med_09/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "d8f88187d09002ef077df7b5bc96fe7a4080dfa739729a1da3a5e304b0eafd6a"
+  },
+  "assets/svg/items/med_10/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "24a110b45f48df35ca5860573e10cf82801985f813a0ebbf61d59bd954fba365"
+  },
+  "assets/svg/items/med_10/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "57638c38bc86c4a6e6b4e0e109c49913803d59ce71812a0e6fa4d62bd2eb2d0a"
+  },
+  "assets/svg/items/med_11/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "2b5abf70dc97d7e1ed0eed6bdc752144b41a3db1fe4a414d43af0ab058b4b6a5"
+  },
+  "assets/svg/items/med_11/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "a4e8d47f3dbeaabc5c1bbfbf270b34d47e3af6fe671e6d95e61f87f8923689d8"
+  },
+  "assets/svg/items/med_12/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "330257895781896513efe4f0afaaf2d0b03f2acf0c2eae1cacd1e5ef23306738"
+  },
+  "assets/svg/items/med_12/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "666c47f9c887b0a4e81cbdfbe69fe7e3a877e1fc8c29941e7bd3589888cbe959"
+  },
+  "assets/svg/items/med_13/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "c10c2ffc1fe3a7c00bdb7e4cb9e36f44299a8ce946c69943d266f5a8e6784715"
+  },
+  "assets/svg/items/med_13/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "dccc4ea8dc18630bc63d2ebe49e99262bccd4f47c32bbb7aeed2fcc8f5ff3476"
+  },
+  "assets/svg/items/med_14/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "696676ca9221c840c21e982a36a537fc5500fe92ef03873535b3202799b050d6"
+  },
+  "assets/svg/items/med_14/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "c8e9920c94a063302236ef33c88223b630ccbc6c5f644ee05803561724b86b95"
+  },
+  "assets/svg/items/clinic_01/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "254798acf45bc89cf599badbd2eb6983568c0d09a1656f959a9422e06f2fdb5d"
+  },
+  "assets/svg/items/clinic_01/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "637820951bb49627f067510f9bebf8167ec268655427da48b4167ef47d5322bc"
+  },
+  "assets/svg/items/clinic_02/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "95b9213814ea56a6c891b78810f69f3e2cb55bfa3bfcc47ac08d2709f8929753"
+  },
+  "assets/svg/items/clinic_02/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "da0484f488cb2e7fa8d8cfedb0b63ce04f681dfd980f246244ed9c42875e6c21"
+  },
+  "assets/svg/items/clinic_03/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "cd3aa63e4367d6d1ebc0ca3ea6ebd41a2075fd827deb764a5f06362fddbc8863"
+  },
+  "assets/svg/items/clinic_03/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "bbd8fabac9488c477c0e042537847b286665e9a0668b0d2c9236300ccd5d161c"
+  },
+  "assets/svg/items/clinic_04/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "e354700bf6af9a20b50a9dcb3c3269d81239648de797a19d3d69930b24b4dee2"
+  },
+  "assets/svg/items/clinic_04/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "a3b15b1ffca0d59ec975428a7870a4e67a8405d9bb8ca118a75f0549d2e1234f"
+  },
+  "assets/svg/items/clinic_05/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "de288ba774ed8791044dce33a64818830bea5b03c9cbb3f22d12b8ceaaeaee98"
+  },
+  "assets/svg/items/clinic_05/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "c920bb4a9041dc4f3950d58fc3eb514274023d59481e2a6cf0de26d7503d1a76"
+  },
+  "assets/svg/items/clinic_06/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "3cb4d18e6af6b20fd4ac36ee943167255a0ae190fec08b5004f7e40e59cfce14"
+  },
+  "assets/svg/items/clinic_06/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "b059ae314bb1faca0f7e039dbbacb240a3006822631f96ebeec49db4676e753c"
+  },
+  "assets/svg/items/clinic_07/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "f26daeab9fbb02d3bc52c71ea3bb3c0d2bbecc70d839eec50686cf3836445f00"
+  },
+  "assets/svg/items/clinic_07/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "79b6a4e0e8f806d02e1c1b9ba4b7b83dd1fa66ecaa779cd462c66d8359dd3847"
+  },
+  "assets/svg/items/clinic_08/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "2b302f05f493c92bbc79330d7495c0555d69bfa1a5c8849cd4c884042e4e3586"
+  },
+  "assets/svg/items/clinic_08/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "b6e6331a7e956e4b901b1b306450e2467b96e4666b334f6f9424199dbd64097f"
+  },
+  "assets/svg/items/clinic_09/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "63f8793da5a2b4fa3e3320ef3d89fa1308708ba9f1f374ec59553a7bbbd9aa58"
+  },
+  "assets/svg/items/clinic_09/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "66d49e045c8bc1b229ddcd92debcbdd1fb0504615b005fb1af1eb2e115950812"
+  },
+  "assets/svg/items/clinic_10/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "dc10065b81a0f19ded9b8683f0a964be3381f8cd7d8e4084a089f9a2ed144090"
+  },
+  "assets/svg/items/clinic_10/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "a85b5dabe24d711aa3f5625a32f4667c7c84896d6db8505fc80ddcebdc2b1ea3"
+  },
+  "assets/svg/items/clinic_11/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "99e087fbb6b5cbf15044ef7c1c405467c890436cef7731ea9d70606782901a38"
+  },
+  "assets/svg/items/clinic_11/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "96aa6df3d08e2b73ca6a7a4678e7ad4463118546aecd2a23093d4ed9cd34053f"
+  },
+  "assets/svg/items/clinic_12/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "5194ad3e472d83c7e805eafe2a4ddf281006c65db77a23356a3c57dd8db86c02"
+  },
+  "assets/svg/items/clinic_12/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "f8fe6b4b906e42a559c7eaac0a546b2b7c7a3114bf96df8afe898a8e8abecde5"
+  },
+  "assets/svg/items/wash_01/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "7ea9268dd55bda2ef7235c5049fc09802be1829ab782b7a2ace7a5010b9a2346"
+  },
+  "assets/svg/items/wash_01/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "bf591d8be85ddf1311ea631c37150919a4968e7e2ec9f1e1bf9e13cb8c7ca317"
+  },
+  "assets/svg/items/wash_02/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "840ed1759b66bff15f03c86436e6106ca5d3cf4ac9e45dffc05e049be4080173"
+  },
+  "assets/svg/items/wash_02/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "d6c1112798c4150fb6b20c6fb26e9039fa006dfb838a2207c76e8a531005ae56"
+  },
+  "assets/svg/items/wash_03/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "f186d757d132c6a68f9a79e79bbecc0ba549e507312725eb6547199683b15948"
+  },
+  "assets/svg/items/wash_03/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "ee24c47047f8ef152edc6d7771bd26ff77b84aeda40405a4003f30e6f7ce4172"
+  },
+  "assets/svg/items/wash_04/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "d967f8bc56653673293ac0f711bed464b3fd4ec51167a787ad00c282c3c29213"
+  },
+  "assets/svg/items/wash_04/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "edd732920b2d177f8f36d26fb617f95543838c8a6d42f147fa6f2ce49f1cf444"
+  },
+  "assets/svg/items/wash_05/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "e77d23176014d98cf3199bce83472dc5598eba35babd4017df275ea339f9a357"
+  },
+  "assets/svg/items/wash_05/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "cea2966da5d5a4ebc78146b732451f4b62d5f759ee03b543210ea16be05d3b16"
+  },
+  "assets/svg/items/wash_06/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "daa267058797a53d115a64d616d2bb8316d2c7d22cce631f3eb953577bbeb750"
+  },
+  "assets/svg/items/wash_06/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "730f8320f6b0cf43fcc969ead3f936bf1573f736b7b116adb0a60e4b23d5d6a6"
+  },
+  "assets/svg/items/wash_07/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "e003a4fb01634405f297e6b069ed4dc7a519f580eacccea8b79e2e55e53267ef"
+  },
+  "assets/svg/items/wash_07/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "dee235a3160dafe72c82fc250e1d1455a5d4b41c61c1712c06a4376da59ec4d3"
+  },
+  "assets/svg/items/wash_08/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "67f32d49769f42e2f443630ea8531ba24a8bf693e35354052f7ec2b054e5d8d5"
+  },
+  "assets/svg/items/wash_08/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "4686d2d989e850bc13a63fc749508351017a575810cc61f4a78aadefc7bf6bcb"
+  },
+  "assets/svg/items/wash_09/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "da52445cc49b5802392b155eef6924adb381fd16d44278f0cf3939af44625ee5"
+  },
+  "assets/svg/items/wash_09/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "f76789b38fb3df5c8e941ecaabc8db73fb96d8a00f4ac393970bd10358b42ad0"
+  },
+  "assets/svg/items/wash_10/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "885bef9c3ddd79ad32c89e0a3175ce5f478d97af8d3e37d4e394c97ed1111b71"
+  },
+  "assets/svg/items/wash_10/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "30046afaed41e5a3fc2c1eef43aa8e4f56b5b0d4be23bcabaea00341fb0b503b"
+  },
+  "assets/svg/items/wear_01/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "9303b2faa08e3e8ae22467b63d7c6be32916753ff728c5df8844118167d8d88c"
+  },
+  "assets/svg/items/wear_01/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "689f068baa26d02be6f4c4b5c70b57fafd4f7c8ac0826c171abde06d681c449e"
+  },
+  "assets/svg/items/wear_02/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "7fc62bfcd3d4d37908ce679ac2ba90bf0d7b53b3bf9e56d47340aa5ac2d49fda"
+  },
+  "assets/svg/items/wear_02/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "16f4133cefcfebcb833d1de8cb90933ff55193152e8a243000e41e122e753a53"
+  },
+  "assets/svg/items/wear_03/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "5685220010fd4473edead26f95ba8fdd7b878812731e89acad33c03fa0ec928d"
+  },
+  "assets/svg/items/wear_03/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "1a9542ff4892df1773b2a1841246a0103e75068b4edfa9704bf48db4c7fa7841"
+  },
+  "assets/svg/items/wear_04/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "be210f3704c5de5ca45b2abb922ac2746fbaa8af7452282d7ae3b9ff336f2879"
+  },
+  "assets/svg/items/wear_04/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "c91e0808fa5aa82272291342c50f42aa191843a1dad811002fd67d4f95aa015a"
+  },
+  "assets/svg/items/wear_05/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "af76276f630e18af16be92ea6dd6b8a0076bd78ef2df35e3c73d39a878a0afcc"
+  },
+  "assets/svg/items/wear_05/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "4508474e2b46dd39857c3567df307c5b51b5b7bd832c7a5687178ef12e61347a"
+  },
+  "assets/svg/items/wear_06/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "f7600c732e26c0dbaf8129fdf69d089671b53936ec6cfadb74876e322921738b"
+  },
+  "assets/svg/items/wear_06/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "7282d0f58f09bb56aa9015fdffc6544204a566fa67adf874ff7dfbd67755ff17"
+  },
+  "assets/svg/items/wear_07/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "38f8ca3dd8170492285a161c64e68949708c700cc3e5647efd839a26383c4753"
+  },
+  "assets/svg/items/wear_07/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "781771608eebb6f0392a41ad42969941b96bc615e000f7a5b6b6ede2383e90c7"
+  },
+  "assets/svg/items/wear_08/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "0dba76db7061d12ab4a432cf4fa51d50516c6a7f1b0cb39077869a00bdbc3d2c"
+  },
+  "assets/svg/items/wear_08/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "d13d31e01110f7200a1355324746518d03039cb50998c95a2da723e957b1e59f"
+  },
+  "assets/svg/items/wear_09/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "7d6e90173a043e2f7b1c858d4886f1dbcdeddc0e04c1a3f2361ef9b291a29218"
+  },
+  "assets/svg/items/wear_09/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "c86e1c21959d3c23c4386cac8209a566589331d5a81dcc7a39baf02b166024fc"
+  },
+  "assets/svg/items/wear_10/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "9c99dab43d51b89f577ce7530a293cd27f52aaccda6949632582018c5f4e2711"
+  },
+  "assets/svg/items/wear_10/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "5219fe61a2c471887814010c2d98799524902311f12a7c79a12cc8aabbeac2cc"
+  },
+  "assets/svg/items/wear_11/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "2a523b5799781fd3739cdef958538302604302d820aa54d08d79b1cf72578cb7"
+  },
+  "assets/svg/items/wear_11/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "6cfe2ad8e4621233d35f29e4b71a3b6d9c9bd7b8e8faedb53f39d46c478bda24"
+  },
+  "assets/svg/items/wear_12/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "e6105f8dfbdc8d87b06f167729a04e895fa7d653060140ea40f9f6f0160c2590"
+  },
+  "assets/svg/items/wear_12/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "f632ca6c24317fdb86be7300c01e49e2c41382bca3123f6814f9a32ee0e74dd5"
+  },
+  "assets/svg/items/wear_13/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "e1920c6e3556839615766c992730de0e66e8da336cebb0cbb7402f66a7fe49b1"
+  },
+  "assets/svg/items/wear_13/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "aaf2b3282798419cc18d7ec5ad48bbbc5861b30b74b1303a125c07fe2bcb821d"
+  },
+  "assets/svg/items/wear_14/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "8fff222184f219f234ac1cabe71f2ecd16a83558291601545d221fc3497728be"
+  },
+  "assets/svg/items/wear_14/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "2c0113cacc2c609b9a8546964b7d0639906f53783d90db0ff5fc78b001c631e4"
+  },
+  "assets/svg/items/wear_15/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "cb3c1c2f1104bd3bdf234001033c9e6afa4c510abaecb73c1acbb25551d8faff"
+  },
+  "assets/svg/items/wear_15/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "15c93a10012531ce70b1e2dea10f1e4c95e00979c537b7dbe7991fadb9b2fcc0"
+  },
+  "assets/svg/items/wear_16/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "e45e285065843e718f4a8c08e549ac2b28591981930effedcfee9131b8d1eac9"
+  },
+  "assets/svg/items/wear_16/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "529b1e81d8c51c8a80cdb4dd0c591d2b25f388ad3ebbe1679f43488842d46e03"
+  },
+  "assets/svg/items/guard_01/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "42130e5732f1e2c4a86ef1049555b48dad35f53e585e7c3d7fa594388e8b1769"
+  },
+  "assets/svg/items/guard_01/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "a717feb67abbac1d7432224100322121836953afb6225829ef1357eb1380e3f0"
+  },
+  "assets/svg/items/guard_02/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "45485b14889f09184f0859e1bdad966b0e3656ff4c142516b239bd066d8b8256"
+  },
+  "assets/svg/items/guard_02/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "2932ae1a65a95c0a6ebbf8e3d092e3d60170490205c9e12390e066b6a63b2098"
+  },
+  "assets/svg/items/guard_03/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "c9adf7ce08e06ebe9e36276e3f276ae772f7f9d90691f792ad335e03f70fb71b"
+  },
+  "assets/svg/items/guard_03/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "8c569e90b6f7927d3c1a7b75563d415ceb9485083e90dcb27d2c90a544cfcd4b"
+  },
+  "assets/svg/items/guard_04/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "71d693bf588ed06e07d0d4ebad818792fb5fdc006626a599f61ecf48d70de7d7"
+  },
+  "assets/svg/items/guard_04/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "04ffbd271501fb9722ac54bfaf6eaa99a228275e903e39ef35dd0c1c4157c90b"
+  },
+  "assets/svg/items/guard_05/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "c95338430434fa083050aed71151e6c8c2da83608566cd2e36e57d605345546a"
+  },
+  "assets/svg/items/guard_05/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "eeb2118c38b4bcf24a5dd635fb2d1c4809554457cd3d7d458736b3cd2736e7e0"
+  },
+  "assets/svg/items/guard_06/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "9284d84340e3059f7046e5aa0213cd967104cf2d3b220375677b01d4a4797d00"
+  },
+  "assets/svg/items/guard_06/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "e2f2037689a77a9a77f4c1366a3f1c92669ed6311eca8470ccb2718e942ed500"
+  },
+  "assets/svg/items/guard_07/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "b282330029a9fa2a3a9923ffe7f36e861219bc55737f01c98d64173a3564f825"
+  },
+  "assets/svg/items/guard_07/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "5bc42ac50625bf10933618ba3f6af57b83619bd1f8b2e8e13444bb90147ec978"
+  },
+  "assets/svg/items/guard_08/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "718ddd79e91037acb526374cd02a00b89a81d441f26b3eec60e93530806a7a1c"
+  },
+  "assets/svg/items/guard_08/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "ce5b29712ed2db25bda23cad6aba576d40d8cec6dd4037ffd9991de6e47789ac"
+  },
+  "assets/svg/items/guard_09/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "fb911d46d45870f70438d37e10f219cf98c5b04cfc64697b4cd31c288d19f71a"
+  },
+  "assets/svg/items/guard_09/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "b76b2ce95d3dbe4321614dbae43e1a3d91f574b569f5ce91063c0c81f249164e"
+  },
+  "assets/svg/items/guard_10/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "44bd8758882b8fcd40f428206f74ddd27d1e82d07fabeeb30b47b32a303eb902"
+  },
+  "assets/svg/items/guard_10/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "eedacd4d97af265e599734ba9b3c7a8e06fe1523670b026adfeb3a046754bdf9"
+  },
+  "assets/svg/items/guard_11/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "436b5d1f9fe632c9c3c758add97577e764977e576a00dbd49a60d1b5e4bef096"
+  },
+  "assets/svg/items/guard_11/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "6eb7b34d9a08e9e7bbb57442992dfa40d883e613250ed5c98c5dc3088b3d6207"
+  },
+  "assets/svg/items/guard_12/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "9fdf40550737266e9bc938338c5e98a8a62764fd72eb1c6dd7da2f416e741bed"
+  },
+  "assets/svg/items/guard_12/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "e20575b05b526feead32a05b9354088a8747f33f780669b10cf388955de8347a"
+  },
+  "assets/svg/items/guard_13/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "c99690b90124739c04d4c1348f4eb73b9af1c64c9dee1ffd6bb98717309845e0"
+  },
+  "assets/svg/items/guard_13/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "4f2b3290dbfca66d0eee9880e2e7b0bfc1e5996d2ba9f5c51e8edac04c4737d4"
+  },
+  "assets/svg/items/guard_14/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "bee11f26246d11008fa2d9336c866ef073a7b6883282861e27b8284d09ffe8ca"
+  },
+  "assets/svg/items/guard_14/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "a3692408d07c0ec1f2fbf8fd343c73915f3b1387d6a1d732f1be94afbb806a01"
+  },
+  "assets/svg/items/carry_01/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "f7680d2b82c0d13a4bb2065be724a82b226adb2412050b5e5bbef6affb96e091"
+  },
+  "assets/svg/items/carry_01/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "068fab0344fbf280c07e4bdfb1d63929b83d3b07b87dcb6376cf6912c8bb8bdc"
+  },
+  "assets/svg/items/carry_02/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "999d288d938ddabeac516765ff1f63f90f1d9bef575f4273c29bd0a6c16a2a54"
+  },
+  "assets/svg/items/carry_02/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "367f8bc96c278827f3c24f3af4cc8dec6d25fca100fec88773352e542a58150c"
+  },
+  "assets/svg/items/carry_03/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "9d5c5facd7e01464b6e3b8f958917396c116e8dce6cb0a1b229c39c274770cf5"
+  },
+  "assets/svg/items/carry_03/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "8c8c235700333a54f125e267cc90173021b30c2567907140950a5be77fa5cef3"
+  },
+  "assets/svg/items/carry_04/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "c65df63f5d17e8a6200d1fdeadcb6f1ada6f5042ba62660b180931cdf08bdbbb"
+  },
+  "assets/svg/items/carry_04/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "860d907e35a3e3cb8caa8f2b6e06a3b0bf9e801a80d6160df1979820aa4c1523"
+  },
+  "assets/svg/items/carry_05/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "25df9030db13a21a8619cfe7f32f15f55e1aaf3ff6658d4de5f42df19071e283"
+  },
+  "assets/svg/items/carry_05/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "ab3367b92e8c365212813bd441c0ecc6b96a6905767096ee984afb1ffbbe4652"
+  },
+  "assets/svg/items/carry_06/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "f1c53d6d921ab1de0c609085f3e58a15e7888a1c2263669ee3ad961336d07fb6"
+  },
+  "assets/svg/items/carry_06/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "2d64784899b924de1bad6698031d6253bf58433da4f45c3a3119ceb61119dab3"
+  },
+  "assets/svg/items/carry_07/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "fc4b491f9c8d527b9f4f8f4cd1936f8928709b8393ef5267df1c6ab73d600db2"
+  },
+  "assets/svg/items/carry_07/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "7184316197247af73a4baa039bcf227b635dc4ff4ee021ac217a3810ad4904eb"
+  },
+  "assets/svg/items/carry_08/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "478f395c832bbbe3bf3818dd217219d157f4628fea6034fb409901d0edb774dd"
+  },
+  "assets/svg/items/carry_08/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "4da5ff1e5c1887fb902a3a6082bc291e7fa23be90d8e15c49bf65b587a1095b4"
+  },
+  "assets/svg/items/carry_09/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "c0789ad96c24232310c32696f7d3e7a9c14dd0e8acc8c5badcda47cfaca03995"
+  },
+  "assets/svg/items/carry_09/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "1dc6eb5d8bf8b5bff40586cf249eb06e8d4b2ab5f7fbb71934980c1774471792"
+  },
+  "assets/svg/items/carry_10/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "4f0392c2da137bcab8869e20d1af5e6e5f81bf2f055f62979cf96c63d21f5e23"
+  },
+  "assets/svg/items/carry_10/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "69d77abc74f6e62f8c6c1202a4b49d6859670ab68aa9132f13f5febb9397fcbd"
+  },
+  "assets/svg/items/carry_11/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "d2f6d9e3d7d76d3f24b0fb24c104dc4208583835aa3dac1aee1fcce637bfaaf9"
+  },
+  "assets/svg/items/carry_11/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "9f776057f6da18876d763974647a801a1fa538f76502f00ff729a6c6869b9f38"
+  },
+  "assets/svg/items/carry_12/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "166b45ca08f49607397a0764545c3ee75cdfc12f687a0014774738d15c1c8ec2"
+  },
+  "assets/svg/items/carry_12/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "60679f4c4e5df4d0bff896bd8d0d15fb2354004a70fd4f6f27c66502aed80df7"
+  },
+  "assets/svg/items/tools_01/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "262d08edf5ed38fcfb573424e5e9bf60b0425fb989d92a76dcdb5ef2ebc17e7f"
+  },
+  "assets/svg/items/tools_01/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "15960858e029d4a26987c36652046f81e46cb12c2d4c35d610fd43a0f0e80a18"
+  },
+  "assets/svg/items/tools_02/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "52af8bfd7e28117bebb95727b6d19c0800de077a07ffc3e02295ed927bf821c4"
+  },
+  "assets/svg/items/tools_02/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "a23051b9616512f35aef6eaf43a95e0131178b78f04c08ba95aff63c565e91c2"
+  },
+  "assets/svg/items/tools_03/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "5e0084d06a4173c51027daf6015f8bf35744c2b719437dc6adc74df8002525ec"
+  },
+  "assets/svg/items/tools_03/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "4938a8efe0effb36d141be878f6ff0858d8d01ff6ca91c08ff89ddfea85b859e"
+  },
+  "assets/svg/items/tools_04/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "0efe1a5b94a157b66f2836ebbee670adc00bb548ae053d273f878751440abc20"
+  },
+  "assets/svg/items/tools_04/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "5026644b4dc19dbf9d70f6f632814d5e51a30dbff1bfd64be1554e639bc7b8c8"
+  },
+  "assets/svg/items/tools_05/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "3d1dffdb32be8936c74d4d35b427410df1578642ab0af99e4be02989fcbf2b53"
+  },
+  "assets/svg/items/tools_05/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "00b6ed5f6ed085210f6398729cf9023dfde3aac54f35dd1fb33025f026c5bea5"
+  },
+  "assets/svg/items/tools_06/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "2dd81696e1a0b6b720002358465c862068ef7d20ef9dc360cff381bf85ee2a36"
+  },
+  "assets/svg/items/tools_06/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "2127906ce9d312c7fc47a4252b1e38c155cafbf78e9d82211ad8c1fc12b81683"
+  },
+  "assets/svg/items/tools_07/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "39d9a73f8e83ad85a290350039631ff60e32a80c469ad073e29981c535ef0fc1"
+  },
+  "assets/svg/items/tools_07/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "0ee216006a6d4fcffea77c3e83918466a36a43c960887360ab894ff4e903c747"
+  },
+  "assets/svg/items/tools_08/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "c32c56bbf5975e20816ed74c167a6966c2c50f0a22dbefbbb2f71d3f7e220f9b"
+  },
+  "assets/svg/items/tools_08/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "82c29127bac0cf4aab642ddeb891b28827debe4854b7d05e910bfdf3a80a0cbc"
+  },
+  "assets/svg/items/tools_09/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "d7f9b4c309a0f5259fc464c05aadf2f082fe1a906984ec3d0a0afbf9ec8ee8fc"
+  },
+  "assets/svg/items/tools_09/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "d5eaea61830169dddc6d6102335f02a9c3cc684127200fa427eb6048fdc68b11"
+  },
+  "assets/svg/items/tools_10/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "1b438dfc1eed012b652d3f0667ff6e39074a429c65474d9735045e5696dec083"
+  },
+  "assets/svg/items/tools_10/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "2274d30fc4ddcbc1629f2e0b2e53c83db31fccbbf1bfcf9a5eddbba90a45ed95"
+  },
+  "assets/svg/items/tools_11/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "e0cfbf3fc32a78bc33b6f9046cfa47e12e519c064344d3b4f6a0adaac588f111"
+  },
+  "assets/svg/items/tools_11/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "336f40d5933870646caa087eca0cbab10101f9d6b1d07b2d71cebf0aa8b8c134"
+  },
+  "assets/svg/items/tools_12/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "889b4ebe50bb1a39e4ceec2f6d5e5f72ea80a262ea0a0c46b97329aa430016f9"
+  },
+  "assets/svg/items/tools_12/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "8940f31ca46186104ac199d0f4b4caff48d35b43a1153afc2c835976e73b6a13"
+  },
+  "assets/svg/items/tools_13/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "92b486065979b3e813cfb89fe2e3df8790e383dbfd99ed357dc671f5aedc8abd"
+  },
+  "assets/svg/items/tools_13/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "5735e51f687421a3fd019f218407d2c737afb6f648d4464bc5e0190e7d6ee394"
+  },
+  "assets/svg/items/tools_14/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "4d0459f4a6d3d82a883ac5ae5cf41a55c61cf853286c35c7ee53d310d40ba6b2"
+  },
+  "assets/svg/items/tools_14/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "235c6e2497add1d8e1d3b7f9281ea6293433519ae609ccb5f9af5e9dcf4058fd"
+  },
+  "assets/svg/items/tools_15/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "f1e01a3e09240bf65517f4b401e4dfdf7b07f0d5e23a8cd26110f3b092a3315f"
+  },
+  "assets/svg/items/tools_15/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "213c44d23ba92ab121dff0e016e8bf289492f83c4df59fa017540084beff7031"
+  },
+  "assets/svg/items/tools_16/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "9a74610f8fdfe863fcef1b4ae88dd6c9dc0e9bdc7457e1358f537cc61d207962"
+  },
+  "assets/svg/items/tools_16/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "73d070925bd2dc82f05c373007fde5d4168da4116a7e2376ca9bed2a210ca5f4"
+  },
+  "assets/svg/items/build_01/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "ed33444e6201f1754159165e22cbe6cb450b2f98cf9a86a2ad7deef0a8e826b5"
+  },
+  "assets/svg/items/build_01/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "574c51ef124d2bb3b987b50c11d48e52363b0b9030747b995b4073e6ac0519a8"
+  },
+  "assets/svg/items/build_02/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "7a57ba84296cea5d3a4c54fc726d635524891ab6ea91aa8d92c2ac03b415cfba"
+  },
+  "assets/svg/items/build_02/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "fea7034fe1bccd14fbe889c413fcdefe963b369693e8bef99fc28247337de95e"
+  },
+  "assets/svg/items/build_03/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "415f377b8b5abb9ba369c0c90192cf62245d3f8e4a45121982eb9c3ccc0b6eca"
+  },
+  "assets/svg/items/build_03/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "65f9170c6cdc0cf31805e7a554b2c1db0cc474d6602863c2d40bdc88975ea71f"
+  },
+  "assets/svg/items/build_04/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "53dfb5faf40a67c4d05e2211f088489e0f24b51b3f8a5bcee12d38c091a26d78"
+  },
+  "assets/svg/items/build_04/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "bc077adb1745cd7d1eb9f6111a0c94de0a5d8839f4b36a8489d930457035d88a"
+  },
+  "assets/svg/items/build_05/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "f4f42c94fdaa07e0d5eb2e0a7b7c6ff16da496f875d2c52b477e14ec7b80c71b"
+  },
+  "assets/svg/items/build_05/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "509e2fa54a3ac6045a5933b9152c6e0ba26bcbfa98822736cbd417aacf5cb1c6"
+  },
+  "assets/svg/items/build_06/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "444be01c93b5e151f670b4e712542cc70be48be59ec64798e325a8f8a256788b"
+  },
+  "assets/svg/items/build_06/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "8c614ff03fe75dda670a3fbbaaecccb764d035ae4228d3cd6c521c2ab8e63b52"
+  },
+  "assets/svg/items/build_07/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "05d8ef0f177d603a9f29aaf3d76b2078240b5c0eaa9af90eef18b4e0e2443712"
+  },
+  "assets/svg/items/build_07/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "9480ef1f5c58dd58dcd9a0108a945a37d3fdb075428505a3c046c00d8d99d14c"
+  },
+  "assets/svg/items/build_08/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "d0735b120192c50b230ec7b71a89894cf3d5255986e1fb2f51352efbe88a3bd4"
+  },
+  "assets/svg/items/build_08/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "a74a7f12996af30bdd715cc31c731fd0e86fd639de099946c00dc6378e8d5468"
+  },
+  "assets/svg/items/build_09/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "860767a0def1073db98466a579603b1a7a324f766d80e87ffe471945081ba876"
+  },
+  "assets/svg/items/build_09/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "529dd9df4b86a5a8dc2a6d1b7e425052496d4423b33a716ba2e349e96ecc061c"
+  },
+  "assets/svg/items/build_10/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "9618cb444e776dbeb9eb89ef989a3852ed4be3215d47593fa2313c23176b0cbd"
+  },
+  "assets/svg/items/build_10/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "0e34f702507208d220ae8d41ce59cec0853eb76f615084ff6034833c8c85f4b7"
+  },
+  "assets/svg/items/build_11/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "9c94539519efa2d2e33ab606711abc4a5291f49c4025aac50f06e06e24c83e4b"
+  },
+  "assets/svg/items/build_11/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "f30fe950e2d9e39bfe3e414d8eceae9924bdb57e3f5d37b92956295449f486ff"
+  },
+  "assets/svg/items/build_12/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "11ad67fe52a61b0cc7b6be09a91c24a2cda2e50906827bcdc961dafa5b9bb511"
+  },
+  "assets/svg/items/build_12/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "b330ab9b474f00e22b4a8fe0d3cb1483e96e97b24f706ae7847cf8154bb45769"
+  },
+  "assets/svg/items/build_13/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "638b9da99aad28efb308429885034124cb4f29d60f36d0fa3ca2f51e4aebef67"
+  },
+  "assets/svg/items/build_13/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "eccfbff79ca917bd497576f11a6131ce9c63d4731eee12a72a50ab8f6f14e354"
+  },
+  "assets/svg/items/build_14/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "fd7d48e439a13cbb818d1565624f476ce7ea4a54a282ff1df2ace1cddea57402"
+  },
+  "assets/svg/items/build_14/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "12f90d9888088c5ed89e783c7b3fe3dc789c97a4a54da53b4e1a9919a2e5d7c7"
+  },
+  "assets/svg/items/build_15/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "5fe39a54467bc28db67c22647912fa9c215640a89fda24c6b418b0f77502ee9b"
+  },
+  "assets/svg/items/build_15/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "1e792a7e8aecf9713180e47b7b17c019dea7dd1f5a680905466ac81a22e33979"
+  },
+  "assets/svg/items/build_16/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "964ff72513b88ab331ab2e64d6d12d066aa9bb072164b9d358515283d917b999"
+  },
+  "assets/svg/items/build_16/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "45c5f3a18f39636d12a08978baca32b412f7bf1a92ab67126a56680d86caa41d"
+  },
+  "assets/svg/items/salvage_01/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "4e00f9e7b1d13d2c4bc99488416854adf7d65c1a5abb2f84a6b62a994d0cabc9"
+  },
+  "assets/svg/items/salvage_01/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "6c7e43155fce13b788173e951a239b967b45d479739a3c934c40d1a3b3ea8eda"
+  },
+  "assets/svg/items/salvage_02/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "5accfec48e101901abb03ddb0934ffe621b878019553b00e439407faf7c7bbae"
+  },
+  "assets/svg/items/salvage_02/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "9af8d171f2f998a32c82972f061e92d83fbf0ccc3a99530c48e37a1002623c6a"
+  },
+  "assets/svg/items/salvage_03/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "18f5473ea64e1752ff4c1733607c242fd7ab552a75fca272c4c2c4d114628191"
+  },
+  "assets/svg/items/salvage_03/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "744161198f5715dbe3d63c20dca913f031e66e5f022e2328a1c2095d594f40fa"
+  },
+  "assets/svg/items/salvage_04/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "ba145068da9bec8415d3350efd4c10354d3b26fbdd3890470c24f01d051dee7b"
+  },
+  "assets/svg/items/salvage_04/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "f8a3d8bb188c61c783c3571387d271004a5ed7f30b82bf8177dd708073eb6784"
+  },
+  "assets/svg/items/salvage_05/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "992aecebc75a34cb06680fb0403a41f5dec3acde02b0339175eccc72c07ad84e"
+  },
+  "assets/svg/items/salvage_05/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "a4a52db1c4d3484201c09e433bb93ea507d47a356e0946e1f611314540a7e42f"
+  },
+  "assets/svg/items/salvage_06/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "9f091608c086af065ba64aed809bb5da0b55b63b9928a8fe51f8235ab3c215f6"
+  },
+  "assets/svg/items/salvage_06/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "e7d6fd46ca772e703bb4799a73bed221eeba5276d78729aaa48cfef0a6f43145"
+  },
+  "assets/svg/items/salvage_07/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "e15d00523f2e3ba66a9f93f77be7390bae91260d1eedfc2d3be2cfefc50c8589"
+  },
+  "assets/svg/items/salvage_07/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "2cf1a383aa82826709d1d04ee0f9d6dd0ba76dcc96643840689e10a826fe2f54"
+  },
+  "assets/svg/items/salvage_08/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "933a511599605072c4a1e2bfd75a8bb5e31851caf58256663bca45fc712d7cd3"
+  },
+  "assets/svg/items/salvage_08/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "adc9b25263fb00bafaf90089325c66c1564ad029deab73411d84532e520bdf4c"
+  },
+  "assets/svg/items/salvage_09/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "556e889182a5125ec2b83d90e4ab68dc479835bd728ef7f05f197018dc881df6"
+  },
+  "assets/svg/items/salvage_09/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "14250ec1d990f5ae84c6afdc37cf79c6e72c9e8f4d0eb6a7fb88cd9f13f1ad0f"
+  },
+  "assets/svg/items/salvage_10/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "05c730b5e7c102c2c4cc7aae50987fa177d5ce14fcfbfc32e9f30837b57600f7"
+  },
+  "assets/svg/items/salvage_10/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "b181eb7f34483416e58cab6cecd429353486ef3af8081774b0107339019ef6c8"
+  },
+  "assets/svg/items/salvage_11/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "bbc038dd975a5931a58b06bd27efa70052790e6484b89240f24099f5ce72ca2d"
+  },
+  "assets/svg/items/salvage_11/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "0b425d1f42d50c75ee0967554f089ad7ba52e6895bd806a5709014f65cebfe80"
+  },
+  "assets/svg/items/salvage_12/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "78fb5d0f107d935730e34ccc5f003449d0ca71a44ae4f3a4212b3176eef48c94"
+  },
+  "assets/svg/items/salvage_12/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "83ec5d51e1bd8d8d07a8bdcfe45a9fc7b36c269fb96d02e37f7d9053cb458053"
+  },
+  "assets/svg/items/salvage_13/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "5df65ff5242626bd098f6f21cfd7b17a1fee8f640336b204eed31cf00c8a5ed7"
+  },
+  "assets/svg/items/salvage_13/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "2442687aa61b56517e0041f22d03f843d8a801ea83bab2583e393a9b32eaba24"
+  },
+  "assets/svg/items/salvage_14/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "2bad601eb070b1789f69261293abad7f8c35910e2ca2712668a30080dfd0f7e1"
+  },
+  "assets/svg/items/salvage_14/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "aebe832aa391923c74bf6baba250a902ace472cdb498114e0827dedea0c14358"
+  },
+  "assets/svg/items/salvage_15/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "3bcc13f06ad1713a47b83526712245f5dbff1edb9011bbe4bedd885601b38522"
+  },
+  "assets/svg/items/salvage_15/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "38caabfbd771b2d933eb936bf3bb7eebddbc1fdcfcd20c4aa3ef8db423525e69"
+  },
+  "assets/svg/items/salvage_16/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "3c397204490b40d000dfa9ff41fdc574f758db8dc4a7b72baa627b4cf2f255bd"
+  },
+  "assets/svg/items/salvage_16/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "d9652ce2e36cd8c6d90f105452085053ca8ba3e15c217cc49326b83361227f08"
+  },
+  "assets/svg/items/power_01/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "d2c481ae28b931c62b117128424c7572a4fef7fc0907c4503e0bba4ea6f0eead"
+  },
+  "assets/svg/items/power_01/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "866353ca63cd713518b7987d606fd55c67ba40cb686ecdbdc5c17f40ef24c1e7"
+  },
+  "assets/svg/items/power_02/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "cc45defe80e2542e529e81b61fc3fe3e6fdcbf7bbc75b8b0c3fb514c3c5c40e2"
+  },
+  "assets/svg/items/power_02/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "a9fb88cd5cde501fb5e5da2ef63f80eae6ba57119105a3e34f730ec69b673559"
+  },
+  "assets/svg/items/power_03/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "804c21bbaa1f1888c0a06f41521e4b164ec0a480e07faa9b916ed63e84d162fe"
+  },
+  "assets/svg/items/power_03/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "ec1de3b9a5854c4748307facdefb0e61ad19c822f4ec7b9a43e99c20925930c3"
+  },
+  "assets/svg/items/power_04/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "384f24d055a364ebd25439d02cc4e14c7e278ebd0e82c0c00d1c8ac630fe70ab"
+  },
+  "assets/svg/items/power_04/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "22efbc726a45237ca03c7bc548e310d4df21fc12d70e4590e140c51a0e7460d0"
+  },
+  "assets/svg/items/power_05/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "01f98e8fe4f5c6ed31f323a3e2502474930a5cacef38120727b0dbb483ff714d"
+  },
+  "assets/svg/items/power_05/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "274236f4a1847a0a8a7e7fafe6281104430ab3b6a933476a8550fddd20a3c55a"
+  },
+  "assets/svg/items/power_06/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "16726122f617bb1699805b4d6db3a95969cbc4ecd62292cd485210cfee41fea0"
+  },
+  "assets/svg/items/power_06/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "f36349eb72a64327f3eda0a587214984dd8b09658516c3bf64c6a49119c8eec6"
+  },
+  "assets/svg/items/power_07/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "1d7699a6a7ea7b67fe70e87361c0667a45ed97ea55036f1cf1055d341120c4c9"
+  },
+  "assets/svg/items/power_07/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "6074fb6d05a5a07756cf70623ef594329ddec50d0aee81c5e7e53a90f60d5735"
+  },
+  "assets/svg/items/power_08/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "235fd7b90fea9054d7ed79f6fcff3982bf9b72a66835e9951724a0fc7d37f5f2"
+  },
+  "assets/svg/items/power_08/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "ee1be3f7ba9f10cb572611e0d4c78d8c73f4914fd65bc91ed1cf2a9e5fac6e97"
+  },
+  "assets/svg/items/power_09/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "bbb3ce3b2943591d9ee60474cdd347be5c53b395d6abd19f9e50fe78479a162e"
+  },
+  "assets/svg/items/power_09/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "f131991190f8aa1912688c7f5e0a08b967e6bd85c4b5600fc48745f6173bfaaf"
+  },
+  "assets/svg/items/power_10/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "384109e1fa1fd116c56dd4a821e14db5763021b6029c6c7d99e79a8aa59f6008"
+  },
+  "assets/svg/items/power_10/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "140105d4d2df3532e707f136c6a235a8455373031cfa4f493e1cca87ab7fa4f8"
+  },
+  "assets/svg/items/power_11/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "728df9101e1a31340979463e46e7d91d80cef73b6c24c6d9ecb98cd0d5e6aa38"
+  },
+  "assets/svg/items/power_11/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "e54eb86ef2d25cd6f516a93914c4bd09f4ba33843953d1224afc198a3454c20b"
+  },
+  "assets/svg/items/power_12/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "fb54164f6cf3513ce3cccdeeb0de4d33e31b22497ecc1e78afc6af3b93001d3b"
+  },
+  "assets/svg/items/power_12/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "82345ba8d1624dada190d343d47747a526d773eadd48a8131e159a51aa6888c1"
+  },
+  "assets/svg/items/power_13/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "f152d65291518f9f056271c3f77620a95deeb0975da3266fd12723e95615a530"
+  },
+  "assets/svg/items/power_13/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "3f97d171b9d3d9ae8bef5c30c8087ad71b7a6ef061d7b82684061c46c1d70a9b"
+  },
+  "assets/svg/items/power_14/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "4fba731a286de6d5e9aacc99515d0ebae809258a0a505f800799e40d146dab5e"
+  },
+  "assets/svg/items/power_14/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "0260f11feacdd5774fb36f4bc4d99202a918c84aee88c8a8a2807025bb63efec"
+  },
+  "assets/svg/items/power_15/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "1ce220f6e13c7e79c69905918fa58e57f764136c83a5e594b6e06df6cdea9981"
+  },
+  "assets/svg/items/power_15/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "0c414d506b2c5a063abdc4eb0f2628fa7096714e1c85297a3ffc70895909ed44"
+  },
+  "assets/svg/items/power_16/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "b2b67a56826623a7153d3d500401737e950667e15c0b89a6c3a6e2ad5bac0a8b"
+  },
+  "assets/svg/items/power_16/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "eb1e171793bac8085814dd7f911a2cab13dfa84d6bb70965ff1003ecfb71c77f"
+  },
+  "assets/svg/items/signal_01/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "a8cdedc908f38c0972c3725314488274dfaee376cad7a5bc6ad1518464852d27"
+  },
+  "assets/svg/items/signal_01/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "794d3d371c3d172bd9429026ac1b632a20142f8ca2351a953f65c0496aedbc74"
+  },
+  "assets/svg/items/signal_02/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "220c0bbb183c81732819abaeaf530e23c2c6bca507ed7a8625f93299b5a0dde3"
+  },
+  "assets/svg/items/signal_02/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "1b3af69312098811602136c2596b35ff3fc8e485ab09304562a4f28c6ba6eddd"
+  },
+  "assets/svg/items/signal_03/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "b38a04135b65d2bbaf2831495bf0c46cf1cb01eaf460d50b0e1cc30bd8ffd321"
+  },
+  "assets/svg/items/signal_03/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "cfd940c63aeb27d6d6d03e9d465f6b41d2e5eade4d1db8b440b459e4f6ee12e1"
+  },
+  "assets/svg/items/signal_04/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "deb9c5b928660757e3a989af28071fa1dc0b4016dfd0a415e22b2685f8658216"
+  },
+  "assets/svg/items/signal_04/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "0fe008da2bba6a33b3b60302cb3c4d75584adfbf252e763972d6f7a7a0c45663"
+  },
+  "assets/svg/items/signal_05/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "41bdbdcaba7af2df57818cdc36898c809d9ca0f071fc11e08fcc03dcab3abd19"
+  },
+  "assets/svg/items/signal_05/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "bcb8733413f2041177a103add20eda73da7766f9cec8d8440e91c6f53e108360"
+  },
+  "assets/svg/items/signal_06/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "8773f796d8b2b0426a15522670774cc8f6ce6e43f9589e33c736e9d3f4a3ebea"
+  },
+  "assets/svg/items/signal_06/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "985fbdbd6a418c8fe453d99f406a14d7dc572a2d2d7884eaa9358ae4bb217daf"
+  },
+  "assets/svg/items/signal_07/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "a2b10901cc607c9f6087092565db39131adc44014edb051d03b473d1860f5366"
+  },
+  "assets/svg/items/signal_07/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "28ff9e2b6704edbb188a72543a518cb70e394959d232978f40b84dd81886d8ff"
+  },
+  "assets/svg/items/signal_08/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "b31f4cda7154a4f04fe23c82c9bb67a0c3de02510cb040a705487a985d713b1d"
+  },
+  "assets/svg/items/signal_08/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "b10b6b2ae29ee1fcb4b263c3e334dfcb3588fe7a7ec2d197b36129e7f42a3f73"
+  },
+  "assets/svg/items/signal_09/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "20270ed91c346b3099be4800c41fa45552604c71220cfe37959f231e639b9500"
+  },
+  "assets/svg/items/signal_09/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "528acd37b8e5fcea34fe0f03090b34f69e56f28e02f76927744cc5f96c08cfc3"
+  },
+  "assets/svg/items/signal_10/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "c175cc2dd3445377d254babce861c59e49a23a4a20fb944f5798fa2c050bd21d"
+  },
+  "assets/svg/items/signal_10/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "c03225868899f7c3b56b0496a956a9ed557db15ef213209a43004e22fda8228a"
+  },
+  "assets/svg/items/signal_11/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "89702c13cc4265aecc415c5107943c7842c6f79fed03d1e74ef4755d4c256dea"
+  },
+  "assets/svg/items/signal_11/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "8988e47f69992d96ede55b0fc2583ff63f72a6cd4173818437930c5e5af90d8a"
+  },
+  "assets/svg/items/signal_12/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "a8b93081c1f4d383305c517f23e0ee0caf94fcb9125ce26d8737c484bf826a00"
+  },
+  "assets/svg/items/signal_12/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "ad498249a79f8c0f194bcb7a77d63726e2103bcfc6e11ff219698fc46f739a70"
+  },
+  "assets/svg/items/auto_01/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "be48752744b5d98de464b5a29bafc432460164377e50527a8948cb5b856d02d4"
+  },
+  "assets/svg/items/auto_01/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "d7e27c6d0df06e0d4d01b2c071aa5d2d3bbe3344749170b0534a159523e1f24a"
+  },
+  "assets/svg/items/auto_02/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "13609ef3cc8f3483e596ece1f9a46981231cbbe0cccd4f2a72d90355ac6684ea"
+  },
+  "assets/svg/items/auto_02/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "3406234c6a5a5fc3aab9794616076c1c2c1af6e5c3ea6c17729ed5346215eea4"
+  },
+  "assets/svg/items/auto_03/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "9b66e6036e0c74ffc947bca5d5fc566d26f7e5adeeb3006da3f86c9fc5709d33"
+  },
+  "assets/svg/items/auto_03/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "d6d6e3814a446c06db2b6af112700eb16d99177dd1d3ce73f015d4fce6b632f4"
+  },
+  "assets/svg/items/auto_04/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "265b0b098fed4760a8e9cc5562318f9d0b5039041fad55688505905fc702bca8"
+  },
+  "assets/svg/items/auto_04/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "443f699b354296f4608b49a725c298347bcf30f8b54a29fec589cb0b2d5e502e"
+  },
+  "assets/svg/items/auto_05/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "1f1035f81205b5fe5055babd59d3a5175d6b023576ba6c83359cb4bf5cdf352b"
+  },
+  "assets/svg/items/auto_05/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "ff2667b0f0ffb0c93d07528b4b486f4dff0e216c75bb80d44b9e9b15e2193794"
+  },
+  "assets/svg/items/auto_06/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "a6b2c9ca395a332f4cf430ab39b3b402dc909b93b6de093b9451b5a029f8cdb4"
+  },
+  "assets/svg/items/auto_06/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "fe08313fa54e9288d57467dbe1ba03a5c6e37294db2fef48283abd003dc64155"
+  },
+  "assets/svg/items/auto_07/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "be4a9a5df8a0cc38941f1620e27125cf88d85bba955b0bbbf97c7b0e12cf2b63"
+  },
+  "assets/svg/items/auto_07/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "0be066aa40524a51b06220730657cb5f485a048cc04b2cbba7fdfd04b42184f4"
+  },
+  "assets/svg/items/auto_08/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "cce524568379d58357f6aea376a0c3d241a00202003cd92cc879acc15f1c01b5"
+  },
+  "assets/svg/items/auto_08/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "7c0f4ecbe730379713cb00b2e8a318b701edd186da169784cf46af81ad38c5d7"
+  },
+  "assets/svg/items/auto_09/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "a8ccc2a4351b7ce73b9d57e22b87a091070c8c2e915d80814e3e769a9d7bebff"
+  },
+  "assets/svg/items/auto_09/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "88a625b4a1a294ab57cfff2bc88179e161aaac2e2c3ca45c27e9580a01352fc8"
+  },
+  "assets/svg/items/auto_10/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "fb82d99f68d3dddaef0d2899ed69899a67b46208cc1ba826ce79c296f1a41870"
+  },
+  "assets/svg/items/auto_10/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "e91350f34f815b9f14db24c223c8a835b4a0e48e34d526ada5bc82083915866b"
+  },
+  "assets/svg/items/auto_11/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "d01a2fa5445518be6a224f777120356224000c59f94dec0c4e8abf1db7ddb388"
+  },
+  "assets/svg/items/auto_11/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "cbf946800e48c88d40421f91e6514b28a4342c075f72f89b12aab1fdd860aa3f"
+  },
+  "assets/svg/items/auto_12/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "d8a30578a82812bcc05d2666fbff2ca1a57c459d2fc60043042c2279f99a8786"
+  },
+  "assets/svg/items/auto_12/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "04514d2e6a225c12c24a32ed44383faca360966d2c79c02882d2ec2cb60cad4f"
+  },
+  "assets/svg/items/auto_13/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "39d58a41fdd53c2deca1e89f6d70f2d977a98a8302c9b629f61facdecc754826"
+  },
+  "assets/svg/items/auto_13/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "2a7a630748c1fb7d0c77d3c2f47067c22779ff61fff5e468980809e94634a5ec"
+  },
+  "assets/svg/items/auto_14/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "5a5dfaace7a0430732795343430b35afc32316fbd7d1c87b3f7ce0062ee84f70"
+  },
+  "assets/svg/items/auto_14/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "a6d89b219434072a6de3768267454d3b738529ba0b8aea2f3cfd5945b3b0733a"
+  },
+  "assets/svg/items/auto_15/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "7bc20646c9e2ad9f96c0d3034fa446b3c74b087420d24ae1f31957569c95858d"
+  },
+  "assets/svg/items/auto_15/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "3f6d649fa4e09dfa4968312ae92c2bf4a2fc7228b8700bb003c2bb9621b99cb7"
+  },
+  "assets/svg/items/auto_16/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "a83316a4ac63c0ecdec881f7ab2c67d250ef01c6357c1b6b1dea0fd12aaade59"
+  },
+  "assets/svg/items/auto_16/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "74eb98f2b46d8b6bb465b018464ab873290671a5d297c77b8551d6fd1492b7b1"
+  },
+  "assets/svg/items/auto_17/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "c9b9b3a31a11fe9fd47ae72c4e565326719c989bee08c64bb0323d30f58372a3"
+  },
+  "assets/svg/items/auto_17/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "df53118d271098d7fc24044b614a5f17f2af985a37eade901218000788a091fe"
+  },
+  "assets/svg/items/auto_18/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "6512a723eca9b23016fae46d08f0c16eed8fc8b5c71e8b053cd4ebd9012cae9a"
+  },
+  "assets/svg/items/auto_18/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "b37accd4ef717a4d5f9a01f5b5aaf23b17d70ee060302d1a4faa0ba0e488b2ee"
+  },
+  "assets/svg/items/auto_19/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "9c3e7b922df302ba33f82bb2926336890affbe3b2767e2347d3798151159a363"
+  },
+  "assets/svg/items/auto_19/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "fe4f1dc26befb3b730a4c9b2956e201c8985dc56238d743c7101744fa9ac9bce"
+  },
+  "assets/svg/items/auto_20/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "403a2e471a2393ae72c907b91eca14c61f5b98e78bef0b82b6e95b6d3ef1e557"
+  },
+  "assets/svg/items/auto_20/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "8bc6663f5ed81f7b11207256a1018392654bca4f229d5af59e4f3210015d1dbd"
+  },
+  "assets/svg/items/garage_01/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "878eb18dcfdf41a27d657ad6c7eb06914fcf852d94f70fbbf451cf9e1e7ddeeb"
+  },
+  "assets/svg/items/garage_01/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "7b4703ffc50951773e2d3f6083943c2212fab8ba936870c12652147c9a531957"
+  },
+  "assets/svg/items/garage_02/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "678176de78161616e184de2c531c3f1b4633ead8a589900161e42696444ade84"
+  },
+  "assets/svg/items/garage_02/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "8c8c2f34168cf31e4c0589c345531a17823177491f09c23ec2cec73aef7b7692"
+  },
+  "assets/svg/items/garage_03/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "9733effcd111e0d4c5038d1a3380d7865f050b7a417af9c24c0465e20ee7f708"
+  },
+  "assets/svg/items/garage_03/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "4722dc5048387b8e90215874c7dd677d094a8e3936760daa2a6dd3bf4c9c0eb5"
+  },
+  "assets/svg/items/garage_04/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "5378b5490ca34ed296de8dd8b7f883ae839a62b958a4fdaf33e402a79702bf8e"
+  },
+  "assets/svg/items/garage_04/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "450b6903c71245e8a6da168cc8957964c65793dda4ad468d3a8d934698464097"
+  },
+  "assets/svg/items/garage_05/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "7d192a070fa5b3f872ae0a8ab5d282bae7879259949cc7819f94360459c9578a"
+  },
+  "assets/svg/items/garage_05/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "9741180c8f8a3dc67dd8d73f44dea1bd66ef2b1d2792726eb7f26d129d3585b4"
+  },
+  "assets/svg/items/garage_06/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "fc7baf40afaabf822f63d621654b164f5a51d8f6208944135354f49e52ead207"
+  },
+  "assets/svg/items/garage_06/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "0d4977ff362124b89f383bfa98e25d30ebc850f9e33b6d35d159f6d3b6436ab1"
+  },
+  "assets/svg/items/garage_07/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "372548105b2c69d79bbb97221a5c8d3f96bf794c23a349a7283625b7f5bdeae3"
+  },
+  "assets/svg/items/garage_07/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "1a706c506566e54956670ed5810ec8292a982c06158e3c2144f3cc2964f5614d"
+  },
+  "assets/svg/items/garage_08/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "56c6446aa4940a587212d0500dfbc441ddcb26f8b60172f9afc59cdf7404c0a9"
+  },
+  "assets/svg/items/garage_08/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "8c63718928901f74c6983882da25836a3a470cd012995046cc5877a1c3e9824f"
+  },
+  "assets/svg/items/garage_09/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "1cc6f352d245496eae87dbfedbaf8789f1a006ffd7f3d6bfe5a086ca4219e0fb"
+  },
+  "assets/svg/items/garage_09/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "baad6629480c4a755acf430daa807d91e4977f049328ba29da9f2f838d12a4ee"
+  },
+  "assets/svg/items/garage_10/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "4bc883aa3d779dfb9bda1dc33719bfe8de061bc6c10c3320537891bdcec47996"
+  },
+  "assets/svg/items/garage_10/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "2fe633cd3fd4aa3148ed1bb7d93b2312e31610b82cdf40f582b50323e33da886"
+  },
+  "assets/svg/items/garage_11/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "41da7304c3b6b7ae93aacd37aa05c86d41189c568f71c20e4731f27d0eaac751"
+  },
+  "assets/svg/items/garage_11/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "bc968c0f11d1119e04d2d2809257cafa09f4b8b1a69e5ca419263fe6107ff412"
+  },
+  "assets/svg/items/garage_12/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "ab779a1b22135a1baa041bebc0c8e46a5aa65acde079799e9facc3ec33389c70"
+  },
+  "assets/svg/items/garage_12/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "74f7c62324264c0561824b2c8c7ee59170c22a3226dc2fe8b03b4b7b17ad4b56"
+  },
+  "assets/svg/items/camp_01/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "4c597176ded82d6c9bff52f4e41db4d279a1125a64d61cfb8bfc4feb867980ea"
+  },
+  "assets/svg/items/camp_01/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "ee926efba0ffb270a64ce64a6b8dc8807ad27bdcae7a177e856f7c9b9587afa8"
+  },
+  "assets/svg/items/camp_02/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "317d3ed88f4ddb95b048dcba1605a9909d2116ea7be27a357ac3186a3c5d6240"
+  },
+  "assets/svg/items/camp_02/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "1ca3431df2ece5ae2d8540b679f3831482d1224c2d639ca7f9c8f012ded1411c"
+  },
+  "assets/svg/items/camp_03/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "48fd64e3e2eb520fbe37c23ebda663252092607557dc0a1dabae5feac674709a"
+  },
+  "assets/svg/items/camp_03/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "90e9787ea4015fe9714243d994982ac1562867ced2c465ebfd86e62f78aede6d"
+  },
+  "assets/svg/items/camp_04/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "6e1d5c37bbaf5438914541b61c6b460b620b704f4138c6f580431a64234520b5"
+  },
+  "assets/svg/items/camp_04/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "5464e64de8f78a6329199fbcf83726c45f528005f5dfd06ecb520fa25d737ac4"
+  },
+  "assets/svg/items/camp_05/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "00a1c8020ffbc78ab7071ea5f932c173b7804e480900fc187cfd3bd28386bd86"
+  },
+  "assets/svg/items/camp_05/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "71e3e2d9c91066c1347420d91143779794dabbe6483d78139d99fd4774f413eb"
+  },
+  "assets/svg/items/camp_06/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "d1868aada61c01a5800013960182cf080ba75d4c6df538ba54d53f4bd66271bb"
+  },
+  "assets/svg/items/camp_06/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "77165e10643335d4f6d70e45e37d4c1ca017c2747c1f02adfff4184c47fddc56"
+  },
+  "assets/svg/items/camp_07/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "62b48db285995b634863a2e1a779ca95e18d6e2395b44b2061e9d646b1e3db10"
+  },
+  "assets/svg/items/camp_07/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "669bf53d703f4e36453598097a626a946c9da160614587dabff4509b62246d17"
+  },
+  "assets/svg/items/camp_08/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "c7b1f23c85c050a77acec92b1ea5da4c40da44deb575830a32ff4a607f5ab4b0"
+  },
+  "assets/svg/items/camp_08/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "bf4ead6c91a216a1ba662382e63fc107e97c4832a2a882320153e5f400134c32"
+  },
+  "assets/svg/items/camp_09/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "5c03e60fcbfbcd4ccd2685c8074d6bddcef23fdd034ef6d5f59b7115e496d8b6"
+  },
+  "assets/svg/items/camp_09/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "bc68d649056fd3918027be259b54e74c84d1f27a14fc7ec96341d9a00e1c74e2"
+  },
+  "assets/svg/items/camp_10/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "7d6fe33ab442bb90c038bc1ce3ad6965bed115c4c60f754844ea335282f1e3a4"
+  },
+  "assets/svg/items/camp_10/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "1a43b8099b6177939c1016ffc587f14da82ec3789128303cd11199af2631c394"
+  },
+  "assets/svg/items/camp_11/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "cf436c781c0a5c63b8d5489fbe5af6b7334f68ce48eb0c8aab4ddb8a34335d99"
+  },
+  "assets/svg/items/camp_11/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "5da65642082b10863e73adefad3407fe2f9595cd74655e65c3b80ab6340518f9"
+  },
+  "assets/svg/items/camp_12/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "add7d09747de7c1fe45786984e8ef491e9823c08cd38b0cbef44d148a84469df"
+  },
+  "assets/svg/items/camp_12/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "d130d38dce9eff8c0568c73aba263445ab1cd8afecf7f85f145414e2f4e41e13"
+  },
+  "assets/svg/items/camp_13/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "d9074d201d7a67242c7944e6b3bc6104cab91ac7be51be586b28478fbe477729"
+  },
+  "assets/svg/items/camp_13/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "a5572aef40b8291577fd574d3b8dcc1a6a77e5fc2d508e3c0bbeb7df78d2e032"
+  },
+  "assets/svg/items/camp_14/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "4b5af69c23e278ddc2bdabc51ba8d3e1d9fc9251ebb69d5df12bf40f83301b7b"
+  },
+  "assets/svg/items/camp_14/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "3d5ecc37d31c913edd2228e6be6265133e134c98dc96f70c052d9eaa2a00f463"
+  },
+  "assets/svg/items/farm_01/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "9173b32195f118e219ca0b1d3f2665319777883fa2515c52480eadebdc95a2e6"
+  },
+  "assets/svg/items/farm_01/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "1a5368c35f6804a19623c9cb9692767b3bb64ed071824acb8ef56060add0cf87"
+  },
+  "assets/svg/items/farm_02/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "89757879be9a7e3ae9435dc18cae756d3b1f8107cf8dab7e2a5d192c7aef209b"
+  },
+  "assets/svg/items/farm_02/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "d3ef4296cee94f98211dbd14147a19864dcac9731b40564d81f1289d7cf8b153"
+  },
+  "assets/svg/items/farm_03/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "a60a0b176871e7dcbecd163a98020726c78c96a8cb59d5eabcfb1f104500ffb8"
+  },
+  "assets/svg/items/farm_03/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "b57c52e6523787d2add02a54c6c7974e46ebd63d9e667380c84518650fb16ff8"
+  },
+  "assets/svg/items/farm_04/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "98529116455ea758b39d35fe88f5e2ceb65cf30a35447ede35762dad8d8a0ac3"
+  },
+  "assets/svg/items/farm_04/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "4e0e97bb5273831f19f56246f8acc0aab1b43d398631c1b1550e06cc66797027"
+  },
+  "assets/svg/items/farm_05/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "9d1935dc58a7cd07cf794eeec7fdd2ef0e7ce7ccf2b028a4ddd493a1f5e63499"
+  },
+  "assets/svg/items/farm_05/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "70a66fbdcad47e960d5af5338056463bb023d10755bdfc1ae1f9a5273fd973be"
+  },
+  "assets/svg/items/farm_06/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "bbcd011878bbab78e2b0b270f3919dfd4acfc871eb191c42dc275e4aaa20c974"
+  },
+  "assets/svg/items/farm_06/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "d25f7d27ca491d7fa684f4529ef65ae26f5dbba985516625ece97b156c75c97a"
+  },
+  "assets/svg/items/farm_07/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "4d5d60e01a1a81897a1afcaf9b60667dbc041783f2ebd678c8de8e6adc2f4a11"
+  },
+  "assets/svg/items/farm_07/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "6570576d547acb50fd03291a29f2c6ae4c3d278ed078e0aba9f30594ef9221cb"
+  },
+  "assets/svg/items/farm_08/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "be5aaa0c052a154c67412f811e04833682459aa29d63e61896ac4df7fb8236b0"
+  },
+  "assets/svg/items/farm_08/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "13ec645a9c543d74e365561edf1562c14164d38d27940bb43ed62881e500f02f"
+  },
+  "assets/svg/items/farm_09/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "bc222de4cd6150a0a61f5c57a9f2cb5b74bad70cfdc87dc97daeec7204bf8037"
+  },
+  "assets/svg/items/farm_09/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "659ff6a4243fd7357054019b84f8370bfba2e1f1fbbbef12656f75082bf2788b"
+  },
+  "assets/svg/items/farm_10/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "0e2de46dab7e433b167c74067a6e09993ac46d18be456e04c329a459af1352cc"
+  },
+  "assets/svg/items/farm_10/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "f70a9410ebacec71c8a847e6c5f8cd66b3733d025643330e7047481a43d23847"
+  },
+  "assets/svg/items/farm_11/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "857702a7241726bc219503584034a55f3c0d9a64b3398fc9dcacdfe152c53f76"
+  },
+  "assets/svg/items/farm_11/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "9e4f34bea8e85db7312290851812fe3e7ed383eb1a2bee4752b4d61491d38aed"
+  },
+  "assets/svg/items/farm_12/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "4458352cf0ce1f904c728b0b093d8c3dc43189811aba7f78d70a4fe1276bba25"
+  },
+  "assets/svg/items/farm_12/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "07b003449054a035bcf87b4abce637d2210dbfa1ba82b317eb84c64452b34cc0"
+  },
+  "assets/svg/items/farm_13/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "304b42c64c539b09d433bcd0eab623119fdf655034facb8036d32f1fe33e6619"
+  },
+  "assets/svg/items/farm_13/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "4c1bed38ef7b00fc7afa2d0171ea7df8e9a735d0d106a33bcde68c1bf30c5db4"
+  },
+  "assets/svg/items/farm_14/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "163d0664c42705313997c68db720393c8f148049ccbd489323fdd3a8a7c93e26"
+  },
+  "assets/svg/items/farm_14/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "62b4aed8199306639e3e9af96bfe83cc0ddfbb95361d1d446dfd62e1d1e90d94"
+  },
+  "assets/svg/items/farm_15/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "7f4c1f80920681be3362d1c461281c635c1ddf17ce3082961144573c840db68d"
+  },
+  "assets/svg/items/farm_15/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "f7182ec111685b60ef2963125e040b947cb26c37df12dabad4dfa5da73e96fa8"
+  },
+  "assets/svg/items/farm_16/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "87e36a544015d1e4ee98d71c4e912dc071e0b343ac83d5ebe77b60f26f0c652c"
+  },
+  "assets/svg/items/farm_16/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "aa39a9438c30d5fb09388a0825dd2460758279bcdf692d725e2371f74c8d8d0e"
+  },
+  "assets/svg/items/paper_01/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "97cd634259f4abe29d7d015b1cb7b60498424586185bbb638c235471eab1acf2"
+  },
+  "assets/svg/items/paper_01/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "0ab7a61fb5ab688cdee29cf93b315058cc30255f716306cd0ce5b94ea5cc227c"
+  },
+  "assets/svg/items/paper_02/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "60722d68dc839a87750aeec3c03cc5418a5b56f4de8cdc5d3eac64b5432244e4"
+  },
+  "assets/svg/items/paper_02/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "b7a5c319bcf4b872f0662fd4928a743347e36391f59bf864045499d44a9fe764"
+  },
+  "assets/svg/items/paper_03/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "b45f24573790cda0aad4454fade56c9887e729c59168d2b7c703becc3d7f299a"
+  },
+  "assets/svg/items/paper_03/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "91be9357f572923864d4817921b7ca826458b248c7d39a2e0790f05d18f82db0"
+  },
+  "assets/svg/items/paper_04/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "2a03c9af0e6259a10ac14267046cb069390b86fdc8fac6a42f1a774602e598f7"
+  },
+  "assets/svg/items/paper_04/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "312695c9dd9f3470369f923f45e2bcf0bb616d3a3a3be261e2fedc6862670f88"
+  },
+  "assets/svg/items/paper_05/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "7bf77b30e2f93ce8c847f3a75ec46d99f5a2c0338aa373fb5821af6c1c2f9e71"
+  },
+  "assets/svg/items/paper_05/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "b2be9f86873dda92eb63ccbdf08e328464c3d39d74a12c7717d5230fe6048d6e"
+  },
+  "assets/svg/items/paper_06/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "9660204ab96d48f7108862607f25bd6a06ca4445b7a680c43d3df51ed3a0d6e4"
+  },
+  "assets/svg/items/paper_06/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "537fe8e4c75ce73ccdd98e67441bea3f968c19c451645582a21c1aa84b5ed25c"
+  },
+  "assets/svg/items/paper_07/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "858f6e6f2231e2bdecd3f45fd9c50d42e4b8d7935103f96915200e4f7265df18"
+  },
+  "assets/svg/items/paper_07/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "d5ff3f68e348b880d2b0c1f24400b2385ec8d347767f34d381122f3eacf60193"
+  },
+  "assets/svg/items/paper_08/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "4935c744d32c6449bdfc6facbb9485921a41b95eb90b3c92f2ac1cda6399a390"
+  },
+  "assets/svg/items/paper_08/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "c75cab857dde7e485b065bb88fe0a41624f07f8c4f324810d48c83651c4e306f"
+  },
+  "assets/svg/items/paper_09/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "ba850aa0a56a2bc8db30b0c396da63a9c72b506de7e72624eef30e03d881c386"
+  },
+  "assets/svg/items/paper_09/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "ec13057e6422ddf1f332b11d0bab891ead870847da136212041f87aa5ed1525a"
+  },
+  "assets/svg/items/paper_10/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "cf104f4f486cec770d1582a5c0567677dcf7bb88b630fd50c419b7295e2ef958"
+  },
+  "assets/svg/items/paper_10/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "811d2b27a7d1b3c04035ef94f0f3753b99b52a31920ce317c52a05a8b662867f"
+  },
+  "assets/svg/items/paper_11/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "f418e5f974e031b4bd0364264fab7003586f2fa93560a557bd9bdfe68cae8df8"
+  },
+  "assets/svg/items/paper_11/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "cb3d1fbe8bec374ae8e94c701e1f306456843bd9f332f1a70be05ea12e6078a6"
+  },
+  "assets/svg/items/paper_12/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "1d5b4cf2143be6e29e996fef1ea1385867db439168be43ee7a6d579afd047b1f"
+  },
+  "assets/svg/items/paper_12/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "a778f3e1778a639d9b6f8ea5485ef0c50952b34eebeae9ba16674e3e1cc34985"
+  },
+  "assets/svg/items/paper_13/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "bfe76d397387acd9d9f31184d058e2be98525162ba1f687117d51acb1d592e73"
+  },
+  "assets/svg/items/paper_13/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "3ed24f56bc3d83caad395fe240099e6efb09734aee5b1aa23d50954b61d928b9"
+  },
+  "assets/svg/items/paper_14/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "ec6e4008a57f71fdac4d19444c6b7637ef6a4ff624639acb6d4cc7fbfcc3f147"
+  },
+  "assets/svg/items/paper_14/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "108c6b09f3e626cdc6e646ca70c0b62b14ab4dea1e226a259565b65c78d0d649"
+  },
+  "assets/svg/items/pocket_01/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "d17dd97bd746048c6634f526bcb618c8b544bd9174c2aa55e02cc31ec77e5895"
+  },
+  "assets/svg/items/pocket_01/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "3f0c90b6496b62a6fe080999d6e7f2755971dcbf7a60f24c077594a533ff17eb"
+  },
+  "assets/svg/items/pocket_02/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "6dcb2edf27af7b5d4be06dd8139c5384785d86d15f1202de66ba10a0a434f039"
+  },
+  "assets/svg/items/pocket_02/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "c6812f19ff07fb145435786f9e51ad5f6f46a6ca83c6e205ff5f0ff25940c6aa"
+  },
+  "assets/svg/items/pocket_03/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "cc3d0d0de7b87963444c497c2aa55077b7dcbefeb418f465a8e4c3f5e7b30ebc"
+  },
+  "assets/svg/items/pocket_03/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "2f69330d81d8eccf51c23a15334ff0e5e88d68a61b62ac6e5bad110c7743f01a"
+  },
+  "assets/svg/items/pocket_04/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "54b17a474215d25205b09c45494d379533c253579469d3b95400a5ee726a304d"
+  },
+  "assets/svg/items/pocket_04/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "66744a5cf6fb85d0c4bf53a11b5f70f94f1ae8e704fc81ede456ea095e1251d7"
+  },
+  "assets/svg/items/pocket_05/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "686e73627c7464d097c0241837e2ed0e4518b02e26642be24fc4cc2b0c430401"
+  },
+  "assets/svg/items/pocket_05/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "da052496ab8682ac1fd90c28b3ca3e6a57ed428e78963a8d1665694fdccfbde4"
+  },
+  "assets/svg/items/pocket_06/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "502a5cddacbddcefbfd92b8eb7f3052f61189fff76304fbe46ddbc91dcc04882"
+  },
+  "assets/svg/items/pocket_06/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "ba5b88944c4a8c0c170abcda6c7c2509fca68f402ef2192ede335959727cdab4"
+  },
+  "assets/svg/items/pocket_07/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "e142f93f1472aef6deeea43bbe6f0f3a9c7660a92f9dbe537d31f004e20aac89"
+  },
+  "assets/svg/items/pocket_07/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "b187d5c28c0409f5949777b532c792f2b9539ce5cb3ab411ae3d66089c67786e"
+  },
+  "assets/svg/items/pocket_08/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "c44707775261978212a020e04bb0e6fc4c1fd9a1356da84473a9729d20ebd52d"
+  },
+  "assets/svg/items/pocket_08/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "d29e586abcf6fc7e0995a766e4f4bed9ba51e0dff8b3134977db51cee9df5fce"
+  },
+  "assets/svg/items/pocket_09/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "32a4d236a6a9a7ebdfd882186539d7ff73e2040355c0c31c8183ca6afdd1c204"
+  },
+  "assets/svg/items/pocket_09/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "20c25391bc2cc4353cab1f509b3a282ac786933b1646be8d7a4ec8f374175b62"
+  },
+  "assets/svg/items/pocket_10/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "2c6d29c2afb011e36d2bcc91f8efd57186a896f52caf0997bf75e49265462f3f"
+  },
+  "assets/svg/items/pocket_10/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "51ddb4ad1fe0ebeb3c71d08f9f7833b275cf25b7b3ef4358d0b6f7b553c36a43"
+  },
+  "assets/svg/items/pocket_11/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "f6aa142559ce2da57a4c31889ba7700a807ade24991d375e827ed5f1ab2d5919"
+  },
+  "assets/svg/items/pocket_11/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "582bff70ed01d06e4b3467a8d20db6f91f68e2fc038fdd9c18d1e4ab65ed21e6"
+  },
+  "assets/svg/items/pocket_12/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "a93bbc60d1c32e0a65660ca679b71f465761c5b7a5e2772f65c721e5f4bf0875"
+  },
+  "assets/svg/items/pocket_12/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "b20d9a4e35e9967eed48d1a6d30a830e538cc63ceddaa459ea9553b3ab988b97"
+  },
+  "assets/svg/items/pocket_13/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "b55e96730894920ea102bd36a020e96961a4d40073e9d40f6319322cf51bf88c"
+  },
+  "assets/svg/items/pocket_13/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "2adbb73d31b7eb39289d3b66176b49a177f182181d864b545a2a978961a81c20"
+  },
+  "assets/svg/items/pocket_14/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "536d9c0ae1eb4d53344008fb0ea34384916bd2cc99210a4e9339049a314cdeab"
+  },
+  "assets/svg/items/pocket_14/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "c6404b2936f9d37524a0ad89b3e39868c8fc166fb5b45e5bc645f732163aa931"
+  },
+  "assets/svg/items/melee_01/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "1a74e8d57ffac73a0ba98decb80c1b4be9f1aa48f4f8cb052c0033d8427db62a"
+  },
+  "assets/svg/items/melee_01/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "2f2431159daef93c6ad4652bbbf27df4fd368f41a71f92873747671cafd47ecd"
+  },
+  "assets/svg/items/melee_02/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "5769be597a7ff31d3992267efbdf1a03300921212a828d1ee74e402d736f68fd"
+  },
+  "assets/svg/items/melee_02/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "faddd157e4a3f6abb658d7cc7c70917862751c6f2892a1bec823a9583121a730"
+  },
+  "assets/svg/items/melee_03/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "dcaef2a0462acdffc792f306c5b68f5f8fb545b333352853c101e1b2f0433a85"
+  },
+  "assets/svg/items/melee_03/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "ab27ce79c6d0f181ed760f3d783efc521020f5a1956a74d73a54ef5cb2c33732"
+  },
+  "assets/svg/items/melee_04/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "5b94940a832b0e50ff8ad6beffe9cbe7445e24e0e04dd6191874ba60fa5fad6b"
+  },
+  "assets/svg/items/melee_04/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "e3c1b26e80067622702053d4da455a599ca2ecd57813e90e56ece621fd9a1b50"
+  },
+  "assets/svg/items/melee_05/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "dc28302ad0937bdbc9485abb38192fcab9710a611bf4e1dc21af1a86a1bc99cb"
+  },
+  "assets/svg/items/melee_05/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "e43782bf005cbe0dec79f528d35cf802805a1e7b085aedbcc26a41ae3a070286"
+  },
+  "assets/svg/items/melee_06/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "3a0950575fdacefbc8c58ad8953ddc8ea573480aba7c6f1e31dbb3864e4ea752"
+  },
+  "assets/svg/items/melee_06/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "d5f9a714d4e39af982fa32c5b1c7b483af3df6b972f867b6a1590941953a9efc"
+  },
+  "assets/svg/items/melee_07/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "d2b8af5bd1e939642665562c83f2284858af9ff75d2fefe0d515062b79c8cca9"
+  },
+  "assets/svg/items/melee_07/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "9418677a9ab5fa64f54a712b46d3938c895f6d405a1cc2513223706d51092907"
+  },
+  "assets/svg/items/melee_08/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "ba983eb35b8bd23a7efd593527d47501c7f65981c7da7bacb7b3a531ad4460cb"
+  },
+  "assets/svg/items/melee_08/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "a3ac6f316875a952b2870f9d4043f96389bcb62761ff5f71b794b023371afb62"
+  },
+  "assets/svg/items/melee_09/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "35f86372b8c4062a8ca6d7570bb3381fd1c5ab6d2a5114dd240ea24a85b5d6fd"
+  },
+  "assets/svg/items/melee_09/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "c44927439af5333b5b84d5cd6a070f9c44495a9ef4b8fb72c2cd361da0aa534b"
+  },
+  "assets/svg/items/melee_10/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "74b2ec39acadb5eb32c2ae5079d0a82702f47bc63b7ecf37df8b3d83dc3c732b"
+  },
+  "assets/svg/items/melee_10/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "8d1c73e3a1263120e4572c810a0df5f0d50d43b7bcf93a99f3b9aa91ce5f7bb6"
+  },
+  "assets/svg/items/melee_11/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "0a97ca9589408e5664c84ccf174d59f16ac466b292bfeb219b50715215afb2d8"
+  },
+  "assets/svg/items/melee_11/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "12402e7c7672522fd7bf36fb776f98b74c6aa6640ab30dbe5212c04184b63a37"
+  },
+  "assets/svg/items/melee_12/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "51a5a3164b3ae31bc38f46b51018da55347fcabd9d97df861ae0c8287df31b64"
+  },
+  "assets/svg/items/melee_12/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "fc7f9fc4022a42a248e4cefd37f962c3a9474d1c25dbbd9993433a6debd00624"
+  },
+  "assets/svg/items/ranged_01/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "28352e058d823382cf2b5424d373d4a32405a6596e82216aaf511b8869dea472"
+  },
+  "assets/svg/items/ranged_01/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "4497acdef6e54ff9a28884f1bdf23b7d9934136292af9063c26504e062cf9c29"
+  },
+  "assets/svg/items/ranged_02/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "70beeb1302c5203e23356528df60d5617fd9c2b2677b7af9dfdafe3ab3290493"
+  },
+  "assets/svg/items/ranged_02/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "fe32e5633e3d93e2e077d3b139470879a56c687278708722268738f0afe9d31d"
+  },
+  "assets/svg/items/ranged_03/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "15fc68a44426c5b77253f292db04a739c5fd33ec155946c024cece18e49c2485"
+  },
+  "assets/svg/items/ranged_03/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "57fc181667880a7375108e5c6f863561ec4225f3567fd1f1b3ed187de43fb003"
+  },
+  "assets/svg/items/ranged_04/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "527ba0c87d7fda083bc370111be43068cd79b9231516cff7f12480d30e459817"
+  },
+  "assets/svg/items/ranged_04/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "8a280f5e4a16ee85f864f4d492901b7bb9dd093202e77100dde1d6ba314a4178"
+  },
+  "assets/svg/items/ranged_05/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "0f7296e98398dc4ac10e8b504b223a61e677542a29b168c30baa883af5ba4c28"
+  },
+  "assets/svg/items/ranged_05/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "111d9998afb5663ff5634abbaa30536d6453111cc1d990a585642705b7ac145d"
+  },
+  "assets/svg/items/ranged_06/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "675b426080be2c491062e13b3a4ba3a2c18af43f8179598571fff58ac1d3f44d"
+  },
+  "assets/svg/items/ranged_06/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "7b6658d8f7ba31fd81addf152bcf773d386a1f6dcb48b27062c6ffa20050672b"
+  },
+  "assets/svg/items/ranged_07/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "b6159f4a5352c38b69f8a35c45887a96184d1fcdcc34e8226a690ae90cfbf41a"
+  },
+  "assets/svg/items/ranged_07/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "112051e8bb3abc5a6b2706a0cc01ade4b83a9d1ffdb62f872c3c4cd5aa778ccb"
+  },
+  "assets/svg/items/ranged_08/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "44c410880b85fbae55c872663471e178ec80a5db29fd99c64d86311dee6a4b25"
+  },
+  "assets/svg/items/ranged_08/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "fb8aab18b3d196be0b18cc26698b5ac7c39fac99da19afba75b101cbc99a112b"
+  },
+  "assets/svg/items/ranged_09/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "2a51cfd9553dfdedce689e1e692111e5ff72358e5d7bd27842b4dd43deb8c6e0"
+  },
+  "assets/svg/items/ranged_09/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "2dfeec822914b93b63664b5fbb1a93e72356ec4417342c59d1125e15e92dbd46"
+  },
+  "assets/svg/items/ranged_10/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "db1084b82a4aacd2ae02126f82dd7b4a8649c56433e3be63384ff9029cfca752"
+  },
+  "assets/svg/items/ranged_10/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "79604a055cd8d3cfd1d72445ccbd58b52cb409b8417d15ee11d7332eaf1cee00"
+  },
+  "assets/svg/items/ammo_01/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "d48df2007b0ec880a0809d388b7ead3c7f21d458ad5c89779f28baca35babb41"
+  },
+  "assets/svg/items/ammo_01/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "38ddacdca9edca03258cf741bad09446ee665098e1769ee7f6cf25c84bd1a75f"
+  },
+  "assets/svg/items/ammo_02/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "ec82e02dc689627601a00ca896b6d1c4c0605e7a1fca11bf13020d79a42b9505"
+  },
+  "assets/svg/items/ammo_02/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "d5eb8d865a2375efc77c5f611893ce08349e7a9051ec0c1c652b57c932ee3370"
+  },
+  "assets/svg/items/ammo_03/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "b75423d8de8897f599799f36d0555c3c08647671e6bbbc51aac50117918385b2"
+  },
+  "assets/svg/items/ammo_03/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "6e0c80f3a623b2599bce8a38be31a3d72f26790073b48159cb1d53dfb156ff17"
+  },
+  "assets/svg/items/ammo_04/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "d9d33b11cf9dcf92df868af905514f8aa5c5eff942c8c1f858e1307ace58dd00"
+  },
+  "assets/svg/items/ammo_04/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "702c71699774e7e9586d431f71cf3883a983cfbd056a94b045b0014f2e9da978"
+  },
+  "assets/svg/items/ammo_05/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "43b00af08a0d87bd67199caf349f5d333768bd147433a0f957c82b10e8c03643"
+  },
+  "assets/svg/items/ammo_05/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "c4ea9c3e8b56cb6704c42b142ef7c11b808256d0cc5436b40041fba80de2b48f"
+  },
+  "assets/svg/items/ammo_06/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "1e29b7b55d44f9ef2c1fd967f227d9f385c3e74356873bd80cf507d8e2ec9f05"
+  },
+  "assets/svg/items/ammo_06/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "b7d3e5d6870f8b515c0be246caec5d20021a1dabc77e39acf9252abbc2172f98"
+  },
+  "assets/svg/items/ammo_07/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "6426ad090748b044cb03193f97d679fd797197bd6a3ab1973189d37685da813a"
+  },
+  "assets/svg/items/ammo_07/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "4a3c990d1d2b9a4ec367580d0e2561742d58ec447450403dcacc421d9e801e26"
+  },
+  "assets/svg/items/ammo_08/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "4a9e81c06c983dc6cb790ba87891f741236ae0cc5896dd43c661186b7bf83a9d"
+  },
+  "assets/svg/items/ammo_08/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "6232c264a937a3e0d38a9ae8a9729f92abdc31f72a883242f248687e2544901a"
+  },
+  "assets/svg/items/ammo_09/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "d27fcc565c6b6e72861cff5aef6e21d3bb066e31c47cbe9df62648d765836bd7"
+  },
+  "assets/svg/items/ammo_09/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "49f912be61aeb541150571daa59e5a9f86fe15a523bc75fb0706769ad6a8469a"
+  },
+  "assets/svg/items/ammo_10/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "82df4dd082a5481ee35a8ed02b77a27a4762bdc52e9e65b4af27693b813d09b1"
+  },
+  "assets/svg/items/ammo_10/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "95fffdec9f2fe83f6081d9439a71f81b69724e5f42d0b7ba6d3f14af0c07bba7"
+  },
+  "assets/svg/items/ammo_11/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "bbd73d5cc4b629977b6c54cd00104da8fd008006f086f00613a6591fcf1f16ec"
+  },
+  "assets/svg/items/ammo_11/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "568067a81aeba16082d872b729005ac9a00f5d2a7a4a571d1985d6d279b586c3"
+  },
+  "assets/svg/items/ammo_12/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "4bd6ca0d8047736eb2cf099354211bfc2f8fbcc64448b0c7b41121d53d51170c"
+  },
+  "assets/svg/items/ammo_12/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "6445a7dba4a6f3faafd53782d36a09aae14a836d77574372146a8001db3acd6d"
+  },
+  "assets/svg/items/utility_01/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "87026a6e433ab4e46d8359eb18b059d12770c5ad98b729fa17968cb467606691"
+  },
+  "assets/svg/items/utility_01/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "9e5255be961dfe90f175aef54248fdcefaf8562de4a83a61c919d7c7658ecabb"
+  },
+  "assets/svg/items/utility_02/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "a5420729776720e485eff51163d6ed26392c60d07646320cae210b402d6b597a"
+  },
+  "assets/svg/items/utility_02/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "b5d71acecb96cced45ac6da3f164318d97025c4c48ef6aa1f577ab7d1a60403d"
+  },
+  "assets/svg/items/utility_03/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "72f594a3a0cc05905ab1ceb61a576c19e89cdc94537fb9bdc67fff900fb73e37"
+  },
+  "assets/svg/items/utility_03/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "5725dd756b071bad464b7e12ce893aa6631bb25db617de61a32e41f52e12936c"
+  },
+  "assets/svg/items/utility_04/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "5ef72e4b7fed647847cc750bdc4ce2da18579f0b7a07225187fe51868870aa59"
+  },
+  "assets/svg/items/utility_04/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "9996790dae9afbe73f548ef8e62dee5930b0b96887adb893df8e6db49abe9f6e"
+  },
+  "assets/svg/items/utility_05/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "9c0475b33263a6e3667f63ac1a63fee49b760ba90f13fe96fa781f92003640a1"
+  },
+  "assets/svg/items/utility_05/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "5ec7fd19cc368c3325cb61336c4b63cece4cac61a224e8581d272fffb98d2531"
+  },
+  "assets/svg/items/utility_06/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "65fd26aa0c8d6339dbfe870e50399d37d0ad70b49cbe2987891c1724cd95e24c"
+  },
+  "assets/svg/items/utility_06/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "1899f12abef33ff1a82b523eab34092cb51f44b843c8eb0c6aff74e3c25762fa"
+  },
+  "assets/svg/items/utility_07/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "7c379ddac5679e9c553a57309058a8a990554d56e34ea536945dda68c6b15fc0"
+  },
+  "assets/svg/items/utility_07/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "88a7dfe74204de37b3ff0cbedd795abf20851329dc2e9bdb0a22389c0a62b064"
+  },
+  "assets/svg/items/utility_08/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "b1cbc25c7cb518a6d37f2e0e1256876a21cc5b04329f504f4d057ea1e229e230"
+  },
+  "assets/svg/items/utility_08/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "919f84e68dfc2f72aec2c71e24d4204ba234ebd229118d19b03a6bb63b48304f"
+  },
+  "assets/svg/items/utility_09/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "fd0efa0cb43eb3d1e4ec0d7dc1c69cbab1bdab8663374f923f8af3038302a887"
+  },
+  "assets/svg/items/utility_09/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "7673cdc936cc3852e6c58b7a5f3e0408caa02297069ed063c871c00eeca85eeb"
+  },
+  "assets/svg/items/utility_10/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "a405d1fe9a2630851a7a94c6af81b597c0e1dfdf0e78229f2870fb211b3d1587"
+  },
+  "assets/svg/items/utility_10/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "ccfda9374ecb0f7742f89a3c8800f31cfbe4ef8c5c287179db2200a759c8ef36"
+  },
+  "assets/svg/items/home_01/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "c63f1938a1551d47609ce1886fbc854b4b537283d0831d7e1181ffb8cddbadaa"
+  },
+  "assets/svg/items/home_01/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "67c90b08d3976e4dcd77522f81e5ad3ec50fcd724f71d6deb965ea1171653852"
+  },
+  "assets/svg/items/home_02/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "b865c293ee809aa688d94dbc1e87d4c50d7cfa9d425379901a149a35a179e314"
+  },
+  "assets/svg/items/home_02/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "4d55da56be253397eec399d672cb0569ec5d5f03245cfb3f47386a218851843c"
+  },
+  "assets/svg/items/home_03/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "bdc9f1644565359c0a472a8fcaf939e57ebcc470014ff1c3b71c6f1c34390914"
+  },
+  "assets/svg/items/home_03/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "107f22e4fc707c3c9b8094e2867050df90fe3aa7617cefbb6353f650748b5eb9"
+  },
+  "assets/svg/items/home_04/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "7ee42ff0ca0c2cd6950e413b8fd71a9f55a5f4a2c4aea3307a9b31272eced210"
+  },
+  "assets/svg/items/home_04/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "8193b0406035287aac84b876d5f1fbb217b04ffdc4bb6dfb153ccc0e06cba75b"
+  },
+  "assets/svg/items/home_05/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "1e6486927db439a26cafd7361e271b1f4ff53b5d707a5bb37263d7c3ba99d88f"
+  },
+  "assets/svg/items/home_05/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "83d165c90265b2dfe4136ceed38c4b217883b83730ff3862c3d19e0f592099ed"
+  },
+  "assets/svg/items/home_06/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "e0eddbea8687cc1ed51deada8177678ba848cd22705943bd386e2467ea3b2360"
+  },
+  "assets/svg/items/home_06/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "c2e75887db9d4c18d22c7bf489372c66a501700b5ea7fb77208ab7233264f81b"
+  },
+  "assets/svg/items/home_07/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "65e270ed211357d5879695b806643e90a438e4b25114df2f98dd2022a41b5861"
+  },
+  "assets/svg/items/home_07/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "6640d627f99d8dd668862070218933902b651227187c2d4631f320d3d93b8361"
+  },
+  "assets/svg/items/home_08/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "7136086777c092b152f2bc37c83ef271a0dde0b49bf78bd0719dd7d286a3a48f"
+  },
+  "assets/svg/items/home_08/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "561490464fc6eabb961dfd9f4acb8a58cb269fe9f63fbf6e8757bb27a3b68c75"
+  },
+  "assets/svg/items/home_09/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "edaf7b085a0ac8478f37a4d7229ea1b663a85fe4b9f0dfe2044b55439e563422"
+  },
+  "assets/svg/items/home_09/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "cc2afe42f3ad37c18b5fe318bad1d23ce126ba0203d67e2b087171f0ed5f2955"
+  },
+  "assets/svg/items/home_10/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "f8bb504fde4fc811453001600d2a6fca9321d31e6eef9c6f7cd458ba15bce2a1"
+  },
+  "assets/svg/items/home_10/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "88a100de3f86cffb43e8141b2d288713359474c25dda51f14f3cd700c855a290"
+  },
+  "assets/svg/items/home_11/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "85ba2b697cd5088a01e9d854a2d0008c280db052806949767f158459b347f46a"
+  },
+  "assets/svg/items/home_11/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "5fa13d36ab1ae58c9d9be404df9a66cedcb235c0ba9a50ebd23b6f11e2f7f803"
+  },
+  "assets/svg/items/home_12/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "b6753973133bcd3de4cbca4c76efa0b87aac72de451b99d9d8c04f2a3f1e3ff4"
+  },
+  "assets/svg/items/home_12/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "588802ff226ad40648cb96464ece88406020a30ab5d4409ffa59062c46d64a78"
+  },
+  "assets/svg/items/home_13/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "8b139078d45af3d4033df0d14c4885bd792f426e5edd349179d4d1d6a317fc22"
+  },
+  "assets/svg/items/home_13/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "d9552f22e238205f5c43f6397186758d6d291d68b1473da6b770b8ad032fe317"
+  },
+  "assets/svg/items/home_14/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "13e07702fe135c2a6c239283a866de32073b7e57683b1bcb88c7e9fc5d74d2ba"
+  },
+  "assets/svg/items/home_14/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "bd3d737f639d825fae43256bc27724529420f3d3b95e4794fe51dffefe5e203f"
+  },
+  "assets/svg/items/home_15/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "ed6ae890c22205aeab56658bf3f35861ecba6e0592a54e1b34ee32cbac1f2f04"
+  },
+  "assets/svg/items/home_15/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "b5de716a2621aa5d53bca238705eafa61b832c35e66461a1c1f636ea5254eb28"
+  },
+  "assets/svg/items/home_16/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "78b882e7696f549edeba02447615cce86cf104c19a0b517d30bdf85e65de16b7"
+  },
+  "assets/svg/items/home_16/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "c00e2b7daf6320e94c2c380eb690fc1ad005b53a0ae63aeec47bd7efb57df472"
   }
 }

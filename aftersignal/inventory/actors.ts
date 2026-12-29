@@ -1,0 +1,171 @@
+import type {World} from '../sim.ts'
+import type {Ledger,Root,RootKind,Thing} from './model.ts'
+import {definition,catalog,fuelTypes} from './catalog.ts'
+import {addRoot,children,inside,issue,load,move,personalRoots,pickupHands,rootOf,fluid,consume,touch,item} from './ledger.ts'
+import type {Position} from '../worldgen/scene.ts'
+import {reason} from './reasons.ts'
+
+export type Hero=World['players'][string]
+export const personal=(s:Ledger,id:string,kind:RootKind)=>s.roots['p/'+id+'/'+kind]
+export const pockets=(s:Ledger,id:string)=>personalRoots(s,id).filter(b=>b.kind!=='loaded')
+export function owned(s:Ledger,id:string,d?:string){
+ return pockets(s,id).flatMap(b=>inside(s,b)).filter(v=>!d||d===v.definitionId)
+}
+export const carrying=(s:Ledger,id:string,d:string)=>owned(s,id,d)[0]
+export const limit=(p:Hero)=>Math.floor(p.carry.comfortG*1.6)
+export const bodySlot=(s:Ledger,id:string,key:string)=>children(s,personal(s,id,'body')).find(v=>v.slot===key)
+export const onFoot=(p:Position)=>({x:p.x,y:p.y,level:p.level??0,...(p.track?{track:p.track}:{})})
+export function notify(w:World,id:string,text:string,seconds=4){
+ w.players[id].notice={text:reason(text),until:w.t+seconds*20}
+}
+export function ground(s:Ledger,p:Position,label='На земле'){
+ const where=onFoot(p)
+ const found=Object.values(s.roots).find(b=>b.kind==='ground'&&b.label===label&&b.where?.level===where.level&&
+  b.where.track?.deck===where.track?.deck&&Math.hypot(b.where.x-where.x,b.where.y-where.y)<.22)
+ return found??addRoot(s,'g/'+(++s.serial).toString(36),'ground',label,{where})
+}
+export function rollDrops(w:World){
+ const s=w.store!
+ w.drops=Object.values(s.roots).filter(r=>r.kind==='ground'&&r.where&&r.contents.length).map(b=>{
+  const v=children(s,b).find(x=>x.definitionId==='carry_12')??s.items[b.contents[0]]
+  return {...b.where!,id:b.id,definitionId:v.definitionId,count:b.contents.length,...(v.definitionId==='carry_12'?{cart:true}:{})}
+ })
+}
+function counts(s:Ledger,roots:Root[],old:Record<string,number>){
+ const result:Record<string,number>={}
+ for(const key of Object.keys(old))result[key]=0
+ const access:string[]=[]
+ for(const root of roots)for(const v of inside(s,root)){
+  // The original route needs a full 500 ml unit. Partly filled bottles remain in the physical inventory.
+  const k=v.definitionId
+  if(k==='drink_01'&&(!v.fluid||v.fluid.type!==k||v.fluid.ml<500||v.fluid.quality<80))continue
+  result[k]=(result[k]??0)+v.count
+  if(v.keyOwner&&['pocket_01','pocket_03','pocket_04'].includes(k))access.push(v.keyOwner)
+ }
+ return {bag:result,accessKeys:access}
+}
+export function refresh(w:World,id:string){
+ const s=w.store!,p=w.players[id],roots=pockets(s,id)
+ const held=children(s,personal(s,id,'hands')),cart=bodySlot(s,id,'trailer')
+ const strength=(p as Hero & {skills?:Record<string,{level:number}>}).skills?.strength?.level??0
+ const carry:Hero['carry']={massG:load(s,id),comfortG:(16000+1500*strength)*(p.food<25?.9:1),
+  hands:held.reduce((n,v)=>n+pickupHands(v),cart?1:0),packed:true}
+ if(cart)carry.cart=true
+ if(held[0])carry.held=held[0].definitionId
+ Object.assign(p,counts(s,roots,p.bag),{carry})
+ return p
+}
+export function updateCarry(w:World){
+ const s=w.store!
+ for(const id of Object.keys(w.players))if(personal(s,id,'body'))refresh(w,id)
+ for(const corpse of w.dead)if(corpse.root)Object.assign(corpse,counts(s,[s.roots[corpse.root]],corpse.bag))
+ rollDrops(w)
+}
+function targets(s:Ledger,id:string,v:Thing){
+ const d=definition(v.definitionId),root=(k:RootKind)=>personal(s,id,k)
+ const bags=children(s,root('body')).filter(x=>definition(x.definitionId).capacityMl&&x!==v)
+ const cart=bags.find(x=>x.definitionId==='carry_12')
+ const targets:(Root|Thing)[]=[]
+ if(d.slot&&d.slot!=='grip')targets.push(root('body'))
+ if(cart&&(d.massG>=1000||d.volumeMl>1000))targets.push(cart)
+ if(d.id==='auto_01'||d.id==='power_05')return [...targets,root('hands')]
+ targets.push(root('belt'),root('pocket'),...bags.filter(x=>x!==cart))
+ if(d.tag==='melee'||d.tag==='ranged')targets.push(root('sling'))
+ if(cart)targets.push(cart)
+ targets.push(root('hands'))
+ return targets
+}
+export function stow(s:Ledger,id:string,v:Thing,count:number,max:number,preview=false){
+ let code='NO_VOLUME'
+ for(const dest of targets(s,id,v)){
+  if(dest.id===v.parent)continue
+  const result=move(s,v,dest,count,{limit:max,preview})
+  if(!result.code)return result
+  if(['OVERLOAD','BAD_COUNT'].includes(result.code))return result
+  if(result.code!=='NO_SLOT')code=result.code
+ }
+ return {code}
+}
+export function collect(w:World,id:string,source:Root,all=true){
+ const s=w.store!,p=w.players[id],picked:string[]=[]
+ for(const v of children(s,source)){
+  const {code}=stow(s,id,v,v.count,limit(p))
+  if(code){notify(w,id,code);break}
+  picked.push(definition(v.definitionId).name)
+  if(!all)break
+ }
+ refresh(w,id)
+ return picked
+}
+export function grant(w:World,id:string,d:string,n=1){
+ const s=w.store!,p=w.players[id],here=ground(s,p),v=issue(s,here,d,n,w.t)
+ const result=stow(s,id,v,n,limit(p))
+ if(result.code){notify(w,id,'На земле · '+definition(d).name+' · '+reason(result.code));rollDrops(w)}
+ refresh(w,id)
+ return v
+}
+export function remove(w:World,id:string,d:string,n=1){
+ const s=w.store!,p=w.players[id]
+ if(!(p.bag[d]>=n))return false
+ const v=owned(s,id,d).find(v=>v.count>=n&&(d!=='drink_01'||v.fluid?.type===d&&v.fluid.ml===500&&v.fluid.quality>=80))
+ if(!v||!consume(s,v,n))return false
+ refresh(w,id)
+ return true
+}
+export function wear(s:Ledger,v:Thing,amount:number){
+ v.durability=Math.max(0,v.durability-amount);touch(s,v)
+}
+export function restoreBag(s:Ledger,to:Root,bag:Record<string,number>,keys:string[],t:number){
+ const result:Thing[]=[]
+ for(const [d,n] of Object.entries(bag)){
+  if(!catalog.has(d)||n<0||!Number.isSafeInteger(n)||n>100000)throw Error('Повреждён запас '+d)
+  const def=definition(d)
+  for(let total=n;total;){
+   const quantity=Math.min(total,def.stack)
+   const v=issue(s,to,fuelTypes.includes(d)?d==='garage_08'?'garage_07':'camp_07':d,quantity,t)
+   if(fuelTypes.includes(d))v.fluid=fluid(d,1000)
+   if(d==='pocket_03'&&keys.length)v.keyOwner=keys.shift()
+   if(d==='pocket_02')v.keyOwner='van'
+   result.push(v)
+   total-=quantity
+  }
+ }
+ const box=result.find(v=>v.definitionId==='clinic_05')
+ if(box){
+  for(const v of result)if(['clinic_06','clinic_12'].includes(v.definitionId))move(s,v,box)
+  box.sealed=true
+ }
+ return result
+}
+export function equip(w:World,id:string){
+ const s=w.store!,p=w.players[id]
+ p.carry??={comfortG:16000,hands:0,massG:0}
+ p.accessKeys??=[]
+ if(personal(s,id,'body'))return p
+ const make=(k:RootKind,name:string,capacityMl:number,lengthMm:number)=>
+  addRoot(s,'p/'+id+'/'+k,k,name,{capacityMl,lengthMm,owner:id})
+ make('pocket','Карманы',3000,245)
+ make('belt','Пояс',2000,310)
+ make('body','Экипировка',250000,2000)
+ make('hands','Руки',180000,2400)
+ make('sling','Ремень для оружия',16000,1450)
+ const loaded=make('loaded','В оружии',5000,950)
+ if(p.inserted||p.hand>=0)issue(s,loaded,'ammo_08',1,w.t)
+ const rounds=p.ammo+Math.max(0,p.hand)
+ if(rounds>0)issue(s,loaded,'ammo_01',rounds,w.t)
+ // Legacy overcapacity can only be emptied. It never grants new space.
+ const legacy=make('overflow','Старый груз',1000000000,5000)
+ restoreBag(s,legacy,p.bag,[...p.accessKeys],w.t)
+ const rows=children(s,legacy).sort((a,b)=>Number(b.definitionId.startsWith('carry_'))-Number(a.definitionId.startsWith('carry_')))
+ for(const v of rows)stow(s,id,v,v.count,1e9)
+ return refresh(w,id)
+}
+export function handover(w:World,from:string,to:string,d:string,preview=false,instance?:string){
+ const s=w.store!,p=w.players[to]
+ const v=instance?item(s,instance):carrying(s,from,d)
+ if(!v||v.definitionId!==d||rootOf(s,v).owner!==from||v.bound||v.keyOwner&&d==='pocket_03')return false
+ if(v.contents.length&&inside(s,v).some(c=>c.bound))return false
+ const result=stow(s,to,v,1,limit(p),preview)
+ if(!result.code&&!preview){refresh(w,from);refresh(w,to)}
+ return !result.code
+}

@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" stroke-linejoin="round" stroke-linecap="round">
+<g transform="matrix(1.68 .26 -.32 1.22 21 15)"><g id="power_08_floor_shape"><g transform="translate(0 5)"><g transform="translate(32 32) rotate(-4) scale(0.8999999999999999 .9) translate(-32 -32)"><circle cx="31" cy="35" r="20" fill="none" stroke="#1c2b31" stroke-width="10"/></g></g><g transform="translate(32 32) rotate(-4) scale(0.8999999999999999 .9) translate(-32 -32)"><circle cx="31" cy="35" r="20" fill="none" stroke="#1c2b31" stroke-width="10"/></g></g>
+<g id="power_08_floor_material"><g transform="translate(32 32) rotate(-4) scale(0.8999999999999999 .9) translate(-32 -32)"><circle cx="31" cy="35" r="20" fill="none" stroke="#63727a" stroke-width="6"/></g></g>
+<g id="power_08_floor_function"><g transform="translate(32 32) rotate(-4) scale(0.8999999999999999 .9) translate(-32 -32)"><path d="M13 29L27 14L37 8" stroke="#303e46" stroke-width="4" fill="none"/><rect x="35" y="5" width="13" height="9" rx="2" fill="#63727a" stroke="#1c2b31" stroke-width="1.8"/><path d="M49 7H56M49 12H56" stroke="#a6b6b8" stroke-width="2" fill="none"/></g></g>
+<circle id="power_08_floor_grip" cx="32" cy="33" r=".2" fill="#303e46"/></g>
+</svg>

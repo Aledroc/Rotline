@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" stroke-linejoin="round" stroke-linecap="round">
+<g transform="matrix(1.68 .26 -.32 1.22 21 15)"><g id="build_10_floor_shape"><g transform="translate(0 5)"><g transform="translate(32 32) rotate(-4) scale(0.84 .9) translate(-32 -32)"><rect x="16" y="13" width="32" height="38" rx="1" fill="#bd8e66" stroke="#1c2b31" stroke-width="1.8"/></g></g><g transform="translate(32 32) rotate(-4) scale(0.84 .9) translate(-32 -32)"><rect x="16" y="13" width="32" height="38" rx="1" fill="#bd8e66" stroke="#1c2b31" stroke-width="1.8"/></g></g>
+<g id="build_10_floor_material"><g transform="translate(32 32) rotate(-4) scale(0.84 .9) translate(-32 -32)"><rect x="20" y="17" width="24" height="30" rx="1" fill="#538494" stroke="#1c2b31" stroke-width="1.8"/></g></g>
+<g id="build_10_floor_function"><g transform="translate(32 32) rotate(-4) scale(0.84 .9) translate(-32 -32)"><path d="M19 36L31 23M26 39L39 26" stroke="#e1e2ca" stroke-width="2" fill="none"/></g></g>
+<circle id="build_10_floor_grip" cx="32" cy="33" r=".2" fill="#303e46"/></g>
+</svg>

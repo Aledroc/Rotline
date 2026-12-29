@@ -30,7 +30,7 @@ export type DistrictMap={
  header:Header,plans:Plan[],masks:Mask[],roads:Road[],places:Landmark[],missing?:MissingPoint[],
  cot:XY,case:XY,service?:XY,spawn:XY[],routes:XY[][],overview:Overview
 }
-export type Patch={open?:boolean,broken?:boolean,empty?:boolean,rev?:number,unlocked?:boolean,water?:number,read?:boolean,lit?:boolean}
+export type Patch={curtain?:boolean,strength?:number,open?:boolean,broken?:boolean,empty?:boolean,rev?:number,unlocked?:boolean,water?:number,read?:boolean,lit?:boolean}
 export type GeoState={
  version:number,id:string,seed:string,source:string,changes:Record<string,Patch>,blocked:string[],interiors?:number,legacyHalls?:string[]
 }
@@ -111,7 +111,7 @@ export type Passage='walk'|'cart'|'car'|'vision'|'hand'|'unlocked'
 export const blocking=(w:GeoWorld,p:Piece,kind:Passage,scene:Scene)=>{
  if(p.kind==='arch')return false
  if(p.kind==='glass')return kind!=='vision'&&!w.geo?.changes[p.id]?.broken
- if(p.kind==='window')return kind!=='vision'&&(kind!=='hand'||!(w.geo?.changes[p.id]?.broken||w.geo?.changes[p.id]?.open))
+ if(p.kind==='window')return !!w.geo?.changes[p.id]?.curtain&&kind==='vision'||kind!=='vision'&&(kind!=='hand'||!(w.geo?.changes[p.id]?.broken||w.geo?.changes[p.id]?.open))
  if(p.kind==='door')return kind==='car'||(kind==='unlocked'?!(!p.key||isOpen(w,p,scene)):!isOpen(w,p,scene))
  return true
 }

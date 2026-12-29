@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" stroke-linejoin="round" stroke-linecap="round">
+<g transform="matrix(1.68 .26 -.32 1.22 21 15)"><g id="paper_01_floor_shape"><g transform="translate(0 5)"><path d="M7 15L23 10L40 16L56 10V49L41 55L23 49L7 55Z" stroke="#1c2b31" stroke-width="2" fill="#e1e2ca"/></g><path d="M7 15L23 10L40 16L56 10V49L41 55L23 49L7 55Z" stroke="#1c2b31" stroke-width="2" fill="#e1e2ca"/></g>
+<g id="paper_01_floor_material"><path d="M23 12L40 17V53L23 48Z" stroke="none" stroke-width="0" fill="#bcc4a8"/><path d="M9 34L22 24L41 30L53 24M34 14L34 36L24 42L24 48" stroke="#538494" stroke-width="3" fill="none"/></g>
+<g id="paper_01_floor_function"><path d="M13 44L25 32L39 41L48 19" stroke="#955538" stroke-width="2.1" fill="none"/><circle cx="48" cy="19" r="3.8" fill="#b4443f" stroke="#1c2b31" stroke-width="1.5"/><circle cx="13" cy="44" r="2.5" fill="#90965d" stroke="#1c2b31" stroke-width="1.5"/></g>
+<circle id="paper_01_floor_grip" cx="32" cy="33" r=".2" fill="#303e46"/></g>
+</svg>

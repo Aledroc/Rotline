@@ -1,4 +1,5 @@
 <!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="data:,"><title>После сигнала • Зелёная лампа</title>
+<link rel="stylesheet" href="/inventory/panel.css">
 <style>
 *{box-sizing:border-box}body{margin:0;background:#101b1e;color:#f4f1dc;font:16px Arial;overflow:hidden}canvas{display:block;cursor:crosshair}
 #start{position:absolute;inset:0;background:linear-gradient(90deg,#09151afc,#0d1b20db 27%,transparent 73%),url(/cover.svg) center/cover;display:flex;align-items:center;padding:6vw}
@@ -96,7 +97,23 @@ body.large #keys{font-size:1.31rem;padding:10px 24px}
 <button id="choose"></button><button id="enter">Войти в мир &nbsp; →</button>
 <p id="info">Учебный район · Тестовая геометрия · 1–4 игрока</p></section>
 <footer><button id="sources">Авторы и источники</button>18:20 &nbsp; // &nbsp; ДЕНЬ 01</footer></div>
-<div id="hud" hidden><aside id="task"></aside><aside id="clock"></aside><aside id="keys">WASD движение · Shift бег · E действие / удержать — выбор · Alt подсветка · G шум · ЛКМ бой · R зарядить · H бинт · T сон · F свет · Q/X камера · Tab рюкзак · M карта · F2 текст</aside><aside id="use"></aside><aside id="bag"></aside><aside id="actions" aria-label="Действия рядом" hidden></aside></div>
+<div id="hud" hidden><aside id="task"></aside><aside id="clock"></aside><aside id="keys">WASD движение · Shift бег · E действие / удержать — выбор · Alt подсветка · G шум · ЛКМ бой · R зарядить · H бинт · T сон · F свет · Q/X камера · I инвентарь · Tab сводка · M карта · F2 текст</aside><aside id="use"></aside><aside id="bag"></aside><aside id="actions" aria-label="Действия рядом" hidden></aside></div>
+<div id="kit" hidden role="region" aria-label="Инвентарь">
+ <div class="rail holdings">
+  <header><h2>Инвентарь</h2><button id="kitClose" aria-label="Закрыть инвентарь">×</button></header>
+  <div id="kitWeight"></div><meter id="kitMeter" min="0" max="1.6" high="1.0" optimum=".7" aria-label="Нагрузка"></meter>
+  <nav aria-label="Где искать"><button data-rail="0">На мне</button><button data-rail="1">Рядом</button><button data-rail="2">Груз</button></nav>
+  <div class="filters"><input id="kitSearch" type="search" placeholder="Поиск" aria-label="Фильтр вещей" autocomplete="off">
+  <select id="kitOrder" aria-label="Сортировка"><option value="section">По месту</option><option value="name">А — Я</option><option value="mass">По массе</option><option value="life">По сроку</option></select></div>
+  <div id="kitList" class="scrollable" aria-label="Вещи и отделения"></div>
+ </div>
+ <div class="rail info">
+  <div id="kitDetail" class="scrollable"></div>
+  <div id="kitFeedback" role="status" aria-live="polite"></div>
+ </div>
+ <div id="kitWork" hidden></div>
+ <div class="hotkeys">Q / X　Раздел　·　↑ ↓　Выбор<br>Enter　Действие　·　Esc　Назад</div>
+</div>
 <a id="osmCredit" hidden href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors · ODbL 1.0</a>
 <dialog id="earth" aria-labelledby="earthTitle">
 <div class="visual"><canvas id="planet" width="600" height="600" aria-label="Глобус и предварительная карта района"></canvas>

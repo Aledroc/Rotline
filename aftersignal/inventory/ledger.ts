@@ -1,0 +1,225 @@
+import {allowsLiquid,balanceVersion,catalog,definition,fuelTypes,liquidMass} from './catalog.ts'
+import type {Ledger,Root,RootKind,Bin,Thing,Fluid} from './model.ts'
+
+export const gramLimit=1_000_000_000
+export function ledger(seed:string):Ledger{
+ return {version:balanceVersion,serial:0,rev:0,seed,roots:{},items:{},searched:{},receipts:{},equipment:{},history:{},
+  van:{tyre:'M',fuel:6000,diesel:0,oil:3000,coolant:4200,service:0,tow:false},
+  base:{comfort:0,heat:0,wire:0,defence:0,crops:0,tended:0,water:0,log:[]}}
+}
+export const isItem=(v:Bin):v is Thing=>'definitionId' in v
+export const item=(s:Ledger,id:string)=>Object.hasOwn(s.items,id)?s.items[id]:undefined
+export const bin=(s:Ledger,id:string):Root|Thing|undefined=>item(s,id)??(Object.hasOwn(s.roots,id)?s.roots[id]:undefined)
+export const children=(s:Ledger,b:Bin)=>b.contents.map(id=>s.items[id])
+export function addRoot(s:Ledger,id:string,kind:RootKind,label:string,parameters:Partial<Root>={}){
+ if(!id||id in s.roots||id in s.items)throw Error('Повтор ёмкости '+id)
+ const root:Root={capacityMl:gramLimit,lengthMm:5000,maxLoadG:gramLimit,...parameters,id,kind,label,rev:0,contents:[]}
+ s.roots[id]=root
+ return root
+}
+/** A line includes the queried bin and ends at its one world or character root. */
+export function line(s:Ledger,b:Root|Thing){
+ const result=[b]
+ while(isItem(b)){
+  const parent=bin(s,b.parent)
+  if(!parent||result.includes(parent))throw Error('Цикл или пропущен родитель '+b.id)
+  b=parent;result.push(b)
+ }
+ return result
+}
+export const rootOf=(s:Ledger,b:Root|Thing)=>line(s,b).at(-1) as Root
+export function inside(s:Ledger,b:Bin):Thing[]{
+ return children(s,b).flatMap(v=>[v,...inside(s,v)])
+}
+/** One revision per changed slot and per ancestor, including common ones. */
+export function touch(s:Ledger,...bins:(Root|Thing)[]){
+ const changed=new Set(bins.flatMap(b=>line(s,b)))
+ for(const b of changed)b.rev++
+ s.rev++
+}
+export function fluid(type:string,ml:number,quality=100,tempC=20):Fluid{
+ return {type,ml,quality,tempC,warm:0}
+}
+function defaults(s:Ledger,d:string,parent:string,count:number,t:number):Thing{
+ const def=definition(d),id='i'+(++s.serial).toString(36)
+ if(item(s,id)||!Number.isSafeInteger(count)||count<=0||count>def.stack||fuelTypes.includes(d))throw Error('Некорректная стопка '+d)
+ return {id,definitionId:d,parent,slot:id,count,durability:100,dirt:0,wet:0,tempC:20,warm:0,born:t,aged:t,charge:def.charge,
+  contents:[],rev:0,...(def.waterMl?{fluid:fluid(d,def.waterMl)}:{})}
+}
+const slot=(v:Thing,dest:Root|Thing)=>!isItem(dest)&&dest.kind==='body'?definition(v.definitionId).slot:v.id
+/** Low-level constructor for trusted sources. Deposits from play always pass through move(). */
+export function issue(s:Ledger,parent:Root|Thing,definitionId:string,count=1,t=0){
+ const v=defaults(s,definitionId,parent.id,count,t)
+ v.slot=slot(v,parent)
+ s.items[v.id]=v
+ parent.contents.push(v.id);touch(s,parent)
+ return v
+}
+export function consume(s:Ledger,v:Thing,n=1){
+ if(v.contents.length||!Number.isSafeInteger(n)||n<1||n>v.count||item(s,v.id)!==v)return false
+ const p=bin(s,v.parent)!
+ v.count-=n
+ if(!v.count){
+  p.contents.splice(p.contents.indexOf(v.id),1)
+  delete s.items[v.id];touch(s,p)
+ }else touch(s,v)
+ return true
+}
+export function mass(s:Ledger,b:Root|Thing):number{
+ let total=0
+ if(isItem(b)){
+  const d=definition(b.definitionId)
+  total=(d.massG-d.waterMl)*b.count
+  if(b.fluid)total+=liquidMass(b.fluid.type,b.fluid.ml)
+  if(['wear','wash','guard','carry'].includes(d.tag))total+=Math.round(d.massG*b.wet*.003)
+ }
+ for(const v of children(s,b))total+=mass(s,v)
+ return total
+}
+export function volume(s:Ledger,v:Thing):number{
+ const d=definition(v.definitionId)
+ const folded=d.tag==='carry'&&![6,12].includes(d.number)||d.id==='wash_09'||d.id==='utility_10'
+ return d.volumeMl*v.count+(folded?used(s,v):0)
+}
+export const used=(s:Ledger,b:Bin):number=>children(s,b).reduce((a,v)=>a+volume(s,v),0)
+export const capacity=(b:Root|Thing)=>isItem(b)?definition(b.definitionId).capacityMl:b.capacityMl
+export const pickupHands=(v:Thing)=>definition(v.definitionId).hands
+export function limits(s:Ledger,b:Root|Thing){
+ const d=isItem(b)?definition(b.definitionId):undefined
+ const all=children(s,b),cap=capacity(b)
+ if(used(s,b)>cap)return 'NO_VOLUME'
+ if(all.some(v=>definition(v.definitionId).lengthMm>(isItem(b)?d!.insideLength:b.lengthMm)))return 'TOO_LONG'
+ if(isItem(b)){
+  if(d?.accepts&&all.some(v=>!d.accepts!.includes(v.definitionId)))return 'INCOMPATIBLE'
+  if(d?.accepts&&d.id!=='clinic_05'&&all.length>(d.detail?.batterySlots??1))return 'NO_SLOT'
+  if(d?.id==='ammo_12'&&all.some(v=>definition(v.definitionId).tag!=='ammo'))return 'INCOMPATIBLE'
+  if(d?.id==='carry_08'&&all.some(v=>!['ranged_01','ranged_02'].includes(v.definitionId)))return 'INCOMPATIBLE'
+  if(d?.id==='carry_12'&&mass(s,b)-d.massG>d.detail!.maxLoadG!)return 'TOO_HEAVY'
+ }else{
+  if(mass(s,b)>b.maxLoadG)return 'TOO_HEAVY'
+  if(b.kind==='hands'&&all.reduce((a,v)=>a+pickupHands(v),0)>2)return 'NEED_HANDS'
+  if(b.kind==='sling'&&(all.length>1||all.some(v=>!['ranged','melee'].includes(definition(v.definitionId).tag))))return 'INCOMPATIBLE'
+  if(b.kind==='body'){
+   const slots=new Set(all.map(v=>definition(v.definitionId).slot))
+   if(slots.size!==all.length||slots.has('')||slots.has('grip'))return 'NO_SLOT'
+  }
+ }
+ return ''
+}
+export function personalRoots(s:Ledger,owner:string){
+ return Object.values(s.roots).filter(r=>r.owner===owner)
+}
+export function load(s:Ledger,owner:string){
+ return personalRoots(s,owner).reduce((kg,r)=>kg+children(s,r)
+  .reduce((n,v)=>n+(r.kind==='body'&&v.definitionId==='carry_12'?0:mass(s,v)),0),0)
+}
+function height(s:Ledger,v:Thing):number{
+ return definition(v.definitionId).capacityMl?1+Math.max(0,...children(s,v).map(x=>height(s,x))):0
+}
+export type Attempt={code:string,id?:string}
+export type Allowance={limit?:number,preview?:boolean,internal?:boolean}
+export function move(s:Ledger,v:Thing,dest:Root|Thing,count=v.count,options:Allowance={}):Attempt{
+ const src=bin(s,v.parent)
+ if(!src||bin(s,dest.id)!==dest||item(s,v.id)!==v||!src.contents.includes(v.id))return {code:'NOT_FOUND'}
+ if(!Number.isSafeInteger(count)||count<=0||count>v.count||src===dest&&count===v.count)return {code:'BAD_COUNT'}
+ const chain=line(s,dest)
+ if(chain.includes(v))return {code:'CYCLE'}
+ if(chain.length-1+height(s,v)>2)return {code:'TOO_DEEP'}
+ if(!options.internal){
+  if([...chain,...line(s,src)].some(b=>isItem(b)&&b.sealed))return {code:'SEALED'}
+  if(isItem(dest)&&!capacity(dest))return {code:'INCOMPATIBLE'}
+ }
+ const end=chain.at(-1) as Root
+ const before=end.owner?load(s,end.owner):0
+ const partial=count!==v.count,index=src.contents.indexOf(v.id),oldSlot=v.slot
+ const changed=partial?{...v,id:'i'+(++s.serial).toString(36),contents:[],rev:0,count}:v
+ if(partial){s.items[changed.id]=changed;v.count-=count}
+ else src.contents.splice(index,1)
+ dest.contents.push(changed.id);changed.parent=dest.id;changed.slot=slot(changed,dest)
+ const roots=end.owner?personalRoots(s,end.owner):[]
+ const occupied=roots.some(r=>r.kind==='body'&&children(s,r).some(x=>x.definitionId==='carry_12'))&&
+  roots.some(r=>r.kind==='hands'&&children(s,r).reduce((a,v)=>a+pickupHands(v),0)>1)
+ const error=chain.map(b=>limits(s,b)).find(Boolean)||(occupied?'NEED_HANDS':'')
+ const after=end.owner?load(s,end.owner):0
+ const code=error||(after>before&&after>(options.limit??gramLimit)?'OVERLOAD':'')
+ if(code||options.preview){
+  dest.contents.pop()
+  if(partial){v.count+=count;delete s.items[changed.id];s.serial--}
+  else {src.contents.splice(index,0,v.id);v.parent=src.id;v.slot=oldSlot}
+  return {code}
+ }
+ touch(s,src,changed,v)
+ return {code:'',id:changed.id}
+}
+export const stackFields=['definitionId','durability','dirt','wet','tempC','warm','charge','keyOwner','sealed','bound','active','cooked'] as const
+export function compatible(a:Thing,b:Thing){
+ return a!==b&&!a.fluid&&!b.fluid&&!a.contents.length&&!b.contents.length&&stackFields.every(k=>a[k]===b[k])&&
+  (!definition(a.definitionId).life||a.born===b.born&&a.aged===b.aged)
+}
+export function combine(s:Ledger,a:Thing,b:Thing){
+ if(a.parent!==b.parent||!compatible(a,b)||a.count+b.count>definition(a.definitionId).stack)return 'INCOMPATIBLE'
+ if(item(s,a.id)!==a||item(s,b.id)!==b)return 'NOT_FOUND'
+ const p=bin(s,a.parent)!
+ if(isItem(p)&&p.sealed)return 'SEALED'
+ b.count+=a.count
+ p.contents.splice(p.contents.indexOf(a.id),1);delete s.items[a.id]
+ touch(s,b)
+ return ''
+}
+export function pour(s:Ledger,a:Thing,b:Thing,ml:number,limit=gramLimit){
+ if(!a.fluid||a===b||!Number.isSafeInteger(ml)||ml<=0||ml>a.fluid.ml)return 'BAD_COUNT'
+ if(item(s,a.id)!==a||item(s,b.id)!==b)return 'NOT_FOUND'
+ const f=a.fluid,g=b.fluid,d=definition(b.definitionId)
+ if(!allowsLiquid(d,f.type)||g&&g.type!==f.type)return 'INCOMPATIBLE'
+ const next=ml+(g?.ml??0)
+ if(next>d.liquidMl)return 'NO_VOLUME'
+ const paths=[...line(s,a),...line(s,b)]
+ if(paths.some(v=>isItem(v)&&v.sealed))return 'SEALED'
+ const owner=rootOf(s,b).owner,prior=owner?load(s,owner):0
+ const average=(k:'quality'|'tempC'|'warm')=>(f[k]*ml+(g?.[k]??0)*(g?.ml??0))/next
+ b.fluid={type:f.type,ml:next,quality:average('quality'),tempC:average('tempC'),warm:Math.max(f.warm,g?.warm??0)}
+ if(f.ml===ml)delete a.fluid
+ else a.fluid={...f,ml:f.ml-ml}
+ const error=paths.map(x=>limits(s,x)).find(Boolean)||(owner&&load(s,owner)>Math.max(limit,prior)?'OVERLOAD':'')
+ if(error){
+  a.fluid=f
+  if(g)b.fluid=g
+  else delete b.fluid
+  return error
+ }
+ touch(s,a,b)
+ return ''
+}
+
+/** Reject a damaged graph before any recursion, including disconnected cycles. */
+export function verify(s:Ledger){
+ const valid=(n:number)=>Number.isFinite(n)&&n>=0
+ const integer=(n:number)=>valid(n)&&Number.isSafeInteger(n)
+ if(!s.seed||s.version!==balanceVersion||!integer(s.rev)||!integer(s.serial))throw Error('Несовместимый склад')
+ const seen=new Set<string>()
+ const walk=(b:Root|Thing,id:string,depth:number)=>{
+  if(!b||b.id!==id||seen.has(id)||!integer(b.rev)||!Array.isArray(b.contents))throw Error('Дубль или пропуск '+id)
+  seen.add(id)
+  if(isItem(b)){
+   if(!/^i[0-9a-z]+$/.test(id)||parseInt(id.slice(1),36)>s.serial||!catalog.has(b.definitionId))throw Error('Определение '+id)
+   const d=definition(b.definitionId)
+   if(!integer(b.count)||b.count<1||b.count>d.stack||fuelTypes.includes(d.id)||!Number.isFinite(b.tempC)||
+    !valid(b.charge)||!valid(b.warm)||!integer(b.born)||!integer(b.aged)||b.aged<b.born||
+    ![b.durability,b.dirt,b.wet].every(n=>valid(n)&&n<=100))throw Error('Состояние '+id)
+   if(d.capacityMl&&depth>2||!d.capacityMl&&b.contents.length)throw Error('Вложение '+id)
+   const f=b.fluid
+   if(f&&(!catalog.has(f.type)||!allowsLiquid(d,f.type)||!integer(f.ml)||!f.ml||f.ml>d.liquidMl||
+    !Number.isFinite(f.tempC)||!valid(f.warm)||!valid(f.quality)||f.quality>100))throw Error('Жидкость '+id)
+  }else if(![b.capacityMl,b.lengthMm,b.maxLoadG].every(integer))throw Error('Ёмкость '+id)
+  for(const key of b.contents){
+   const v=item(s,key)
+   if(!v||v.parent!==id||v.slot!==slot(v,b))throw Error('Связь '+key)
+   walk(v,key,depth+1)
+  }
+  const problem=limits(s,b)
+  if(problem)throw Error('Нарушена вместимость '+id+' · '+problem)
+ }
+ for(const [id,b] of Object.entries(s.roots))walk(b,id,0)
+ if(seen.size!==Object.keys(s.items).length+Object.keys(s.roots).length)throw Error('Предмет без владельца')
+ return true
+}

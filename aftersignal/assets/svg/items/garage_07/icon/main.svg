@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" stroke-linejoin="round" stroke-linecap="round">
+<g transform="scale(2)"><g id="garage_07_icon_shape"><path d="M11 21L22 14V8H30V14H49L55 20V54L50 57H14L9 52Z" stroke="#1c2b31" stroke-width="2.3" fill="#955538"/><path d="M32 14V7H51V14H47V11H36V14Z" stroke="#1c2b31" stroke-width="1.6" fill="#53694b"/></g>
+<g id="garage_07_icon_material"><rect x="13" y="22" width="37" height="30" rx="4" fill="#b4443f" stroke="#303e46" stroke-width="1.5"/><path d="M17 26L46 48M17 48L46 26" stroke="#955538" stroke-width="4" fill="none"/></g>
+<g id="garage_07_icon_function"><rect x="11" y="10" width="13" height="8" rx="2" fill="#303e46" stroke="#1c2b31" stroke-width="1.8"/><path d="M32 27Q20 41 32 44Q43 41 32 27Z" stroke="#1c2b31" stroke-width="1.6" fill="#ffe2a0"/></g>
+<circle id="garage_07_icon_grip" cx="32" cy="33" r=".2" fill="#303e46"/></g>
+</svg>

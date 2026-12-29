@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" stroke-linejoin="round" stroke-linecap="round">
+<g transform="scale(2)"><g id="med_01_icon_shape"><path d="M9 20L40 10C55 8 61 33 48 41L21 54C10 58 1 32 9 20Z" stroke="#1c2b31" stroke-width="2.2" fill="#e1e2ca"/></g>
+<g id="med_01_icon_material"><path d="M9 20Q23 19 26 37Q29 54 19 54Q7 53 6 36Q5 24 9 20Z" stroke="#63727a" stroke-width="1.6" fill="#c7c7ac"/><path d="M22 17Q35 18 37 32Q39 42 33 48L43 44Q51 38 44 24Q40 15 32 14Z" stroke="#53694b" stroke-width="1" fill="#84bdb3"/></g>
+<g id="med_01_icon_function"><circle cx="16" cy="36" r="6" fill="#303e46" stroke="#63727a" stroke-width="3"/><path d="M12 24Q21 27 22 36M39 17Q48 18 51 27" stroke="#e1e2ca" stroke-width="2" fill="none"/></g>
+<circle id="med_01_icon_grip" cx="32" cy="33" r=".2" fill="#303e46"/></g>
+</svg>

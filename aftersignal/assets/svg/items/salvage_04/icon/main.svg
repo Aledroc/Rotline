@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" stroke-linejoin="round" stroke-linecap="round">
+<g transform="scale(2)"><g id="salvage_04_icon_shape"><g transform="translate(32 32) rotate(-6) scale(0.9199999999999999 .9) translate(-32 -32)"><rect x="16" y="13" width="32" height="38" rx="1" fill="#955538" stroke="#1c2b31" stroke-width="1.8"/></g></g>
+<g id="salvage_04_icon_material"><g transform="translate(32 32) rotate(-6) scale(0.9199999999999999 .9) translate(-32 -32)"><rect x="20" y="17" width="24" height="30" rx="1" fill="#b99267" stroke="#1c2b31" stroke-width="1.8"/></g></g>
+<g id="salvage_04_icon_function"><g transform="translate(32 32) rotate(-6) scale(0.9199999999999999 .9) translate(-32 -32)"><path d="M22 23H42M22 31H42M22 39H42" stroke="#955538" stroke-width="1.8" fill="none"/></g></g>
+<circle id="salvage_04_icon_grip" cx="32" cy="33" r=".2" fill="#303e46"/></g>
+</svg>

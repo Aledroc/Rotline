@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" stroke-linejoin="round" stroke-linecap="round">
+<g transform="scale(2)"><g id="ammo_10_icon_shape"><g transform="translate(32 32) rotate(20) scale(0.9500000000000001) translate(-32 -32)"><path d="M23 8H42L44 53H17Z" stroke="#1c2b31" stroke-width="2.5" fill="#63727a"/><rect x="15" y="50" width="32" height="7" rx="2" fill="#303e46" stroke="#1c2b31" stroke-width="1.8"/></g></g>
+<g id="ammo_10_icon_material"><g transform="translate(32 32) rotate(20) scale(0.9500000000000001) translate(-32 -32)"><path d="M26 13H37V46H22Z" stroke="#1c2b31" stroke-width="1.2" fill="#303e46"/><path d="M22 9h19v6h-19z" stroke="none" stroke-width="0" fill="#e4a044"/></g></g>
+<g id="ammo_10_icon_function"><g transform="translate(32 32) rotate(20) scale(0.9500000000000001) translate(-32 -32)"><circle cx="31" cy="20" r="1.6" fill="#e4a044" stroke="#1c2b31" stroke-width="1.5"/><circle cx="31" cy="27" r="1.6" fill="#a6b6b8" stroke="#1c2b31" stroke-width="1.5"/><circle cx="31" cy="34" r="1.6" fill="#a6b6b8" stroke="#1c2b31" stroke-width="1.5"/><circle cx="31" cy="41" r="1.6" fill="#a6b6b8" stroke="#1c2b31" stroke-width="1.5"/><path d="M19 49L24 17" stroke="#a6b6b8" stroke-width="1.6" fill="none"/></g></g>
+<circle id="ammo_10_icon_grip" cx="32" cy="33" r=".2" fill="#303e46"/></g>
+</svg>

@@ -1,29 +1,123 @@
 import type {World} from '../sim.ts'
-import {stream} from '../worldgen/spatial.ts'
-import data from '../data.json' with {type:'json'}
 import type {Fixture,Interior} from './model.ts'
+import type {Ledger,Root} from '../inventory/model.ts'
+import {fuelTypes} from '../inventory/catalog.ts'
+import {addRoot,children,issue,fluid} from '../inventory/ledger.ts'
+import {collect,ground,notify,onFoot,rollDrops} from '../inventory/actors.ts'
+import {draw,profileOf,type Pick,type Profile,type StockContext} from '../inventory/profiles.ts'
+import {ageStock,setLid} from '../inventory/climate.ts'
+import {change,sceneOf} from '../worldgen/scene.ts'
+import {stream} from '../worldgen/spatial.ts'
 import {palette} from './presets.ts'
 
-export function stock(w:World,f:Interior,v:Fixture){
- const key=w.geo!.seed,rand=stream(key,'cabinet',v.id)
- const pick=palette[v.kind].stock
- if(v.kind==='lockbox'){
-  const secured=data.loot.find(p=>p.id==='secure_locker')!
-  if(rand()>=secured.nonEmpty)return []
-  const list:string[]=[]
-  const times=1+Math.floor(rand()*2)
-  for(let i=0;i<times;i++){
-   let x=Math.floor(rand()*100)
-   for(const [name,n] of Object.entries(secured.weights)){
-    x-=Number(n)
-    if(x>=0)continue
-    list.push(name==='ranged_01'&&(list.includes(name)||w.region==='training')?'ammo_01':name)
-    break
-   }
-  }
-  return list
- }
- if(!pick.length||f.program.kind==='abandoned'&&rand()<.75)return []
- return [pick[Math.floor(rand()*pick.length)]]
+export const searchable=(v:Fixture)=>!v.binding&&(['store','work'].includes(palette[v.kind].action)||!!v.grants)
+const surface=new Set(['desk','table','workbench','till','tray','duty'])
+const deep=new Set(['locker','wardrobe','files','lockbox','basket','pack','parts','trolley','pharmacy'])
+export function sections(v:Fixture){
+ if(v.kind==='pack')return [{name:'Карман',ms:600},{name:'Багаж',ms:2400}]
+ if(v.kind==='lockbox')return [{name:'Защищённая секция',ms:2400}]
+ if(surface.has(v.kind))return [{name:'Поверхность',ms:250},{name:'Ящик',ms:2400}]
+ const list=[{name:'Полка',ms:1200}]
+ if(deep.has(v.kind))list.push({name:'Дальняя секция',ms:2400})
+ return list
 }
-export const labelOf=(key:string)=>data.catalog.find(i=>i.id===key)?.name??key
+export function filled(s:Ledger,key:string){
+ return (s.searched[key]??[]).some(id=>s.roots[id]?.contents.length)
+}
+export function rolledItem(s:Ledger,root:Root,row:Pick,t:number){
+ const isFuel=fuelTypes.includes(row.id)
+ const v=issue(s,root,isFuel?row.id==='garage_08'?'garage_07':'camp_07':row.id,row.count,t)
+ if(isFuel)v.fluid=fluid(row.id,1000)
+ v.source=root.id;v.durability-=row.damage
+ if(row.damage){v.dirt=Math.ceil(row.damage/2);v.wet=Math.floor(row.damage/3)}
+ return v
+}
+/** The placement of a suitcase is tied to a building, not to the order in which rooms are visited. */
+export function activateHistory(w:World,owner:string){
+ const s=w.store,plan=sceneOf(w)?.plans.get(owner)
+ if(!s||!plan||plan.level!==0||Object.hasOwn(s.history,plan.building))return
+ s.history[plan.building]=plan.history
+ if(plan.history!=='evacuation'||!plan.access||!['house','apartments','detached','terrace'].includes(plan.kind))return
+ const b=ground(s,plan.access,'Оставленный чемодан'),v=issue(s,b,'carry_06')
+ issue(s,v,'wear_01');issue(s,v,'paper_14')
+ rollDrops(w)
+}
+function context(w:World,f:Interior,v:Fixture):StockContext{
+ const plan=sceneOf(w)!.plans.get(f.id)!,closed=!!v.key||['files','wardrobe','lockbox','locker','pharmacy','parts'].includes(v.kind)
+ const accident=Math.floor(stream(w.store!.seed,'damage-room',f.id)()*f.zones.length)
+ return {history:plan.history,closed,training:w.region==='training',
+  portable:v.kind==='pack'&&['house','apartments','detached','terrace'].includes(plan.kind),
+  volume:v.kind==='nightstand'?10000:v.kind==='pallet'?1000000:180000,maxMass:v.kind==='nightstand'?8000:150000,
+  maxLength:v.kind==='nightstand'?485:v.kind==='pallet'?2500:1550,areaHit:f.zones[accident]?.id===v.room,
+  allowWeapons:f.program.kind!=='unknown',season:w.region.endsWith('~polar')?'winter':'autumn'}
+}
+function populate(w:World,key:string,profile:Profile,ctx:StockContext,roots:Root[],guarantee?:string){
+ const s=w.store!
+ const rows=draw(s.seed,key,profile,ctx)
+ let i=guarantee?1:0
+ for(const [index,row] of rows.entries()){
+  const root=roots[Math.min(i++,roots.length-1)]
+  if(!row){(root.misses??=[]).push(index);continue}
+  rolledItem(s,root,row,0)
+ }
+ roots.forEach(r=>{r.tableVersion=1;r.profile=profile;ageStock(w,r)})
+}
+export function materialize(w:World,f:Interior,v:Fixture){
+ const s=w.store!,state=w.geo!.changes[v.id]??{}
+ if(s.searched[v.id])return s.searched[v.id].map(id=>s.roots[id])
+ if(state.broken||v.key&&!state.unlocked||!searchable(v))return []
+ activateHistory(w,f.id)
+ const ctx=context(w,f,v),cold=v.kind==='cold'||v.kind==='pharmacy'
+ const roots=sections(v).map(({name,ms},i)=>{
+  const root=addRoot(s,'sec/'+v.id+'/'+i,cold?'fridge':'furniture',v.name+' · '+name,{
+   capacityMl:ctx.volume,lengthMm:ctx.maxLength,maxLoadG:ctx.maxMass,object:v.id,where:onFoot(v.face),
+   searchMs:ms,opened:false,open:false,slot:i.toString()
+  })
+  if(cold){
+   root.cold=6000
+   if(f.id===w.sites[0].plan)root.slot='base'
+  }
+  return root
+ })
+ s.searched[v.id]=roots.map(r=>r.id)
+ // A pre-v11 emptied fixture is final. Never refill it on migration.
+ if(state.empty){roots.forEach(r=>r.opened=true);return roots}
+ let guaranteed=v.grants
+ if(guaranteed){
+  const key=issue(s,roots[0],'pocket_03')
+  key.keyOwner=guaranteed
+ }else if(v.kind==='trolley'&&w.region==='training'){
+  guaranteed='lesson'
+  issue(s,roots[0],'med_02')
+ }
+ if(!guaranteed||roots.length>1)populate(w,v.id,profileOf(f,v),ctx,roots,guaranteed)
+ const shift=f.walls.find(e=>e.key?.endsWith('/shift'))?.key
+ const flat=f.walls.find(e=>e.key?.endsWith('/flat'))?.key
+ for(const root of roots)for(const thing of children(s,root)){
+  if(thing.definitionId==='pocket_04'&&shift)thing.keyOwner=shift
+  if(thing.definitionId==='pocket_01'&&flat)thing.keyOwner=flat
+ }
+ return roots
+}
+export function vehicleStore(w:World,b:Root){
+ if(!b.tableVersion)populate(w,b.id,b.id.endsWith('glove')?'glove':'trunk',
+  {volume:b.capacityMl,maxLength:b.lengthMm,maxMass:b.maxLoadG,training:w.region==='training'},[b])
+ b.opened=true;setLid(w,b,true)
+}
+export function quickTake(w:World,id:string,f:Interior,v:Fixture){
+ const roots=materialize(w,f,v)
+ const first=roots[0]
+ if(!first)return
+ first.opened=true
+ for(const b of roots)setLid(w,b,true)
+ const names=collect(w,id,first,false)
+ change(w,v.id,{empty:!first.contents.length,open:true})
+ if(names.length||!first.contents.length)notify(w,id,(names.length?'Взято · '+names.join(', '):'Пусто')+
+  (v.grants?' · '+(v.grants.endsWith('/flat')?'квартира':'служебный замок')+' · этаж '+(v.level+1):'')+
+  (roots.length>1?' · I  Остальные секции':''))
+}
+export function fixtureLid(w:World,v:Fixture,open:boolean){
+ const s=w.store!
+ for(const k of s.searched[v.id]??[])setLid(w,s.roots[k],open)
+ change(w,v.id,{open})
+}

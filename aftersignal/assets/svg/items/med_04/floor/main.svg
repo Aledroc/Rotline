@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" stroke-linejoin="round" stroke-linecap="round">
+<g transform="matrix(1.68 .26 -.32 1.22 21 15)"><g id="med_04_floor_shape"><g transform="translate(0 5)"><path d="M13 10L28 6L53 54L39 59Z" stroke="#1c2b31" stroke-width="1.6" fill="#b99267"/><path d="M8 16L15 12L38 57L30 59Z" stroke="#1c2b31" stroke-width="1.6" fill="#955538"/></g><path d="M13 10L28 6L53 54L39 59Z" stroke="#1c2b31" stroke-width="1.6" fill="#b99267"/><path d="M8 16L15 12L38 57L30 59Z" stroke="#1c2b31" stroke-width="1.6" fill="#955538"/></g>
+<g id="med_04_floor_material"><path d="M23 11L43 50" stroke="#ffe2a0" stroke-width="2.5" fill="none"/></g>
+<g id="med_04_floor_function"><path d="M13 24L30 16M24 47L42 39" stroke="#63727a" stroke-width="7" fill="none"/><path d="M13 23L30 15M24 46L42 38" stroke="#e1e2ca" stroke-width="2" fill="none"/></g>
+<circle id="med_04_floor_grip" cx="32" cy="33" r=".2" fill="#303e46"/></g>
+</svg>

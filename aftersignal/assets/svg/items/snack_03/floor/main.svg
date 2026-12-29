@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" stroke-linejoin="round" stroke-linecap="round">
+<g transform="matrix(1.68 .26 -.32 1.22 21 15)"><g id="snack_03_floor_shape"><g transform="translate(0 5)"><g transform="translate(32 32) rotate(10) scale(0.8999999999999999 .9) translate(-32 -32)"><path d="M7 16L55 13L58 43L9 50Z" stroke="#1c2b31" stroke-width="1.6" fill="#84bdb3"/></g></g><g transform="translate(32 32) rotate(10) scale(0.8999999999999999 .9) translate(-32 -32)"><path d="M7 16L55 13L58 43L9 50Z" stroke="#1c2b31" stroke-width="1.6" fill="#84bdb3"/></g></g>
+<g id="snack_03_floor_material"><g transform="translate(32 32) rotate(10) scale(0.8999999999999999 .9) translate(-32 -32)"><path d="M19 17L45 15L47 44L21 48Z" stroke="none" stroke-width="0" fill="#ffe2a0"/></g></g>
+<g id="snack_03_floor_function"><g transform="translate(32 32) rotate(10) scale(0.8999999999999999 .9) translate(-32 -32)"><circle cx="34" cy="31" r="9" fill="#955538" stroke="#1c2b31" stroke-width="1.5"/><path d="M14 24L15 41M50 20L52 39" stroke="#e1e2ca" stroke-width="1.5" fill="none"/></g></g>
+<circle id="snack_03_floor_grip" cx="32" cy="33" r=".2" fill="#303e46"/></g>
+</svg>

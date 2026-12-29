@@ -1,0 +1,185 @@
+import type {World} from '../sim.ts'
+import type {Ledger,Receipt,Request,Revision,Root,Thing} from './model.ts'
+import {distance} from '../worldgen/spatial.ts'
+import {bin,children,combine,inside,isItem,item,mass,move,pour,rootOf} from './ledger.ts'
+import {readyActor} from './state.ts'
+import {ground,limit,notify,onFoot,stow,updateCarry} from './actors.ts'
+import {approachMs,reachables,refreshStorage,search} from './access.ts'
+import {closeCase,decay} from './climate.ts'
+import {definition} from './catalog.ts'
+import {actionName,applyItem,extraItem,actionMs} from './use.ts'
+import {reason} from './reasons.ts'
+
+const operations=new Set(['MoveItem','Split','Combine','Pour','UseItem','Drop','TakeAll','Search','Dismantle',
+ 'Pin','Load','Unseal','Refill','Salvage','Retrieve','Trade'])
+const stringId=(v:unknown)=>typeof v==='string'&&v.length>0&&v.length<=200
+const positive=(n:number)=>Number.isSafeInteger(n)&&n>=1
+const reference=(b:Revision)=>!!b&&stringId(b.id)&&Number.isSafeInteger(b.rev)&&b.rev>=0
+export function validRequest(c:Request){
+ if(!c||c.v!==1||!operations.has(c.type)||!stringId(c.commandId)||!positive(c.inputSeq)||!reference(c.from))return false
+ if(c.to!==undefined&&!reference(c.to)||c.other!==undefined&&!reference(c.other))return false
+ if(c.option!==undefined&&!stringId(c.option)||c.itemId!==undefined&&!stringId(c.itemId))return false
+ if(c.count!==undefined&&(!positive(c.count)||c.count>100000))return false
+ if(c.itemRev!==undefined&&(!Number.isSafeInteger(c.itemRev)||c.itemRev<0))return false
+ if(c.point&&(!Number.isFinite(c.point.x)||!Number.isFinite(c.point.y)))return false
+ if(['Search','Dismantle','TakeAll'].includes(c.type))return true
+ if(!c.itemId||c.type==='MoveItem'&&(!c.count||!c.to))return false
+ if(['Pour','Combine','Load'].includes(c.type)&&!c.other)return false
+ if(['Split','Pour'].includes(c.type)&&!c.count)return false
+ return true
+}
+export const ref=({id,rev}:Revision):Revision=>({id,rev})
+export const byCommand=(s:Ledger,id:string,cmd:string)=>s.receipts[id]?.find(v=>v.commandId===cmd)
+function record(w:World,id:string,c:Request,code:string,message?:string,moved?:number){
+ const s=w.store!,player=w.players[id],list=s.receipts[id]??=[]
+ const previous=byCommand(s,id,c.commandId)
+ if(previous)return previous
+ const {allowed}=reachables(w,id)
+ const visible=(id?:string)=>id&&allowed.has(id)?bin(s,id):undefined
+ const from=visible(c.from.id),to=visible(c.to?.id),result:Receipt={
+  commandId:c.commandId,code:code||'OK',state:s.rev,message:message||reason(code)||'Готово',moved,
+  from:from?ref(from):undefined,to:to?ref(to):undefined,slots:[]}
+ for(const b of [from,to])if(b)result.slots!.push({id:b.id,contents:b.contents.filter(id=>allowed.has(id))})
+ list.push(result)
+ if(list.length>64)list.shift()
+ if(player)notify(w,id,result.message,code?3:2)
+ return result
+}
+export function stopInventory(w:World,id:string,code='INTERRUPTED'){
+ const p=w.players[id],active=p.packing
+ if(!active)return
+ delete p.packing
+ return record(w,id,active.intent,code,undefined,active.moved)
+}
+type Context=ReturnType<typeof reachables>
+function check(w:World,id:string,c:Request,ctx:Context){
+ const p=w.players[id],s=w.store!
+ if(!p.online||p.wake||p.job||p.reloading||p.hp<=0||w.driver===id)return 'BUSY'
+ if(c.type==='Search'||c.type==='Dismantle'){
+  if((w.geo?.changes[c.from.id]?.rev??s.roots[c.from.id]?.rev??0)!==c.from.rev)return 'STALE_CONTAINER'
+  const b=ctx.contacts.find(v=>v.id===c.from.id&&!!v.break===(c.type==='Dismantle')&&
+   (v.section===undefined||v.section===Number(c.option??0)))
+  if(!b||b.reason)return 'NO_ACCESS'
+  if(c.type==='Dismantle'&&(c.option!=='spill'||p.carry.hands>0))return 'NEED_HANDS'
+  return ''
+ }
+ for(const r of [c.from,c.to,c.other]){
+  if(!r)continue
+  if(!ctx.allowed.has(r.id))return 'NO_ACCESS'
+  const b=bin(s,r.id)
+  if(!b||b.rev!==r.rev)return 'STALE_CONTAINER'
+  if(rootOf(s,b).kind==='market'&&c.type!=='Trade')return 'NO_ACCESS'
+ }
+ const from=bin(s,c.from.id)!,v=item(s,c.itemId??'')
+ if(c.type==='Trade'&&!ctx.roots.some(b=>b.kind==='market'))return 'NO_ACCESS'
+ if(c.type==='TakeAll'){
+  if(rootOf(s,from).owner||!from.contents.length)return 'NO_ACCESS'
+  return ''
+ }
+ if(!v||v.parent!==from.id||!ctx.allowed.has(v.id)||c.itemRev!==undefined&&v.rev!==c.itemRev)return 'STALE_CONTAINER'
+ if(c.other&&!item(s,c.other.id))return 'NO_TARGET'
+ if(c.to&&s.roots[c.to.id]?.kind==='overflow')return 'NO_ACCESS'
+ if(['UseItem','Load','Salvage','Refill','Trade'].includes(c.type)&&rootOf(s,v).owner!==id&&c.type!=='Trade')return 'NO_ACCESS'
+ if(p.progress&&[v,...inside(s,v)].some(x=>['ranged_01','ammo_01','ammo_08'].includes(x.definitionId)))return 'BUSY'
+ if((p.inserted||p.ammo)&&[v,...inside(s,v)].some(x=>x.id===p.gunId||x.definitionId==='ranged_01')&&
+  (['Drop','Salvage','Trade'].includes(c.type)||c.to&&rootOf(s,bin(s,c.to.id)!).owner!==id))return 'BUSY'
+ if(c.type==='Split'&&(c.count??0)>=v.count)return 'BAD_COUNT'
+ if(['MoveItem','Drop','Retrieve'].includes(c.type)&&(c.count??1)>v.count)return 'BAD_COUNT'
+ return ''
+}
+function info(w:World,id:string,c:Request,ctx:Context){
+ const s=w.store!,from=bin(s,c.from.id),v=item(s,c.itemId??'')
+ const ms=from?approachMs(w,id,from):0
+ if(c.type==='Search'||c.type==='Dismantle'){
+  const option=ctx.contacts.find(a=>a.id===c.from.id&&!!a.break===(c.type==='Dismantle')&&
+   (a.section===undefined||a.section===Number(c.option??0)))!
+  return {ms:option.ms,label:option.label}
+ }
+ switch(c.type){
+  case 'UseItem':return {ms:ms+actionMs(v!),label:actionName(v!)}
+  case 'Pin':return {ms:0,label:'Отметка'}
+  case 'Pour':return {ms:ms+Math.max(500,(c.count??1)*1.5),label:'Переливание'}
+  case 'TakeAll':return {ms:400,label:'Забрать по очереди'}
+  case 'Salvage':return {ms:ms+2700,label:'Разобрать вещь'}
+  case 'Split':return {ms:250,label:'Разделить'}
+  case 'Combine':return {ms:250,label:'Соединить'}
+  case 'Unseal':return {ms:ms+250,label:'Защёлка кейса'}
+  default:return {ms:Math.max(ms,400),label:definition(v!.definitionId).name}
+ }
+}
+export function beginInventory(w:World,id:string,c:Request):Receipt|undefined{
+ if(!validRequest(c))return {commandId:'',code:'BAD_COMMAND',message:reason('BAD_COMMAND'),state:0}
+ const p=readyActor(w,id),s=w.store!
+ const past=byCommand(s,id,c.commandId)
+ if(past)return past
+ if(p.packing?.intent.commandId===c.commandId)return
+ if(p.packing)return record(w,id,c,'BUSY')
+ const ctx=reachables(w,id),code=check(w,id,c,ctx)
+ if(code)return record(w,id,c,code)
+ const {ms,label}=info(w,id,c,ctx)
+ const job=p.packing={intent:structuredClone(c),label,start:w.t,until:w.t+Math.ceil(ms/50),origin:onFoot(p),hp:p.hp}
+ if(c.type==='TakeAll'){
+  const priority=(v:Thing)=>p.pinned?.includes(v.id)?0:1
+  const queue=children(s,bin(s,c.from.id)!).sort((a,b)=>priority(a)-priority(b)||mass(s,a)-mass(s,b)||a.id.localeCompare(b.id,'en'))
+  Object.assign(job,{queue:queue.map(v=>v.id),moved:0})
+ }
+ if(ms===0)return advanceInventory(w,id,false)
+}
+function perform(w:World,id:string,c:Request,from:Root|Thing,v:Thing){
+ const p=w.players[id],s=w.store!,dest=c.to?bin(s,c.to.id)!:undefined
+ const other=c.other?item(s,c.other.id)!:undefined,max=limit(p)
+ if(c.type==='MoveItem'&&dest&&isItem(dest)&&definition(dest.definitionId).accepts&&dest.definitionId!=='clinic_05')return {code:'Выберите «Установить питание»'}
+ if(c.type==='MoveItem'&&dest)return move(s,v,dest,c.count!,{limit:max})
+ if(c.type==='Split')return move(s,v,from,c.count!,{limit:max})
+ if(c.type==='Combine')return {code:combine(s,v,other!),id:other!.id}
+ if(c.type==='Pour')return {code:pour(s,v,other!,c.count!,max)}
+ if(c.type==='Drop'){
+  if(rootOf(s,from).owner!==id)return {code:'NO_ACCESS'}
+  return move(s,v,ground(s,p),c.count??v.count)
+ }
+ if(c.type==='Retrieve')return stow(s,id,v,c.count??v.count,max)
+ if(c.type==='Unseal')return {code:closeCase(w,v)}
+ if(c.type==='Pin'){
+  const pinned=new Set(p.pinned)
+  if(pinned.has(v.id))pinned.delete(v.id)
+  else pinned.add(v.id)
+  p.pinned=[...pinned].slice(-60)
+  return {code:''}
+ }
+ if(c.type==='UseItem')return applyItem(w,id,v,other,c)
+ return extraItem(w,id,v,other,c)
+}
+export function advanceInventory(w:World,id:string,moving:boolean):Receipt|undefined{
+ const p=w.players[id],s=w.store!,q=p.packing
+ if(!q)return
+ const c=q.intent
+ if(moving||!p.online||p.hp<q.hp-.01||p.hp<=0||p.level!==q.origin.level||distance(p,q.origin)>.12)
+  return stopInventory(w,id)
+ if(w.t<q.until)return
+ decay(w)
+ const code=check(w,id,c,reachables(w,id))
+ if(code)return stopInventory(w,id,code)
+ let result:{code:string,id?:string,message?:string}
+ if(c.type==='Search'||c.type==='Dismantle'){
+  result={code:search(w,id,c),message:c.type==='Search'?'Секция открыта':'Содержимое и материалы на полу'}
+ }else if(c.type==='TakeAll'){
+  const v=item(s,q.queue!.shift()!)
+  if(!v||v.parent!==c.from.id)return stopInventory(w,id,'STALE_CONTAINER')
+  result=stow(s,id,v,v.count,limit(p))
+  if(!result.code){
+   q.moved=(q.moved??0)+1
+   c.from.rev=bin(s,c.from.id)!.rev
+   result.message='Взято · '+q.moved
+  }
+ }else result=perform(w,id,c,bin(s,c.from.id)!,item(s,c.itemId!)!)
+ if(result.code)return stopInventory(w,id,result.code)
+ updateCarry(w);refreshStorage(w)
+ w.events.push({...onFoot(p),type:'use',t:w.t})
+ if(q.queue?.length){
+  q.start=w.t;q.until=w.t+8;return
+ }
+ delete p.packing
+ const answer=record(w,id,c,'',result.message,q.moved)
+ if('id' in result&&result.id)answer.itemId=result.id
+ return answer
+}

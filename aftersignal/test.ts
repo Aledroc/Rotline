@@ -1,4 +1,6 @@
 import test from 'node:test'
+import {grant} from './inventory/actors.ts'
+import {leavePack} from './inventory/state.ts'
 import assert from 'node:assert/strict'
 import {fresh,hero,tick,action,visible,interaction,dist,door,type Point} from './sim.ts'
 import data from './data.json' with {type:'json'}
@@ -159,7 +161,8 @@ test('Один двор • войти, закрыться, обыскать я�
  assert.equal(p.bag.signal_01,1)
  walk(1,0,22);walk(0,-1,25)
  w.mobs=[{...w.mobs[0],x:904,y:912,hp:3,cool:0}]
- p.bag.ranged_01=1;p.bag.ammo_08=1;p.bag.ammo_01=1
+ for(const key of ['ranged_01','ammo_08','ammo_01'])grant(w,'a',key)
+ assert.equal(p.bag.ammo_01,1)
  action(w,'a','KeyR',p);walk(0,0,41)
  action(w,'a','hit',{x:0,y:-1})
  assert.equal(w.mobs.length,0)
@@ -419,7 +422,8 @@ test('Снабжение • выход, рюкзак погибшего и ра
  at(b,0);use('b')
  assert.equal(b.bag.drink_01,1)
  assert.deepEqual(a.bag,{})
- w.dead.push({x:b.x,y:b.y,bag:b.bag});b.bag={}
+ leavePack(w,'b');b.bag={}
+ assert.equal(w.dead[0].bag.drink_01,1)
  assert.match(target(w,'b').text,/сумки/)
  use('b');assert.equal(w.dead.length,0)
  b.water=50;action(w,'b','KeyV',b);use('b')

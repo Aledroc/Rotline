@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" stroke-linejoin="round" stroke-linecap="round">
+<g transform="scale(2)"><g id="camp_08_icon_shape"><g transform="translate(32 32) rotate(6) scale(0.8999999999999999 .9) translate(-32 -32)"><rect x="21" y="8" width="22" height="47" rx="5" fill="#538494" stroke="#1c2b31" stroke-width="1.8"/></g></g>
+<g id="camp_08_icon_material"><g transform="translate(32 32) rotate(6) scale(0.8999999999999999 .9) translate(-32 -32)"><rect x="24" y="18" width="16" height="24" rx="1" fill="#84bdb3" stroke="#1c2b31" stroke-width="1.8"/></g></g>
+<g id="camp_08_icon_function"><g transform="translate(32 32) rotate(6) scale(0.8999999999999999 .9) translate(-32 -32)"><path d="M28 20V40M33 20V40M38 20V40" stroke="#303e46" stroke-width="2" fill="none"/></g></g>
+<circle id="camp_08_icon_grip" cx="32" cy="33" r=".2" fill="#303e46"/></g>
+</svg>

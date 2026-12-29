@@ -32,10 +32,11 @@ export async function playtest({world,port,viewport={width:1280,height:720}},run
    const page=await browser.newPage({viewport,locale:'ru-RU'})
    pages.push(page)
    page.setDefaultTimeout(12000)
-   const view={page,id,frames:0,conflicts:[]}
+   const view={page,id,frames:0,conflicts:[],receipts:[]}
    page.on('pageerror',err=>errors.push(err.stack))
    page.on('console',message=>{if(message.type()==='error')errors.push(message.text())})
    if(id)await page.addInitScript(({slot,id,region,large})=>{
+    if(location.hostname!=='127.0.0.1')return
     localStorage.setItem('after-'+slot,id)
     localStorage.setItem('district',region)
     localStorage.setItem('large',String(large))
@@ -47,6 +48,8 @@ export async function playtest({world,port,viewport={width:1280,height:720}},run
     socket.on('framereceived',({payload})=>{
      const packet=JSON.parse(payload.toString())
      if(packet.tiles)view.tiles=packet.tiles
+     if(packet.inventory)view.inventory=packet.inventory
+     if(packet.receipt)view.receipts.push(packet.receipt)
      if(packet.conflict)view.conflicts.push(packet.conflict)
      if(packet.players){view.world=packet;view.me=packet.players[view.id];view.frames++}
     })

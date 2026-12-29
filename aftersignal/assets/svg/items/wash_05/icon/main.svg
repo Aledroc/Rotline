@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" stroke-linejoin="round" stroke-linecap="round">
+<g transform="scale(2)"><g id="wash_05_icon_shape"><g transform="translate(32 32) rotate(5) scale(0.84 .9) translate(-32 -32)"><rect x="7" y="13" width="50" height="38" rx="1" fill="#b4443f" stroke="#1c2b31" stroke-width="1.8"/></g></g>
+<g id="wash_05_icon_material"><g transform="translate(32 32) rotate(5) scale(0.84 .9) translate(-32 -32)"><rect x="11" y="17" width="42" height="30" rx="1" fill="#b99267" stroke="#1c2b31" stroke-width="1.8"/></g></g>
+<g id="wash_05_icon_function"><g transform="translate(32 32) rotate(5) scale(0.84 .9) translate(-32 -32)"><path d="M13 23H51M13 31H51M13 39H51" stroke="#955538" stroke-width="1.8" fill="none"/></g></g>
+<circle id="wash_05_icon_grip" cx="32" cy="33" r=".2" fill="#303e46"/></g>
+</svg>

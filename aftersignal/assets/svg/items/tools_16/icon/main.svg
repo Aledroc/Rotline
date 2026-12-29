@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" stroke-linejoin="round" stroke-linecap="round">
+<g transform="scale(2)"><g id="tools_16_icon_shape"><rect x="15" y="6" width="32" height="49" rx="5" fill="#e4a044" stroke="#1c2b31" stroke-width="2.5"/><path d="M24 51V56Q23 61 9 56V31M41 49V57Q56 61 55 42V31" stroke="#63727a" stroke-width="2.4" fill="none"/></g>
+<g id="tools_16_icon_material"><rect x="18" y="9" width="26" height="43" rx="2" fill="#303e46" stroke="#1c2b31" stroke-width="1.8"/><rect x="20" y="12" width="22" height="13" rx="1" fill="#84bdb3" stroke="#1c2b31" stroke-width="1.8"/><circle cx="31" cy="37" r="9" fill="#63727a" stroke="#1c2b31" stroke-width="1.5"/></g>
+<g id="tools_16_icon_function"><path d="M25 19H37M31 32V42" stroke="#1c2b31" stroke-width="2" fill="none"/><circle cx="25" cy="48" r="2" fill="#b4443f" stroke="#1c2b31" stroke-width="1.5"/><circle cx="38" cy="48" r="2" fill="#e4a044" stroke="#1c2b31" stroke-width="1.5"/><path d="M55 41V24" stroke="#b4443f" stroke-width="3" fill="none"/><path d="M9 38V25" stroke="#a6b6b8" stroke-width="3" fill="none"/></g>
+<circle id="tools_16_icon_grip" cx="32" cy="33" r=".2" fill="#303e46"/></g>
+</svg>

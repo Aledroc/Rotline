@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" stroke-linejoin="round" stroke-linecap="round">
+<g transform="matrix(1.68 .26 -.32 1.22 21 15)"><g id="garage_08_floor_shape"><g transform="translate(0 5)"><path d="M32 6Q54 30 51 41C47 60 17 61 13 41Q10 30 32 6" stroke="#1c2b31" stroke-width="1.6" fill="#e4a044"/></g><path d="M32 6Q54 30 51 41C47 60 17 61 13 41Q10 30 32 6" stroke="#1c2b31" stroke-width="1.6" fill="#e4a044"/></g>
+<g id="garage_08_floor_material"><path d="M31 13L19 32" stroke="#ffe2a0" stroke-width="2.4" fill="none"/></g>
+<g id="garage_08_floor_function"><path d="M33 21L23 38H31L29 48L42 31H34Z" stroke="#1c2b31" stroke-width="1.6" fill="#303e46"/></g>
+<circle id="garage_08_floor_grip" cx="32" cy="33" r=".2" fill="#303e46"/></g>
+</svg>

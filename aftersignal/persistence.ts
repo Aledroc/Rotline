@@ -1,3 +1,4 @@
+import {restoreInventory} from './inventory/state.ts'
 import {weapon} from './reload.ts'
 import {campaign,dropCargo} from './campaign.ts'
 import {cfg,body,needs,checkLots,type World} from './sim.ts'
@@ -52,6 +53,15 @@ if(w.version===9&&target>=10){
  if(w.geo)w.geo.interiors=INTERIOR_VERSION
  w.version=10
 }
+if(w.version===10&&target>=11){
+ delete w.store
+ w.drops=[]
+ for(const p of Object.values(w.players)){
+  p.carry={massG:0,hands:0,comfortG:16000}
+  delete p.packing
+ }
+ w.version=11
+}
 if(w.version!==target)throw Error('Несовместимый мир')
 return w
 }
@@ -94,5 +104,6 @@ w.driver=''
 w.lamps??=false
 w.region??=''
 checkLots(w)
+restoreInventory(w)
 return w
 }

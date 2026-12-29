@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" stroke-linejoin="round" stroke-linecap="round">
+<g transform="matrix(1.68 .26 -.32 1.22 21 15)"><g id="melee_03_floor_shape"><g transform="translate(0 5)"><g transform="rotate(33 32 32)"><rect x="27" y="5" width="10" height="54" rx="4" fill="#303e46" stroke="#1c2b31" stroke-width="1.8"/></g></g><g transform="rotate(33 32 32)"><rect x="27" y="5" width="10" height="54" rx="4" fill="#303e46" stroke="#1c2b31" stroke-width="1.8"/></g></g>
+<g id="melee_03_floor_material"><g transform="rotate(33 32 32)"><rect x="26" y="36" width="12" height="16" rx="2" fill="#63727a" stroke="#1c2b31" stroke-width="1.8"/><path d="M29 9V31" stroke="#a6b6b8" stroke-width="1.5" fill="none"/></g></g>
+<g id="melee_03_floor_function"><g transform="rotate(33 32 32)"><path d="M24 34H40M26 54H38" stroke="#1c2b31" stroke-width="3.8" fill="none"/><path d="M27 41H37M27 46H37" stroke="#303e46" stroke-width="2" fill="none"/></g></g>
+<circle id="melee_03_floor_grip" cx="32" cy="33" r=".2" fill="#303e46"/></g>
+</svg>

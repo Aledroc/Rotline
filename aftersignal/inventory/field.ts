@@ -1,0 +1,140 @@
+import {definition,tickHour} from './catalog.ts'
+import {move,touch} from './ledger.ts'
+import {carrying,ground,notify,onFoot,wear,grant} from './actors.ts'
+import {drain,useUnit} from './care.ts'
+import {discharge} from './loadout.ts'
+import {clear,visible,target,type World} from '../sim.ts'
+import {planAt,sceneOf,waterAt} from '../worldgen/scene.ts'
+import {distance} from '../worldgen/spatial.ts'
+import type {Request,Thing} from './model.ts'
+
+function write(w:World,id:string,text:string){
+ const p=w.players[id]
+ p.notes=[...(p.notes??[]),text].slice(-30)
+}
+export function outdoors(w:World,id:string,v:Thing,c:Request):string|undefined{
+ const s=w.store!,p=w.players[id],d=definition(v.definitionId),a=d.action,here=onFoot(p),scene=sceneOf(w)
+ const opt=c.point&&distance(p,c.point)<=12?{x:c.point.x,y:c.point.y,level:p.level}:here
+ const mark=(label:string,at=here,until=w.t+160)=>{p.mark={...at,label,until}}
+ const active=(kind:string,duration:number)=>{(s.spots??=[]).push({...opt,kind,until:w.t+duration})}
+ if(['throw','alarm','whistle','flare','smoke','mark'].includes(a)){
+  if(!clear(w,opt)||!visible(w,p,opt,false))return 'NO_ACCESS'
+  if(a==='mark'){
+   mark('Метка мелом',opt,w.t+12*tickHour);wear(s,v,10);return ''
+  }
+  if(a==='flare'||a==='smoke'){
+   active(a,400);useUnit(s,v)
+   mark(a==='flare'?'Сигнал':'Дым',opt,w.t+400);return ''
+  }
+  w.noise={...opt,end:w.t+(a==='whistle'?40:a==='throw'?240:160)}
+  w.events.push({...opt,t:w.t,type:'noise'})
+  if(a==='throw')useUnit(s,v)
+  else wear(s,v,2)
+  return ''
+ }
+ if(['spot','compass','read','time','record','receive','transmit'].includes(a)){
+  if(a==='transmit'){
+   if(!discharge(w,id,v,2))return 'Нужны две заряженные батарейки AA'
+   const recipients=Object.entries(w.players).filter(([k,q])=>q.online&&k!==id&&
+    (w.radio&&w.charge>0||distance(q,p)<120)&&carrying(s,k,'signal_02')?.charge)
+   for(const [k,q] of recipients){
+    q.mark={...here,label:'Напарник · рация',until:w.t+160}
+    notify(w,k,'Напарник на связи · метка на 8 с')
+   }
+   write(w,id,'87,4 МГц · ответов '+recipients.length)
+   w.events.push({...here,type:'radio',t:w.t});return ''
+  }
+  if(a==='spot'){
+   const found=w.mobs.filter(m=>distance(p,m)<=55&&visible(w,p,m)).sort((a,b)=>distance(a,p)-distance(b,p))[0]
+   if(found)mark('Угроза',onFoot(found))
+   else mark('В секторе спокойно')
+  }
+  if(a==='compass'){
+   const goal=target(w,id)
+   const bearing=Math.round(Math.atan2(goal.p.x-p.x,goal.p.y-p.y)*180/Math.PI+360)%360
+   write(w,id,goal.text+' · '+bearing+'° · '+Math.round(distance(p,goal.p))+' м')
+   mark(goal.text,onFoot(goal.p))
+  }
+  if(a==='read'){
+   const clue=({paper_01:'В мастерской работает обмен. Откройте I рядом со стойкой.',paper_05:'Служебный ключ ищите в ключнице дежурного.',paper_06:'Груз предназначен мастерской.',paper_07:'Холод и приёмник расходуют 56 Вт.',paper_08:'Пуск требует заряда не ниже 15%.',paper_09:'Мокрую ткань можно высушить полотенцем.',paper_10:'Четыре порции воды на грядку.',paper_11:'Овощи готовьте в кастрюле у тепла.',paper_12:'В рацию входят две батарейки AA.'} as Record<string,string>)[d.id]
+   p.knowledge=Array.from(new Set([...(p.knowledge??[]),d.id]))
+   write(w,id,d.name+' · '+(clue??('Отметка смены · '+Math.round(p.x)+' / '+Math.round(p.y))))
+  }
+  if(a==='record'){
+   mark(d.name,here,w.t+tickHour*24)
+   write(w,id,d.name+' · '+Math.round(p.x)+' / '+Math.round(p.y)+' · '+target(w,id).text)
+  }
+  if(a==='time'){
+   const day=(18*60+20+Math.floor(w.t/50))%1440
+   write(w,id,Math.floor(day/60)+':'+String(day%60).padStart(2,'0')+' · день '+(1+Math.floor(w.t/72000)))
+  }
+  if(a==='receive'){
+   write(w,id,w.sent?'«Вижу лампу. Уже иду».':'87,4 МГц · «Пока горит зелёная…»')
+   mark('Эфир',onFoot(w.sites[0]))
+  }
+  wear(s,v,.25)
+  return ''
+ }
+ if(a==='light'){
+  if(!v.active){
+   if(v.definitionId!=='utility_05'&&!discharge(w,id,v,1))return 'NO_CHARGE'
+   p.light=true;p.lightUntil=w.t+tickHour*2
+   if(v.definitionId==='utility_05'){useUnit(s,v);return ''}
+   v.active=true
+  }else{v.active=false;p.light=false}
+  touch(s,v);return ''
+ }
+ if(a==='ignite'){
+  p.heatUntil=w.t+tickHour
+  active('fire',tickHour)
+  if(d.id==='camp_12')wear(s,v,3)
+  else useUnit(s,v)
+  return ''
+ }
+ if(['shelter','place','coolRoom'].includes(a)){
+  const b=ground(s,p,d.name)
+  const result=move(s,v,b)
+  if(result.code)return result.code
+  v.active=true;touch(s,v)
+  if(a==='shelter'){p.energy=Math.min(p.energy+18,100);p.heatUntil=w.t+tickHour}
+  if(a==='coolRoom')p.fever=Math.max(0,(p.fever??0)-10)
+  s.base.comfort+=a==='place'?2:1
+  return ''
+ }
+ if(a==='rest'||a==='remember'||a==='play'){
+  if(a==='rest')p.energy=Math.min(100,p.energy+14)
+  else {p.morale=Math.min(100,(p.morale??60)+6);p.panic=Math.max(0,(p.panic??0)-8)}
+  if(a==='play')w.events.push({...here,t:w.t,type:'use'})
+  wear(s,v,.5)
+  return ''
+ }
+ if(a==='fish'){
+  if(!scene||p.level||!waterAt(scene,p,3))return 'Подойдите к берегу'
+  const rod=carrying(s,id,'farm_13'),line=carrying(s,id,'farm_14'),hook=carrying(s,id,'farm_15'),bait=carrying(s,id,'farm_16')
+  if(!rod||!line||!hook||!bait)return 'Нужны удочка, леска, крючок и наживка'
+  wear(s,rod,1);wear(s,line,2);wear(s,hook,2);useUnit(s,bait)
+  grant(w,id,'fresh_13')
+  return ''
+ }
+ if(['till','sow','fertilize','irrigate'].includes(a)){
+  if(p.level||p.track||scene&&(planAt(scene,p)||waterAt(scene,p)))return 'Нужна земля на улице'
+  const plots=s.plots??=[],plot=plots.find(b=>distance(b,p)<.95)
+  if(a==='till'){
+   if(!plot)plots.push({...here,water:0,nutrients:50,stage:0,last:w.t})
+   else if(plot.stage>=100){grant(w,id,'fresh_02',3);delete plot.seed;plot.stage=0;plot.water=0}
+   else plot.nutrients=Math.min(100,plot.nutrients+10)
+   wear(s,v,2);return ''
+  }
+  if(!plot)return 'Подготовьте грядку'
+  if(a==='sow'){
+   if(plot.seed)return 'NO_SLOT'
+   plot.seed=d.id;plot.last=w.t;useUnit(s,v)
+  }else if(a==='fertilize'){
+   plot.nutrients=Math.min(100,plot.nutrients+35);useUnit(s,v)
+  }else{
+   if(!v.fluid?.type.startsWith('drink_')||!drain(s,v,250))return 'Наберите воду в лейку'
+   plot.water=Math.min(100,plot.water+20)
+  }
+  return ''
+ }
+}

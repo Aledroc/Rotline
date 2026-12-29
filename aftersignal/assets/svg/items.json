@@ -1,0 +1,4231 @@
+{
+ "version": 1,
+ "source": "tools/draw-items.mjs",
+ "reference": "AfterSignal_Prompt.md §18",
+ "rights": "Original procedural SVG for Rotline",
+ "credit": "Rotline · Codex",
+ "palette": 1,
+ "units": "svg",
+ "size": 128,
+ "poses": {
+  "icon": {
+   "pivot": [
+    64,
+    64
+   ],
+   "display": 48
+  },
+  "floor": {
+   "pivot": [
+    64,
+    86
+   ],
+   "display": 24
+  }
+ },
+ "columns": 20,
+ "sprites": {
+  "drink_01": {
+   "index": 0,
+   "material": "drink",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/drink_01/icon/main.svg",
+   "floor": "assets/svg/items/drink_01/floor/main.svg"
+  },
+  "drink_02": {
+   "index": 1,
+   "material": "drink",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/drink_02/icon/main.svg",
+   "floor": "assets/svg/items/drink_02/floor/main.svg"
+  },
+  "drink_03": {
+   "index": 2,
+   "material": "drink",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/drink_03/icon/main.svg",
+   "floor": "assets/svg/items/drink_03/floor/main.svg"
+  },
+  "drink_04": {
+   "index": 3,
+   "material": "drink",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/drink_04/icon/main.svg",
+   "floor": "assets/svg/items/drink_04/floor/main.svg"
+  },
+  "drink_05": {
+   "index": 4,
+   "material": "drink",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/drink_05/icon/main.svg",
+   "floor": "assets/svg/items/drink_05/floor/main.svg"
+  },
+  "drink_06": {
+   "index": 5,
+   "material": "drink",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/drink_06/icon/main.svg",
+   "floor": "assets/svg/items/drink_06/floor/main.svg"
+  },
+  "drink_07": {
+   "index": 6,
+   "material": "drink",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/drink_07/icon/main.svg",
+   "floor": "assets/svg/items/drink_07/floor/main.svg"
+  },
+  "drink_08": {
+   "index": 7,
+   "material": "drink",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/drink_08/icon/main.svg",
+   "floor": "assets/svg/items/drink_08/floor/main.svg"
+  },
+  "drink_09": {
+   "index": 8,
+   "material": "drink",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/drink_09/icon/main.svg",
+   "floor": "assets/svg/items/drink_09/floor/main.svg"
+  },
+  "drink_10": {
+   "index": 9,
+   "material": "drink",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/drink_10/icon/main.svg",
+   "floor": "assets/svg/items/drink_10/floor/main.svg"
+  },
+  "drink_11": {
+   "index": 10,
+   "material": "drink",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/drink_11/icon/main.svg",
+   "floor": "assets/svg/items/drink_11/floor/main.svg"
+  },
+  "drink_12": {
+   "index": 11,
+   "material": "drink",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/drink_12/icon/main.svg",
+   "floor": "assets/svg/items/drink_12/floor/main.svg"
+  },
+  "pantry_01": {
+   "index": 12,
+   "material": "pantry",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/pantry_01/icon/main.svg",
+   "floor": "assets/svg/items/pantry_01/floor/main.svg"
+  },
+  "pantry_02": {
+   "index": 13,
+   "material": "pantry",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/pantry_02/icon/main.svg",
+   "floor": "assets/svg/items/pantry_02/floor/main.svg"
+  },
+  "pantry_03": {
+   "index": 14,
+   "material": "pantry",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/pantry_03/icon/main.svg",
+   "floor": "assets/svg/items/pantry_03/floor/main.svg"
+  },
+  "pantry_04": {
+   "index": 15,
+   "material": "pantry",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/pantry_04/icon/main.svg",
+   "floor": "assets/svg/items/pantry_04/floor/main.svg"
+  },
+  "pantry_05": {
+   "index": 16,
+   "material": "pantry",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/pantry_05/icon/main.svg",
+   "floor": "assets/svg/items/pantry_05/floor/main.svg"
+  },
+  "pantry_06": {
+   "index": 17,
+   "material": "pantry",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/pantry_06/icon/main.svg",
+   "floor": "assets/svg/items/pantry_06/floor/main.svg"
+  },
+  "pantry_07": {
+   "index": 18,
+   "material": "pantry",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/pantry_07/icon/main.svg",
+   "floor": "assets/svg/items/pantry_07/floor/main.svg"
+  },
+  "pantry_08": {
+   "index": 19,
+   "material": "pantry",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/pantry_08/icon/main.svg",
+   "floor": "assets/svg/items/pantry_08/floor/main.svg"
+  },
+  "pantry_09": {
+   "index": 20,
+   "material": "pantry",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/pantry_09/icon/main.svg",
+   "floor": "assets/svg/items/pantry_09/floor/main.svg"
+  },
+  "pantry_10": {
+   "index": 21,
+   "material": "pantry",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/pantry_10/icon/main.svg",
+   "floor": "assets/svg/items/pantry_10/floor/main.svg"
+  },
+  "pantry_11": {
+   "index": 22,
+   "material": "pantry",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/pantry_11/icon/main.svg",
+   "floor": "assets/svg/items/pantry_11/floor/main.svg"
+  },
+  "pantry_12": {
+   "index": 23,
+   "material": "pantry",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/pantry_12/icon/main.svg",
+   "floor": "assets/svg/items/pantry_12/floor/main.svg"
+  },
+  "pantry_13": {
+   "index": 24,
+   "material": "pantry",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/pantry_13/icon/main.svg",
+   "floor": "assets/svg/items/pantry_13/floor/main.svg"
+  },
+  "pantry_14": {
+   "index": 25,
+   "material": "pantry",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/pantry_14/icon/main.svg",
+   "floor": "assets/svg/items/pantry_14/floor/main.svg"
+  },
+  "pantry_15": {
+   "index": 26,
+   "material": "pantry",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/pantry_15/icon/main.svg",
+   "floor": "assets/svg/items/pantry_15/floor/main.svg"
+  },
+  "pantry_16": {
+   "index": 27,
+   "material": "pantry",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/pantry_16/icon/main.svg",
+   "floor": "assets/svg/items/pantry_16/floor/main.svg"
+  },
+  "cans_01": {
+   "index": 28,
+   "material": "cans",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/cans_01/icon/main.svg",
+   "floor": "assets/svg/items/cans_01/floor/main.svg"
+  },
+  "cans_02": {
+   "index": 29,
+   "material": "cans",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/cans_02/icon/main.svg",
+   "floor": "assets/svg/items/cans_02/floor/main.svg"
+  },
+  "cans_03": {
+   "index": 30,
+   "material": "cans",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/cans_03/icon/main.svg",
+   "floor": "assets/svg/items/cans_03/floor/main.svg"
+  },
+  "cans_04": {
+   "index": 31,
+   "material": "cans",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/cans_04/icon/main.svg",
+   "floor": "assets/svg/items/cans_04/floor/main.svg"
+  },
+  "cans_05": {
+   "index": 32,
+   "material": "cans",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/cans_05/icon/main.svg",
+   "floor": "assets/svg/items/cans_05/floor/main.svg"
+  },
+  "cans_06": {
+   "index": 33,
+   "material": "cans",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/cans_06/icon/main.svg",
+   "floor": "assets/svg/items/cans_06/floor/main.svg"
+  },
+  "cans_07": {
+   "index": 34,
+   "material": "cans",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/cans_07/icon/main.svg",
+   "floor": "assets/svg/items/cans_07/floor/main.svg"
+  },
+  "cans_08": {
+   "index": 35,
+   "material": "cans",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/cans_08/icon/main.svg",
+   "floor": "assets/svg/items/cans_08/floor/main.svg"
+  },
+  "cans_09": {
+   "index": 36,
+   "material": "cans",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/cans_09/icon/main.svg",
+   "floor": "assets/svg/items/cans_09/floor/main.svg"
+  },
+  "cans_10": {
+   "index": 37,
+   "material": "cans",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/cans_10/icon/main.svg",
+   "floor": "assets/svg/items/cans_10/floor/main.svg"
+  },
+  "cans_11": {
+   "index": 38,
+   "material": "cans",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/cans_11/icon/main.svg",
+   "floor": "assets/svg/items/cans_11/floor/main.svg"
+  },
+  "cans_12": {
+   "index": 39,
+   "material": "cans",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/cans_12/icon/main.svg",
+   "floor": "assets/svg/items/cans_12/floor/main.svg"
+  },
+  "fresh_01": {
+   "index": 40,
+   "material": "fresh",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/fresh_01/icon/main.svg",
+   "floor": "assets/svg/items/fresh_01/floor/main.svg"
+  },
+  "fresh_02": {
+   "index": 41,
+   "material": "fresh",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/fresh_02/icon/main.svg",
+   "floor": "assets/svg/items/fresh_02/floor/main.svg"
+  },
+  "fresh_03": {
+   "index": 42,
+   "material": "fresh",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/fresh_03/icon/main.svg",
+   "floor": "assets/svg/items/fresh_03/floor/main.svg"
+  },
+  "fresh_04": {
+   "index": 43,
+   "material": "fresh",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/fresh_04/icon/main.svg",
+   "floor": "assets/svg/items/fresh_04/floor/main.svg"
+  },
+  "fresh_05": {
+   "index": 44,
+   "material": "fresh",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/fresh_05/icon/main.svg",
+   "floor": "assets/svg/items/fresh_05/floor/main.svg"
+  },
+  "fresh_06": {
+   "index": 45,
+   "material": "fresh",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/fresh_06/icon/main.svg",
+   "floor": "assets/svg/items/fresh_06/floor/main.svg"
+  },
+  "fresh_07": {
+   "index": 46,
+   "material": "fresh",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/fresh_07/icon/main.svg",
+   "floor": "assets/svg/items/fresh_07/floor/main.svg"
+  },
+  "fresh_08": {
+   "index": 47,
+   "material": "fresh",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/fresh_08/icon/main.svg",
+   "floor": "assets/svg/items/fresh_08/floor/main.svg"
+  },
+  "fresh_09": {
+   "index": 48,
+   "material": "fresh",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/fresh_09/icon/main.svg",
+   "floor": "assets/svg/items/fresh_09/floor/main.svg"
+  },
+  "fresh_10": {
+   "index": 49,
+   "material": "fresh",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/fresh_10/icon/main.svg",
+   "floor": "assets/svg/items/fresh_10/floor/main.svg"
+  },
+  "fresh_11": {
+   "index": 50,
+   "material": "fresh",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/fresh_11/icon/main.svg",
+   "floor": "assets/svg/items/fresh_11/floor/main.svg"
+  },
+  "fresh_12": {
+   "index": 51,
+   "material": "fresh",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/fresh_12/icon/main.svg",
+   "floor": "assets/svg/items/fresh_12/floor/main.svg"
+  },
+  "fresh_13": {
+   "index": 52,
+   "material": "fresh",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/fresh_13/icon/main.svg",
+   "floor": "assets/svg/items/fresh_13/floor/main.svg"
+  },
+  "fresh_14": {
+   "index": 53,
+   "material": "fresh",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/fresh_14/icon/main.svg",
+   "floor": "assets/svg/items/fresh_14/floor/main.svg"
+  },
+  "fresh_15": {
+   "index": 54,
+   "material": "fresh",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/fresh_15/icon/main.svg",
+   "floor": "assets/svg/items/fresh_15/floor/main.svg"
+  },
+  "fresh_16": {
+   "index": 55,
+   "material": "fresh",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/fresh_16/icon/main.svg",
+   "floor": "assets/svg/items/fresh_16/floor/main.svg"
+  },
+  "snack_01": {
+   "index": 56,
+   "material": "snack",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/snack_01/icon/main.svg",
+   "floor": "assets/svg/items/snack_01/floor/main.svg"
+  },
+  "snack_02": {
+   "index": 57,
+   "material": "snack",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/snack_02/icon/main.svg",
+   "floor": "assets/svg/items/snack_02/floor/main.svg"
+  },
+  "snack_03": {
+   "index": 58,
+   "material": "snack",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/snack_03/icon/main.svg",
+   "floor": "assets/svg/items/snack_03/floor/main.svg"
+  },
+  "snack_04": {
+   "index": 59,
+   "material": "snack",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/snack_04/icon/main.svg",
+   "floor": "assets/svg/items/snack_04/floor/main.svg"
+  },
+  "snack_05": {
+   "index": 60,
+   "material": "snack",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/snack_05/icon/main.svg",
+   "floor": "assets/svg/items/snack_05/floor/main.svg"
+  },
+  "snack_06": {
+   "index": 61,
+   "material": "snack",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/snack_06/icon/main.svg",
+   "floor": "assets/svg/items/snack_06/floor/main.svg"
+  },
+  "snack_07": {
+   "index": 62,
+   "material": "snack",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/snack_07/icon/main.svg",
+   "floor": "assets/svg/items/snack_07/floor/main.svg"
+  },
+  "snack_08": {
+   "index": 63,
+   "material": "snack",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/snack_08/icon/main.svg",
+   "floor": "assets/svg/items/snack_08/floor/main.svg"
+  },
+  "snack_09": {
+   "index": 64,
+   "material": "snack",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/snack_09/icon/main.svg",
+   "floor": "assets/svg/items/snack_09/floor/main.svg"
+  },
+  "snack_10": {
+   "index": 65,
+   "material": "snack",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/snack_10/icon/main.svg",
+   "floor": "assets/svg/items/snack_10/floor/main.svg"
+  },
+  "kitchen_01": {
+   "index": 66,
+   "material": "kitchen",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/kitchen_01/icon/main.svg",
+   "floor": "assets/svg/items/kitchen_01/floor/main.svg"
+  },
+  "kitchen_02": {
+   "index": 67,
+   "material": "kitchen",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/kitchen_02/icon/main.svg",
+   "floor": "assets/svg/items/kitchen_02/floor/main.svg"
+  },
+  "kitchen_03": {
+   "index": 68,
+   "material": "kitchen",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/kitchen_03/icon/main.svg",
+   "floor": "assets/svg/items/kitchen_03/floor/main.svg"
+  },
+  "kitchen_04": {
+   "index": 69,
+   "material": "kitchen",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/kitchen_04/icon/main.svg",
+   "floor": "assets/svg/items/kitchen_04/floor/main.svg"
+  },
+  "kitchen_05": {
+   "index": 70,
+   "material": "kitchen",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/kitchen_05/icon/main.svg",
+   "floor": "assets/svg/items/kitchen_05/floor/main.svg"
+  },
+  "kitchen_06": {
+   "index": 71,
+   "material": "kitchen",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/kitchen_06/icon/main.svg",
+   "floor": "assets/svg/items/kitchen_06/floor/main.svg"
+  },
+  "kitchen_07": {
+   "index": 72,
+   "material": "kitchen",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/kitchen_07/icon/main.svg",
+   "floor": "assets/svg/items/kitchen_07/floor/main.svg"
+  },
+  "kitchen_08": {
+   "index": 73,
+   "material": "kitchen",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/kitchen_08/icon/main.svg",
+   "floor": "assets/svg/items/kitchen_08/floor/main.svg"
+  },
+  "kitchen_09": {
+   "index": 74,
+   "material": "kitchen",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/kitchen_09/icon/main.svg",
+   "floor": "assets/svg/items/kitchen_09/floor/main.svg"
+  },
+  "kitchen_10": {
+   "index": 75,
+   "material": "kitchen",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/kitchen_10/icon/main.svg",
+   "floor": "assets/svg/items/kitchen_10/floor/main.svg"
+  },
+  "kitchen_11": {
+   "index": 76,
+   "material": "kitchen",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/kitchen_11/icon/main.svg",
+   "floor": "assets/svg/items/kitchen_11/floor/main.svg"
+  },
+  "kitchen_12": {
+   "index": 77,
+   "material": "kitchen",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/kitchen_12/icon/main.svg",
+   "floor": "assets/svg/items/kitchen_12/floor/main.svg"
+  },
+  "med_01": {
+   "index": 78,
+   "material": "med",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/med_01/icon/main.svg",
+   "floor": "assets/svg/items/med_01/floor/main.svg"
+  },
+  "med_02": {
+   "index": 79,
+   "material": "med",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/med_02/icon/main.svg",
+   "floor": "assets/svg/items/med_02/floor/main.svg"
+  },
+  "med_03": {
+   "index": 80,
+   "material": "med",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/med_03/icon/main.svg",
+   "floor": "assets/svg/items/med_03/floor/main.svg"
+  },
+  "med_04": {
+   "index": 81,
+   "material": "med",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/med_04/icon/main.svg",
+   "floor": "assets/svg/items/med_04/floor/main.svg"
+  },
+  "med_05": {
+   "index": 82,
+   "material": "med",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/med_05/icon/main.svg",
+   "floor": "assets/svg/items/med_05/floor/main.svg"
+  },
+  "med_06": {
+   "index": 83,
+   "material": "med",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/med_06/icon/main.svg",
+   "floor": "assets/svg/items/med_06/floor/main.svg"
+  },
+  "med_07": {
+   "index": 84,
+   "material": "med",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/med_07/icon/main.svg",
+   "floor": "assets/svg/items/med_07/floor/main.svg"
+  },
+  "med_08": {
+   "index": 85,
+   "material": "med",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/med_08/icon/main.svg",
+   "floor": "assets/svg/items/med_08/floor/main.svg"
+  },
+  "med_09": {
+   "index": 86,
+   "material": "med",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/med_09/icon/main.svg",
+   "floor": "assets/svg/items/med_09/floor/main.svg"
+  },
+  "med_10": {
+   "index": 87,
+   "material": "med",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/med_10/icon/main.svg",
+   "floor": "assets/svg/items/med_10/floor/main.svg"
+  },
+  "med_11": {
+   "index": 88,
+   "material": "med",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/med_11/icon/main.svg",
+   "floor": "assets/svg/items/med_11/floor/main.svg"
+  },
+  "med_12": {
+   "index": 89,
+   "material": "med",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/med_12/icon/main.svg",
+   "floor": "assets/svg/items/med_12/floor/main.svg"
+  },
+  "med_13": {
+   "index": 90,
+   "material": "med",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/med_13/icon/main.svg",
+   "floor": "assets/svg/items/med_13/floor/main.svg"
+  },
+  "med_14": {
+   "index": 91,
+   "material": "med",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/med_14/icon/main.svg",
+   "floor": "assets/svg/items/med_14/floor/main.svg"
+  },
+  "clinic_01": {
+   "index": 92,
+   "material": "clinic",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/clinic_01/icon/main.svg",
+   "floor": "assets/svg/items/clinic_01/floor/main.svg"
+  },
+  "clinic_02": {
+   "index": 93,
+   "material": "clinic",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/clinic_02/icon/main.svg",
+   "floor": "assets/svg/items/clinic_02/floor/main.svg"
+  },
+  "clinic_03": {
+   "index": 94,
+   "material": "clinic",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/clinic_03/icon/main.svg",
+   "floor": "assets/svg/items/clinic_03/floor/main.svg"
+  },
+  "clinic_04": {
+   "index": 95,
+   "material": "clinic",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/clinic_04/icon/main.svg",
+   "floor": "assets/svg/items/clinic_04/floor/main.svg"
+  },
+  "clinic_05": {
+   "index": 96,
+   "material": "clinic",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/clinic_05/icon/main.svg",
+   "floor": "assets/svg/items/clinic_05/floor/main.svg"
+  },
+  "clinic_06": {
+   "index": 97,
+   "material": "clinic",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/clinic_06/icon/main.svg",
+   "floor": "assets/svg/items/clinic_06/floor/main.svg"
+  },
+  "clinic_07": {
+   "index": 98,
+   "material": "clinic",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/clinic_07/icon/main.svg",
+   "floor": "assets/svg/items/clinic_07/floor/main.svg"
+  },
+  "clinic_08": {
+   "index": 99,
+   "material": "clinic",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/clinic_08/icon/main.svg",
+   "floor": "assets/svg/items/clinic_08/floor/main.svg"
+  },
+  "clinic_09": {
+   "index": 100,
+   "material": "clinic",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/clinic_09/icon/main.svg",
+   "floor": "assets/svg/items/clinic_09/floor/main.svg"
+  },
+  "clinic_10": {
+   "index": 101,
+   "material": "clinic",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/clinic_10/icon/main.svg",
+   "floor": "assets/svg/items/clinic_10/floor/main.svg"
+  },
+  "clinic_11": {
+   "index": 102,
+   "material": "clinic",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/clinic_11/icon/main.svg",
+   "floor": "assets/svg/items/clinic_11/floor/main.svg"
+  },
+  "clinic_12": {
+   "index": 103,
+   "material": "clinic",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/clinic_12/icon/main.svg",
+   "floor": "assets/svg/items/clinic_12/floor/main.svg"
+  },
+  "wash_01": {
+   "index": 104,
+   "material": "wash",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/wash_01/icon/main.svg",
+   "floor": "assets/svg/items/wash_01/floor/main.svg"
+  },
+  "wash_02": {
+   "index": 105,
+   "material": "wash",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/wash_02/icon/main.svg",
+   "floor": "assets/svg/items/wash_02/floor/main.svg"
+  },
+  "wash_03": {
+   "index": 106,
+   "material": "wash",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/wash_03/icon/main.svg",
+   "floor": "assets/svg/items/wash_03/floor/main.svg"
+  },
+  "wash_04": {
+   "index": 107,
+   "material": "wash",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/wash_04/icon/main.svg",
+   "floor": "assets/svg/items/wash_04/floor/main.svg"
+  },
+  "wash_05": {
+   "index": 108,
+   "material": "wash",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/wash_05/icon/main.svg",
+   "floor": "assets/svg/items/wash_05/floor/main.svg"
+  },
+  "wash_06": {
+   "index": 109,
+   "material": "wash",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/wash_06/icon/main.svg",
+   "floor": "assets/svg/items/wash_06/floor/main.svg"
+  },
+  "wash_07": {
+   "index": 110,
+   "material": "wash",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/wash_07/icon/main.svg",
+   "floor": "assets/svg/items/wash_07/floor/main.svg"
+  },
+  "wash_08": {
+   "index": 111,
+   "material": "wash",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/wash_08/icon/main.svg",
+   "floor": "assets/svg/items/wash_08/floor/main.svg"
+  },
+  "wash_09": {
+   "index": 112,
+   "material": "wash",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/wash_09/icon/main.svg",
+   "floor": "assets/svg/items/wash_09/floor/main.svg"
+  },
+  "wash_10": {
+   "index": 113,
+   "material": "wash",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/wash_10/icon/main.svg",
+   "floor": "assets/svg/items/wash_10/floor/main.svg"
+  },
+  "wear_01": {
+   "index": 114,
+   "material": "wear",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/wear_01/icon/main.svg",
+   "floor": "assets/svg/items/wear_01/floor/main.svg"
+  },
+  "wear_02": {
+   "index": 115,
+   "material": "wear",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/wear_02/icon/main.svg",
+   "floor": "assets/svg/items/wear_02/floor/main.svg"
+  },
+  "wear_03": {
+   "index": 116,
+   "material": "wear",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/wear_03/icon/main.svg",
+   "floor": "assets/svg/items/wear_03/floor/main.svg"
+  },
+  "wear_04": {
+   "index": 117,
+   "material": "wear",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/wear_04/icon/main.svg",
+   "floor": "assets/svg/items/wear_04/floor/main.svg"
+  },
+  "wear_05": {
+   "index": 118,
+   "material": "wear",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/wear_05/icon/main.svg",
+   "floor": "assets/svg/items/wear_05/floor/main.svg"
+  },
+  "wear_06": {
+   "index": 119,
+   "material": "wear",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/wear_06/icon/main.svg",
+   "floor": "assets/svg/items/wear_06/floor/main.svg"
+  },
+  "wear_07": {
+   "index": 120,
+   "material": "wear",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/wear_07/icon/main.svg",
+   "floor": "assets/svg/items/wear_07/floor/main.svg"
+  },
+  "wear_08": {
+   "index": 121,
+   "material": "wear",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/wear_08/icon/main.svg",
+   "floor": "assets/svg/items/wear_08/floor/main.svg"
+  },
+  "wear_09": {
+   "index": 122,
+   "material": "wear",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/wear_09/icon/main.svg",
+   "floor": "assets/svg/items/wear_09/floor/main.svg"
+  },
+  "wear_10": {
+   "index": 123,
+   "material": "wear",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/wear_10/icon/main.svg",
+   "floor": "assets/svg/items/wear_10/floor/main.svg"
+  },
+  "wear_11": {
+   "index": 124,
+   "material": "wear",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/wear_11/icon/main.svg",
+   "floor": "assets/svg/items/wear_11/floor/main.svg"
+  },
+  "wear_12": {
+   "index": 125,
+   "material": "wear",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/wear_12/icon/main.svg",
+   "floor": "assets/svg/items/wear_12/floor/main.svg"
+  },
+  "wear_13": {
+   "index": 126,
+   "material": "wear",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/wear_13/icon/main.svg",
+   "floor": "assets/svg/items/wear_13/floor/main.svg"
+  },
+  "wear_14": {
+   "index": 127,
+   "material": "wear",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/wear_14/icon/main.svg",
+   "floor": "assets/svg/items/wear_14/floor/main.svg"
+  },
+  "wear_15": {
+   "index": 128,
+   "material": "wear",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/wear_15/icon/main.svg",
+   "floor": "assets/svg/items/wear_15/floor/main.svg"
+  },
+  "wear_16": {
+   "index": 129,
+   "material": "wear",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/wear_16/icon/main.svg",
+   "floor": "assets/svg/items/wear_16/floor/main.svg"
+  },
+  "guard_01": {
+   "index": 130,
+   "material": "guard",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/guard_01/icon/main.svg",
+   "floor": "assets/svg/items/guard_01/floor/main.svg"
+  },
+  "guard_02": {
+   "index": 131,
+   "material": "guard",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/guard_02/icon/main.svg",
+   "floor": "assets/svg/items/guard_02/floor/main.svg"
+  },
+  "guard_03": {
+   "index": 132,
+   "material": "guard",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/guard_03/icon/main.svg",
+   "floor": "assets/svg/items/guard_03/floor/main.svg"
+  },
+  "guard_04": {
+   "index": 133,
+   "material": "guard",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/guard_04/icon/main.svg",
+   "floor": "assets/svg/items/guard_04/floor/main.svg"
+  },
+  "guard_05": {
+   "index": 134,
+   "material": "guard",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/guard_05/icon/main.svg",
+   "floor": "assets/svg/items/guard_05/floor/main.svg"
+  },
+  "guard_06": {
+   "index": 135,
+   "material": "guard",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/guard_06/icon/main.svg",
+   "floor": "assets/svg/items/guard_06/floor/main.svg"
+  },
+  "guard_07": {
+   "index": 136,
+   "material": "guard",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/guard_07/icon/main.svg",
+   "floor": "assets/svg/items/guard_07/floor/main.svg"
+  },
+  "guard_08": {
+   "index": 137,
+   "material": "guard",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/guard_08/icon/main.svg",
+   "floor": "assets/svg/items/guard_08/floor/main.svg"
+  },
+  "guard_09": {
+   "index": 138,
+   "material": "guard",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/guard_09/icon/main.svg",
+   "floor": "assets/svg/items/guard_09/floor/main.svg"
+  },
+  "guard_10": {
+   "index": 139,
+   "material": "guard",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/guard_10/icon/main.svg",
+   "floor": "assets/svg/items/guard_10/floor/main.svg"
+  },
+  "guard_11": {
+   "index": 140,
+   "material": "guard",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/guard_11/icon/main.svg",
+   "floor": "assets/svg/items/guard_11/floor/main.svg"
+  },
+  "guard_12": {
+   "index": 141,
+   "material": "guard",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/guard_12/icon/main.svg",
+   "floor": "assets/svg/items/guard_12/floor/main.svg"
+  },
+  "guard_13": {
+   "index": 142,
+   "material": "guard",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/guard_13/icon/main.svg",
+   "floor": "assets/svg/items/guard_13/floor/main.svg"
+  },
+  "guard_14": {
+   "index": 143,
+   "material": "guard",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/guard_14/icon/main.svg",
+   "floor": "assets/svg/items/guard_14/floor/main.svg"
+  },
+  "carry_01": {
+   "index": 144,
+   "material": "carry",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/carry_01/icon/main.svg",
+   "floor": "assets/svg/items/carry_01/floor/main.svg"
+  },
+  "carry_02": {
+   "index": 145,
+   "material": "carry",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/carry_02/icon/main.svg",
+   "floor": "assets/svg/items/carry_02/floor/main.svg"
+  },
+  "carry_03": {
+   "index": 146,
+   "material": "carry",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/carry_03/icon/main.svg",
+   "floor": "assets/svg/items/carry_03/floor/main.svg"
+  },
+  "carry_04": {
+   "index": 147,
+   "material": "carry",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/carry_04/icon/main.svg",
+   "floor": "assets/svg/items/carry_04/floor/main.svg"
+  },
+  "carry_05": {
+   "index": 148,
+   "material": "carry",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/carry_05/icon/main.svg",
+   "floor": "assets/svg/items/carry_05/floor/main.svg"
+  },
+  "carry_06": {
+   "index": 149,
+   "material": "carry",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/carry_06/icon/main.svg",
+   "floor": "assets/svg/items/carry_06/floor/main.svg"
+  },
+  "carry_07": {
+   "index": 150,
+   "material": "carry",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/carry_07/icon/main.svg",
+   "floor": "assets/svg/items/carry_07/floor/main.svg"
+  },
+  "carry_08": {
+   "index": 151,
+   "material": "carry",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/carry_08/icon/main.svg",
+   "floor": "assets/svg/items/carry_08/floor/main.svg"
+  },
+  "carry_09": {
+   "index": 152,
+   "material": "carry",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/carry_09/icon/main.svg",
+   "floor": "assets/svg/items/carry_09/floor/main.svg"
+  },
+  "carry_10": {
+   "index": 153,
+   "material": "carry",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/carry_10/icon/main.svg",
+   "floor": "assets/svg/items/carry_10/floor/main.svg"
+  },
+  "carry_11": {
+   "index": 154,
+   "material": "carry",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/carry_11/icon/main.svg",
+   "floor": "assets/svg/items/carry_11/floor/main.svg"
+  },
+  "carry_12": {
+   "index": 155,
+   "material": "carry",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/carry_12/icon/main.svg",
+   "floor": "assets/svg/items/carry_12/floor/main.svg"
+  },
+  "tools_01": {
+   "index": 156,
+   "material": "tools",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/tools_01/icon/main.svg",
+   "floor": "assets/svg/items/tools_01/floor/main.svg"
+  },
+  "tools_02": {
+   "index": 157,
+   "material": "tools",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/tools_02/icon/main.svg",
+   "floor": "assets/svg/items/tools_02/floor/main.svg"
+  },
+  "tools_03": {
+   "index": 158,
+   "material": "tools",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/tools_03/icon/main.svg",
+   "floor": "assets/svg/items/tools_03/floor/main.svg"
+  },
+  "tools_04": {
+   "index": 159,
+   "material": "tools",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/tools_04/icon/main.svg",
+   "floor": "assets/svg/items/tools_04/floor/main.svg"
+  },
+  "tools_05": {
+   "index": 160,
+   "material": "tools",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/tools_05/icon/main.svg",
+   "floor": "assets/svg/items/tools_05/floor/main.svg"
+  },
+  "tools_06": {
+   "index": 161,
+   "material": "tools",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/tools_06/icon/main.svg",
+   "floor": "assets/svg/items/tools_06/floor/main.svg"
+  },
+  "tools_07": {
+   "index": 162,
+   "material": "tools",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/tools_07/icon/main.svg",
+   "floor": "assets/svg/items/tools_07/floor/main.svg"
+  },
+  "tools_08": {
+   "index": 163,
+   "material": "tools",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/tools_08/icon/main.svg",
+   "floor": "assets/svg/items/tools_08/floor/main.svg"
+  },
+  "tools_09": {
+   "index": 164,
+   "material": "tools",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/tools_09/icon/main.svg",
+   "floor": "assets/svg/items/tools_09/floor/main.svg"
+  },
+  "tools_10": {
+   "index": 165,
+   "material": "tools",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/tools_10/icon/main.svg",
+   "floor": "assets/svg/items/tools_10/floor/main.svg"
+  },
+  "tools_11": {
+   "index": 166,
+   "material": "tools",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/tools_11/icon/main.svg",
+   "floor": "assets/svg/items/tools_11/floor/main.svg"
+  },
+  "tools_12": {
+   "index": 167,
+   "material": "tools",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/tools_12/icon/main.svg",
+   "floor": "assets/svg/items/tools_12/floor/main.svg"
+  },
+  "tools_13": {
+   "index": 168,
+   "material": "tools",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/tools_13/icon/main.svg",
+   "floor": "assets/svg/items/tools_13/floor/main.svg"
+  },
+  "tools_14": {
+   "index": 169,
+   "material": "tools",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/tools_14/icon/main.svg",
+   "floor": "assets/svg/items/tools_14/floor/main.svg"
+  },
+  "tools_15": {
+   "index": 170,
+   "material": "tools",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/tools_15/icon/main.svg",
+   "floor": "assets/svg/items/tools_15/floor/main.svg"
+  },
+  "tools_16": {
+   "index": 171,
+   "material": "tools",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/tools_16/icon/main.svg",
+   "floor": "assets/svg/items/tools_16/floor/main.svg"
+  },
+  "build_01": {
+   "index": 172,
+   "material": "build",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/build_01/icon/main.svg",
+   "floor": "assets/svg/items/build_01/floor/main.svg"
+  },
+  "build_02": {
+   "index": 173,
+   "material": "build",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/build_02/icon/main.svg",
+   "floor": "assets/svg/items/build_02/floor/main.svg"
+  },
+  "build_03": {
+   "index": 174,
+   "material": "build",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/build_03/icon/main.svg",
+   "floor": "assets/svg/items/build_03/floor/main.svg"
+  },
+  "build_04": {
+   "index": 175,
+   "material": "build",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/build_04/icon/main.svg",
+   "floor": "assets/svg/items/build_04/floor/main.svg"
+  },
+  "build_05": {
+   "index": 176,
+   "material": "build",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/build_05/icon/main.svg",
+   "floor": "assets/svg/items/build_05/floor/main.svg"
+  },
+  "build_06": {
+   "index": 177,
+   "material": "build",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/build_06/icon/main.svg",
+   "floor": "assets/svg/items/build_06/floor/main.svg"
+  },
+  "build_07": {
+   "index": 178,
+   "material": "build",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/build_07/icon/main.svg",
+   "floor": "assets/svg/items/build_07/floor/main.svg"
+  },
+  "build_08": {
+   "index": 179,
+   "material": "build",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/build_08/icon/main.svg",
+   "floor": "assets/svg/items/build_08/floor/main.svg"
+  },
+  "build_09": {
+   "index": 180,
+   "material": "build",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/build_09/icon/main.svg",
+   "floor": "assets/svg/items/build_09/floor/main.svg"
+  },
+  "build_10": {
+   "index": 181,
+   "material": "build",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/build_10/icon/main.svg",
+   "floor": "assets/svg/items/build_10/floor/main.svg"
+  },
+  "build_11": {
+   "index": 182,
+   "material": "build",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/build_11/icon/main.svg",
+   "floor": "assets/svg/items/build_11/floor/main.svg"
+  },
+  "build_12": {
+   "index": 183,
+   "material": "build",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/build_12/icon/main.svg",
+   "floor": "assets/svg/items/build_12/floor/main.svg"
+  },
+  "build_13": {
+   "index": 184,
+   "material": "build",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/build_13/icon/main.svg",
+   "floor": "assets/svg/items/build_13/floor/main.svg"
+  },
+  "build_14": {
+   "index": 185,
+   "material": "build",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/build_14/icon/main.svg",
+   "floor": "assets/svg/items/build_14/floor/main.svg"
+  },
+  "build_15": {
+   "index": 186,
+   "material": "build",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/build_15/icon/main.svg",
+   "floor": "assets/svg/items/build_15/floor/main.svg"
+  },
+  "build_16": {
+   "index": 187,
+   "material": "build",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/build_16/icon/main.svg",
+   "floor": "assets/svg/items/build_16/floor/main.svg"
+  },
+  "salvage_01": {
+   "index": 188,
+   "material": "salvage",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/salvage_01/icon/main.svg",
+   "floor": "assets/svg/items/salvage_01/floor/main.svg"
+  },
+  "salvage_02": {
+   "index": 189,
+   "material": "salvage",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/salvage_02/icon/main.svg",
+   "floor": "assets/svg/items/salvage_02/floor/main.svg"
+  },
+  "salvage_03": {
+   "index": 190,
+   "material": "salvage",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/salvage_03/icon/main.svg",
+   "floor": "assets/svg/items/salvage_03/floor/main.svg"
+  },
+  "salvage_04": {
+   "index": 191,
+   "material": "salvage",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/salvage_04/icon/main.svg",
+   "floor": "assets/svg/items/salvage_04/floor/main.svg"
+  },
+  "salvage_05": {
+   "index": 192,
+   "material": "salvage",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/salvage_05/icon/main.svg",
+   "floor": "assets/svg/items/salvage_05/floor/main.svg"
+  },
+  "salvage_06": {
+   "index": 193,
+   "material": "salvage",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/salvage_06/icon/main.svg",
+   "floor": "assets/svg/items/salvage_06/floor/main.svg"
+  },
+  "salvage_07": {
+   "index": 194,
+   "material": "salvage",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/salvage_07/icon/main.svg",
+   "floor": "assets/svg/items/salvage_07/floor/main.svg"
+  },
+  "salvage_08": {
+   "index": 195,
+   "material": "salvage",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/salvage_08/icon/main.svg",
+   "floor": "assets/svg/items/salvage_08/floor/main.svg"
+  },
+  "salvage_09": {
+   "index": 196,
+   "material": "salvage",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/salvage_09/icon/main.svg",
+   "floor": "assets/svg/items/salvage_09/floor/main.svg"
+  },
+  "salvage_10": {
+   "index": 197,
+   "material": "salvage",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/salvage_10/icon/main.svg",
+   "floor": "assets/svg/items/salvage_10/floor/main.svg"
+  },
+  "salvage_11": {
+   "index": 198,
+   "material": "salvage",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/salvage_11/icon/main.svg",
+   "floor": "assets/svg/items/salvage_11/floor/main.svg"
+  },
+  "salvage_12": {
+   "index": 199,
+   "material": "salvage",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/salvage_12/icon/main.svg",
+   "floor": "assets/svg/items/salvage_12/floor/main.svg"
+  },
+  "salvage_13": {
+   "index": 200,
+   "material": "salvage",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/salvage_13/icon/main.svg",
+   "floor": "assets/svg/items/salvage_13/floor/main.svg"
+  },
+  "salvage_14": {
+   "index": 201,
+   "material": "salvage",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/salvage_14/icon/main.svg",
+   "floor": "assets/svg/items/salvage_14/floor/main.svg"
+  },
+  "salvage_15": {
+   "index": 202,
+   "material": "salvage",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/salvage_15/icon/main.svg",
+   "floor": "assets/svg/items/salvage_15/floor/main.svg"
+  },
+  "salvage_16": {
+   "index": 203,
+   "material": "salvage",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/salvage_16/icon/main.svg",
+   "floor": "assets/svg/items/salvage_16/floor/main.svg"
+  },
+  "power_01": {
+   "index": 204,
+   "material": "power",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/power_01/icon/main.svg",
+   "floor": "assets/svg/items/power_01/floor/main.svg"
+  },
+  "power_02": {
+   "index": 205,
+   "material": "power",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/power_02/icon/main.svg",
+   "floor": "assets/svg/items/power_02/floor/main.svg"
+  },
+  "power_03": {
+   "index": 206,
+   "material": "power",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/power_03/icon/main.svg",
+   "floor": "assets/svg/items/power_03/floor/main.svg"
+  },
+  "power_04": {
+   "index": 207,
+   "material": "power",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/power_04/icon/main.svg",
+   "floor": "assets/svg/items/power_04/floor/main.svg"
+  },
+  "power_05": {
+   "index": 208,
+   "material": "power",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/power_05/icon/main.svg",
+   "floor": "assets/svg/items/power_05/floor/main.svg"
+  },
+  "power_06": {
+   "index": 209,
+   "material": "power",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/power_06/icon/main.svg",
+   "floor": "assets/svg/items/power_06/floor/main.svg"
+  },
+  "power_07": {
+   "index": 210,
+   "material": "power",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/power_07/icon/main.svg",
+   "floor": "assets/svg/items/power_07/floor/main.svg"
+  },
+  "power_08": {
+   "index": 211,
+   "material": "power",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/power_08/icon/main.svg",
+   "floor": "assets/svg/items/power_08/floor/main.svg"
+  },
+  "power_09": {
+   "index": 212,
+   "material": "power",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/power_09/icon/main.svg",
+   "floor": "assets/svg/items/power_09/floor/main.svg"
+  },
+  "power_10": {
+   "index": 213,
+   "material": "power",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/power_10/icon/main.svg",
+   "floor": "assets/svg/items/power_10/floor/main.svg"
+  },
+  "power_11": {
+   "index": 214,
+   "material": "power",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/power_11/icon/main.svg",
+   "floor": "assets/svg/items/power_11/floor/main.svg"
+  },
+  "power_12": {
+   "index": 215,
+   "material": "power",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/power_12/icon/main.svg",
+   "floor": "assets/svg/items/power_12/floor/main.svg"
+  },
+  "power_13": {
+   "index": 216,
+   "material": "power",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/power_13/icon/main.svg",
+   "floor": "assets/svg/items/power_13/floor/main.svg"
+  },
+  "power_14": {
+   "index": 217,
+   "material": "power",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/power_14/icon/main.svg",
+   "floor": "assets/svg/items/power_14/floor/main.svg"
+  },
+  "power_15": {
+   "index": 218,
+   "material": "power",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/power_15/icon/main.svg",
+   "floor": "assets/svg/items/power_15/floor/main.svg"
+  },
+  "power_16": {
+   "index": 219,
+   "material": "power",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/power_16/icon/main.svg",
+   "floor": "assets/svg/items/power_16/floor/main.svg"
+  },
+  "signal_01": {
+   "index": 220,
+   "material": "signal",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/signal_01/icon/main.svg",
+   "floor": "assets/svg/items/signal_01/floor/main.svg"
+  },
+  "signal_02": {
+   "index": 221,
+   "material": "signal",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/signal_02/icon/main.svg",
+   "floor": "assets/svg/items/signal_02/floor/main.svg"
+  },
+  "signal_03": {
+   "index": 222,
+   "material": "signal",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/signal_03/icon/main.svg",
+   "floor": "assets/svg/items/signal_03/floor/main.svg"
+  },
+  "signal_04": {
+   "index": 223,
+   "material": "signal",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/signal_04/icon/main.svg",
+   "floor": "assets/svg/items/signal_04/floor/main.svg"
+  },
+  "signal_05": {
+   "index": 224,
+   "material": "signal",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/signal_05/icon/main.svg",
+   "floor": "assets/svg/items/signal_05/floor/main.svg"
+  },
+  "signal_06": {
+   "index": 225,
+   "material": "signal",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/signal_06/icon/main.svg",
+   "floor": "assets/svg/items/signal_06/floor/main.svg"
+  },
+  "signal_07": {
+   "index": 226,
+   "material": "signal",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/signal_07/icon/main.svg",
+   "floor": "assets/svg/items/signal_07/floor/main.svg"
+  },
+  "signal_08": {
+   "index": 227,
+   "material": "signal",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/signal_08/icon/main.svg",
+   "floor": "assets/svg/items/signal_08/floor/main.svg"
+  },
+  "signal_09": {
+   "index": 228,
+   "material": "signal",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/signal_09/icon/main.svg",
+   "floor": "assets/svg/items/signal_09/floor/main.svg"
+  },
+  "signal_10": {
+   "index": 229,
+   "material": "signal",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/signal_10/icon/main.svg",
+   "floor": "assets/svg/items/signal_10/floor/main.svg"
+  },
+  "signal_11": {
+   "index": 230,
+   "material": "signal",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/signal_11/icon/main.svg",
+   "floor": "assets/svg/items/signal_11/floor/main.svg"
+  },
+  "signal_12": {
+   "index": 231,
+   "material": "signal",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/signal_12/icon/main.svg",
+   "floor": "assets/svg/items/signal_12/floor/main.svg"
+  },
+  "auto_01": {
+   "index": 232,
+   "material": "auto",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/auto_01/icon/main.svg",
+   "floor": "assets/svg/items/auto_01/floor/main.svg"
+  },
+  "auto_02": {
+   "index": 233,
+   "material": "auto",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/auto_02/icon/main.svg",
+   "floor": "assets/svg/items/auto_02/floor/main.svg"
+  },
+  "auto_03": {
+   "index": 234,
+   "material": "auto",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/auto_03/icon/main.svg",
+   "floor": "assets/svg/items/auto_03/floor/main.svg"
+  },
+  "auto_04": {
+   "index": 235,
+   "material": "auto",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/auto_04/icon/main.svg",
+   "floor": "assets/svg/items/auto_04/floor/main.svg"
+  },
+  "auto_05": {
+   "index": 236,
+   "material": "auto",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/auto_05/icon/main.svg",
+   "floor": "assets/svg/items/auto_05/floor/main.svg"
+  },
+  "auto_06": {
+   "index": 237,
+   "material": "auto",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/auto_06/icon/main.svg",
+   "floor": "assets/svg/items/auto_06/floor/main.svg"
+  },
+  "auto_07": {
+   "index": 238,
+   "material": "auto",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/auto_07/icon/main.svg",
+   "floor": "assets/svg/items/auto_07/floor/main.svg"
+  },
+  "auto_08": {
+   "index": 239,
+   "material": "auto",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/auto_08/icon/main.svg",
+   "floor": "assets/svg/items/auto_08/floor/main.svg"
+  },
+  "auto_09": {
+   "index": 240,
+   "material": "auto",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/auto_09/icon/main.svg",
+   "floor": "assets/svg/items/auto_09/floor/main.svg"
+  },
+  "auto_10": {
+   "index": 241,
+   "material": "auto",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/auto_10/icon/main.svg",
+   "floor": "assets/svg/items/auto_10/floor/main.svg"
+  },
+  "auto_11": {
+   "index": 242,
+   "material": "auto",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/auto_11/icon/main.svg",
+   "floor": "assets/svg/items/auto_11/floor/main.svg"
+  },
+  "auto_12": {
+   "index": 243,
+   "material": "auto",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/auto_12/icon/main.svg",
+   "floor": "assets/svg/items/auto_12/floor/main.svg"
+  },
+  "auto_13": {
+   "index": 244,
+   "material": "auto",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/auto_13/icon/main.svg",
+   "floor": "assets/svg/items/auto_13/floor/main.svg"
+  },
+  "auto_14": {
+   "index": 245,
+   "material": "auto",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/auto_14/icon/main.svg",
+   "floor": "assets/svg/items/auto_14/floor/main.svg"
+  },
+  "auto_15": {
+   "index": 246,
+   "material": "auto",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/auto_15/icon/main.svg",
+   "floor": "assets/svg/items/auto_15/floor/main.svg"
+  },
+  "auto_16": {
+   "index": 247,
+   "material": "auto",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/auto_16/icon/main.svg",
+   "floor": "assets/svg/items/auto_16/floor/main.svg"
+  },
+  "auto_17": {
+   "index": 248,
+   "material": "auto",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/auto_17/icon/main.svg",
+   "floor": "assets/svg/items/auto_17/floor/main.svg"
+  },
+  "auto_18": {
+   "index": 249,
+   "material": "auto",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/auto_18/icon/main.svg",
+   "floor": "assets/svg/items/auto_18/floor/main.svg"
+  },
+  "auto_19": {
+   "index": 250,
+   "material": "auto",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/auto_19/icon/main.svg",
+   "floor": "assets/svg/items/auto_19/floor/main.svg"
+  },
+  "auto_20": {
+   "index": 251,
+   "material": "auto",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/auto_20/icon/main.svg",
+   "floor": "assets/svg/items/auto_20/floor/main.svg"
+  },
+  "garage_01": {
+   "index": 252,
+   "material": "garage",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/garage_01/icon/main.svg",
+   "floor": "assets/svg/items/garage_01/floor/main.svg"
+  },
+  "garage_02": {
+   "index": 253,
+   "material": "garage",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/garage_02/icon/main.svg",
+   "floor": "assets/svg/items/garage_02/floor/main.svg"
+  },
+  "garage_03": {
+   "index": 254,
+   "material": "garage",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/garage_03/icon/main.svg",
+   "floor": "assets/svg/items/garage_03/floor/main.svg"
+  },
+  "garage_04": {
+   "index": 255,
+   "material": "garage",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/garage_04/icon/main.svg",
+   "floor": "assets/svg/items/garage_04/floor/main.svg"
+  },
+  "garage_05": {
+   "index": 256,
+   "material": "garage",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/garage_05/icon/main.svg",
+   "floor": "assets/svg/items/garage_05/floor/main.svg"
+  },
+  "garage_06": {
+   "index": 257,
+   "material": "garage",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/garage_06/icon/main.svg",
+   "floor": "assets/svg/items/garage_06/floor/main.svg"
+  },
+  "garage_07": {
+   "index": 258,
+   "material": "garage",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/garage_07/icon/main.svg",
+   "floor": "assets/svg/items/garage_07/floor/main.svg"
+  },
+  "garage_08": {
+   "index": 259,
+   "material": "garage",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/garage_08/icon/main.svg",
+   "floor": "assets/svg/items/garage_08/floor/main.svg"
+  },
+  "garage_09": {
+   "index": 260,
+   "material": "garage",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/garage_09/icon/main.svg",
+   "floor": "assets/svg/items/garage_09/floor/main.svg"
+  },
+  "garage_10": {
+   "index": 261,
+   "material": "garage",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/garage_10/icon/main.svg",
+   "floor": "assets/svg/items/garage_10/floor/main.svg"
+  },
+  "garage_11": {
+   "index": 262,
+   "material": "garage",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/garage_11/icon/main.svg",
+   "floor": "assets/svg/items/garage_11/floor/main.svg"
+  },
+  "garage_12": {
+   "index": 263,
+   "material": "garage",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/garage_12/icon/main.svg",
+   "floor": "assets/svg/items/garage_12/floor/main.svg"
+  },
+  "camp_01": {
+   "index": 264,
+   "material": "camp",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/camp_01/icon/main.svg",
+   "floor": "assets/svg/items/camp_01/floor/main.svg"
+  },
+  "camp_02": {
+   "index": 265,
+   "material": "camp",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/camp_02/icon/main.svg",
+   "floor": "assets/svg/items/camp_02/floor/main.svg"
+  },
+  "camp_03": {
+   "index": 266,
+   "material": "camp",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/camp_03/icon/main.svg",
+   "floor": "assets/svg/items/camp_03/floor/main.svg"
+  },
+  "camp_04": {
+   "index": 267,
+   "material": "camp",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/camp_04/icon/main.svg",
+   "floor": "assets/svg/items/camp_04/floor/main.svg"
+  },
+  "camp_05": {
+   "index": 268,
+   "material": "camp",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/camp_05/icon/main.svg",
+   "floor": "assets/svg/items/camp_05/floor/main.svg"
+  },
+  "camp_06": {
+   "index": 269,
+   "material": "camp",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/camp_06/icon/main.svg",
+   "floor": "assets/svg/items/camp_06/floor/main.svg"
+  },
+  "camp_07": {
+   "index": 270,
+   "material": "camp",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/camp_07/icon/main.svg",
+   "floor": "assets/svg/items/camp_07/floor/main.svg"
+  },
+  "camp_08": {
+   "index": 271,
+   "material": "camp",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/camp_08/icon/main.svg",
+   "floor": "assets/svg/items/camp_08/floor/main.svg"
+  },
+  "camp_09": {
+   "index": 272,
+   "material": "camp",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/camp_09/icon/main.svg",
+   "floor": "assets/svg/items/camp_09/floor/main.svg"
+  },
+  "camp_10": {
+   "index": 273,
+   "material": "camp",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/camp_10/icon/main.svg",
+   "floor": "assets/svg/items/camp_10/floor/main.svg"
+  },
+  "camp_11": {
+   "index": 274,
+   "material": "camp",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/camp_11/icon/main.svg",
+   "floor": "assets/svg/items/camp_11/floor/main.svg"
+  },
+  "camp_12": {
+   "index": 275,
+   "material": "camp",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/camp_12/icon/main.svg",
+   "floor": "assets/svg/items/camp_12/floor/main.svg"
+  },
+  "camp_13": {
+   "index": 276,
+   "material": "camp",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/camp_13/icon/main.svg",
+   "floor": "assets/svg/items/camp_13/floor/main.svg"
+  },
+  "camp_14": {
+   "index": 277,
+   "material": "camp",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/camp_14/icon/main.svg",
+   "floor": "assets/svg/items/camp_14/floor/main.svg"
+  },
+  "farm_01": {
+   "index": 278,
+   "material": "farm",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/farm_01/icon/main.svg",
+   "floor": "assets/svg/items/farm_01/floor/main.svg"
+  },
+  "farm_02": {
+   "index": 279,
+   "material": "farm",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/farm_02/icon/main.svg",
+   "floor": "assets/svg/items/farm_02/floor/main.svg"
+  },
+  "farm_03": {
+   "index": 280,
+   "material": "farm",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/farm_03/icon/main.svg",
+   "floor": "assets/svg/items/farm_03/floor/main.svg"
+  },
+  "farm_04": {
+   "index": 281,
+   "material": "farm",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/farm_04/icon/main.svg",
+   "floor": "assets/svg/items/farm_04/floor/main.svg"
+  },
+  "farm_05": {
+   "index": 282,
+   "material": "farm",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/farm_05/icon/main.svg",
+   "floor": "assets/svg/items/farm_05/floor/main.svg"
+  },
+  "farm_06": {
+   "index": 283,
+   "material": "farm",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/farm_06/icon/main.svg",
+   "floor": "assets/svg/items/farm_06/floor/main.svg"
+  },
+  "farm_07": {
+   "index": 284,
+   "material": "farm",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/farm_07/icon/main.svg",
+   "floor": "assets/svg/items/farm_07/floor/main.svg"
+  },
+  "farm_08": {
+   "index": 285,
+   "material": "farm",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/farm_08/icon/main.svg",
+   "floor": "assets/svg/items/farm_08/floor/main.svg"
+  },
+  "farm_09": {
+   "index": 286,
+   "material": "farm",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/farm_09/icon/main.svg",
+   "floor": "assets/svg/items/farm_09/floor/main.svg"
+  },
+  "farm_10": {
+   "index": 287,
+   "material": "farm",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/farm_10/icon/main.svg",
+   "floor": "assets/svg/items/farm_10/floor/main.svg"
+  },
+  "farm_11": {
+   "index": 288,
+   "material": "farm",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/farm_11/icon/main.svg",
+   "floor": "assets/svg/items/farm_11/floor/main.svg"
+  },
+  "farm_12": {
+   "index": 289,
+   "material": "farm",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/farm_12/icon/main.svg",
+   "floor": "assets/svg/items/farm_12/floor/main.svg"
+  },
+  "farm_13": {
+   "index": 290,
+   "material": "farm",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/farm_13/icon/main.svg",
+   "floor": "assets/svg/items/farm_13/floor/main.svg"
+  },
+  "farm_14": {
+   "index": 291,
+   "material": "farm",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/farm_14/icon/main.svg",
+   "floor": "assets/svg/items/farm_14/floor/main.svg"
+  },
+  "farm_15": {
+   "index": 292,
+   "material": "farm",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/farm_15/icon/main.svg",
+   "floor": "assets/svg/items/farm_15/floor/main.svg"
+  },
+  "farm_16": {
+   "index": 293,
+   "material": "farm",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/farm_16/icon/main.svg",
+   "floor": "assets/svg/items/farm_16/floor/main.svg"
+  },
+  "paper_01": {
+   "index": 294,
+   "material": "paper",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/paper_01/icon/main.svg",
+   "floor": "assets/svg/items/paper_01/floor/main.svg"
+  },
+  "paper_02": {
+   "index": 295,
+   "material": "paper",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/paper_02/icon/main.svg",
+   "floor": "assets/svg/items/paper_02/floor/main.svg"
+  },
+  "paper_03": {
+   "index": 296,
+   "material": "paper",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/paper_03/icon/main.svg",
+   "floor": "assets/svg/items/paper_03/floor/main.svg"
+  },
+  "paper_04": {
+   "index": 297,
+   "material": "paper",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/paper_04/icon/main.svg",
+   "floor": "assets/svg/items/paper_04/floor/main.svg"
+  },
+  "paper_05": {
+   "index": 298,
+   "material": "paper",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/paper_05/icon/main.svg",
+   "floor": "assets/svg/items/paper_05/floor/main.svg"
+  },
+  "paper_06": {
+   "index": 299,
+   "material": "paper",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/paper_06/icon/main.svg",
+   "floor": "assets/svg/items/paper_06/floor/main.svg"
+  },
+  "paper_07": {
+   "index": 300,
+   "material": "paper",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/paper_07/icon/main.svg",
+   "floor": "assets/svg/items/paper_07/floor/main.svg"
+  },
+  "paper_08": {
+   "index": 301,
+   "material": "paper",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/paper_08/icon/main.svg",
+   "floor": "assets/svg/items/paper_08/floor/main.svg"
+  },
+  "paper_09": {
+   "index": 302,
+   "material": "paper",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/paper_09/icon/main.svg",
+   "floor": "assets/svg/items/paper_09/floor/main.svg"
+  },
+  "paper_10": {
+   "index": 303,
+   "material": "paper",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/paper_10/icon/main.svg",
+   "floor": "assets/svg/items/paper_10/floor/main.svg"
+  },
+  "paper_11": {
+   "index": 304,
+   "material": "paper",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/paper_11/icon/main.svg",
+   "floor": "assets/svg/items/paper_11/floor/main.svg"
+  },
+  "paper_12": {
+   "index": 305,
+   "material": "paper",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/paper_12/icon/main.svg",
+   "floor": "assets/svg/items/paper_12/floor/main.svg"
+  },
+  "paper_13": {
+   "index": 306,
+   "material": "paper",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/paper_13/icon/main.svg",
+   "floor": "assets/svg/items/paper_13/floor/main.svg"
+  },
+  "paper_14": {
+   "index": 307,
+   "material": "paper",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/paper_14/icon/main.svg",
+   "floor": "assets/svg/items/paper_14/floor/main.svg"
+  },
+  "pocket_01": {
+   "index": 308,
+   "material": "pocket",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/pocket_01/icon/main.svg",
+   "floor": "assets/svg/items/pocket_01/floor/main.svg"
+  },
+  "pocket_02": {
+   "index": 309,
+   "material": "pocket",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/pocket_02/icon/main.svg",
+   "floor": "assets/svg/items/pocket_02/floor/main.svg"
+  },
+  "pocket_03": {
+   "index": 310,
+   "material": "pocket",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/pocket_03/icon/main.svg",
+   "floor": "assets/svg/items/pocket_03/floor/main.svg"
+  },
+  "pocket_04": {
+   "index": 311,
+   "material": "pocket",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/pocket_04/icon/main.svg",
+   "floor": "assets/svg/items/pocket_04/floor/main.svg"
+  },
+  "pocket_05": {
+   "index": 312,
+   "material": "pocket",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/pocket_05/icon/main.svg",
+   "floor": "assets/svg/items/pocket_05/floor/main.svg"
+  },
+  "pocket_06": {
+   "index": 313,
+   "material": "pocket",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/pocket_06/icon/main.svg",
+   "floor": "assets/svg/items/pocket_06/floor/main.svg"
+  },
+  "pocket_07": {
+   "index": 314,
+   "material": "pocket",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/pocket_07/icon/main.svg",
+   "floor": "assets/svg/items/pocket_07/floor/main.svg"
+  },
+  "pocket_08": {
+   "index": 315,
+   "material": "pocket",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/pocket_08/icon/main.svg",
+   "floor": "assets/svg/items/pocket_08/floor/main.svg"
+  },
+  "pocket_09": {
+   "index": 316,
+   "material": "pocket",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/pocket_09/icon/main.svg",
+   "floor": "assets/svg/items/pocket_09/floor/main.svg"
+  },
+  "pocket_10": {
+   "index": 317,
+   "material": "pocket",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/pocket_10/icon/main.svg",
+   "floor": "assets/svg/items/pocket_10/floor/main.svg"
+  },
+  "pocket_11": {
+   "index": 318,
+   "material": "pocket",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/pocket_11/icon/main.svg",
+   "floor": "assets/svg/items/pocket_11/floor/main.svg"
+  },
+  "pocket_12": {
+   "index": 319,
+   "material": "pocket",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/pocket_12/icon/main.svg",
+   "floor": "assets/svg/items/pocket_12/floor/main.svg"
+  },
+  "pocket_13": {
+   "index": 320,
+   "material": "pocket",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/pocket_13/icon/main.svg",
+   "floor": "assets/svg/items/pocket_13/floor/main.svg"
+  },
+  "pocket_14": {
+   "index": 321,
+   "material": "pocket",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/pocket_14/icon/main.svg",
+   "floor": "assets/svg/items/pocket_14/floor/main.svg"
+  },
+  "melee_01": {
+   "index": 322,
+   "material": "melee",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/melee_01/icon/main.svg",
+   "floor": "assets/svg/items/melee_01/floor/main.svg"
+  },
+  "melee_02": {
+   "index": 323,
+   "material": "melee",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/melee_02/icon/main.svg",
+   "floor": "assets/svg/items/melee_02/floor/main.svg"
+  },
+  "melee_03": {
+   "index": 324,
+   "material": "melee",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/melee_03/icon/main.svg",
+   "floor": "assets/svg/items/melee_03/floor/main.svg"
+  },
+  "melee_04": {
+   "index": 325,
+   "material": "melee",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/melee_04/icon/main.svg",
+   "floor": "assets/svg/items/melee_04/floor/main.svg"
+  },
+  "melee_05": {
+   "index": 326,
+   "material": "melee",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/melee_05/icon/main.svg",
+   "floor": "assets/svg/items/melee_05/floor/main.svg"
+  },
+  "melee_06": {
+   "index": 327,
+   "material": "melee",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/melee_06/icon/main.svg",
+   "floor": "assets/svg/items/melee_06/floor/main.svg"
+  },
+  "melee_07": {
+   "index": 328,
+   "material": "melee",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/melee_07/icon/main.svg",
+   "floor": "assets/svg/items/melee_07/floor/main.svg"
+  },
+  "melee_08": {
+   "index": 329,
+   "material": "melee",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/melee_08/icon/main.svg",
+   "floor": "assets/svg/items/melee_08/floor/main.svg"
+  },
+  "melee_09": {
+   "index": 330,
+   "material": "melee",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/melee_09/icon/main.svg",
+   "floor": "assets/svg/items/melee_09/floor/main.svg"
+  },
+  "melee_10": {
+   "index": 331,
+   "material": "melee",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/melee_10/icon/main.svg",
+   "floor": "assets/svg/items/melee_10/floor/main.svg"
+  },
+  "melee_11": {
+   "index": 332,
+   "material": "melee",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/melee_11/icon/main.svg",
+   "floor": "assets/svg/items/melee_11/floor/main.svg"
+  },
+  "melee_12": {
+   "index": 333,
+   "material": "melee",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/melee_12/icon/main.svg",
+   "floor": "assets/svg/items/melee_12/floor/main.svg"
+  },
+  "ranged_01": {
+   "index": 334,
+   "material": "ranged",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/ranged_01/icon/main.svg",
+   "floor": "assets/svg/items/ranged_01/floor/main.svg"
+  },
+  "ranged_02": {
+   "index": 335,
+   "material": "ranged",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/ranged_02/icon/main.svg",
+   "floor": "assets/svg/items/ranged_02/floor/main.svg"
+  },
+  "ranged_03": {
+   "index": 336,
+   "material": "ranged",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/ranged_03/icon/main.svg",
+   "floor": "assets/svg/items/ranged_03/floor/main.svg"
+  },
+  "ranged_04": {
+   "index": 337,
+   "material": "ranged",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/ranged_04/icon/main.svg",
+   "floor": "assets/svg/items/ranged_04/floor/main.svg"
+  },
+  "ranged_05": {
+   "index": 338,
+   "material": "ranged",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/ranged_05/icon/main.svg",
+   "floor": "assets/svg/items/ranged_05/floor/main.svg"
+  },
+  "ranged_06": {
+   "index": 339,
+   "material": "ranged",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/ranged_06/icon/main.svg",
+   "floor": "assets/svg/items/ranged_06/floor/main.svg"
+  },
+  "ranged_07": {
+   "index": 340,
+   "material": "ranged",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/ranged_07/icon/main.svg",
+   "floor": "assets/svg/items/ranged_07/floor/main.svg"
+  },
+  "ranged_08": {
+   "index": 341,
+   "material": "ranged",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/ranged_08/icon/main.svg",
+   "floor": "assets/svg/items/ranged_08/floor/main.svg"
+  },
+  "ranged_09": {
+   "index": 342,
+   "material": "ranged",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/ranged_09/icon/main.svg",
+   "floor": "assets/svg/items/ranged_09/floor/main.svg"
+  },
+  "ranged_10": {
+   "index": 343,
+   "material": "ranged",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/ranged_10/icon/main.svg",
+   "floor": "assets/svg/items/ranged_10/floor/main.svg"
+  },
+  "ammo_01": {
+   "index": 344,
+   "material": "ammo",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/ammo_01/icon/main.svg",
+   "floor": "assets/svg/items/ammo_01/floor/main.svg"
+  },
+  "ammo_02": {
+   "index": 345,
+   "material": "ammo",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/ammo_02/icon/main.svg",
+   "floor": "assets/svg/items/ammo_02/floor/main.svg"
+  },
+  "ammo_03": {
+   "index": 346,
+   "material": "ammo",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/ammo_03/icon/main.svg",
+   "floor": "assets/svg/items/ammo_03/floor/main.svg"
+  },
+  "ammo_04": {
+   "index": 347,
+   "material": "ammo",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/ammo_04/icon/main.svg",
+   "floor": "assets/svg/items/ammo_04/floor/main.svg"
+  },
+  "ammo_05": {
+   "index": 348,
+   "material": "ammo",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/ammo_05/icon/main.svg",
+   "floor": "assets/svg/items/ammo_05/floor/main.svg"
+  },
+  "ammo_06": {
+   "index": 349,
+   "material": "ammo",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/ammo_06/icon/main.svg",
+   "floor": "assets/svg/items/ammo_06/floor/main.svg"
+  },
+  "ammo_07": {
+   "index": 350,
+   "material": "ammo",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/ammo_07/icon/main.svg",
+   "floor": "assets/svg/items/ammo_07/floor/main.svg"
+  },
+  "ammo_08": {
+   "index": 351,
+   "material": "ammo",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/ammo_08/icon/main.svg",
+   "floor": "assets/svg/items/ammo_08/floor/main.svg"
+  },
+  "ammo_09": {
+   "index": 352,
+   "material": "ammo",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/ammo_09/icon/main.svg",
+   "floor": "assets/svg/items/ammo_09/floor/main.svg"
+  },
+  "ammo_10": {
+   "index": 353,
+   "material": "ammo",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/ammo_10/icon/main.svg",
+   "floor": "assets/svg/items/ammo_10/floor/main.svg"
+  },
+  "ammo_11": {
+   "index": 354,
+   "material": "ammo",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/ammo_11/icon/main.svg",
+   "floor": "assets/svg/items/ammo_11/floor/main.svg"
+  },
+  "ammo_12": {
+   "index": 355,
+   "material": "ammo",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/ammo_12/icon/main.svg",
+   "floor": "assets/svg/items/ammo_12/floor/main.svg"
+  },
+  "utility_01": {
+   "index": 356,
+   "material": "utility",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/utility_01/icon/main.svg",
+   "floor": "assets/svg/items/utility_01/floor/main.svg"
+  },
+  "utility_02": {
+   "index": 357,
+   "material": "utility",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/utility_02/icon/main.svg",
+   "floor": "assets/svg/items/utility_02/floor/main.svg"
+  },
+  "utility_03": {
+   "index": 358,
+   "material": "utility",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/utility_03/icon/main.svg",
+   "floor": "assets/svg/items/utility_03/floor/main.svg"
+  },
+  "utility_04": {
+   "index": 359,
+   "material": "utility",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/utility_04/icon/main.svg",
+   "floor": "assets/svg/items/utility_04/floor/main.svg"
+  },
+  "utility_05": {
+   "index": 360,
+   "material": "utility",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/utility_05/icon/main.svg",
+   "floor": "assets/svg/items/utility_05/floor/main.svg"
+  },
+  "utility_06": {
+   "index": 361,
+   "material": "utility",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/utility_06/icon/main.svg",
+   "floor": "assets/svg/items/utility_06/floor/main.svg"
+  },
+  "utility_07": {
+   "index": 362,
+   "material": "utility",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/utility_07/icon/main.svg",
+   "floor": "assets/svg/items/utility_07/floor/main.svg"
+  },
+  "utility_08": {
+   "index": 363,
+   "material": "utility",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/utility_08/icon/main.svg",
+   "floor": "assets/svg/items/utility_08/floor/main.svg"
+  },
+  "utility_09": {
+   "index": 364,
+   "material": "utility",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/utility_09/icon/main.svg",
+   "floor": "assets/svg/items/utility_09/floor/main.svg"
+  },
+  "utility_10": {
+   "index": 365,
+   "material": "utility",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/utility_10/icon/main.svg",
+   "floor": "assets/svg/items/utility_10/floor/main.svg"
+  },
+  "home_01": {
+   "index": 366,
+   "material": "home",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/home_01/icon/main.svg",
+   "floor": "assets/svg/items/home_01/floor/main.svg"
+  },
+  "home_02": {
+   "index": 367,
+   "material": "home",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/home_02/icon/main.svg",
+   "floor": "assets/svg/items/home_02/floor/main.svg"
+  },
+  "home_03": {
+   "index": 368,
+   "material": "home",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/home_03/icon/main.svg",
+   "floor": "assets/svg/items/home_03/floor/main.svg"
+  },
+  "home_04": {
+   "index": 369,
+   "material": "home",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/home_04/icon/main.svg",
+   "floor": "assets/svg/items/home_04/floor/main.svg"
+  },
+  "home_05": {
+   "index": 370,
+   "material": "home",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/home_05/icon/main.svg",
+   "floor": "assets/svg/items/home_05/floor/main.svg"
+  },
+  "home_06": {
+   "index": 371,
+   "material": "home",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/home_06/icon/main.svg",
+   "floor": "assets/svg/items/home_06/floor/main.svg"
+  },
+  "home_07": {
+   "index": 372,
+   "material": "home",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/home_07/icon/main.svg",
+   "floor": "assets/svg/items/home_07/floor/main.svg"
+  },
+  "home_08": {
+   "index": 373,
+   "material": "home",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/home_08/icon/main.svg",
+   "floor": "assets/svg/items/home_08/floor/main.svg"
+  },
+  "home_09": {
+   "index": 374,
+   "material": "home",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/home_09/icon/main.svg",
+   "floor": "assets/svg/items/home_09/floor/main.svg"
+  },
+  "home_10": {
+   "index": 375,
+   "material": "home",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/home_10/icon/main.svg",
+   "floor": "assets/svg/items/home_10/floor/main.svg"
+  },
+  "home_11": {
+   "index": 376,
+   "material": "home",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/home_11/icon/main.svg",
+   "floor": "assets/svg/items/home_11/floor/main.svg"
+  },
+  "home_12": {
+   "index": 377,
+   "material": "home",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/home_12/icon/main.svg",
+   "floor": "assets/svg/items/home_12/floor/main.svg"
+  },
+  "home_13": {
+   "index": 378,
+   "material": "home",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/home_13/icon/main.svg",
+   "floor": "assets/svg/items/home_13/floor/main.svg"
+  },
+  "home_14": {
+   "index": 379,
+   "material": "home",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/home_14/icon/main.svg",
+   "floor": "assets/svg/items/home_14/floor/main.svg"
+  },
+  "home_15": {
+   "index": 380,
+   "material": "home",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/home_15/icon/main.svg",
+   "floor": "assets/svg/items/home_15/floor/main.svg"
+  },
+  "home_16": {
+   "index": 381,
+   "material": "home",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/home_16/icon/main.svg",
+   "floor": "assets/svg/items/home_16/floor/main.svg"
+  }
+ }
+}

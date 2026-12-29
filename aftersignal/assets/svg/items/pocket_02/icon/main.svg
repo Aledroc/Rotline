@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" stroke-linejoin="round" stroke-linecap="round">
+<g transform="scale(2)"><g id="pocket_02_icon_shape"><path d="M35 22L42 29L28 44L23 42L23 50L17 50L16 55H8V48Z" stroke="#1c2b31" stroke-width="2" fill="#a6b6b8"/><circle cx="43" cy="19" r="14" fill="#303e46" stroke="#1c2b31" stroke-width="1.5"/></g>
+<g id="pocket_02_icon_material"><circle cx="44" cy="18" r="8" fill="#63727a" stroke="#1c2b31" stroke-width="1.5"/><path d="M11 49L31 29" stroke="#63727a" stroke-width="1.2" fill="none"/></g>
+<g id="pocket_02_icon_function"><rect x="38" y="15" width="12" height="8" rx="2" fill="#e4a044" stroke="#1c2b31" stroke-width="1.8"/><path d="M41 16h6v2h-6z" stroke="none" stroke-width="0" fill="#ffe2a0"/></g>
+<circle id="pocket_02_icon_grip" cx="32" cy="33" r=".2" fill="#303e46"/></g>
+</svg>

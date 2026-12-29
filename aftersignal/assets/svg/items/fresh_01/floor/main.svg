@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" stroke-linejoin="round" stroke-linecap="round">
+<g transform="matrix(1.68 .26 -.32 1.22 21 15)"><g id="fresh_01_floor_shape"><g transform="translate(0 5)"><g transform="translate(32 32) rotate(6) scale(0.86 .9) translate(-32 -32)"><path d="M30 18Q44 10 52 24Q59 39 42 54L31 52L22 54Q7 46 10 29Q15 14 30 18" stroke="#1c2b31" stroke-width="1.6" fill="#b99267"/></g></g><g transform="translate(32 32) rotate(6) scale(0.86 .9) translate(-32 -32)"><path d="M30 18Q44 10 52 24Q59 39 42 54L31 52L22 54Q7 46 10 29Q15 14 30 18" stroke="#1c2b31" stroke-width="1.6" fill="#b99267"/></g></g>
+<g id="fresh_01_floor_material"><g transform="translate(32 32) rotate(6) scale(0.86 .9) translate(-32 -32)"><path d="M49 24Q58 39 42 52L31 50L23 52Q42 45 49 24" stroke="none" stroke-width="0" fill="#38292777"/></g></g>
+<g id="fresh_01_floor_function"><g transform="translate(32 32) rotate(6) scale(0.86 .9) translate(-32 -32)"><path d="M32 20L29 7" stroke="#955538" stroke-width="3" fill="none"/><path d="M32 15Q37 4 50 9Q41 20 32 15" stroke="#1c2b31" stroke-width="1.6" fill="#53694b"/><path d="M17 31Q17 25 25 23" stroke="#ffe2a0" stroke-width="2" fill="none"/></g></g>
+<circle id="fresh_01_floor_grip" cx="32" cy="33" r=".2" fill="#303e46"/></g>
+</svg>

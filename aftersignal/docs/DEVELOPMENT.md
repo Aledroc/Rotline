@@ -62,3 +62,7 @@ npm run debug:interiors -- /tmp/rotline-vaduz.html 'osm-47.141,9.521~map' 'osm/r
 ```
 
 Сценарий строит полную серию попыток с нуля. На странице выберите этаж, точку и габарит. Входы, перегородки, шахты, габариты, подходы и маршрут построены по игровым данным. Включайте тележку для отмеченных точек. В остальных местах проход для неё может отсутствовать.
+
+## Вещи и атласы
+
+После изменения таблиц проверьте `npm run import`, `node --test tests/{catalog,ledger,economy,inventory,inventory-network}.test.ts` в Bash и `npm run test:inventory`. Рисунки заданы в tools/draw-items.mjs. После изменения рисунков обновите источники и реестр через `npm run art:items`, затем запустите `npm run test:items`. Vite строит PNG из SVG. В Git входят исходники и привязки.

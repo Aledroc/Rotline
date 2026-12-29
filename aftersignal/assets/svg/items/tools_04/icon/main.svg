@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" stroke-linejoin="round" stroke-linecap="round">
+<g transform="scale(2)"><g id="tools_04_icon_shape"><path d="M30 23Q28 8 45 6L39 16L45 23L57 17Q56 34 39 33L22 51L18 57H10L6 52L10 43Z" stroke="#1c2b31" stroke-width="2.2" fill="#a6b6b8"/></g>
+<g id="tools_04_icon_material"><path d="M17 44L35 26M38 31Q50 32 54 23" stroke="#63727a" stroke-width="3.6" fill="none"/></g>
+<g id="tools_04_icon_function"><circle cx="14" cy="49" r="3" fill="#1c2b31" stroke="#1c2b31" stroke-width="1.5"/><path d="M19 37L28 29" stroke="#e1e2ca" stroke-width="1.2" fill="none"/></g>
+<circle id="tools_04_icon_grip" cx="32" cy="33" r=".2" fill="#303e46"/></g>
+</svg>

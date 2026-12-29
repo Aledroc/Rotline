@@ -1,0 +1,55 @@
+import type {Position} from '../worldgen/scene.ts'
+
+export type Fluid={type:string,ml:number,quality:number,tempC:number,warm:number}
+export type Bin={id:string,rev:number,contents:string[]}
+export type Thing=Bin & {
+ definitionId:string,parent:string,slot:string,count:number,durability:number,dirt:number,wet:number,
+ tempC:number,warm:number,born:number,aged:number,charge:number,fluid?:Fluid,keyOwner?:string,
+ sealed?:boolean,bound?:string,active?:boolean,cooled?:number,source?:string,cooked?:boolean,prepared?:number
+}
+export type RootKind='pocket'|'belt'|'body'|'hands'|'loaded'|'sling'|'overflow'|'site'|'ground'|'furniture'|
+ 'remains'|'stock'|'installed'|'vehicle'|'fridge'|'shipment'|'market'|'bed'
+export type Root=Bin & {
+ kind:RootKind,label:string,capacityMl:number,lengthMm:number,maxLoadG:number,owner?:string,
+ where?:Position,object?:string,slot?:string,opened?:boolean,open?:boolean,cold?:number,
+ searchMs?:number,unavailable?:boolean,profile?:string,misses?:number[],tableVersion?:number,lastCold?:number
+}
+export type Ledger={
+ version:number,serial:number,rev:number,seed:string,roots:Record<string,Root>,items:Record<string,Thing>,
+ searched:Record<string,string[]>,receipts:Record<string,Receipt[]>,equipment:Record<string,string>,
+ history:Record<string,string>,market?:{arrival:number,cash:number,trades:number,relation:number},van:{tyre:'S'|'M'|'L',fuel:number,diesel:number,oil:number,coolant:number,service:number,tow:boolean},
+ plots?:Array<Position & {seed?:string,stage:number,water:number,nutrients:number,last:number}>,
+ spots?:Array<Position & {kind:string,until:number}>,
+ base:{comfort:number,heat:number,wire:number,defence:number,crops:number,tended:number,water:number,log:string[]}
+}
+export type Revision={id:string,rev:number}
+export type Operation='MoveItem'|'Split'|'Combine'|'Pour'|'UseItem'|'Drop'|'TakeAll'|'Search'|'Dismantle'|'OpenStorage'|
+ 'Pin'|'Load'|'Unseal'|'Refill'|'Salvage'|'Retrieve'|'Trade'
+export type Request={
+ v:1,type:Operation,commandId:string,inputSeq:number,from:Revision,to?:Revision,
+ itemId?:string,itemRev?:number,count?:number,other?:Revision,point?:{x:number,y:number},option?:string
+}
+export type Receipt={
+ commandId:string,code:string,state:number,from?:Revision,to?:Revision,itemId?:string,
+ message:string,moved?:number,slots?:{id:string,contents:string[]}[]
+}
+export type ItemWork={
+ intent:Request,start:number,until:number,hp:number,origin:Position,label:string,queue?:string[],moved?:number
+}
+export type Carry={
+ massG:number,comfortG:number,hands:number,cart?:boolean,held?:string,armor?:{index:number,value:number}[],
+ packed?:boolean,vision?:number
+}
+export type Equipment={
+ carry:Carry,packing?:ItemWork,pinned?:string[],notes?:string[],cleanliness?:number,morale?:number,
+ heatUntil?:number,lightUntil?:number,mark?:Position & {label:string,until:number},marketCredit?:number,
+ bonus?:{until:number,food:number},support?:number,fever?:number,panic?:number,
+ gunId?:string,roundDef?:string,magDef?:string,knowledge?:string[],mending?:number,quietUntil?:number
+}
+export type GroundItem=Position & {id:string,definitionId:string,count:number,cart?:boolean}
+export type InventoryView={
+ sizes:Record<string,{massG:number,volumeMl:number}>,rev:number,roots:Root[],items:Thing[],near:GroundItem[],carry:Carry,personal:string[],money:number,
+ quotes?:Record<string,{value:number,buy:boolean}>,trader?:number,
+ work?:{start:number,until:number,label:string,commandId:string},pinned:string[],alerts:string[],
+ contacts:{id:string,rev:number,label:string,ms:number,reason?:string,section?:number,break?:boolean}[]
+}

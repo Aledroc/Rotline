@@ -1,3 +1,7 @@
+import {commonFrame,worldFrame} from './inventory/public.ts'
+import {beginInventory,byCommand,stopInventory,validRequest} from './inventory/commands.ts'
+import {view as inventoryView} from './inventory/access.ts'
+import {initialize,readyActor} from './inventory/state.ts'
 import {useRoom} from './interiors/actions.ts'
 import {directions} from './worldgen/transport.ts'
 import {directory} from './worldgen/directory.ts'
@@ -39,6 +43,7 @@ const file=key?base+'.'+key+(regions[key]?'.'+revision:'')+'.world.json':base
 const journal=file+'.wal'
 const latest=existsSync(journal)&&(!existsSync(file)||JSON.parse(readFileSync(journal,'utf8')).t>=JSON.parse(readFileSync(file,'utf8')).t)?journal:file
 const w:World=existsSync(latest)?restore(JSON.parse(readFileSync(latest,'utf8')),key,scene):district(key,scene)
+initialize(w)
 function spawn(role:string){
  if(scene)return spawnHero(w,role,inputs.size)
  const p=spawnHero(w,role)
@@ -59,11 +64,15 @@ let dirty=false
 const clients=new Map<import('ws').WebSocket,string>()
 // Номера команд относятся только к текущему соединению и никогда не попадают в мир.
 const applied=new WeakMap<import('ws').WebSocket,number>()
+const screens=new WeakMap<import('ws').WebSocket,{open:boolean,rev:number,seq:number,waiting:Set<string>}>()
 function join(ws:import('ws').WebSocket,req:import('node:http').IncomingMessage){
  const url=new URL(req.url!,'http://localhost'),id=url.searchParams.get('id')||''
  if(!/^[a-f0-9-]{36}$/.test(id)||inputs.has(id)||inputs.size>=4){ws.close(4001);return}
  const p=w.players[id]??=spawn(url.searchParams.get('role')==='medic'?'medic':'mechanic')
+ readyActor(w,id)
  clients.set(ws,id)
+ const screen={open:false,rev:-1,seq:0,waiting:new Set<string>()}
+ screens.set(ws,screen)
  p.online=true
  const tiles=scene?streamState():undefined
  inputs.set(id,{x:0,y:0,run:false,slow:false,tiles})
@@ -73,6 +82,29 @@ function join(ws:import('ws').WebSocket,req:import('node:http').IncomingMessage)
  const message=JSON.parse(raw.toString())
  if(!message||typeof message!=='object')return
  const {x,y,run,slow,key,loot,head,item,serial,door}=message
+ if(message.type==='Inventory'){
+  screen.open=message.open===true
+  screen.rev=-1;return
+ }
+ if(message.v===1){
+  if(!validRequest(message)){
+   ws.send(JSON.stringify({receipt:{code:'BAD_COMMAND',commandId:'',message:'Ошибка команды'}}));return
+  }
+  const done=byCommand(w.store!,id,message.commandId)
+  if(done){
+   if(screen.waiting.has(message.commandId))return
+   ws.send(JSON.stringify({receipt:done}));return
+  }
+  if(screen.waiting.has(message.commandId))return
+  if(message.inputSeq<=screen.seq||screen.waiting.size>=6){
+   ws.send(JSON.stringify({receipt:{code:'BAD_COMMAND',commandId:message.commandId,message:'Нарушена очередь ввода'}}));return
+  }
+  screen.seq=message.inputSeq
+  beginInventory(w,id,message)
+  screen.waiting.add(message.commandId)
+  screen.rev=-1;dirty=true
+  return
+ }
  if(scene&&message.type==='Route'){
   const {target,mode,avoid}=message
   if(w.t-lastRoute<3||!Number.isInteger(target)||target<0||target>=w.sites.length||
@@ -126,16 +158,17 @@ function join(ws:import('ws').WebSocket,req:import('node:http').IncomingMessage)
   return
  }
  })
- ws.on('close',()=>{clients.delete(ws);inputs.delete(id);p.online=false;p.wake=0;delete p.job;w.offers=w.offers.filter(o=>o.from!==id&&o.to!==id);dropCargo(w,id);if(w.driver===id)w.driver='';save();if(!clients.size)rooms.delete(key)})
+ ws.on('close',()=>{stopInventory(w,id);clients.delete(ws);inputs.delete(id);p.online=false;p.wake=0;delete p.job;w.offers=w.offers.filter(o=>o.from!==id&&o.to!==id);dropCargo(w,id);if(w.driver===id)w.driver='';save();if(!clients.size)rooms.delete(key)})
 }
 function step(){
  if(!inputs.size)return
  const prev=w.t
- const hasWork=Object.values(w.players).filter(p=>p.job)
+ const hasWork=Object.values(w.players).filter(p=>p.job||p.packing)
+ const version=w.store!.rev
  stepRoom(w,inputs)
- if(hasWork.some(p=>!p.job))dirty=true
+ if(hasWork.some(p=>!p.job&&!p.packing)||version!==w.store!.rev)dirty=true
  if(dirty||Math.floor(prev/20)!==Math.floor(w.t/20)){save();dirty=false}
- const msg=JSON.stringify(w)
+ const msg=commonFrame(w)
  for(const [ws,id] of clients){
   if(ws.readyState!==1||ws.bufferedAmount>=65536)continue
   const input=inputs.get(id)!
@@ -145,8 +178,16 @@ function step(){
    if(packet)ws.send(packet)
    if(input.tiles.warning)ws.send(JSON.stringify({boundary:true}))
   }
-  const ack=applied.get(ws)
-  ws.send(ack===undefined?msg:msg.slice(0,-1)+',"inputAck":'+ack+'}')
+  const screen=screens.get(ws)!
+  for(const key of screen.waiting){
+   const receipt=byCommand(w.store!,id,key)
+   if(receipt){ws.send(JSON.stringify({receipt}));screen.waiting.delete(key);screen.rev=-1}
+  }
+  if(screen.open&&(screen.rev!==w.store!.rev||w.t%4===0)){
+   ws.send(JSON.stringify({inventory:inventoryView(w,id)}))
+   screen.rev=w.store!.rev
+  }
+  ws.send(worldFrame(w,id,msg,applied.get(ws)))
  }
 
 }

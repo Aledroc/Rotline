@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" stroke-linejoin="round" stroke-linecap="round">
+<g transform="matrix(1.68 .26 -.32 1.22 21 15)"><g id="clinic_02_floor_shape"><g transform="translate(0 5)"><g transform="translate(32 32) rotate(10) scale(0.88 .9) translate(-32 -32)"><path d="M16 8V24Q16 41 31 40T45 25V8" stroke="#63727a" stroke-width="5" fill="none"/></g></g><g transform="translate(32 32) rotate(10) scale(0.88 .9) translate(-32 -32)"><path d="M16 8V24Q16 41 31 40T45 25V8" stroke="#63727a" stroke-width="5" fill="none"/></g></g>
+<g id="clinic_02_floor_material"><g transform="translate(32 32) rotate(10) scale(0.88 .9) translate(-32 -32)"><path d="M31 40Q29 58 51 49L51 37" stroke="#84bdb3" stroke-width="3" fill="none"/></g></g>
+<g id="clinic_02_floor_function"><g transform="translate(32 32) rotate(10) scale(0.88 .9) translate(-32 -32)"><circle cx="51" cy="36" r="6" fill="#a6b6b8" stroke="#1c2b31" stroke-width="1.5"/><circle cx="51" cy="36" r="2" fill="#63727a" stroke="#1c2b31" stroke-width="1.5"/></g></g>
+<circle id="clinic_02_floor_grip" cx="32" cy="33" r=".2" fill="#303e46"/></g>
+</svg>

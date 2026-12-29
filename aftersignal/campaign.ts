@@ -1,3 +1,5 @@
+import {grant,remove} from './inventory/actors.ts'
+import {readyActor} from './inventory/state.ts'
 import type {World,Point} from './sim.ts'
 
 export const hour=3000
@@ -43,7 +45,7 @@ export function mission(w:World,id:string){
  if(c.carrier)return goal(2,'Донести спасённый груз','Сдать груз • частичная доставка',()=>{
  if(c.carrier!==id||!c.cargo)return
  c.partial++;c.carrier='';c.cargo=null;c.scheduled=0
- p.bag.med_01=(p.bag.med_01||0)+1
+ readyActor(w,id);grant(w,id,'med_01')
  })
  return goal(-1,'Рейс сорван · подобрать груз','Спасти груз пешком',()=>{
  c.carrier=id;c.deadline=0
@@ -60,7 +62,8 @@ export function mission(w:World,id:string){
  const text='Доставить '+titles[n]+(island?' на причал':' в мастерскую')
  if(p.bag[key]>0)return goal(2,text,'Передать '+titles[n],()=>{
    if(c.supplies!==n||!(p.bag[key]>0))return
-   p.bag[key]--
+   readyActor(w,id)
+   if(!remove(w,id,key))return
    c.supplies++
    c.reserveUsed=false
  })
@@ -72,7 +75,8 @@ export function mission(w:World,id:string){
  if(c.reserveUsed)return goal(2,'Резерв исчерпан · найти '+titles[n]+' для мастерской')
  return goal(0,'Взять '+titles[n]+' в прачечной','Взять из резерва • '+titles[n],()=>{
    if(c.supplies!==n||c.reserveUsed||p.bag[key]>0)return
-   p.bag[key]=1
+   readyActor(w,id)
+   grant(w,id,key)
    c.reserveUsed=true
  })
  }

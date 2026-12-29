@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" stroke-linejoin="round" stroke-linecap="round">
+<g transform="scale(2)"><g id="melee_01_icon_shape"><path d="M10 58L6 55L26 19Q35 2 45 7L55 13L50 20L40 15L36 16L14 53Z" stroke="#1c2b31" stroke-width="2" fill="#955538"/></g>
+<g id="melee_01_icon_material"><path d="M12 49L31 17Q36 9 42 11" stroke="#b4443f" stroke-width="2.5" fill="none"/><path d="M45 11L53 16M10 51L14 53" stroke="#a6b6b8" stroke-width="3" fill="none"/></g>
+<g id="melee_01_icon_function"><path d="M54 15L48 13" stroke="#1c2b31" stroke-width="2" fill="none"/></g>
+<circle id="melee_01_icon_grip" cx="32" cy="33" r=".2" fill="#303e46"/></g>
+</svg>

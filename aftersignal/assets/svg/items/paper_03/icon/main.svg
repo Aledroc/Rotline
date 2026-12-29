@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" stroke-linejoin="round" stroke-linecap="round">
+<g transform="scale(2)"><g id="paper_03_icon_shape"><g transform="translate(32 32) rotate(0) scale(1) translate(-32 -32)"><g transform="rotate(38 32 32)"><rect x="28" y="11" width="8" height="47" rx="2" fill="#b99267" stroke="#1c2b31" stroke-width="1.8"/></g></g></g>
+<g id="paper_03_icon_material"><g transform="translate(32 32) rotate(0) scale(1) translate(-32 -32)"><g transform="rotate(38 32 32)"><path d="M28 19L32 5L36 19Z" stroke="#1c2b31" stroke-width="1.6" fill="#b99267"/></g></g></g>
+<g id="paper_03_icon_function"><g transform="translate(32 32) rotate(0) scale(1) translate(-32 -32)"><g transform="rotate(38 32 32)"><rect x="27" y="40" width="10" height="18" rx="2" fill="#b99267" stroke="#1c2b31" stroke-width="1.8"/><path d="M29 46H34M29 52H34" stroke="#303e46" stroke-width="1" fill="none"/></g></g></g>
+<circle id="paper_03_icon_grip" cx="32" cy="33" r=".2" fill="#303e46"/></g>
+</svg>

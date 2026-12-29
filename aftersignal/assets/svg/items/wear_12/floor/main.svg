@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" stroke-linejoin="round" stroke-linecap="round">
+<g transform="matrix(1.68 .26 -.32 1.22 21 15)"><g id="wear_12_floor_shape"><g transform="translate(0 5)"><g transform="translate(32 32) rotate(8) scale(0.88 .9) translate(-32 -32)"><path d="M16 9H47L53 55L36 58L32 29L27 57L11 55Z" stroke="#1c2b31" stroke-width="1.6" fill="#61908b"/></g></g><g transform="translate(32 32) rotate(8) scale(0.88 .9) translate(-32 -32)"><path d="M16 9H47L53 55L36 58L32 29L27 57L11 55Z" stroke="#1c2b31" stroke-width="1.6" fill="#61908b"/></g></g>
+<g id="wear_12_floor_material"><g transform="translate(32 32) rotate(8) scale(0.88 .9) translate(-32 -32)"><path d="M17 16H47M33 18V29" stroke="#303e46" stroke-width="2" fill="none"/></g></g>
+<g id="wear_12_floor_function"><g transform="translate(32 32) rotate(8) scale(0.88 .9) translate(-32 -32)"><rect x="29" y="12" width="6" height="6" rx="1" fill="#a6b6b8" stroke="#1c2b31" stroke-width="1.8"/><path d="M19 48H26M38 48H47" stroke="#e1e2ca" stroke-width="1" fill="none"/></g></g>
+<circle id="wear_12_floor_grip" cx="32" cy="33" r=".2" fill="#303e46"/></g>
+</svg>
