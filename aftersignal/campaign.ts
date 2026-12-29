@@ -1,3 +1,5 @@
+import {practice} from './characters/growth.ts'
+import {logistical} from './characters/work.ts'
 import {grant,remove} from './inventory/actors.ts'
 import {readyActor} from './inventory/state.ts'
 import type {World,Point} from './sim.ts'
@@ -52,6 +54,8 @@ export function mission(w:World,id:string){
  },c.cargo)
  }
  if(c.carrier)return goal(2,c.carrier===id?(island?'Доставить груз на причал':'Доставить груз в мастерскую'):'Груз в пути',c.carrier===id?'Завершить первый рейс':'',()=>{
+ logistical(w,id,'first','first','Первый рейс')
+ practice(w,id,{skill:'trade',op:'contract',object:'first',source:'Первый рейс',kind:'order'})
  c.won=true;c.carrier=''
  })
  if(!online(w))return goal(0,w.charge?'Включить приёмник [2]':'Подзарядить блок')
@@ -64,6 +68,7 @@ export function mission(w:World,id:string){
    if(c.supplies!==n||!(p.bag[key]>0))return
    readyActor(w,id)
    if(!remove(w,id,key))return
+   logistical(w,id,'shop'+n,key,'Снабжение мастерской')
    c.supplies++
    c.reserveUsed=false
  })
@@ -72,6 +77,8 @@ export function mission(w:World,id:string){
  const pack=w.dead.find(a=>a.bag[key]>0)||
    Object.values(w.players).find(a=>!a.online&&a.bag[key]>0)
  if(pack)return goal(-1,'Забрать '+titles[n]+' из оставленной сумки','',undefined,pack)
+ const left=w.lost?.[key]
+ if(left)return goal(-1,'Забрать '+titles[n]+' · I → Рядом или Груз','',undefined,left)
  if(c.reserveUsed)return goal(2,'Резерв исчерпан · найти '+titles[n]+' для мастерской')
  return goal(0,'Взять '+titles[n]+' в прачечной','Взять из резерва • '+titles[n],()=>{
    if(c.supplies!==n||c.reserveUsed||p.bag[key]>0)return

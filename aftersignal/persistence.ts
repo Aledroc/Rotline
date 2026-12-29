@@ -1,3 +1,4 @@
+import {checkCharacter,oldCharacter} from './characters/growth.ts'
 import {restoreInventory} from './inventory/state.ts'
 import {weapon} from './reload.ts'
 import {campaign,dropCargo} from './campaign.ts'
@@ -62,6 +63,18 @@ if(w.version===10&&target>=11){
  }
  w.version=11
 }
+if(w.version===11&&target>=12){
+ for(const [index,p] of Object.values(w.players).entries()){
+  Object.assign(p,oldCharacter(p.role,index,w.t))
+  p.role=p.profile.role
+ }
+ w.nextMob??=0
+ w.eventSerial??=0
+ for(const cue of w.events)cue.seq??=++w.eventSerial
+ w.lost??={}
+ w.traces??=[]
+ w.version=12
+}
 if(w.version!==target)throw Error('Несовместимый мир')
 return w
 }
@@ -98,7 +111,7 @@ if(scene){
  bindScene(w,scene)
  if(raw.version<10)for(const p of [...Object.values(w.players),...w.dead,...w.mobs])fitExisting(w,scene,p)
 }
-for(const p of Object.values(w.players)){p.online=false;p.wake=0;delete p.job;p.alertness??=100}
+for(const p of Object.values(w.players)){checkCharacter(p,p.role);p.motion.pace=0;p.online=false;p.wake=0;delete p.job;delete p.push;p.alertness??=100}
 dropCargo(w,w.campaign.carrier)
 w.driver=''
 w.lamps??=false

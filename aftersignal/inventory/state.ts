@@ -1,8 +1,11 @@
+import {practice,level,talent} from '../characters/growth.ts'
+import {logistical} from '../characters/work.ts'
+import {freshness} from './climate.ts'
 import {caravan} from './market.ts'
 import type {World} from '../sim.ts'
 import type {Ledger,Root,Thing} from './model.ts'
-import {addRoot,children,consume,inside,issue,ledger,move,personalRoots,touch,verify} from './ledger.ts'
-import {carrying,collect,equip,ground,notify,onFoot,personal,refresh,restoreBag,rollDrops,stow,updateCarry} from './actors.ts'
+import {addRoot,children,consume,inside,issue,ledger,move,personalRoots,syncCells,touch,verify} from './ledger.ts'
+import {carrying,collect,equip,ground,notify,onFoot,personal,pockets,owned,refresh,restoreBag,rollDrops,stow,updateCarry} from './actors.ts'
 import data from '../data.json' with {type:'json'}
 
 export const fixedSource=(i:number,box=false)=>'site/'+i+(box?'/case':'')
@@ -22,7 +25,7 @@ function initialSupplies(w:World,s:Ledger){
  const stored=addRoot(s,'home/fridge','installed','Камера медикаментов')
  if(!w.caseTaken||w.stored){
   const box=issue(s,w.stored?stored:cold,'clinic_05')
-  issue(s,box,'clinic_06');issue(s,box,'clinic_12')
+  issue(s,box,'clinic_06');issue(s,box,'clinic_12').bound='lamp/sample'
   box.sealed=true;box.bound='lamp'
  }
  const van=addRoot(s,'van/installed','installed','Под капотом')
@@ -68,6 +71,7 @@ export function readyActor(w:World,id:string){
 export function restoreInventory(w:World){
  if(w.store)verify(w.store)
  const s=initialize(w)
+ for(const v of Object.values(s.items))syncCells(s,v)
  for(const p of Object.values(w.players)){delete p.packing}
  for(const b of Object.values(s.roots)){
   if(b.owner&&!Object.hasOwn(w.players,b.owner))throw Error('Владелец не найден')
@@ -96,11 +100,14 @@ export function takeSite(w:World,id:string,i:number,box=false){
 }
 export function putCase(w:World,id:string){
  const s=w.store!
- const box=carrying(s,id,'clinic_05')
+ const box=owned(s,id,'clinic_05').find(v=>v.sealed&&children(s,v).some(c=>c.definitionId==='clinic_12'))
  if(!box||!box.sealed||!['clinic_06','clinic_12'].every(k=>children(s,box).some(c=>c.definitionId===k))){
   notify(w,id,'Поместите препараты и хладоэлемент в кейс и защёлкните его');return false
  }
  if(move(s,box,s.roots['home/fridge']).code)return false
+ const batch=children(s,box).find(c=>c.definitionId==='clinic_12')!
+ if(freshness(batch)==='spoiled')w.spoiled=true
+ logistical(w,id,'medicine',batch.id,'Термокейс с препаратами')
  refresh(w,id);w.stored=true
  return true
 }
@@ -111,8 +118,19 @@ export function install(w:World,id:string,v:Thing){
  if(move(s,v,dest).code)return 'NO_ACCESS'
  if(old)move(s,old,ground(s,van?w.sites[1]:w.sites[0]))
  s.equipment[d]=v.id
- if(d==='auto_01')w.fixed=true
- if(d==='power_05'){w.power=true;w.charge=v.charge}
+ if(van&&(!old||old.durability<35||d==='auto_01'&&!w.fixed)){
+  const p=w.players[id]
+  if(level(p,'mechanics')>=7)v.durability=Math.min(100,v.durability+6)
+  if(old&&talent(p,'mechanics',2,1)&&!old.prepared){
+   issue(s,ground(s,p),'salvage_12',1,w.t);old.prepared=1
+  }
+  practice(w,id,{skill:'mechanics',op:'service',object:'van/'+d,source:'Рабочий узел · '+d,kind:'expert'})
+ }
+ if(d==='auto_01'){if(!w.fixed)logistical(w,id,d,v.id,'Стартерная батарея');w.fixed=true}
+ if(d==='power_05'){
+  if(!w.power)logistical(w,id,d,v.id,'Резервный блок')
+  w.power=true;w.charge=v.charge
+ }
  refresh(w,id);rollDrops(w)
  return ''
 }
@@ -150,7 +168,12 @@ export function recoverOffline(w:World,id:string,holder:string){
  equip(w,holder)
  const p=w.players[holder]
  if(p.online)return
- for(const b of personalRoots(s,holder))collect(w,id,b)
+ const loaded=personal(s,holder,'loaded')
+ for(const v of children(s,loaded)){
+  if(stow(s,holder,v,v.count,1e9).code)move(s,v,personal(s,holder,'overflow'))
+ }
+ delete p.roundDef;delete p.magDef
+ for(const b of pockets(s,holder))collect(w,id,b)
  refresh(w,holder)
  if(!Object.values(p.bag).some(Boolean))p.bag={}
 }

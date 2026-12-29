@@ -1,3 +1,6 @@
+import {decodeProfile} from './characters/creation.ts'
+import {pickBonus,staffInfo} from './characters/growth.ts'
+import {limited,type Profile} from './characters/catalog.ts'
 import {commonFrame,worldFrame} from './inventory/public.ts'
 import {beginInventory,byCommand,stopInventory,validRequest} from './inventory/commands.ts'
 import {view as inventoryView} from './inventory/access.ts'
@@ -44,9 +47,9 @@ const journal=file+'.wal'
 const latest=existsSync(journal)&&(!existsSync(file)||JSON.parse(readFileSync(journal,'utf8')).t>=JSON.parse(readFileSync(file,'utf8')).t)?journal:file
 const w:World=existsSync(latest)?restore(JSON.parse(readFileSync(latest,'utf8')),key,scene):district(key,scene)
 initialize(w)
-function spawn(role:string){
- if(scene)return spawnHero(w,role,inputs.size)
- const p=spawnHero(w,role)
+function spawn(role:string,profile?:Profile){
+ if(scene)return spawnHero(w,role,inputs.size,profile)
+ const p=spawnHero(w,role,inputs.size,profile)
  p.x+=([0,-1.15,1.15,0][inputs.size]||0)
  if(inputs.size===3)p.y+=.9
  return p
@@ -64,14 +67,17 @@ let dirty=false
 const clients=new Map<import('ws').WebSocket,string>()
 // Номера команд относятся только к текущему соединению и никогда не попадают в мир.
 const applied=new WeakMap<import('ws').WebSocket,number>()
-const screens=new WeakMap<import('ws').WebSocket,{open:boolean,rev:number,seq:number,waiting:Set<string>}>()
+const screens=new WeakMap<import('ws').WebSocket,{open:boolean,rev:number,seq:number,waiting:Set<string>,journal:boolean,edition:number}>()
 function join(ws:import('ws').WebSocket,req:import('node:http').IncomingMessage){
  const url=new URL(req.url!,'http://localhost'),id=url.searchParams.get('id')||''
  if(!/^[a-f0-9-]{36}$/.test(id)||inputs.has(id)||inputs.size>=4){ws.close(4001);return}
- const p=w.players[id]??=spawn(url.searchParams.get('role')==='medic'?'medic':'mechanic')
+ const code=url.searchParams.get('build')
+ const build=!w.players[id]&&code?decodeProfile(code,limited(key)):undefined
+ if(!w.players[id]&&code!==null&&!build){ws.close(4004,'Invalid build');return}
+ const p=w.players[id]??=spawn(build?.role??(url.searchParams.get('role')==='medic'?'medic':'mechanic'),build)
  readyActor(w,id)
  clients.set(ws,id)
- const screen={open:false,rev:-1,seq:0,waiting:new Set<string>()}
+ const screen={open:false,rev:-1,seq:0,waiting:new Set<string>(),journal:false,edition:-1}
  screens.set(ws,screen)
  p.online=true
  const tiles=scene?streamState():undefined
@@ -82,6 +88,15 @@ function join(ws:import('ws').WebSocket,req:import('node:http').IncomingMessage)
  const message=JSON.parse(raw.toString())
  if(!message||typeof message!=='object')return
  const {x,y,run,slow,key,loot,head,item,serial,door}=message
+ if(message.type==='Journal'){
+  screen.journal=message.open===true;screen.edition=-1
+  return
+ }
+ if(message.type==='Specialize'){
+  if(screen.journal&&typeof message.skill==='string'&&(message.skill==='medicine'||message.skill==='mechanics')&&
+     message.revision===p.book.revision&&pickBonus(p,message.skill,message.tier,message.option))dirty=true
+  screen.edition=-1;return
+ }
  if(message.type==='Inventory'){
   screen.open=message.open===true
   screen.rev=-1;return
@@ -151,14 +166,14 @@ function join(ws:import('ws').WebSocket,req:import('node:http').IncomingMessage)
  if(key){
   if(last===w.t)return
   action(w,id,key,{x,y},head===true);dirty=true;last=w.t
- }else inputs.set(id,{x,y,run:!!run,slow:!!slow,tiles})
+ }else inputs.set(id,{x,y,run:!!run,slow:!!slow,quiet:message.quiet===true,tiles})
  if(seq!==undefined)applied.set(ws,seq)
  }catch(error){
   if(!(error instanceof SyntaxError))console.error('Ошибка обработки команды',error)
   return
  }
  })
- ws.on('close',()=>{stopInventory(w,id);clients.delete(ws);inputs.delete(id);p.online=false;p.wake=0;delete p.job;w.offers=w.offers.filter(o=>o.from!==id&&o.to!==id);dropCargo(w,id);if(w.driver===id)w.driver='';save();if(!clients.size)rooms.delete(key)})
+ ws.on('close',()=>{stopInventory(w,id);clients.delete(ws);inputs.delete(id);p.online=false;p.wake=0;delete p.job;delete p.push;w.offers=w.offers.filter(o=>o.from!==id&&o.to!==id);dropCargo(w,id);if(w.driver===id)w.driver='';save();if(!clients.size)rooms.delete(key)})
 }
 function step(){
  if(!inputs.size)return
@@ -179,6 +194,10 @@ function step(){
    if(input.tiles.warning)ws.send(JSON.stringify({boundary:true}))
   }
   const screen=screens.get(ws)!
+  if(screen.journal&&screen.edition!==w.players[id].book.revision){
+   ws.send(JSON.stringify({sheet:staffInfo(w.players[id])}))
+   screen.edition=w.players[id].book.revision
+  }
   for(const key of screen.waiting){
    const receipt=byCommand(w.store!,id,key)
    if(receipt){ws.send(JSON.stringify({receipt}));screen.waiting.delete(key);screen.rev=-1}

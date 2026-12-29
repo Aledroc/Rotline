@@ -1,0 +1,198 @@
+import {palette,type Look,type Clothing} from './catalog.ts'
+import {shapes} from './shapes.ts'
+export const directions=['Юг','Юго-восток','Восток','Северо-восток','Север','Северо-запад','Запад','Юго-запад']
+export type Pose={turn:number,time:number,step:number,walk:number,crouch:number,hold?:string,aim?:number,action?:number,push?:number,hurt?:number[],sick?:boolean}
+export type Piece={id:string,x:number,y:number,rotation:number,sx:number,sy:number}
+type Joint={x:number,y:number}
+export const vertical=132
+export const pivot={x:96,y:164}
+const hues=new Map<string,Record<string,string>>()
+const shaded=(rgb:string,ratio:number,add=0)=>'#'+rgb.slice(1).match(/../g)!.map(x=>
+ Math.max(0,Math.min(255,Math.round(parseInt(x,16)*ratio+add))).toString(16).padStart(2,'0')).join('')
+
+export function dyes(a:Look,worn:Clothing,sick=false){
+ const key=[a.skin,a.topColor,a.hairColor,a.pantsColor,worn.coat,worn.shirt,worn.mid,worn.pants,worn.feet,worn.back,sick].join('|')
+ if(hues.has(key))return hues.get(key)!
+ const jacket=({wear_06:'#b28c43',wear_07:'#4c737c',wear_08:'#715f51',wear_09:'#4c6274',wear_10:'#796d54',clinic_10:'#c6d6c6'} as Record<string,string>)[worn.coat]
+ const top=sick?'#8f5043':jacket||(worn.shirt||worn.mid?palette.topColor[a.topColor]:'#827965')
+ const leg=worn.coat==='wear_10'?top:worn.pants?palette.pantsColor[a.pantsColor]:'#36373e'
+ const groups={top,leg,skin:sick?'#899175':palette.skin[a.skin],hair:palette.hairColor[a.hairColor],
+  shoe:worn.feet==='guard_12'?'#51453a':worn.feet==null?'#726c61':'#293335',bag:worn.back==='carry_02'?'#8c6641':'#485e51'}
+ const tones:Record<string,string>={...groups,ink:'#182127',leather:'#3d322c',tan:'#ae8056',bright:'#f8e6bf',rim:'#9dadac',cord:'#d6cbaa',
+  metallic:'#556467',metal:'#485961',rust:'#883e32',rustH:'#ba6952',cloth:'#b7c8b7',amber:'#e5a749',glass:'#759b9b',
+  shade:'#13212d57',danger:'#bc4c38',lip:'#653d32'}
+ for(const [k,v] of Object.entries(groups)){
+  tones[k+'S']=shaded(v,.67,3);tones[k+'H']=shaded(v,1.08,24)
+ }
+ if(hues.size>192)hues.clear()
+ hues.set(key,tones)
+ return tones
+}
+/** Camera-relative yaw with 5° of hysteresis. turn 0 faces the viewer. */
+export function sector(angle:number,last?:number){
+ const n=((angle*4/Math.PI)%8+8)%8
+ if(last!==undefined&&Math.abs((n-last+12)%8-4)<.5+5/45)return last
+ return Math.round(n)%8
+}
+export function cameraTurn(yaw:number,camera:number,last?:number){
+ return sector(yaw+Math.PI/4+camera*Math.PI/2,last)
+}
+
+const round=(v:number)=>Math.round(v*1000)/1000
+const tau=2*Math.PI
+/** All lateral offsets use the actor's left/right sides. Only a local face or prop is flipped. */
+export function figure(a:Look,gear:Clothing,q:Pose){
+ const result:Piece[]=[]
+ const {turn,hold}=q,angle=turn*Math.PI/4,fx=Math.sin(angle),forward=Math.cos(angle),side=fx<0?-1:1,depth=Math.abs(forward)
+ const front=forward>-.1,facing=forward>.1,build=[.86,1,1.16][a.build]
+ const gait=q.walk,step=q.step*tau,breath=Math.sin(q.time*tau/3.6),bend=q.crouch,high=hold?.startsWith('ranged_')
+ const boxed=['power_05','auto_01','clinic_05'].includes(hold??'')
+ const wrist=a.hand===0?-1:1
+ const far=side,near=-side
+ const hipX=96+Math.sin(step)*gait*1.6-fx*bend*8
+ const hipY=98+Math.abs(Math.sin(step))*2.2*gait+bend*(23-3*forward)
+ const thrust=q.push??0
+ const lean=3*gait+10*bend+(q.sick?7:0)+thrust*8
+ const bodyY=hipY+breath*.8+forward*lean*.32
+ const bodyX=hipX+fx*lean
+ const chestWidth=build*(.72+.28*depth)
+ const shirt=gear.coat||gear.mid||gear.shirt
+ const sleeves=shirt&&shirt!=='wear_01'
+ const pack=gear.back
+ const pt=(x:number,y:number):Joint=>({x,y})
+ const place=(id:string,x:number,y:number,sx=1,sy=1,rotation=0)=>{
+  if(!shapes[id])throw Error('Неизвестный слой '+id)
+  result.push({id,x:round(x),y:round(y),rotation:round(rotation),sx:round(sx),sy:round(sy)})
+ }
+ const bone=(id:string,from:Joint,to:Joint,length:number,width:number)=>{
+  const dx=to.x-from.x,dy=to.y-from.y
+  place(id,from.x,from.y,width,Math.max(.32,Math.hypot(dx,dy)/length),Math.atan2(-dx,dy))
+ }
+ function leg(j:number){
+  const swing=gait*Math.cos(step)*j
+  const raised=gait*Math.max(0,-j*Math.sin(step))
+  const reach=swing*(18-6*bend)
+  const offset=j*(6.6+bend*3)*build
+  const px=hipX+forward*offset
+  const py=hipY-fx*offset*.34
+  const from=pt(px,py)
+  const ankle=pt(96+forward*offset*1.25+fx*(reach+bend*3),
+   pivot.y-4+forward*reach*.4-fx*offset*.47-raised*8)
+  const knee=pt((ankle.x+from.x)*.5+fx*(bend*21+raised*6+2.2),
+    (ankle.y+from.y)*.5+forward*(bend*13+raised*3)-raised*3.1)
+  bone('thigh',from,knee,33,build)
+  if(gear.pants!=='wear_13')bone('pocket',from,knee,33,build)
+  bone(gear.pants==='wear_13'?'calf':'shin',knee,ankle,30,build)
+  if(gear.feet&&gear.feet!=='guard_12')bone('boot',knee,ankle,30,build)
+  if(gear.knees)place('pad',knee.x,knee.y)
+  if(q.hurt?.includes(j>0?6:7))place('cut',knee.x,knee.y+6)
+  const point=fx+j*.18*depth
+  place('sole',ankle.x,ankle.y,(point<0?-1:1)*(.68+.32*Math.abs(fx)),1,raised*.32*side)
+ }
+ const rotated=fx*lean/39
+ function rucksack(){
+  if(!pack)return
+  const scale=pack==='carry_02'?1.16:.91
+  place('ruck',bodyX-fx*11,bodyY+2-forward*4,(.66+depth*.34)*scale,scale,rotated)
+ }
+ const shoulder=(j:number)=>pt(bodyX+forward*15*j*build,bodyY-35-fx*5*j)
+ function arm(j:number){
+  const s=shoulder(j)
+  const sw=-j*Math.cos(step)*gait
+  const use=boxed||high||!!thrust||!!q.action||hold&&j===wrist
+  const extend=thrust?12+thrust*28:use?(boxed?16:high?(j===wrist?17:hold==='ranged_01'||hold==='ranged_02'?20:31):11):sw*18
+  const lateral=j*(boxed?14:high?2.75:18)*build
+  const tx=bodyX+forward*lateral+fx*extend
+  const ty=(bodyY-(thrust?15+thrust*18:boxed?11:high?29:use?12:0))-fx*lateral*.35+forward*extend*.4-Math.abs(sw)*5
+  const elbow=pt((s.x+tx)*.5-fx*(use?6:3)+forward*j*3,(s.y+ty)*.5+(use?9:1)+forward*2)
+  const hand=pt(tx,ty)
+  bone('upper',s,elbow,21,build)
+  if(!sleeves)bone('sleeve',s,elbow,21,build)
+  if(j===1&&gear.coat==='wear_09')bone('stripe',s,elbow,21,build)
+  bone(sleeves?'lower':'forearm',elbow,hand,18,build)
+  if(gear.arms)place('pad',elbow.x,elbow.y,.8,.8)
+  if(q.hurt?.includes(j>0?2:3))place('cut',elbow.x,elbow.y)
+  if(hold?.startsWith('melee_')&&j===wrist)place('pry',hand.x,hand.y,side,1,.42*side)
+  if(high&&j===wrist)place(hold==='ranged_01'||hold==='ranged_02'?'smallGun':'longGun',hand.x,hand.y,side*(.4+.6*Math.abs(fx)),1,side*forward*.29)
+  place(gear.gloves?'glove':'hand',hand.x,hand.y,j*build,build,-fx*(use?1.4:.22))
+ }
+ function head(){
+  const cx=bodyX+rotated*7,cy=bodyY-51+(q.sick?5:0)+bend
+  const width=[.95,1.02,1.06,.9][a.face],height=[1,1,.96,1.08][a.face]
+  const x=cx+fx*4,y=cy+1.6,mask=gear.head
+  const hair='hair'+a.hair
+  if(!mask&&a.hair===3&&front)place('bun',cx-fx*7,cy-11)
+  place('face',cx,cy,width,height)
+  if(a.face===1||a.face===2)place('chin',cx,cy,.95,1)
+  const ear=(i:number)=>place('ear',cx+i*depth*8-fx*2,cy+1,i*.9,.9)
+  if(front){
+   if(a.beard===1)place('stubble',x,y,.9,.95)
+   if(a.beard===3)place('beard',x,y,.93,.97)
+   if(facing)place('eye',x+side*depth*4,y,side,1)
+   place('eye',x-side*(depth*4+.9),y,-side,1)
+   place('nose',x+fx*3,y+.1,side,1)
+   if(a.beard===2||a.beard===3)place('moustache',x,y)
+   place('lips',x+fx,y)
+   if(gear.eyes)place('goggles',x,y,side*(.7+depth*.3))
+   if(gear.face)place('mask',x,y,.83+.17*depth,1)
+  }
+  if(!front&&!mask&&a.hair!==0)place('backHead',cx,cy,1.03,1)
+  if(!mask)place(hair,cx-fx,cy,side*width,height)
+  if(a.hair!==4||mask){
+   ear(near)
+   if(depth>.9)ear(far)
+  }
+  if(!front&&!mask&&a.hair===3)place('bun',cx-fx*6,cy-7)
+  if(mask)place(mask==='guard_02'?front?'moto':'motoBack':front?'helmet':'hardBack',cx,cy,side,1)
+  if(q.hurt?.includes(0))place('cut',cx,cy+2,.65,.6)
+ }
+ leg(far);leg(near)
+ if(front)rucksack()
+ if(!front&&boxed)place('box',bodyX+fx*15,bodyY-9+forward*6,.68+depth*.32)
+ const overlap=facing&&(boxed||high||hold&&far===wrist)
+ if(!overlap)arm(far)
+ place('hips',hipX,hipY,chestWidth)
+ place('neck',bodyX,bodyY)
+ const torso=(key:string,shift=0)=>place(key,hipX+forward*shift*build,bodyY-fx*shift*.24,chestWidth,1,rotated)
+ torso('torso')
+ if(gear.mid==='wear_03'&&!gear.coat)torso('hood')
+ else if(front&&(!shirt||shirt==='wear_01'||shirt==='wear_04'))torso('tee')
+ else if(front)torso('lapel',fx*4)
+ if(sleeves&&front&&shirt!=='wear_03')torso('patch',6)
+ if(gear.vest)torso(gear.vest==='guard_14'?'safety':'vest')
+ if(pack&&front){torso('strap',-10);torso('strap',10)}
+ if(gear.neck)torso('scarf')
+ if(gear.waist||gear.pouch)place('pouch',hipX+fx*6,hipY)
+ if(q.hurt?.includes(1))place('cut',hipX,bodyY-15)
+ if(!front)rucksack()
+ if(front&&boxed)place('box',bodyX+fx*15,bodyY-9+forward*6,.68+depth*.32)
+ head()
+ if(overlap)arm(far)
+ arm(near)
+ return result
+}
+
+const cache=new Map<string,Path2D>()
+export function paintPerson(c:CanvasRenderingContext2D,x:number,y:number,height:number,a:Look,kit:Clothing,pose:Pose){
+ const layers=figure(a,kit,pose),tones=dyes(a,kit,pose.sick)
+ const k=height/vertical
+ c.save()
+ c.translate(x,y);c.scale(k,k);c.translate(-pivot.x,-pivot.y)
+ c.lineJoin=c.lineCap='round'
+ c.strokeStyle=tones.ink
+ for(const part of layers){
+  c.save()
+  c.translate(part.x,part.y)
+  if(part.rotation)c.rotate(part.rotation)
+  c.scale(part.sx,part.sy)
+  for(const [color,d,border] of shapes[part.id]){
+   let path=cache.get(d)
+   if(!path){path=new Path2D(d);cache.set(d,path)}
+   c.fillStyle=tones[color]
+   c.fill(path)
+   if(border){c.lineWidth=border;c.stroke(path)}
+  }
+  c.restore()
+ }
+ c.restore()
+}

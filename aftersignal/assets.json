@@ -3823,5 +3823,50 @@
     "source": "tools/draw-items.mjs",
     "rights": "original",
     "sha256": "c00e2b7daf6320e94c2c380eb690fc1ad005b53a0ae63aeec47bd7efb57df472"
+  },
+  "assets/svg/hero/parts.svg": {
+    "source": "tools/actor-art.mjs + characters/rig.ts + characters/shapes.ts",
+    "rights": "original",
+    "sha256": "7a249d21b54e6a5016fa04b4f92d644a14d1578885b56ff199d35959365a5515"
+  },
+  "assets/svg/hero/turn-0/main.svg": {
+    "source": "tools/actor-art.mjs + characters/rig.ts + characters/shapes.ts",
+    "rights": "original",
+    "sha256": "ba153c187dc8bfbcbef55a7910f3e4fc7ee9402a841322fd9905036efcdd55cb"
+  },
+  "assets/svg/hero/turn-1/main.svg": {
+    "source": "tools/actor-art.mjs + characters/rig.ts + characters/shapes.ts",
+    "rights": "original",
+    "sha256": "0bb00d4163e93a5cde4d70851308f7b12a19e15d884d45ac986a7dd035d8bab1"
+  },
+  "assets/svg/hero/turn-2/main.svg": {
+    "source": "tools/actor-art.mjs + characters/rig.ts + characters/shapes.ts",
+    "rights": "original",
+    "sha256": "7d02dd94582035f45dca1f7a812022b754c682931bd1cdb335ff599557eb2b8e"
+  },
+  "assets/svg/hero/turn-3/main.svg": {
+    "source": "tools/actor-art.mjs + characters/rig.ts + characters/shapes.ts",
+    "rights": "original",
+    "sha256": "1e4905c4d8b9828d05f7190ff480b978ffc414a4f3e7db2e34a651a8f0da312f"
+  },
+  "assets/svg/hero/turn-4/main.svg": {
+    "source": "tools/actor-art.mjs + characters/rig.ts + characters/shapes.ts",
+    "rights": "original",
+    "sha256": "e4b61b0ca8be7158d95709429cd230157e7288d1c910a04cd4461ffdb0f89d72"
+  },
+  "assets/svg/hero/turn-5/main.svg": {
+    "source": "tools/actor-art.mjs + characters/rig.ts + characters/shapes.ts",
+    "rights": "original",
+    "sha256": "0507e3fec51d9bbb3f0156a2301c76a8cafa7db27c0c3cf0a1347f693812b0ff"
+  },
+  "assets/svg/hero/turn-6/main.svg": {
+    "source": "tools/actor-art.mjs + characters/rig.ts + characters/shapes.ts",
+    "rights": "original",
+    "sha256": "a7acfa0579ae16b24134bfa34cae4d8bd98ee222d7f545abcb1d922fa6c9b158"
+  },
+  "assets/svg/hero/turn-7/main.svg": {
+    "source": "tools/actor-art.mjs + characters/rig.ts + characters/shapes.ts",
+    "rights": "original",
+    "sha256": "e965bc358629a509543ae85db7488262fb7eb97a3ff4d4d68640db90c7ad1fb9"
   }
 }

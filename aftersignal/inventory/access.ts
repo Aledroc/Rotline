@@ -1,3 +1,7 @@
+import {emit} from '../sound/events.ts'
+import {itemInsight} from '../characters/expertise.ts'
+import {duration} from '../characters/work.ts'
+import {bagDelay} from '../characters/growth.ts'
 import {market,quote} from './market.ts'
 import {visible,type World} from '../sim.ts'
 import {distance} from '../worldgen/spatial.ts'
@@ -64,7 +68,9 @@ export function view(w:World,id:string):InventoryView{
  const {packing:q}=p
  const sizes=Object.fromEntries([...roots,...items].map(row=>{
   const target=bin(s,row.id)!
-  return [row.id,{massG:mass(s,target),volumeMl:'definitionId' in target?volume(s,target):used(s,target)}]
+  return [row.id,{massG:mass(s,target),volumeMl:'definitionId' in target?volume(s,target):used(s,target),
+   info:'definitionId' in target?itemInsight(w,id,target):undefined,
+   useMs:'definitionId' in target?duration(p,target)+approachMs(w,id,bin(s,target.parent)!):undefined}]
  }))
  return {sizes,rev:s.rev,roots:roots.map(b=>{
   const {profile,misses,...visible}=b
@@ -101,7 +107,7 @@ export function search(w:World,id:string,intent:Request){
   issue(s,floor,'salvage_12',2,w.t)
   change(w,v.id,{broken:true,empty:true,open:false})
   w.noise={...v.stand,end:w.t+56}
-  w.events.push({...v.stand,type:'crack',t:w.t})
+  emit(w,{...v.stand,type:'crack',t:w.t})
   rollDrops(w)
   return ''
  }
@@ -124,7 +130,7 @@ export function reachableBin(w:World,id:string,key:string){
 export function approachMs(w:World,id:string,b:Root|Thing){
  const path=line(w.store!,b),root=path.at(-1) as Root
  if(root.owner!==id)return 400
- if(path.length>1)return 1200
+ if(path.length>1)return 1200*bagDelay(w.players[id])
  return root.kind==='belt'?250:root.kind==='pocket'?450:root.kind==='hands'?0:400
 }
 export function refreshStorage(w:World){

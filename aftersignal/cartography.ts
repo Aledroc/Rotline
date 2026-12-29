@@ -98,6 +98,14 @@ export function gameMap(c:Context,w:World,scene:Scene,player:string,goal:number)
  c.beginPath();c.rect(margin,margin,usable,height);c.clip()
  c.save();c.translate(X(0),Y(2048));c.scale(k,k);sheet(c,map.overview);c.restore()
  c.lineWidth=2;c.strokeStyle='#cfae7077';c.strokeRect(X(0),Y(2048),k*2048,k*2048)
+ if(w.insights?.streets?.length){
+  c.strokeStyle='#7ed6bc';c.lineWidth=4;c.lineCap='round'
+  c.beginPath()
+  for(const r of map.roads)if(w.insights.streets.includes(r.way)){
+   c.moveTo(X(r.a.x),Y(r.a.y));c.lineTo(X(r.b.x),Y(r.b.y))
+  }
+  c.stroke()
+ }
  // The route joins surveyed street approaches, not a straight line through a building.
  if(dirs?.path){
   c.beginPath()

@@ -31,10 +31,21 @@ export const rootOf=(s:Ledger,b:Root|Thing)=>line(s,b).at(-1) as Root
 export function inside(s:Ledger,b:Bin):Thing[]{
  return children(s,b).flatMap(v=>[v,...inside(s,v)])
 }
+/** Device charge is derived from mounted cells. Pulling one cuts the circuit. */
+export function syncCells(s:Ledger,v:Thing){
+ const d=definition(v.definitionId)
+ if(!d.accepts?.some(id=>id.startsWith('power_')))return
+ const required=d.detail?.batterySlots??1,cells=children(s,v)
+ v.charge=cells.length===required?Math.min(...cells.map(c=>c.charge)):0
+ if(!v.charge&&v.active)v.active=false
+}
 /** One revision per changed slot and per ancestor, including common ones. */
 export function touch(s:Ledger,...bins:(Root|Thing)[]){
  const changed=new Set(bins.flatMap(b=>line(s,b)))
- for(const b of changed)b.rev++
+ for(const b of changed){
+  if(isItem(b))syncCells(s,b)
+  b.rev++
+ }
  s.rev++
 }
 export function fluid(type:string,ml:number,quality=100,tempC=20):Fluid{
@@ -130,6 +141,7 @@ export function move(s:Ledger,v:Thing,dest:Root|Thing,count=v.count,options:Allo
   if(isItem(dest)&&!capacity(dest))return {code:'INCOMPATIBLE'}
  }
  const end=chain.at(-1) as Root
+ const left=!end.owner&&!!rootOf(s,src).owner
  const before=end.owner?load(s,end.owner):0
  const partial=count!==v.count,index=src.contents.indexOf(v.id),oldSlot=v.slot
  const changed=partial?{...v,id:'i'+(++s.serial).toString(36),contents:[],rev:0,count}:v
@@ -148,10 +160,11 @@ export function move(s:Ledger,v:Thing,dest:Root|Thing,count=v.count,options:Allo
   else {src.contents.splice(index,0,v.id);v.parent=src.id;v.slot=oldSlot}
   return {code}
  }
+ if(left)changed.leftByGroup=true
  touch(s,src,changed,v)
  return {code:'',id:changed.id}
 }
-export const stackFields=['definitionId','durability','dirt','wet','tempC','warm','charge','keyOwner','sealed','bound','active','cooked'] as const
+export const stackFields=['definitionId','durability','dirt','wet','tempC','warm','charge','keyOwner','sealed','bound','active','cooked','prepared'] as const
 export function compatible(a:Thing,b:Thing){
  return a!==b&&!a.fluid&&!b.fluid&&!a.contents.length&&!b.contents.length&&stackFields.every(k=>a[k]===b[k])&&
   (!definition(a.definitionId).life||a.born===b.born&&a.aged===b.aged)
@@ -161,6 +174,7 @@ export function combine(s:Ledger,a:Thing,b:Thing){
  if(item(s,a.id)!==a||item(s,b.id)!==b)return 'NOT_FOUND'
  const p=bin(s,a.parent)!
  if(isItem(p)&&p.sealed)return 'SEALED'
+ if(a.leftByGroup)b.leftByGroup=true
  b.count+=a.count
  p.contents.splice(p.contents.indexOf(a.id),1);delete s.items[a.id]
  touch(s,b)

@@ -23,6 +23,8 @@
     "worldgen/**/*.ts",
     "interiors/**/*.ts",
     "inventory/**/*.ts",
+    "characters/**/*.ts",
+    "sound/**/*.ts",
     "tests/**/*.ts"
   ]
 }

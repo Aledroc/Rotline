@@ -1,3 +1,4 @@
+import {capacityOf} from '../characters/growth.ts'
 import type {World} from '../sim.ts'
 import type {Ledger,Root,RootKind,Thing} from './model.ts'
 import {definition,catalog,fuelTypes} from './catalog.ts'
@@ -31,6 +32,23 @@ export function rollDrops(w:World){
   return {...b.where!,id:b.id,definitionId:v.definitionId,count:b.contents.length,...(v.definitionId==='carry_12'?{cart:true}:{})}
  })
 }
+const tracked=['auto_01','power_05','clinic_05','clinic_06','clinic_12','drink_01','pantry_07','med_01','tools_04']
+export function recoverable(w:World){
+ const s=w.store!,lost:World['lost']={}
+ const index=(v:Thing,pos:Position,seen=false)=>{
+  if(!seen&&!v.leftByGroup)return
+  const d=v.definitionId
+  if(tracked.includes(d)&&!lost[d]&&(d!=='drink_01'||v.fluid?.type===d&&v.fluid.ml===500&&v.fluid.quality>=80))
+   lost[d]=onFoot(pos)
+  for(const child of children(s,v))index(child,pos,true)
+ }
+ for(const b of Object.values(s.roots)){
+  if(b.unavailable||b.owner||b.kind!=='ground'&&(!b.opened||!['fridge','furniture','vehicle'].includes(b.kind)))continue
+  const at=b.kind==='vehicle'?w.sites[1]:b.where
+  if(at)for(const v of children(s,b))index(v,at,b.kind==='ground'&&b.label==='На земле')
+ }
+ w.lost=lost
+}
 function counts(s:Ledger,roots:Root[],old:Record<string,number>){
  const result:Record<string,number>={}
  for(const key of Object.keys(old))result[key]=0
@@ -47,19 +65,32 @@ function counts(s:Ledger,roots:Root[],old:Record<string,number>){
 export function refresh(w:World,id:string){
  const s=w.store!,p=w.players[id],roots=pockets(s,id)
  const held=children(s,personal(s,id,'hands')),cart=bodySlot(s,id,'trailer')
- const strength=(p as Hero & {skills?:Record<string,{level:number}>}).skills?.strength?.level??0
- const carry:Hero['carry']={massG:load(s,id),comfortG:(16000+1500*strength)*(p.food<25?.9:1),
+ const outfit=children(s,personal(s,id,'body'))
+ p.clothing=Object.fromEntries(outfit.map(v=>[v.slot,v.definitionId]))
+ const carry:Hero['carry']={massG:load(s,id),comfortG:capacityOf(p),
   hands:held.reduce((n,v)=>n+pickupHands(v),cart?1:0),packed:true}
  if(cart)carry.cart=true
  if(held[0])carry.held=held[0].definitionId
+ if(p.gunId&&(!item(s,p.gunId)||rootOf(s,s.items[p.gunId]).owner!==id))delete p.gunId
+ if(p.torchId){
+  const light=item(s,p.torchId)
+  if(!light?.active||!light.charge||rootOf(s,light).owner!==id){
+   if(light?.active){light.active=false;touch(s,light)}
+   delete p.torchId;delete p.lightUntil;p.light=false
+  }
+ }
  Object.assign(p,counts(s,roots,p.bag),{carry})
  return p
 }
 export function updateCarry(w:World){
  const s=w.store!
  for(const id of Object.keys(w.players))if(personal(s,id,'body'))refresh(w,id)
+ if(!s.equipment.sample){
+  const sample=Object.values(s.items).find(v=>v.bound==='lamp/sample'||v.definitionId==='clinic_12'&&s.items[v.parent]?.bound==='lamp')
+  if(sample){s.equipment.sample=sample.id;sample.bound='lamp/sample'}
+ }
  for(const corpse of w.dead)if(corpse.root)Object.assign(corpse,counts(s,[s.roots[corpse.root]],corpse.bag))
- rollDrops(w)
+ rollDrops(w);recoverable(w)
 }
 function targets(s:Ledger,id:string,v:Thing){
  const d=definition(v.definitionId),root=(k:RootKind)=>personal(s,id,k)
@@ -95,12 +126,13 @@ export function collect(w:World,id:string,source:Root,all=true){
   if(!all)break
  }
  refresh(w,id)
+ if(source.kind==='ground'||source.opened){rollDrops(w);recoverable(w)}
  return picked
 }
 export function grant(w:World,id:string,d:string,n=1){
  const s=w.store!,p=w.players[id],here=ground(s,p),v=issue(s,here,d,n,w.t)
  const result=stow(s,id,v,n,limit(p))
- if(result.code){notify(w,id,'На земле · '+definition(d).name+' · '+reason(result.code));rollDrops(w)}
+ if(result.code){notify(w,id,'На земле · '+definition(d).name+' · '+reason(result.code));rollDrops(w);recoverable(w)}
  refresh(w,id)
  return v
 }
@@ -133,7 +165,7 @@ export function restoreBag(s:Ledger,to:Root,bag:Record<string,number>,keys:strin
  const box=result.find(v=>v.definitionId==='clinic_05')
  if(box){
   for(const v of result)if(['clinic_06','clinic_12'].includes(v.definitionId))move(s,v,box)
-  box.sealed=true
+  box.sealed=true;box.bound='lamp'
  }
  return result
 }
@@ -160,11 +192,17 @@ export function equip(w:World,id:string){
  for(const v of rows)stow(s,id,v,v.count,1e9)
  return refresh(w,id)
 }
+export function reservedWeapon(w:World,id:string,v:Thing){
+ const p=w.players[id],s=w.store!
+ if(!p.reloading&&!p.progress&&!p.inserted&&!p.ammo&&p.hand<0)return false
+ return [v,...inside(s,v)].some(x=>x.id===p.gunId||!p.gunId&&x.definitionId==='ranged_01'||
+  (p.reloading||p.progress>0)&&x.definitionId.startsWith('ammo_'))
+}
 export function handover(w:World,from:string,to:string,d:string,preview=false,instance?:string){
  const s=w.store!,p=w.players[to]
  const v=instance?item(s,instance):carrying(s,from,d)
  if(!v||v.definitionId!==d||rootOf(s,v).owner!==from||v.bound||v.keyOwner&&d==='pocket_03')return false
- if(v.contents.length&&inside(s,v).some(c=>c.bound))return false
+ if(reservedWeapon(w,from,v)||v.contents.length&&inside(s,v).some(c=>c.bound))return false
  const result=stow(s,to,v,1,limit(p),preview)
  if(!result.code&&!preview){refresh(w,from);refresh(w,to)}
  return !result.code

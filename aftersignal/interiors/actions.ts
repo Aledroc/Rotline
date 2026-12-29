@@ -1,3 +1,6 @@
+import {emit} from '../sound/events.ts'
+import {electrical} from '../characters/work.ts'
+import {level} from '../characters/growth.ts'
 import type {World} from '../sim.ts'
 import {distance,byId} from '../worldgen/spatial.ts'
 import {axis,offset,nearest,leftNormal,lerp} from '../worldgen/shape.ts'
@@ -25,7 +28,7 @@ function choice(w:World,p:Character,v:{id:string},object:string,q:Position){
 const note=(w:World,p:Character,text:string,seconds=4)=>{p.notice={text,until:w.t+seconds*20}}
 function event(w:World,q:Position,type:string,noise=0){
  const pos={x:q.x,y:q.y,level:q.level??0}
- w.events.push({...pos,t:w.t,type})
+ emit(w,{...pos,t:w.t,type,radius:noise||undefined})
  if(noise)w.noise={...pos,end:w.t+Math.max(14,noise*3)}
 }
 function ownerInside(w:World,p:Character,e:Piece){
@@ -82,7 +85,9 @@ export function portalOptions(w:World,id:string,e:Piece){
   }
   if(key&&!open)lockOptions(w,p,list,pick,key,toggle)
   else list.push(pick(open?'close':'open',open?'Закрыть дверь':'Открыть дверь',0,toggle,
-   {reason:state.broken?'Сломана':open&&!canClose?'Проход занят':undefined,noise:e.heavy?12:3}))
+   {reason:state.broken?'Сломана':open&&!canClose?'Проход занят':undefined,noise:open&&(level(p,'stealth')>=3||(w.insights?.skills[1]??0)>=3)?1:e.heavy?12:3,
+    tool:p.role==='carpenter'?state.strength?'Прочность креплений '+state.strength:'Слабое крепление · можно укрепить':
+     p.role==='keeper'?e.heavy?'Громкая · 12 м':'Тихая · 3 м':undefined}))
  }else if(e.kind==='window'||e.kind==='glass'){
   if(!state.broken&&!e.interior)list.push(pick('window',state.open?'Закрыть окно':'Открыть окно',.5,
    ()=>change(w,e.id,{open:!state.open}),{noise:2}))
@@ -177,14 +182,14 @@ function fixtureOptions(w:World,id:string,f:Interior,v:Fixture){
  if(def.action==='listen'){
   const main=w.sites[0].plan===f.id
   list.push(pick('listen',main?(w.radio?'Выключить радио':'Включить радио'):'Проверить эфир',.6,()=>{
-   if(main)w.radio=!w.radio
+   if(main){w.radio=!w.radio;electrical(w,id,'radio')}
    else note(w,p,w.sent?'«Вижу вашу лампу. Уже иду».':'87,4 МГц · сигнал у прачечной')
    change(w,v.id,{read:true})
   },{noise:5,reason:main&&!w.charge?'Нет питания':!main&&!p.bag.signal_01&&!p.bag.signal_02?'Нужен приёмник':undefined}))
  }
  if(v.kind==='cold'&&f.id===w.sites[0].plan){
   list.push(pick('chill',w.fridge?'Выключить холодильник':'Включить холодильник',.25,()=>{
-   w.fridge=!w.fridge;change(w,v.id,{lit:w.fridge})
+   w.fridge=!w.fridge;electrical(w,id,'fridge');change(w,v.id,{lit:w.fridge})
   },{reason:w.charge?undefined:'Нет питания'}))
  }
  if(def.action==='screen'){
@@ -223,7 +228,7 @@ export function cancelRoomJob(w:World,p:Character,reason='Действие пр�
 }
 export function useRoom(w:World,id:string,intent:Intent){
  const p=w.players[id]
- if(!p?.online||p.job||p.packing||p.reloading||p.wake||p.hp<=0)return false
+ if(!p?.online||p.job||p.push||p.packing||p.reloading||p.wake||p.hp<=0)return false
  readyActor(w,id)
  const option=match(w,id,intent)
  if(!option)return false

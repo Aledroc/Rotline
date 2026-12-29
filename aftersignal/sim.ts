@@ -1,8 +1,16 @@
-import {advanceInventory,stopInventory} from './inventory/commands.ts'
+import {emit,type Cue} from './sound/events.ts'
+import {advancePush,identifyMob,observeThreat,startPush} from './characters/defence.ts'
+import {observe,recordTrace,type Insight,type Trace} from './characters/expertise.ts'
+import {trackProgress} from './characters/motion.ts'
+import {electrical} from './characters/work.ts'
+import {character,capacityOf,recoveryBoost,level,trait,day,practice} from './characters/growth.ts'
+import {baseProfile} from './characters/creation.ts'
+import {equipment,roles,type Role,type Profile} from './characters/catalog.ts'
+import {advanceInventory,stopInventory,shortcut} from './inventory/commands.ts'
 import {definition} from './inventory/catalog.ts'
 import {weaponInfo,loadWeapon} from './inventory/loadout.ts'
 import {caravan} from './inventory/market.ts'
-import {decay} from './inventory/climate.ts'
+import {decay,coldLoss} from './inventory/climate.ts'
 import {readyActor,initialize,balanceWeapon,spendRound,putCase,takeSite,installSource,recover,recoverOffline,leavePack} from './inventory/state.ts'
 import {carrying,equip,grant,handover,remove,wear,notify} from './inventory/actors.ts'
 import type {Equipment,Ledger,GroundItem} from './inventory/model.ts'
@@ -19,7 +27,7 @@ import {roleName} from './worldgen/roles.ts'
 import {stream} from './worldgen/spatial.ts'
 import {canAdvance,type RegionStream} from './worldgen/sync.ts'
 import data from './data.json' with {type:'json'}
-export const cfg={version:11,hz:20,walk:3.6,run:6,drive:12,reach:2.6,attack:12}
+export const cfg={version:12,hz:20,walk:3.6,run:6,drive:12,reach:2.6,attack:12}
 export type Point={x:number,y:number}
 export const dist=(a:Point,b:Point)=>Math.hypot(a.x-b.x,a.y-b.y)
 import {localNames,fieldSupplies} from './worldgen/scenario.ts'
@@ -27,7 +35,7 @@ export {names} from './worldgen/scenario.ts'
 export const title=(id:string)=>data.catalog.find(i=>i.id===id)?.name??id
 export const zones=['Голова','Торс','Левое предплечье','Правое предплечье','Левое плечо','Правое плечо','Левая голень','Правая голень','Левое бедро','Правое бедро','Левая стопа','Правая стопа']
 export function body(){
- return zones.map(()=>({trauma:0,pain:0,loss:0,bandaged:false,wound:'',remaining:0}))
+ return zones.map(()=>({episode:0,treated:false,trauma:0,pain:0,loss:0,bandaged:false,wound:'',remaining:0}))
 }
 export function injure(p:Hero,index:number,base:number,cut:boolean,layers:{protection:number,durability:number}[]=[],penetration=0){
  const zone=p.body[index]
@@ -36,7 +44,7 @@ export function injure(p:Hero,index:number,base:number,cut:boolean,layers:{prote
  p.hp-=local*(index===0?1.5:index===1?1:.7)
  zone.trauma=Math.min(100,zone.trauma+local)
  zone.pain=zone.trauma
- zone.bandaged=false
+ zone.bandaged=false;zone.treated=false;zone.episode=(zone.episode??0)+1
  if(cut||zone.loss<.18){
  zone.wound=cut?'Разрез':'Ссадина'
  zone.loss=cut?.18:.03
@@ -46,20 +54,20 @@ export function injure(p:Hero,index:number,base:number,cut:boolean,layers:{prote
 export function needs(){
  return {wake:0,alertness:100,energy:100,water:100,food:100,winded:false,rest:0,damage:0}
 }
-export function hero(role:string){
+export function hero(role:string,build=baseProfile(roles.includes(role as Role)?role as Role:'mechanic'),now=0){
  const indoor:IndoorHero={accessKeys:[],job:undefined,notice:undefined}
  const carry:Equipment={carry:{massG:0,hands:0,comfortG:16000}}
- return {...carry,...indoor,x:900,y:915,level:0,track:undefined as Track|undefined,role,hp:100,body:body(),...needs(),bag:{drink_01:1,pantry_07:1,carry_01:1,tools_04:role==='mechanic'?1:0,med_01:role==='medic'?3:1} as Record<string,number>,...weapon(),cool:0,light:false,online:true}
+ return {...character(build,now),...carry,...indoor,x:900,y:915,level:0,track:undefined as Track|undefined,role,hp:100,body:body(),...needs(),bag:{drink_01:1,pantry_07:1,carry_01:1,tools_04:role==='mechanic'?1:0,med_01:role==='medic'?3:1} as Record<string,number>,...weapon(),cool:0,light:false,online:true}
 }
 export type Mob=Position & {
- hp:number,cool:number,strike?:{start:number,target:string,x:number,y:number,hit:boolean}
+ hp:number,cool:number,uid?:string,stagger?:number,strike?:{start:number,target:string,x:number,y:number,hit:boolean}
 }
 export function fresh(){
- return {store:undefined as Ledger|undefined,drops:[] as GroundItem[],exchange:0,offers:[] as {from:string,to:string,item:string,instance?:string,itemRev?:number,until:number,serial:number}[],campaign:campaign(),region:"",version:cfg.version,t:0,players:{} as Record<string,ReturnType<typeof hero>>,driver:'',fixed:false,power:false,sent:false,caseTaken:false,stored:false,spoiled:false,cold:18000,charge:0,fridge:false,lamps:false,radio:false,
+ return {nextMob:0,traces:[] as Trace[],insights:undefined as Insight|undefined,lost:{} as Record<string,Position>,store:undefined as Ledger|undefined,drops:[] as GroundItem[],exchange:0,offers:[] as {from:string,to:string,item:string,instance?:string,itemRev?:number,until:number,serial:number}[],campaign:campaign(),region:"",version:cfg.version,t:0,players:{} as Record<string,ReturnType<typeof hero>>,driver:'',fixed:false,power:false,sent:false,caseTaken:false,stored:false,spoiled:false,cold:18000,charge:0,fridge:false,lamps:false,radio:false,
  geo:undefined as GeoState|undefined,
  sites:data.sites.map((s):GeoSite=>({x:s.xM,y:s.yM,id:s.id,open:false,empty:false})),
  dead:[] as (Position & {root?:string,bag:Record<string,number>,accessKeys?:string[]})[],
- noise:{x:0,y:0,end:0} as Position & {end:number},events:[] as (Position & {t:number,type:string})[],
+ noise:{x:0,y:0,end:0} as Position & {end:number},eventSerial:0,events:[] as Cue[],
  mobs:[[957,937],[981,951],[1006,959],[1020,964],[1078,992],[1094,985],[1100,993]].map(([x,y]):Mob=>({x,y,hp:100,cool:0}))}
 }
 export type World=ReturnType<typeof fresh>
@@ -94,7 +102,7 @@ export function visible(w:World,a:Position,b:Position,windows=true){
  for(let i=1;i<n;i++)if(!clear(w,{x:a.x+(b.x-a.x)*i/n,y:a.y+(b.y-a.y)*i/n},false,windows))return false
  return true
 }
-function move(w:World,p:Position,d:Point,speed:number,car=false,tiles?:RegionStream,cart=false){
+export function move(w:World,p:Position,d:Point,speed:number,car=false,tiles?:RegionStream,cart=false){
  if(!d.x&&!d.y)return
  const k=speed/cfg.hz/(Math.hypot(d.x,d.y)||1)
  const x=p.x+d.x*k,y=p.y+d.y*k
@@ -133,15 +141,18 @@ export function target(w:World,id?:string){
  }
  let i=!w.sites[0].empty?0:!w.sites[2].empty?2:!w.fixed?1:!w.sites[3].empty?3:!w.sites[4].empty?4:0
  const player=id?w.players[id]:undefined
- if(i===4&&w.caseTaken&&player?.bag.clinic_12)i=0
+ if(i===4&&w.caseTaken&&(player?.bag.clinic_12||w.lost?.clinic_12))i=0
  if(i===0&&w.sites[0].empty&&!w.caseTaken&&(!player?.bag.power_05||Object.values(w.players).filter(a=>a.online).length===1))i=4
  let s=w.sites[i]
  const needed=i===1?'auto_01':i===0&&s.empty&&!w.power&&!player?.bag.clinic_12?'power_05':i===0&&w.caseTaken&&!w.stored&&w.power?'clinic_12':''
  const me=id?w.players[id]:undefined
  if(me){
  const room=w.sites.find((r,j)=>j!==1&&inside(me,r,w)&&r!==s)
- if(room)return {i:w.sites.indexOf(room),p:room.open?room.outside??{x:room.x,y:room.y-8}:door(room),text:'Выйти через дверь'}
+ if(room&&!(needed&&w.lost?.[needed]&&!me.bag[needed]&&inside(w.lost[needed],room,w)))
+  return {i:w.sites.indexOf(room),p:room.open?room.outside??{x:room.x,y:room.y-8}:door(room),text:'Выйти через дверь'}
  if(needed&&!me.bag[needed]){
+ const left=w.lost?.[needed]
+ if(left)return {i,p:left,text:'Забрать '+title(needed)+' · I → Рядом или Груз'}
  const pack=w.dead.find(b=>b.bag[needed])||Object.values(w.players).find(a=>!a.online&&a.bag[needed])
  if(pack)return {i,p:pack,text:'Забрать груз из рюкзака'}
  if(Object.values(w.players).some(a=>a.bag[needed]))return {i,p:s,text:'Груз у напарника'}
@@ -314,6 +325,7 @@ export function canSleep(w:World,p:Hero){
 export function action(w:World,id:string,key:string,aim:Point,head=false){
  const p=readyActor(w,id)
  if(p.wake){p.wake=0;return}
+ if(p.push){if(key==='Escape')delete p.push;return}
  if(p.packing){stopInventory(w,id);if(key!=='hit')return}
  if(p.job){cancelRoomJob(w,p);if(key!=='hit')return}
  if(key==='Escape')return
@@ -321,16 +333,23 @@ export function action(w:World,id:string,key:string,aim:Point,head=false){
  if(key==='KeyR'||key==='hit')interrupt(p)
  if(key!=='hit')return
  }
+ if(key==='KeyL'){observe(w,id);return}
  if(key==='KeyT'&&canSleep(w,p)){p.wake=w.t+4*hour;return}
- function sound(type:string,pos:Point=p){w.events.push({x:pos.x,y:pos.y,type,t:w.t,level:p.level})}
+ function sound(type:string,pos:Point=p){emit(w,{x:pos.x,y:pos.y,type,t:w.t,level:p.level})}
  if(key==='KeyE'){const a=interaction(w,id);if(a){a.run();if(!('intent' in a))sound('use')}}
  if(w.power&&withinReach(w,p,w.sites[0])){
  const c=w.campaign
  if((key==='Digit4'||key==='Digit5')&&w.sent&&!c.won&&!c.carrier&&!c.cargo&&c.uptime>=4*hour&&!c.scheduled)
  c.scheduled=w.t+(key==='Digit4'?hour/4:hour)
- if(key==='Digit1'){w.fridge=!w.fridge;sound('use')}
- if(key==='Digit3'){w.lamps=!w.lamps;sound('use')}
- if(key==='Digit2'){w.radio=!w.radio;sound('use')}
+ if(key==='Digit1'){w.fridge=!w.fridge;electrical(w,id,'fridge');sound('use')}
+ if(key==='Digit3'){w.lamps=!w.lamps;electrical(w,id,'lamps');sound('use')}
+ if(key==='Digit2'){w.radio=!w.radio;electrical(w,id,'radio');sound('use')}
+ }
+ if(w.geo){
+  if(key==='KeyF'){shortcut(w,id,['power_13','power_14','power_12','utility_05']);return}
+  if(key==='KeyV'){shortcut(w,id,['drink_01','drink_02','camp_06','drink_11']);return}
+  if(key==='KeyB'){shortcut(w,id,['pantry_07']);return}
+  if(key==='KeyH'){shortcut(w,id,['med_01','med_14','med_12']);return}
  }
  if(key==='KeyF')p.light=!p.light
  if(key==='KeyV'&&p.water<=99&&p.bag.drink_01){
@@ -344,6 +363,7 @@ export function action(w:World,id:string,key:string,aim:Point,head=false){
  if(zone.loss&&remove(w,id,'med_01')){zone.bandaged=true;zone.loss=0;zone.remaining=0;sound('use')}
  }
  if(p.cool)return
+ if(key==='Space'){startPush(w,id,aim);return}
  if(key==='KeyG'){const l=Math.min(1,14/(Math.hypot(aim.x,aim.y)||1))
  const q={x:p.x+aim.x*l,y:p.y+aim.y*l,level:p.level,track:p.track}
  if(clear(w,q)&&visible(w,p,q,false)){w.noise={...q,end:w.t+120};sound('noise',q);p.cool=20}}
@@ -355,6 +375,7 @@ export function action(w:World,id:string,key:string,aim:Point,head=false){
   return
  }
  if(key==='hit'){
+ if(aim.x||aim.y)p.motion.yaw=Math.atan2(aim.y,aim.x)
  if(p.progress&&!p.chamber)return
  const gun=p.ammo>0&&p.chamber,spec=weaponInfo(w,id)
  if(gun){
@@ -364,7 +385,7 @@ export function action(w:World,id:string,key:string,aim:Point,head=false){
  if(!clear(w,muzzle,false,true)||!visible(w,p,muzzle))return
  if(!spendRound(w,id))return
  p.ammo--;p.chamber=p.ammo>0;w.noise={x:p.x,y:p.y,end:w.t+50,level:p.level}}
- sound(gun?'shot':'hit');p.cool=gun?Math.ceil(spec.cooldownMs/50):11
+ sound(gun?'shot':'hit');p.cool=gun?Math.ceil(spec.cooldownMs/50*(level(p,'shooting')>=7?.86:1)):level(p,'melee')>=3?9:11
  const length=Math.hypot(aim.x,aim.y)||1
  const ray=(m:Point)=>{
  const dx=m.x-p.x,dy=m.y-p.y
@@ -377,10 +398,15 @@ export function action(w:World,id:string,key:string,aim:Point,head=false){
  const falloff=range<=spec.range?1:range<=spec.range*2?1-.45*(range-spec.range)/spec.range:.35
  const tool=w.store&&p.carry.held?.startsWith('melee_')?carrying(w.store,id,p.carry.held):undefined
  if(!gun&&tool?.durability)wear(w.store!,tool,1)
+ if(gun)practice(w,id,{skill:'shooting',op:'hit',object:identifyMob(w,z),source:'Попадание'})
+ else if(z.strike?.target===id&&!z.strike.hit&&w.t-z.strike.start<12){
+  z.strike=undefined;z.cool=9
+  practice(w,id,{skill:'melee',op:'parry',object:identifyMob(w,z),source:'Отражение удара'})
+ }
  z.hp-=gun?spec.damage*(head?1.6:1)*falloff:tool?.durability?definition(tool.definitionId).damage:34
  w.mobs=w.mobs.filter(m=>m.hp>0)
  }}
-export type Input=Point & {run:boolean,slow:boolean,tiles?:RegionStream}
+export type Input=Point & {run:boolean,slow:boolean,quiet?:boolean,tiles?:RegionStream}
 type Hero=ReturnType<typeof hero>
 function respawn(w:World,p:Hero){
  if(w.players[w.campaign.carrier]===p)dropCargo(w,w.campaign.carrier)
@@ -391,17 +417,21 @@ function respawn(w:World,p:Hero){
  if(p.packing)stopInventory(w,id)
  stripWeapon(p)
  leavePack(w,id)
- Object.assign(p,spawnHero(w,p.role))
+ const fresh=spawnHero(w,p.role)
+ // Optional fields that belonged to the previous life (sling, lamps, medicine) must not survive.
+ for(const k of Object.keys(p))Reflect.deleteProperty(p,k)
+ Object.assign(p,fresh)
  equip(w,id)
 }
-function metabolism(p:Hero,moving:boolean,running:boolean){
+function metabolism(p:Hero,moving:boolean,running:boolean,t:number){
  const hour=3000
- p.alertness=Math.min(100,Math.max(0,p.alertness+(p.wake?11:-4)/hour))
+ const withdrawal=trait(p,'coffee')&&t-p.book.coffeeAt>=day&&t-p.book.coffeeAt<day+hour*4
+ p.alertness=Math.min(100,Math.max(0,p.alertness+(p.wake?11*recoveryBoost(p):withdrawal?-5:-4)/hour))
  const working=running||moving&&!!p.bag.power_05
  p.water=Math.max(0,p.water-3*(working?1.4:1)/hour)
  p.food=Math.max(0,p.food-2/hour)
  p.rest=moving?0:Math.min(cfg.hz+1,p.rest+1)
- const recovery=(moving?3:p.rest>cfg.hz?9:0)*(p.water<30?.7:1)
+ const recovery=(moving?3:p.rest>cfg.hz?level(p,'endurance')>=3?10.35:9:0)*(p.water<30?.7:1)*(withdrawal?.8:1)
  p.energy=Math.min(100,Math.max(0,p.energy+(running?-11*(p.carry.massG>p.carry.comfortG?1.4:1):recovery)/cfg.hz))
  if(p.energy<20)p.winded=true
  if(p.energy>=30)p.winded=false
@@ -428,7 +458,10 @@ export function tick(w:World,inputs:Map<string,Input>){
  w.charge-=loadWatts(w)/(3000*.9)
  if(w.charge<1e-8)w.charge=0
  }
- if(w.caseTaken&&!w.spoiled&&!w.sent&&!(w.stored&&cooling(w))&&--w.cold<=0)w.spoiled=true
+ if(w.caseTaken&&!w.spoiled&&!w.sent&&!(w.stored&&cooling(w))){
+  w.cold=Math.max(0,w.cold-coldLoss(w))
+  if(w.cold===0)w.spoiled=true
+ }
  w.t++
  if(w.store&&w.t%20===0){decay(w);caravan(w)}
  if(w.offers.length)w.offers=w.offers.filter(o=>o.until>w.t&&canGive(w,o.from,o.to,o.item))
@@ -436,11 +469,12 @@ export function tick(w:World,inputs:Map<string,Input>){
  for(const [id,d] of inputs){
  const p=w.players[id],car=w.driver===id
  if(p.cool)p.cool--
+ if(p.perkToast&&w.t>=p.perkToast.until)delete p.perkToast
  if(d.run&&(d.x||d.y))interrupt(p)
  if(p.reloading){
   readyActor(w,id)
   const previous=p.progress
-  if(advanceReload(p,1000/cfg.hz))w.events.push({x:p.x,y:p.y,type:'use',t:w.t})
+  if(advanceReload(p,1000/cfg.hz))emit(w,{x:p.x,y:p.y,level:p.level,type:'use',action:'load',t:w.t})
   if([450,750,1000,1350].some(at=>previous<at&&p.progress>=at))balanceWeapon(w,id)
  }
  if(!p.online)continue
@@ -449,30 +483,38 @@ export function tick(w:World,inputs:Map<string,Input>){
  const loss=zone.loss/cfg.hz
  p.hp-=loss
  // Ongoing blood loss isn't a new hit. Otherwise a bandage could never finish.
+ if(p.push)p.push.hp-=loss
  if(p.packing)p.packing.hp-=loss
  if(p.job)p.job.damage-=loss
  if(zone.remaining&&!--zone.remaining)zone.loss=0
  }
  const leg=Math.max(...p.body.slice(6).map(z=>z.trauma))
  if(p.wake&&(d.x||d.y||!canSleep(w,p)))p.wake=0
- p.carry.comfortG=(16000+1500*((p as typeof p & {skills?:Record<string,{level:number}>}).skills?.strength?.level??0))*(p.food<25?.9:1)
+ p.carry.comfortG=capacityOf(p)
  const ratio=p.carry.massG/p.carry.comfortG
- const sprint=ratio<=1.3&&!p.carry.cart&&(p.alertness>=10||p.energy>=75)&&leg<70&&d.run&&!d.slow&&!p.winded&&!car
- const speed=(d.slow?1.7:p.carry.cart?2.45:sprint?cfg.run:p.bag.power_05?2.7:cfg.walk)*(ratio>1?.85:1)
+ p.motion.quiet=!!d.quiet
+ const sprint=!p.push&&!d.quiet&&ratio<=1.3&&!p.carry.cart&&(p.alertness>=10||p.energy>=75)&&leg<70&&d.run&&!d.slow&&!p.winded&&!car
+ const speed=(d.quiet?.9:d.slow?1.7:p.carry.cart?2.45:sprint?cfg.run:p.bag.power_05?2.7:cfg.walk)*(ratio>1?.85:1)
  const {x,y}=p
  move(w,p,d,car?cfg.drive:speed*(leg>=45&&(p.support??0)<=w.t?.65:1)*(p.food<25&&p.bag.power_05?.9:1),car,d.tiles,p.carry.cart)
  const moving=!car&&(p.x!==x||p.y!==y)
+ trackProgress(w,id,x,y,car,sprint,d.slow)
+ if(p.push)advancePush(w,id)
  if(p.packing)advanceInventory(w,id,moving||!!(d.x||d.y))
  if(p.job)workRoom(w,id,moving||!!(d.x||d.y))
- if(p.lightUntil&&p.lightUntil<=w.t){p.light=false;delete p.lightUntil}
+ if(p.lightUntil&&p.lightUntil<=w.t){
+  p.light=false;delete p.lightUntil
+  if(p.torchId&&w.store?.items[p.torchId]){w.store.items[p.torchId].active=false;delete p.torchId}
+ }
  if(p.mark&&p.mark.until<=w.t)delete p.mark
- metabolism(p,moving,moving&&sprint)
+ metabolism(p,moving,moving&&sprint,w.t)
  if(p.wake&&w.t>=p.wake)p.wake=0
  if(p.hp<=0){respawn(w,p);continue}
  if(car)Object.assign(w.sites[1],{x:p.x,y:p.y,track:p.track})
  }
  for(const z of w.mobs){
  if(z.cool)z.cool--
+ if(z.stagger&&w.t<z.stagger)continue
  if(z.strike){
  const a=z.strike,elapsed=(w.t-a.start)/cfg.hz
  const victim=w.players[a.target]
@@ -482,7 +524,7 @@ export function tick(w:World,inputs:Map<string,Input>){
  if(dx*a.x+dy*a.y>=Math.cos(32.5*Math.PI/180)*Math.hypot(dx,dy)){
  a.hit=true
  injure(victim,(w.t+w.mobs.indexOf(z))%zones.length,cfg.attack,w.t%3===0)
- w.events.push({x:victim.x,y:victim.y,t:w.t,type:'hurt'})
+ emit(w,{x:victim.x,y:victim.y,level:victim.level,t:w.t,type:'hurt'})
  if(victim.hp<=0)respawn(w,victim)
  }
  }
@@ -492,11 +534,16 @@ export function tick(w:World,inputs:Map<string,Input>){
  }
  const p=Object.entries(w.players).filter(([id,a])=>a.online&&id!==w.driver&&dist(a,z)<13&&visible(w,z,a)).sort((a,b)=>dist(a[1],z)-dist(b[1],z))[0]?.[1]
  const q=w.noise.end>w.t&&(w.noise.level??0)===(z.level??0)&&dist(w.noise,z)<28?w.noise:p
+ observeThreat(w,z,q===p&&p?Object.keys(w.players).find(id=>w.players[id]===p):undefined)
  if(!q)continue
  if(q===p&&!z.cool&&dist(z,p)<=1.25&&visible(w,z,p,false)){
  const dx=p.x-z.x,dy=p.y-z.y,len=Math.hypot(dx,dy)
  z.strike={start:w.t,target:Object.keys(w.players).find(id=>w.players[id]===p)!,x:len?dx/len:1,y:len?dy/len:0,hit:false}
- }else if(dist(z,q)>.85)move(w,z,{x:q.x-z.x,y:q.y-z.y},2)
+ }else if(dist(z,q)>.85){
+  const before={...z}
+  move(w,z,{x:q.x-z.x,y:q.y-z.y},2)
+  if(w.t%20===0&&dist(z,before)>.02)recordTrace(w,z)
+ }
  }}
 
 
@@ -517,11 +564,20 @@ export function checkLots(w:World){
  }
  }
 }
-export function spawnHero(w:World,role:string,index=0){
- const p=hero(role)
+export function spawnHero(w:World,role:string,index=0,build?:Profile){
+ const draft=build??baseProfile(roles.includes(role as Role)?role as Role:'mechanic',index)
+ const p=hero(draft.role,draft,w.t)
+ p.carry.comfortG=capacityOf(p)
+ if(build||w.geo)p.bag=equipment(draft)
  const scene=sceneOf(w)
  if(scene){
-  Object.assign(p.bag,{carry_01:1},fieldSupplies(scene.map.header.terrain))
+  if(draft.role==='courier'){
+   const closest=scene.map.roads.slice().sort((a,b)=>dist(a.a,scene.map.spawn[0])-dist(b.a,scene.map.spawn[0]))
+   p.book.streets=[...new Set(closest.filter(r=>r.foot).map(r=>r.way))].slice(0,2)
+  }
+  const supplied=fieldSupplies(scene.map.header.terrain)
+  if(supplied.guard_10)delete p.bag.guard_12
+  for(const [k,n] of Object.entries(supplied))p.bag[k]=Math.max(n,p.bag[k]??0)
   return Object.assign(p,scene.map.spawn[index%scene.map.spawn.length])
  }
  p.x=w.sites[0].x;p.y=w.sites[0].y-5

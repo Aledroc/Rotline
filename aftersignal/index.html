@@ -1,5 +1,6 @@
 <!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="data:,"><title>После сигнала • Зелёная лампа</title>
 <link rel="stylesheet" href="/inventory/panel.css">
+<link rel="stylesheet" href="/characters/interface.css">
 <style>
 *{box-sizing:border-box}body{margin:0;background:#101b1e;color:#f4f1dc;font:16px Arial;overflow:hidden}canvas{display:block;cursor:crosshair}
 #start{position:absolute;inset:0;background:linear-gradient(90deg,#09151afc,#0d1b20db 27%,transparent 73%),url(/cover.svg) center/cover;display:flex;align-items:center;padding:6vw}
@@ -93,11 +94,12 @@ body.large #keys{font-size:1.31rem;padding:10px 24px}
 <b>01 &nbsp; ЗЕЛЁНАЯ ЛАМПА</b>
 <p>В больнице остались лекарства. Доставьте их<br>в убежище и верните питание в прачечную.</p>
 <small>ПРОФЕССИЯ</small>
-<article><button class="active" id="mechanic">Механик<span>Гаечный ключ на старте</span></button><button id="medic">Фельдшер<span>Три бинта на старте</span></button></article>
+<article><button class="active" id="mechanic">Механик<span>Гаечный ключ на старте</span></button><button id="medic">Фельдшер<span>Два бинта на старте</span></button></article>
+<button id="customize">Настроить персонажа <span id="roleLabel"></span></button>
 <button id="choose"></button><button id="enter">Войти в мир &nbsp; →</button>
 <p id="info">Учебный район · Тестовая геометрия · 1–4 игрока</p></section>
 <footer><button id="sources">Авторы и источники</button>18:20 &nbsp; // &nbsp; ДЕНЬ 01</footer></div>
-<div id="hud" hidden><aside id="task"></aside><aside id="clock"></aside><aside id="keys">WASD движение · Shift бег · E действие / удержать — выбор · Alt подсветка · G шум · ЛКМ бой · R зарядить · H бинт · T сон · F свет · Q/X камера · I инвентарь · Tab сводка · M карта · F2 текст</aside><aside id="use"></aside><aside id="bag"></aside><aside id="actions" aria-label="Действия рядом" hidden></aside></div>
+<div id="hud" hidden><aside id="task"></aside><aside id="clock"></aside><aside id="keys">WASD движение · Shift бег · E действие / удержать — выбор · Alt подсветка · G шум · ЛКМ бой · Пробел толчок · R зарядить · H бинт · T сон · F свет · Q/X камера · I инвентарь · J навыки · Z тихий шаг · Tab сводка · M карта · F2 текст</aside><aside id="use"></aside><aside id="bag"></aside><aside id="actions" aria-label="Действия рядом" hidden></aside></div>
 <div id="kit" hidden role="region" aria-label="Инвентарь">
  <div class="rail holdings">
   <header><h2>Инвентарь</h2><button id="kitClose" aria-label="Закрыть инвентарь">×</button></header>
@@ -135,6 +137,44 @@ body.large #keys{font-size:1.31rem;padding:10px 24px}
 <button id="accept">Выбрать район →</button><button hidden id="archive">Вернуться к архивному району</button><button hidden id="synthetic">Предварительная версия</button>
 <div class="field"><button id="tutorial">Зелёная лампа</button><button id="legacyTutorial">Учебный архив</button><button id="cancel">Отмена</button></div>
 </section>
+</dialog>
+<dialog id="creator" class="personUI" aria-labelledby="createTitle">
+ <header><h2 id="createTitle">Новый персонаж</h2><span id="modeTitle"></span>
+ <button id="randomize" type="button">Случайный</button>
+ <button id="exitCreator" type="button" class="dismiss" aria-label="Закрыть без сохранения">×</button></header>
+ <main>
+  <div class="turntable">
+   <div class="stage">
+    <canvas id="figure" width="640" height="740" aria-label="Предпросмотр внешности"></canvas>
+    <div id="turnControl"><button id="turnBack" aria-label="Повернуть влево">‹</button><span id="turnCount"></span><button id="turnNext" aria-label="Повернуть вправо">›</button></div>
+   </div>
+   <div id="poses" class="seg"></div>
+  </div>
+  <div class="draft">
+   <nav class="seg" id="createNav" aria-label="Разделы создания персонажа"></nav>
+   <div id="editArea"></div>
+  </div>
+  <div id="summary"><div class="caption">ВЫЛАЗКА</div>
+   <h3 id="roleTitle"></h3><div id="benefit"></div>
+   <div id="consequences"></div><div id="presetKit"></div>
+   <div id="perksList"></div>
+  </div>
+ </main>
+ <div class="bar">
+  <button id="shareBuild">Код сборки</button>
+  <div id="createInfo" role="status"></div>
+  <button id="saveBuild" class="primary">Применить</button>
+ </div>
+ <div id="sharePane" hidden>
+  <label for="profileCode">Код персонажа</label>
+  <input id="profileCode" spellcheck="false" autocomplete="off" aria-label="Код персонажа">
+  <button id="loadBuild">Загрузить</button><button id="hideShare">Готово</button>
+ </div>
+</dialog>
+<dialog id="career" class="personUI" aria-labelledby="careerTitle">
+ <header><h2 id="careerTitle">Развитие</h2><span id="careerName"></span><button id="closeCareer" class="dismiss" aria-label="Закрыть журнал">×</button></header>
+ <main><div id="skillList"></div><div id="specialization"></div><div id="experience"></div></main>
+ <div class="bar"><span id="careerHint"></span><button id="backJournal" class="primary">Вернуться в игру</button></div>
 </dialog>
 <dialog id="credits" aria-labelledby="creditsTitle">
 <small>ROTLINE　/　ПОСЛЕ СИГНАЛА</small>

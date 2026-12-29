@@ -56,15 +56,27 @@ export function ageStock(w:World,b:Root,to=w.t,temp=roomTemp(w)){
   const old=freshness(v)
   const cold=Math.min(ticks,Math.max(0,from+cooling-v.aged))
   const portable=v.definitionId==='clinic_12'||lifeOf(v)?chill(w,v):undefined
-  const quest=b.id==='site/4/case'||b.id==='home/fridge'&&w.stored&&!w.spoiled
-  const cooled=quest||portable?ticks:cold
+  const protectedLot=v.bound==='lamp/sample'
+  const cooled=portable?Math.max(cold,Math.min(ticks,portable.charge*180)):cold
   age(v,4,cooled);age(v,temp,ticks-cooled)
+  if(protectedLot){
+   v.warm=w.spoiled?6*tickHour:w.caseTaken?Math.max(0,6*tickHour-w.cold):0
+   if(!w.caseTaken||cold===ticks||portable)v.tempC=4
+  }
   if(old!==freshness(v))touch(s,v)
   for(const child of children(s,v))update(child)
  }
  for(const v of children(s,b))update(v)
  if(b.cold!==undefined)b.cold=powered?2*tickHour:Math.max(0,b.cold-dt*(b.open?3:1))
  b.lastCold=to
+}
+/** The tutorial indicator follows the actual delivered lot. A separated vial loses cold faster. */
+export function coldLoss(w:World){
+ const s=w.store
+ if(!s)return 1
+ const sample=s.items[s.equipment.sample]
+ if(!sample)return 1
+ return chill(w,sample)?1:6
 }
 export function decay(w:World){
  const s=w.store

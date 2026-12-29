@@ -1,5 +1,5 @@
 import {Window} from 'happy-dom'
-import {createCanvas} from '@napi-rs/canvas'
+import {createCanvas,Path2D} from '@napi-rs/canvas'
 import fs from 'node:fs'
 import assert from 'node:assert/strict'
 import {district,spawnHero,injure} from './sim.ts'
@@ -16,7 +16,7 @@ $('planet').getContext=()=>planet.getContext('2d')
 const canvas=document.querySelector('canvas')
 canvas.getContext=()=>game.getContext('2d')
 let socket
-Object.assign(globalThis,{window,document,localStorage:window.localStorage,sessionStorage:{},location:{search:''},innerWidth:1100,innerHeight:700,onkeydown:null,onkeyup:null,onblur:null,Option:function(){return document.createElement('option')},WebSocket:class{constructor(url){this.url=url;socket=this}send(){}},AudioContext:class{resume(){} createOscillator(){return {frequency:{},connect:v=>v,start(){}}}createGain(){return {gain:{setTargetAtTime(){}},connect(){}}}}})
+Object.assign(globalThis,{window,document,Path2D,localStorage:window.localStorage,sessionStorage:{},location:{search:''},innerWidth:1100,innerHeight:700,onkeydown:null,onkeyup:null,onblur:null,Option:function(){return document.createElement('option')},WebSocket:class{constructor(url){this.url=url;socket=this}send(){}},AudioContext:class{resume(){} createOscillator(){return {frequency:{},connect:v=>v,start(){}}}createGain(){return {gain:{setTargetAtTime(){}},connect(){}}}}})
 await import('./client.ts')
 await $('choose').onclick()
 output('globe.png',planet.toBuffer('image/png'))

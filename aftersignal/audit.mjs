@@ -37,3 +37,13 @@ for(const [,key,ref,status,proof] of criteria){
  assert.equal(status==='VERIFIED',mark.startsWith('✅'),key+' расходится с AUDIT')
 }
 console.log('Группы требований с привязкой к исходным строкам GDD:',ids.size)
+
+const amendment=readFileSync('docs/GDD_AMENDMENT_01.md','utf8')
+const decisions=[...amendment.matchAll(/^### (\d\d)\s+/gm)].map(m=>'A'+m[1])
+const revision=trace.filter(l=>/^\| A\d\d /.test(l)).map(l=>l.split('|').map(s=>s.trim()))
+assert.deepEqual(revision.map(r=>r[1]),decisions)
+for(const [,key,order,status,condition,proof] of revision){
+ assert.ok(states.includes(status)&&order&&condition&&proof,key)
+ if(key==='A11')assert.equal(order,'v11')
+}
+console.log('Поправка № 1, строки с проверками',revision.length)

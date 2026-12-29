@@ -1,13 +1,15 @@
+import {emit} from '../sound/events.ts'
 import type {World} from '../sim.ts'
 import type {Ledger,Receipt,Request,Revision,Root,Thing} from './model.ts'
 import {distance} from '../worldgen/spatial.ts'
 import {bin,children,combine,inside,isItem,item,mass,move,pour,rootOf} from './ledger.ts'
 import {readyActor} from './state.ts'
-import {ground,limit,notify,onFoot,stow,updateCarry} from './actors.ts'
+import {ground,limit,reservedWeapon,notify,onFoot,stow,updateCarry} from './actors.ts'
 import {approachMs,reachables,refreshStorage,search} from './access.ts'
 import {closeCase,decay} from './climate.ts'
 import {definition} from './catalog.ts'
-import {actionName,applyItem,extraItem,actionMs} from './use.ts'
+import {duration} from '../characters/work.ts'
+import {actionName,applyItem,extraItem} from './use.ts'
 import {reason} from './reasons.ts'
 
 const operations=new Set(['MoveItem','Split','Combine','Pour','UseItem','Drop','TakeAll','Search','Dismantle',
@@ -54,7 +56,7 @@ export function stopInventory(w:World,id:string,code='INTERRUPTED'){
 type Context=ReturnType<typeof reachables>
 function check(w:World,id:string,c:Request,ctx:Context){
  const p=w.players[id],s=w.store!
- if(!p.online||p.wake||p.job||p.reloading||p.hp<=0||w.driver===id)return 'BUSY'
+ if(!p.online||p.wake||p.job||p.push||p.reloading||p.hp<=0||w.driver===id)return 'BUSY'
  if(c.type==='Search'||c.type==='Dismantle'){
   if((w.geo?.changes[c.from.id]?.rev??s.roots[c.from.id]?.rev??0)!==c.from.rev)return 'STALE_CONTAINER'
   const b=ctx.contacts.find(v=>v.id===c.from.id&&!!v.break===(c.type==='Dismantle')&&
@@ -80,9 +82,8 @@ function check(w:World,id:string,c:Request,ctx:Context){
  if(c.other&&!item(s,c.other.id))return 'NO_TARGET'
  if(c.to&&s.roots[c.to.id]?.kind==='overflow')return 'NO_ACCESS'
  if(['UseItem','Load','Salvage','Refill','Trade'].includes(c.type)&&rootOf(s,v).owner!==id&&c.type!=='Trade')return 'NO_ACCESS'
- if(p.progress&&[v,...inside(s,v)].some(x=>['ranged_01','ammo_01','ammo_08'].includes(x.definitionId)))return 'BUSY'
- if((p.inserted||p.ammo)&&[v,...inside(s,v)].some(x=>x.id===p.gunId||x.definitionId==='ranged_01')&&
-  (['Drop','Salvage','Trade'].includes(c.type)||c.to&&rootOf(s,bin(s,c.to.id)!).owner!==id))return 'BUSY'
+ if(reservedWeapon(w,id,v)&&!(c.type==='Pin'||c.type==='UseItem'&&c.option==='empty'))return 'BUSY'
+ if(c.other&&reservedWeapon(w,id,item(s,c.other.id)!)&&c.type==='UseItem'&&definition(v.definitionId).action==='dismantle')return 'BUSY'
  if(c.type==='Split'&&(c.count??0)>=v.count)return 'BAD_COUNT'
  if(['MoveItem','Drop','Retrieve'].includes(c.type)&&(c.count??1)>v.count)return 'BAD_COUNT'
  return ''
@@ -96,7 +97,7 @@ function info(w:World,id:string,c:Request,ctx:Context){
   return {ms:option.ms,label:option.label}
  }
  switch(c.type){
-  case 'UseItem':return {ms:ms+actionMs(v!),label:actionName(v!)}
+  case 'UseItem':return {ms:ms+duration(w.players[id],v!),label:actionName(v!)}
   case 'Pin':return {ms:0,label:'Отметка'}
   case 'Pour':return {ms:ms+Math.max(500,(c.count??1)*1.5),label:'Переливание'}
   case 'TakeAll':return {ms:400,label:'Забрать по очереди'}
@@ -106,6 +107,16 @@ function info(w:World,id:string,c:Request,ctx:Context){
   case 'Unseal':return {ms:ms+250,label:'Защёлка кейса'}
   default:return {ms:Math.max(ms,400),label:definition(v!.definitionId).name}
  }
+}
+/** Hotkeys share the same access costs, object identity, animation and cancellation as the panel. */
+export function shortcut(w:World,id:string,keys:string[]){
+ const s=w.store!,ctx=reachables(w,id)
+ const candidates=ctx.roots.filter(b=>b.owner===id).flatMap(b=>inside(s,b)).filter(v=>ctx.allowed.has(v.id)&&keys.includes(v.definitionId))
+ const v=candidates.find(v=>v.active||v.fluid?.type.startsWith('drink_'))??candidates.find(v=>v.charge>0)??candidates[0]
+ if(!v){notify(w,id,'Нет в рюкзаке · '+definition(keys[0]).name);return}
+ const request:Request={type:'UseItem',v:1,itemId:v.id,itemRev:v.rev,inputSeq:w.t+1,
+  from:ref(bin(s,v.parent)!),commandId:'quick-'+w.t+'-'+v.id+'-'+v.rev}
+ return beginInventory(w,id,request)
 }
 export function beginInventory(w:World,id:string,c:Request):Receipt|undefined{
  if(!validRequest(c))return {commandId:'',code:'BAD_COMMAND',message:reason('BAD_COMMAND'),state:0}
@@ -159,6 +170,7 @@ export function advanceInventory(w:World,id:string,moving:boolean):Receipt|undef
  decay(w)
  const code=check(w,id,c,reachables(w,id))
  if(code)return stopInventory(w,id,code)
+ const sound=c.type==='UseItem'?definition(s.items[c.itemId!].definitionId).action:c.type
  let result:{code:string,id?:string,message?:string}
  if(c.type==='Search'||c.type==='Dismantle'){
   result={code:search(w,id,c),message:c.type==='Search'?'Секция открыта':'Содержимое и материалы на полу'}
@@ -174,7 +186,7 @@ export function advanceInventory(w:World,id:string,moving:boolean):Receipt|undef
  }else result=perform(w,id,c,bin(s,c.from.id)!,item(s,c.itemId!)!)
  if(result.code)return stopInventory(w,id,result.code)
  updateCarry(w);refreshStorage(w)
- w.events.push({...onFoot(p),type:'use',t:w.t})
+ emit(w,{...onFoot(p),type:'use',action:sound,t:w.t})
  if(q.queue?.length){
   q.start=w.t;q.until=w.t+8;return
  }

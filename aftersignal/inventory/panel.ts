@@ -233,13 +233,14 @@ export function inventoryPanel(send:(packet:object)=>void){
   if(lifeOf(v))attr('Срок',freshness(v)==='spoiled'?'Испорчено':(freshness(v)==='warning'?'Запах · ':'')+comma(remaining(v))+' ч',freshness(v)!=='fresh')
   if(v.keyOwner)attr('Замок',v.keyOwner==='van'?'Фургон':v.keyOwner.endsWith('/flat')?'Квартира':'Дежурная смена')
   const reference=items.get(compare)
-  if(reference&&reference!==v){
+  if(reference&&reference.id!==v.id){
    attr('Сравнить с',name(reference))
    const delta=weight(v)-weight(reference)
    attr('Разница веса',(delta>0?'+':'')+grams(delta))
    attr('Разница объёма',(d.volumeMl*v.count-definition(reference.definitionId).volumeMl*reference.count)+' мл')
   }
   detail.append(stats)
+  for(const tip of state.sizes[v.id].info??[])detail.append(node('div',tip,'hint'))
   const exchange=(label:string)=>{
    if(!trade)return
    const entry=state.roots.find(b=>b.kind==='market')!
@@ -257,7 +258,7 @@ export function inventoryPanel(send:(packet:object)=>void){
    const other=items.get($<HTMLSelectElement>('kitOther')?.value)
    act('UseItem',other?{other:ref(other)}:{})
   }
-  const primary=self?button(actionName(v)+' · '+seconds(actionMs(v)),submitUse,'full primary'):
+  const primary=self?button(actionName(v)+' · '+seconds(state.sizes[v.id].useMs??actionMs(v)),submitUse,'full primary'):
    button('Забрать',()=>act('Retrieve',{count:amount()}),'full primary')
   if(self&&d.action==='barter')primary.hidden=true
   primary.id='kitUse';detail.append(primary)
@@ -273,7 +274,7 @@ export function inventoryPanel(send:(packet:object)=>void){
    split.id='kitSplit';split.title='Укажите количество или разделите пополам'
    bind(count,split)
   }
-  const same=state.items.find(x=>x.parent===v.parent&&compatible(x,v)&&x.count+v.count<=d.stack)
+  const same=state.items.find(x=>x.id!==v.id&&x.parent===v.parent&&compatible(x,v)&&x.count+v.count<=d.stack)
   if(same)detail.append(button('Объединить стопки',()=>act('Combine',{other:ref(same)})))
   const targets:[string,string][]=[]
   for(const b of state.roots){
@@ -281,7 +282,7 @@ export function inventoryPanel(send:(packet:object)=>void){
    if(b.id!==from.id)targets.push([b.id,b.label])
    for(const t of state.items){
     const type=definition(t.definitionId)
-    if(t.id===v.id||t.id===v.parent||rootFor(t)!==b||!type.capacityMl||t.sealed||type.accepts&&type.id!=='clinic_05')continue
+    if(t.id===v.id||t.id===v.parent||rootFor(t).id!==b.id||!type.capacityMl||t.sealed||type.accepts&&type.id!=='clinic_05')continue
     targets.push([t.id,name(t)+' · '+b.label])
    }
   }
@@ -291,7 +292,7 @@ export function inventoryPanel(send:(packet:object)=>void){
    bind(dest,button('Перенести',()=>act('MoveItem',{count:amount(),to:ref((roots.get(dest.value)??items.get(dest.value))!)}),''))
   }
   if(v.fluid){
-   const vessels=state.items.filter(x=>x!==v&&definition(x.definitionId).liquidMl&&rootFor(x).kind!=='market')
+   const vessels=state.items.filter(x=>x.id!==v.id&&definition(x.definitionId).liquidMl&&rootFor(x).kind!=='market')
    if(vessels.length){
     label('Перелить в другую тару','kitPour')
     const into=options(vessels.map(x=>[x.id,name(x)+' · '+litres(x.fluid?.ml??0)]),'kitPour','Выберите тару')
@@ -303,7 +304,7 @@ export function inventoryPanel(send:(packet:object)=>void){
   }
   if(self){
    if(['repair','dismantle','filter','boil','supplyCharge','wash','mend','diagnose','cleanTool','dry','cookTool','wipeTool','season','bake','measure'].includes(d.action)){
-    const eligible=state.items.filter(x=>x!==v&&rootFor(x).kind!=='market')
+    const eligible=state.items.filter(x=>x.id!==v.id&&rootFor(x).kind!=='market')
     label('Цель действия','kitOther')
     bind(options([['','Автовыбор'],...eligible.map(x=>[x.id,name(x)] as [string,string])],'kitOther','Цель действия'))
    }
@@ -361,10 +362,10 @@ export function inventoryPanel(send:(packet:object)=>void){
    snapshot.roots.map(r=>[r.id,r.rev]),snapshot.items.map(v=>[v.id,v.rev])])
   const opening=!current
   current=snapshot
-  if(stamp===fingerprint)return
-  fingerprint=stamp
   roots=new Map(snapshot.roots.map(r=>[r.id,r]))
   items=new Map(snapshot.items.map(v=>[v.id,v]))
+  if(stamp===fingerprint)return
+  fingerprint=stamp
   paint()
   if(opening)list.scrollTop=scroll[page]
  }

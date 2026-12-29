@@ -1,3 +1,9 @@
+import {newCues} from './sound/events.ts'
+import {contacts} from './sound/contact.ts'
+import {editor} from './characters/editor.ts'
+import {journal} from './characters/journal.ts'
+import {jobs} from './characters/catalog.ts'
+import {cameraTurn,paintPerson} from './characters/rig.ts'
 import {inventoryPanel} from './inventory/panel.ts'
 import {drawDrop} from './inventory/sprites.ts'
 import {roomMenu} from './interiors/menu.ts'
@@ -46,7 +52,7 @@ textSize(localStorage.getItem('large')==='true')
 $('scale').onclick=()=>textSize(!document.body.classList.contains('large'))
 const slot=new URLSearchParams(location.search).get('player')
 const id=slot?(localStorage['after-'+slot]??=crypto.randomUUID()):(sessionStorage.player??=crypto.randomUUID())
-let role='mechanic',w:World,ws:WebSocket,ac:AudioContext,angle=0,bag=false,last=-1,zoom=21
+let w:World,ws:WebSocket,ac:AudioContext,angle=0,bag=false,zoom=21
 let mouse={x:0,y:0}
 let choice=0
 let conflictUntil=0,boundaryUntil=0
@@ -57,23 +63,29 @@ const actions=roomMenu($('actions'),intent=>{
  if(ws?.readyState===1)ws.send(JSON.stringify({x:0,y:0,key:'RoomUse',intent}))
 })
 const pack=inventoryPanel(packet=>{if(ws?.readyState===1)ws.send(JSON.stringify(packet))})
-const keys=new Set<string>()
-for(const job of ['mechanic','medic'])$(job).onclick=()=>{ $(role).className='';role=job;$(role).className='active'}
+const keys=new Set<string>(),turns=new Map<string,number>()
+const roster=editor(id,()=>selected(),()=>{
+ ac??=new AudioContext();ac.resume();return ac
+})
+const career=journal(packet=>{if(ws?.readyState===1)ws.send(JSON.stringify(packet))})
 $('enter').onclick=()=>{
  const enter=$('enter') as HTMLButtonElement
  if(enter.disabled)return
  enter.disabled=true;enter.textContent='Готовим район…'
- last=-1;keys.clear();actions.close();bag=false;showMap=showFloor=false;scene=undefined;mapView.zoom=selected()===TRAINING?6:1;mapView.x=mapView.y=0;mapView.directions=undefined
+ keys.clear();actions.close();bag=false;showMap=showFloor=false;scene=undefined;mapView.zoom=selected()===TRAINING?6:1;mapView.x=mapView.y=0;mapView.directions=undefined
  $('hud').classList.remove('mapOpen')
  ac??=new AudioContext();ac.resume()
+ const stream=newCues(),fx=contacts(ac)
  const motor=ac.createOscillator(),volume=ac.createGain()
+ let welcomed=false
  motor.frequency.value=64
  volume.gain.value=0
  motor.connect(volume).connect(ac.destination)
  motor.start()
- ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/play?region='+encodeURIComponent(selected())+'&id='+id+'&role='+role)
+ ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/play?region='+encodeURIComponent(selected())+'&id='+id+'&build='+roster.code())
  ws.onmessage=e=>{
  const packet=JSON.parse(e.data)
+ if(packet.sheet){career.receive(packet.sheet);return}
  if(packet.inventory){pack.receive(packet.inventory);return}
  if(packet.receipt){pack.receipt(packet.receipt);return}
  if(packet.tiles){
@@ -95,24 +107,21 @@ $('enter').onclick=()=>{
  }
  $('start').style.display='none';$('hud').hidden=false
  const actor=w.players[id]
- pack.update(actor.hp,w.t,w.events.some(a=>a.type==='hurt'&&dist(a,actor)<.5&&a.t>last))
- for(const a of w.events)if(a.t>last&&dist(a,w.players[id])<40){
- const osc=ac.createOscillator(),gain=ac.createGain(),now=ac.currentTime
- osc.type=a.type==='use'?'sine':'triangle'
- osc.frequency.value=a.type==='use'?780:a.type==='noise'?1250:a.type==='shot'?240:125
- osc.frequency.exponentialRampToValueAtTime(42,now+.19)
- gain.gain.value=.17/(1+dist(a,w.players[id])*.15);gain.gain.exponentialRampToValueAtTime(.001,now+.24)
- osc.connect(gain).connect(ac.destination);osc.start();osc.stop(now+.25)
- }
+ if(!welcomed){roster.sync(actor.profile);welcomed=true}
+ const fresh=stream(w.events)
+ const attacked=fresh.some(a=>a.type==='hurt'&&dist(a,actor)<.5&&a.level===actor.level)
+ pack.update(actor.hp,w.t,attacked)
+ if(attacked)career.close()
+ for(const a of fresh)fx.play(w,id,angle,a)
  const proximity=Math.max(0,1-dist(w.players[id],w.sites[0])/10)
  volume.gain.setTargetAtTime(cooling(w)?.045*proximity:0,ac.currentTime,.12)
- last=w.t-1;draw()
+ draw()
  }
  ws.onclose=e=>{
-  pack.reset();actions.close();motor.stop();volume.disconnect();$('start').style.display='flex'
+  career.close();pack.reset();actions.close();motor.stop();volume.disconnect();fx.close();$('start').style.display='flex'
   $('hud').hidden=true;$('osmCredit').hidden=true
   enter.disabled=false;enter.textContent='Войти в мир  →'
-  $('info').textContent=e.code===4001?'Мир заполнен или герой уже в игре. Откройте новую вкладку.':
+  $('info').textContent=e.code===4004?'Проверьте профессию и код сборки.':e.code===4001?'Мир заполнен или герой уже в игре. Откройте новую вкладку.':
    e.code===4002?'Район не найден. Проверьте точку на суше.':
    e.code===4003?'Не удалось загрузить сохранение или снимок. Попробуйте позже.':'Связь потеряна. Войдите снова.'
  }
@@ -149,22 +158,26 @@ function send(key=''){
  const held=(s:string)=>+keys.has(s)
  const zone=key==='hit'&&w.players[id].ammo?aimZone():undefined
  const a=zone??(key?vector(mouse.x-innerWidth/2,mouse.y-innerHeight/2):vector(held('KeyD')-held('KeyA'),held('KeyS')-held('KeyW')))
- ws.send(JSON.stringify({x:a.x,y:a.y,key,item:key==='KeyP'?inventory()[choice]:undefined,serial:w.offers.find(o=>o.to===id)?.serial,head:zone?.head,door:key==='KeyE'?doorRequest(w,id):undefined,loot:key==='KeyE'?lootRequest(w,id):undefined,run:keys.has('ShiftLeft'),slow:keys.has('KeyC')}))
+ ws.send(JSON.stringify({x:a.x,y:a.y,key,item:key==='KeyP'?inventory()[choice]:undefined,serial:w.offers.find(o=>o.to===id)?.serial,head:zone?.head,door:key==='KeyE'?doorRequest(w,id):undefined,loot:key==='KeyE'?lootRequest(w,id):undefined,run:keys.has('ShiftLeft'),slow:keys.has('KeyC'),quiet:keys.has('KeyZ')}))
 }
 onkeydown=e=>{
  if(e.repeat)return
  if(e.code==='F2'){e.preventDefault();textSize(!document.body.classList.contains('large'));return}
- if(!w||$('hud').hidden||document.hidden)return
+ if(!w||$('hud').hidden||document.hidden||career.shown())return
  if(pack.shown()){
   if(pack.key(e))e.preventDefault()
   return
+ }
+ if(e.code==='KeyJ'&&!e.altKey&&!e.ctrlKey&&!e.metaKey){
+  e.preventDefault();actions.close();bag=false;showFloor=showMap=false;keys.clear();send()
+  career.open(w.t);draw();return
  }
  if(e.code==='KeyI'&&!e.altKey&&!e.ctrlKey&&!e.metaKey){
   e.preventDefault();actions.close();bag=false;showFloor=showMap=false;keys.clear();send()
   pack.open(w.players[id].hp);draw();return
  }
  if(actions.input(e.code)){e.preventDefault();return}
- if(e.code==='AltLeft'){e.preventDefault()}
+ if(e.code==='AltLeft'||e.code==='Space'){e.preventDefault()}
  if(e.code==='Tab'){
   e.preventDefault()
   if(showMap){
@@ -209,12 +222,12 @@ onkeydown=e=>{
  if(e.code==='KeyQ')angle--
  if(e.code==='KeyX')angle++
  keys.add(e.code)
- if(['KeyP','KeyY','KeyN','Digit1','Digit2','Digit3','Digit4','Digit5','KeyT','KeyE','KeyF','KeyR','KeyG','KeyH','KeyV','KeyB'].includes(e.code))send(e.code)
+ if(['KeyP','KeyY','KeyN','Digit1','Digit2','Digit3','Digit4','Digit5','KeyT','KeyE','KeyF','KeyR','KeyG','KeyH','KeyV','KeyB','KeyL','Space'].includes(e.code))send(e.code)
  else send()
 }
 onkeyup=e=>{
  keys.delete(e.code)
- if(pack.shown())return
+ if(pack.shown()||career.shown())return
  if(e.code==='KeyE'&&actions.release())send('KeyE')
  send()
 }
@@ -230,7 +243,7 @@ canvas.onmousemove=e=>{
  }
  mouse={x:e.clientX,y:e.clientY}
 }
-canvas.onmousedown=e=>{mouse={x:e.clientX,y:e.clientY};if(!e.button&&!document.hidden&&!showMap&&!actions.visible()&&!pack.shown())send('hit')}
+canvas.onmousedown=e=>{mouse={x:e.clientX,y:e.clientY};if(!e.button&&!document.hidden&&!showMap&&!actions.visible()&&!pack.shown()&&!career.shown())send('hit')}
 canvas.onwheel=e=>{
  if(showMap&&showFloor)return
  if(showMap&&w?.geo)zoomMap(e.deltaY)
@@ -424,11 +437,38 @@ function drawFrame(){
   drawDrop(c,x,y,drop.definitionId,drop.cart?k*2:k*1.35)
   if(keys.has('AltLeft'))label(x,y-k*1.6,title(drop.definitionId)+' · I','#99e4c4')
  })
+ if(w.insights?.near&&keys.has('AltLeft')){
+  const trail=w.insights.near,[x,y]=xy(trail.x,trail.y)
+  glow(x,y,22,'#fde1a567')
+  label(x,y-18,'L · Следы','#fad39a')
+ }
  if(p.mark&&p.mark.until>w.t){
   const [x,y]=xy(p.mark.x,p.mark.y)
   glow(x,y,28,'#64e0c274');label(x,y-25,p.mark.label,'#99e4c4')
  }
  for(const b of [...w.dead,...Object.values(w.players).filter(a=>!a.online&&Object.values(a.bag).some(Boolean))]){if(visible(w,p,b))box(b.x,b.y,.4,.36,.6,'#c1a577','#765637','#927345')}
+ function survivor(key:string){
+  const actor=w.players[key],self=key===id,m=actor.motion
+  const [x,y]=xy(actor.x,actor.y)
+  const turn=cameraTurn(m.yaw,angle,turns.get(key))
+  turns.set(key,turn)
+  queue(actor,()=>{
+   c.save()
+   c.lineWidth=1.5
+   oval(x,y,k*.7,k*.28,'#10191788')
+   c.strokeStyle=self?'#ffcb74':'#7bdfc4'
+   c.beginPath();c.ellipse(x,y,k*.82,k*.36,0,0,7);c.stroke()
+   const shove=actor.push,elapsed=shove?w.t-shove.start:0
+   const thrust=shove?Math.max(0,elapsed<=4?elapsed/4:1-(elapsed-4)/(shove.duration-4)):0
+   const hold=thrust?undefined:actor.ammo?actor.carry.held?.startsWith('ranged_')?actor.carry.held:'ranged_01':actor.carry.held
+   paintPerson(c,x,y,k*1.225*1.75,actor.profile.look,actor.clothing,{
+    turn,time:w.t*.05,step:m.step,walk:Math.min(1,m.pace/1.65),crouch:m.crouch,hold,
+    push:thrust,action:actor.job||actor.packing?1:0,hurt:actor.body.flatMap((b,i)=>b.loss>0?[i]:[])
+   })
+   if(!self||keys.has('AltLeft'))label(x,y-k*2.35,actor.profile.call,self?'#ffcc7c':'#a0ebd4')
+   c.restore()
+  })
+ }
  function person(q:Point,color:string,enemy=false){
  const [x,y]=xy(q.x,q.y)
  queue(q,()=>{
@@ -447,8 +487,8 @@ function drawFrame(){
  c.restore()})
  }
  for(const z of w.mobs)if(dist(p,z)<rad&&visible(w,p,z))person(z,z.strike&&w.t-z.strike.start<12?'#ff9b42':'#a24e3d',true)
- for(const [key,a] of Object.entries(w.players))if(key!==id&&a.online&&key!==w.driver&&visible(w,p,a))person(a,'#5acdb9')
- if(id!==w.driver&&p.online)person(p,'#e7a54c')
+ for(const [key,a] of Object.entries(w.players))if(key!==id&&a.online&&key!==w.driver&&visible(w,p,a))survivor(key)
+ if(id!==w.driver&&p.online)survivor(id)
  for(const hero of Object.values(w.players))if(hero.online&&hero.carry?.cart&&visible(w,p,hero)){
   const [x,y]=xy(hero.x,hero.y)
   queue(hero,()=>drawDrop(c,x-k,y+2,'carry_12',k*2))
@@ -481,6 +521,7 @@ function drawFrame(){
  const injuries=p.body.map((z,i)=>z.trauma?zones[i]+' · '+z.wound+' · '+Math.ceil(z.trauma)+(z.bandaged?' · бинт':z.loss?' · −'+z.loss+'/с':''):'').filter(Boolean)
  const loss=p.body.reduce((n,z)=>n+z.loss,0)
  const status=[]
+ if(p.perkToast)status.push(p.perkToast.text)
  if(performance.now()<boundaryUntil)status.push('Загрузка местности · остановка у границы')
  if(!w.sites[0].empty&&w.region.endsWith('~forest'))status.push('Вода на западе · дальний сигнал у радиопоста')
  if(!w.sites[0].empty&&w.region.endsWith('~polar'))status.push('Тёплый комплект в рюкзаке')
@@ -501,7 +542,12 @@ function drawFrame(){
  if(run.partial)status.push('Спасено грузов · '+run.partial)
  if(run.won)status.push('Рейсов · '+run.attempts+' · свободная игра')
  }
- if(loss)status.push('Кровотечение −'+loss.toFixed(2)+'/с · '+(p.bag.med_01?'H  Перевязать':'Нет бинта'))
+ if(loss){
+  const measure=p.role==='medic'||(w.insights?.skills[0]??0)>=3
+  status.push('Кровотечение'+(measure?' −'+loss.toFixed(2)+'/с':'')+' · '+(p.bag.med_01?'H  Перевязать':'Нет бинта'))
+  if(measure)status.push('Без помощи около '+Math.ceil(p.hp/loss)+' с')
+ }
+ for(const hint of w.insights?.hints??[])status.push(hint)
  if(p.body.slice(6).some(z=>z.trauma>=45))status.push('Повреждение ноги · движение замедлено')
  if(performance.now()<conflictUntil)status.push(conflictText)
  if(p.track)status.push(p.track.deck<0?'Тоннель · '+p.track.deck:'Эстакада · +'+p.track.deck)
@@ -518,6 +564,7 @@ function drawFrame(){
  }
  if(w.drops?.some(b=>dist(p,b)<1.4))status.push('I · Рядом есть вещи')
  if(p.carry?.massG>p.carry?.comfortG)status.push('Перегруз · '+(p.carry.massG/1000).toFixed(1)+' кг · '+(p.carry.massG>p.carry.comfortG*1.3?'спринт недоступен':'шаг медленнее'))
+ if(p.carry?.held)status.push('В руках · '+title(p.carry.held)+' · '+p.carry.hands+'/2')
  if(p.carry?.cart)status.push('Тележка · проход от 0,9 м')
  if(p.notice&&p.notice.until>w.t)status.push(p.notice.text)
  if(status.length)$('task').append((f?'':'\n')+status.join('\n'))
@@ -536,7 +583,7 @@ function drawFrame(){
  p.water<30?(p.water?'Силы восстанавливаются медленнее':'Обезвоживание −4 ♥/ч')+(p.bag.drink_01?' · V пить':' · нужна вода'):'',
  p.food<25?(p.food?'Труднее нести блок':'Голод −2 ♥/ч')+(p.bag.pantry_07?' · B есть':' · нужна еда'):''
  ].filter(Boolean)
- $('bag').textContent=bag? (p.role==='medic'?'Фельдшер':'Механик')+'  /  '+p.ammo+' в оружии\n'+stats+'\n'+injuries.join('\n')+'\nV  Вода +20   ·   B  Галеты +15\n\n'+'↑ ↓ выбор · P передать рядом\n'+inventory().map((key,i)=>(choice===i?'▶ ':'')+title(key)+' × '+p.bag[key]).join('\n'):[p.energy<99||warnings.length?stats:'',...warnings,p.bag.ranged_01?'Искра  '+p.ammo+' / '+(p.bag.ammo_01||0):''].filter(Boolean).join('\n')
+ $('bag').textContent=bag? (jobs[p.profile.role].name+' · '+p.profile.call)+'  /  '+p.ammo+' в оружии\n'+stats+'\n'+injuries.join('\n')+(w.geo?'\nV  Глоток 100 мл   ·   B  Галеты\n\n':'\nV  Вода +20   ·   B  Галеты +15\n\n')+'↑ ↓ выбор · P передать рядом\n'+inventory().map((key,i)=>(choice===i?'▶ ':'')+title(key)+' × '+p.bag[key]).join('\n'):[p.energy<99||warnings.length?stats:'',...warnings,p.bag.ranged_01?'Искра  '+p.ammo+' / '+(p.bag.ammo_01||0):''].filter(Boolean).join('\n')
  if(showMap){
  c.textAlign='center';c.fillStyle='#f9ecba';c.font='bold 17px Arial';c.fillText('M · Закрыть карту'+(osm?'     © OpenStreetMap contributors · ODbL':''),W/2,H-20)
  const scale=Math.min(W/320,(H-55)/180,4)

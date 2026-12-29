@@ -4,6 +4,7 @@ import {playtest} from './playtest.mjs'
 import {buildScene} from '../worldgen/loader.ts'
 import {district,spawnHero} from '../sim.ts'
 import {floorOf} from '../interiors/layout.ts'
+import {combine} from '../inventory/ledger.ts'
 import {initialize} from '../inventory/state.ts'
 import {grant,carrying,refresh} from '../inventory/actors.ts'
 import {TRAINING} from '../worldgen/catalog.ts'
@@ -22,6 +23,8 @@ store.seed='inventory-regression'
 const cup=grant(world,ids[0],'camp_06')
 const bottle=carrying(store,ids[0],'drink_01')
 const dressings=carrying(store,ids[0],'med_01')
+assert.equal(dressings.count,2)
+assert.equal(combine(store,grant(world,ids[0],'med_01'),dressings),'')
 grant(world,ids[0],'melee_01')
 grant(world,ids[0],'power_13')
 grant(world,ids[1],'power_05')

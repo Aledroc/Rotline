@@ -5,6 +5,7 @@ import {mkdtempSync,readFileSync,rmSync,writeFileSync} from 'node:fs'
 import {join as path} from 'node:path'
 import {tmpdir} from 'node:os'
 import {setTimeout as delay} from 'node:timers/promises'
+import type {Sheet} from '../characters/growth.ts'
 import type {World} from '../sim.ts'
 import type {InventoryView,Receipt} from '../inventory/model.ts'
 
@@ -38,7 +39,7 @@ export async function roomTest(world:World,port:number){
  async function join(id:string,query='',inspect?:(wire:string)=>void){
   const ws=new WebSocket('ws://127.0.0.1:'+port+'/play?region='+encodeURIComponent(key)+'&id='+id+query)
   const send=(packet:object)=>ws.send(JSON.stringify(packet))
-  const c={id,ws,send,world:undefined as World|undefined,view:undefined as InventoryView|undefined,receipts:[] as Receipt[],
+  const c={id,ws,send,sheet:undefined as Sheet|undefined,world:undefined as World|undefined,view:undefined as InventoryView|undefined,receipts:[] as Receipt[],
    receipt:(key:string)=>c.receipts.find(v=>v.commandId===key),open:async()=>{
     send({type:'Inventory',open:true})
     await until(()=>c.view,'Нет инвентаря')
@@ -49,6 +50,7 @@ export async function roomTest(world:World,port:number){
    else {
     inspect?.(String(e.data))
     if(packet.players)c.world=packet
+    if(packet.sheet)c.sheet=packet.sheet
     if(packet.inventory)c.view=packet.inventory
     if(packet.receipt)c.receipts.push(packet.receipt)
    }

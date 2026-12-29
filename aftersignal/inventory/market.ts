@@ -1,3 +1,4 @@
+import {practice} from '../characters/growth.ts'
 import {definition,tickHour} from './catalog.ts'
 import {addRoot,children,issue,move,rootOf,touch} from './ledger.ts'
 import {limit,stow} from './actors.ts'
@@ -55,5 +56,6 @@ export function exchange(w:World,id:string,v:Thing,proposed:number,count=1){
  p.marketCredit=(p.marketCredit??0)+(buy?-value:value)
  m.cash+=buy?value:-value
  m.trades++
+ practice(w,id,{skill:'trade',op:'caravan',object:String(m.arrival),source:buy?'Покупка у каравана':'Поставка каравану'})
  return ''
 }

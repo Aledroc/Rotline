@@ -1,15 +1,16 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {district,spawnHero,tick,action,interaction} from '../sim.ts'
+import {district,spawnHero,tick,action,interaction,target} from '../sim.ts'
 import {buildScene} from '../worldgen/loader.ts'
 import {floorOf} from '../interiors/layout.ts'
 import {materialize} from '../interiors/supplies.ts'
 import {view} from '../inventory/access.ts'
 import {beginInventory,ref,validRequest,byCommand} from '../inventory/commands.ts'
 import {market,quote,cost,caravan} from '../inventory/market.ts'
-import {initialize} from '../inventory/state.ts'
-import {grant,personal,refresh,carrying,ground,owned} from '../inventory/actors.ts'
-import {bin,issue,verify,load,consume,children} from '../inventory/ledger.ts'
+import {takeSite,initialize} from '../inventory/state.ts'
+import {grant,personal,refresh,carrying,ground,owned,handover} from '../inventory/actors.ts'
+import {loadWeapon} from '../inventory/loadout.ts'
+import {bin,move,issue,verify,load,consume,children} from '../inventory/ledger.ts'
 import {restore} from '../persistence.ts'
 import type {Request,Revision,Operation} from '../inventory/model.ts'
 
@@ -221,4 +222,66 @@ test('Команды · неверные количества, недоступ�
  assert.equal(doIt('p',command(from,'MoveItem',{count:1,itemId:water.id,to:ref(personal(s,'q','hands'))})).code,'NO_ACCESS')
  assert.equal(doIt('p',command(from,'MoveItem',{count:1,itemId:water.id,to:{id:'__proto__',rev:0}})).code,'NO_ACCESS')
  assert.equal(water.parent,from.id)
+})
+
+test('Питание • извлечение из горящего фонаря, повторная установка без нового заряда',()=>{
+ const {w,p,s,doIt}=party()
+ const light=grant(w,'p','power_13'),cell=grant(w,'p','power_01')
+ const use=(v:typeof light)=>doIt('p',command(bin(s,v.parent)!,'UseItem',{itemId:v.id}))
+ assert.equal(use(cell).code,'OK')
+ assert.equal(use(light).code,'OK')
+ const before=cell.charge
+ assert.equal(light.charge,before)
+ assert.equal(doIt('p',command(light,'MoveItem',{itemId:cell.id,count:1,to:ref(personal(s,'p','belt'))})).code,'OK')
+ assert.ok(!p.light&&!light.active)
+ assert.equal(light.charge,0)
+ assert.equal(cell.charge,before)
+ assert.equal(use(light).code,'NO_CHARGE')
+ assert.equal(use(cell).code,'OK')
+ assert.equal(light.charge,before)
+ assert.ok(verify(s))
+})
+test('Оружие • заряженный пистолет в сумке, перенос только после разрядки',()=>{
+ const {w,p,s,doIt}=party()
+ const bag=carrying(s,'p','carry_01')!,gun=grant(w,'p','ranged_01')
+ if(gun.parent!==bag.id)assert.equal(move(s,gun,bag).code,'')
+ grant(w,'p','ammo_08');grant(w,'p','ammo_01',8)
+ assert.equal(loadWeapon(w,'p'),'')
+ assert.equal(p.ammo,8)
+ const drop=()=>doIt('p',command(bin(s,bag.parent)!,'Drop',{itemId:bag.id}))
+ assert.equal(drop().code,'BUSY')
+ assert.equal(handover(w,'p','q','carry_01'),false)
+ assert.equal(doIt('p',command(bag,'UseItem',{itemId:gun.id,option:'empty'})).code,'OK')
+ assert.equal(drop().code,'OK')
+ assert.equal(gun.parent,bag.id)
+ assert.equal(p.ammo,0)
+ assert.ok(!p.gunId)
+ assert.ok(verify(s))
+})
+test('Цепочка холода • открытый кейс, сброс в комнате, возврат после загрузки без копий',()=>{
+ const {w,p,s,doIt,run}=party()
+ assert.ok(takeSite(w,'p',4,true))
+ for(const site of w.sites)site.empty=true
+ w.fixed=w.power=true;w.charge=100
+ const box=carrying(s,'p','clinic_05')!,sample=carrying(s,'p','clinic_12')!
+ const toggle=()=>doIt('p',command(bin(s,box.parent)!,'Unseal',{itemId:box.id}))
+ assert.equal(toggle().code,'OK')
+ const start=w.cold
+ run(20)
+ assert.equal(w.cold,start-120)
+ assert.equal(toggle().code,'OK')
+ const ready=w.cold
+ run(20)
+ assert.equal(w.cold,ready-20)
+ assert.equal(doIt('p',command(bin(s,box.parent)!,'Drop',{itemId:box.id})).code,'OK')
+ assert.equal(w.lost.clinic_12.x,p.x)
+ assert.match(target(w,'p').text,/Забрать/)
+ const copy=restore(w,'training',scene)
+ assert.deepEqual(copy.lost,w.lost)
+ assert.equal(copy.store!.items[sample.id].parent,box.id)
+ assert.equal(doIt('p',command(bin(s,box.parent)!,'Retrieve',{itemId:box.id})).code,'OK')
+ assert.ok(!w.lost.clinic_12)
+ assert.equal(carrying(s,'p','clinic_12')!.id,sample.id)
+ assert.equal(Object.values(s.items).filter(v=>v.bound==='lamp/sample').length,1)
+ assert.ok(verify(s))
 })

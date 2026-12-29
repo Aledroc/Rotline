@@ -1,0 +1,103 @@
+#customize{
+ display:flex;align-items:center;width:100%;padding:12px;gap:.7em;margin-bottom:10px;
+ color:#f6e5c4;background:#142429dc;border-color:#63736e;
+}
+#customize span{margin:0 0 0 auto;color:#a6dac6;font-size:.95em;text-align:right}
+#customize:hover{background:#433624;border-color:#e1ad62}
+body #start{padding-block:3vh}
+body #start p#info{margin-bottom:0}
+body.large #customize{display:block}
+body.large #customize span{margin:5px 0 0;text-align:left}
+.personUI{
+ --green:#9adeca;--amber:#fac076;--edge:#37504f;--faint:#b5c7be;--dark:#0e1e22;
+ width:min(1250px,96.5vw);height:min(820px,94vh);max-width:98vw;max-height:97vh;
+ padding:0;background:#112327;color:#f2efdc;border:1px solid #536963;border-top:3px solid var(--amber);
+ font-size:16px;box-shadow:0 22px 100px #0008;overflow:hidden;
+}
+.personUI[open]{display:flex;flex-direction:column}
+.personUI::backdrop{background:#040d11cd;backdrop-filter:blur(5px)}
+.personUI button,.personUI input,.personUI select{
+ font:inherit;line-height:1.28;color:inherit;min-width:0;
+ background:#182e32;border:1px solid #43605e;padding:.6em .72em;
+}
+.personUI button{min-height:40px}
+.personUI input,.personUI select{min-height:42px;width:100%;background:#102328}
+.personUI button:hover,.personUI input:hover,.personUI select:hover{border-color:var(--green)}
+.personUI :focus-visible{outline:2px solid #ffce90;outline-offset:-2px}
+.personUI button[aria-pressed=true]{color:var(--amber);background:#413628;border-color:var(--amber)}
+.personUI button[aria-disabled=true]{color:#98ada9}
+.personUI [hidden]{display:none!important}
+.personUI button:disabled{opacity:.55;cursor:not-allowed}
+.personUI p,.personUI h2,.personUI h3{margin:0;color:inherit;line-height:1.27}
+.personUI h2{font-size:1.48em;letter-spacing:-.03em}
+.personUI h3{font-size:1.22em;letter-spacing:-.025em;margin:.2em 0}
+.personUI .caption{font:600 .85em monospace;color:var(--green);letter-spacing:.08em}
+.personUI header,.personUI .bar{flex:none;padding:14px 20px;display:flex;align-items:center;gap:14px}
+.personUI header{border-bottom:1px solid var(--edge)}
+.personUI header span,.personUI .bar>div,#careerHint{flex:1;min-width:0;line-height:1.3;color:var(--faint)}
+.personUI header span{padding-left:12px;border-left:1px solid var(--edge);color:var(--green)}
+.personUI .dismiss{font-size:1.4em;background:transparent;padding:.1em;width:42px;min-height:42px;text-align:center}
+.personUI .bar{background:#112226;border-top:1px solid #39504f}
+.personUI .bar .primary{padding:.68em 1.6em;background:var(--amber);border-color:#f6c184;color:#182127;font-weight:700}
+.personUI .primary:hover{background:#ffd096;color:#0b1c22}
+.personUI span.sub,.personUI .sub{display:block;margin:.4em 0 0;font:400 .93em/1.26 Arial;letter-spacing:normal;color:var(--faint)}
+.personUI main{display:grid;grid-template-columns:29% 44% 27%;flex:1;min-height:0}
+.personUI main>div{min-width:0;min-height:0;overflow:auto;scrollbar-color:#506d68 #102126;scrollbar-width:thin}
+#creator .turntable{display:flex;flex-direction:column;background:#192d2e;border-right:1px solid var(--edge)}
+#creator .stage{flex:1;position:relative;min-height:210px;display:grid;place-items:center;overflow:hidden;
+ background:radial-gradient(ellipse at 42% 33%,#82928a 0,#475d58 54%,#263d3d 93%)}
+#creator #figure{cursor:grab;height:100%;width:100%;object-fit:contain;position:absolute;inset:0;touch-action:none}
+#turnControl{position:absolute;inset:auto 0 0;display:flex;align-items:center;justify-content:center;gap:1em;padding:.32em}
+#turnControl span{background:#112328db;padding:.4em .8em;font:600 .93em monospace;color:#e4e6d9}
+#turnControl button{background:#0b2025e0;font-size:1.55em;text-align:center;width:46px;padding:0}
+.personUI .seg{display:flex;flex-wrap:wrap;gap:3px;background:#102126}
+.personUI .seg button{flex:1;border:0;border-bottom:2px solid var(--edge);padding:.75em .4em;text-align:center}
+.personUI .seg button:hover{color:#ffd096}
+.personUI .seg button[aria-pressed=true]{border-bottom-color:var(--amber)}
+#creator .draft{display:flex;flex-direction:column}
+#editArea,#summary,#skillList,#specialization,#experience{padding:18px 20px}
+#editArea{overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#506d68 #102126;flex:1}
+#editArea .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#editArea .grid>label{display:flex;flex-direction:column;justify-content:end;gap:5px;color:#c5d6cd;min-width:0}
+#editArea .grid>label :is(input,select){color:#f3f0de}
+#editArea .swatch{display:flex;gap:.35em;flex-wrap:wrap;margin:.44em 0}
+#editArea .swatch button{position:relative;width:2em;height:2em;min-height:32px;padding:0;border:1px solid #adc8bd7a;border-radius:50%}
+#editArea .swatch button[aria-pressed=true]{box-shadow:0 0 0 2px var(--dark),0 0 0 4px var(--amber)}
+#editArea .swatch button[aria-pressed=true]::after{content:'';position:absolute;inset:35%;border-radius:50%;background:#fff;box-shadow:0 1px 5px #111e}
+#editArea .tone{margin-top:1em}
+#editArea .voice{display:flex;align-items:center;gap:.4em}
+#editArea .choice{width:100%;height:100%;display:flex;flex-direction:column;justify-content:flex-start;align-items:flex-start;line-height:1.26;overflow-wrap:anywhere}
+#editArea .choice strong{display:flex;justify-content:space-between;width:100%;gap:.25em}
+#editArea .choice small{color:var(--green);font:600 1em Arial;letter-spacing:0}
+#editArea .help{margin-bottom:12px;line-height:1.34;color:#d4dfd6}
+#editArea .help em{font-style:normal;color:var(--amber)}
+#summary,#experience{border-left:1px solid var(--edge);background:#0e2024}
+#benefit,#presetKit,#perksList,#specialization,#experience{line-height:1.42;overflow-wrap:anywhere}
+#summary>div:is(#consequences,#presetKit,#perksList){padding:.98em 0;border-top:1px solid var(--edge)}
+#summary #consequences{margin-top:1em}
+#summary .row{display:flex;justify-content:space-between;align-items:center;gap:.6em;line-height:1.3;margin:.35em 0;color:var(--faint)}
+#summary .row strong{white-space:nowrap;color:var(--amber)}
+#summary #roleTitle{font-size:1.54em;margin:.25em 0 .4em}
+#summary .caption{margin-bottom:.55em}
+#creator #sharePane{display:flex;align-items:center;padding:1em;gap:.6em;background:#173236}
+#profileCode{flex:1;font-family:monospace}
+#creator #createInfo.error{color:#ffb397}
+#career main{grid-template-columns:35% 35% 30%}
+#skillList{border-right:1px solid var(--edge);padding:10px}
+#skillList button{width:100%;display:flex;align-items:center;gap:.75em;background:transparent;border:0;border-left:3px solid transparent}
+#skillList button:hover{background:#1b3336}
+#skillList button[aria-pressed=true]{border-left-color:var(--amber);background:#362f27}
+#skillList strong{flex:1}
+#skillList progress{width:26%;height:8px;accent-color:var(--green)}
+#skillList span{display:inline;color:var(--green);font:600 1em monospace;margin:0}
+#specialization .block,#experience .recent{margin-top:1em;border-top:1px solid var(--edge);padding-top:.7em}
+#specialization .perk{display:block;width:100%;margin-top:.65em}
+#specialization .met,#experience strong{color:var(--green)}
+body.large .personUI{font-size:1.6rem}
+body.large .personUI .seg button{flex:1 0 40%;min-height:1.65em;padding:.38em .25em}
+body.large #editArea .grid{grid-template-columns:minmax(0,1fr)}
+body.large #skillList progress{display:none}
+body.large #summary .row{flex-wrap:wrap}
+body.large .personUI>header,body.large .personUI>.bar{padding:10px}
+@media(max-width:1020px){#editArea .grid{grid-template-columns:minmax(0,1fr)}#summary .row{flex-wrap:wrap}#skillList progress{display:none}}
+@media(max-width:760px){.personUI[open]{overflow:auto}.personUI main{display:block;min-height:auto;flex:none}.personUI header,.personUI .bar,#creator #sharePane{flex-wrap:wrap}.personUI header span{display:none}#creator .stage{min-height:380px}#summary,#experience{border:none}.personUI .bar>div{flex-basis:100%}}

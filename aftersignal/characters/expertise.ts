@@ -1,0 +1,81 @@
+import type {World,Mob} from '../sim.ts'
+import {visible,loadWatts} from '../sim.ts'
+import {distance} from '../worldgen/spatial.ts'
+import type {Position} from '../worldgen/scene.ts'
+import {hour,level,practice,talent} from './growth.ts'
+import {definition,tickHour} from '../inventory/catalog.ts'
+import {freshness,lifeOf} from '../inventory/climate.ts'
+import type {Thing} from '../inventory/model.ts'
+import {notify,onFoot} from '../inventory/actors.ts'
+
+export type Trace=Position & {at:number,size:number}
+export type Insight={streets?:string[],hints:string[],near?:Position,skills:number[]}
+export function recordTrace(w:World,m:Mob){
+ const tracks=w.traces??=[]
+ if(m.track||tracks.some(t=>w.t-t.at<200&&t.level===m.level&&distance(t,m)<4))return
+ const nearby=w.mobs.filter(z=>z.level===m.level&&distance(z,m)<6).length
+ tracks.unshift({...onFoot(m),at:w.t,size:nearby})
+ if(tracks.length>180)tracks.pop()
+}
+export function closestTrace(w:World,id:string,radius:number){
+ const p=w.players[id]
+ return w.traces?.filter(t=>w.t-t.at<3*hour&&distance(t,p)<=radius&&visible(w,p,t,false))
+  .sort((a,b)=>distance(a,p)-distance(b,p))[0]
+}
+function describe(w:World,id:string,at:Trace){
+ const p=w.players[id],s=level(p,'sight'),seconds=w.t-at.at
+ const age=p.role==='ranger'||s>=3?(seconds<hour/2?' · свежие':seconds<2*hour?' · меньше двух часов':' · старые'):''
+ const number=s<7?'':at.size<=1?' · одиночный след':at.size<5?' · небольшая группа':' · много следов'
+ return 'Следы'+age+number
+}
+export function observe(w:World,id:string){
+ const p=w.players[id],track=closestTrace(w,id,1.4)
+ if(!track){notify(w,id,'Нет следов в пределах 1,4 м');return}
+ const b=p.book.examined??=[],key=track.at+'/'+Math.floor(track.x)+'/'+Math.floor(track.y)
+ const note=describe(w,id,track)
+ notify(w,id,note)
+ if(b.includes(key))return
+ b.push(key)
+ if(b.length>180)b.shift()
+ practice(w,id,{skill:'sight',op:'track',object:key,source:note})
+}
+export function fieldInsights(w:World,id:string):Insight{
+ const p=w.players[id],s=w.store!,hints:string[]=[]
+ const near=closestTrace(w,id,1.4)
+ if(near)hints.push('L · '+describe(w,id,near))
+ const plot=s?.plots?.find(t=>!p.level&&distance(p,t)<1.4)
+ if(p.role==='grower'&&plot)hints.push('Влажность почвы '+Math.round(plot.water)+'% · питание '+Math.round(plot.nutrients)+'%')
+ if(p.role==='electrician'||level(p,'electrical')>=3){
+  const watts=loadWatts(w)
+  if(w.power)hints.push('Линия · '+watts+' Вт · запас '+Math.floor(w.charge*.9)+' Вт·ч')
+ }
+ const van=w.sites[1]
+ if(s&&distance(p,van)<3.2&&visible(w,p,van)){
+  const battery=s.items[s.equipment.auto_01]
+  if(p.role==='mechanic')hints.push('Фургон · класс шин '+s.van.tyre)
+  if(battery&&talent(p,'mechanics',2))hints.push('Диагностика · батарея '+Math.floor(battery.charge)+'% · износ '+Math.round(100-battery.durability)+'%')
+  if(level(p,'driving')>=3)hints.push('Торможение на сухом покрытии · '+(12**2/(2*7)).toFixed(1)+' м с 43 км/ч')
+ }
+ return {hints,near:near?onFoot(near):undefined,streets:p.book.streets,skills:[level(p,'medicine'),level(p,'stealth')]}
+}
+export function itemInsight(w:World,id:string,v:Thing){
+ const p=w.players[id],d=definition(v.definitionId),info:string[]=[]
+ if(d.tag==='auto'&&(p.role==='mechanic'||level(p,'mechanics')>=3)){
+  const size=['S','M','L'][d.number-14]
+  info.push(size?'Шина класса '+size+' · '+(w.store!.van.tyre===size?'подойдёт':'нужен другой размер'):'Деталь фургона')
+  const old=w.store!.items[w.store!.equipment[d.id]]
+  if(old&&level(p,'mechanics')>=3&&distance(p,w.sites[1])<3.2&&visible(w,p,w.sites[1]))info.push('Установлено · '+Math.floor(old.durability)+'% ресурса')
+ }
+ if(p.role==='tailor'&&['wear','guard','wash','carry'].includes(d.tag)){
+  const material=definition('salvage_01')
+  info.push('Разбор · лоскуты × '+Math.max(1,Math.min(5,Math.floor(d.massG/material.massG))))
+  if(v.durability<100)info.push('Поддаётся ремонту')
+ }
+ if(p.role==='cook'&&lifeOf(v)&&freshness(v)!=='spoiled'){
+  const left=lifeOf(v)-(v.fluid?.warm??v.warm)/tickHour
+  info.push('При +4 °C ещё около '+Math.floor(left*5)+' ч')
+ }
+ if(level(p,'trade')>=3)info.push('Базовая цена · '+d.value+' за единицу')
+ if(p.role==='dispatcher'&&d.action==='receive'&&p.book.reports?.includes('lamp/'+String(w.sent)))info.push('Этот сигнал уже слышали')
+ return info
+}

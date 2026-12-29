@@ -1,3 +1,4 @@
+import {practice,talent} from '../characters/growth.ts'
 import {definition,tickHour,waterTypes} from './catalog.ts'
 import {bin,consume,move,touch} from './ledger.ts'
 import {carrying,grant,owned,wear,type Hero} from './actors.ts'
@@ -36,7 +37,7 @@ export function refill(w:World,id:string,v:Thing){
  const old=f?.ml??0
  const total=ml+old
  const quality=((f?.quality??0)*old+ml*50)/total
- v.fluid={type:'drink_01',quality,ml:total,tempC:16,warm:0}
+ v.fluid={type:'drink_01',quality,ml:total,tempC:((f?.tempC??16)*old+16*ml)/total,warm:f?.warm??0}
  change(w,sink.id,{water:amount-ml});touch(s,v)
  return ''
 }
@@ -116,6 +117,7 @@ export function nourishment(w:World,id:string,v:Thing,other?:Thing):string|undef
    drain(s,vessel,200)
    p.water=increase(p.water,8)
    p.alertness=increase(p.alertness,d.action==='brew'?9:2)
+   if(v.definitionId==='pantry_11')p.book.coffeeAt=w.t
    p.food=increase(p.food,d.action==='mix'?9:2)
    useUnit(s,v);return ''
   }
@@ -142,6 +144,12 @@ function mostHurt(p:Hero,number?:string){
 export function care(w:World,id:string,v:Thing,other?:Thing,zone?:string):string|undefined{
  const s=w.store!,p=w.players[id],d=definition(v.definitionId)
  const target=mostHurt(p,zone)
+ const helped=()=>{
+  if(target.treated||!target.trauma&&!target.loss)return
+  target.treated=true
+  practice(w,id,{skill:'medicine',op:'treat',object:p.body.indexOf(target)+'/'+(target.episode??0),
+   source:d.name,kind:target.loss>=.18||target.trauma>=25?'expert':undefined})
+ }
  const wash=(action:string)=>{
   const which=other??owned(s,id).find(x=>x!==v&&(action==='dry'?x.wet>0:x.dirt>0))
   if(which&&which!==v){
@@ -164,31 +172,35 @@ export function care(w:World,id:string,v:Thing,other?:Thing,zone?:string):string
    if(!target.loss)return 'NO_NEED'
    if(['patch','wipe'].includes(d.action)&&target.loss>.03)return 'Нужен бинт'
    if(target.loss>.18&&!['med_14','med_12','med_07'].includes(d.id))return 'Нужен перевязочный набор'
-   target.loss=0;target.remaining=0;target.bandaged=true;break
+   helped()
+   target.loss=0;target.remaining=0;target.bandaged=true
+   if(talent(p,'medicine',2))p.cleanliness=Math.max(0,(p.cleanliness??0)-5)
+   break
   case 'pain':
    if(!target.pain)return 'NO_NEED'
-   for(const zone of p.body)zone.pain=decrease(zone.pain,25)
+   for(const zone of p.body)zone.pain=decrease(zone.pain,talent(p,'medicine',4)?35:25)
    break
   case 'coolWound':case 'burn':case 'clean':case 'cleanTool':
    if(!target.trauma&&!target.pain)return 'NO_NEED'
-   target.pain=decrease(target.pain,12)
+   helped();target.pain=decrease(target.pain,talent(p,'medicine',6)?18:12)
    target.trauma=decrease(target.trauma,3)
    if(d.action==='cleanTool'){wear(s,v,2);return ''}
    break
   case 'splint':
    if(!p.body.slice(6).some(b=>b.trauma>0))return 'NO_NEED'
-   p.support=w.t+24*tickHour;break
+   p.support=w.t+(talent(p,'medicine',4,1)?30:24)*tickHour;break
   case 'fever':
    if(!p.fever)return 'NO_NEED'
-   p.fever=decrease(p.fever,30);break
+   p.fever=decrease(p.fever,talent(p,'medicine',8)?42:30);break
   case 'rehydrate':
    if(p.water>=100)return 'NO_NEED'
-   p.water=increase(p.water,14);break
+   p.water=increase(p.water,talent(p,'medicine',8,1)?18:14);break
   case 'stabilize':{
    const patient=Object.values(w.players).filter(a=>a.online&&a.level===p.level&&Math.hypot(a.x-p.x,a.y-p.y)<=1.4)
     .sort((a,b)=>a.hp-b.hp)[0]
    if(!patient||patient.hp>=100)return 'NO_NEED'
-   patient.hp=increase(patient.hp,20)
+   practice(w,id,{skill:'medicine',op:'stabilize',object:patient.profile.call,source:'Стабилизация',kind:'expert'})
+   patient.hp=increase(patient.hp,talent(p,'medicine',2,1)?27:20)
    for(const z of patient.body){z.loss=0;z.remaining=0;z.bandaged=true}
    break
   }

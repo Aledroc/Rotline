@@ -5,7 +5,7 @@ export type Bin={id:string,rev:number,contents:string[]}
 export type Thing=Bin & {
  definitionId:string,parent:string,slot:string,count:number,durability:number,dirt:number,wet:number,
  tempC:number,warm:number,born:number,aged:number,charge:number,fluid?:Fluid,keyOwner?:string,
- sealed?:boolean,bound?:string,active?:boolean,cooled?:number,source?:string,cooked?:boolean,prepared?:number
+ leftByGroup?:boolean,sealed?:boolean,bound?:string,active?:boolean,cooled?:number,source?:string,cooked?:boolean,prepared?:number
 }
 export type RootKind='pocket'|'belt'|'body'|'hands'|'loaded'|'sling'|'overflow'|'site'|'ground'|'furniture'|
  'remains'|'stock'|'installed'|'vehicle'|'fridge'|'shipment'|'market'|'bed'
@@ -42,13 +42,13 @@ export type Carry={
 }
 export type Equipment={
  carry:Carry,packing?:ItemWork,pinned?:string[],notes?:string[],cleanliness?:number,morale?:number,
- heatUntil?:number,lightUntil?:number,mark?:Position & {label:string,until:number},marketCredit?:number,
+ heatUntil?:number,lightUntil?:number,torchId?:string,mark?:Position & {label:string,until:number},marketCredit?:number,
  bonus?:{until:number,food:number},support?:number,fever?:number,panic?:number,
  gunId?:string,roundDef?:string,magDef?:string,knowledge?:string[],mending?:number,quietUntil?:number
 }
 export type GroundItem=Position & {id:string,definitionId:string,count:number,cart?:boolean}
 export type InventoryView={
- sizes:Record<string,{massG:number,volumeMl:number}>,rev:number,roots:Root[],items:Thing[],near:GroundItem[],carry:Carry,personal:string[],money:number,
+ sizes:Record<string,{massG:number,volumeMl:number,useMs?:number,info?:string[]}>,rev:number,roots:Root[],items:Thing[],near:GroundItem[],carry:Carry,personal:string[],money:number,
  quotes?:Record<string,{value:number,buy:boolean}>,trader?:number,
  work?:{start:number,until:number,label:string,commandId:string},pinned:string[],alerts:string[],
  contacts:{id:string,rev:number,label:string,ms:number,reason?:string,section?:number,break?:boolean}[]

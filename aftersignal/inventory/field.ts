@@ -1,3 +1,5 @@
+import {emit} from '../sound/events.ts'
+import {level} from '../characters/growth.ts'
 import {definition,tickHour} from './catalog.ts'
 import {move,touch} from './ledger.ts'
 import {carrying,ground,notify,onFoot,wear,grant} from './actors.ts'
@@ -27,7 +29,7 @@ export function outdoors(w:World,id:string,v:Thing,c:Request):string|undefined{
    mark(a==='flare'?'Сигнал':'Дым',opt,w.t+400);return ''
   }
   w.noise={...opt,end:w.t+(a==='whistle'?40:a==='throw'?240:160)}
-  w.events.push({...opt,t:w.t,type:'noise'})
+  emit(w,{...opt,t:w.t,type:'noise'})
   if(a==='throw')useUnit(s,v)
   else wear(s,v,2)
   return ''
@@ -42,7 +44,7 @@ export function outdoors(w:World,id:string,v:Thing,c:Request):string|undefined{
     notify(w,k,'Напарник на связи · метка на 8 с')
    }
    write(w,id,'87,4 МГц · ответов '+recipients.length)
-   w.events.push({...here,type:'radio',t:w.t});return ''
+   emit(w,{...here,type:'radio',t:w.t});return ''
   }
   if(a==='spot'){
    const found=w.mobs.filter(m=>distance(p,m)<=55&&visible(w,p,m)).sort((a,b)=>distance(a,p)-distance(b,p))[0]
@@ -69,6 +71,9 @@ export function outdoors(w:World,id:string,v:Thing,c:Request):string|undefined{
    write(w,id,Math.floor(day/60)+':'+String(day%60).padStart(2,'0')+' · день '+(1+Math.floor(w.t/72000)))
   }
   if(a==='receive'){
+   const desc='lamp/'+String(w.sent)
+   if(p.role==='dispatcher'&&p.book.reports?.includes(desc))write(w,id,'Повтор передачи · источник подтверждён')
+   if(level(p,'radio')>=3)write(w,id,'Передатчик · '+Math.round((Math.atan2(w.sites[0].x-p.x,w.sites[0].y-p.y)*180/Math.PI+360)%360)+'°')
    write(w,id,w.sent?'«Вижу лампу. Уже иду».':'87,4 МГц · «Пока горит зелёная…»')
    mark('Эфир',onFoot(w.sites[0]))
   }
@@ -80,8 +85,9 @@ export function outdoors(w:World,id:string,v:Thing,c:Request):string|undefined{
    if(v.definitionId!=='utility_05'&&!discharge(w,id,v,1))return 'NO_CHARGE'
    p.light=true;p.lightUntil=w.t+tickHour*2
    if(v.definitionId==='utility_05'){useUnit(s,v);return ''}
+   p.torchId=v.id
    v.active=true
-  }else{v.active=false;p.light=false}
+  }else{v.active=false;p.light=false;delete p.torchId;delete p.lightUntil}
   touch(s,v);return ''
  }
  if(a==='ignite'){
@@ -104,7 +110,7 @@ export function outdoors(w:World,id:string,v:Thing,c:Request):string|undefined{
  if(a==='rest'||a==='remember'||a==='play'){
   if(a==='rest')p.energy=Math.min(100,p.energy+14)
   else {p.morale=Math.min(100,(p.morale??60)+6);p.panic=Math.max(0,(p.panic??0)-8)}
-  if(a==='play')w.events.push({...here,t:w.t,type:'use'})
+  if(a==='play')emit(w,{...here,t:w.t,type:'use'})
   wear(s,v,.5)
   return ''
  }
@@ -122,7 +128,8 @@ export function outdoors(w:World,id:string,v:Thing,c:Request):string|undefined{
   if(a==='till'){
    if(!plot)plots.push({...here,water:0,nutrients:50,stage:0,last:w.t})
    else if(plot.stage>=100){grant(w,id,'fresh_02',3);delete plot.seed;plot.stage=0;plot.water=0}
-   else plot.nutrients=Math.min(100,plot.nutrients+10)
+   else if(plot.nutrients<100)plot.nutrients=Math.min(100,plot.nutrients+10)
+   else return 'NO_NEED'
    wear(s,v,2);return ''
   }
   if(!plot)return 'Подготовьте грядку'
@@ -130,8 +137,10 @@ export function outdoors(w:World,id:string,v:Thing,c:Request):string|undefined{
    if(plot.seed)return 'NO_SLOT'
    plot.seed=d.id;plot.last=w.t;useUnit(s,v)
   }else if(a==='fertilize'){
+   if(plot.nutrients>=100)return 'NO_NEED'
    plot.nutrients=Math.min(100,plot.nutrients+35);useUnit(s,v)
   }else{
+   if(plot.water>=100)return 'NO_NEED'
    if(!v.fluid?.type.startsWith('drink_')||!drain(s,v,250))return 'Наберите воду в лейку'
    plot.water=Math.min(100,plot.water+20)
   }

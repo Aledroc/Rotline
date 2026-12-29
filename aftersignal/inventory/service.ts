@@ -1,6 +1,8 @@
+import {practice,talent,level} from '../characters/growth.ts'
+import {repaired} from '../characters/work.ts'
 import {definition,fuelTypes} from './catalog.ts'
 import {consume,issue,move,touch} from './ledger.ts'
-import {carrying,ground,owned,wear} from './actors.ts'
+import {carrying,ground,owned,wear,reservedWeapon} from './actors.ts'
 import {drain,refill,useUnit,drink} from './care.ts'
 import {install} from './state.ts'
 import {visible,type World} from '../sim.ts'
@@ -15,7 +17,7 @@ function at(w:World,id:string,i:number){
  return distance(p,site)<=1.4&&visible(w,p,site,false)
 }
 export function salvage(w:World,id:string,v:Thing){
- if(v.contents.length||v.fluid||v.bound||v.keyOwner||['signal_01','power_05','clinic_05','clinic_12','clinic_06','auto_01'].includes(v.definitionId))return 'RESERVED'
+ if(reservedWeapon(w,id,v)||v.contents.length||v.fluid||v.bound||v.keyOwner||['signal_01','power_05','clinic_05','clinic_12','clinic_06','auto_01'].includes(v.definitionId))return 'RESERVED'
  const d=definition(v.definitionId)
  if(d.massG<40||d.tag==='salvage')return 'INCOMPATIBLE'
  const s=w.store!,p=w.players[id]
@@ -23,7 +25,8 @@ export function salvage(w:World,id:string,v:Thing){
  const b=ground(s,p,'Детали')
  const textile=['wear','guard','wash','carry'].includes(d.tag)
  const material=textile?'salvage_01':d.massG>=320?'salvage_11':'salvage_12'
- issue(s,b,material,Math.min(5,Math.floor(d.massG/definition(material).massG)),w.t)
+ const max=talent(p,'mechanics',10)&&d.tag==='auto'?6:5
+ issue(s,b,material,Math.max(1,Math.min(max,Math.floor(d.massG/definition(material).massG))),w.t)
  p.cleanliness=clamped((p.cleanliness??0)+4)
  return ''
 }
@@ -32,10 +35,13 @@ export function work(w:World,id:string,v:Thing,other?:Thing):string|undefined{
  if(a==='repair'||a==='mend'){
   const target=other??owned(s,id).find(x=>v!==x&&x.durability<100)
   if(!target||target===v||target.durability>=100)return 'Выберите изношенный предмет'
+  const before=target.durability
   target.durability=clamped(target.durability+(a==='repair'?8:12))
-  touch(s,target)
-  if(a==='mend')useUnit(s,v)
-  else wear(s,v,2)
+  repaired(w,id,target,before);touch(s,target)
+  if(a==='mend'){
+   if(level(p,'repair')>=3&&before<50&&v.definitionId==='salvage_03')wear(s,v,1)
+   else useUnit(s,v)
+  }else wear(s,v,talent(p,'mechanics',4,1)?1:2)
   return ''
  }
  if(a==='dismantle'){
@@ -82,7 +88,7 @@ export function work(w:World,id:string,v:Thing,other?:Thing):string|undefined{
    change(w,piece.id,{curtain:true})
   }else{
    if((old.strength??0)>=120||old.open)return 'Сначала закройте дверь без укреплений'
-   change(w,piece.id,{strength:Math.min(120,(old.strength??0)+(a==='brace'?40:12))})
+   change(w,piece.id,{strength:Math.min(120,(old.strength??0)+(a==='brace'?level(p,'building')>=3?55:40:12))})
   }
   base.defence++;useUnit(s,v);return ''
  }
@@ -118,7 +124,8 @@ export function garage(w:World,id:string,v:Thing):string|undefined{
   }
   case 'boost':
    if(battery.charge>=99)return 'NO_NEED'
-   battery.charge=Math.min(100,battery.charge+24)
+   if(!w.fixed&&battery.durability)practice(w,id,{skill:'mechanics',op:'service',object:battery.id,source:'Восстановлен запуск',kind:'expert'})
+   battery.charge=Math.min(100,battery.charge+(talent(w.players[id],'mechanics',6)?36:24))
    touch(s,battery);useUnit(s,v);w.fixed=battery.charge>=15&&battery.durability>0
    return ''
   case 'tow':
@@ -127,7 +134,7 @@ export function garage(w:World,id:string,v:Thing):string|undefined{
    van.tow=true;return ''
   case 'service':
    if(van.service>=100)return 'NO_NEED'
-   van.service=clamped(van.service+10)
+   van.service=clamped(van.service+(talent(w.players[id],'mechanics',10,1)?18:10))
    if(d.id==='garage_06')useUnit(s,v)
    else wear(s,v,1)
    return ''

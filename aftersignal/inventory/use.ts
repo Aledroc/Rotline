@@ -9,6 +9,7 @@ import {arm,loadWeapon,supplyCharge,unload} from './loadout.ts'
 import {exchange,market} from './market.ts'
 import {work,garage,salvage} from './service.ts'
 import {outdoors} from './field.ts'
+import {used} from '../characters/work.ts'
 import {actionName} from './verbs.ts'
 import {inReach} from './access.ts'
 export {actionName,actionMs} from './verbs.ts'
@@ -17,7 +18,7 @@ function effect(w:World,id:string,v:Thing,other:Thing|undefined,c:Request){
  const p=w.players[id],s=w.store!,d=definition(v.definitionId)
  if(v.durability<=0)return 'BROKEN'
  if(v===other)return 'NO_TARGET'
- if(c.option==='empty')return unload(w,id)
+ if(c.option==='empty')return d.tag==='ranged'&&(!p.gunId||p.gunId===v.id)?unload(w,id):'INCOMPATIBLE'
  if(c.option==='compost'&&d.tag==='fresh'&&freshness(v)==='spoiled'){
   if(!consume(s,v))return 'NO_STOCK'
   grant(w,id,'farm_11')
@@ -44,7 +45,9 @@ export function applyItem(w:World,id:string,v:Thing,other:Thing|undefined,c:Requ
  const name=actionName(v),last=p.notes?.at(-1)
  if(p.carry.hands>=2&&rootOf(s,v).kind!=='hands'&&!['equip','haul','deliver','cool'].includes(definition(v.definitionId).action))
   return {code:'NEED_HANDS'}
+ const wasCooked=v.cooked
  const code=effect(w,id,v,other,c)
+ if(!code&&!wasCooked&&c.option!=='compost'&&c.option!=='empty')used(w,id,v,other)
  const note=p.notes?.at(-1)
  return {code,message:note!==last?note:name+' · '+definition(v.definitionId).name}
 }

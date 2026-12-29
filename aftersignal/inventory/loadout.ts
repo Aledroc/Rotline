@@ -1,6 +1,6 @@
 import {definition} from './catalog.ts'
 import {matchingAmmo} from './profiles.ts'
-import {children,move,rootOf,touch} from './ledger.ts'
+import {children,move,rootOf,touch,syncCells} from './ledger.ts'
 import {carrying,limit,owned,personal,refresh,stow} from './actors.ts'
 import type {World} from '../sim.ts'
 import type {Thing} from './model.ts'
@@ -70,20 +70,20 @@ export function loadWeapon(w:World,id:string,supply?:Thing){
 }
 export function supplyCharge(w:World,id:string,battery:Thing,receiver?:Thing){
  const s=w.store!,d=definition(battery.definitionId)
+ if(d.action!=='supplyCharge'||rootOf(s,battery).owner!==id)return 'INCOMPATIBLE'
  if(!battery.charge)return 'NO_CHARGE'
  const accepts=(v:Thing)=>definition(v.definitionId).accepts?.includes(d.id)
  const to=receiver??owned(s,id).find(x=>accepts(x)&&x.contents.length<(definition(x.definitionId).detail?.batterySlots??1))
  if(!to||!accepts(to))return 'Выберите совместимое устройство'
  const slots=definition(to.definitionId).detail?.batterySlots??1
  if(to.contents.length>=slots)return 'NO_SLOT'
- const r=move(s,battery,to,1)
+ const r=move(s,battery,to,1,{limit:limit(w.players[id])})
  if(r.code)return r.code
- to.charge=to.contents.length<slots?0:Math.min(...children(s,to).map(c=>c.charge))
- touch(s,to)
  return ''
 }
 export function discharge(w:World,id:string,v:Thing,n:number){
  const s=w.store!,p=w.players[id]
+ syncCells(s,v)
  if(v.charge<n)return false
  v.charge=Math.max(0,v.charge-n)
  for(const c of children(s,v)){

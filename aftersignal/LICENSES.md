@@ -344,3 +344,5 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 Уведомления о библиотеках, попавших в клиент, собирает Vite в dist/THIRD-PARTY-NOTICES.md. Новые серверные зависимости в этом документе включают ISC, MIT и Unlicense. Контрольные суммы исходных пакетов в package-lock.json. До публичного выпуска требуется отдельная проверка условий распространения.
 
 Рисунки предметов под assets/svg/items созданы для Rotline в tools/draw-items.mjs. К каждому id привязаны исходники icon и floor, их SHA-256 в assets.json. Растровые атласы собираются локально через @napi-rs/canvas. Игровых рисунков из сторонних проектов в комплекте нет.
+
+Исходники героя в assets/svg/hero созданы для Rotline. Формы в characters/shapes.ts, компоновка, цвета, привязки и движения в characters/rig.ts, сборщик tools/actor-art.mjs. Восемь направлений и лист частей зарегистрированы в assets.json. Варианты голоса в characters/portrait.ts и звуковые импульсы в sound/contact.ts получены программным синтезом Web Audio, версия мира 12. Записей исполнителей и семплов сторонних библиотек в них нет.
