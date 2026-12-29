@@ -1,0 +1,38 @@
+{
+  "name": "aftersignal",
+  "version": "1.0.0",
+  "description": "",
+  "scripts": {
+    "test": "node audit.mjs && node --test test.ts && node network.mjs && node trade.mjs",
+    "test:browser": "node browser-test.mjs",
+    "test:route": "node route.mjs",
+    "dev": "node server.ts",
+    "build": "node assets.mjs && tsc && vite build",
+    "import:regions": "node region-import.mjs",
+    "import": "node import.mjs"
+  },
+  "keywords": [],
+  "author": "",
+  "type": "module",
+  "dependencies": {
+    "@types/d3-geo": "^3.1.1",
+    "@types/node": "^26.6.12",
+    "@types/topojson-client": "^3.1.5",
+    "@types/ws": "^8.18.2",
+    "d3-geo": "^3.1.2",
+    "pixi.js": "^8.24.0",
+    "playwright": "^1.66.1",
+    "topojson-client": "^3.1.0",
+    "tsx": "^4.23.16",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "world-atlas": "^2.0.2",
+    "ws": "^8.23.4"
+  },
+  "private": true,
+  "devDependencies": {
+    "@napi-rs/canvas": "^1.2.1",
+    "happy-dom": "^21.0.4",
+    "osm-pbf-parser": "^2.3.0"
+  }
+}

@@ -1,0 +1,2594 @@
+{
+  "schema": 1,
+  "version": "0.1-design",
+  "scope": "green_lamp",
+  "units": {
+    "massG": "g",
+    "volumeMl": "ml",
+    "durationMs": "real ms",
+    "coldHours": "game h"
+  },
+  "sites": [
+    {
+      "id": "laundry",
+      "xM": 900,
+      "yM": 920,
+      "guaranteed": [
+        {
+          "def": "signal_01",
+          "count": 1
+        },
+        {
+          "def": "pocket_02",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "van",
+      "xM": 912,
+      "yM": 928,
+      "guaranteed": []
+    },
+    {
+      "id": "garage",
+      "xM": 966,
+      "yM": 945,
+      "guaranteed": [
+        {
+          "def": "auto_01",
+          "count": 1
+        },
+        {
+          "def": "tools_04",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "police",
+      "xM": 1010,
+      "yM": 966,
+      "guaranteed": [
+        {
+          "def": "signal_02",
+          "count": 1
+        },
+        {
+          "def": "power_01",
+          "count": 1
+        },
+        {
+          "def": "power_01",
+          "count": 1
+        },
+        {
+          "def": "ranged_01",
+          "count": 1
+        },
+        {
+          "def": "ammo_08",
+          "count": 1
+        },
+        {
+          "def": "ammo_01",
+          "count": 12
+        }
+      ]
+    },
+    {
+      "id": "hospital",
+      "xM": 1090,
+      "yM": 996,
+      "guaranteed": [
+        {
+          "def": "power_05",
+          "count": 1
+        },
+        {
+          "def": "clinic_05",
+          "count": 1
+        },
+        {
+          "def": "clinic_06",
+          "count": 1
+        },
+        {
+          "def": "clinic_12",
+          "count": 1
+        }
+      ]
+    }
+  ],
+  "items": [
+    {
+      "id": "drink_01",
+      "name": "Вода 500 мл",
+      "massG": 530,
+      "volumeMl": 550,
+      "action": "drink",
+      "waterMl": 500
+    },
+    {
+      "id": "pantry_07",
+      "name": "Галеты",
+      "massG": 130,
+      "volumeMl": 260,
+      "action": "eat",
+      "food": 15
+    },
+    {
+      "id": "snack_01",
+      "name": "Орехи",
+      "massG": 90,
+      "volumeMl": 170,
+      "action": "eat",
+      "food": 18
+    },
+    {
+      "id": "med_01",
+      "name": "Бинт",
+      "massG": 60,
+      "volumeMl": 120,
+      "action": "dress",
+      "durationMs": 2400
+    },
+    {
+      "id": "med_02",
+      "name": "Салфетка",
+      "massG": 10,
+      "volumeMl": 15,
+      "action": "wipe",
+      "durationMs": 850
+    },
+    {
+      "id": "med_03",
+      "name": "Пластырь",
+      "massG": 8,
+      "volumeMl": 10,
+      "action": "patch",
+      "durationMs": 900
+    },
+    {
+      "id": "med_04",
+      "name": "Шина",
+      "massG": 300,
+      "volumeMl": 750,
+      "action": "splint",
+      "durationMs": 3200
+    },
+    {
+      "id": "med_05",
+      "name": "Антисептик",
+      "massG": 130,
+      "volumeMl": 150,
+      "action": "clean",
+      "charges": 4
+    },
+    {
+      "id": "clinic_07",
+      "name": "Комплект стабилизации",
+      "massG": 800,
+      "volumeMl": 1600,
+      "action": "stabilize",
+      "durationMs": 6000
+    },
+    {
+      "id": "clinic_05",
+      "name": "Термокейс",
+      "massG": 2000,
+      "volumeMl": 10000,
+      "action": "insulate",
+      "capacityMl": 6000,
+      "accepts": [
+        "clinic_06",
+        "clinic_12"
+      ]
+    },
+    {
+      "id": "clinic_06",
+      "name": "Хладоэлемент",
+      "massG": 400,
+      "volumeMl": 430,
+      "action": "cool",
+      "coldHours": 6
+    },
+    {
+      "id": "clinic_12",
+      "name": "Партия препаратов",
+      "massG": 550,
+      "volumeMl": 950,
+      "action": "deliver",
+      "coldRequired": 1
+    },
+    {
+      "id": "carry_01",
+      "name": "Рюкзак школьный",
+      "massG": 600,
+      "volumeMl": 3000,
+      "action": "equip",
+      "capacityMl": 16000
+    },
+    {
+      "id": "carry_03",
+      "name": "Сумка поясная",
+      "massG": 180,
+      "volumeMl": 600,
+      "action": "equip",
+      "capacityMl": 2000
+    },
+    {
+      "id": "carry_12",
+      "name": "Складная тележка",
+      "massG": 5200,
+      "volumeMl": 24000,
+      "action": "haul",
+      "maxLoadG": 70000,
+      "widthMm": 900
+    },
+    {
+      "id": "melee_01",
+      "name": "Монтировка",
+      "massG": 1800,
+      "volumeMl": 2000,
+      "action": "pry",
+      "damage": 31,
+      "lengthMm": 650
+    },
+    {
+      "id": "melee_03",
+      "name": "Дубинка",
+      "massG": 600,
+      "volumeMl": 850,
+      "action": "strike",
+      "damage": 20
+    },
+    {
+      "id": "ranged_01",
+      "name": "Искра",
+      "massG": 780,
+      "volumeMl": 1000,
+      "action": "shoot",
+      "damage": 23,
+      "cooldownMs": 240,
+      "noiseM": 58,
+      "accepts": [
+        "ammo_08"
+      ]
+    },
+    {
+      "id": "ammo_08",
+      "name": "Магазин C12",
+      "massG": 110,
+      "volumeMl": 150,
+      "action": "load",
+      "capacityRounds": 12,
+      "accepts": [
+        "ammo_01"
+      ]
+    },
+    {
+      "id": "ammo_01",
+      "name": "Патрон C",
+      "massG": 12,
+      "volumeMl": 3,
+      "action": "chamber",
+      "caliber": "C"
+    },
+    {
+      "id": "power_13",
+      "name": "Фонарь",
+      "massG": 240,
+      "volumeMl": 340,
+      "action": "light",
+      "rangeM": 16,
+      "accepts": [
+        "power_01"
+      ]
+    },
+    {
+      "id": "power_01",
+      "name": "Батарейка AA",
+      "massG": 24,
+      "volumeMl": 10,
+      "action": "supplyCharge",
+      "chargePct": 100
+    },
+    {
+      "id": "signal_02",
+      "name": "Рация",
+      "massG": 380,
+      "volumeMl": 420,
+      "action": "transmit",
+      "batterySlots": 2,
+      "accepts": [
+        "power_01"
+      ]
+    },
+    {
+      "id": "signal_01",
+      "name": "Приёмник",
+      "massG": 550,
+      "volumeMl": 800,
+      "action": "receive",
+      "watts": 8
+    },
+    {
+      "id": "power_05",
+      "name": "Резервный блок",
+      "massG": 9000,
+      "volumeMl": 8000,
+      "action": "connect",
+      "wattHours": 600,
+      "maxWatts": 300
+    },
+    {
+      "id": "auto_01",
+      "name": "Стартерная батарея",
+      "massG": 14000,
+      "volumeMl": 11000,
+      "action": "install",
+      "chargePct": 90
+    },
+    {
+      "id": "garage_12",
+      "name": "Пусковой блок",
+      "massG": 1200,
+      "volumeMl": 1700,
+      "action": "boost",
+      "charges": 2
+    },
+    {
+      "id": "tools_04",
+      "name": "Ключ гаечный",
+      "massG": 400,
+      "volumeMl": 280,
+      "action": "repair",
+      "toolGrade": 1
+    },
+    {
+      "id": "tools_16",
+      "name": "Мультиметр",
+      "massG": 300,
+      "volumeMl": 450,
+      "action": "diagnose",
+      "durationMs": 6000
+    },
+    {
+      "id": "garage_07",
+      "name": "Канистра",
+      "massG": 1100,
+      "volumeMl": 11000,
+      "action": "fill",
+      "capacityMl": 10000,
+      "accepts": [
+        "garage_08"
+      ]
+    },
+    {
+      "id": "garage_08",
+      "name": "Бензин",
+      "massG": 740,
+      "volumeMl": 1000,
+      "action": "refuel",
+      "fuelMl": 1000
+    },
+    {
+      "id": "pocket_02",
+      "name": "Ключ машины",
+      "massG": 35,
+      "volumeMl": 20,
+      "action": "unlock",
+      "lockKind": "vehicle"
+    },
+    {
+      "id": "pocket_03",
+      "name": "Служебный ключ",
+      "massG": 25,
+      "volumeMl": 15,
+      "action": "unlock",
+      "lockKind": "service"
+    },
+    {
+      "id": "pocket_04",
+      "name": "Пропуск",
+      "massG": 8,
+      "volumeMl": 6,
+      "action": "unlock",
+      "lockKind": "badge"
+    },
+    {
+      "id": "paper_05",
+      "name": "Журнал смены",
+      "massG": 280,
+      "volumeMl": 350,
+      "action": "read",
+      "clue": "shift"
+    },
+    {
+      "id": "paper_01",
+      "name": "Карта района",
+      "massG": 70,
+      "volumeMl": 100,
+      "action": "read",
+      "clue": "district"
+    },
+    {
+      "id": "paper_06",
+      "name": "Накладная",
+      "massG": 8,
+      "volumeMl": 10,
+      "action": "read",
+      "clue": "cargo"
+    },
+    {
+      "id": "utility_07",
+      "name": "Шумовая приманка",
+      "massG": 320,
+      "volumeMl": 510,
+      "action": "throw",
+      "durationMs": 12000,
+      "noiseM": 38
+    },
+    {
+      "id": "wear_09",
+      "name": "Куртка рабочая",
+      "massG": 1100,
+      "volumeMl": 3500,
+      "action": "wear",
+      "armor": 0.15
+    },
+    {
+      "id": "guard_10",
+      "name": "Ботинки",
+      "massG": 1350,
+      "volumeMl": 4600,
+      "action": "wear",
+      "armor": 0.25
+    }
+  ],
+  "loot": [
+    {
+      "id": "treatment_cart",
+      "nonEmpty": 0.9,
+      "draws": [
+        2,
+        5
+      ],
+      "weights": {
+        "med_01": 35,
+        "med_02": 25,
+        "med_03": 15,
+        "med_04": 10,
+        "med_05": 10,
+        "clinic_07": 5
+      }
+    },
+    {
+      "id": "cold_store",
+      "nonEmpty": 0.8,
+      "draws": [
+        1,
+        3
+      ],
+      "weights": {
+        "clinic_12": 35,
+        "clinic_06": 45,
+        "clinic_05": 20
+      }
+    },
+    {
+      "id": "duty_desk",
+      "nonEmpty": 0.85,
+      "draws": [
+        1,
+        4
+      ],
+      "weights": {
+        "paper_05": 45,
+        "power_01": 20,
+        "power_13": 15,
+        "signal_02": 10,
+        "pocket_04": 10
+      }
+    },
+    {
+      "id": "secure_locker",
+      "nonEmpty": 0.8,
+      "draws": [
+        1,
+        2
+      ],
+      "weights": {
+        "ranged_01": 40,
+        "ammo_01": 35,
+        "wear_09": 15,
+        "ammo_08": 10
+      }
+    },
+    {
+      "id": "garage_shelf",
+      "nonEmpty": 0.78,
+      "draws": [
+        2,
+        4
+      ],
+      "weights": {
+        "auto_01": 40,
+        "tools_04": 25,
+        "garage_08": 20,
+        "garage_12": 15
+      }
+    }
+  ],
+  "secureLocker": {
+    "fullStationProbability": 0.7,
+    "smallStationProbability": 0.25,
+    "firstWeaponLimit": 1,
+    "duplicateReplacement": "ammo_01"
+  },
+  "power": {
+    "efficiency": 0.9,
+    "fridgeW": 120,
+    "fridgeDuty": 0.4,
+    "radioW": 8,
+    "lampsW": [
+      8,
+      8
+    ]
+  },
+  "catalogGroups": [
+    {
+      "tag": "drink",
+      "source": "Буфет, кухня",
+      "purpose": "Пить и переносить жидкость"
+    },
+    {
+      "tag": "pantry",
+      "source": "Бакалея",
+      "purpose": "Готовить или хранить без холода"
+    },
+    {
+      "tag": "cans",
+      "source": "Склад еды",
+      "purpose": "Съесть, получить тару"
+    },
+    {
+      "tag": "fresh",
+      "source": "Холодильник, огород",
+      "purpose": "Приготовить, охладить, компостировать"
+    },
+    {
+      "tag": "snack",
+      "source": "Касса, карман",
+      "purpose": "Перекус на ходу"
+    },
+    {
+      "tag": "kitchen",
+      "source": "Кухня",
+      "purpose": "Подготовка еды, воды и порций"
+    },
+    {
+      "tag": "med",
+      "source": "Пост медсестры",
+      "purpose": "Обработка игровых травм"
+    },
+    {
+      "tag": "clinic",
+      "source": "Кабинет, аптека",
+      "purpose": "Диагностика, помощь, хранение"
+    },
+    {
+      "tag": "wash",
+      "source": "Ванная, прачечная",
+      "purpose": "Гигиена и обслуживание"
+    },
+    {
+      "tag": "wear",
+      "source": "Шкаф одежды",
+      "purpose": "Тепло и защита от осадков"
+    },
+    {
+      "tag": "guard",
+      "source": "Служебная раздевалка",
+      "purpose": "Прикрытие зон тела"
+    },
+    {
+      "tag": "carry",
+      "source": "Прихожая, багажная",
+      "purpose": "Дополнительный объём и перенос"
+    },
+    {
+      "tag": "tools",
+      "source": "Верстак",
+      "purpose": "Ремонт, разбор, монтаж"
+    },
+    {
+      "tag": "build",
+      "source": "Стройсклад",
+      "purpose": "Строительство"
+    },
+    {
+      "tag": "salvage",
+      "source": "Разбор мебели",
+      "purpose": "Починка и переработка"
+    },
+    {
+      "tag": "power",
+      "source": "Щитовая, офис",
+      "purpose": "Энергия, освещение, связь"
+    },
+    {
+      "tag": "signal",
+      "source": "Диспетчерская",
+      "purpose": "Сигналы, разведка, задания"
+    },
+    {
+      "tag": "auto",
+      "source": "Автосервис",
+      "purpose": "Ремонт и диагностика машин"
+    },
+    {
+      "tag": "garage",
+      "source": "Гараж, багажник",
+      "purpose": "Обслуживание и эвакуация"
+    },
+    {
+      "tag": "camp",
+      "source": "Туристический склад",
+      "purpose": "Ночлег, ориентирование, вода"
+    },
+    {
+      "tag": "farm",
+      "source": "Сарай",
+      "purpose": "Выращивание и сбор"
+    },
+    {
+      "tag": "paper",
+      "source": "Стол, архив",
+      "purpose": "Прочесть, пометить, обменять"
+    },
+    {
+      "tag": "pocket",
+      "source": "Карманы",
+      "purpose": "Личные следы, доступ, обмен"
+    },
+    {
+      "tag": "melee",
+      "source": "Инструментальный шкаф",
+      "purpose": "Ближний бой, бытовая работа"
+    },
+    {
+      "tag": "ranged",
+      "source": "Служебное хранилище",
+      "purpose": "Дальний бой"
+    },
+    {
+      "tag": "ammo",
+      "source": "Шкаф снабжения",
+      "purpose": "Совместимое питание оружия"
+    },
+    {
+      "tag": "utility",
+      "source": "Служебный транспорт",
+      "purpose": "Привлечение внимания, маркировка и обслуживание"
+    },
+    {
+      "tag": "home",
+      "source": "Мебель, кладовая",
+      "purpose": "Обустройство базы и отдых"
+    }
+  ],
+  "catalog": [
+    {
+      "id": "drink_01",
+      "name": "Вода 500 мл",
+      "tag": "drink"
+    },
+    {
+      "id": "drink_02",
+      "name": "Вода 1500 мл",
+      "tag": "drink"
+    },
+    {
+      "id": "drink_03",
+      "name": "Газировка",
+      "tag": "drink"
+    },
+    {
+      "id": "drink_04",
+      "name": "Яблочный сок",
+      "tag": "drink"
+    },
+    {
+      "id": "drink_05",
+      "name": "Томатный сок",
+      "tag": "drink"
+    },
+    {
+      "id": "drink_06",
+      "name": "Молоко",
+      "tag": "drink"
+    },
+    {
+      "id": "drink_07",
+      "name": "Овсяный напиток",
+      "tag": "drink"
+    },
+    {
+      "id": "drink_08",
+      "name": "Лимонад",
+      "tag": "drink"
+    },
+    {
+      "id": "drink_09",
+      "name": "Холодный чай",
+      "tag": "drink"
+    },
+    {
+      "id": "drink_10",
+      "name": "Энергетик",
+      "tag": "drink"
+    },
+    {
+      "id": "drink_11",
+      "name": "Минеральная вода",
+      "tag": "drink"
+    },
+    {
+      "id": "drink_12",
+      "name": "Какао",
+      "tag": "drink"
+    },
+    {
+      "id": "pantry_01",
+      "name": "Рис",
+      "tag": "pantry"
+    },
+    {
+      "id": "pantry_02",
+      "name": "Гречка",
+      "tag": "pantry"
+    },
+    {
+      "id": "pantry_03",
+      "name": "Овсянка",
+      "tag": "pantry"
+    },
+    {
+      "id": "pantry_04",
+      "name": "Макароны",
+      "tag": "pantry"
+    },
+    {
+      "id": "pantry_05",
+      "name": "Мука",
+      "tag": "pantry"
+    },
+    {
+      "id": "pantry_06",
+      "name": "Сухари",
+      "tag": "pantry"
+    },
+    {
+      "id": "pantry_07",
+      "name": "Галеты",
+      "tag": "pantry"
+    },
+    {
+      "id": "pantry_08",
+      "name": "Сахар",
+      "tag": "pantry"
+    },
+    {
+      "id": "pantry_09",
+      "name": "Соль",
+      "tag": "pantry"
+    },
+    {
+      "id": "pantry_10",
+      "name": "Чай",
+      "tag": "pantry"
+    },
+    {
+      "id": "pantry_11",
+      "name": "Кофе",
+      "tag": "pantry"
+    },
+    {
+      "id": "pantry_12",
+      "name": "Чечевица",
+      "tag": "pantry"
+    },
+    {
+      "id": "pantry_13",
+      "name": "Фасоль",
+      "tag": "pantry"
+    },
+    {
+      "id": "pantry_14",
+      "name": "Сухое молоко",
+      "tag": "pantry"
+    },
+    {
+      "id": "pantry_15",
+      "name": "Крупа кукурузная",
+      "tag": "pantry"
+    },
+    {
+      "id": "pantry_16",
+      "name": "Дрожжи",
+      "tag": "pantry"
+    },
+    {
+      "id": "cans_01",
+      "name": "Тушёнка",
+      "tag": "cans"
+    },
+    {
+      "id": "cans_02",
+      "name": "Сардины",
+      "tag": "cans"
+    },
+    {
+      "id": "cans_03",
+      "name": "Горошек",
+      "tag": "cans"
+    },
+    {
+      "id": "cans_04",
+      "name": "Кукуруза",
+      "tag": "cans"
+    },
+    {
+      "id": "cans_05",
+      "name": "Персики в сиропе",
+      "tag": "cans"
+    },
+    {
+      "id": "cans_06",
+      "name": "Паштет",
+      "tag": "cans"
+    },
+    {
+      "id": "cans_07",
+      "name": "Фасоль в соусе",
+      "tag": "cans"
+    },
+    {
+      "id": "cans_08",
+      "name": "Сгущёнка",
+      "tag": "cans"
+    },
+    {
+      "id": "cans_09",
+      "name": "Оливки",
+      "tag": "cans"
+    },
+    {
+      "id": "cans_10",
+      "name": "Грибной суп",
+      "tag": "cans"
+    },
+    {
+      "id": "cans_11",
+      "name": "Томатная паста",
+      "tag": "cans"
+    },
+    {
+      "id": "cans_12",
+      "name": "Ананасы",
+      "tag": "cans"
+    },
+    {
+      "id": "fresh_01",
+      "name": "Картофель",
+      "tag": "fresh"
+    },
+    {
+      "id": "fresh_02",
+      "name": "Морковь",
+      "tag": "fresh"
+    },
+    {
+      "id": "fresh_03",
+      "name": "Лук",
+      "tag": "fresh"
+    },
+    {
+      "id": "fresh_04",
+      "name": "Томат",
+      "tag": "fresh"
+    },
+    {
+      "id": "fresh_05",
+      "name": "Огурец",
+      "tag": "fresh"
+    },
+    {
+      "id": "fresh_06",
+      "name": "Капуста",
+      "tag": "fresh"
+    },
+    {
+      "id": "fresh_07",
+      "name": "Яблоко",
+      "tag": "fresh"
+    },
+    {
+      "id": "fresh_08",
+      "name": "Груша",
+      "tag": "fresh"
+    },
+    {
+      "id": "fresh_09",
+      "name": "Яйцо",
+      "tag": "fresh"
+    },
+    {
+      "id": "fresh_10",
+      "name": "Сыр",
+      "tag": "fresh"
+    },
+    {
+      "id": "fresh_11",
+      "name": "Масло",
+      "tag": "fresh"
+    },
+    {
+      "id": "fresh_12",
+      "name": "Мясо",
+      "tag": "fresh"
+    },
+    {
+      "id": "fresh_13",
+      "name": "Рыба",
+      "tag": "fresh"
+    },
+    {
+      "id": "fresh_14",
+      "name": "Хлеб",
+      "tag": "fresh"
+    },
+    {
+      "id": "fresh_15",
+      "name": "Грибы",
+      "tag": "fresh"
+    },
+    {
+      "id": "fresh_16",
+      "name": "Ягоды",
+      "tag": "fresh"
+    },
+    {
+      "id": "snack_01",
+      "name": "Орехи",
+      "tag": "snack"
+    },
+    {
+      "id": "snack_02",
+      "name": "Шоколад",
+      "tag": "snack"
+    },
+    {
+      "id": "snack_03",
+      "name": "Батончик",
+      "tag": "snack"
+    },
+    {
+      "id": "snack_04",
+      "name": "Изюм",
+      "tag": "snack"
+    },
+    {
+      "id": "snack_05",
+      "name": "Крекеры",
+      "tag": "snack"
+    },
+    {
+      "id": "snack_06",
+      "name": "Печенье",
+      "tag": "snack"
+    },
+    {
+      "id": "snack_07",
+      "name": "Вяленое мясо",
+      "tag": "snack"
+    },
+    {
+      "id": "snack_08",
+      "name": "Пастила",
+      "tag": "snack"
+    },
+    {
+      "id": "snack_09",
+      "name": "Леденцы",
+      "tag": "snack"
+    },
+    {
+      "id": "snack_10",
+      "name": "Семечки",
+      "tag": "snack"
+    },
+    {
+      "id": "kitchen_01",
+      "name": "Кастрюля",
+      "tag": "kitchen"
+    },
+    {
+      "id": "kitchen_02",
+      "name": "Сковорода",
+      "tag": "kitchen"
+    },
+    {
+      "id": "kitchen_03",
+      "name": "Кружка",
+      "tag": "kitchen"
+    },
+    {
+      "id": "kitchen_04",
+      "name": "Термос",
+      "tag": "kitchen"
+    },
+    {
+      "id": "kitchen_05",
+      "name": "Половник",
+      "tag": "kitchen"
+    },
+    {
+      "id": "kitchen_06",
+      "name": "Миска",
+      "tag": "kitchen"
+    },
+    {
+      "id": "kitchen_07",
+      "name": "Тёрка",
+      "tag": "kitchen"
+    },
+    {
+      "id": "kitchen_08",
+      "name": "Сито",
+      "tag": "kitchen"
+    },
+    {
+      "id": "kitchen_09",
+      "name": "Доска кухонная",
+      "tag": "kitchen"
+    },
+    {
+      "id": "kitchen_10",
+      "name": "Открывалка",
+      "tag": "kitchen"
+    },
+    {
+      "id": "kitchen_11",
+      "name": "Чайник",
+      "tag": "kitchen"
+    },
+    {
+      "id": "kitchen_12",
+      "name": "Герметичная банка",
+      "tag": "kitchen"
+    },
+    {
+      "id": "med_01",
+      "name": "Бинт",
+      "tag": "med"
+    },
+    {
+      "id": "med_02",
+      "name": "Салфетка",
+      "tag": "med"
+    },
+    {
+      "id": "med_03",
+      "name": "Пластырь",
+      "tag": "med"
+    },
+    {
+      "id": "med_04",
+      "name": "Шина",
+      "tag": "med"
+    },
+    {
+      "id": "med_05",
+      "name": "Антисептик",
+      "tag": "med"
+    },
+    {
+      "id": "med_06",
+      "name": "Холодный пакет",
+      "tag": "med"
+    },
+    {
+      "id": "med_07",
+      "name": "Жгут игровой",
+      "tag": "med"
+    },
+    {
+      "id": "med_08",
+      "name": "Обезболивающее",
+      "tag": "med"
+    },
+    {
+      "id": "med_09",
+      "name": "Средство от лихорадки",
+      "tag": "med"
+    },
+    {
+      "id": "med_10",
+      "name": "Пакет регидратации",
+      "tag": "med"
+    },
+    {
+      "id": "med_11",
+      "name": "Гель от ожога",
+      "tag": "med"
+    },
+    {
+      "id": "med_12",
+      "name": "Повязка давящая",
+      "tag": "med"
+    },
+    {
+      "id": "med_13",
+      "name": "Медицинская лента",
+      "tag": "med"
+    },
+    {
+      "id": "med_14",
+      "name": "Перевязочный набор",
+      "tag": "med"
+    },
+    {
+      "id": "clinic_01",
+      "name": "Термометр",
+      "tag": "clinic"
+    },
+    {
+      "id": "clinic_02",
+      "name": "Фонендоскоп",
+      "tag": "clinic"
+    },
+    {
+      "id": "clinic_03",
+      "name": "Пинцет",
+      "tag": "clinic"
+    },
+    {
+      "id": "clinic_04",
+      "name": "Медицинские ножницы",
+      "tag": "clinic"
+    },
+    {
+      "id": "clinic_05",
+      "name": "Термокейс",
+      "tag": "clinic"
+    },
+    {
+      "id": "clinic_06",
+      "name": "Хладоэлемент",
+      "tag": "clinic"
+    },
+    {
+      "id": "clinic_07",
+      "name": "Комплект стабилизации",
+      "tag": "clinic"
+    },
+    {
+      "id": "clinic_08",
+      "name": "Маска медицинская",
+      "tag": "clinic"
+    },
+    {
+      "id": "clinic_09",
+      "name": "Стерильные перчатки",
+      "tag": "clinic"
+    },
+    {
+      "id": "clinic_10",
+      "name": "Защитный халат",
+      "tag": "clinic"
+    },
+    {
+      "id": "clinic_11",
+      "name": "Аптечный контейнер",
+      "tag": "clinic"
+    },
+    {
+      "id": "clinic_12",
+      "name": "Партия препаратов",
+      "tag": "clinic"
+    },
+    {
+      "id": "wash_01",
+      "name": "Мыло",
+      "tag": "wash"
+    },
+    {
+      "id": "wash_02",
+      "name": "Полотенце",
+      "tag": "wash"
+    },
+    {
+      "id": "wash_03",
+      "name": "Щётка",
+      "tag": "wash"
+    },
+    {
+      "id": "wash_04",
+      "name": "Губка",
+      "tag": "wash"
+    },
+    {
+      "id": "wash_05",
+      "name": "Туалетная бумага",
+      "tag": "wash"
+    },
+    {
+      "id": "wash_06",
+      "name": "Порошок",
+      "tag": "wash"
+    },
+    {
+      "id": "wash_07",
+      "name": "Влажные салфетки",
+      "tag": "wash"
+    },
+    {
+      "id": "wash_08",
+      "name": "Ветошь",
+      "tag": "wash"
+    },
+    {
+      "id": "wash_09",
+      "name": "Пакет для отходов",
+      "tag": "wash"
+    },
+    {
+      "id": "wash_10",
+      "name": "Средство для мытья",
+      "tag": "wash"
+    },
+    {
+      "id": "wear_01",
+      "name": "Футболка",
+      "tag": "wear"
+    },
+    {
+      "id": "wear_02",
+      "name": "Рубашка",
+      "tag": "wear"
+    },
+    {
+      "id": "wear_03",
+      "name": "Толстовка",
+      "tag": "wear"
+    },
+    {
+      "id": "wear_04",
+      "name": "Свитер",
+      "tag": "wear"
+    },
+    {
+      "id": "wear_05",
+      "name": "Жилет утеплённый",
+      "tag": "wear"
+    },
+    {
+      "id": "wear_06",
+      "name": "Дождевик",
+      "tag": "wear"
+    },
+    {
+      "id": "wear_07",
+      "name": "Ветровка",
+      "tag": "wear"
+    },
+    {
+      "id": "wear_08",
+      "name": "Пальто",
+      "tag": "wear"
+    },
+    {
+      "id": "wear_09",
+      "name": "Куртка рабочая",
+      "tag": "wear"
+    },
+    {
+      "id": "wear_10",
+      "name": "Комбинезон",
+      "tag": "wear"
+    },
+    {
+      "id": "wear_11",
+      "name": "Джинсы",
+      "tag": "wear"
+    },
+    {
+      "id": "wear_12",
+      "name": "Брюки",
+      "tag": "wear"
+    },
+    {
+      "id": "wear_13",
+      "name": "Шорты",
+      "tag": "wear"
+    },
+    {
+      "id": "wear_14",
+      "name": "Термобельё",
+      "tag": "wear"
+    },
+    {
+      "id": "wear_15",
+      "name": "Носки",
+      "tag": "wear"
+    },
+    {
+      "id": "wear_16",
+      "name": "Шарф",
+      "tag": "wear"
+    },
+    {
+      "id": "guard_01",
+      "name": "Каска",
+      "tag": "guard"
+    },
+    {
+      "id": "guard_02",
+      "name": "Шлем мотоциклетный",
+      "tag": "guard"
+    },
+    {
+      "id": "guard_03",
+      "name": "Очки защитные",
+      "tag": "guard"
+    },
+    {
+      "id": "guard_04",
+      "name": "Лицевой щиток",
+      "tag": "guard"
+    },
+    {
+      "id": "guard_05",
+      "name": "Респиратор",
+      "tag": "guard"
+    },
+    {
+      "id": "guard_06",
+      "name": "Наколенники",
+      "tag": "guard"
+    },
+    {
+      "id": "guard_07",
+      "name": "Налокотники",
+      "tag": "guard"
+    },
+    {
+      "id": "guard_08",
+      "name": "Краги",
+      "tag": "guard"
+    },
+    {
+      "id": "guard_09",
+      "name": "Перчатки кожаные",
+      "tag": "guard"
+    },
+    {
+      "id": "guard_10",
+      "name": "Ботинки",
+      "tag": "guard"
+    },
+    {
+      "id": "guard_11",
+      "name": "Сапоги резиновые",
+      "tag": "guard"
+    },
+    {
+      "id": "guard_12",
+      "name": "Кроссовки",
+      "tag": "guard"
+    },
+    {
+      "id": "guard_13",
+      "name": "Бронежилет",
+      "tag": "guard"
+    },
+    {
+      "id": "guard_14",
+      "name": "Жилет сигнальный",
+      "tag": "guard"
+    },
+    {
+      "id": "carry_01",
+      "name": "Рюкзак школьный",
+      "tag": "carry"
+    },
+    {
+      "id": "carry_02",
+      "name": "Рюкзак туристический",
+      "tag": "carry"
+    },
+    {
+      "id": "carry_03",
+      "name": "Сумка поясная",
+      "tag": "carry"
+    },
+    {
+      "id": "carry_04",
+      "name": "Сумка спортивная",
+      "tag": "carry"
+    },
+    {
+      "id": "carry_05",
+      "name": "Медицинская сумка",
+      "tag": "carry"
+    },
+    {
+      "id": "carry_06",
+      "name": "Чемодан",
+      "tag": "carry"
+    },
+    {
+      "id": "carry_07",
+      "name": "Подсумок",
+      "tag": "carry"
+    },
+    {
+      "id": "carry_08",
+      "name": "Кобура",
+      "tag": "carry"
+    },
+    {
+      "id": "carry_09",
+      "name": "Сумка для инструмента",
+      "tag": "carry"
+    },
+    {
+      "id": "carry_10",
+      "name": "Мешок",
+      "tag": "carry"
+    },
+    {
+      "id": "carry_11",
+      "name": "Термосумка",
+      "tag": "carry"
+    },
+    {
+      "id": "carry_12",
+      "name": "Складная тележка",
+      "tag": "carry"
+    },
+    {
+      "id": "tools_01",
+      "name": "Молоток",
+      "tag": "tools"
+    },
+    {
+      "id": "tools_02",
+      "name": "Отвёртка",
+      "tag": "tools"
+    },
+    {
+      "id": "tools_03",
+      "name": "Пассатижи",
+      "tag": "tools"
+    },
+    {
+      "id": "tools_04",
+      "name": "Ключ гаечный",
+      "tag": "tools"
+    },
+    {
+      "id": "tools_05",
+      "name": "Ключ разводной",
+      "tag": "tools"
+    },
+    {
+      "id": "tools_06",
+      "name": "Рулетка",
+      "tag": "tools"
+    },
+    {
+      "id": "tools_07",
+      "name": "Уровень",
+      "tag": "tools"
+    },
+    {
+      "id": "tools_08",
+      "name": "Ножовка",
+      "tag": "tools"
+    },
+    {
+      "id": "tools_09",
+      "name": "Ручная дрель",
+      "tag": "tools"
+    },
+    {
+      "id": "tools_10",
+      "name": "Напильник",
+      "tag": "tools"
+    },
+    {
+      "id": "tools_11",
+      "name": "Стамеска",
+      "tag": "tools"
+    },
+    {
+      "id": "tools_12",
+      "name": "Струбцина",
+      "tag": "tools"
+    },
+    {
+      "id": "tools_13",
+      "name": "Ножницы",
+      "tag": "tools"
+    },
+    {
+      "id": "tools_14",
+      "name": "Шило",
+      "tag": "tools"
+    },
+    {
+      "id": "tools_15",
+      "name": "Паяльник",
+      "tag": "tools"
+    },
+    {
+      "id": "tools_16",
+      "name": "Мультиметр",
+      "tag": "tools"
+    },
+    {
+      "id": "build_01",
+      "name": "Доска",
+      "tag": "build"
+    },
+    {
+      "id": "build_02",
+      "name": "Брус",
+      "tag": "build"
+    },
+    {
+      "id": "build_03",
+      "name": "Фанера",
+      "tag": "build"
+    },
+    {
+      "id": "build_04",
+      "name": "Лист металла",
+      "tag": "build"
+    },
+    {
+      "id": "build_05",
+      "name": "Сетка",
+      "tag": "build"
+    },
+    {
+      "id": "build_06",
+      "name": "Гвозди",
+      "tag": "build"
+    },
+    {
+      "id": "build_07",
+      "name": "Шурупы",
+      "tag": "build"
+    },
+    {
+      "id": "build_08",
+      "name": "Петли",
+      "tag": "build"
+    },
+    {
+      "id": "build_09",
+      "name": "Засов",
+      "tag": "build"
+    },
+    {
+      "id": "build_10",
+      "name": "Стекло",
+      "tag": "build"
+    },
+    {
+      "id": "build_11",
+      "name": "Кирпич",
+      "tag": "build"
+    },
+    {
+      "id": "build_12",
+      "name": "Цемент",
+      "tag": "build"
+    },
+    {
+      "id": "build_13",
+      "name": "Брезент",
+      "tag": "build"
+    },
+    {
+      "id": "build_14",
+      "name": "Верёвка",
+      "tag": "build"
+    },
+    {
+      "id": "build_15",
+      "name": "Клей",
+      "tag": "build"
+    },
+    {
+      "id": "build_16",
+      "name": "Изолента",
+      "tag": "build"
+    },
+    {
+      "id": "salvage_01",
+      "name": "Лоскут",
+      "tag": "salvage"
+    },
+    {
+      "id": "salvage_02",
+      "name": "Нитки",
+      "tag": "salvage"
+    },
+    {
+      "id": "salvage_03",
+      "name": "Игла",
+      "tag": "salvage"
+    },
+    {
+      "id": "salvage_04",
+      "name": "Кожа",
+      "tag": "salvage"
+    },
+    {
+      "id": "salvage_05",
+      "name": "Резина",
+      "tag": "salvage"
+    },
+    {
+      "id": "salvage_06",
+      "name": "Пластик",
+      "tag": "salvage"
+    },
+    {
+      "id": "salvage_07",
+      "name": "Поролон",
+      "tag": "salvage"
+    },
+    {
+      "id": "salvage_08",
+      "name": "Пружина",
+      "tag": "salvage"
+    },
+    {
+      "id": "salvage_09",
+      "name": "Проволока",
+      "tag": "salvage"
+    },
+    {
+      "id": "salvage_10",
+      "name": "Медный провод",
+      "tag": "salvage"
+    },
+    {
+      "id": "salvage_11",
+      "name": "Металлолом",
+      "tag": "salvage"
+    },
+    {
+      "id": "salvage_12",
+      "name": "Крепёж",
+      "tag": "salvage"
+    },
+    {
+      "id": "salvage_13",
+      "name": "Трубка",
+      "tag": "salvage"
+    },
+    {
+      "id": "salvage_14",
+      "name": "Прокладка",
+      "tag": "salvage"
+    },
+    {
+      "id": "salvage_15",
+      "name": "Скотч",
+      "tag": "salvage"
+    },
+    {
+      "id": "salvage_16",
+      "name": "Смазка",
+      "tag": "salvage"
+    },
+    {
+      "id": "power_01",
+      "name": "Батарейка AA",
+      "tag": "power"
+    },
+    {
+      "id": "power_02",
+      "name": "Батарейка AAA",
+      "tag": "power"
+    },
+    {
+      "id": "power_03",
+      "name": "Аккумулятор 18650",
+      "tag": "power"
+    },
+    {
+      "id": "power_04",
+      "name": "Пауэрбанк",
+      "tag": "power"
+    },
+    {
+      "id": "power_05",
+      "name": "Резервный блок",
+      "tag": "power"
+    },
+    {
+      "id": "power_06",
+      "name": "Предохранитель",
+      "tag": "power"
+    },
+    {
+      "id": "power_07",
+      "name": "Удлинитель",
+      "tag": "power"
+    },
+    {
+      "id": "power_08",
+      "name": "Инвертор",
+      "tag": "power"
+    },
+    {
+      "id": "power_09",
+      "name": "Зарядник",
+      "tag": "power"
+    },
+    {
+      "id": "power_10",
+      "name": "Кабель",
+      "tag": "power"
+    },
+    {
+      "id": "power_11",
+      "name": "Лампочка",
+      "tag": "power"
+    },
+    {
+      "id": "power_12",
+      "name": "Настольная лампа",
+      "tag": "power"
+    },
+    {
+      "id": "power_13",
+      "name": "Фонарь",
+      "tag": "power"
+    },
+    {
+      "id": "power_14",
+      "name": "Налобный фонарь",
+      "tag": "power"
+    },
+    {
+      "id": "power_15",
+      "name": "Генератор",
+      "tag": "power"
+    },
+    {
+      "id": "power_16",
+      "name": "Солнечный модуль",
+      "tag": "power"
+    },
+    {
+      "id": "signal_01",
+      "name": "Приёмник",
+      "tag": "signal"
+    },
+    {
+      "id": "signal_02",
+      "name": "Рация",
+      "tag": "signal"
+    },
+    {
+      "id": "signal_03",
+      "name": "Антенна",
+      "tag": "signal"
+    },
+    {
+      "id": "signal_04",
+      "name": "Гарнитура",
+      "tag": "signal"
+    },
+    {
+      "id": "signal_05",
+      "name": "Диктофон",
+      "tag": "signal"
+    },
+    {
+      "id": "signal_06",
+      "name": "Смартфон",
+      "tag": "signal"
+    },
+    {
+      "id": "signal_07",
+      "name": "Будильник",
+      "tag": "signal"
+    },
+    {
+      "id": "signal_08",
+      "name": "Электронные часы",
+      "tag": "signal"
+    },
+    {
+      "id": "signal_09",
+      "name": "Плата",
+      "tag": "signal"
+    },
+    {
+      "id": "signal_10",
+      "name": "Динамик",
+      "tag": "signal"
+    },
+    {
+      "id": "signal_11",
+      "name": "Микрофон",
+      "tag": "signal"
+    },
+    {
+      "id": "signal_12",
+      "name": "Реле",
+      "tag": "signal"
+    },
+    {
+      "id": "auto_01",
+      "name": "Стартерная батарея",
+      "tag": "auto"
+    },
+    {
+      "id": "auto_02",
+      "name": "Свечи",
+      "tag": "auto"
+    },
+    {
+      "id": "auto_03",
+      "name": "Ремень привода",
+      "tag": "auto"
+    },
+    {
+      "id": "auto_04",
+      "name": "Стартер",
+      "tag": "auto"
+    },
+    {
+      "id": "auto_05",
+      "name": "Радиатор",
+      "tag": "auto"
+    },
+    {
+      "id": "auto_06",
+      "name": "Вентилятор",
+      "tag": "auto"
+    },
+    {
+      "id": "auto_07",
+      "name": "Воздушный фильтр",
+      "tag": "auto"
+    },
+    {
+      "id": "auto_08",
+      "name": "Масляный фильтр",
+      "tag": "auto"
+    },
+    {
+      "id": "auto_09",
+      "name": "Топливный насос",
+      "tag": "auto"
+    },
+    {
+      "id": "auto_10",
+      "name": "Глушитель",
+      "tag": "auto"
+    },
+    {
+      "id": "auto_11",
+      "name": "Тормозные колодки",
+      "tag": "auto"
+    },
+    {
+      "id": "auto_12",
+      "name": "Амортизатор",
+      "tag": "auto"
+    },
+    {
+      "id": "auto_13",
+      "name": "Ступица",
+      "tag": "auto"
+    },
+    {
+      "id": "auto_14",
+      "name": "Шина S",
+      "tag": "auto"
+    },
+    {
+      "id": "auto_15",
+      "name": "Шина M",
+      "tag": "auto"
+    },
+    {
+      "id": "auto_16",
+      "name": "Шина L",
+      "tag": "auto"
+    },
+    {
+      "id": "auto_17",
+      "name": "Диск колеса",
+      "tag": "auto"
+    },
+    {
+      "id": "auto_18",
+      "name": "Запаска",
+      "tag": "auto"
+    },
+    {
+      "id": "auto_19",
+      "name": "Лампа фары",
+      "tag": "auto"
+    },
+    {
+      "id": "auto_20",
+      "name": "Стекло двери",
+      "tag": "auto"
+    },
+    {
+      "id": "garage_01",
+      "name": "Домкрат",
+      "tag": "garage"
+    },
+    {
+      "id": "garage_02",
+      "name": "Баллонный ключ",
+      "tag": "garage"
+    },
+    {
+      "id": "garage_03",
+      "name": "Насос",
+      "tag": "garage"
+    },
+    {
+      "id": "garage_04",
+      "name": "Буксирный трос",
+      "tag": "garage"
+    },
+    {
+      "id": "garage_05",
+      "name": "Манометр",
+      "tag": "garage"
+    },
+    {
+      "id": "garage_06",
+      "name": "Ремкомплект шины",
+      "tag": "garage"
+    },
+    {
+      "id": "garage_07",
+      "name": "Канистра",
+      "tag": "garage"
+    },
+    {
+      "id": "garage_08",
+      "name": "Бензин",
+      "tag": "garage"
+    },
+    {
+      "id": "garage_09",
+      "name": "Дизель",
+      "tag": "garage"
+    },
+    {
+      "id": "garage_10",
+      "name": "Моторное масло",
+      "tag": "garage"
+    },
+    {
+      "id": "garage_11",
+      "name": "Охлаждающая жидкость",
+      "tag": "garage"
+    },
+    {
+      "id": "garage_12",
+      "name": "Пусковой блок",
+      "tag": "garage"
+    },
+    {
+      "id": "camp_01",
+      "name": "Палатка",
+      "tag": "camp"
+    },
+    {
+      "id": "camp_02",
+      "name": "Спальник",
+      "tag": "camp"
+    },
+    {
+      "id": "camp_03",
+      "name": "Каремат",
+      "tag": "camp"
+    },
+    {
+      "id": "camp_04",
+      "name": "Компас",
+      "tag": "camp"
+    },
+    {
+      "id": "camp_05",
+      "name": "Бинокль",
+      "tag": "camp"
+    },
+    {
+      "id": "camp_06",
+      "name": "Фляга",
+      "tag": "camp"
+    },
+    {
+      "id": "camp_07",
+      "name": "Ведро",
+      "tag": "camp"
+    },
+    {
+      "id": "camp_08",
+      "name": "Фильтр воды",
+      "tag": "camp"
+    },
+    {
+      "id": "camp_09",
+      "name": "Сменный картридж",
+      "tag": "camp"
+    },
+    {
+      "id": "camp_10",
+      "name": "Складной стул",
+      "tag": "camp"
+    },
+    {
+      "id": "camp_11",
+      "name": "Спички",
+      "tag": "camp"
+    },
+    {
+      "id": "camp_12",
+      "name": "Зажигалка",
+      "tag": "camp"
+    },
+    {
+      "id": "camp_13",
+      "name": "Свеча",
+      "tag": "camp"
+    },
+    {
+      "id": "camp_14",
+      "name": "Плед",
+      "tag": "camp"
+    },
+    {
+      "id": "farm_01",
+      "name": "Лопата",
+      "tag": "farm"
+    },
+    {
+      "id": "farm_02",
+      "name": "Грабли",
+      "tag": "farm"
+    },
+    {
+      "id": "farm_03",
+      "name": "Мотыга",
+      "tag": "farm"
+    },
+    {
+      "id": "farm_04",
+      "name": "Лейка",
+      "tag": "farm"
+    },
+    {
+      "id": "farm_05",
+      "name": "Секатор",
+      "tag": "farm"
+    },
+    {
+      "id": "farm_06",
+      "name": "Семена моркови",
+      "tag": "farm"
+    },
+    {
+      "id": "farm_07",
+      "name": "Семена томата",
+      "tag": "farm"
+    },
+    {
+      "id": "farm_08",
+      "name": "Семена капусты",
+      "tag": "farm"
+    },
+    {
+      "id": "farm_09",
+      "name": "Семена фасоли",
+      "tag": "farm"
+    },
+    {
+      "id": "farm_10",
+      "name": "Семена огурца",
+      "tag": "farm"
+    },
+    {
+      "id": "farm_11",
+      "name": "Компост",
+      "tag": "farm"
+    },
+    {
+      "id": "farm_12",
+      "name": "Рассада",
+      "tag": "farm"
+    },
+    {
+      "id": "farm_13",
+      "name": "Удочка",
+      "tag": "farm"
+    },
+    {
+      "id": "farm_14",
+      "name": "Леска",
+      "tag": "farm"
+    },
+    {
+      "id": "farm_15",
+      "name": "Крючок",
+      "tag": "farm"
+    },
+    {
+      "id": "farm_16",
+      "name": "Наживка",
+      "tag": "farm"
+    },
+    {
+      "id": "paper_01",
+      "name": "Карта района",
+      "tag": "paper"
+    },
+    {
+      "id": "paper_02",
+      "name": "Блокнот",
+      "tag": "paper"
+    },
+    {
+      "id": "paper_03",
+      "name": "Карандаш",
+      "tag": "paper"
+    },
+    {
+      "id": "paper_04",
+      "name": "Маркер",
+      "tag": "paper"
+    },
+    {
+      "id": "paper_05",
+      "name": "Журнал смены",
+      "tag": "paper"
+    },
+    {
+      "id": "paper_06",
+      "name": "Накладная",
+      "tag": "paper"
+    },
+    {
+      "id": "paper_07",
+      "name": "Схема питания",
+      "tag": "paper"
+    },
+    {
+      "id": "paper_08",
+      "name": "Справочник механика",
+      "tag": "paper"
+    },
+    {
+      "id": "paper_09",
+      "name": "Пособие по уходу",
+      "tag": "paper"
+    },
+    {
+      "id": "paper_10",
+      "name": "Атлас растений",
+      "tag": "paper"
+    },
+    {
+      "id": "paper_11",
+      "name": "Сборник рецептов",
+      "tag": "paper"
+    },
+    {
+      "id": "paper_12",
+      "name": "Руководство связиста",
+      "tag": "paper"
+    },
+    {
+      "id": "paper_13",
+      "name": "Дневник",
+      "tag": "paper"
+    },
+    {
+      "id": "paper_14",
+      "name": "Лист эвакуации",
+      "tag": "paper"
+    },
+    {
+      "id": "pocket_01",
+      "name": "Домовой ключ",
+      "tag": "pocket"
+    },
+    {
+      "id": "pocket_02",
+      "name": "Ключ машины",
+      "tag": "pocket"
+    },
+    {
+      "id": "pocket_03",
+      "name": "Служебный ключ",
+      "tag": "pocket"
+    },
+    {
+      "id": "pocket_04",
+      "name": "Пропуск",
+      "tag": "pocket"
+    },
+    {
+      "id": "pocket_05",
+      "name": "Кошелёк",
+      "tag": "pocket"
+    },
+    {
+      "id": "pocket_06",
+      "name": "Монета",
+      "tag": "pocket"
+    },
+    {
+      "id": "pocket_07",
+      "name": "Фотография",
+      "tag": "pocket"
+    },
+    {
+      "id": "pocket_08",
+      "name": "Брелок",
+      "tag": "pocket"
+    },
+    {
+      "id": "pocket_09",
+      "name": "Записка",
+      "tag": "pocket"
+    },
+    {
+      "id": "pocket_10",
+      "name": "Квитанция",
+      "tag": "pocket"
+    },
+    {
+      "id": "pocket_11",
+      "name": "Кольцо",
+      "tag": "pocket"
+    },
+    {
+      "id": "pocket_12",
+      "name": "Очечник",
+      "tag": "pocket"
+    },
+    {
+      "id": "pocket_13",
+      "name": "Проездной",
+      "tag": "pocket"
+    },
+    {
+      "id": "pocket_14",
+      "name": "Игральные карты",
+      "tag": "pocket"
+    },
+    {
+      "id": "melee_01",
+      "name": "Монтировка",
+      "tag": "melee"
+    },
+    {
+      "id": "melee_02",
+      "name": "Бита",
+      "tag": "melee"
+    },
+    {
+      "id": "melee_03",
+      "name": "Дубинка",
+      "tag": "melee"
+    },
+    {
+      "id": "melee_04",
+      "name": "Топорик",
+      "tag": "melee"
+    },
+    {
+      "id": "melee_05",
+      "name": "Топор",
+      "tag": "melee"
+    },
+    {
+      "id": "melee_06",
+      "name": "Кухонный нож",
+      "tag": "melee"
+    },
+    {
+      "id": "melee_07",
+      "name": "Туристический нож",
+      "tag": "melee"
+    },
+    {
+      "id": "melee_08",
+      "name": "Мачете",
+      "tag": "melee"
+    },
+    {
+      "id": "melee_09",
+      "name": "Труба",
+      "tag": "melee"
+    },
+    {
+      "id": "melee_10",
+      "name": "Кувалда",
+      "tag": "melee"
+    },
+    {
+      "id": "melee_11",
+      "name": "Длинный шест",
+      "tag": "melee"
+    },
+    {
+      "id": "melee_12",
+      "name": "Сапёрная лопатка",
+      "tag": "melee"
+    },
+    {
+      "id": "ranged_01",
+      "name": "Искра",
+      "tag": "ranged"
+    },
+    {
+      "id": "ranged_02",
+      "name": "Курс",
+      "tag": "ranged"
+    },
+    {
+      "id": "ranged_03",
+      "name": "Грань",
+      "tag": "ranged"
+    },
+    {
+      "id": "ranged_04",
+      "name": "Ливень",
+      "tag": "ranged"
+    },
+    {
+      "id": "ranged_05",
+      "name": "Пост",
+      "tag": "ranged"
+    },
+    {
+      "id": "ranged_06",
+      "name": "Егерь",
+      "tag": "ranged"
+    },
+    {
+      "id": "ranged_07",
+      "name": "Дозор",
+      "tag": "ranged"
+    },
+    {
+      "id": "ranged_08",
+      "name": "Ветер",
+      "tag": "ranged"
+    },
+    {
+      "id": "ranged_09",
+      "name": "Нить",
+      "tag": "ranged"
+    },
+    {
+      "id": "ranged_10",
+      "name": "Шорох",
+      "tag": "ranged"
+    },
+    {
+      "id": "ammo_01",
+      "name": "Патрон C",
+      "tag": "ammo"
+    },
+    {
+      "id": "ammo_02",
+      "name": "Патрон H",
+      "tag": "ammo"
+    },
+    {
+      "id": "ammo_03",
+      "name": "Патрон R",
+      "tag": "ammo"
+    },
+    {
+      "id": "ammo_04",
+      "name": "Патрон S",
+      "tag": "ammo"
+    },
+    {
+      "id": "ammo_05",
+      "name": "Патрон L",
+      "tag": "ammo"
+    },
+    {
+      "id": "ammo_06",
+      "name": "Стрела",
+      "tag": "ammo"
+    },
+    {
+      "id": "ammo_07",
+      "name": "Болт",
+      "tag": "ammo"
+    },
+    {
+      "id": "ammo_08",
+      "name": "Магазин C12",
+      "tag": "ammo"
+    },
+    {
+      "id": "ammo_09",
+      "name": "Магазин C24",
+      "tag": "ammo"
+    },
+    {
+      "id": "ammo_10",
+      "name": "Магазин L20",
+      "tag": "ammo"
+    },
+    {
+      "id": "ammo_11",
+      "name": "Обойма R5",
+      "tag": "ammo"
+    },
+    {
+      "id": "ammo_12",
+      "name": "Коробка для патронов",
+      "tag": "ammo"
+    },
+    {
+      "id": "utility_01",
+      "name": "Свисток",
+      "tag": "utility"
+    },
+    {
+      "id": "utility_02",
+      "name": "Сигнальная лампа",
+      "tag": "utility"
+    },
+    {
+      "id": "utility_03",
+      "name": "Мел",
+      "tag": "utility"
+    },
+    {
+      "id": "utility_04",
+      "name": "Зеркальце",
+      "tag": "utility"
+    },
+    {
+      "id": "utility_05",
+      "name": "Светящаяся палочка",
+      "tag": "utility"
+    },
+    {
+      "id": "utility_06",
+      "name": "Дымовая шашка игровая",
+      "tag": "utility"
+    },
+    {
+      "id": "utility_07",
+      "name": "Шумовая приманка",
+      "tag": "utility"
+    },
+    {
+      "id": "utility_08",
+      "name": "Сигнальный фальшфейер",
+      "tag": "utility"
+    },
+    {
+      "id": "utility_09",
+      "name": "Набор чистки",
+      "tag": "utility"
+    },
+    {
+      "id": "utility_10",
+      "name": "Защитный чехол",
+      "tag": "utility"
+    },
+    {
+      "id": "home_01",
+      "name": "Матрас",
+      "tag": "home"
+    },
+    {
+      "id": "home_02",
+      "name": "Подушка",
+      "tag": "home"
+    },
+    {
+      "id": "home_03",
+      "name": "Штора",
+      "tag": "home"
+    },
+    {
+      "id": "home_04",
+      "name": "Коврик",
+      "tag": "home"
+    },
+    {
+      "id": "home_05",
+      "name": "Ящик",
+      "tag": "home"
+    },
+    {
+      "id": "home_06",
+      "name": "Полка",
+      "tag": "home"
+    },
+    {
+      "id": "home_07",
+      "name": "Складной стол",
+      "tag": "home"
+    },
+    {
+      "id": "home_08",
+      "name": "Табурет",
+      "tag": "home"
+    },
+    {
+      "id": "home_09",
+      "name": "Вентилятор бытовой",
+      "tag": "home"
+    },
+    {
+      "id": "home_10",
+      "name": "Ковш",
+      "tag": "home"
+    },
+    {
+      "id": "home_11",
+      "name": "Доска объявлений",
+      "tag": "home"
+    },
+    {
+      "id": "home_12",
+      "name": "Замок",
+      "tag": "home"
+    },
+    {
+      "id": "home_13",
+      "name": "Книга",
+      "tag": "home"
+    },
+    {
+      "id": "home_14",
+      "name": "Гитара",
+      "tag": "home"
+    },
+    {
+      "id": "home_15",
+      "name": "Настольная игра",
+      "tag": "home"
+    },
+    {
+      "id": "home_16",
+      "name": "Чайная ложка",
+      "tag": "home"
+    }
+  ]
+}

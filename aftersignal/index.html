@@ -1,0 +1,58 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>После сигнала • Зелёная лампа</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101b1e;color:#f4f1dc;font:16px Arial;overflow:hidden}canvas{display:block;cursor:crosshair}
+#start{position:absolute;inset:0;background:linear-gradient(90deg,#09151afc,#0d1b20db 27%,transparent 73%),url(/cover.svg) center/cover;display:flex;align-items:center;padding:6vw}
+small,b,kbd,#clock{font:bold 12px monospace;letter-spacing:1.6px;color:#ffb463}h1{font:1000 clamp(60px,7vw,114px)/.87 Arial;letter-spacing:-.06em;margin:28px 0}p{line-height:1.55;color:#c5cfca;margin:12px 0 30px}
+button{color:inherit;background:#132329cd;border:1px solid #53605f;font:bold 16px Arial;padding:16px;cursor:pointer;text-align:left}button:hover,button.active{border-color:#ffb463;color:#ffb463;background:#362f27}button span{display:block;font:13px Arial;color:#c5cfca;margin-top:7px}
+section{width:min(440px,90vw)}article{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0 15px}
+#enter{width:100%;background:#ffb463;color:#101b1e;text-align:center;border:0;padding:19px}#enter:hover{background:#ffce90}
+footer{position:absolute;bottom:4%;right:4%;font:13px monospace;letter-spacing:2px}
+#hud{pointer-events:none}aside{position:absolute;background:#0b181ce8;padding:16px 21px;border-left:3px solid #ffb463;line-height:1.6;white-space:pre-line}
+#task{top:22px;left:22px}#clock{top:22px;right:22px;font-size:15px}#keys{bottom:0;width:100%;text-align:center;font:14px monospace;border:0}#use{bottom:16%;left:50%;transform:translateX(-50%)}#bag{max-height:calc(100vh - 200px);overflow:auto;pointer-events:auto;top:110px;right:22px}aside:empty{display:none}
+@media(max-height:650px){h1{font-size:52px;margin:12px 0}p{margin:10px 0}footer{display:none}}
+
+#choose{width:100%;margin-bottom:10px;color:#99e3c9;padding:12px}
+#earth{background:#0b1c22;color:#e4ebdf;border:1px solid #54716c;padding:22px;width:min(980px,92vw)}
+#earth::backdrop{background:#040c12de}
+#earth[open]{display:flex;align-items:center;gap:20px;flex-wrap:wrap}
+#planet{width:min(54vw,75vh,570px);touch-action:none;cursor:grab}
+#earth section{flex:1;min-width:245px}#earth button,#earth input{width:100%;padding:12px;margin:4px 0}
+#real{display:flex;gap:6px}#real button{color:#93e5cd}#earth input{background:#192d33;color:white;border:1px solid #598179;font-size:16px}
+#earth #accept{background:#ffb463;color:#101b1e}#earth button:disabled{opacity:.4}
+#place{display:block;min-height:44px;margin:14px 0}#earth p{font-size:14px;margin:12px 0}
+@media(max-height:760px){h1{font-size:58px;margin:12px 0}p{margin:8px 0}}
+#hud.mapOpen{display:none}
+#start{overflow:auto;align-items:safe center}
+#earth{max-height:92vh;overflow:auto}
+#earth[open]{align-items:safe center}
+#task,#bag{max-width:45vw;overflow:auto;pointer-events:auto;max-height:60vh}
+#use{max-width:75vw;max-height:18vh;overflow:auto;pointer-events:auto}
+#scale{font-size:14px;padding:8px 12px;float:right}
+body.large aside,body.large #keys,body.large #clock{font-size:1.6rem;line-height:1.3}
+body.large #keys{max-height:13vh;overflow:auto;pointer-events:auto}
+body.large #start button,body.large #earth button,body.large #earth input,body.large p,body.large #earth p{font-size:1.6rem}
+body.large #start section{padding-block:15px}
+body.large #planet{width:min(42vw,60vh)}
+body.large #start small{display:block;clear:both}
+button:focus-visible{outline:3px solid #ffc06d}
+</style>
+<canvas></canvas><div id="start"><section><button id="scale" aria-label="Масштаб текста">Аа 100%</button>
+<small>▮▮▮ &nbsp; 87,4 МГц &nbsp; / &nbsp; СИГНАЛ ОБНАРУЖЕН</small>
+<h1>ПОСЛЕ<br>СИГНАЛА</h1>
+<b>01 &nbsp; ЗЕЛЁНАЯ ЛАМПА</b>
+<p>В больнице остались лекарства. Доставьте их<br>в убежище и верните питание в прачечную.</p>
+<small>ПРОФЕССИЯ</small>
+<article><button class="active" id="mechanic">Механик<span>Гаечный ключ на старте</span></button><button id="medic">Фельдшер<span>Три бинта на старте</span></button></article>
+<button id="choose"></button><button id="enter">Войти в мир &nbsp; →</button>
+<p id="info">Учебный район · Тестовая геометрия · 1–4 игрока</p></section>
+<footer>18:20 &nbsp; // &nbsp; ДЕНЬ 01</footer></div>
+<div id="hud" hidden><aside id="task"></aside><aside id="clock"></aside><aside id="keys">WASD движение · Shift бег · E действие · G шум · ЛКМ бой · R зарядить · H бинт · T сон · F свет · Q/X камера · Tab рюкзак · M карта · F2 текст</aside><aside id="use"></aside><aside id="bag"></aside></div>
+<dialog id="earth"><canvas id="planet" width="600" height="600"></canvas><section>
+<small>КАРТА МИРА　/　NATURAL EARTH</small><h2>Где начать вылазку?</h2>
+<p>Вращайте Землю мышью, приближайте колесом. Щёлкните по суше для выбора.</p>
+<input id="search" list="cities" placeholder="Город или 55.75, 37.62" aria-label="Город или координаты"><datalist id="cities"></datalist>
+<button id="find">Найти на карте</button><b id="place"></b>
+<p>Улицы и центры зданий <a style="color:#99e3c9" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors · ODbL</a>. Дома игровые. Другие точки создают синтетические районы.</p><div id="real"></div>
+<button id="accept">Выбрать район →</button><button hidden id="synthetic">Открыть синтетическую версию</button><button id="tutorial">Учебный район</button><button id="cancel">Отмена</button></section></dialog>
+<script type="module" src="/client.ts"></script></html>
+

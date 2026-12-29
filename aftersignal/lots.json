@@ -1,0 +1,24 @@
+[
+  {
+    "id": "A",
+    "floor": 0,
+    "priority": 1,
+    "bounds": {
+      "left": 0,
+      "right": 20,
+      "bottom": 0,
+      "top": 12
+    }
+  },
+  {
+    "id": "B",
+    "floor": 0,
+    "priority": 1,
+    "bounds": {
+      "left": 18,
+      "right": 32,
+      "bottom": 0,
+      "top": 12
+    }
+  }
+]

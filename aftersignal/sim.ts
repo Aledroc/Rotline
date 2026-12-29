@@ -1,0 +1,415 @@
+import {weapon,beginReload,interrupt,advanceReload,stripWeapon} from './reload.ts'
+import {campaign,dropCargo,mission,missionAction,updateCampaign,hour} from './campaign.ts'
+import {regions,layout} from './regions.ts'
+import {intersection} from './geometry.ts'
+import data from './data.json' with {type:'json'}
+export const cfg={version:7,hz:20,walk:3.6,run:6,drive:12,reach:2.6,attack:12}
+export type Point={x:number,y:number}
+export const dist=(a:Point,b:Point)=>Math.hypot(a.x-b.x,a.y-b.y)
+export const names=['Прачечная','Фургон','Мастерская','Участок','Больница']
+export const title=(id:string)=>data.items.find(i=>i.id===id)?.name??id
+export const zones=['Голова','Торс','Левое предплечье','Правое предплечье','Левое плечо','Правое плечо','Левая голень','Правая голень','Левое бедро','Правое бедро','Левая стопа','Правая стопа']
+export function body(){
+ return zones.map(()=>({trauma:0,pain:0,loss:0,bandaged:false,wound:'',remaining:0}))
+}
+export function injure(p:Hero,index:number,base:number,cut:boolean,layers:{protection:number,durability:number}[]=[],penetration=0){
+ const zone=p.body[index]
+ const exposed=layers.reduce((v,l)=>v*(1-l.protection*l.durability*(1-penetration)),1)
+ const local=base*Math.max(.2,exposed)
+ p.hp-=local*(index===0?1.5:index===1?1:.7)
+ zone.trauma=Math.min(100,zone.trauma+local)
+ zone.pain=zone.trauma
+ zone.bandaged=false
+ if(cut||zone.loss<.18){
+ zone.wound=cut?'Разрез':'Ссадина'
+ zone.loss=cut?.18:.03
+ zone.remaining=cut?0:40*cfg.hz
+ }
+}
+export function needs(){
+ return {wake:0,alertness:100,energy:100,water:100,food:100,winded:false,rest:0,damage:0}
+}
+export function hero(role:string){
+ return {x:900,y:915,role,hp:100,body:body(),...needs(),bag:{drink_01:1,pantry_07:1,tools_04:role==='mechanic'?1:0,med_01:role==='medic'?3:1} as Record<string,number>,...weapon(),cool:0,light:false,online:true}
+}
+export function fresh(){
+ return {exchange:0,offers:[] as {from:string,to:string,item:string,until:number,serial:number}[],campaign:campaign(),region:"",version:cfg.version,t:0,players:{} as Record<string,ReturnType<typeof hero>>,driver:'',fixed:false,power:false,sent:false,caseTaken:false,stored:false,spoiled:false,cold:18000,charge:0,fridge:false,lamps:false,radio:false,
+ sites:data.sites.map(s=>({x:s.xM,y:s.yM,id:s.id,open:false,empty:false})),
+ dead:[] as (Point & {bag:Record<string,number>})[],
+ noise:{x:0,y:0,end:0},events:[] as (Point & {t:number,type:string})[],
+ mobs:[[957,937],[981,951],[1006,959],[1020,964],[1078,992],[1094,985],[1100,993]].map(([x,y])=>({x,y,hp:100,cool:0,strike:undefined as undefined|{start:number,target:string,x:number,y:number,hit:boolean}}))}
+}
+export type World=ReturnType<typeof fresh>
+export const door=(s:Point)=>({x:s.x,y:s.y-6})
+export const inside=(p:Point,s:Point)=>Math.abs(p.x-s.x)<7&&Math.abs(p.y-s.y)<6
+export function clear(w:World,p:Point,car=false,ray=false){
+ if(p.x<860||p.x>1130||p.y<880||p.y>1040)return false
+ return !w.sites.some((s,i)=>{
+ if(i===1)return false
+ let x=Math.abs(p.x-s.x),y=p.y-s.y,r=car?1.5:.32
+ if(ray&&Math.abs(y)>5.67&&Math.abs(x-4)<1)return false
+ return x<7+r&&Math.abs(y)<6+r&&(car||x>7-r||y>6-r||(y< -6+r&&(!s.open||x>1.3)))
+ })
+}
+export function visible(w:World,a:Point,b:Point,windows=true){
+ const n=Math.ceil(dist(a,b)*4)
+ for(let i=1;i<n;i++)if(!clear(w,{x:a.x+(b.x-a.x)*i/n,y:a.y+(b.y-a.y)*i/n},false,windows))return false
+ return true
+}
+function move(w:World,p:Point,d:Point,speed:number,car=false){
+ const k=speed/cfg.hz/(Math.hypot(d.x,d.y)||1)
+ const x=p.x+d.x*k,y=p.y+d.y*k
+ if(clear(w,{x,y:p.y},car))p.x=x
+ if(clear(w,{x:p.x,y},car))p.y=y
+}
+export const caseSpot=(w:World)=>({x:w.sites[4].x+3,y:w.sites[4].y})
+export const loadWatts=(w:World)=>(w.fridge?48:0)+(w.radio?8:0)+(w.lamps?16:0)
+export const cooling=(w:World)=>w.power&&w.fridge&&w.charge>0
+export const ready=(w:World)=>cooling(w)&&w.radio
+export function target(w:World,id?:string){
+ if(w.sent&&id){
+ const g=mission(w,id),p=w.players[id],s=w.sites[g.i]
+ if(s&&g.i!==1&&!inside(p,s)&&!s.open)return {...g,p:door(s)}
+ return g
+ }
+ let i=!w.sites[0].empty?0:!w.sites[2].empty?2:!w.fixed?1:!w.sites[3].empty?3:!w.sites[4].empty?4:0
+ const player=id?w.players[id]:undefined
+ if(i===4&&w.caseTaken&&player?.bag.clinic_12)i=0
+ if(i===0&&w.sites[0].empty&&!w.caseTaken&&(!player?.bag.power_05||Object.values(w.players).filter(a=>a.online).length===1))i=4
+ let s=w.sites[i]
+ const needed=i===1?'auto_01':i===0&&s.empty&&!w.power&&!player?.bag.clinic_12?'power_05':i===0&&w.caseTaken&&!w.stored&&w.power?'clinic_12':''
+ const me=id?w.players[id]:undefined
+ if(me){
+ const room=w.sites.find((r,j)=>j!==1&&inside(me,r)&&r!==s)
+ if(room)return {i:w.sites.indexOf(room),p:room.open?{x:room.x,y:room.y-8}:door(room),text:'Выйти через дверь'}
+ if(needed&&!me.bag[needed]){
+ const pack=w.dead.find(b=>b.bag[needed])||Object.values(w.players).find(a=>!a.online&&a.bag[needed])
+ if(pack)return {i,p:pack,text:'Забрать груз из рюкзака'}
+ if(Object.values(w.players).some(a=>a.bag[needed]))return {i,p:s,text:'Груз у напарника'}
+ }
+ }
+ 
+ if(i===4&&me&&inside(me,s)&&!w.caseTaken&&(s.empty||dist(me,caseSpot(w))<1.6))return {i,p:caseSpot(w),text:'Забрать термокейс'}
+ if(i===0&&s.empty){
+ const text=w.sent?w.spoiled?'Врач остался в больнице':'Врач в пути':me?.bag.clinic_12&&!me.bag.power_05?'Положить кейс в холодильник':!w.power?'Подключить блок':!w.charge?'Подзарядить блок':!ready(w)?'Включить холодильник и радио':!w.stored?'Доставить препараты':'Передать сигнал'
+ return {i,p:s.open&&me&&inside(me,s)?s:door(s),text}
+ }
+ return {i,p:i===1||(s.open&&(!me||inside(me,s)))?s:door(s),text:w.sent?'Врач на связи':w.power?'Передать сигнал':!w.sites[0].empty?'Взять ключ и приёмник':['Подключить блок','Починить фургон','Найти батарею','Забрать рацию','Забрать резервный блок'][i]}
+}
+// Одноразовые контейнеры переходят из ревизии 0 в 1 при опустошении.
+export function lootRequest(w:World,id:string){
+ const p=w.players[id]
+ if(w.driver===id)return
+ const s=w.sites.find((s,i)=>i!==1&&!s.empty&&dist(p,s)<=cfg.reach)
+ if(!s||dist(p,caseSpot(w))<1.6&&!w.caseTaken)return
+ if(w.dead.some(b=>dist(p,b)<2&&visible(w,p,b,false))||
+ Object.values(w.players).some(a=>!a.online&&Object.values(a.bag).some(Boolean)&&dist(a,p)<2&&visible(w,p,a,false)))return
+ return {site:s.id,revision:0}
+}
+const profile=data.loot.find(l=>l.id==='secure_locker')!
+export function locker(seed:string,tutorial=false){
+ let state=2166136261
+ for(const c of seed)state=Math.imul(state^c.charCodeAt(0),16777619)
+ function random(){
+ state=(state+0x6d2b79f5)|0
+ let x=Math.imul(state^(state>>>15),state|1)
+ x^=x+Math.imul(x^(x>>>7),x|61)
+ return ((x^(x>>>14))>>>0)/4294967296
+ }
+ const result:string[]=[]
+ if(random()>=data.secureLocker.fullStationProbability||random()>=profile.nonEmpty)return result
+ const [min,max]=profile.draws
+ const count=min+Math.floor(random()*(max-min+1))
+ const weights=Object.entries(profile.weights).filter(([id])=>!tutorial||id!=='ranged_01')
+ const total=weights.reduce((sum,[,weight])=>sum+Number(weight),0)
+ for(let i=0;i<count;i++){
+ let n=random()*total
+ for(const [id,weight] of weights){
+ n-=Number(weight)
+ if(n<0){
+ result.push(id==='ranged_01'&&result.includes(id)?data.secureLocker.duplicateReplacement:id)
+ break
+ }
+ }
+ }
+ return result
+}
+export function interaction(w:World,id:string){
+ const p=w.players[id],van=w.sites[1]
+ if(w.driver===id)return {label:'Выйти',run:()=>{w.driver=''}}
+ const offline=Object.values(w.players).find(a=>!a.online&&Object.values(a.bag).some(Boolean)&&dist(a,p)<2&&visible(w,p,a,false))
+ if(offline)return {label:'Забрать вещи ушедшего героя',run:()=>{stripWeapon(offline);for(const k in offline.bag)add(k,offline.bag[k]);offline.bag={}}}
+ const body=w.dead.find(b=>dist(p,b)<2&&visible(w,p,b,false))
+ function add(key:string,n:number){p.bag[key]=(p.bag[key]||0)+n}
+ if(body)return {label:'Поднять рюкзак',run:()=>{for(const k in body.bag)add(k,body.bag[k]);w.dead.splice(w.dead.indexOf(body),1)}}
+ for(const [i,s] of w.sites.entries()){
+ if(i===1)continue
+ if(dist(p,door(s))<2.35)return {label:s.open?'Закрыть дверь':'Открыть дверь',run:()=>{
+ if(s.open&&[...Object.values(w.players),...w.mobs].some(a=>Math.abs(a.x-s.x)<1.7&&Math.abs(a.y-s.y+6)<.4))return
+ s.open=!s.open}}
+ if(i===4&&!w.caseTaken&&dist(p,caseSpot(w))<1.6)return {label:'Взять термокейс • холод на 6 ч',run:()=>{
+ w.caseTaken=true
+ for(const g of data.sites[4].guaranteed)if(g.def!=='power_05')add(g.def,g.count)
+ }}
+ if(dist(p,s)>cfg.reach)continue
+ if(i===4&&!s.empty)return {label:'Взять резервный блок • 9 кг',run:()=>{s.empty=true;add('power_05',1)}}
+ if(i>=5&&!s.empty)return {label:"Обыскать дом",run:()=>{s.empty=true;add(i%2?"drink_01":"pantry_07",1)}}
+ if(!s.empty)return {label:'Обыскать • '+names[i],run:()=>{s.empty=true;for(const g of data.sites[i].guaranteed)add(g.def,g.count);if(i===3)for(const item of locker(w.region+'|police',true))add(item,1)}}
+ if(!i){
+ if(!w.power&&p.bag.power_05)return {label:'Подключить блок • 600 Вт·ч',run:()=>{add('power_05',-1);w.power=true;w.charge=600}}
+ if(!w.stored&&p.bag.clinic_12)return {label:'Убрать кейс в холодильник',run:()=>{
+ for(const item of ['clinic_05','clinic_06','clinic_12'])add(item,-1)
+ w.stored=true
+ }}
+ if(w.power&&!w.charge)return {label:'Аварийная подзарядка • 60 Вт·ч',run:()=>{w.charge=60}}
+ if(!w.sent&&w.stored&&ready(w))return {label:'Выйти в эфир',run:()=>{w.sent=true}}
+ }
+ }
+ const job=missionAction(w,id)
+ if(job&&visible(w,p,mission(w,id).p,false))return job
+ if(dist(p,van)<3.2&&!w.driver&&visible(w,p,van)){
+ const repair=p.bag.auto_01&&p.bag.tools_04
+ return {label:w.fixed?'Сесть за руль':repair?'Установить батарею':'Нужна батарея из мастерской',run:()=>{
+ if(w.fixed){w.driver=id;Object.assign(p,{x:van.x,y:van.y})}
+ else if(repair){add('auto_01',-1);w.fixed=true}
+ }}}
+}
+export function canGive(w:World,from:string,to:string,item:string){
+ const a=w.players[from],b=w.players[to]
+ const def=data.items.find(d=>d.id===item)
+ if(!def||!a?.online||!b?.online||a===b||a.wake||b.wake||w.driver===from||w.driver===to||
+ !(a.bag[item]>0)||dist(a,b)>2.5||!visible(w,a,b,false))return false
+ if(['ranged_01','ammo_01','ammo_08'].includes(item)&&(a.reloading||a.progress||item==='ranged_01'&&(a.inserted||a.ammo)))return false
+ if(['clinic_05','clinic_06','clinic_12'].includes(item))return false
+ let mass=def.massG,volume=def.volumeMl
+ for(const d of data.items){
+ mass+=d.massG*(b.bag[d.id]||0)
+ volume+=d.volumeMl*(b.bag[d.id]||0)
+ }
+ return mass<=25600&&volume<=19000
+}
+export function give(w:World,id:string,item:string){
+ const to=Object.keys(w.players).filter(k=>canGive(w,id,k,item))
+ .sort((a,b)=>dist(w.players[id],w.players[a])-dist(w.players[id],w.players[b]))[0]
+ if(!to)return
+ w.offers=w.offers.filter(o=>o.from!==id&&o.to!==to)
+ w.offers.push({from:id,to,item,until:w.t+300,serial:++w.exchange})
+}
+export function answer(w:World,id:string,serial:number,accept:boolean){
+ const o=w.offers.find(o=>o.to===id&&o.serial===serial)
+ if(!o)return false
+ w.offers=w.offers.filter(x=>x!==o)
+ if(!accept||o.until<=w.t||!canGive(w,o.from,id,o.item))return false
+ const bag=w.players[id].bag
+ w.players[o.from].bag[o.item]--
+ bag[o.item]=(bag[o.item]||0)+1
+ return true
+}
+export function bed(w:World){return {x:w.sites[0].x+3,y:w.sites[0].y+3}}
+export function canSleep(w:World,p:Hero){
+ return dist(p,bed(w))<=2.4&&!p.body.some(b=>b.loss)&&p.food>5&&p.water>5&&
+ !w.mobs.some(z=>dist(z,p)<10&&visible(w,z,p))&&!w.campaign.carrier
+}
+export function action(w:World,id:string,key:string,aim:Point,head=false){
+ const p=w.players[id]
+ if(p.wake){p.wake=0;return}
+ if(p.reloading){
+ if(key==='KeyR'||key==='hit')interrupt(p)
+ if(key!=='hit')return
+ }
+ if(key==='KeyT'&&canSleep(w,p)){p.wake=w.t+4*hour;return}
+ function sound(type:string,pos:Point=p){w.events.push({x:pos.x,y:pos.y,type,t:w.t})}
+ if(key==='KeyE'){const a=interaction(w,id);if(a){a.run();sound('use')}}
+ if(w.power&&dist(p,w.sites[0])<=cfg.reach){
+ const c=w.campaign
+ if((key==='Digit4'||key==='Digit5')&&w.sent&&!c.won&&!c.carrier&&!c.cargo&&c.uptime>=4*hour&&!c.scheduled)
+ c.scheduled=w.t+(key==='Digit4'?hour/4:hour)
+ if(key==='Digit1'){w.fridge=!w.fridge;sound('use')}
+ if(key==='Digit3'){w.lamps=!w.lamps;sound('use')}
+ if(key==='Digit2'){w.radio=!w.radio;sound('use')}
+ }
+ if(key==='KeyF')p.light=!p.light
+ if(key==='KeyV'&&p.water<=99&&p.bag.drink_01){
+ p.water=Math.min(100,p.water+20);p.bag.drink_01--;sound('use')
+ }
+ if(key==='KeyB'&&p.food<=99&&p.bag.pantry_07){
+ p.food=Math.min(100,p.food+15);p.bag.pantry_07--;sound('use')
+ }
+ if(key==='KeyH'&&p.bag.med_01){
+ const zone=p.body.reduce((a,b)=>a.loss>=b.loss?a:b)
+ if(zone.loss){zone.bandaged=true;zone.loss=0;zone.remaining=0;p.bag.med_01--;sound('use')}
+ }
+ if(p.cool)return
+ if(key==='KeyG'){const l=Math.min(1,14/(Math.hypot(aim.x,aim.y)||1))
+ const q={x:p.x+aim.x*l,y:p.y+aim.y*l}
+ if(clear(w,q)&&visible(w,p,q,false)){w.noise={...q,end:w.t+120};sound('noise',q);p.cool=20}}
+ if(key==='KeyR'){beginReload(p);return}
+ if(key==='hit'){
+ if(p.progress&&!p.chamber)return
+ const gun=p.ammo>0&&p.chamber
+ if(gun){
+ const length=Math.hypot(aim.x,aim.y)
+ if(!length)return
+ const muzzle={x:p.x+.85*aim.x/length,y:p.y+.85*aim.y/length}
+ if(!clear(w,muzzle,false,true)||!visible(w,p,muzzle))return
+ p.ammo--;p.chamber=p.ammo>0;w.noise={x:p.x,y:p.y,end:w.t+50}}
+ sound(gun?'shot':'hit');p.cool=gun?5:11
+ const length=Math.hypot(aim.x,aim.y)||1
+ const ray=(m:Point)=>{
+ const dx=m.x-p.x,dy=m.y-p.y
+ return dx*aim.x+dy*aim.y>0&&Math.abs(dx*aim.y-dy*aim.x)/length<=(head?.18:.36)
+ }
+ const z=w.mobs.filter(m=>dist(m,p)<(gun?42:2.4)&&(!gun||ray(m))&&visible(w,p,m,gun)).sort((a,b)=>dist(p,a)-dist(p,b))[0]
+ if(!z)return
+ const range=dist(p,z)
+ if(gun&&Object.values(w.players).some(a=>a!==p&&a.online&&dist(a,p)<range&&ray(a)))return
+ const falloff=range<=14?1:range<=28?1-.45*(range-14)/14:.35
+ z.hp-=gun?23*(head?1.6:1)*falloff:34
+ w.mobs=w.mobs.filter(m=>m.hp>0)
+ }}
+export type Input=Point & {run:boolean,slow:boolean}
+type Hero=ReturnType<typeof hero>
+function respawn(w:World,p:Hero){
+ if(w.players[w.campaign.carrier]===p)dropCargo(w,w.campaign.carrier)
+ if(w.players[w.driver]===p)w.driver=''
+ w.offers=w.offers.filter(o=>w.players[o.from]!==p&&w.players[o.to]!==p)
+ stripWeapon(p)
+ w.dead.push({x:p.x,y:p.y,bag:p.bag})
+ Object.assign(p,spawnHero(w,p.role))
+}
+function metabolism(p:Hero,moving:boolean,running:boolean){
+ const hour=3000
+ p.alertness=Math.min(100,Math.max(0,p.alertness+(p.wake?11:-4)/hour))
+ const working=running||moving&&!!p.bag.power_05
+ p.water=Math.max(0,p.water-3*(working?1.4:1)/hour)
+ p.food=Math.max(0,p.food-2/hour)
+ p.rest=moving?0:Math.min(cfg.hz+1,p.rest+1)
+ const recovery=(moving?3:p.rest>cfg.hz?9:0)*(p.water<30?.7:1)
+ p.energy=Math.min(100,Math.max(0,p.energy+(running?-11:recovery)/cfg.hz))
+ if(p.energy<20)p.winded=true
+ if(p.energy>=30)p.winded=false
+ p.damage+=((p.water?0:4)+(p.food?0:2))/hour
+ if(p.damage>=1-1e-9){p.hp--;p.damage=0}
+}
+export function stepRoom(w:World,inputs:Map<string,Input>){
+ if(!inputs.size)return
+ for(let i=0;i<20;i++){
+ const asleep=[...inputs.keys()].every(id=>w.players[id].wake>0)
+ const preparing=w.campaign.uptime<4*hour
+ const powered=w.charge>0,spoiled=w.spoiled
+ tick(w,inputs)
+ if(!asleep)return
+ if((powered&&!w.charge)||spoiled!==w.spoiled||preparing&&w.campaign.uptime===4*hour||w.campaign.scheduled===w.t){
+ for(const id of inputs.keys())w.players[id].wake=0
+ return
+ }
+ if([...inputs.keys()].some(id=>!w.players[id].wake))return
+ }
+}
+export function tick(w:World,inputs:Map<string,Input>){
+ if(w.power){
+ w.charge-=loadWatts(w)/(3000*.9)
+ if(w.charge<1e-8)w.charge=0
+ }
+ if(w.caseTaken&&!w.spoiled&&!w.sent&&!(w.stored&&cooling(w))&&--w.cold<=0)w.spoiled=true
+ w.t++;if(w.offers.length)w.offers=w.offers.filter(o=>o.until>w.t&&canGive(w,o.from,o.to,o.item))
+ updateCampaign(w);w.events=w.events.filter(e=>w.t-e.t<8)
+ for(const [id,d] of inputs){
+ const p=w.players[id],car=w.driver===id
+ if(p.cool)p.cool--
+ if(d.run&&(d.x||d.y))interrupt(p)
+ if(advanceReload(p,1000/cfg.hz))w.events.push({x:p.x,y:p.y,type:'use',t:w.t})
+ if(!p.online)continue
+ for(const zone of p.body){
+ p.hp-=zone.loss/cfg.hz
+ if(zone.remaining&&!--zone.remaining)zone.loss=0
+ }
+ const leg=Math.max(...p.body.slice(6).map(z=>z.trauma))
+ if(p.wake&&(d.x||d.y||!canSleep(w,p)))p.wake=0
+ const sprint=(p.alertness>=10||p.energy>=75)&&leg<70&&d.run&&!d.slow&&!p.winded&&!car
+ const speed=d.slow?1.7:sprint?cfg.run:p.bag.power_05?2.7:cfg.walk
+ const {x,y}=p
+ move(w,p,d,car?cfg.drive:speed*(leg>=45?.65:1)*(p.food<25&&p.bag.power_05?.9:1),car)
+ const moving=!car&&(p.x!==x||p.y!==y)
+ metabolism(p,moving,moving&&sprint)
+ if(p.wake&&w.t>=p.wake)p.wake=0
+ if(p.hp<=0){respawn(w,p);continue}
+ if(car)Object.assign(w.sites[1],{x:p.x,y:p.y})
+ }
+ for(const z of w.mobs){
+ if(z.cool)z.cool--
+ if(z.strike){
+ const a=z.strike,elapsed=(w.t-a.start)/cfg.hz
+ const victim=w.players[a.target]
+ if(elapsed<1.23){
+ if(!a.hit&&elapsed>=.42&&elapsed<.58&&victim?.online&&w.driver!==a.target&&dist(z,victim)<=1.25&&visible(w,z,victim,false)){
+ const dx=victim.x-z.x,dy=victim.y-z.y
+ if(dx*a.x+dy*a.y>=Math.cos(32.5*Math.PI/180)*Math.hypot(dx,dy)){
+ a.hit=true
+ injure(victim,(w.t+w.mobs.indexOf(z))%zones.length,cfg.attack,w.t%3===0)
+ w.events.push({x:victim.x,y:victim.y,t:w.t,type:'hurt'})
+ if(victim.hp<=0)respawn(w,victim)
+ }
+ }
+ continue
+ }
+ z.strike=undefined
+ }
+ const p=Object.entries(w.players).filter(([id,a])=>a.online&&id!==w.driver&&dist(a,z)<13&&visible(w,z,a)).sort((a,b)=>dist(a[1],z)-dist(b[1],z))[0]?.[1]
+ const q=w.noise.end>w.t&&dist(w.noise,z)<28?w.noise:p
+ if(!q)continue
+ if(q===p&&!z.cool&&dist(z,p)<=1.25&&visible(w,z,p,false)){
+ const dx=p.x-z.x,dy=p.y-z.y,len=Math.hypot(dx,dy)
+ z.strike={start:w.t,target:Object.keys(w.players).find(id=>w.players[id]===p)!,x:len?dx/len:1,y:len?dy/len:0,hit:false}
+ }else if(dist(z,q)>.85)move(w,z,{x:q.x-z.x,y:q.y-z.y},2)
+ }}
+
+
+
+// Дома занимают 14 × 12 м. Резервируем ещё по 3 м по периметру.
+export function checkLots(w:World){
+ const lots=w.sites.filter((_,i)=>i!==1).map(s=>({...s,left:s.x-10,right:s.x+10,bottom:s.y-9,top:s.y+9}))
+ for(const [i,a] of lots.entries()){
+ if(!Number.isFinite(a.x+a.y)||a.x<870||a.x>1120||a.y<890||a.y>1030)throw Error('Дом за границей участка')
+ for(const b of lots.slice(i+1)){
+ if(intersection(a,b))throw Error('Пересечение участков')
+ }
+ }
+}
+export function spawnHero(w:World,role:string){
+ const p=hero(role)
+ p.x=w.sites[0].x;p.y=w.sites[0].y-5
+ return p
+}
+export function district(key:string){
+ const w=fresh()
+ if(!key){checkLots(w);return w}
+ let seed=123
+ for(const c of key)seed=(Math.imul(seed,31)+c.charCodeAt(0))>>>0
+ function pick(n:number){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return Math.floor(seed/4294967296*n)}
+ w.region=key
+ if(regions[key]){
+ const places=layout(regions[key])
+ places.forEach(({x,y,id},i)=>{
+ if(i<5)Object.assign(w.sites[i],{x,y})
+ else w.sites.push({x,y,id:'osm/way/'+id,empty:false,open:false})
+ })
+ }else{
+ const xs=[900,926,952,978,1004,1030,1056,1082,1108]
+ const ys=[920,948,976,1004]
+ const slots=ys.flatMap(y=>xs.map(x=>({x,y})))
+ const used=[0,1,2+pick(3),14+pick(3),25+pick(2)+9*pick(2)]
+ for(const i of [2,3,4])Object.assign(w.sites[i],slots[used[i]])
+ Object.assign(w.sites[1],{x:913,y:907})
+ for(const [j,pos] of slots.entries()){
+ if(used.includes(j)||pick(100)<40)continue
+ w.sites.push({...pos,id:'house'+j,empty:false,open:false})
+ }
+ }
+ w.mobs.forEach((m,j)=>{
+ const s=w.sites[2+Math.min(2,Math.floor(j/2))]
+ m.x=s.x+(j%3-1)*4;m.y=s.y-9-j%2
+ })
+ checkLots(w)
+ return w
+}
