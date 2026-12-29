@@ -12,7 +12,7 @@ export const labels:Record<string,string>={
  place_of_worship:'Храм',sports_centre:'Спортзал',hardware:'Инструменты',post_office:'Почта',shop:'Магазин',
  unknown:'Здание',abandoned:'Заброшено',diagnostics:'Диагностика',ward:'Палаты',camp:'Лагерь',pier:'Причал'
 }
-export type Use={kind:string,source:string,confidence:number,ref:string,entrance?:string,campus?:string}
+export type Use={kind:string,source:string,confidence:number,ref:string,entrance?:string,frontage?:string,campus?:string}
 export type Campus={id:string,kind:string,main:string,buildings:string[],sources:string[]}
 export type FunctionPlan={uses:Record<string,Use[]>,campuses:Campus[],unplaced:Diagnostic[]}
 export const roleName=(kind:string)=>labels[kind]??labels.unknown

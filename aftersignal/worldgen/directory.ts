@@ -26,7 +26,7 @@ export function directory(base:string){
    for await(const part of req){raw+=part;if(raw.length>256)return respond(413)}
    const {key,operation}=JSON.parse(raw)
    const spot=typeof key==='string'&&identify(key)
-   if(!spot||(!spot.mapped&&key!==locationKey(spot.lat,spot.lon)+'~'+spot.terrain))return respond(400)
+   if(!spot||spot.terrain==='training'||(!spot.mapped&&key!==locationKey(spot.lat,spot.lon)+'~'+spot.terrain))return respond(400)
    const code=worldCode(key)
    const next={...data}
    if(operation==='store'){

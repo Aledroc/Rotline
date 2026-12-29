@@ -1,3 +1,4 @@
+import {useRoom} from './interiors/actions.ts'
 import {directions} from './worldgen/transport.ts'
 import {directory} from './worldgen/directory.ts'
 import {restore} from './persistence.ts'
@@ -95,6 +96,14 @@ function join(ws:import('ws').WebSocket,req:import('node:http').IncomingMessage)
  }
  return
  }
+ if(key==='RoomUse'){
+  const intent=message.intent
+  if(!scene||!intent||typeof intent.subject!=='string'||typeof intent.op!=='string'||
+   !Number.isSafeInteger(intent.rev)||last===w.t||!useRoom(w,id,intent)){
+   ws.send(JSON.stringify({conflict:'room'}));return
+  }
+  dirty=true;last=w.t;return
+ }
  if(key==='KeyE'&&door){
  const expected=doorRequest(w,id)
  if(!expected||expected.id!==door.id||expected.rev!==door.rev||expected.open!==door.open){
@@ -117,12 +126,14 @@ function join(ws:import('ws').WebSocket,req:import('node:http').IncomingMessage)
   return
  }
  })
- ws.on('close',()=>{clients.delete(ws);inputs.delete(id);p.online=false;p.wake=0;w.offers=w.offers.filter(o=>o.from!==id&&o.to!==id);dropCargo(w,id);if(w.driver===id)w.driver='';save();if(!clients.size)rooms.delete(key)})
+ ws.on('close',()=>{clients.delete(ws);inputs.delete(id);p.online=false;p.wake=0;delete p.job;w.offers=w.offers.filter(o=>o.from!==id&&o.to!==id);dropCargo(w,id);if(w.driver===id)w.driver='';save();if(!clients.size)rooms.delete(key)})
 }
 function step(){
  if(!inputs.size)return
  const prev=w.t
+ const hasWork=Object.values(w.players).filter(p=>p.job)
  stepRoom(w,inputs)
+ if(hasWork.some(p=>!p.job))dirty=true
  if(dirty||Math.floor(prev/20)!==Math.floor(w.t/20)){save();dirty=false}
  const msg=JSON.stringify(w)
  for(const [ws,id] of clients){

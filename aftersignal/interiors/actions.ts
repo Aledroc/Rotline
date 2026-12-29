@@ -1,0 +1,276 @@
+import type {World} from '../sim.ts'
+import {distance,byId} from '../worldgen/spatial.ts'
+import {axis,offset,nearest,leftNormal,lerp} from '../worldgen/shape.ts'
+import {change,doorwayFree,floorAt,isOpen,localWalls,planAt,pointOf,sceneOf,setOpen,traversable,
+ type Patch,type Piece,type Position} from '../worldgen/scene.ts'
+import {floorOf} from './layout.ts'
+import {stock,labelOf} from './supplies.ts'
+import {palette} from './presets.ts'
+import type {Fixture,Interior} from './model.ts'
+
+type Character=World['players'][string]
+export type Intent={subject:string,op:string,rev:number}
+export type Option=Intent & {
+ label:string,object:string,seconds:number,noise:number,hands:0|1|2,tool?:string,reason?:string,
+ point:Position,dist:number,manual?:boolean,execute:()=>void
+}
+type Extras=Partial<Pick<Option,'noise'|'hands'|'tool'|'reason'|'manual'>>
+function choice(w:World,p:Character,v:{id:string},object:string,q:Position){
+ const rev=w.geo?.changes[v.id]?.rev??0
+ return (op:string,label:string,seconds:number,execute:()=>void,extra:Extras={}):Option=>({
+  op,label,subject:v.id,object,point:q,dist:distance(p,q),rev,seconds,execute,noise:0,hands:1,...extra
+ })
+}
+const note=(w:World,p:Character,text:string,seconds=4)=>{p.notice={text,until:w.t+seconds*20}}
+function event(w:World,q:Position,type:string,noise=0){
+ const pos={x:q.x,y:q.y,level:q.level??0}
+ w.events.push({...pos,t:w.t,type})
+ if(noise)w.noise={...pos,end:w.t+Math.max(14,noise*3)}
+}
+function ownerInside(w:World,p:Character,e:Piece){
+ const s=sceneOf(w)!
+ return planAt(s,p)?.id===e.owner
+}
+export function lockFor(w:World,p:Character,e:Piece){
+ if(w.geo?.changes[e.id]?.unlocked)return
+ if(e.key)return e.key
+ const s=sceneOf(w)
+ if(w.region==='training'&&e.owner===w.sites[0].plan&&!e.interior&&e.id!==s?.plans.get(e.owner)?.entry&&
+  !ownerInside(w,p,e))return e.owner+'/latch'
+}
+export function canUnlock(p:Character,key?:string){
+ return !key||p.accessKeys.includes(key)&&p.bag.pocket_03>0
+}
+function lockOptions(w:World,p:Character,options:Option[],pick:ReturnType<typeof choice>,key:string,onOpen:()=>void){
+ const has=canUnlock(p,key)
+ if(!key.endsWith('/latch'))options.push(pick('unlock','Открыть ключом',.6,onOpen,{
+  tool:'Ключ этого замка',reason:has?undefined:'Нужен ключ этого этажа и смены'
+ }))
+ options.push(pick('force','Открыть с шумом',p.bag.melee_01?4:8,()=>{
+  onOpen()
+  event(w,p,'crack',26)
+ },{noise:26,hands:2,manual:true,tool:p.bag.melee_01?'Монтировка':'Без инструмента дольше'}))
+}
+export function portalOptions(w:World,id:string,e:Piece){
+ const p=w.players[id],s=sceneOf(w)!
+ const q={...nearest(p,{a:lerp(e.a,e.b,.06),b:lerp(e.a,e.b,.94)}),level:e.level}
+ const list:Option[]=[]
+ if(e.level!==p.level||distance(q,p)>1.4||!traversable(s,w,p,q,'hand',e.id))return list
+ const state=w.geo!.changes[e.id]??{}
+ const target=e.interior?floorAt(w,p)?.zones.find(z=>z.id===(e as {room?:string}).room):undefined
+ const object=e.kind==='door'?target?.label??'Дверь':e.kind==='window'?'Окно':e.kind==='glass'?'Стекло поста':e.interior?'Перегородка':'Несущая стена'
+ const pick=choice(w,p,e,object,q)
+ if(e.kind==='door'){
+  const open=isOpen(w,e)
+  const key=lockFor(w,p,e)
+  const canClose=doorwayFree(e,[...Object.values(w.players),...w.mobs])
+  const toggle=()=>{
+   if(!e.interior&&!open){
+    const plan=s.plans.get(e.owner)!
+    if(!floorOf(s,plan)&&!w.geo!.legacyHalls?.includes(plan.id)){
+     note(w,p,'Функция известна, помещение не размещено');return
+    }
+   }
+   setOpen(w,e,!open)
+   if(key||w.region==='training'&&e.owner===w.sites[0].plan)w.geo!.changes[e.id].unlocked=true
+   if(e.id!==s.plans.get(e.owner)?.entry&&e.owner===w.sites[4].plan)event(w,q,'gate',17)
+  }
+  if(key&&!open)lockOptions(w,p,list,pick,key,toggle)
+  else list.push(pick(open?'close':'open',open?'Закрыть дверь':'Открыть дверь',0,toggle,
+   {reason:state.broken?'Сломана':open&&!canClose?'Проход занят':undefined,noise:e.heavy?12:3}))
+ }else if(e.kind==='window'||e.kind==='glass'){
+  if(!state.broken&&!e.interior)list.push(pick('window',state.open?'Закрыть окно':'Открыть окно',.5,
+   ()=>change(w,e.id,{open:!state.open}),{noise:2}))
+  if(!state.broken)list.push(pick('smash','Разбить стекло',.6,()=>{
+   change(w,e.id,{open:true,broken:true});event(w,q,'glass',22)
+  },{noise:22,hands:2,manual:true}))
+  if(!e.interior&&(state.open||state.broken)){
+   const mid=pointOf(e),n=leftNormal(axis(e.a,e.b))
+   const side=(p.x-mid.x)*n.x+(p.y-mid.y)*n.y>0?-1:1
+   const dest={...offset(mid,n,.75*side),level:e.level}
+   const ok=e.level===0&&traversable(s,w,p,dest,'walk',e.id)
+   list.push(pick('climb','Перелезть',1.45,()=>Object.assign(p,dest),{
+    noise:6,hands:2,manual:true,reason:e.level?'Высокий этаж':!ok?'Нет площадки с другой стороны':undefined}))
+  }
+ }else if(e.kind!=='arch'){
+  list.push(pick('inspect','Осмотреть',.25,()=>{
+   note(w,p,e.interior?'Внутренняя перегородка · 10 см':e.shared?'Общая опора двух зданий · разбирать нельзя':'Несущая стена · 18 см · разбирать нельзя')
+  },{hands:0,manual:true}))
+ }
+ return list
+}
+export function nearbyFixtures(w:World,p:Position,reach=1.4){
+ const s=sceneOf(w),f=floorAt(w,p)
+ if(!s||!f)return []
+ return f.fixtures.filter(v=>!w.geo!.changes[v.id]?.broken&&distance(p,v.face)<=reach&&
+  ((p.x-v.face.x)*(v.face.x-v.centre.x)+(p.y-v.face.y)*(v.face.y-v.centre.y))>=-.001&&
+  traversable(s,w,p,v.face,'hand',v.id)).sort((a,b)=>distance(p,a.face)-distance(p,b.face)||byId(a,b))
+}
+export function usableBed(w:World,p:Position){
+ return nearbyFixtures(w,p).find(v=>v.kind==='cot'&&!v.binding)
+}
+function take(w:World,p:Character,f:Interior,v:Fixture,state:Patch){
+ if(state.empty)return
+ const items=stock(w,f,v)
+ const grants=v.grants
+ if(grants&&!p.accessKeys.includes(grants)){
+  p.accessKeys.push(grants)
+  items.unshift('pocket_03')
+ }
+ for(const item of items)p.bag[item]=(p.bag[item]??0)+1
+ change(w,v.id,{empty:true,open:true})
+ note(w,p,(items.length?'Взято · '+items.map(labelOf).join(', '):'Пусто')+
+  (grants?' · '+(grants.endsWith('/flat')?'квартира':'служебный замок')+' · этаж '+(v.level+1):''))
+}
+function availableLink(w:World,p:Character,v:Fixture,other:string){
+ const scene=sceneOf(w)!,plan=scene.plans.get(other)
+ if(!plan||Math.abs(plan.level-p.level)!==1)return
+ const exit=floorOf(scene,plan)?.fixtures.find(t=>t.link?.includes(v.owner)&&distance(t.stand,v.stand)<.01)
+ if(!exit||!traversable(scene,w,exit.stand,exit.stand))return
+ return exit.stand
+}
+
+function fixtureOptions(w:World,id:string,f:Interior,v:Fixture){
+ const p=w.players[id],list:Option[]=[]
+ const state=w.geo!.changes[v.id]??{}
+ const def=palette[v.kind]
+ const pick=choice(w,p,v,v.name,v.face)
+ if(v.link){
+  for(const plan of v.link){
+   const dest=availableLink(w,p,v,plan)
+   if(!dest)continue
+   const up=dest.level!>p.level
+   const near=distance(p,v.stand)<=.95
+   list.push(pick(up?'up':'down',(up?'Подняться':'Спуститься')+' · этаж '+(dest.level!+1),1.2,()=>{
+    Object.assign(p,dest)
+    delete p.notice
+   },{noise:4,hands:0,reason:!near?'Встаньте перед первой ступенью':w.campaign.carrier===id?'Оставьте груз':undefined}))
+  }
+  return list
+ }
+ if(v.key&&!state.unlocked){
+  lockOptions(w,p,list,pick,v.key,()=>change(w,v.id,{unlocked:true,open:true}))
+  return list
+ }
+ if(!v.binding&&((def.action==='store'||def.action==='work')||v.grants)){
+  if(!state.empty)list.push(pick('take','Обыскать · '+v.name,v.kind==='lockbox'?2.4:1.2,
+   ()=>take(w,p,f,v,state),{noise:v.kind==='locker'?5:2}))
+  if(state.empty||state.open)list.push(pick('shut',(state.open?'Закрыть':'Открыть')+' · '+v.name+(state.empty?' · пусто':''),
+   .25,()=>change(w,v.id,{open:!state.open}),{noise:2,manual:state.empty}))
+ }
+ if(def.action==='read'||v.story||v.binding==='main'){
+  const text=v.story??(v.binding==='main'?'Основной пост · ':'')+f.program.story
+  list.push(pick('read','Прочитать · '+v.name,.25,()=>{
+   change(w,v.id,{read:true});note(w,p,text,5)
+  },{hands:0,manual:!!v.binding||!!state.read}))
+ }
+ if(def.action==='water'){
+  const amount=state.water??3000
+  list.push(pick('wash','Умыться · запас '+amount+' мл',1.25,()=>{
+   p.alertness=Math.min(100,p.alertness+3)
+   change(w,v.id,{water:amount-250})
+   note(w,p,'Техническая вода · осталось '+(amount-250)+' мл')
+  },{noise:3,reason:amount<250?'Вода закончилась':undefined}))
+ }
+ if(def.action==='power'){
+  const main=w.sites[0].plan===f.id
+  const on=main?w.lamps:state.lit
+  list.push(pick('light',on?'Выключить свет':'Включить свет',.25,()=>{
+   change(w,v.id,{lit:!on})
+   if(main)w.lamps=!on
+   else if(!on)p.bag.power_01--
+  },{noise:1,reason:main&&!w.charge?'Нужно подключить блок':!main&&!on&&!p.bag.power_01?'Нужна батарейка AA':undefined,
+   tool:main?'Малый контур':'Батарейка AA'}))
+ }
+ if(def.action==='listen'){
+  const main=w.sites[0].plan===f.id
+  list.push(pick('listen',main?(w.radio?'Выключить радио':'Включить радио'):'Проверить эфир',.6,()=>{
+   if(main)w.radio=!w.radio
+   else note(w,p,w.sent?'«Вижу вашу лампу. Уже иду».':'87,4 МГц · сигнал у прачечной')
+   change(w,v.id,{read:true})
+  },{noise:5,reason:main&&!w.charge?'Нет питания':!main&&!p.bag.signal_01&&!p.bag.signal_02?'Нужен приёмник':undefined}))
+ }
+ if(v.kind==='cold'&&f.id===w.sites[0].plan){
+  list.push(pick('chill',w.fridge?'Выключить холодильник':'Включить холодильник',.25,()=>{
+   w.fridge=!w.fridge;change(w,v.id,{lit:w.fridge})
+  },{reason:w.charge?undefined:'Нет питания'}))
+ }
+ if(def.action==='screen'){
+  const clear=!Object.values(w.players).some(a=>a.level===f.level&&distance(a,v.centre)<.98)
+  list.push(pick('screen',state.open?'Раздвинуть ширму':'Сложить ширму',.5,
+   ()=>change(w,v.id,{open:!state.open}),{noise:2,reason:state.open&&!clear?'Место занято':undefined}))
+ }
+ if(def.action==='rest'||def.action==='sleep'){
+  list.push(pick('rest','Передохнуть',2,()=>{
+   p.energy=Math.min(100,p.energy+15);note(w,p,'Силы восстановлены · '+Math.ceil(p.energy))
+  },{hands:0,reason:p.energy>=100?'Силы полны':undefined}))
+ }
+ if(v.binding&&v.binding!=='main'){
+  const detail=v.binding==='bed'?'T · Спать до 4 часов':v.binding==='service'?
+   w.sites[4].empty?'Блок снят':'Резервный блок · 600 Вт·ч':w.caseTaken?'Кейс взят':'Термокейс с препаратами · 6 игровых часов'
+  list.push(pick('inspect','Осмотреть · '+v.name,.25,()=>note(w,p,detail),{hands:0,manual:true}))
+ }
+ return list
+}
+export function roomOptions(w:World,id:string){
+ const p=w.players[id]
+ if(!p||!w.geo?.interiors||w.driver===id||p.track||!p.online)return []
+ const f=floorAt(w,p)
+ const list=f?nearbyFixtures(w,p).flatMap(v=>fixtureOptions(w,id,f,v)):[]
+ for(const wall of localWalls(w,p))list.push(...portalOptions(w,id,wall))
+ return list.sort((a,b)=>a.dist-b.dist||a.subject.localeCompare(b.subject,'en'))
+}
+export const intentOf=({subject,op,rev}:Intent):Intent=>({subject,op,rev})
+function match(w:World,id:string,intent:Intent){
+ return roomOptions(w,id).find(x=>x.subject===intent.subject&&x.op===intent.op&&x.rev===intent.rev)
+}
+export function cancelRoomJob(w:World,p:Character,reason='Действие прервано'){
+ if(!p.job)return
+ delete p.job
+ note(w,p,reason,2)
+}
+export function useRoom(w:World,id:string,intent:Intent){
+ const p=w.players[id]
+ if(!p?.online||p.job||p.reloading||p.wake||p.hp<=0)return false
+ const option=match(w,id,intent)
+ if(!option)return false
+ if(option.reason){note(w,p,option.reason);return true}
+ const {x,y,level}=p
+ if(option.seconds){
+  p.job={...intentOf(option),until:w.t+Math.ceil(option.seconds*20),start:w.t,origin:{x,y,level},damage:p.hp}
+  if(option.op==='force')event(w,p,'scrape',option.noise)
+ }else{
+  option.execute()
+  event(w,option.point,'use',option.noise)
+ }
+ return true
+}
+export function workRoom(w:World,id:string,moving:boolean){
+ const p=w.players[id],job=p.job
+ if(!job)return false
+ if(moving||!p.online||p.hp<=0||p.hp<job.damage-.01||p.level!==job.origin.level||
+    distance(p,job.origin)>.12||p.reloading||p.wake){cancelRoomJob(w,p);return true}
+ if((w.geo!.changes[job.subject]?.rev??0)!==job.rev){
+  cancelRoomJob(w,p,'Объект изменился · действие отменено');return true
+ }
+ if(job.op==='force'&&(w.t-job.start)%20===0)event(w,p,'scrape',26)
+ if(w.t<job.until)return false
+ const option=match(w,id,job)
+ if(!option||option.reason){cancelRoomJob(w,p,option?.reason??'До цели не дотянуться');return true}
+ delete p.job
+ option.execute()
+ event(w,option.point,'use',option.noise)
+ return true
+}
+export function defaultRoomOption(w:World,id:string){
+ const options=roomOptions(w,id)
+ return options.find(o=>!o.manual&&!o.reason)??options.find(o=>!o.manual)??options.find(o=>o.op==='force')
+}
+export function roomPrompt(w:World,id:string,option?:Option){
+ const p=w.players[id]
+ if(!option)return
+ if(option.op==='force'||option.op==='unlock'&&option.reason)return {
+  label:'Заперто · удерживайте E',run:()=>note(w,p,'Нужен подходящий ключ. Удерживайте E для шумного вскрытия.')}
+ const label=option.reason??option.label
+ return {label,intent:intentOf(option),run:()=>useRoom(w,id,option)}
+}

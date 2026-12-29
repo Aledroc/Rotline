@@ -1,3 +1,4 @@
+import {layoutMap} from '../interiors/layout.ts'
 import {inflatePlan,packPlan,type PackedPlan} from './plan-codec.ts'
 import {createScene,type DistrictMap,type Scene,type Plan} from './scene.ts'
 import {interest,cells,around,byId,cellId,type Traveller,type Bounds,type XY} from './spatial.ts'
@@ -39,9 +40,16 @@ export function nextTiles(scene:Scene,state:RegionStream,p:Traveller,full=false)
  const bounds=limits(warm)
  const {plans,masks,roads,...summary}=scene.map
  const include=(item:{bounds:Bounds})=>hits(item.bounds,warm)&&!hits(item.bounds,prior)
+ const {groups}=layoutMap(scene)
+ // Stair landings rely on every section of a building, including floors with setbacks.
+ const requested=new Set(scene.index.query(bounds).filter(p=>hits(p.bounds,warm)).map(p=>p.building))
+ const load=[...requested].flatMap(id=>{
+  const stack=groups.get(id)!
+  return stack.some(p=>hits(p.bounds,prior))?[]:stack
+ })
  const packet:Tiles={
   key:scene.map.header.id,serial:++state.serial,warm:[...warm],
-  plans:scene.index.query(bounds).filter(include).sort(byId),
+  plans:load.sort(byId),
   masks:scene.obstacles.query(bounds).filter(include).sort(byId),
   roads:scene.roads.query(bounds).filter(include).sort(byId)
  }
@@ -93,9 +101,18 @@ export function receiveTiles(previous:Scene|undefined,packet:Tiles){
   return [...entries.values()].sort(byId)
  }
  const keep=(v:{bounds:Bounds})=>hits(v.bounds,warm)
- return createScene({...base,
-  plans:merge(old?.index.query(bounds).filter(keep)??[],packet.plans),
+ const kept=old?[...layoutMap(old).groups.values()].filter(stack=>stack.some(keep)).flat():[]
+ const current=createScene({...base,
+  plans:merge(kept,packet.plans),
   masks:merge(old?.obstacles.query(bounds).filter(keep)??[],packet.masks),
   roads:merge<Road>(old?.roads.query(bounds).filter(keep)??[],packet.roads)
  },warm)
+ if(old){
+  const before=layoutMap(old),after=layoutMap(current)
+  for(const p of kept){
+   const prior=before.results.get(p.id)
+   if(prior)after.results.set(p.id,prior)
+  }
+ }
+ return current
 }

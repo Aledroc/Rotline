@@ -7,6 +7,7 @@ import {buildPerimeters} from './doors.ts'
 import {cropMasks,mappedParcels,fillParcels} from './terrain.ts'
 import {createScene,carFits,doorwayPoint,traversable,planAt,
  type Scene,type DistrictMap,type Plan,type Header,type Landmark,type Overview} from './scene.ts'
+import {trainingSites} from './training.ts'
 import {findRoute} from './route.ts'
 import {checkAccess} from './roads.ts'
 import type {Layer} from './osm.ts'
@@ -176,6 +177,7 @@ export function generate(layer:Layer,recipe:Recipe){
   cot:{x:0,y:0},case:{x:0,y:0},overview:{header,paths:[],footprints:[],water:[],green:[]}}
  const scene=createScene(map)
  reserveLandmarks(scene)
+ if(recipe.terrain==='training')trainingSites(scene)
  verifyMap(scene)
  map.overview=overview(map)
  const lost=ground.filter(p=>!p.entry&&p.usable).map(p=>({id:p.id,cause:'Не подтверждён наружный вход'}))

@@ -9,7 +9,7 @@ import {lerp} from '../worldgen/shape.ts'
 import {planAt} from '../worldgen/scene.ts'
 import {restore} from '../persistence.ts'
 
-for(const key of [OSM[0].map.id,OSM[1].fill.id,'55.79,49.12~city']){
+for(const key of [OSM[0].map.id,OSM[1].fill.id,'55.79,49.12~city','training']){
  test('Зелёная лампа пешком • '+key,()=>{
   const scene=buildScene(key),w=district(key,scene)
   const p=w.players.walker=spawnHero(w,'mechanic')
@@ -66,8 +66,22 @@ for(const key of [OSM[0].map.id,OSM[1].fill.id,'55.79,49.12~city']){
   follow(toVan.slice().reverse());follow(toGarage);follow(toStation)
   visit(station,/Обыскать/)
   assert.equal(p.bag.signal_02,1)
-  follow(toClinic);visit(clinic,/резервный блок/)
+  follow(toClinic)
+  if(key==='training'){
+   go(lerp(clinic.outside!,clinic.door!,1/3))
+   use(/Открыть дверь/)
+   go(clinic)
+   go({x:1104,y:996});go({x:1104,y:995.25})
+   use(/Открыть дверь/)
+   go({x:1104,y:991});go(scene.map.service!)
+   use(/резервный блок/)
+   assert.equal(p.bag.power_05,1)
+   go({x:1104,y:991});go({x:1104,y:996})
+   go({x:1103,y:996.7})
+   use(/Открыть дверь/)
+  }else visit(clinic,/резервный блок/)
   go(caseSpot(w));use(/термокейс/)
+  if(key==='training')go({x:1103,y:996})
   assert.equal(p.bag.clinic_12,1)
   go(clinic);follow(back);go(home)
   use(/Подключить блок/);use(/Убрать кейс/)

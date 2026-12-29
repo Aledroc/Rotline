@@ -1,9 +1,12 @@
+import {floorOf,layoutMap} from '../interiors/layout.ts'
+import type {Interior} from '../interiors/model.ts'
 import {readFileSync} from 'node:fs'
 import {createHash} from 'node:crypto'
 import {gunzipSync} from 'node:zlib'
 import {Worker,isMainThread,workerData,parentPort} from 'node:worker_threads'
 import {locationKey} from '../earth.ts'
-import {identify,OSM,terrainNames} from './catalog.ts'
+import {trainingLayer} from './training.ts'
+import {identify,OSM,terrainNames,TRAINING} from './catalog.ts'
 import {attachView,firstView,type InitialView} from './sync.ts'
 import {unpack} from './pack.ts'
 import {syntheticLayer} from './terrain.ts'
@@ -23,6 +26,8 @@ export function buildScene(key:string,verify=false){
   return scene
  }
  const {terrain,lat,lon}=spot
+ if(key===TRAINING)return generate(trainingLayer(),{name:'Зелёная лампа',id:key,kind:'synthetic',mode:'map',
+  lat,lon,source:'gdd-training-v1',date:'',seed:'green-lamp',terrain}).scene
  if(locationKey(lat,lon)+'~'+terrain!==key)throw Error('Нужна точка суши')
  const layer=syntheticLayer(key,terrain)
  return generate(layer,{name:terrainNames[terrain],id:key,kind:'synthetic',mode:'fill',lat,lon,
@@ -30,7 +35,14 @@ export function buildScene(key:string,verify=false){
 }
 if(!isMainThread&&workerData?.task==='prepareDistrict'){
  const scene=buildScene(workerData.key)
- parentPort!.postMessage({map:scene.map,view:firstView(scene)})
+ const floors:Interior[]=[]
+ for(const s of scene.map.places){
+  if(!s.plan)continue
+  const f=floorOf(scene,scene.plans.get(s.plan))
+  if(!f)throw Error('Недоступная точка задания '+s.plan)
+  floors.push(f)
+ }
+ parentPort!.postMessage({map:scene.map,view:firstView(scene),floors})
 }
 
 const cache=new Map<string,Promise<Scene>>()
@@ -43,9 +55,11 @@ export function loadScene(key:string):Promise<Scene>{
  loading++
  const task=new Promise<Scene>((resolve,reject)=>{
   const worker=new Worker(new URL('./loader.ts',import.meta.url),{workerData:{task:'prepareDistrict',key}})
-  worker.once('message',({map,view}:{map:DistrictMap,view:InitialView})=>{
+  worker.once('message',({map,view,floors}:{map:DistrictMap,view:InitialView,floors:Interior[]})=>{
    try{
     const scene=createScene(map)
+    const {results}=layoutMap(scene)
+    for(const f of floors)results.set(f.id,{plan:scene.plans.get(f.id)!,floor:f,errors:f.errors})
     attachView(scene,view)
     resolve(scene)
    }catch(e){reject(e)}

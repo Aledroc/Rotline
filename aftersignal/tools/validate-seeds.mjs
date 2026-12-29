@@ -10,12 +10,19 @@ import {occupiesRoad} from '../worldgen/roads.ts'
 import {inShape} from '../worldgen/shape.ts'
 import {inflatePlan,packPlan} from '../worldgen/plan-codec.ts'
 
+import {recipes} from '../interiors/presets.ts'
+import {prepareBuilding} from '../interiors/layout.ts'
+import {boxInside} from '../interiors/geometry.ts'
+import {logicalAccess,disconnected} from '../interiors/navigation.ts'
+import {touches} from '../worldgen/spatial.ts'
+const start=performance.now()
 const count=Number(process.argv[2]||1000)
 assert.ok(Number.isInteger(count)&&count>0)
 const kinds=['laundry','hospital','police','garage','house','detached','apartments','terrace','supermarket',
  'convenience','pharmacy','clinic','fire_station','car_repair','fuel','warehouse','industrial','school','library',
  'hotel','restaurant','office','station','farm','barn','place_of_worship','sports_centre','hardware','post_office','unknown']
-const counts=Object.fromEntries(kinds.map(kind=>[kind,{attempted:0,approved:0,retried:0,voids:0,rejected:0,courts:0}]))
+for(const kind of Object.keys(recipes))if(!kinds.includes(kind))kinds.push(kind)
+const counts=Object.fromEntries(kinds.map(kind=>[kind,{attempted:0,approved:0,retried:0,voids:0,rejected:0,courts:0,floors:0,simplified:0,rooms:0,fixtures:0,stairs:0,attempts:0,secure:0,locks:0}]))
 const faults=[]
 const samples=Array.from({length:count},(_,i)=>i)
 for(const n of samples){
@@ -71,6 +78,44 @@ for(const n of samples){
    for(const road of roads.filter(r=>Math.abs(p.anchor.x-r.a.x)<100&&Math.abs(p.anchor.y-r.a.y)<100)){
     assert.equal(occupiesRoad(p.shape,road,2),false)
    }
+   if(!process.env.SURFACES_ONLY){
+    const stack=prepareBuilding(plans.filter(q=>q.building===id),{seed})
+    for(const entry of stack){
+     const f=entry.floor
+     if(!f)throw Error(entry.plan.id+' / '+JSON.stringify(entry.errors))
+     assert.ok(!disconnected(f),'Пешком')
+     assert.ok(!disconnected(f,true),'С тележкой')
+     assert.ok(logicalAccess(f).ok)
+     if(!f.level)assert.ok(f.primary&&f.access,'Потеряно хранилище')
+     for(const [j,obj] of f.fixtures.entries()){
+      assert.equal(obj.level,f.level)
+      assert.ok(inShape(obj.stand,entry.plan.shape)&&inShape(obj.centre,entry.plan.shape))
+      assert.ok(boxInside(obj.bounds,f.outline.bounds))
+      assert.ok(Math.abs((obj.approach.right-obj.approach.left)-.8)<1e-7)
+      assert.ok(Math.abs((obj.approach.top-obj.approach.bottom)-.8)<1e-7)
+      for(const other of f.fixtures.slice(0,j)){
+       assert.ok(!touches(obj.bounds,other.bounds))
+       assert.ok(!touches(obj.approach,other.bounds)&&!touches(other.approach,obj.bounds))
+      }
+      if(obj.kind==='steps'){
+       stats.stairs++
+       assert.ok(obj.link.some(id=>id!==f.id&&stack.some(q=>q.floor?.id===id)))
+      }
+     }
+     if(f.program.secure){
+      stats.secure++
+      assert.ok(f.fixtures.some(v=>v.kind==='lockbox'))
+     }
+     stats.locks+=f.walls.filter(e=>e.key).length+f.fixtures.filter(o=>o.key).length
+     const positions=f.fixtures.filter(o=>o.role==='patient')
+     assert.equal(new Set(positions.map(o=>o.story)).size,positions.length)
+     stats.rooms+=f.zones.length
+     stats.fixtures+=f.fixtures.length
+     stats.simplified+=Number(f.simplified)
+     stats.attempts+=f.attempt+1
+     stats.floors++
+    }
+   }
    stats.approved++
   }catch(e){faults.push({id,reason:e.message})}
  }
@@ -79,9 +124,9 @@ const totals=Object.values(counts).reduce((a,v)=>{
  for(const [k,value] of Object.entries(v))a[k]=(a[k]||0)+value
  return a
 },{})
-const report={count,types:kinds.length,totals,counts,faults}
+const report={count,types:kinds.length,totals,counts,faults,elapsedMs:Math.round(performance.now()-start)}
 if(process.env.SEED_REPORT)writeFileSync(process.env.SEED_REPORT,JSON.stringify(report,null,2))
-console.log('GEN-01 • геометрия входов и опорных точек',count,'семян ×',kinds.length,'типов',totals,'ошибок',faults.length)
+console.log('GEN-01 • геометрия входов и опорных точек, проверенных этажей '+totals.floors+', '+report.elapsedMs+' мс',count,'семян ×',kinds.length,'типов',totals,'ошибок',faults.length)
 if(faults.length)console.error(faults.slice(0,8))
 assert.equal(faults.length,0)
 for(const [kind,v] of Object.entries(counts))assert.equal(v.approved,count,'Недостающее назначение '+kind)

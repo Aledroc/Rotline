@@ -21,6 +21,7 @@
   "include": [
     "*.ts",
     "worldgen/**/*.ts",
+    "interiors/**/*.ts",
     "tests/**/*.ts"
   ]
 }

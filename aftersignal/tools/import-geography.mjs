@@ -1,3 +1,4 @@
+import {preflight,verifyInteriors} from './plan-interiors.mjs'
 import {readSnapshot,source,regions} from './osm-source.mjs'
 import {extractLayer} from '../worldgen/osm.ts'
 import {generate} from '../worldgen/generate.ts'
@@ -32,6 +33,8 @@ for(const region of regions){
  function build(mode){
   const result=generate(layer,{...region,kind:'osm',id:seed+'~'+mode,mode,seed,source:source.digest,date:source.date})
   const {map}=result.scene
+  const interiors=preflight(result.scene,result.issues)
+  console.log(map.header.id,'• валидация этажей',interiors)
   const reasons=['']
   const choices={}
   for(const a of result.attempts){
@@ -39,7 +42,7 @@ for(const region of regions){
    const digits=choices[a.id]??''
    choices[a.id]=digits+reasons.indexOf(a.cause).toString(36)
   }
-  report[map.header.id]={issues:result.issues,reasons,choices}
+  report[map.header.id]={issues:result.issues,reasons,choices,interiors}
   if(dump){
    mkdirSync(dump,{recursive:true})
    writeFileSync(join(dump,terrain+'-'+mode+'.json'),JSON.stringify({
@@ -54,6 +57,7 @@ for(const region of regions){
  const loaded=JSON.parse(gunzipSync(bytes))
  for(const m of [a,b]){
   const stored=unpack(loaded,m.header.mode,true)
+  verifyInteriors(stored,report[m.header.id].interiors)
   assert.deepEqual(stored.map.places,m.places)
   assert.deepEqual(stored.map.plans.map(p=>p.id),m.plans.map(p=>p.id))
  }

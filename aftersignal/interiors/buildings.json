@@ -1,0 +1,62 @@
+{
+  "house": {
+    "entrance": "Прихожая", "rooms": ["living", "bath", "kitchen", "bedroom"],
+    "variants": [{"name": "family", "weight": 4}, {"name": "workroom", "weight": 2, "area": 80, "extend": ["study"]}],
+    "story": "В столовой четыре места. Один стул подпирал входную дверь."
+  },
+  "detached": {"base": "house", "story": "Возле запасного выхода собрали сумки для отъезда."},
+  "apartments": {
+    "entrance": "Подъезд", "rooms": ["living", "bath", "kitchen", "bedroom", "switchboard"],
+    "variants": [{"name": "landing", "weight": 3}, {"name": "joined", "weight": 2, "above": true, "extend": ["living", "study"]}],
+    "story": "За дверным косяком скрывался проход в соседнюю квартиру."
+  },
+  "terrace": {"base": "house", "entrance": "Тамбур", "rooms": ["living", "bath", "bedroom", "garden"], "story": "Соседи оставили калитки открытыми. Через сады есть обход."},
+  "supermarket": {
+    "entrance": "Кассы", "rooms": ["groceries", "cooler", "loading", "counter"],
+    "variants": [{"name": "market", "weight": 4}, {"name": "wholesale", "weight": 2, "rear": true, "extend": ["warehouse", "groceries"]}],
+    "story": "Под полками только пыль. За разгрузкой остался целый поддон."
+  },
+  "convenience": {"entrance": "Касса", "rooms": ["counter", "pantry", "cooler"], "story": "Роллета заклинила. Через нижнюю щель видно прилавок."},
+  "shop": {"base": "convenience", "rooms": ["counter", "stock"], "story": "На обороте ценника записан адрес временного склада."},
+  "pharmacy": {"entrance": "Витрины", "rooms": ["dispensing", "medical", "cooler"], "story": "На холодильнике предупреждение о повреждённой вилке."},
+  "clinic": {"entrance": "Ожидание", "rooms": ["exam", "treatment", "medical", "office"], "story": "Утренний приём перенесли в школу. Осталась пачка талонов."},
+  "diagnostics": {"base": "clinic", "rooms": ["exam", "sterile", "treatment"], "story": "Рядом со снимками записано время последнего обхода."},
+  "ward": {"entrance": "Пост этажа", "rooms": ["ward", "ward", "bath", "post", "linen"], "story": "На листе обхода сделана пометка о переводе в прачечную."},
+  "hospital": {
+    "entrance": "Приёмное отделение", "rooms": ["reception", "treatment", "medical", "service", "exam", "post", "ward", "sterile", "bath"],
+    "variants": [{"name": "clinic", "weight": 1, "below": 230}, {"name": "inpatient", "weight": 4, "area": 230}, {"name": "annex", "weight": 1, "area": 360, "rear": true, "extend": ["linen", "ward"]}],
+    "story": "Запас питания у техников. Журнал перевода хранится у входа."
+  },
+  "police": {
+    "entrance": "Дежурная часть", "rooms": ["duty", "office", "archive", "changing", "break", "property", "court"],
+    "variants": [{"name": "local", "weight": 1, "below": 180}, {"name": "station", "weight": 3, "area": 180}, {"name": "district", "weight": 1, "area": 320, "extend": ["office", "dispatch"]}],
+    "story": "Сверьте номер смены с журналом. Дубликат могли оставить в архиве."
+  },
+  "fire_station": {"entrance": "Пожарный бокс", "rooms": ["dispatch", "changing", "rescue", "garage"], "story": "В журнале выезда отметили, что автомобиль перегородил ворота."},
+  "car_repair": {"entrance": "Приёмка", "rooms": ["garage", "tools", "office", "parts"], "story": "Часть заказа уже установлена. Остаток лежит на стеллаже."},
+  "garage": {"base": "car_repair", "entrance": "Ремонтный пост", "rooms": ["tools", "parts"], "story": "Масляный след тянется от верстака к воротам."},
+  "fuel": {"entrance": "Касса АЗС", "rooms": ["counter", "parts", "switchboard"], "story": "Для запуска колонок оператору нужно питание."},
+  "warehouse": {"entrance": "Рампа", "rooms": ["warehouse", "office", "loading"], "story": "Падение груза перекрыло проход. Сверьте номер партии с накладной."},
+  "industrial": {"entrance": "Проходная", "rooms": ["workshop", "tools", "changing", "break"], "story": "Ночная смена ушла, оставив вытяжку включённой."},
+  "school": {"entrance": "Холл", "rooms": ["class", "canteen", "gym", "class", "shelter"], "story": "В спортзал привезли раскладушки для взрослых."},
+  "library": {"entrance": "Абонемент", "rooms": ["reading", "archive", "changing"], "story": "На полях путеводителя отмечен объезд."},
+  "hotel": {"entrance": "Вестибюль", "rooms": ["bedroom", "linen", "bath", "bedroom"], "story": "Горничная оставила записку о запертом изнутри этаже."},
+  "restaurant": {"entrance": "Встреча гостей", "rooms": ["dining", "kitchen", "cooler", "court"], "story": "Из-под двери холодной кладовой тянет кислым."},
+  "office": {"entrance": "Стойка информации", "rooms": ["office", "server", "break", "study"], "story": "Аварийный свет помогает найти рабочую линию в серверной."},
+  "station": {"entrance": "Платформа", "rooms": ["ticket", "luggage", "waiting"], "story": "Тележку оставили поперёк уклона, у колеса лежит кирпич."},
+  "farm": {"entrance": "Сени", "rooms": ["living", "garden", "barn", "pantry"], "story": "Цепочка следов обрывается у сухого колодца."},
+  "barn": {"entrance": "Навес", "rooms": ["barn", "tools", "garden"], "story": "Мешки у входа пустые. Семена унесли под крышу."},
+  "place_of_worship": {"entrance": "Притвор", "rooms": ["meeting", "shelter", "kitchen"], "story": "Листы со списками вывезенных людей прикреплены к доске."},
+  "sports_centre": {"entrance": "Регистрация", "rooms": ["gym", "shower", "stock"], "story": "Раздевалка стала пунктом выдачи питьевой воды."},
+  "hardware": {"entrance": "Выдача заказов", "rooms": ["tools", "parts", "loading", "court"], "story": "Заказ уже оплачен. На полке выдачи есть коробка с номером."},
+  "post_office": {"entrance": "Окно выдачи", "rooms": ["mail", "sorting", "warehouse"], "story": "На маршрутном листе обведены недоставленные адреса."},
+  "laundry": {
+    "entrance": "Приёмная прачечной", "rooms": ["wash", "linen", "switchboard", "break", "shelter"],
+    "variants": [{"name": "cleaning", "weight": 3}, {"name": "workshop", "weight": 2, "area": 95, "extend": ["tools"]}],
+    "story": "У щитка приклеена схема малого контура. Связь и холод можно включать отдельно."
+  },
+  "camp": {"entrance": "Навес", "rooms": ["shelter", "kitchen", "tools"], "story": "Под брезентом остались следы последнего привала."},
+  "pier": {"entrance": "Причал", "rooms": ["tools", "stock", "dispatch"], "story": "Старый маршрут баркаса сохранился на доске диспетчера."},
+  "unknown": {"entrance": "Общий зал", "rooms": ["utility", "pantry"], "story": "На двери нет таблички. Внутри остались обычные вещи."},
+  "abandoned": {"entrance": "Пустующий зал", "rooms": ["utility"], "story": "Вывеску сняли до эвакуации. Редких припасов здесь не обещали."}
+}

@@ -1,7 +1,10 @@
 import {weapon} from './reload.ts'
 import {campaign,dropCargo} from './campaign.ts'
 import {cfg,body,needs,checkLots,type World} from './sim.ts'
-import {bindScene,type Scene} from './worldgen/scene.ts'
+import {INTERIOR_VERSION} from './interiors/model.ts'
+import {world} from './interiors/geometry.ts'
+import {distance} from './worldgen/spatial.ts'
+import {bindScene,planAt,floorAt,traversable,type Scene,type Position} from './worldgen/scene.ts'
 
 /** Apply the chain on a detached copy. Failure never mutates the source object. */
 export function migrate(raw:World,target=cfg.version){
@@ -43,15 +46,49 @@ if(w.version===8&&target>=9){
  for(const p of Object.values(w.players))p.level=0
  w.version=9
 }
+if(w.version===9&&target>=10){
+ for(const p of Object.values(w.players))p.accessKeys??=[]
+ for(const body of [...w.dead,...w.mobs])body.level??=0
+ if(w.geo)w.geo.interiors=INTERIOR_VERSION
+ w.version=10
+}
 if(w.version!==target)throw Error('Несовместимый мир')
 return w
+}
+
+/** Only an old position actually occupied by a new divider or furniture can move.
+ * Keep it on the same floor and prefer a clear position in the same part of the building. */
+function fitExisting(w:World,scene:Scene,actor:Position){
+ if(actor.track||traversable(scene,w,actor,actor))return
+ const plan=planAt(scene,actor),floor=floorAt(w,actor)
+ if(!plan)return
+ if(!floor){
+  // Old narrow shells without a validated floor stay traversable for their previous occupants.
+  ;(w.geo!.legacyHalls??=[]).push(plan.id)
+  return
+ }
+ const free=(p:Position)=>planAt(scene,p)?.id===plan.id&&traversable(scene,w,p,p)
+ for(let r=.125;r<2;r+=.125){
+  for(let n=0;n<24;n++){
+   const q={x:actor.x+Math.cos(Math.PI*n/12)*r,y:actor.y+Math.sin(Math.PI*n/12)*r,level:actor.level??0}
+   if(free(q)){Object.assign(actor,q);return}
+  }
+ }
+ const point=floor.goals.map(g=>world(floor.frame,g.local,floor.level)).filter(free)
+  .sort((a,b)=>distance(actor,a)-distance(actor,b))[0]
+ if(!point)throw Error('Не найдена безопасная точка возврата на этаже')
+ Object.assign(actor,point)
 }
 
 export function restore(raw:World,key:string,scene?:Scene){
 const w=migrate(raw)
 if((w.region??'')!==key||!!scene!==!!w.geo)throw Error('Сохранение относится к другому плану')
-if(scene)bindScene(w,scene)
-for(const p of Object.values(w.players)){p.online=false;p.wake=0;p.alertness??=100}
+if(scene){
+ if(w.geo!.interiors!==INTERIOR_VERSION)throw Error('Версия интерьера не поддерживается')
+ bindScene(w,scene)
+ if(raw.version<10)for(const p of [...Object.values(w.players),...w.dead,...w.mobs])fitExisting(w,scene,p)
+}
+for(const p of Object.values(w.players)){p.online=false;p.wake=0;delete p.job;p.alertness??=100}
 dropCargo(w,w.campaign.carrier)
 w.driver=''
 w.lamps??=false

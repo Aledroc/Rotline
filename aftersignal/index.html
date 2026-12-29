@@ -72,6 +72,19 @@ body.large #earth button,body.large #earth p,body.large #earth input,body.large 
 #sources{margin:0 10px 0 0;padding:8px 10px;background:#0a1a1fcc;font-size:13px;font-weight:400}
 body.large #credits,body.large #credits button{font-size:1.35rem}
 @media(max-height:650px){footer{display:block;font-size:0}#sources{margin:0}}
+#actions{top:50%;right:22px;transform:translateY(-50%);width:min(434px,45vw);max-height:76vh;pointer-events:auto;overflow:auto;background:#0b191df7;border:1px solid #54716c;border-top:3px solid #86ddc6;padding:18px;white-space:normal;box-shadow:0 6px 40px #0610126e}
+#actions header{color:#86ddc6;font-weight:bold;font-size:1.13em}
+#actions p{font-size:.87em;margin:3px 0 15px;line-height:1.32}
+#actions button{display:block;width:100%;margin-top:5px;font:600 1em/1.26 Arial;padding:.65em .8em;border-left-width:3px}
+#actions button[aria-disabled=true]{cursor:default;background:#142327;color:#bbbfbb}
+#actions button span,#actions button small{display:block;font:400 .86em/1.3 Arial;letter-spacing:normal;margin-top:.25em}
+#actions button small{color:#ffb77c}
+#actions button.active{border-color:#ffbf6a}
+#use{background:#0b1c20ee;line-height:1.4;padding:.78em 1em}
+#use.busy{background:linear-gradient(to right,#264d44f2 var(--done),#0b181cf2 var(--done));border-color:#8debc4}
+#task .place{display:block;margin-top:8px;font-size:.88em;color:#a1e2c9}
+body.large #keys{font-size:1.31rem;padding:10px 24px}
+@media(min-height:660px){#actions{max-height:72vh}}
 </style>
 <canvas></canvas><div id="start"><section><button id="scale" aria-label="Масштаб текста">Аа 100%</button>
 <small>▮▮▮ &nbsp; 87,4 МГц &nbsp; / &nbsp; СИГНАЛ ОБНАРУЖЕН</small>
@@ -83,7 +96,7 @@ body.large #credits,body.large #credits button{font-size:1.35rem}
 <button id="choose"></button><button id="enter">Войти в мир &nbsp; →</button>
 <p id="info">Учебный район · Тестовая геометрия · 1–4 игрока</p></section>
 <footer><button id="sources">Авторы и источники</button>18:20 &nbsp; // &nbsp; ДЕНЬ 01</footer></div>
-<div id="hud" hidden><aside id="task"></aside><aside id="clock"></aside><aside id="keys">WASD движение · Shift бег · E действие · G шум · ЛКМ бой · R зарядить · H бинт · T сон · F свет · Q/X камера · Tab рюкзак · M карта · F2 текст</aside><aside id="use"></aside><aside id="bag"></aside></div>
+<div id="hud" hidden><aside id="task"></aside><aside id="clock"></aside><aside id="keys">WASD движение · Shift бег · E действие / удержать — выбор · Alt подсветка · G шум · ЛКМ бой · R зарядить · H бинт · T сон · F свет · Q/X камера · Tab рюкзак · M карта · F2 текст</aside><aside id="use"></aside><aside id="bag"></aside><aside id="actions" aria-label="Действия рядом" hidden></aside></div>
 <a id="osmCredit" hidden href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors · ODbL 1.0</a>
 <dialog id="earth" aria-labelledby="earthTitle">
 <div class="visual"><canvas id="planet" width="600" height="600" aria-label="Глобус и предварительная карта района"></canvas>
@@ -103,7 +116,7 @@ body.large #credits,body.large #credits button{font-size:1.35rem}
 <div class="field" id="pointTools"><button id="pin">Сохранить</button><button id="copyCode">Код мира</button><button id="queue">В очередь</button></div>
 <p id="notice" role="status"></p>
 <button id="accept">Выбрать район →</button><button hidden id="archive">Вернуться к архивному району</button><button hidden id="synthetic">Предварительная версия</button>
-<div class="field"><button id="tutorial">Учебный район</button><button id="cancel">Отмена</button></div>
+<div class="field"><button id="tutorial">Зелёная лампа</button><button id="legacyTutorial">Учебный архив</button><button id="cancel">Отмена</button></div>
 </section>
 </dialog>
 <dialog id="credits" aria-labelledby="creditsTitle">

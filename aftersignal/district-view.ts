@@ -1,3 +1,5 @@
+import {paintRooms} from './interiors/render.ts'
+import {floorOf} from './interiors/layout.ts'
 import {localNames} from './worldgen/scenario.ts'
 import {ready,type World} from './sim.ts'
 import {around,byId,distance,type XY} from './worldgen/spatial.ts'
@@ -5,7 +7,8 @@ import {outlinePath,lerp,offset,nearest,distance2,inShape,type Shape} from './wo
 import {isOpen,planAt,pointOf,siteFor,type Scene,type Piece,type Plan} from './worldgen/scene.ts'
 import {roleName} from './worldgen/roles.ts'
 
-type Tools={
+export type DistrictTools={
+ highlight?:boolean,
  c:CanvasRenderingContext2D,k:number,rad:number,
  xy:(x:number,y:number,h?:number)=>number[],queue:(pos:XY,paint:()=>void)=>void,
  box:(x:number,y:number,w:number,d:number,h:number,top:string,l:string,r:string)=>void,
@@ -18,7 +21,7 @@ type SurfaceLayer={image:HTMLCanvasElement,key:string,tx:number,ty:number}
 const layers=new WeakMap<Scene,SurfaceLayer>()
 const mathNoise=(x:number,y:number)=>Math.abs(Math.sin(x*128.3+y*71.7)*43758)%1
 /** Local metric geometry, projected by the same camera as the hero and vehicle. */
-export function drawDistrict(w:World,scene:Scene,id:string,goal:number,tools:Tools){
+export function drawDistrict(w:World,scene:Scene,id:string,goal:number,tools:DistrictTools){
  const {xy,k,rad,queue,box,glow,label}=tools
  let c=tools.c
  const player=w.players[id],level=player.level??0,home=planAt(scene,player)
@@ -153,16 +156,16 @@ export function drawDistrict(w:World,scene:Scene,id:string,goal:number,tools:Too
   const [u,v]=pos(a),[x,y]=pos(b)
   if(Math.max(x,u)<-10||Math.min(x,u)>W+10||Math.min(v,y)>H+4*k||Math.max(v,y)<-6)return
   const shade=(x-u)*(v-y)>0
-  const colour=shade?'#6a736b':fronts[p.colour]
-  const isDoor=s.kind==='door',isWindow=s.kind==='window',open=isOpen(w,s)
+  const colour=s.interior?(shade?'#677878':'#a0a997'):shade?'#6a736b':fronts[p.colour]
+  const isDoor=s.kind==='door',isWindow=s.kind==='window'||s.kind==='glass',open=isOpen(w,s)
   // Strip facing walls down to their sills when the camera is inside a room.
-  const h=cut&&depth(nearest(player,s))>H/2-5?.43:3.1
+  const h=cut&&depth(nearest(player,s))>H/2-5?(s.interior?.29:.43):s.interior?2.45:3.1
   const quad=(low:number,high:number,colour:string,l=a,r=b)=>{
    if(high>low)fill(colour,pos(l,low),pos(r,low),pos(r,high),pos(l,high))
   }
   if(open){
    line(pos(a),pos(b),isDoor?'#ace0ad':'#87aa8d',k*.24)
-   if(isDoor){
+   if(isDoor&&!w.geo?.changes[s.id]?.broken){
     const leaf=offset(a,s.normal!,distance(a,b))
     quad(0,Math.min(h,2.25),'#895236',a,leaf)
     line(pos(a,Math.min(h,2.25)),pos(leaf,Math.min(h,2.25)),'#ffb957',k*.12)
@@ -170,7 +173,11 @@ export function drawDistrict(w:World,scene:Scene,id:string,goal:number,tools:Too
    if(h>2.5)quad(2.5,h,colour)
   }else{
    quad(0,h,colour)
-   quad(0,.27,shade?'#43504d':'#5a6157')
+   quad(0,Math.min(.27,h),shade?'#43504d':'#5a6157')
+   if(s.interior&&s.kind==='inside'&&h>1){
+    quad(.28,.92,shade?'#4b6263':'#627f7b')
+    quad(.92,.99,'#d7c99f')
+   }
    if(isDoor){
     const cap=Math.min(2.4,h)
     quad(0,cap,'#503727')
@@ -185,7 +192,7 @@ export function drawDistrict(w:World,scene:Scene,id:string,goal:number,tools:Too
    if(isWindow){
     if(h>1){
      quad(.82,2.45,'#2c3c3a')
-     quad(.97,2.31,shade?'#34525b':'#51717a',lerp(a,b,.06),lerp(a,b,.94))
+     quad(.97,2.31,w.geo?.changes[s.id]?.open?'#172e38':shade?'#34525b':'#51717a',lerp(a,b,.06),lerp(a,b,.94))
      line(pos(q,.92),pos(q,2.38),'#b2b7a3',.085*k)
      line(pos(a,1.78),pos(b,1.78),'#a6a996',k*.05)
      line(pos(a,.92),pos(b,.92),'#d0d1b3',k*.14)
@@ -240,7 +247,11 @@ export function drawDistrict(w:World,scene:Scene,id:string,goal:number,tools:Too
   const parts=p.walls.slice().sort((a,b)=>depth(pointOf(a))-depth(pointOf(b)))
   if(cut){
    for(const s of parts)queue(nearest(player,s),()=>wall(p,s,true))
-   if(isHere||p.access&&distance(p.access,player)<3)fixtures(p,index)
+   if(isHere&&w.geo?.interiors){
+    const floor=floorOf(scene,p)
+    if(floor)paintRooms(w,id,p,floor,tools,wall)
+    else if(w.geo.legacyHalls?.includes(p.id))fixtures(p,index)
+   }else if(!w.geo?.interiors&&(isHere||p.access&&distance(p.access,player)<3))fixtures(p,index)
   }else{
    // A narrow street may put the hero behind a foreground roof. Reveal the silhouette.
    const obscures=inShape({x:player.x+Math.sign(M[1])*3.1,y:player.y+Math.sign(M[3])*3.1},p.shape)
@@ -249,10 +260,11 @@ export function drawDistrict(w:World,scene:Scene,id:string,goal:number,tools:Too
    paving(p,3.1,true)
    c.globalAlpha=1
   }
-  if(index>=0||isHere){
-   const name=index>=0?localNames(w)[index]:roleName(p.uses[0]?.kind??p.kind)
-   const spot=isHere?p.access??p.anchor:p.approach??p.anchor
-   const [u,v]=pos(spot,isHere?2.8:4.7)
+  if(!isHere&&(index>=0||close)){
+   let name=index>=0?localNames(w)[index]:roleName(p.uses[0]?.kind??p.kind)
+   if(index===3||p.uses.some(u=>u.kind==='police'))name+=' · '+(p.area>=180?'районный':'малый')
+   const spot=p.approach??p.anchor
+   const [u,v]=pos(spot,4.7)
    if(u>0&&u<W&&v>0&&v<H)label(u,v,name+(index===0&&w.power?' • 220 В':''),index===goal?'#ffbf6a':'#edecd6')
   }
  }

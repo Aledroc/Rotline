@@ -5,7 +5,7 @@ import type {Plan,Piece} from './scene.ts'
 type PackedSegment=[number,number,number,number,number,...number[]]
 export type PackedPlan=Omit<Plan,'walls'|'bounds'|'cells'|'ownerCell'|'area'|'entry'> & {w:PackedSegment[],entry:number}
 
-const kinds:Piece['kind'][]=['wall','window','door','arch','inside']
+const kinds:Piece['kind'][]=['wall','window','door','arch','inside','glass']
 
 /** Lossless package apart from redundant fields. No overview coordinates enter collision data. */
 export function packPlan(p:Plan):PackedPlan{

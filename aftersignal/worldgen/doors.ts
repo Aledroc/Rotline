@@ -107,7 +107,7 @@ export function buildPerimeters(solids:Solid[],layer:Pick<Layer,'roads'|'masks'|
    const gate=candidates.find(o=>o.wall.court&&boundary.some(e=>distance2(o.point,e.a,e.b)<1e-8))
    if(gate)openings.set(gate.wall,gate)
   }
-  if(front&&(s.area>=260||uses.length>1||uses.some(u=>u.kind==='hospital'))){
+  if(front&&(s.area>=260||mapped.length>1&&s.id.startsWith('game/')||uses.length>1||uses.some(u=>u.kind==='hospital'))){
    const rear=candidates.find(o=>!o.wall.court&&o.wall!==front.wall&&distance(o.point,front.point)>5)
    if(rear)openings.set(rear.wall,rear)
   }
@@ -118,6 +118,21 @@ export function buildPerimeters(solids:Solid[],layer:Pick<Layer,'roads'|'masks'|
    pieces.forEach((piece,i)=>{piece.id=s.id+'~'+(walls.length+i)})
    if(w===front?.wall)entry=pieces.find(p=>p.kind==='door')?.id
    walls.push(...pieces)
+  }
+  if(uses.length>1){
+   const doors=walls.filter(w=>w.kind==='door')
+   const unclaimed=new Set(doors)
+   const tenants=uses.slice().sort((a,b)=>Number(!!b.entrance)-Number(!!a.entrance))
+   for(const tenant of tenants){
+    const ref=mapped.find(p=>p.id===tenant.entrance)
+    const preferred=unclaimed.size?[...unclaimed]:doors.slice()
+    const door=ref?preferred.sort((a,b)=>distance2(ref,a.a,a.b)-distance2(ref,b.a,b.b))[0]:
+     preferred.find(w=>w.id===entry)??preferred[0]
+    if(door){
+     tenant.frontage=door.id
+     unclaimed.delete(door)
+    }
+   }
   }
   const u=stream(seed,'history',s.building)()
   const plan:Plan={...s,walls,uses,entry,colour:Math.floor(6*stream(seed,'facade',s.building)()),

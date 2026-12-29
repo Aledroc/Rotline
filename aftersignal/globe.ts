@@ -1,12 +1,13 @@
 import {geoOrthographic,geoPath,geoGraticule10,geoDistance,geoContains} from 'd3-geo'
 import {countries,locationKey,legacyLocationKey,nearestLand} from './earth.ts'
 import {regions} from './regions.ts'
-import {OSM,known,identify,terrainNames,provisional} from './worldgen/catalog.ts'
+import {OSM,known,identify,TRAINING,terrainNames,provisional} from './worldgen/catalog.ts'
 import {citiesList,findPlaces,caption,coordinates,type LonLat} from './worldgen/places.ts'
 import {paintPreview} from './cartography.ts'
 import type {Overview} from './worldgen/scene.ts'
 
 const keyPoint=(key:string):LonLat|undefined=>{
+ if(key===TRAINING)return
  const spot=identify(key)
  if(spot&&(spot.mapped||locationKey(spot.lat,spot.lon)+'~'+spot.terrain===key))return [spot.lon,spot.lat]
  const value=Object.hasOwn(regions,key)?key.slice(4):key
@@ -30,7 +31,7 @@ export function globe(){
  for(const name of new Set(citiesList.map(p=>p.name)))$('cities').append(option(name,name))
  for(const value of provisional)terrain.append(option('Модель · '+terrainNames[value],value))
  let region=localStorage.getItem('district')||'',pending=''
- if(!keyPoint(region))region=''
+ if(region!==TRAINING&&!keyPoint(region))region=''
  let point:LonLat=keyPoint(region)??[37.62,55.75]
  let [lon,lat]=point,scale=275,quarter=0,zoom=1
  let overview:Overview|undefined
@@ -89,7 +90,8 @@ export function globe(){
   }catch{if(seq===request)$('mapHelp').textContent='Предпросмотр недоступен. Выберите точку ещё раз.'}
  }
  function display(key:string){
-  if(!key)return 'Учебный район'
+  if(key===TRAINING)return 'Зелёная лампа'
+  if(!key)return 'Учебный архив'
   const q=keyPoint(key)
   const spot=identify(key)
   const name=known(key)?.name||regions[key]?.name||(q&&citiesList.find(p=>geoDistance(p.point,q)<.00015)?.name)
@@ -176,7 +178,7 @@ export function globe(){
   localStorage.setItem('districtLabel',display(key))
   $('choose').textContent=key?'◎  '+display(key)+'  ·  Сменить район':'◎  Выбрать место на Земле'
   const h=known(key)
-  $('info').textContent=(h?'Снимок '+h.date+' · здания '+h.count:key?identify(key)?'Предварительная модель':'Архивный район':'Учебный район')+' · 1–4 игрока'
+  $('info').textContent=(h?'Снимок '+h.date+' · здания '+h.count:key===TRAINING?'Учебный район · два этажа':key?identify(key)?'Предварительная модель':'Архивный район':'Учебный район')+' · 1–4 игрока'
   if(dialog.open)dialog.close()
  }
  async function publish(operation:'store'|'queue'){
@@ -235,8 +237,8 @@ export function globe(){
  $('queue').onclick=()=>publish('queue')
  $('choose').onclick=()=>{
   dialog.showModal();dialog.scrollTop=0;search.value=''
-  if(region)point=keyPoint(region)!
-  ;[lon,lat]=point;select(point,region)
+  point=keyPoint(region)??point
+  ;[lon,lat]=point;select(point,region===TRAINING?'':region)
  }
  $('synthetic').onclick=()=>select(point,known(pending)?locationKey(lat,lon)+'~city':'')
  $('backEarth').onclick=()=>{request++;setPreview()}
@@ -244,7 +246,8 @@ export function globe(){
  mode.onchange=()=>select(point,pending.split('~')[0]+'~'+mode.value)
  terrain.onchange=()=>select(point,pending.split('~')[0]+'~'+terrain.value)
  accept.onclick=()=>{if(pending)commit(pending)}
- $('tutorial').onclick=()=>commit('')
+ $('tutorial').onclick=()=>commit(TRAINING)
+ $('legacyTutorial').onclick=()=>commit('')
  $('cancel').onclick=()=>dialog.close()
  search.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();find()}}
  $('find').onclick=find

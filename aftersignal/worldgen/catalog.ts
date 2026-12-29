@@ -2,6 +2,7 @@ import manifest from '../geo/manifest.json' with {type:'json'}
 import type {Header} from './scene.ts'
 import {GENERATOR} from './spatial.ts'
 
+export const TRAINING='training'
 export const OSM=manifest.areas
 export const provisional=['city','rural','forest','island','polar'] as const
 export const terrainNames:Record<string,string>={city:'Город',rural:'Посёлок',forest:'Лес',island:'Остров',polar:'Полярная зона'}
@@ -9,6 +10,7 @@ export function known(key:string):Header|undefined{
  for(const area of OSM)for(const mode of ['map','fill'] as const)if(area[mode].id===key)return area[mode] as Header
 }
 export function identify(key:string){
+ if(key===TRAINING)return {mapped:true,lat:0,lon:0,terrain:TRAINING}
  const header=known(key)
  if(header)return {mapped:true,lat:header.lat,lon:header.lon,terrain:header.terrain}
  const match=/^(-?\d{1,2}(?:\.\d{1,4})?),(-?\d{1,3}(?:\.\d{1,4})?)~(city|rural|forest|polar|island)$/.exec(key)

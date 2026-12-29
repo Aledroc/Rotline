@@ -1,6 +1,6 @@
 import {outlinePath} from './worldgen/shape.ts'
 import {distance,type XY} from './worldgen/spatial.ts'
-import {type Overview,type Scene} from './worldgen/scene.ts'
+import {floorAt,type Overview,type Scene} from './worldgen/scene.ts'
 import type {World} from './sim.ts'
 import {localNames} from './worldgen/scenario.ts'
 import type {Directions} from './worldgen/transport.ts'
@@ -89,7 +89,8 @@ export function gameMap(c:Context,w:World,scene:Scene,player:string,goal:number)
  const usable=W-side-margin*3,height=H-92
  const k=Math.min(usable,height)/2048*mapView.zoom
  const centre=(n:number)=>Math.max(0,Math.min(2048,n))
- const cx=mapView.zoom>1?centre(p.x-mapView.x/k):1024,cy=mapView.zoom>1?centre(p.y+mapView.y/k):1024
+ const origin=h.terrain==='training'?{x:995,y:961}:p
+ const cx=mapView.zoom>1?centre(origin.x-mapView.x/k):1024,cy=mapView.zoom>1?centre(origin.y+mapView.y/k):1024
  const X=(x:number)=>margin+usable/2+(x-cx)*k
  const Y=(y:number)=>margin+height/2+(cy-y)*k
  c.save()
@@ -162,6 +163,6 @@ export function gameMap(c:Context,w:World,scene:Scene,player:string,goal:number)
  }
  line('1–5   Пешком   /   Shift + 1–5   Фургон',H-121)
  line('Колесо   Масштаб ×'+mapView.zoom.toFixed(1),H-84)
- line('M   Закрыть карту',H-46,'#ffc475')
+ line(floorAt(w,p)?'Tab   План этажа   /   M   Закрыть':'M   Закрыть карту',H-46,'#ffc475')
  c.restore()
 }

@@ -1,3 +1,5 @@
+import {floorOf} from '../interiors/layout.ts'
+import {obstructed} from '../interiors/navigation.ts'
 import {byId,cells,around,contains,between,distance,grow,SpatialIndex,type Bounds,type XY} from './spatial.ts'
 import {inShape,segmentDistance2,orientedBox,edges,intersects,lerp,offset,nearest,distance2,type Shape,type Edge} from './shape.ts'
 import {roadBox,type Road} from './roads.ts'
@@ -8,12 +10,13 @@ import type {Use} from './roles.ts'
 import type {Track} from './transport.ts'
 export type Position=XY & {level?:number,track?:Track}
 export type Piece=Edge & {
- id:string,owner:string,kind:'wall'|'window'|'door'|'arch'|'inside',level:number,
- shared?:boolean,court?:boolean,normal?:XY,key?:string
+ id:string,owner:string,kind:'wall'|'window'|'door'|'arch'|'inside'|'glass',level:number,
+ shared?:boolean,court?:boolean,normal?:XY,key?:string,interior?:boolean,heavy?:boolean
 }
 export type Plan=Solid & {
  uses:Use[],walls:Piece[],entry?:string,synthetic?:boolean,colour:number,
- history:string,access?:XY,approach?:XY
+ history:string,access?:XY,approach?:XY,
+ layout?:import('../interiors/model.ts').Receipt
 }
 export type Landmark=Position & {plan?:string,door?:XY,outside?:XY,kind?:string}
 export type Header={
@@ -21,15 +24,15 @@ export type Header={
  seed:string,version:number,mode:'fill'|'map',kind:'osm'|'synthetic',roles:number,medical:number,
  count:number,modeled:number,missing:number,coverage:number
 }
-export type MissingPoint=XY & {kind:string}
+export type MissingPoint=XY & {kind:string,level?:number}
 export type Overview={header:Header,paths:number[][],footprints:Shape[],water:Shape[],green:Shape[],missing?:MissingPoint[]}
 export type DistrictMap={
  header:Header,plans:Plan[],masks:Mask[],roads:Road[],places:Landmark[],missing?:MissingPoint[],
- cot:XY,case:XY,spawn:XY[],routes:XY[][],overview:Overview
+ cot:XY,case:XY,service?:XY,spawn:XY[],routes:XY[][],overview:Overview
 }
-export type Patch={open?:boolean,broken?:boolean,empty?:boolean,rev?:number}
+export type Patch={open?:boolean,broken?:boolean,empty?:boolean,rev?:number,unlocked?:boolean,water?:number,read?:boolean,lit?:boolean}
 export type GeoState={
- version:number,id:string,seed:string,source:string,changes:Record<string,Patch>,blocked:string[]
+ version:number,id:string,seed:string,source:string,changes:Record<string,Patch>,blocked:string[],interiors?:number,legacyHalls?:string[]
 }
 export type GeoSite=Landmark & {id:string,open:boolean,empty:boolean}
 export type GeoWorld={geo?:GeoState,sites:GeoSite[]}
@@ -68,7 +71,7 @@ export function siteFor(w:GeoWorld,id:string){
  return w.sites.find(s=>s.plan===id)
 }
 export function isOpen(w:GeoWorld,p:Piece,scene=sceneOf(w)){
- if(p.kind==='arch')return true
+ if(p.kind==='arch'||w.geo?.changes[p.id]?.broken)return true
  if(p.kind!=='door')return false
  if(scene?.plans.get(p.owner)?.entry===p.id){
   const s=siteFor(w,p.owner)
@@ -107,7 +110,8 @@ export function onMap(scene:Scene,p:XY,r=0){
 export type Passage='walk'|'cart'|'car'|'vision'|'hand'|'unlocked'
 export const blocking=(w:GeoWorld,p:Piece,kind:Passage,scene:Scene)=>{
  if(p.kind==='arch')return false
- if(p.kind==='window')return kind!=='vision'
+ if(p.kind==='glass')return kind!=='vision'&&!w.geo?.changes[p.id]?.broken
+ if(p.kind==='window')return kind!=='vision'&&(kind!=='hand'||!(w.geo?.changes[p.id]?.broken||w.geo?.changes[p.id]?.open))
  if(p.kind==='door')return kind==='car'||(kind==='unlocked'?!(!p.key||isOpen(w,p,scene)):!isOpen(w,p,scene))
  return true
 }
@@ -136,6 +140,16 @@ export function traversable(scene:Scene,w:GeoWorld,a:Position,b:Position,kind:Pa
    if(intersects(a,b,s.a,s.b))return false
   }else if(segmentDistance2(a,b,s.a,s.b)<(r+(s.kind==='inside'?.05:.09))**2-1e-8)return false
  }
+ if(w.geo?.interiors&&kind!=='car'){
+  for(const plan of scene.index.query(area)){
+   if(plan.level!==level)continue
+   const inA=inShape(a,plan.shape),inB=inShape(b,plan.shape)
+   if(!inA&&!inB&&!plan.walls.some(e=>e.kind!=='wall'&&intersects(a,b,e.a,e.b)))continue
+   const floor=floorOf(scene,plan)
+   if(!floor){if(inB&&!w.geo.legacyHalls?.includes(plan.id))return false;continue}
+   if(obstructed(floor,w,a,b,r,kind,ignore))return false
+  }
+ }
  return true
 }
 export function carFits(scene:Scene,p:XY,direction:XY,halfLength=2.4,halfWidth=1.04){
@@ -150,11 +164,23 @@ export function carFits(scene:Scene,p:XY,direction:XY,halfLength=2.4,halfWidth=1
  return true
 }
 
+export function floorAt(w:GeoWorld,p:Position){
+ const scene=sceneOf(w)
+ if(scene&&w.geo?.interiors&&!p.track)return floorOf(scene,planAt(scene,p))
+}
+export function localWalls(w:GeoWorld,p:Position,reach=1.4){
+ const s=sceneOf(w)
+ if(!s||p.track)return []
+ const walls:Piece[]=s.walls.query(around(p,reach)).filter(e=>e.level===levelOf(p))
+ const f=floorAt(w,p)
+ if(f)for(const e of f.walls)if(distance2(p,e.a,e.b)<=reach*reach)walls.push(e)
+ return walls
+}
 export function nearbyDoor(w:GeoWorld,p:Position,reach=1.4){
  const scene=sceneOf(w)
  if(!scene||p.track)return
- const candidates=scene.walls.query(around(p,reach)).filter(e=>e.kind==='door'&&e.level===levelOf(p))
-  .map(e=>({e,q:nearest(p,{a:lerp(e.a,e.b,.06),b:lerp(e.a,e.b,.94)})})).filter(({q,e})=>distance(p,q)<=reach&&traversable(scene,w,p,q,'hand',e.id))
+ const candidates=localWalls(w,p,reach).filter(e=>e.kind==='door'&&!w.geo?.changes[e.id]?.broken)
+  .map(e=>({e,q:nearest(p,{a:lerp(e.a,e.b,.06),b:lerp(e.a,e.b,.94)})})).filter(({q,e})=>distance(p,q)<=reach&&traversable(scene,w,p,{...q,level:p.level},'hand',e.id))
   .sort((a,b)=>distance(a.q,p)-distance(b.q,p)||byId(a.e,b.e))
  return candidates[0]?.e
 }
