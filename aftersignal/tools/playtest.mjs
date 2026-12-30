@@ -45,18 +45,34 @@ export async function playtest({world,port,viewport={width:1280,height:720},onTi
     localStorage.setItem('district',region)
     localStorage.setItem('large',String(large))
    },{slot,id,region:world.region,large:options.large})
-   page.on('websocket',socket=>{
-    const url=new URL(socket.url())
-    if(url.pathname!=='/play')return
-    view.id=url.searchParams.get('id')
-    socket.on('framereceived',({payload})=>{
+   const receive=payload=>{
      const packet=JSON.parse(payload.toString())
      if(packet.tiles)view.tiles=packet.tiles
      if(packet.inventory)view.inventory=packet.inventory
      if(packet.receipt)view.receipts.push(packet.receipt)
      if(packet.conflict)view.conflicts.push(packet.conflict)
      if(packet.players){view.world=packet;view.me=packet.players[view.id];view.frames++}
+   }
+   const delay=Number(process.env.PLAYTEST_ONE_WAY_MS??0)
+   assert.ok(Number.isFinite(delay)&&delay>=0&&delay<=1000)
+   if(delay){
+    await page.routeWebSocket(/\/play\?/,socket=>{
+     view.id=new URL(socket.url()).searchParams.get('id')
+     const server=socket.connectToServer()
+     const timers=new Set()
+     const later=fn=>{
+      const timer=setTimeout(()=>{timers.delete(timer);if(!page.isClosed())fn()},delay)
+      timers.add(timer)
+     }
+     page.once('close',()=>{for(const t of timers)clearTimeout(t)})
+     socket.onMessage(data=>later(()=>server.send(data)))
+     server.onMessage(data=>later(()=>{socket.send(data);receive(data)}))
     })
+   }else page.on('websocket',socket=>{
+    const url=new URL(socket.url())
+    if(url.pathname!=='/play')return
+    view.id=url.searchParams.get('id')
+    socket.on('framereceived',({payload})=>receive(payload))
    })
    view.wait=async(predicate,label,ms=9000)=>{
     const deadline=performance.now()+ms

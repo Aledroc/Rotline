@@ -432,8 +432,11 @@ function drawFrame(frameTime:number,updateHud:boolean){
  polygon(r,xy(x-u,y+v),xy(x+u,y+v),xy(x+u,y+v,h),xy(x-u,y+v,h))
  floor(x,y,b,d,top,h)
  }
+ const timing=trace?{selection:0,ground:0,sorting:0,light:0}:undefined
  function glow(x:number,y:number,r:number,color:string){
+ const start=timing?performance.now():0
  const g=c.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,color);g.addColorStop(1,'transparent');c.fillStyle=g;c.fillRect(x-r,y-r,r*2,r*2)
+ if(timing)timing.light+=performance.now()-start
  }
  c.fillStyle='#41504a';c.fillRect(0,0,W,H)
  const rad=Math.ceil((W+H*2)/k/4)+3
@@ -442,7 +445,7 @@ function drawFrame(frameTime:number,updateHud:boolean){
  const blocksX=[913,965,1017,1069],blocksY=[906,934,962,990,1018]
  const objects:[number,()=>void][]=[]
  function queue(q:Point,f:()=>void){objects.push([xy(q.x,q.y)[1],f])}
- if(scene)drawDistrict(w,scene,id,goal.i,{c,xy,k,rad,queue,box,label,glow,highlight:keys.has('AltLeft')})
+ if(scene)drawDistrict(w,scene,id,goal.i,{c,xy,k,rad,queue,box,label,glow,timing,highlight:keys.has('AltLeft')})
  else for(let x=Math.floor(p.x)-rad;x<p.x+rad;x++)for(let y=Math.floor(p.y)-rad;y<p.y+rad;y++){
  const [u,v]=xy(x,y)
  if(u< -100||u>W+100||v< -80||v>H+170)continue
@@ -587,10 +590,11 @@ function drawFrame(frameTime:number,updateHud:boolean){
  for(const b of [...w.dead,...Object.values(w.players).filter(a=>!a.online&&Object.values(a.bag).some(Boolean))]){if(visible(w,p,b))box(b.x,b.y,.4,.36,.6,'#c1a577','#765637','#927345')}
  const presented:Record<string,Point>={}
  function survivor(key:string){
-  const actor=w.players[key],self=key===id,m=actor.motion
+  const actor=w.players[key],self=key===id
   if(actor.vital.deceased)return
   const sample=self?undefined:peers.at(key,frameTime)
-  const point=sample&&visible(w,p,{x:sample.x,y:sample.y,level:actor.level,track:actor.track})?sample:actor
+  const pose=sample&&visible(w,p,{x:sample.x,y:sample.y,level:actor.level,track:actor.track})?sample:undefined
+  const point=pose??actor,m=pose??actor.motion
   if(trace)presented[key]=point
   const [x,y]=xy(point.x,point.y)
   const turn=cameraTurn(m.yaw,angle,turns.get(key))
@@ -607,7 +611,7 @@ function drawFrame(frameTime:number,updateHud:boolean){
    const swingPose=swing?Math.max(0,Math.min(1,phase/swing.windup,(swing.duration-phase)/Math.max(1,swing.duration-swing.windup))):0
    const hold=thrust?undefined:swing?.weaponDef??(actor.ammo?actor.carry.held?.startsWith('ranged_')?actor.carry.held:'ranged_01':actor.carry.held)
    paintPerson(c,x,y,k*1.225*1.75,actor.profile.look,actor.clothing,{
-    turn,time:w.t*.05,step:m.step,walk:Math.min(1,m.pace/1.65),crouch:m.crouch,hold,
+    turn,time:w.t*.05,step:m.step,walk:Math.min(1,m.pace/1.65),crouch:actor.motion.crouch,hold,
     down:!!actor.vital.down,push:thrust,swing:swingPose,action:actor.job||actor.packing||actor.vital.job?1:0,hurt:health.privacy()?[]:actor.body.flatMap((b,i)=>b.loss>0?[i]:[])
    })
    if(actor.vital.down)label(x,y-k*1.45,'SOS · '+Math.ceil((actor.vital.down.until-w.t)/20)+' с','#ffc59f')
@@ -651,7 +655,10 @@ function drawFrame(frameTime:number,updateHud:boolean){
   const [x,y]=xy(hero.x,hero.y)
   queue(hero,()=>drawDrop(c,x-k,y+2,'carry_12',k*2))
  }
- objects.sort((a,b)=>a[0]-b[0]).forEach(o=>o[1]())
+ const sortStart=timing?performance.now():0
+ objects.sort((a,b)=>a[0]-b[0])
+ if(timing)timing.sorting+=performance.now()-sortStart
+ objects.forEach(o=>o[1]())
  paintLabels()
  for(const shot of w.projectiles??[]){
   if((shot.level??0)!==p.level||dist(p,shot)>45||!visible(w,p,shot))continue
@@ -702,6 +709,7 @@ function drawFrame(frameTime:number,updateHud:boolean){
  }
  const hudStart=trace?performance.now():0
  trace?.sample('scene',sceneStart,hudStart)
+ if(timing&&trace)for(const [name,ms] of Object.entries(timing))trace.sample(name,sceneStart,sceneStart+ms)
  if(!updateHud)return
  const minutes=(1100+Math.floor(w.t/50))%1440
  $('clock').textContent=[Math.floor(minutes/60),minutes%60].map(n=>String(n).padStart(2,'0')).join(':')+'   •   ♥ '+Math.ceil(p.hp)+'   •   '+Object.values(w.players).filter(a=>a.online).length+'/4'

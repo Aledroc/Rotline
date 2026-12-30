@@ -130,7 +130,7 @@ TODO означает отсутствие работающего результ
 | BASE-02 | R12.3 | PARTIAL | sim.ts, test.ts |
 | QUEST-01 | R14.1 | VERIFIED | campaign.ts, tests/inventory.test.ts, test.ts |
 | QUEST-02 | R14.1 | VERIFIED | sim.ts, test.ts |
-| NET-01 | R21.3 | PARTIAL | server.ts, network.mjs, tools/test-frame.mjs — локальная задержка подтверждения движения и смена координат двух игроков. tick-clock.ts — компенсация опозданий, frame-queue.ts и peer-motion.ts — один ожидающий кадр и интерполяция XY пешего напарника. Предсказание героя и повтор ввода ещё открыты. |
+| NET-01 | R21.3 | PARTIAL | server.ts, network.mjs, tools/test-frame.mjs — локальная задержка подтверждения движения и смена координат двух игроков. tick-clock.ts — компенсация опозданий, frame-queue.ts и peer-motion.ts — один ожидающий кадр и интерполяция XY, угла и шага пешего напарника. tests/peer-motion.test.ts проверяет переход через границу угла и цикла шага. Предсказание героя и повтор ввода ещё открыты. |
 | NET-02 | R16.2 | PARTIAL | server.ts, network.mjs |
 | SAVE-01 | R21.4 | VERIFIED | server.ts, trade.mjs |
 | WEB-01 | R17.1 | PARTIAL | client.ts, проверка ожидается |

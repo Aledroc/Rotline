@@ -188,8 +188,15 @@ try{
  const report=async (page)=>{
   await page.waitForFunction(()=>performance.getEntriesByName('rotline.draw').length>=60)
   const metrics=await page.evaluate(()=>{
-   const frames=performance.getEntriesByName('rotline.draw').map(m=>m.duration).sort((a,b)=>a-b)
-   return {size:[innerWidth,innerHeight],frames:frames.length,p95:Math.round(frames[Math.ceil(frames.length*.95)-1]*100)/100,heapMiB:Math.round(performance.memory.usedJSHeapSize/1048576)}
+   const entries=performance.getEntriesByName('rotline.draw')
+   const frames=entries.map(m=>m.duration).sort((a,b)=>a-b)
+   const stages={}
+   for(const name of ['selection','ground','sorting','light','scene','hud']){
+    const values=performance.getEntriesByName('rotline.'+name).filter(m=>m.startTime>=entries[0].startTime).map(m=>m.duration).sort((a,b)=>a-b)
+    stages[name]=[values[Math.ceil(values.length*.95)-1],values.at(-1)].map(n=>n?.toFixed(2))
+   }
+
+   return {stagesP95Max:stages,size:[innerWidth,innerHeight],frames:frames.length,p95:Math.round(frames[Math.ceil(frames.length*.95)-1]*100)/100,heapMiB:Math.round(performance.memory.usedJSHeapSize/1048576)}
   })
   console.log('Отрисовка, мс',metrics)
  }

@@ -8,6 +8,7 @@ import {isOpen,planAt,pointOf,siteFor,type Scene,type Piece,type Plan} from './w
 import {roleName} from './worldgen/roles.ts'
 
 export type DistrictTools={
+ timing?:{selection:number,ground:number,sorting:number},
  highlight?:boolean,
  c:CanvasRenderingContext2D,k:number,rad:number,
  xy:(x:number,y:number,h?:number)=>number[],queue:(pos:XY,paint:()=>void)=>void,
@@ -18,16 +19,18 @@ export type DistrictTools={
 const roofs=['#596668','#835b47','#526362','#726964','#625d57','#69524c']
 const fronts=['#acafa2','#bfaa8e','#8d9f9b','#ac9482','#b3a78a','#9b8776']
 type SurfaceLayer={image:HTMLCanvasElement,key:string,tx:number,ty:number}
-const layers=new WeakMap<Scene,SurfaceLayer>()
+const layers=new WeakMap<Scene,SurfaceLayer[]>()
 const mathNoise=(x:number,y:number)=>Math.abs(Math.sin(x*128.3+y*71.7)*43758)%1
 /** Local metric geometry, projected by the same camera as the hero and vehicle. */
 export function drawDistrict(w:World,scene:Scene,id:string,goal:number,tools:DistrictTools){
  const {xy,k,rad,queue,box,glow,label}=tools
  let c=tools.c
+ const timing=tools.timing,start=timing?performance.now():0
  const player=w.players[id],level=player.level??0,home=planAt(scene,player)
  const {width:W,height:H}=c.canvas
  const area=around(player,rad+19)
  const plans=scene.index.query(area).filter(p=>p.level===level).sort(byId)
+ if(timing)timing.selection=performance.now()-start
  const terrain=scene.map.header.terrain
  const snow=terrain==='polar'
  const [x0,y0]=xy(0,0),[x1,y1]=xy(1,0),[x2,y2]=xy(0,1)
@@ -59,15 +62,14 @@ export function drawDistrict(w:World,scene:Scene,id:string,goal:number,tools:Dis
   // Ground grain is anchored in world metres. Changing camera quadrant never changes generation.
   c.save()
   c.transform(...M)
-  for(let i=0;i<2;i++){
-   c.fillStyle=i?'#d4d29927':'#142f3244'
-   c.beginPath()
-   for(let x=Math.floor(area.left);x<area.right;x++)for(let y=Math.floor(area.bottom);y<area.top;y++){
-    const n=mathNoise(x,y)
-    if(i?n>.12:n<.86)continue
-    c.rect(x+n,y+n*.5,.12+n*.26,.08)
-   }
-   c.fill()
+  const pad=margin+2*k
+  for(let x=Math.floor(area.left);x<area.right;x++)for(let y=Math.floor(area.bottom);y<area.top;y++){
+   const u=M[0]*x+M[2]*y+x0,v=M[1]*x+M[3]*y+y0
+   if(u< -pad||v< -pad||u>W+pad||v>H+pad)continue
+   const n=mathNoise(x,y)
+   if(n>.12&&n<.86)continue
+   c.fillStyle=n<=.12?'#d4d29927':'#142f3244'
+   c.fillRect(x+n,y+n*.5,.12+n*.26,.08)
   }
   c.lineCap='round';c.lineJoin='round'
   for(const layer of [-1,0,1]){
@@ -87,13 +89,16 @@ export function drawDistrict(w:World,scene:Scene,id:string,goal:number,tools:Dis
  // are always drawn on top. Reuse an overscanned layer throughout short steps.
  const layerKey=[W,H,k,level,Math.sign(M[1]),Math.sign(M[3])].join('/')
  const margin=Math.ceil(k*6)
- let layer=layers.get(scene)
+ const cache=layers.get(scene)??[]
+ const index=cache.findIndex(entry=>entry.key===layerKey)
+ let layer=index<0?undefined:cache.splice(index,1)[0]
  function ground(pad:number){
   surface(pad)
   for(const p of plans)polygon(p.shape,0,'#11262750',undefined,1,1.3,-1.7)
   for(const p of plans)paving(p,0,false)
  }
- if(!layer||layerKey!==layer.key||Math.abs(x0-layer.tx)>margin-1||Math.abs(y0-layer.ty)>margin-1){
+ const groundStart=timing?performance.now():0
+ if(!layer||Math.abs(x0-layer.tx)>margin-1||Math.abs(y0-layer.ty)>margin-1){
   const image=layer?.image??document.createElement('canvas')
   const ctx=image.getContext('2d')
   if(ctx){
@@ -101,10 +106,18 @@ export function drawDistrict(w:World,scene:Scene,id:string,goal:number,tools:Dis
    ctx.translate(margin,margin)
    c=ctx;ground(margin);c=tools.c
    layer={image,key:layerKey,tx:x0,ty:y0}
-   layers.set(scene,layer)
   }else ground(0)
  }
- if(layer)c.drawImage(layer.image,x0-layer.tx-margin,y0-layer.ty-margin)
+ if(layer){
+  cache.unshift(layer)
+  // Keep the current surface, evict older views beyond four entries or 32 MiB RGBA.
+  while(cache.length>1&&(cache.length>4||cache.reduce((n,v)=>n+v.image.width*v.image.height*4,0)>32*1024*1024)){
+   cache.pop()!.image.width=0
+  }
+  layers.set(scene,cache)
+  c.drawImage(layer.image,x0-layer.tx-margin,y0-layer.ty-margin)
+ }
+ if(timing)timing.ground=performance.now()-groundStart
  if(terrain==='island'){
   for(let i=0;i<11;i++){
    const y=948+i*.72
@@ -238,13 +251,17 @@ export function drawDistrict(w:World,scene:Scene,id:string,goal:number,tools:Dis
    })
   }
  }
+ const rankStart=timing?performance.now():0
  const ranked=plans.map(p=>({p,front:Math.max(...p.shape[0].map(([x,y])=>xy(x,y)[1]))})).sort((a,b)=>a.front-b.front)
+ if(timing)timing.sorting=performance.now()-rankStart
  for(const {p} of ranked){
   const index=w.sites.findIndex(s=>s.plan===p.id)
   const isHere=p===home
   const close=p.walls.some(e=>distance2(player,e.a,e.b)<1.9**2)
   const cut=isHere||close
+  const sortStart=timing?performance.now():0
   const parts=p.walls.slice().sort((a,b)=>depth(pointOf(a))-depth(pointOf(b)))
+  if(timing)timing.sorting+=performance.now()-sortStart
   if(cut){
    for(const s of parts)queue(nearest(player,s),()=>wall(p,s,true))
    if(isHere&&w.geo?.interiors){
