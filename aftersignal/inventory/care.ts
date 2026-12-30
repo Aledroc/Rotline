@@ -157,6 +157,7 @@ export function care(w:World,id:string,v:Thing,other?:Thing,zone?:string,patient
  const wash=(action:string)=>{
   const which=other??owned(s,id).find(x=>x!==v&&(action==='dry'?x.wet>0:x.dirt>0))
   if(which&&which!==v){
+   if((action==='dry'?which.wet:which.dirt)<=0)return 'NO_NEED'
    if(action==='dry')which.wet=decrease(which.wet,55)
    else which.dirt=decrease(which.dirt,45)
    touch(s,which)

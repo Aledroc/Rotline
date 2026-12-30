@@ -5,7 +5,7 @@ export type Bin={id:string,rev:number,contents:string[]}
 export type Thing=Bin & {
  definitionId:string,parent:string,slot:string,count:number,durability:number,dirt:number,wet:number,
  tempC:number,warm:number,born:number,aged:number,charge:number,fluid?:Fluid,keyOwner?:string,
- leftByGroup?:boolean,sealed?:boolean,bound?:string,active?:boolean,cooled?:number,source?:string,cooked?:boolean,prepared?:number,jammed?:boolean
+ maxDurability?:number,severeRepair?:boolean,leftByGroup?:boolean,sealed?:boolean,bound?:string,active?:boolean,cooled?:number,source?:string,cooked?:boolean,prepared?:number,jammed?:boolean
 }
 export type RootKind='pocket'|'belt'|'body'|'hands'|'loaded'|'sling'|'overflow'|'site'|'ground'|'furniture'|
  'remains'|'stock'|'installed'|'vehicle'|'fridge'|'shipment'|'market'|'bed'

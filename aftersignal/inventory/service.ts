@@ -33,11 +33,17 @@ export function salvage(w:World,id:string,v:Thing){
 export function work(w:World,id:string,v:Thing,other?:Thing):string|undefined{
  const s=w.store!,p=w.players[id],d=definition(v.definitionId),a=d.action
  if(a==='repair'||a==='mend'){
-  const target=other??owned(s,id).find(x=>v!==x&&x.durability<100)
-  if(!target||target===v||target.durability>=100)return 'Выберите изношенный предмет'
+  const target=other??owned(s,id).find(x=>v!==x&&x.durability<(x.maxDurability??100))
+  if(!target||target===v||target.durability>=(target.maxDurability??100))return 'Выберите изношенный предмет'
   const before=target.durability
-  target.durability=clamped(target.durability+(a==='repair'?8:12))
-  repaired(w,id,target,before);touch(s,target)
+  let limit=target.maxDurability??100
+  if(before<Math.min(35,Math.max(0,limit-5))&&!target.severeRepair){
+   limit=Math.max(5,limit-5);target.maxDurability=limit;target.severeRepair=true
+  }
+  target.durability=Math.min(limit,clamped(before+(a==='repair'?8:12)))
+  repaired(w,id,target,before)
+  if(target.durability>=Math.min(35,Math.max(0,limit-5)))delete target.severeRepair
+  touch(s,target)
   if(a==='mend'){
    if(level(p,'repair')>=3&&before<50&&v.definitionId==='salvage_03')wear(s,v,1)
    else useUnit(s,v)

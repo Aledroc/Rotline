@@ -22,9 +22,13 @@ test('Прицел WS · режим, ходьба, отдача и сброс п
   const hip=c.world!.players[id].weaponSpread!
   c.send({x:0,y:0,aiming:true,aimX:1,aimY:0})
   await room.until(()=>peer.world!.players[id].aiming,'Прицел у второго игрока')
-  await room.until(()=>c.world!.players[id].aiming&&Math.abs(c.world!.players[id].weaponSpread!-hip/2.2)<.001,'Точный угол')
+  await room.until(()=>c.world!.players[id].aiming&&c.world!.players[id].motion.pace===0,'Прицел стоя')
   await room.until(()=>Math.abs(c.world!.players[id].weaponYaw)<.01,'Ствол повернулся к цели')
-  const aimed=c.world!.players[id].weaponSpread!
+  const actor=c.world!.players[id],skill=w.players[id].skills.shooting.level
+  const expected=1.6*(1+Math.min(100,Math.max(0,actor.panic??0))/150)*(1-.04*skill)+actor.recoil
+  assert.ok(Math.abs(actor.weaponSpread!-Math.max(.15,expected))<.001)
+  assert.ok(actor.weaponSpread!<hip)
+  const aimed=actor.weaponSpread!
   c.send({x:0,y:1,run:true,slow:false,aiming:true,aimX:1,aimY:0})
   await room.until(()=>c.world!.players[id].motion.pace>1,'Движение с прицелом')
   assert.ok(c.world!.players[id].motion.pace<=3.61)

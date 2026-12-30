@@ -166,7 +166,8 @@ export function move(s:Ledger,v:Thing,dest:Root|Thing,count=v.count,options:Allo
 }
 export const stackFields=['definitionId','durability','dirt','wet','tempC','warm','charge','keyOwner','sealed','bound','active','cooked','prepared','jammed'] as const
 export function compatible(a:Thing,b:Thing){
- return a!==b&&!a.fluid&&!b.fluid&&!a.contents.length&&!b.contents.length&&stackFields.every(k=>a[k]===b[k])&&
+ return a!==b&&!a.fluid&&!b.fluid&&!a.contents.length&&!b.contents.length&&
+  (a.maxDurability??100)===(b.maxDurability??100)&&!!a.severeRepair===!!b.severeRepair&&stackFields.every(k=>a[k]===b[k])&&
   (!definition(a.definitionId).life||a.born===b.born&&a.aged===b.aged)
 }
 export function combine(s:Ledger,a:Thing,b:Thing){
@@ -220,6 +221,8 @@ export function verify(s:Ledger){
    if(!integer(b.count)||b.count<1||b.count>d.stack||fuelTypes.includes(d.id)||!Number.isFinite(b.tempC)||
     !valid(b.charge)||!valid(b.warm)||!integer(b.born)||!integer(b.aged)||b.aged<b.born||
     ![b.durability,b.dirt,b.wet].every(n=>valid(n)&&n<=100))throw Error('Состояние '+id)
+   if(b.maxDurability!==undefined&&(!integer(b.maxDurability)||b.maxDurability<5||b.maxDurability>100||b.durability>b.maxDurability))throw Error('Предел прочности '+id)
+   if(b.severeRepair!==undefined&&typeof b.severeRepair!=='boolean')throw Error('Ремонт предмета '+id)
    if(b.jammed!==undefined&&(typeof b.jammed!=='boolean'||d.tag!=='ranged'||d.number>8))throw Error('Задержка оружия '+id)
    if(d.capacityMl&&depth>2||!d.capacityMl&&b.contents.length)throw Error('Вложение '+id)
    const f=b.fluid

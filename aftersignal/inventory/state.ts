@@ -121,7 +121,7 @@ export function install(w:World,id:string,v:Thing){
  s.equipment[d]=v.id
  if(van&&(!old||old.durability<35||d==='auto_01'&&!w.fixed)){
   const p=w.players[id]
-  if(level(p,'mechanics')>=7)v.durability=Math.min(100,v.durability+6)
+  if(level(p,'mechanics')>=7)v.durability=Math.min(v.maxDurability??100,v.durability+6)
   if(old&&talent(p,'mechanics',2,1)&&!old.prepared){
    issue(s,ground(s,p),'salvage_12',1,w.t);old.prepared=1
   }
@@ -206,7 +206,7 @@ export function spendRound(w:World,id:string){
  const gun=s.items[w.players[id].gunId??'']??carrying(s,id,'ranged_01')
  if(gun){
   const d=definition(gun.definitionId)
-  if(d.tag==='ranged'&&d.number<=8){gun.durability=Math.max(0,gun.durability-.12);touch(s,gun)}
+  if(d.tag==='ranged'&&d.number<=8){gun.durability=Math.max(0,gun.durability-.12);gun.dirt=Math.min(100,gun.dirt+.1);touch(s,gun)}
  }
  refresh(w,id)
  return true

@@ -53,8 +53,8 @@ export function used(w:World,id:string,v:Thing,other?:Thing){
 }
 export function repaired(w:World,id:string,v:Thing,old:number){
  const p=w.players[id],d=definition(v.definitionId),hardware=d.tag==='auto'
- if(hardware&&talent(p,'mechanics',4))v.durability=Math.min(100,v.durability+4)
- if(hardware&&talent(p,'mechanics',8))v.durability=Math.min(100,v.durability+6)
+ if(hardware&&talent(p,'mechanics',4))v.durability=Math.min(v.maxDurability??100,v.durability+4)
+ if(hardware&&talent(p,'mechanics',8))v.durability=Math.min(v.maxDurability??100,v.durability+6)
  practice(w,id,{skill:hardware?'mechanics':'repair',op:'restore',object:v.id,source:d.name,
   kind:old<25?'expert':undefined,useful:v.durability>old&&(hardware?old<35&&v.durability>=35:old<96)})
 }

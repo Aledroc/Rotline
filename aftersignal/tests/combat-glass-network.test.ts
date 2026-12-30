@@ -26,7 +26,7 @@ test('Стекло WS · окно, ослабленный выстрел и со
   const c=await room.join(id),peer=await room.join(other)
   c.send({x:d.x,y:d.y,key:'hit',inputSeq:1})
   await room.until(()=>peer.world!.geo?.changes[fixture.piece.id]?.broken&&Math.abs(peer.world!.mobs[0].hp-82.75)<1e-8,'Окно и попадание у напарника')
-  assert.equal(c.world!.players[id].ammo,3)
+  assert.equal(peer.world!.players[id].ammo,3)
   await room.until(()=>room.read().geo?.changes[fixture.piece.id]?.broken,'Стекло сохранено')
   await room.restart()
   const again=await room.join(id)
