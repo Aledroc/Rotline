@@ -8,6 +8,7 @@ import {commonFrame,worldFrame} from './inventory/public.ts'
 import {isHitZone} from './infected/body.ts'
 import {beginInventory,byCommand,stopInventory,validRequest} from './inventory/commands.ts'
 import {view as inventoryView} from './inventory/access.ts'
+import {reloadSources} from './inventory/reload-sources.ts'
 import {initialize,readyActor} from './inventory/state.ts'
 import {useRoom} from './interiors/actions.ts'
 import {directions} from './worldgen/transport.ts'
@@ -154,6 +155,9 @@ function join(ws:import('ws').WebSocket,req:import('node:http').IncomingMessage)
      message.revision===p.book.revision&&pickBonus(p,message.skill,message.tier,message.option))dirty=true
   screen.edition=-1;return
  }
+ if(message.type==='ReloadOptions'){
+  ws.send(JSON.stringify({reloadSources:reloadSources(w,id)}));return
+ }
  if(message.type==='Inventory'){
   screen.open=message.open===true
   screen.rev=-1;return
@@ -233,7 +237,7 @@ function join(ws:import('ws').WebSocket,req:import('node:http').IncomingMessage)
  if(key){
   if(last===w.t)return
   if(key==='hit')control.run=false
-  action(w,id,key,{x,y},head===true,isHitZone(message.hitZone)?message.hitZone:undefined);dirty=true;last=w.t
+  action(w,id,key,{x,y},head===true,isHitZone(message.hitZone)?message.hitZone:undefined,Math.random,key==='KeyR'?message.reloadSource:undefined);dirty=true;last=w.t
  }else inputs.set(id,{x,y,run:!!run,slow:!!slow,quiet:message.quiet===true,resist:control.resist,autoResist:control.autoResist,viewRadius:control.viewRadius,tiles})
  if(seq!==undefined)applied.set(ws,seq)
  }catch(error){

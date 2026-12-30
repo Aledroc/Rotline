@@ -29,6 +29,7 @@ import {definition} from './inventory/catalog.ts'
 import {weaponInfo,loadWeapon,pistolReloadIssue} from './inventory/loadout.ts'
 import {loosePistolRounds,looseRounds,magazineSpare,packLoadedMagazine,pistolSpare} from './inventory/magazine.ts'
 import {magazineSpec} from './inventory/magazine-spec.ts'
+import {selectedReloadSource} from './inventory/reload-sources.ts'
 import {shotClear,traceShot} from './combat/raycast.ts'
 import {pelletDirections} from './combat/pellets.ts'
 import {accuracy,recoilAfterShot,recoverRecoil} from './combat/accuracy.ts'
@@ -340,7 +341,7 @@ export function canSleep(w:World,p:Hero){
  return p.hp>0&&!p.vital.drag&&(withinReach(w,p,bed(w),2.4)||!!usableBed(w,p))&&!p.body.some(b=>b.loss)&&p.food>5&&p.water>5&&
  !w.mobs.some(z=>dist(z,p)<10&&visible(w,z,p))&&!w.campaign.carrier
 }
-export function action(w:World,id:string,key:string,aim:Point,head=false,zone?:HitZone,random=Math.random){
+export function action(w:World,id:string,key:string,aim:Point,head=false,zone?:HitZone,random=Math.random,reloadChoice?:unknown){
  const p=readyActor(w,id)
  if(p.vital.job){delete p.vital.job;p.vital.revision++;if(key!=='hit')return}
  if(p.hp<=0)return
@@ -397,8 +398,12 @@ export function action(w:World,id:string,key:string,aim:Point,head=false,zone?:H
  const selected=p.gunId??(p.ammo>0?carrying(w.store!,id,'ranged_01')?.id:undefined)
  const wrongGun=heldGuns.length>0&&!!selected&&!heldGuns.some(v=>v.id===selected)
  if(key==='KeyR'){
+  const chosen=reloadChoice===undefined?undefined:selectedReloadSource(w,id,reloadChoice)
+  if(reloadChoice!==undefined&&!chosen){notify(w,id,'Источник изменился · выберите снова');return}
+  if(chosen&&(p.progress||p.reloading||p.ammo>0&&!p.chamber)){notify(w,id,'Сначала завершите подготовку оружия · R');return}
   if(wrongGun){notify(w,id,'Другое оружие заряжено · сначала разрядите его');return}
   const stuck=firearm(w,id)
+  if(chosen&&(stuck?.jammed||stuck?.needsCycle&&p.ammo>0)){notify(w,id,'Сначала подготовьте оружие · R');return}
   if(stuck?.jammed&&stuck.durability>0){
    p.clearJam={gun:stuck.id,until:w.t+30,hp:p.hp}
    emit(w,{x:p.x,y:p.y,level:p.level,type:'use',action:'load',radius:4,t:w.t})
@@ -413,7 +418,7 @@ export function action(w:World,id:string,key:string,aim:Point,head=false,zone?:H
    const s=w.store!,spec=weaponInfo(w,id)
    if(p.ammo>=spec.capacity){notify(w,id,'Оружие заряжено');return}
    const clip=stuck.definitionId==='ranged_06'?magazineSpare(w,id,'ammo_11',true):undefined
-   const source=clip?.magRounds?clip:looseRounds(s,id,spec.round)[0]
+   const source=chosen??(clip?.magRounds?clip:looseRounds(s,id,spec.round)[0])
    if(!source){notify(w,id,'Нет подходящих боеприпасов');return}
    const kind=source.definitionId==='ammo_11'?'clip':'round'
    p.singleLoad={gun:stuck.id,source:source.id,gunRev:stuck.rev,sourceRev:source.rev,hp:p.hp,start:w.t,until:w.t+Math.ceil(cfg.hz*(kind==='clip' ? .9 : .5)),kind}
@@ -421,7 +426,7 @@ export function action(w:World,id:string,key:string,aim:Point,head=false,zone?:H
    return
   }
   if(p.gunId&&w.store?.items[p.gunId]?.definitionId!=='ranged_01'){
-   const code=loadWeapon(w,id)
+   const code=loadWeapon(w,id,chosen)
    if(code)notify(w,id,code)
    else delete p.notice
   }else{
@@ -429,7 +434,7 @@ export function action(w:World,id:string,key:string,aim:Point,head=false,zone?:H
    if(problem)notify(w,id,problem)
    else{
     if(!p.gunId){const gun=firearm(w,id);if(gun)p.gunId=gun.id}
-    if(!p.progress&&!(!p.chamber&&p.inserted&&p.ammo))p.reloadMag=pistolSpare(w,id)?.id
+    if(!p.progress&&!(!p.chamber&&p.inserted&&p.ammo))p.reloadMag=(chosen??pistolSpare(w,id))?.id
     beginReload(p,p.reloadMag?w.store!.items[p.reloadMag]?.magRounds??0:0,loosePistolRounds(w.store!,id).reduce((n,v)=>n+v.count,0))
     if(p.reloading)delete p.notice
    }

@@ -8,6 +8,7 @@ import {journal} from './characters/journal.ts'
 import {jobs} from './characters/catalog.ts'
 import {cameraTurn,paintPerson} from './characters/rig.ts'
 import {inventoryPanel} from './inventory/panel.ts'
+import {reloadMenu} from './inventory/reload-menu.ts'
 import {drawDrop} from './inventory/sprites.ts'
 import {roomMenu} from './interiors/menu.ts'
 import {zoneAt} from './interiors/layout.ts'
@@ -69,6 +70,7 @@ const actions=roomMenu($('actions'),intent=>{
  if(ws?.readyState===1)ws.send(JSON.stringify({x:0,y:0,key:'RoomUse',intent}))
 })
 const pack=inventoryPanel(packet=>{if(ws?.readyState===1)ws.send(JSON.stringify(packet))})
+const reloadChoices=reloadMenu($('reloadChoices'),()=>{if(ws?.readyState===1)ws.send(JSON.stringify({type:'ReloadOptions'}))},source=>{if(ws?.readyState===1)ws.send(JSON.stringify({x:0,y:0,key:'KeyR',reloadSource:source}))})
 const keys=new Set<string>(),turns=new Map<string,number>()
 const roster=editor(id,()=>selected(),()=>{
  ac??=new AudioContext();ac.resume();return ac
@@ -78,7 +80,7 @@ const rules=gameRules(()=>selected())
 const health=healthPanel(id,packet=>{if(ws?.readyState===1)ws.send(JSON.stringify(packet))},roster.successor)
 function openHealth(){
  if(!w||ws?.readyState!==1||$('hud').hidden)return
- aiming=false;actions.close();bag=false;showFloor=showMap=false;keys.clear();send()
+ aiming=false;actions.close();reloadChoices.close();bag=false;showFloor=showMap=false;keys.clear();send()
  if(pack.shown())pack.reset()
  if(career.shown())career.close()
  health.open()
@@ -109,6 +111,7 @@ $('enter').onclick=async()=>{
  if(packet.health){health.receive(packet.health,packet.viewSeq);return}
  if(packet.sheet){career.receive(packet.sheet);return}
  if(packet.inventory){pack.receive(packet.inventory);return}
+ if(packet.reloadSources){reloadChoices.receive(packet.reloadSources);return}
  if(packet.receipt){pack.receipt(packet.receipt);return}
  if(packet.tiles){
   scene=receiveTiles(scene,decodeTiles(packet.tiles))
@@ -141,7 +144,7 @@ $('enter').onclick=async()=>{
  draw()
  }
  ws.onclose=e=>{
-  health.reset();roster.reset();career.close();pack.reset();actions.close();motor.stop();volume.disconnect();fx.close();$('start').style.display='flex'
+  health.reset();roster.reset();career.close();pack.reset();actions.close();reloadChoices.close();motor.stop();volume.disconnect();fx.close();$('start').style.display='flex'
   $('hud').hidden=true;$('osmCredit').hidden=true
   enter.disabled=false;enter.textContent='Войти в мир  →'
   void rules.refresh()
@@ -205,13 +208,14 @@ onkeydown=e=>{
  }
  if(w.players[id].vital.deceased||e.ctrlKey||e.metaKey||e.altKey&&e.code!=='AltLeft')return
  if(e.code==='KeyJ'&&!e.altKey&&!e.ctrlKey&&!e.metaKey){
-  e.preventDefault();aiming=false;actions.close();bag=false;showFloor=showMap=false;keys.clear();send()
+  e.preventDefault();aiming=false;actions.close();reloadChoices.close();bag=false;showFloor=showMap=false;keys.clear();send()
   career.open(w.t);draw();return
  }
  if(e.code==='KeyI'&&!e.altKey&&!e.ctrlKey&&!e.metaKey){
-  e.preventDefault();aiming=false;actions.close();bag=false;showFloor=showMap=false;keys.clear();send()
+  e.preventDefault();aiming=false;actions.close();reloadChoices.close();bag=false;showFloor=showMap=false;keys.clear();send()
   pack.open(w.players[id].hp);draw();return
  }
+ if(reloadChoices.input(e.code)){e.preventDefault();return}
  if(actions.input(e.code)){e.preventDefault();return}
  if(e.code==='AltLeft'||e.code==='Space'){e.preventDefault()}
  if(e.code==='Tab'){
@@ -222,6 +226,9 @@ onkeydown=e=>{
    return
   }
   bag=!bag
+ }
+ if(e.code==='KeyR'&&!showMap){
+  e.preventDefault();reloadChoices.begin(()=>{aiming=false;actions.close();keys.clear();send();bag=false});return
  }
  if(e.code==='KeyE'&&w.geo?.interiors&&!showMap&&!w.players[id].job){
   actions.begin(()=>{aiming=false;keys.clear();send();bag=false})
@@ -236,7 +243,7 @@ onkeydown=e=>{
  if(e.code==='KeyP'&&!bag)return
  if(e.code==='Escape'){
   if(aiming){aiming=false;send()}
-  if(w.players[id].job||w.players[id].packing||w.players[id].vital.job||w.players[id].vital.drag)send('Escape')
+  if(w.players[id].job||w.players[id].packing||w.players[id].vital.job||w.players[id].vital.drag||w.players[id].weaponLoad||w.players[id].weaponCycle==='cycling'||w.players[id].weaponFault==='clearing')send('Escape')
   actions.close();bag=false;showMap=showFloor=false
  }
  if(e.code==='KeyM'){
@@ -267,11 +274,12 @@ onkeyup=e=>{
  keys.delete(e.code)
  if(pack.shown()||career.shown()||health.shown())return
  if(e.code==='KeyE'&&actions.release())send('KeyE')
+ if(e.code==='KeyR'&&reloadChoices.release())send('KeyR')
  send()
 }
-onblur=()=>{aiming=false;actions.close();keys.clear();send()}
+onblur=()=>{aiming=false;actions.close();reloadChoices.close();keys.clear();send()}
 document.addEventListener('visibilitychange',()=>{
- aiming=false;actions.close();keys.clear();send()
+ aiming=false;actions.close();reloadChoices.close();keys.clear();send()
  if(document.hidden)ac?.suspend()
  else ac?.resume()
 })
@@ -285,7 +293,7 @@ canvas.onmousemove=e=>{
 canvas.oncontextmenu=e=>e.preventDefault()
 canvas.onmousedown=e=>{
  mouse={x:e.clientX,y:e.clientY}
- if(document.hidden||showMap||actions.visible()||pack.shown()||career.shown()||health.shown())return
+ if(document.hidden||showMap||actions.visible()||reloadChoices.visible()||pack.shown()||career.shown()||health.shown())return
  if(e.button===2){e.preventDefault();aiming=true;send()}
  else if(e.button===0)send('hit')
 }
