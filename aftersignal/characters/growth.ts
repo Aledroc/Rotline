@@ -1,4 +1,5 @@
 import type {Avoidance,Push} from './defence.ts'
+import type {Swing} from '../combat/melee.ts'
 import type {World} from '../sim.ts'
 import {visible} from '../sim.ts'
 import {distance} from '../worldgen/spatial.ts'
@@ -34,7 +35,7 @@ export type Logbook={
 }
 export type Character={
  profile:Profile,skills:Grades,book:Logbook,clothing:Clothing,
- motion:{yaw:number,pace:number,distance:number,crouch:number,quiet:boolean,step:number},push?:Push,
+ motion:{yaw:number,pace:number,distance:number,crouch:number,quiet:boolean,step:number},push?:Push,swing?:Swing,
  sign?:{value:string,t:number},perkToast?:{text:string,until:number}
 }
 export function character(p:Profile,now=0):Character{

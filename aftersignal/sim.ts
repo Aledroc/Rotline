@@ -28,12 +28,13 @@ import {advanceInventory,stopInventory,shortcut} from './inventory/commands.ts'
 import {definition} from './inventory/catalog.ts'
 import {weaponInfo,loadWeapon,pistolReloadIssue} from './inventory/loadout.ts'
 import {firstShotTarget} from './combat/raycast.ts'
+import {startSwing,advanceSwing} from './combat/melee.ts'
 import {attemptShot,firearm} from './combat/weapon-condition.ts'
 import {children,touch} from './inventory/ledger.ts'
 import {caravan} from './inventory/market.ts'
 import {decay,coldLoss} from './inventory/climate.ts'
 import {readyActor,initialize,balanceWeapon,spendRound,putCase,takeSite,installSource,recover,recoverOffline} from './inventory/state.ts'
-import {carrying,grant,handover,personal,remove,wear,notify} from './inventory/actors.ts'
+import {carrying,grant,handover,personal,remove,notify} from './inventory/actors.ts'
 import type {Equipment,Ledger,GroundItem} from './inventory/model.ts'
 import {defaultRoomOption,roomPrompt,portalOptions,cancelRoomJob,workRoom,usableBed} from './interiors/actions.ts'
 import {INTERIOR_VERSION,type IndoorHero} from './interiors/model.ts'
@@ -334,6 +335,7 @@ export function action(w:World,id:string,key:string,aim:Point,head=false,zone?:H
  const p=readyActor(w,id)
  if(p.vital.job){delete p.vital.job;p.vital.revision++;if(key!=='hit')return}
  if(p.hp<=0)return
+ if(p.swing){if(key==='Escape')delete p.swing;return}
  if(p.clearJam){delete p.clearJam;if(key==='KeyR'||key==='Escape')return}
  if(p.vital.drag){if(key==='Escape'||key==='KeyE')releaseDrag(w,p);return}
  if(p.wake){p.wake=0;return}
@@ -379,7 +381,8 @@ export function action(w:World,id:string,key:string,aim:Point,head=false,zone?:H
  if(key==='KeyG'){const l=Math.min(1,14/(Math.hypot(aim.x,aim.y)||1))
  const q={x:p.x+aim.x*l,y:p.y+aim.y*l,level:p.level,track:p.track}
  if(clear(w,q)&&visible(w,p,q,false)){w.noise={...q,end:w.t+120};sound('noise',q);p.cool=20}}
- const heldGuns=key==='KeyR'||key==='hit'?children(w.store!,personal(w.store!,id,'hands')).filter(v=>definition(v.definitionId).tag==='ranged'):[]
+ const heldTools=key==='KeyR'||key==='hit'?children(w.store!,personal(w.store!,id,'hands')):[]
+ const heldGuns=heldTools.filter(v=>definition(v.definitionId).tag==='ranged')
  const selected=p.gunId??(p.ammo>0?carrying(w.store!,id,'ranged_01')?.id:undefined)
  const wrongGun=heldGuns.length>0&&!!selected&&!heldGuns.some(v=>v.id===selected)
  if(key==='KeyR'){
@@ -407,6 +410,8 @@ export function action(w:World,id:string,key:string,aim:Point,head=false,zone?:H
   emit(w,{x:p.x,y:p.y,level:p.level,type:'use',action:'load',radius:4,t:w.t})
   notify(w,id,wrongGun?'Другое оружие заряжено · сначала разрядите его':'Пустой патронник · R зарядить');p.cool=5;return
  }
+ const melee=!heldGuns.length?heldTools.find(v=>definition(v.definitionId).tag==='melee'):undefined
+ if(melee){startSwing(w,id,melee,aim,zone??'torso');return}
  if(p.progress&&!p.chamber)return
  const gun=p.ammo>0&&p.chamber,spec=weaponInfo(w,id)
  if(gun){
@@ -432,14 +437,12 @@ export function action(w:World,id:string,key:string,aim:Point,head=false,zone?:H
  if(!z)return
  const range=dist(p,z)
  const falloff=range<=spec.range?1:range<=spec.range*2?1-.45*(range-spec.range)/spec.range:.35
- const tool=w.store&&p.carry.held?.startsWith('melee_')?carrying(w.store,id,p.carry.held):undefined
- if(!gun&&tool?.durability)wear(w.store!,tool,1)
  if(gun)practice(w,id,{skill:'shooting',op:'hit',object:identifyMob(w,z),source:'Попадание'})
  else if(z.strike?.target===id&&!z.strike.hit&&w.t-z.strike.start<12){
   z.strike=undefined;z.cool=9
   practice(w,id,{skill:'melee',op:'parry',object:identifyMob(w,z),source:'Отражение удара'})
  }
- const base=gun?spec.damage*falloff:tool?.durability?definition(tool.definitionId).damage:34
+ const base=gun?spec.damage*falloff:34
  hitBody(w,z,base,zone??(gun&&head?'head':'torso'))
  if(z.hp<=0){releaseStock(w,z);populationDeath(w,z)}
  w.mobs=w.mobs.filter(m=>m.hp>0)
@@ -513,13 +516,14 @@ export function tick(w:World,inputs:Map<string,Input>){
  p.carry.comfortG=capacityOf(p)
  const ratio=p.carry.massG/p.carry.comfortG
  p.motion.quiet=!!d.quiet
- const sprint=!p.vital.drag&&p.vital.pressure===undefined&&!p.push&&!d.quiet&&ratio<=1.3&&!p.carry.cart&&leg<70&&d.run&&!d.slow&&!p.winded&&!car&&canSprint(p,w.t)
+ const sprint=!p.vital.drag&&p.vital.pressure===undefined&&!p.push&&!p.swing&&!d.quiet&&ratio<=1.3&&!p.carry.cart&&leg<70&&d.run&&!d.slow&&!p.winded&&!car&&canSprint(p,w.t)
  const speed=(p.vital.drag?.7:d.quiet?.9:d.slow?1.7:p.carry.cart?2.45:sprint?cfg.run:p.bag.power_05?2.7:cfg.walk)*(ratio>1?.85:1)
  const injured=p.body.some(z=>z.loss>=.5)
  const {x,y}=p
  if(!held(w,id))move(w,p,d,car?cfg.drive:speed*(injured?.75:1)*(leg>=45&&(p.support??0)<=w.t?.65:1)*(p.food<25&&p.bag.power_05?.9:1),car,d.tiles,p.carry.cart)
  const moving=!car&&(p.x!==x||p.y!==y)
  trackProgress(w,id,x,y,car,sprint,d.slow)
+ if(p.swing){p.motion.yaw=p.swing.angle;advanceSwing(w,id)}
  if(p.push)advancePush(w,id)
  if(p.packing)advanceInventory(w,id,moving||!!(d.x||d.y))
  if(p.job)workRoom(w,id,moving||!!(d.x||d.y))

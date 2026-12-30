@@ -1,7 +1,7 @@
 import {palette,type Look,type Clothing} from './catalog.ts'
 import {shapes} from './shapes.ts'
 export const directions=['Юг','Юго-восток','Восток','Северо-восток','Север','Северо-запад','Запад','Юго-запад']
-export type Pose={turn:number,time:number,step:number,walk:number,crouch:number,hold?:string,aim?:number,action?:number,push?:number,hurt?:number[],sick?:boolean,down?:boolean}
+export type Pose={turn:number,time:number,step:number,walk:number,crouch:number,hold?:string,aim?:number,action?:number,push?:number,swing?:number,hurt?:number[],sick?:boolean,down?:boolean}
 export type Piece={id:string,x:number,y:number,rotation:number,sx:number,sy:number}
 type Joint={x:number,y:number}
 export const vertical=132
@@ -136,8 +136,8 @@ export function figure(a:Look,gear:Clothing,q:Pose){
  function arm(j:number){
   const s=shoulder(j)
   const sw=-j*Math.cos(step)*gait
-  const use=boxed||high||!!thrust||!!q.action||hold&&j===wrist
-  const extend=thrust?12+thrust*28:use?(boxed?16:high?(j===wrist?17:hold==='ranged_01'||hold==='ranged_02'?20:31):11):sw*18
+  const use=boxed||high||!!thrust||!!q.action||!!q.swing||hold&&j===wrist
+  const extend=(thrust?12+thrust*28:use?(boxed?16:high?(j===wrist?17:hold==='ranged_01'||hold==='ranged_02'?20:31):11):sw*18)+(j===wrist?(q.swing??0)*14:0)
   const lateral=j*(boxed?14:high?2.75:18)*build
   const tx=bodyX+forward*lateral+fx*extend
   const ty=(bodyY-(thrust?15+thrust*18:boxed?11:high?29:use?12:0))-fx*lateral*.35+forward*extend*.4-Math.abs(sw)*5
@@ -149,7 +149,7 @@ export function figure(a:Look,gear:Clothing,q:Pose){
   bone(sleeves?'lower':'forearm',elbow,hand,18,build)
   if(gear.arms)place('pad',elbow.x,elbow.y,.8,.8)
   if(q.hurt?.includes(j>0?2:3))place('cut',elbow.x,elbow.y)
-  if(hold?.startsWith('melee_')&&j===wrist)place('pry',hand.x,hand.y,side,1,.42*side)
+  if(hold?.startsWith('melee_')&&j===wrist)place('pry',hand.x,hand.y,side,1,(.42+(q.swing??0)*1.05)*side)
   if(high&&j===wrist)place(hold==='ranged_01'||hold==='ranged_02'?'smallGun':'longGun',hand.x,hand.y,side*(.4+.6*Math.abs(fx)),1,side*forward*.29)
   place(gear.gloves?'glove':'hand',hand.x,hand.y,j*build,build,-fx*(use?1.4:.22))
  }

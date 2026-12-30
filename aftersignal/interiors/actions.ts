@@ -240,7 +240,7 @@ export function cancelRoomJob(w:World,p:Character,reason='Действие пр�
 }
 export function useRoom(w:World,id:string,intent:Intent){
  const p=w.players[id]
- if(!p?.online||p.job||p.push||p.vital.job||p.vital.drag||p.packing||p.reloading||p.clearJam||p.wake||p.hp<=0)return false
+ if(!p?.online||p.job||p.push||p.swing||p.vital.job||p.vital.drag||p.packing||p.reloading||p.clearJam||p.wake||p.hp<=0)return false
  readyActor(w,id)
  const option=match(w,id,intent)
  if(!option)return false

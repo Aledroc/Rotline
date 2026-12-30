@@ -1,6 +1,7 @@
 import balance from './balance.json' with {type:'json'}
 import data from '../data.json' with {type:'json'}
 import {validate} from './schema.ts'
+import {meleeSpecs} from '../combat/melee-spec.ts'
 
 export const balanceVersion=balance.version
 export const tickHour=3000
@@ -50,7 +51,7 @@ function resolve(d:typeof data.catalog[number]):Definition{
   insideLength:tag==='carry'?bagLength[i]:caps?Math.max(150,lengthMm-20):0,liquidMl:waterMl||liquidCapacity[id]||0,
   waterMl,stack:lightStack?(tag==='ammo'?250:tag==='build'||tag==='salvage'?100:20):1,
   food:detail?.food??(tag==='fresh'?12:tag==='cans'?24:16),
-  hands,life:perishable[id]??(tag==='fresh'?96:0),damage:detail?.damage??(tag==='melee'?[31,27,20,29,43,17,19,32,28,52,21,24][i]:0),
+  hands,life:perishable[id]??(tag==='fresh'?96:0),damage:detail?.damage??(tag==='melee'?meleeSpecs[i].damage:0),
   armor:detail?.armor??(tag==='guard'?[.4,.46,.12,.17,.1,.22,.21,.23,.12,.25,.16,.08,.54,.04][i]:tag==='wear'?.06:0),
   accepts:detail?.accepts??({power_12:['power_03'],power_14:['power_02'],signal_06:['power_04'],utility_02:['power_03']} as Record<string,string[]>)[id],charge,durationMs:detail?.durationMs??(tag==='drink'?800:action==='eat'?1250:900),detail}
 }

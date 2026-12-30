@@ -508,10 +508,12 @@ function drawFrame(){
    c.beginPath();c.ellipse(x,y,k*.82,k*.36,0,0,7);c.stroke()
    const shove=actor.push,elapsed=shove?w.t-shove.start:0
    const thrust=shove?Math.max(0,elapsed<=4?elapsed/4:1-(elapsed-4)/(shove.duration-4)):0
-   const hold=thrust?undefined:actor.ammo?actor.carry.held?.startsWith('ranged_')?actor.carry.held:'ranged_01':actor.carry.held
+   const swing=actor.swing,phase=swing?Math.max(0,w.t-swing.start):0
+   const swingPose=swing?Math.max(0,Math.min(1,phase/swing.windup,(swing.duration-phase)/Math.max(1,swing.duration-swing.windup))):0
+   const hold=thrust?undefined:swing?.weaponDef??(actor.ammo?actor.carry.held?.startsWith('ranged_')?actor.carry.held:'ranged_01':actor.carry.held)
    paintPerson(c,x,y,k*1.225*1.75,actor.profile.look,actor.clothing,{
     turn,time:w.t*.05,step:m.step,walk:Math.min(1,m.pace/1.65),crouch:m.crouch,hold,
-    down:!!actor.vital.down,push:thrust,action:actor.job||actor.packing||actor.vital.job?1:0,hurt:health.privacy()?[]:actor.body.flatMap((b,i)=>b.loss>0?[i]:[])
+    down:!!actor.vital.down,push:thrust,swing:swingPose,action:actor.job||actor.packing||actor.vital.job?1:0,hurt:health.privacy()?[]:actor.body.flatMap((b,i)=>b.loss>0?[i]:[])
    })
    if(actor.vital.down)label(x,y-k*1.45,'SOS · '+Math.ceil((actor.vital.down.until-w.t)/20)+' с','#ffc59f')
    else if(!self||keys.has('AltLeft'))label(x,y-k*2.35,actor.profile.call,self?'#ffcc7c':'#a0ebd4')
