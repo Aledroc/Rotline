@@ -314,7 +314,13 @@ export function inventoryPanel(send:(packet:object)=>void){
    if(d.liquidMl)detail.append(button('Набрать из крана',()=>act('Refill')))
    if(d.tag==='ranged')detail.append(button('Разрядить',()=>act('UseItem',{option:'empty'})))
    if(magazineSpec(v.definitionId)){
-    detail.append(button(magazineSpec(v.definitionId).clip?'Снарядить обойму':'Снарядить магазин',()=>act('UseItem',{option:'pack-magazine'})))
+    const spec=magazineSpec(v.definitionId),room=spec.capacity-(v.magRounds??0)
+    if(room){
+     label('Сколько патронов вложить','kitMagCount')
+     const amount=node('input');amount.id='kitMagCount';amount.type='number';amount.min='1';amount.max=String(room);amount.value=String(room)
+     amount.setAttribute('aria-label','Количество патронов для снаряжения')
+     bind(amount,button(spec.clip?'Снарядить обойму':'Снарядить магазин',()=>act('UseItem',{option:'pack-magazine',count:Number(amount.value)}),''))
+    }
     if(v.magRounds)detail.append(button('Извлечь патроны',()=>act('UseItem',{option:'unpack-magazine'})))
    }
    if(d.tag==='fresh'&&freshness(v)==='spoiled')detail.append(button('В компост',()=>act('UseItem',{option:'compost'})))

@@ -34,7 +34,7 @@ export type Receipt={
  message:string,moved?:number,slots?:{id:string,contents:string[]}[]
 }
 export type ItemWork={
- intent:Request,start:number,until:number,hp:number,origin:Position,label:string,queue?:string[],moved?:number
+ intent:Request,start:number,until:number,hp:number,origin:Position,label:string,queue?:string[],moved?:number,target?:number
 }
 export type Carry={
  massG:number,comfortG:number,hands:number,cart?:boolean,held?:string,support?:string,armor?:{index:number,value:number}[],

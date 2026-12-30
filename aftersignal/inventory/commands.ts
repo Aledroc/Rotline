@@ -10,6 +10,7 @@ import {approachMs,reachables,refreshStorage,search} from './access.ts'
 import {closeCase,decay} from './climate.ts'
 import {definition} from './catalog.ts'
 import {magazineSpec} from './magazine-spec.ts'
+import {fillMagazine,looseRounds} from './magazine.ts'
 import {duration} from '../characters/work.ts'
 import {actionName,applyItem,extraItem} from './use.ts'
 import {reason} from './reasons.ts'
@@ -53,7 +54,8 @@ export function stopInventory(w:World,id:string,code='INTERRUPTED'){
  const p=w.players[id],active=p.packing
  if(!active)return
  delete p.packing
- return record(w,id,active.intent,code,undefined,active.moved)
+ const partial=active.intent.option==='pack-magazine'&&active.moved?reason(code)+' · вложено патронов: '+active.moved:undefined
+ return record(w,id,active.intent,code,partial,active.moved)
 }
 type Context=ReturnType<typeof reachables>
 function check(w:World,id:string,c:Request,ctx:Context){
@@ -101,7 +103,7 @@ function info(w:World,id:string,c:Request,ctx:Context){
   return {ms:option.ms,label:option.label}
  }
  switch(c.type){
-  case 'UseItem':return {ms:ms+duration(w.players[id],v!),label:c.option==='pack-magazine'?(magazineSpec(v!.definitionId)?.clip?'Снарядить обойму':'Снарядить магазин'):c.option==='unpack-magazine'?'Извлечь патроны':actionName(v!)}
+  case 'UseItem':return {ms:ms+(c.option==='pack-magazine'?500:duration(w.players[id],v!)),label:c.option==='pack-magazine'?(magazineSpec(v!.definitionId)?.clip?'Снарядить обойму':'Снарядить магазин'):c.option==='unpack-magazine'?'Извлечь патроны':actionName(v!)}
   case 'Pin':return {ms:0,label:'Отметка'}
   case 'Pour':return {ms:ms+Math.max(500,(c.count??1)*1.5),label:'Переливание'}
   case 'TakeAll':return {ms:400,label:'Забрать по очереди'}
@@ -133,6 +135,10 @@ export function beginInventory(w:World,id:string,c:Request):Receipt|undefined{
  if(code)return record(w,id,c,code)
  const {ms,label}=info(w,id,c,ctx)
  const job=p.packing={intent:structuredClone(c),label,start:w.t,until:w.t+Math.ceil(ms/50),origin:onFoot(p),hp:p.hp}
+ if(c.type==='UseItem'&&c.option==='pack-magazine'){
+  const mag=item(s,c.itemId!),spec=mag&&magazineSpec(mag.definitionId)
+  if(spec&&mag)Object.assign(job,{moved:0,target:Math.min(c.count??spec.capacity,spec.capacity-(mag.magRounds??0))})
+ }
  if(c.type==='TakeAll'){
   const priority=(v:Thing)=>p.pinned?.includes(v.id)?0:1
   const queue=children(s,bin(s,c.from.id)!).sort((a,b)=>priority(a)-priority(b)||mass(s,a)-mass(s,b)||a.id.localeCompare(b.id,'en'))
@@ -186,6 +192,21 @@ export function advanceInventory(w:World,id:string,moving:boolean):Receipt|undef
    q.moved=(q.moved??0)+1
    c.from.rev=bin(s,c.from.id)!.rev
    result.message='Взято · '+q.moved
+  }
+ }else if(c.type==='UseItem'&&c.option==='pack-magazine'){
+  const mag=item(s,c.itemId!)!,spec=magazineSpec(mag.definitionId)
+  if(!spec)return stopInventory(w,id,'INCOMPATIBLE')
+  if(p.carry.hands>=2&&rootOf(s,mag).kind!=='hands')return stopInventory(w,id,'NEED_HANDS')
+  result={code:fillMagazine(w,id,mag,1)}
+  if(!result.code){
+   q.moved=(q.moved??0)+1
+   c.from.rev=bin(s,mag.parent)!.rev;c.itemRev=mag.rev
+   result.message='Вложено патронов: '+q.moved
+   if(q.moved<(q.target??0)&&(mag.magRounds??0)<spec.capacity&&looseRounds(s,id,spec.round).length){
+    q.label=(spec.clip?'Снарядить обойму':'Снарядить магазин')+' · '+q.moved+'/'+q.target
+    q.start=w.t;q.until=w.t+10
+    return
+   }
   }
  }else result=perform(w,id,c,bin(s,c.from.id)!,item(s,c.itemId!)!)
  if(result.code)return stopInventory(w,id,result.code)

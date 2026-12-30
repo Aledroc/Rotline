@@ -18,7 +18,7 @@ export {actionName,actionMs} from './verbs.ts'
 
 function effect(w:World,id:string,v:Thing,other:Thing|undefined,c:Request){
  const p=w.players[id],s=w.store!,d=definition(v.definitionId)
- if(c.option==='pack-magazine')return fillMagazine(w,id,v)
+ if(c.option==='pack-magazine')return fillMagazine(w,id,v,1)
  if(c.option==='unpack-magazine')return emptyMagazine(w,id,v)
  if(c.option==='empty')return d.tag==='ranged'&&(!p.gunId||p.gunId===v.id)?unload(w,id):'INCOMPATIBLE'
  if(v.durability<=0)return 'BROKEN'
