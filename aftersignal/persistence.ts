@@ -154,6 +154,7 @@ function fitExisting(w:World,scene:Scene,actor:Position){
 
 export function restore(raw:World,key:string,scene?:Scene){
 const w=migrate(raw)
+w.projectiles??=[]
 if(!parseRules(w.rules?.mode,w.rules?.spread)||!w.settlement)throw Error('Повреждены правила сохранения')
 if((w.region??'')!==key||!!scene!==!!w.geo)throw Error('Сохранение относится к другому плану')
 if(scene){

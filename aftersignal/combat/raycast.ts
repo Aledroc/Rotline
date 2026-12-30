@@ -18,26 +18,26 @@ export function rayEntry(origin:Point,direction:Point,target:Point,radius:number
 }
 
 /** Ballistic line ignores curtains and intact glass, but stops at opaque cover. */
-export function shotClear(w:World,a:Position,b:Position){
+export function shotClear(w:World,a:Position,b:Position,projectile=false){
  if(w.geo){
   const scene=sceneOf(w)
-  return !!scene&&traversable(scene,w,a,b,'shot')
+  return !!scene&&traversable(scene,w,a,b,projectile?'projectile':'shot')
  }
  return clear(w,b,false,true)&&visible(w,a,b,true)
 }
 
 type Contact={at:number,mob?:Mob}
-function firstContact(w:World,id:string,aim:Point,range:number,head:boolean):Contact|undefined{
+function firstContact(w:World,id:string,aim:Point,range:number,head:boolean,origin:Position=w.players[id]):Contact|undefined{
  const shooter=w.players[id],radius=head ? .18 : .36
  let first:Contact|undefined
  for(const mob of w.mobs){
-  if(mob.hp<=0||(mob.level??0)!==(shooter.level??0)||(mob.track?.deck??0)!==(shooter.track?.deck??0))continue
-  const at=rayEntry(shooter,aim,mob,radius)
+  if(mob.hp<=0||(mob.level??0)!==(origin.level??0)||(mob.track?.deck??0)!==(origin.track?.deck??0))continue
+  const at=rayEntry(origin,aim,mob,radius)
   if(at!==undefined&&at<range&&(!first||at<first.at))first={at,mob}
  }
  for(const ally of Object.values(w.players)){
-  if(ally===shooter||!ally.online||ally.hp<=0||(ally.level??0)!==(shooter.level??0)||(ally.track?.deck??0)!==(shooter.track?.deck??0))continue
-  const at=rayEntry(shooter,aim,ally,radius)
+  if(ally===shooter||!ally.online||ally.hp<=0||(ally.level??0)!==(origin.level??0)||(ally.track?.deck??0)!==(origin.track?.deck??0))continue
+  const at=rayEntry(origin,aim,ally,radius)
   if(at!==undefined&&at<range&&(!first||at<=first.at))first={at}
  }
  return first
@@ -85,24 +85,23 @@ function glassOnRay(w:World,origin:Position,aim:Point,range:number){
   const state=w.geo.changes[piece.id]
   if(state?.broken||piece.kind==='window'&&state?.open)continue
   const at=crossing(origin,aim,piece)
-  if(at!==undefined&&at<range&&!found.has(piece.id))found.set(piece.id,{piece,at})
+  if(at!==undefined&&at<=range&&!found.has(piece.id))found.set(piece.id,{piece,at})
  }
  return [...found.values()].sort((a,b)=>a.at-b.at||a.piece.id.localeCompare(b.piece.id))
 }
 
 /** Mutate only panes reached before the first actor or opaque obstacle. */
-export function traceShot(w:World,id:string,aim:Point,range:number,head:boolean){
- const shooter=w.players[id]
- if(!Math.hypot(aim.x,aim.y))return {target:undefined as Mob|undefined,multiplier:1}
- const contact=firstContact(w,id,aim,range,head),limit=contact?.at??range
+export function traceShot(w:World,id:string,aim:Point,range:number,head:boolean,origin:Position=w.players[id],projectile=false){
+ if(!Math.hypot(aim.x,aim.y))return {target:undefined as Mob|undefined,multiplier:1,stopped:true,distance:0}
+ const contact=firstContact(w,id,aim,range,head,origin),limit=contact?.at??range
  let multiplier=1
- for(const {piece,at} of glassOnRay(w,shooter,aim,limit)){
-  const hit=point(shooter,aim,at)
-  if(!shotClear(w,shooter,hit))return {target:undefined as Mob|undefined,multiplier}
+ for(const {piece,at} of glassOnRay(w,origin,aim,limit)){
+  const hit=point(origin,aim,at)
+  if(!shotClear(w,origin,hit,projectile))return {target:undefined as Mob|undefined,multiplier,stopped:true,distance:at}
   change(w,piece.id,{open:true,broken:true})
   emit(w,{...hit,t:w.t,type:'glass',radius:32})
   multiplier*=.75
  }
- const target=contact?.mob&&shotClear(w,shooter,point(shooter,aim,contact.at))?contact.mob:undefined
- return {target,multiplier}
+ const unobstructed=shotClear(w,origin,point(origin,aim,limit),projectile)
+ return {target:unobstructed?contact?.mob:undefined,multiplier,stopped:!unobstructed||!!contact,distance:limit}
 }

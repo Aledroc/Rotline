@@ -122,11 +122,11 @@ export function onMap(scene:Scene,p:XY,r=0){
  return true
 }
 
-export type Passage='walk'|'cart'|'car'|'vision'|'shot'|'hand'|'unlocked'
+export type Passage='walk'|'cart'|'car'|'vision'|'shot'|'projectile'|'hand'|'unlocked'
 export const blocking=(w:GeoWorld,p:Piece,kind:Passage,scene:Scene)=>{
  if(p.kind==='arch')return false
- if(p.kind==='glass')return kind!=='vision'&&kind!=='shot'&&!w.geo?.changes[p.id]?.broken
- if(p.kind==='window')return kind!=='shot'&&(!!w.geo?.changes[p.id]?.curtain&&kind==='vision'||kind!=='vision'&&(kind!=='hand'||!(w.geo?.changes[p.id]?.broken||w.geo?.changes[p.id]?.open)))
+ if(p.kind==='glass')return kind!=='vision'&&kind!=='shot'&&kind!=='projectile'&&!w.geo?.changes[p.id]?.broken
+ if(p.kind==='window')return kind!=='shot'&&kind!=='projectile'&&(!!w.geo?.changes[p.id]?.curtain&&kind==='vision'||kind!=='vision'&&(kind!=='hand'||!(w.geo?.changes[p.id]?.broken||w.geo?.changes[p.id]?.open)))
  if(p.kind==='door')return kind==='car'||(kind==='unlocked'?!(!p.key||isOpen(w,p,scene)):!isOpen(w,p,scene))
  return true
 }

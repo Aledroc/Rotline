@@ -12,7 +12,7 @@ function blocked(f:Interior,a:XY,b:XY,r:number,kind:Passage,area:Bounds,w?:GeoWo
   const patch=w?.geo?.changes[wall.id]
   if(patch?.broken)continue
   if(wall.kind==='door'&&(!w||patch?.open||kind==='unlocked'&&(!wall.key||patch?.unlocked)))continue
-  if(wall.kind==='glass'&&(kind==='vision'||kind==='shot'))continue
+  if(wall.kind==='glass'&&(kind==='vision'||kind==='shot'||kind==='projectile'))continue
   const e=wall.local
   if(!r?intersects(a,b,e.a,e.b):segmentDistance2(a,b,e.a,e.b)<(r+internalWall/2)**2-1e-8)return true
  }

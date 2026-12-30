@@ -29,6 +29,7 @@ import {definition} from './inventory/catalog.ts'
 import {weaponInfo,loadWeapon,pistolReloadIssue} from './inventory/loadout.ts'
 import {shotClear,traceShot} from './combat/raycast.ts'
 import {pelletDirections} from './combat/pellets.ts'
+import {advanceProjectiles,launchProjectile,type Projectile} from './combat/projectiles.ts'
 import {startSwing,advanceSwing} from './combat/melee.ts'
 import {attemptShot,firearm} from './combat/weapon-condition.ts'
 import {children,touch} from './inventory/ledger.ts'
@@ -71,7 +72,7 @@ export type Mob=Position & {
 }
 export function fresh(){
  return {rules:defaultRules(''),settlement:settlement(),blood:undefined as (Position & {at:number})[]|undefined,fires:undefined as Position[]|undefined,nextMob:0,traces:[] as Trace[],insights:undefined as Insight|undefined,lost:{} as Record<string,Position>,store:undefined as Ledger|undefined,drops:[] as GroundItem[],exchange:0,offers:[] as {from:string,to:string,item:string,instance?:string,itemRev?:number,until:number,serial:number}[],campaign:campaign(),region:"",version:cfg.version,t:0,players:{} as Record<string,ReturnType<typeof hero>>,driver:'',fixed:false,power:false,sent:false,caseTaken:false,stored:false,spoiled:false,cold:18000,charge:0,fridge:false,lamps:false,radio:false,
- geo:undefined as GeoState|undefined,population:undefined as Population|undefined,
+ geo:undefined as GeoState|undefined,population:undefined as Population|undefined,projectiles:[] as Projectile[],
  sites:data.sites.map((s):GeoSite=>({x:s.xM,y:s.yM,id:s.id,open:false,empty:false})),
  dead:[] as Remains[],
  noise:{x:0,y:0,end:0} as Position & {end:number},eventSerial:0,events:[] as Cue[],
@@ -419,7 +420,7 @@ export function action(w:World,id:string,key:string,aim:Point,head=false,zone?:H
  const length=Math.hypot(aim.x,aim.y)
  if(!length)return
  const muzzle={x:p.x+.85*aim.x/length,y:p.y+.85*aim.y/length,level:p.level,track:p.track}
- if(!shotClear(w,p,muzzle))return
+ if(!shotClear(w,p,muzzle,spec.round==='ammo_06'||spec.round==='ammo_07'))return
  const condition=attemptShot(w,id)
  if(condition!=='ok'){
   emit(w,{x:p.x,y:p.y,level:p.level,type:'use',action:'load',radius:4,t:w.t})
@@ -435,6 +436,10 @@ export function action(w:World,id:string,key:string,aim:Point,head=false,zone?:H
  return dx*aim.x+dy*aim.y>0&&Math.abs(dx*aim.y-dy*aim.x)/length<=((head||zone==='head')?.18:.36)
  }
  if(gun){
+  if(spec.round==='ammo_06'||spec.round==='ammo_07'){
+   launchProjectile(w,id,aim,spec.round==='ammo_06'?'arrow':'bolt',spec.damage,spec.range,head||zone==='head',zone??(head?'head':'torso'))
+   return
+  }
   const directions=spec.pellets>1?pelletDirections(aim,spec.spread,spec.pellets):[aim]
   const impacts=new Map<Mob,number>()
   for(const direction of directions){
@@ -491,6 +496,7 @@ export function tick(w:World,inputs:Map<string,Input>){
   if(w.cold===0)w.spoiled=true
  }
  w.t++
+ advanceProjectiles(w)
  if(w.store&&w.t%20===0){decay(w);caravan(w)}
  if(w.offers.length)w.offers=w.offers.filter(o=>o.until>w.t&&canGive(w,o.from,o.to,o.item))
  updateCampaign(w);w.events=w.events.filter(e=>w.t-e.t<8)

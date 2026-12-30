@@ -243,11 +243,11 @@ function step(){
  const now=performance.now()
  advancePopulationClock(w,now-lastWall)
  lastWall=now
- const prev=w.t
+ const prev=w.t,hadProjectiles=w.projectiles.length>0
  const hasWork=Object.values(w.players).filter(p=>p.job||p.packing||p.vital.job)
  const version=w.store!.rev,life=w.settlement.changes
  stepRoom(w,inputs)
- if(life!==w.settlement.changes||hasWork.some(p=>!p.job&&!p.packing&&!p.vital.job)||version!==w.store!.rev)dirty=true
+ if(hadProjectiles||life!==w.settlement.changes||hasWork.some(p=>!p.job&&!p.packing&&!p.vital.job)||version!==w.store!.rev)dirty=true
  if(dirty||Math.floor(prev/20)!==Math.floor(w.t/20)){save();dirty=false}
  const msg=commonFrame(w)
  for(const [ws,id] of clients){

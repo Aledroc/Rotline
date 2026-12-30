@@ -557,6 +557,12 @@ function drawFrame(){
  }
  objects.sort((a,b)=>a[0]-b[0]).forEach(o=>o[1]())
  paintLabels()
+ for(const shot of w.projectiles??[]){
+  if((shot.level??0)!==p.level||dist(p,shot)>45||!visible(w,p,shot))continue
+  const [x,y]=xy(shot.x,shot.y,1.15),[tx,ty]=xy(shot.x-shot.dx*.45,shot.y-shot.dy*.45,1.15)
+  c.save();c.strokeStyle=shot.kind==='arrow'?'#f2d69a':'#d7e5df';c.lineWidth=2
+  c.beginPath();c.moveTo(tx,ty);c.lineTo(x,y);c.stroke();c.restore()
+ }
  const hit=aimZone()
  if(hit){
  const [x,y]=xy(p.x+hit.x,p.y+hit.y)
