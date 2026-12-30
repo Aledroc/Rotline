@@ -1,3 +1,4 @@
+import {dropReloadHand} from '../inventory/long-reload.ts'
 import {clear,dist,spawnHero,visible,type World,type Mob} from '../sim.ts'
 import {interrupt,weapon} from '../reload.ts'
 import {dropCargo} from '../campaign.ts'
@@ -44,6 +45,7 @@ export function collapse(w:World,id:string){
  if(w.campaign.carrier===id)dropCargo(w,id)
  if(w.driver===id)w.driver=''
  if(p.packing)stopInventory(w,id)
+ dropReloadHand(w,id)
  disconnect(w,id)
  if(p.reloading)interrupt(p)
  w.offers=w.offers.filter(o=>o.from!==id&&o.to!==id)

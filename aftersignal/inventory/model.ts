@@ -46,7 +46,7 @@ export type Equipment={
  bonus?:{until:number,food:number},support?:number,fever?:number,panic?:number,
  gunId?:string,roundDef?:string,magDef?:string,knowledge?:string[],mending?:number,quietUntil?:number,
  singleLoad?:{gun:string,source:string,gunRev:number,sourceRev:number,hp:number,start:number,until:number,kind:'round'|'clip'},
- longReload?:{gun:string,source:string,gunRev:number,sourceRev:number,hp:number,start:number,until:number,committed:boolean},
+ longReload?:{gun:string,source:string,gunRev:number,sourceRev:number,hp:number,start:number,until:number,committed:boolean,removed:boolean,stowed:boolean,drawn:boolean},
  weaponLoad?:{start:number,until:number,kind:'round'|'clip'|'magazine'},
  clearJam?:{gun:string,until:number,hp:number},cycleWeapon?:{gun:string,until:number,hp:number},weaponCycle?:'needed'|'cycling',weaponFault?:'jammed'|'clearing'|'broken',weaponDef?:string,weaponAmmo?:string,weaponSpread?:number,weaponReserve?:number
 }
