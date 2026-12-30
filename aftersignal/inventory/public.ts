@@ -30,7 +30,7 @@ export function worldFrame(w:World,id:string,base=commonFrame(w),ack?:number){
  const actor=w.players[id]
  const drops=w.drops.filter(b=>dist(actor,b)<=45&&visible(w,actor,b))
  const blood=w.settlement.blood.filter(b=>w.t-b.at<3000&&dist(actor,b)<=18&&visible(w,actor,b))
- const projectiles=w.projectiles.filter(q=>(q.level??0)===(actor.level??0)&&(q.track?.deck??0)===(actor.track?.deck??0)&&dist(actor,q)<=45&&visible(w,actor,q))
+ const projectiles=w.projectiles.filter(q=>(q.level??0)===(actor.level??0)&&(q.track?.deck??0)===(actor.track?.deck??0)&&dist(actor,q)<=45&&visible(w,actor,q)).map(({recoverable,...q})=>q)
  const fires=w.store?.spots?.filter(q=>q.kind==='fire'&&q.until>w.t&&dist(actor,q)<=24&&visible(w,actor,q))??[]
  return base+',"projectiles":'+JSON.stringify(projectiles)+',"events":'+JSON.stringify(audible(w,id))+',"fires":'+JSON.stringify(fires)+',"blood":'+JSON.stringify(blood)+',"insights":'+JSON.stringify(fieldInsights(w,id))+',"drops":'+JSON.stringify(drops)+(ack===undefined?'':',"inputAck":'+ack)+'}'
 }

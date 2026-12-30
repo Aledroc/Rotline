@@ -8,6 +8,7 @@
 | Задержка оружия | `node --test tests/combat-condition*.test.ts` и `node tools/test-combat-condition.mjs` | Формула и сохранение задержки, отсутствие расхода, прерывание движением и потерей здоровья, перезапуск, R и выстрел в браузере |
 | Заряд оружия | `node --test tests/combat-ammo*.test.ts` и `node tools/test-combat-ammo.mjs` | Пределы десяти моделей, пустой спуск, подсказки, инвентарь, два клиента и перезапуск, перезарядка и попадание в браузере |
 | Ближний бой | `node --test tests/combat-melee*.test.ts` и `node tools/test-combat-melee.mjs` | 12 предметов, замах и окно удара, силы, препятствия, 45% второй цели, вещи заражённого, два клиента и прерывание |
+| Возврат стрел | `node --test tests/combat-arrow-recovery*.test.ts` и `node tools/test-combat-arrow-recovery.mjs` | Предмет после попадания или промаха, положение перед стеной, заряд, два игрока и рестарт, подбор в Chromium |
 | Полёт стрелы и болта | `node --test tests/combat-projectiles*.test.ts` и `node tools/test-combat-projectiles.mjs` | Полёт и расход, стена, дверь, союзник, стекло и мебель, сохранение, видимость, два клиента и Chromium |
 | Дробь | `node --test tests/combat-pellets*.test.ts` и `node tools/test-combat-pellets.mjs` | Десять лучей, обе модели, две цели, союзник, стекло, расход, два клиента и перезапуск, браузер |
 | Выстрел через стекло | `node --test tests/combat-glass*.test.ts` и `node tools/test-combat-glass.mjs` | Настоящие окна и перегородки, преграда, союзник, ослабление, повторный выстрел, два клиента и перезапуск |

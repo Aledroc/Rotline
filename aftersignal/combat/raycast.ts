@@ -90,6 +90,17 @@ function glassOnRay(w:World,origin:Position,aim:Point,range:number){
  return [...found.values()].sort((a,b)=>a.at-b.at||a.piece.id.localeCompare(b.piece.id))
 }
 
+/** Find the first opaque contact on a segment known to be blocked. */
+function obstacleDistance(w:World,origin:Position,aim:Point,limit:number,projectile:boolean){
+ let low=0,high=limit
+ for(let n=0;n<18;n++){
+  const mid=(low+high)/2
+  if(shotClear(w,origin,point(origin,aim,mid),projectile))low=mid
+  else high=mid
+ }
+ return low
+}
+
 /** Mutate only panes reached before the first actor or opaque obstacle. */
 export function traceShot(w:World,id:string,aim:Point,range:number,head:boolean,origin:Position=w.players[id],projectile=false){
  if(!Math.hypot(aim.x,aim.y))return {target:undefined as Mob|undefined,multiplier:1,stopped:true,distance:0}
@@ -97,11 +108,11 @@ export function traceShot(w:World,id:string,aim:Point,range:number,head:boolean,
  let multiplier=1
  for(const {piece,at} of glassOnRay(w,origin,aim,limit)){
   const hit=point(origin,aim,at)
-  if(!shotClear(w,origin,hit,projectile))return {target:undefined as Mob|undefined,multiplier,stopped:true,distance:at}
+  if(!shotClear(w,origin,hit,projectile))return {target:undefined as Mob|undefined,multiplier,stopped:true,distance:projectile?obstacleDistance(w,origin,aim,at,true):at}
   change(w,piece.id,{open:true,broken:true})
   emit(w,{...hit,t:w.t,type:'glass',radius:32})
   multiplier*=.75
  }
  const unobstructed=shotClear(w,origin,point(origin,aim,limit),projectile)
- return {target:unobstructed?contact?.mob:undefined,multiplier,stopped:!unobstructed||!!contact,distance:limit}
+ return {target:unobstructed?contact?.mob:undefined,multiplier,stopped:!unobstructed||!!contact,distance:!unobstructed&&projectile?obstacleDistance(w,origin,aim,limit,true):limit}
 }
