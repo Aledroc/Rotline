@@ -4,6 +4,7 @@
 
 | Сценарий | Команда | Условия успеха |
 |---|---|---|
+| Ручное досылание | `node --test tests/combat-manual-cycle*.test.ts` и `node tools/test-combat-manual-cycle.mjs` | Ружьё и винтовка, запрет выстрела до досылания, прерывание, два клиента, перезапуск и R в Chromium |
 | Обслуживание предметов | `node --test tests/item-maintenance*.test.ts` и `node tools/test-item-maintenance.mjs` | Предел после тяжёлого ремонта, очистка, отказ без нужды, разрыв и конкуренция, перезапуск, инвентарь Chromium |
 | Поворот ствола | `node --test tests/combat-turning*.test.ts` и `node tools/test-combat-turning.mjs` | Ограниченный поворот и кратчайшая дуга, согласованность двух клиентов, блокировка закрытой дверью и сохранение патрона в Chromium |
 | Прицел и точность | `node --test tests/combat-accuracy*.test.ts` и `node tools/test-combat-accuracy.mjs` | Формула, попадание и промах, прицел и движение у двух клиентов, отдача, ПКМ и сброс в браузере |

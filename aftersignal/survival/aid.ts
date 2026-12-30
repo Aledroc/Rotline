@@ -129,7 +129,7 @@ export function startAid(w:World,id:string,who:string,zone:number,key:string){
  const p=w.players[id]
  if(!p?.online||!Object.hasOwn(w.players,who)||typeof key!=='string')return false
  const b=p.vital
- if(b.job||p.job||p.packing||p.reloading||p.clearJam||p.push||p.swing||p.wake||w.driver===id){notify(w,id,'BUSY');return false}
+ if(b.job||p.job||p.packing||p.reloading||p.clearJam||p.cycleWeapon||p.push||p.swing||p.wake||w.driver===id){notify(w,id,'BUSY');return false}
  const q=w.players[who]
  const choice=available(w,id,who,zone).find(o=>o.key===key)
  if(!choice||choice.reason){notify(w,id,choice?.reason??'Условия помощи изменились');return false}

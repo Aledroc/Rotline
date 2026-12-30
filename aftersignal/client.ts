@@ -628,6 +628,8 @@ function drawFrame(){
  if(p.weaponFault==='jammed')status.push('Задержка оружия · R устранить')
  if(p.weaponFault==='clearing')status.push('Устранение задержки · стойте на месте')
  if(p.weaponFault==='broken')status.push('Оружие сломано')
+ if(p.weaponCycle==='needed')status.push('Передёрните затвор · R')
+ if(p.weaponCycle==='cycling')status.push('Досылание · стойте на месте')
  if(w.mobs.some(z=>z.grab?.target===id))status.push(localStorage.getItem('autoResist')==='true'?'Захват · автоматическое сопротивление':'Захват · удерживайте пробел')
  if(p.vital.drag)status.push('Перенос тела · E оставить')
  if(p.vital.syndrome)status.push('◎ Синдром укуса · H')

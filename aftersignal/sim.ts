@@ -341,6 +341,7 @@ export function action(w:World,id:string,key:string,aim:Point,head=false,zone?:H
  if(p.hp<=0)return
  if(p.swing){if(key==='Escape')delete p.swing;return}
  if(p.clearJam){delete p.clearJam;if(key==='KeyR'||key==='Escape')return}
+ if(p.cycleWeapon){delete p.cycleWeapon;if(key==='KeyR'||key==='Escape')return}
  if(p.vital.drag){if(key==='Escape'||key==='KeyE')releaseDrag(w,p);return}
  if(p.wake){p.wake=0;return}
  if(p.push){if(key==='Escape')delete p.push;return}
@@ -397,6 +398,11 @@ export function action(w:World,id:string,key:string,aim:Point,head=false,zone?:H
    emit(w,{x:p.x,y:p.y,level:p.level,type:'use',action:'load',radius:4,t:w.t})
    return
   }
+  if(stuck?.needsCycle&&stuck.durability>0&&p.ammo>0){
+   p.cycleWeapon={gun:stuck.id,until:w.t+12,hp:p.hp}
+   delete p.notice
+   return
+  }
   if(p.gunId&&w.store?.items[p.gunId]?.definitionId!=='ranged_01'){
    const code=loadWeapon(w,id)
    if(code)notify(w,id,code)
@@ -416,10 +422,11 @@ export function action(w:World,id:string,key:string,aim:Point,head=false,zone?:H
  }
  if(heldGuns.length>0&&(!p.ammo||!p.chamber||wrongGun)){
   emit(w,{x:p.x,y:p.y,level:p.level,type:'use',action:'load',radius:4,t:w.t})
-  notify(w,id,wrongGun?'Другое оружие заряжено · сначала разрядите его':'Пустой патронник · R зарядить');p.cool=5;return
+  notify(w,id,wrongGun?'Другое оружие заряжено · сначала разрядите его':firearm(w,id)?.needsCycle?'Требуется передёрнуть затвор · R':'Пустой патронник · R зарядить');p.cool=5;return
  }
  const melee=!heldGuns.length?heldTools.find(v=>definition(v.definitionId).tag==='melee'):undefined
  if(melee){startSwing(w,id,melee,aim,zone??'torso');return}
+ if(firearm(w,id)?.needsCycle){notify(w,id,'Требуется передёрнуть затвор · R');p.cool=5;return}
  if(p.progress&&!p.chamber)return
  const gun=p.ammo>0&&p.chamber,spec=weaponInfo(w,id)
  const fireAim=p.aiming?{x:Math.cos(p.weaponYaw),y:Math.sin(p.weaponYaw)}:aim
@@ -435,7 +442,12 @@ export function action(w:World,id:string,key:string,aim:Point,head=false,zone?:H
   p.cool=5;return
  }
  if(!spendRound(w,id))return
- p.ammo--;p.chamber=p.ammo>0;w.noise={x:p.x,y:p.y,end:w.t+50,level:p.level}}
+ p.ammo--
+ const fired=firearm(w,id)
+ if(p.ammo>0&&fired&&['ranged_04','ranged_06'].includes(fired.definitionId)){
+  fired.needsCycle=true;touch(w.store!,fired);p.chamber=false
+ }else p.chamber=p.ammo>0
+ w.noise={x:p.x,y:p.y,end:w.t+50,level:p.level}}
  sound(gun?'shot':'hit',p,gun?spec.noise:7);p.cool=gun?Math.ceil(spec.cooldownMs/50*(level(p,'shooting')>=7?.86:1)):level(p,'melee')>=3?9:11
  const length=Math.hypot(aim.x,aim.y)||1
  const ray=(m:Point)=>{
@@ -527,6 +539,14 @@ export function tick(w:World,inputs:Map<string,Input>){
   else if(w.t>=job.until){
    delete gun.jammed;touch(w.store!,gun);delete p.clearJam
    if(p.notice?.text==='Задержка оружия · R устранить')delete p.notice
+  }
+ }
+ if(p.cycleWeapon){
+  const job=p.cycleWeapon,gun=firearm(w,id)
+  if(d.x||d.y||p.hp<job.hp||gun?.id!==job.gun||!gun.needsCycle||!p.ammo)delete p.cycleWeapon
+  else if(w.t>=job.until){
+   delete gun.needsCycle;touch(w.store!,gun);p.chamber=true;delete p.cycleWeapon
+   emit(w,{x:p.x,y:p.y,level:p.level,type:'use',action:'load',radius:4,t:w.t})
   }
  }
  if(p.perkToast&&w.t>=p.perkToast.until)delete p.perkToast

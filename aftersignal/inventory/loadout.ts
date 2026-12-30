@@ -20,6 +20,7 @@ export function weaponInfo(w:World,id:string){
 }
 export function arm(w:World,id:string,v:Thing){
  const s=w.store!,p=w.players[id],d=definition(v.definitionId)
+ if(p.cycleWeapon)return 'BUSY'
  if(p.progress||p.reloading||(p.ammo||p.inserted)&&p.gunId!==v.id)return 'Сначала разрядите оружие'
  const dest=personal(s,id,d.slot&&d.slot!=='grip'?'body':'hands')
  if(v.parent===dest.id){
@@ -38,10 +39,12 @@ export function arm(w:World,id:string,v:Thing){
 }
 export function unload(w:World,id:string){
  const p=w.players[id],s=w.store!,loaded=personal(s,id,'loaded')
- if(p.progress||p.reloading)return 'BUSY'
+ if(p.progress||p.reloading||p.cycleWeapon)return 'BUSY'
  for(const v of children(s,loaded)){
   if(stow(s,id,v,v.count,1e9).code)move(s,v,personal(s,id,'overflow'))
  }
+ const gun=p.gunId?s.items[p.gunId]:undefined
+ if(gun?.needsCycle){delete gun.needsCycle;touch(s,gun)}
  p.ammo=0;p.chamber=false;p.inserted=false;p.hand=-1
  delete p.magDef;delete p.roundDef
  refresh(w,id)
@@ -49,8 +52,9 @@ export function unload(w:World,id:string){
 }
 export function loadWeapon(w:World,id:string,supply?:Thing){
  const p=w.players[id],s=w.store!,gun=p.gunId?s.items[p.gunId]:carrying(s,id,'ranged_01')
- if(p.progress||p.reloading)return 'BUSY'
+ if(p.progress||p.reloading||p.cycleWeapon)return 'BUSY'
  if(!gun||rootOf(s,gun).owner!==id||gun.durability<=0)return 'Сначала возьмите оружие'
+ if(gun.needsCycle&&p.ammo>0)return 'Требуется передёрнуть затвор · R'
  const spec=guns[definition(gun.definitionId).number-1]
  const loaded=personal(s,id,'loaded')
  const loose=spec.mag==='ammo_11'
@@ -77,6 +81,7 @@ export function loadWeapon(w:World,id:string,supply?:Thing){
   return r.code
  }
  if(source&&mag){p.magDef=mag.definitionId;p.inserted=true}
+ if(gun.needsCycle){delete gun.needsCycle;touch(s,gun)}
  p.gunId=gun.id;p.ammo+=n;p.chamber=true;p.roundDef=spec.round
  refresh(w,id)
  return ''
