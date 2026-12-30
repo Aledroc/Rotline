@@ -106,8 +106,11 @@ $('enter').onclick=async()=>{
  motor.connect(volume).connect(ac.destination)
  motor.start()
  ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/play?region='+encodeURIComponent(selected())+'&id='+id+'&build='+roster.code()+rules.query())
+ trace=profile?frameTrace():undefined
  ws.onmessage=e=>{
+ const received=trace?performance.now():0
  const packet=JSON.parse(e.data)
+ const parsed=trace?performance.now():0
  if(packet.health){health.receive(packet.health,packet.viewSeq);return}
  if(packet.sheet){career.receive(packet.sheet);return}
  if(packet.inventory){pack.receive(packet.inventory);return}
@@ -141,7 +144,9 @@ $('enter').onclick=async()=>{
  for(const a of fresh)fx.play(w,id,angle,a)
  const proximity=Math.max(0,1-dist(w.players[id],w.sites[0])/10)
  volume.gain.setTargetAtTime(cooling(w)?.045*proximity:0,ac.currentTime,.12)
+ trace?.snapshot(received,parsed,packet.inputAck)
  draw()
+ trace?.pose(w.players,id)
  }
  ws.onclose=e=>{
   health.reset();roster.reset();career.close();pack.reset();actions.close();reloadChoices.close();motor.stop();volume.disconnect();fx.close();$('start').style.display='flex'
@@ -187,7 +192,7 @@ function send(key=''){
  const a=zone??(key?vector(mouse.x-innerWidth/2,mouse.y-innerHeight/2):vector(held('KeyD')-held('KeyA'),held('KeyS')-held('KeyW')))
  const look=(aiming?aimZone():undefined)??vector(mouse.x-innerWidth/2,mouse.y-innerHeight/2)
  const viewRadius=Math.SQRT2*Math.hypot(innerWidth/2,innerHeight)/zoom+5
- ws.send(JSON.stringify({x:a.x,y:a.y,key,item:key==='KeyP'?inventory()[choice]:undefined,serial:w.offers.find(o=>o.to===id)?.serial,head:zone?.zone==='head',hitZone:zone?.zone,door:key==='KeyE'?doorRequest(w,id):undefined,loot:key==='KeyE'?lootRequest(w,id):undefined,aiming,aimX:look.x,aimY:look.y,run:keys.has('ShiftLeft'),slow:keys.has('KeyC'),quiet:keys.has('KeyZ'),resist:keys.has('Space'),autoResist:localStorage.getItem('autoResist')==='true',viewRadius}))
+ ws.send(JSON.stringify({inputSeq:key?undefined:trace?.input(),x:a.x,y:a.y,key,item:key==='KeyP'?inventory()[choice]:undefined,serial:w.offers.find(o=>o.to===id)?.serial,head:zone?.zone==='head',hitZone:zone?.zone,door:key==='KeyE'?doorRequest(w,id):undefined,loot:key==='KeyE'?lootRequest(w,id):undefined,aiming,aimX:look.x,aimY:look.y,run:keys.has('ShiftLeft'),slow:keys.has('KeyC'),quiet:keys.has('KeyZ'),resist:keys.has('Space'),autoResist:localStorage.getItem('autoResist')==='true',viewRadius}))
 }
 window.addEventListener('rotline-resist-mode',()=>send())
 window.addEventListener('resize',()=>send())
@@ -325,6 +330,49 @@ function paintLabels(){
  c.restore()
 }
 const profile=new URLSearchParams(location.search).has('profile')
+let trace:ReturnType<typeof frameTrace>|undefined
+function frameTrace(){
+ let seq=0,previous=0
+ const pending=new Map<number,number>()
+ const poses=new Map<string,{x:number,y:number,time:number}>()
+ const counts=new Map<string,number>()
+ function sample(metric:string,start:number,end:number){
+  const name='rotline.'+metric
+  const n=counts.get(name)??0
+  if(n===3000)performance.clearMeasures(name)
+  counts.set(name,n===3000?1:n+1)
+  performance.measure(name,{start,end})
+ }
+ return {
+  input(){
+   pending.set(++seq,performance.now())
+   pending.delete(seq-128)
+   return seq
+  },
+  snapshot(received:number,parsed:number,ack?:number){
+   const ready=performance.now()
+   if(previous)sample('snapshot',previous,received)
+   previous=received
+   sample('parse',received,parsed)
+   sample('apply',parsed,ready)
+   if(ack!==undefined){
+    const sent=pending.get(ack)
+    if(sent!==undefined)sample('ack',sent,received)
+    for(const n of pending.keys())if(n<=ack)pending.delete(n)
+   }
+  },
+  pose(players:Record<string,{x:number,y:number}>,self:string){
+   const time=performance.now()
+   for(const key of poses.keys())if(!players[key])poses.delete(key)
+   for(const [key,{x,y}] of Object.entries(players)){
+    const last=poses.get(key)
+    if(last&&last.x===x&&last.y===y)continue
+    if(last)sample(key===self?'hero':'peer',last.time,time)
+    poses.set(key,{x,y,time})
+   }
+  }
+ }
+}
 function draw(){
  if(!profile){drawFrame();return}
  const start=performance.now()

@@ -130,7 +130,7 @@ TODO означает отсутствие работающего результ
 | BASE-02 | R12.3 | PARTIAL | sim.ts, test.ts |
 | QUEST-01 | R14.1 | VERIFIED | campaign.ts, tests/inventory.test.ts, test.ts |
 | QUEST-02 | R14.1 | VERIFIED | sim.ts, test.ts |
-| NET-01 | R21.3 | PARTIAL | server.ts, network.mjs |
+| NET-01 | R21.3 | PARTIAL | server.ts, network.mjs, tools/test-frame.mjs — локальная задержка подтверждения движения и смена координат двух игроков. Предсказание не проверено. |
 | NET-02 | R16.2 | PARTIAL | server.ts, network.mjs |
 | SAVE-01 | R21.4 | VERIFIED | server.ts, trade.mjs |
 | WEB-01 | R17.1 | PARTIAL | client.ts, проверка ожидается |

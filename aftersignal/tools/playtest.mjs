@@ -75,7 +75,9 @@ export async function playtest({world,port,viewport={width:1280,height:720}},run
     await page.keyboard.up('e')
     return page.locator('#actions button')
    }
-   await page.goto('http://127.0.0.1:'+port+'/?profile=1&player='+encodeURIComponent(slot))
+   const query=new URLSearchParams({player:slot})
+   if(options.profile!==false)query.set('profile','1')
+   await page.goto('http://127.0.0.1:'+port+'/?'+query)
    if(options.enter!==false)await view.enter()
    return view
   }

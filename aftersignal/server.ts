@@ -21,7 +21,8 @@ import type {Scene} from './worldgen/scene.ts'
 import {dropCargo} from './campaign.ts'
 import {regions,revision} from './regions.ts'
 import {createServer} from 'node:http'
-import {existsSync,readFileSync,writeFileSync,renameSync,unlinkSync} from 'node:fs'
+import {existsSync,readFileSync,writeFileSync,unlinkSync} from 'node:fs'
+import {replaceSave} from './replace-save.ts'
 import {WebSocketServer} from 'ws'
 import {createServer as vite} from 'vite'
 import {locationKey,legacyLocationKey} from "./earth.ts"
@@ -90,7 +91,7 @@ function spawn(role:string,profile?:Profile){
 const inputs=new Map<string,Input>()
 function commit(path:string){
  writeFileSync(path+'.tmp',JSON.stringify(w),{flush:true})
- renameSync(path+'.tmp',path)
+ replaceSave(path)
 }
 function save(){
  commit(file)
