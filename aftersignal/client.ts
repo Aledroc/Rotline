@@ -583,6 +583,9 @@ function drawFrame(){
  const injuries=p.body.map((z,i)=>z.trauma?zones[i]+' · '+z.wound+' · '+Math.ceil(z.trauma)+(z.bandaged?' · бинт':z.loss?' · −'+z.loss+'/с':''):'').filter(Boolean)
  const loss=lossRate(p)
  const status=[]
+ if(p.weaponFault==='jammed')status.push('Задержка оружия · R устранить')
+ if(p.weaponFault==='clearing')status.push('Устранение задержки · стойте на месте')
+ if(p.weaponFault==='broken')status.push('Оружие сломано')
  if(w.mobs.some(z=>z.grab?.target===id))status.push(localStorage.getItem('autoResist')==='true'?'Захват · автоматическое сопротивление':'Захват · удерживайте пробел')
  if(p.vital.drag)status.push('Перенос тела · E оставить')
  if(p.vital.syndrome)status.push('◎ Синдром укуса · H')

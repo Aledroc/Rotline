@@ -2,6 +2,7 @@ import {practice,level,talent} from '../characters/growth.ts'
 import {logistical} from '../characters/work.ts'
 import {freshness} from './climate.ts'
 import {caravan} from './market.ts'
+import {definition} from './catalog.ts'
 import type {World} from '../sim.ts'
 import type {Ledger,Root,Thing} from './model.ts'
 import {addRoot,children,consume,inside,issue,ledger,move,personalRoots,syncCells,touch,verify} from './ledger.ts'
@@ -203,7 +204,10 @@ export function spendRound(w:World,id:string){
  const v=children(s,loaded).find(v=>v.definitionId===(w.players[id].roundDef??'ammo_01'))
  if(!v||!consume(s,v))return false
  const gun=s.items[w.players[id].gunId??'']??carrying(s,id,'ranged_01')
- if(gun){gun.durability=Math.max(0,gun.durability-.1);touch(s,gun)}
+ if(gun){
+  const d=definition(gun.definitionId)
+  if(d.tag==='ranged'&&d.number<=8){gun.durability=Math.max(0,gun.durability-.12);touch(s,gun)}
+ }
  refresh(w,id)
  return true
 }

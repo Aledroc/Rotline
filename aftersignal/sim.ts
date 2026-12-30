@@ -27,6 +27,9 @@ import {equipment,roles,type Role,type Profile} from './characters/catalog.ts'
 import {advanceInventory,stopInventory,shortcut} from './inventory/commands.ts'
 import {definition} from './inventory/catalog.ts'
 import {weaponInfo,loadWeapon} from './inventory/loadout.ts'
+import {firstShotTarget} from './combat/raycast.ts'
+import {attemptShot,firearm} from './combat/weapon-condition.ts'
+import {touch} from './inventory/ledger.ts'
 import {caravan} from './inventory/market.ts'
 import {decay,coldLoss} from './inventory/climate.ts'
 import {readyActor,initialize,balanceWeapon,spendRound,putCase,takeSite,installSource,recover,recoverOffline} from './inventory/state.ts'
@@ -331,6 +334,7 @@ export function action(w:World,id:string,key:string,aim:Point,head=false,zone?:H
  const p=readyActor(w,id)
  if(p.vital.job){delete p.vital.job;p.vital.revision++;if(key!=='hit')return}
  if(p.hp<=0)return
+ if(p.clearJam){delete p.clearJam;if(key==='KeyR'||key==='Escape')return}
  if(p.vital.drag){if(key==='Escape'||key==='KeyE')releaseDrag(w,p);return}
  if(p.wake){p.wake=0;return}
  if(p.push){if(key==='Escape')delete p.push;return}
@@ -376,6 +380,12 @@ export function action(w:World,id:string,key:string,aim:Point,head=false,zone?:H
  const q={x:p.x+aim.x*l,y:p.y+aim.y*l,level:p.level,track:p.track}
  if(clear(w,q)&&visible(w,p,q,false)){w.noise={...q,end:w.t+120};sound('noise',q);p.cool=20}}
  if(key==='KeyR'){
+  const stuck=firearm(w,id)
+  if(stuck?.jammed&&stuck.durability>0){
+   p.clearJam={gun:stuck.id,until:w.t+30,hp:p.hp}
+   emit(w,{x:p.x,y:p.y,level:p.level,type:'use',action:'load',radius:4,t:w.t})
+   return
+  }
   if(p.gunId&&w.store?.items[p.gunId]?.definitionId!=='ranged_01'){
    const code=loadWeapon(w,id)
    if(code)notify(w,id,code)
@@ -391,6 +401,12 @@ export function action(w:World,id:string,key:string,aim:Point,head=false,zone?:H
  if(!length)return
  const muzzle={x:p.x+.85*aim.x/length,y:p.y+.85*aim.y/length,level:p.level,track:p.track}
  if(!clear(w,muzzle,false,true)||!visible(w,p,muzzle))return
+ const condition=attemptShot(w,id)
+ if(condition!=='ok'){
+  emit(w,{x:p.x,y:p.y,level:p.level,type:'use',action:'load',radius:4,t:w.t})
+  notify(w,id,condition==='jammed'?'Задержка оружия · R устранить':'Оружие сломано')
+  p.cool=5;return
+ }
  if(!spendRound(w,id))return
  p.ammo--;p.chamber=p.ammo>0;w.noise={x:p.x,y:p.y,end:w.t+50,level:p.level}}
  sound(gun?'shot':'hit',p,gun?spec.noise:7);p.cool=gun?Math.ceil(spec.cooldownMs/50*(level(p,'shooting')>=7?.86:1)):level(p,'melee')>=3?9:11
@@ -399,10 +415,9 @@ export function action(w:World,id:string,key:string,aim:Point,head=false,zone?:H
  const dx=m.x-p.x,dy=m.y-p.y
  return dx*aim.x+dy*aim.y>0&&Math.abs(dx*aim.y-dy*aim.x)/length<=((head||zone==='head')?.18:.36)
  }
- const z=w.mobs.filter(m=>dist(m,p)<(gun?spec.range*3:2.4)&&(!(gun||zone)||ray(m))&&visible(w,p,m,gun)).sort((a,b)=>dist(p,a)-dist(p,b))[0]
+ const z=gun?firstShotTarget(w,id,aim,spec.range*3,head||zone==='head'):w.mobs.filter(m=>dist(m,p)<2.4&&(!zone||ray(m))&&visible(w,p,m,false)).sort((a,b)=>dist(p,a)-dist(p,b))[0]
  if(!z)return
  const range=dist(p,z)
- if(gun&&Object.values(w.players).some(a=>a!==p&&a.online&&a.level===p.level&&dist(a,p)<range&&ray(a)))return
  const falloff=range<=spec.range?1:range<=spec.range*2?1-.45*(range-spec.range)/spec.range:.35
  const tool=w.store&&p.carry.held?.startsWith('melee_')?carrying(w.store,id,p.carry.held):undefined
  if(!gun&&tool?.durability)wear(w.store!,tool,1)
@@ -460,6 +475,14 @@ export function tick(w:World,inputs:Map<string,Input>){
   continue
  }
  if(p.cool)p.cool--
+ if(p.clearJam){
+  const job=p.clearJam,gun=firearm(w,id)
+  if(d.x||d.y||p.hp<job.hp||gun?.id!==job.gun||!gun.jammed)delete p.clearJam
+  else if(w.t>=job.until){
+   delete gun.jammed;touch(w.store!,gun);delete p.clearJam
+   if(p.notice?.text==='Задержка оружия · R устранить')delete p.notice
+  }
+ }
  if(p.perkToast&&w.t>=p.perkToast.until)delete p.perkToast
  if(d.run&&(d.x||d.y))interrupt(p)
  if(p.reloading){

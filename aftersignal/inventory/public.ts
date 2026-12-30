@@ -6,12 +6,14 @@ import {dist,visible,type World} from '../sim.ts'
 export function commonFrame(w:World){
  const {store,drops,players,offers,traces,insights,settlement,dead,events,noise,mobs,population,...state}=w
  const roster=Object.fromEntries(Object.entries(players).map(([k,p])=>{
-  const {packing,notes,pinned,knowledge,gunId,book,skills,vital,body,...hero}=p
+  const {packing,notes,pinned,knowledge,gunId,clearJam,book,skills,vital,body,...hero}=p
+  const gun=gunId?store?.items[gunId]:undefined
+  const weaponFault=gun?.durability===0?'broken':gun?.jammed?(clearJam?'clearing':'jammed'):undefined
   const {exposures,jumps,drain,down,job,syndrome,...status}=vital
   const symptom=syndrome&&w.t>=syndrome.symptoms?syndrome:undefined
   const health={...status,syndrome:symptom,down:down?{at:down.at,until:down.until,signal:down.signal}:undefined,
    job:job?{label:job.label,start:job.start,until:job.until}:undefined}
-  return [k,{...hero,clothing:down?.loadout.clothing??p.clothing,vital:health,
+  return [k,{...hero,weaponFault,clothing:down?.loadout.clothing??p.clothing,vital:health,
    body:body.map(({contaminated,healedAt,recovery,...z})=>z),
    packing:packing?{label:packing.label,start:packing.start,until:packing.until}:undefined}]
  }))
