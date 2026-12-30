@@ -6,8 +6,8 @@ import type {Ledger,Root,Thing} from './model.ts'
 import type {World} from '../sim.ts'
 
 /** Filled spares keep their own count; choose one before an empty magazine. */
-export function magazineSpare(w:World,id:string,type:string){
- const s=w.store!,mags=owned(s,id,type).filter(v=>available(s,v))
+export function magazineSpare(w:World,id:string,type:string,usableOnly=false){
+ const s=w.store!,mags=owned(s,id,type).filter(v=>available(s,v)&&(!usableOnly||v.durability>0))
  return mags.find(v=>(v.magRounds??0)>0)??mags[0]
 }
 export const pistolSpare=(w:World,id:string)=>magazineSpare(w,id,'ammo_08')
@@ -19,7 +19,7 @@ export function fillMagazine(w:World,id:string,mag:Thing){
  if(!spec||rootOf(s,mag).owner!==id)return 'INCOMPATIBLE'
  if(mag.durability<=0)return 'BROKEN'
  const room=spec.capacity-(mag.magRounds??0)
- if(!room)return 'Магазин заряжен'
+ if(!room)return spec.clip?'Обойма снаряжена':'Магазин заряжен'
  const rounds=looseRounds(s,id,spec.round)[0]
  if(!rounds)return 'Нет подходящих боеприпасов'
  const n=Math.min(room,rounds.count)
@@ -31,7 +31,7 @@ export function emptyMagazine(w:World,id:string,mag:Thing){
  const s=w.store!,spec=magazineSpec(mag.definitionId)
  if(!spec||rootOf(s,mag).owner!==id)return 'INCOMPATIBLE'
  const n=mag.magRounds??0
- if(!n)return 'Магазин пуст'
+ if(!n)return spec.clip?'Обойма пуста':'Магазин пуст'
  delete mag.magRounds;touch(s,mag)
  const loose=issue(s,personal(s,id,'overflow'),spec.round,n,w.t)
  stow(s,id,loose,n,1e9)
@@ -64,6 +64,20 @@ export function insertMagazineRounds(s:Ledger,loaded:Root,mag:Thing,t:number){
  delete mag.magRounds;touch(s,mag)
  issue(s,loaded,spec.round,n,t)
  return ''
+}
+/** Transfer up to the available weapon capacity while keeping the clip itself in its original slot. */
+export function insertClipRounds(s:Ledger,loaded:Root,clip:Thing,room:number,t:number){
+ const spec=magazineSpec(clip.definitionId),n=Math.min(room,clip.magRounds??0)
+ if(!spec?.clip||!Number.isSafeInteger(room)||room<1||!n)return {code:'INCOMPATIBLE',count:0}
+ const d=definition(spec.round)
+ if(used(s,loaded)+d.volumeMl*n>loaded.capacityMl)return {code:'NO_VOLUME',count:0}
+ if(mass(s,loaded)+d.massG*n>loaded.maxLoadG)return {code:'TOO_HEAVY',count:0}
+ if(d.lengthMm>loaded.lengthMm)return {code:'TOO_LONG',count:0}
+ if(clip.magRounds===n)delete clip.magRounds
+ else clip.magRounds=clip.magRounds!-n
+ touch(s,clip)
+ issue(s,loaded,spec.round,n,t)
+ return {code:'',count:n}
 }
 export function loadedPistolMagazine(s:Ledger,id:string){
  return children(s,personal(s,id,'loaded')).find(v=>v.definitionId==='ammo_08')

@@ -140,10 +140,44 @@ try{
  assert.ok(Math.hypot(moved.x-view.world.sites[0].x,moved.y-view.world.sites[0].y)<1.02,'Не удалось подойти к прачечной')
  assert.equal(view.world.sites[0].open,true)
  assert.equal(views[1].world.sites[0].open,true)
- await a.locator('#use').filter({hasText:'Обыскать'}).waitFor()
+ // A nearby interior door can take priority over the search even within reach.
+ // Move through nearby real positions until the actual search prompt is offered.
+ let searchCorrections=0
+ for(const [ox,oy] of [[.55,0],[0,.55],[-.55,0],[0,-.55],[.4,.4],[-.4,.4],[-.4,-.4],[.4,-.4]]){
+  if((await a.locator('#use').textContent())?.includes('Обыскать'))break
+  searchCorrections++
+  for(let step=0;step<16;step++){
+   const q=view.world.players[view.id],s=view.world.sites[0],x=s.x+ox-q.x,y=s.y+oy-q.y
+   if(Math.hypot(x,y)<.3)break
+   const best=['d','w','a','s'].map((key,i)=>({key,advance:[x+y,y-x,-x-y,x-y][i]})).sort((a,b)=>b.advance-a.advance)[0].key
+   for(const key of held)if(key!==best){await a.keyboard.up(key);held.delete(key)}
+   if(!held.has(best)){await a.keyboard.down(best);held.add(best)}
+   await a.waitForTimeout(75)
+  }
+  for(const key of held)await a.keyboard.up(key)
+  held.clear()
+  await a.waitForTimeout(300)
+ }
+ if(searchCorrections)console.log('Уточнение подхода к обыску:',searchCorrections)
+ try{await a.locator('#use').filter({hasText:'Обыскать'}).waitFor()}
+ catch(error){
+  const q=view.world.players[view.id],s=view.world.sites[0]
+  console.error('Диагностика подхода:',{x:q.x,y:q.y,pace:q.motion?.pace,siteX:s.x,siteY:s.y,distance:Math.hypot(s.x-q.x,s.y-q.y),prompt:await a.locator('#use').textContent()})
+  await shot(a,'browser-search-failure')
+  throw error
+ }
  await a.keyboard.press('e')
+ const searchDeadline=Date.now()+15000
+ while(!view.world.sites[0].empty&&Date.now()<searchDeadline)await a.waitForTimeout(50)
+ assert.equal(view.world.sites[0].empty,true,'Сервер не подтвердил обыск')
  await a.keyboard.press('Tab')
- await a.locator('#bag').filter({hasText:'Приёмник'}).waitFor()
+ try{await a.locator('#bag').filter({hasText:'Приёмник'}).waitFor()}
+ catch(error){
+  const q=view.world.players[view.id],s=view.world.sites[0]
+  console.error('Диагностика обыска:',{x:q.x,y:q.y,pace:q.motion?.pace,siteX:s.x,siteY:s.y,distance:Math.hypot(s.x-q.x,s.y-q.y),empty:s.empty,prompt:await a.locator('#use').textContent()})
+  await shot(a,'browser-loot-failure')
+  throw error
+ }
  if(process.env.MAP_OUT)await a.screenshot({path:join(process.env.MAP_OUT,'browser-bag.png')})
  assert.equal(view.world.sites[0].empty,true)
  await a.keyboard.press('Tab')

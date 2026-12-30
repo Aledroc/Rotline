@@ -7,6 +7,7 @@ import {closeCase,freshness} from './climate.ts'
 import {care,nourishment,refill} from './care.ts'
 import {arm,loadWeapon,supplyCharge,unload} from './loadout.ts'
 import {emptyMagazine,fillMagazine} from './magazine.ts'
+import {magazineSpec} from './magazine-spec.ts'
 import {exchange,market} from './market.ts'
 import {work,garage,salvage} from './service.ts'
 import {outdoors} from './field.ts'
@@ -52,7 +53,7 @@ export function applyItem(w:World,id:string,v:Thing,other:Thing|undefined,c:Requ
  const code=effect(w,id,v,other,c)
  if(!code&&!wasCooked&&c.option!=='compost'&&c.option!=='empty')used(w,id,v,other)
  const note=p.notes?.at(-1)
- const label=c.option==='pack-magazine'?'Снаряжён':c.option==='unpack-magazine'?'Патроны извлечены':name
+ const label=c.option==='pack-magazine'?(magazineSpec(v.definitionId)?.clip?'Снаряжена':'Снаряжён'):c.option==='unpack-magazine'?'Патроны извлечены':name
  const magazineAction=c.option==='pack-magazine'||c.option==='unpack-magazine'
  return {code,message:code&&magazineAction?undefined:note!==last?note:label+' · '+definition(v.definitionId).name}
 }

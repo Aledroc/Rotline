@@ -9,6 +9,7 @@ import {verbs} from '../inventory/verbs.ts'
 import {personal,refresh} from '../inventory/actors.ts'
 import {initialize} from '../inventory/state.ts'
 import {guns} from '../inventory/loadout.ts'
+import {fillMagazine} from '../inventory/magazine.ts'
 import {issue,verify,fluid} from '../inventory/ledger.ts'
 import {quote} from '../inventory/market.ts'
 import {waterAt} from '../worldgen/scene.ts'
@@ -105,7 +106,10 @@ function exercise(d:ReturnType<typeof definition>){
   const n=guns.findIndex(row=>row.round===d.id||row.mag===d.id)
   const info=guns[n]
   p.gunId=make('ranged_'+String(n+1).padStart(2,'0')).id
-  if(a==='load')make(info.round)
+  if(a==='load'){
+   make(info.round)
+   if(d.id==='ammo_11'){refresh(w,'me');assert.equal(fillMagazine(w,'me',v),'')}
+  }
   else if(info.mag)make(info.mag)
  }
  refresh(w,'me')

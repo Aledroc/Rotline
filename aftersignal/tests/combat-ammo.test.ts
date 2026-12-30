@@ -28,6 +28,10 @@ test('Оружие · предел заряда всех десяти модел
   p.gunId=gun.id
   if(spec.mag)grant(w,'p',spec.mag)
   grant(w,'p',spec.round,spec.capacity+3)
+  if(spec.mag==='ammo_11')for(let n=0;n<spec.capacity-1;n++){
+   assert.equal(loadWeapon(w,'p'),'',gun.definitionId)
+   assert.equal(p.ammo,n+1,gun.definitionId)
+  }
   assert.equal(loadWeapon(w,'p'),'',gun.definitionId)
   assert.equal(p.ammo,spec.capacity,gun.definitionId)
   const detachable=!!spec.mag&&spec.mag!=='ammo_11'

@@ -9,6 +9,7 @@ import {ground,limit,reservedWeapon,notify,onFoot,stow,updateCarry} from './acto
 import {approachMs,reachables,refreshStorage,search} from './access.ts'
 import {closeCase,decay} from './climate.ts'
 import {definition} from './catalog.ts'
+import {magazineSpec} from './magazine-spec.ts'
 import {duration} from '../characters/work.ts'
 import {actionName,applyItem,extraItem} from './use.ts'
 import {reason} from './reasons.ts'
@@ -100,7 +101,7 @@ function info(w:World,id:string,c:Request,ctx:Context){
   return {ms:option.ms,label:option.label}
  }
  switch(c.type){
-  case 'UseItem':return {ms:ms+duration(w.players[id],v!),label:c.option==='pack-magazine'?'Снарядить магазин':c.option==='unpack-magazine'?'Извлечь патроны':actionName(v!)}
+  case 'UseItem':return {ms:ms+duration(w.players[id],v!),label:c.option==='pack-magazine'?(magazineSpec(v!.definitionId)?.clip?'Снарядить обойму':'Снарядить магазин'):c.option==='unpack-magazine'?'Извлечь патроны':actionName(v!)}
   case 'Pin':return {ms:0,label:'Отметка'}
   case 'Pour':return {ms:ms+Math.max(500,(c.count??1)*1.5),label:'Переливание'}
   case 'TakeAll':return {ms:400,label:'Забрать по очереди'}

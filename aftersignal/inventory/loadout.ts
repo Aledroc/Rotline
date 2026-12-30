@@ -1,7 +1,7 @@
 import {freeHands} from '../survival/model.ts'
 import {definition} from './catalog.ts'
 import {matchingAmmo} from './profiles.ts'
-import {insertMagazineRounds,looseRounds,magazineSpare,packLoadedMagazine,packMagazine,pistolSpare} from './magazine.ts'
+import {insertClipRounds,insertMagazineRounds,looseRounds,magazineSpare,packLoadedMagazine,packMagazine,pistolSpare} from './magazine.ts'
 import {magazineSpec} from './magazine-spec.ts'
 import {bin,children,line,mass,move,rootOf,touch,syncCells,used,volume} from './ledger.ts'
 import {carrying,limit,owned,personal,refresh,stow} from './actors.ts'
@@ -89,12 +89,23 @@ export function loadWeapon(w:World,id:string,supply?:Thing){
  if(p.ammo>0&&p.roundDef&&p.roundDef!==spec.round)return 'INCOMPATIBLE'
  if(!supply&&p.ammo>0&&!p.chamber&&(!spec.mag||loose||p.inserted)){p.chamber=true;return ''}
  const detachable=!!spec.mag&&!loose
- const mag=spec.mag?(supply?.definitionId===spec.mag?supply:magazineSpec(spec.mag)?magazineSpare(w,id,spec.mag):carrying(s,id,spec.mag)):undefined
- if(p.inserted&&spec.mag!=='ammo_08'&&mag?.magRounds&&(!supply||supply.id===mag.id))return swapMagazine(w,id,mag,spec.mag,spec.round)
+ const mag=spec.mag?(supply?.definitionId===spec.mag?supply:magazineSpec(spec.mag)?magazineSpare(w,id,spec.mag,loose):carrying(s,id,spec.mag)):undefined
+ if(detachable&&p.inserted&&spec.mag!=='ammo_08'&&mag?.magRounds&&(!supply||supply.id===mag.id))return swapMagazine(w,id,mag,spec.mag,spec.round)
  const nmax=spec.capacity+(detachable?Number(p.chamber):0)-p.ammo
  if(nmax<=0)return 'Оружие заряжено'
  const rounds=supply?.definitionId===spec.round?supply:looseRounds(s,id,spec.round)[0]
- if(!p.inserted&&mag&&magazineSpec(mag.definitionId)&&mag.magRounds){
+ if(loose&&mag&&supply?.id===mag.id&&mag.durability<=0)return 'BROKEN'
+ if(loose&&mag?.magRounds&&(!supply||supply.id===mag.id)){
+  if(line(s,mag).some(v=>'sealed' in v&&v.sealed))return 'SEALED'
+  const result=insertClipRounds(s,loaded,mag,nmax,w.t)
+  if(result.code)return result.code
+  if(gun.needsCycle){delete gun.needsCycle;touch(s,gun)}
+  p.gunId=gun.id;p.ammo+=result.count;p.chamber=true;p.roundDef=spec.round
+  refresh(w,id)
+  return ''
+ }
+ if(loose&&supply?.definitionId===spec.mag)return 'Обойма пуста'
+ if(detachable&&!p.inserted&&mag&&magazineSpec(mag.definitionId)&&mag.magRounds){
   if(mag.magRounds>nmax)return 'Оружие заряжено'
   const source=bin(s,mag.parent)!,n=mag.magRounds
   if(move(s,mag,loaded).code)return 'BUSY'
@@ -106,9 +117,9 @@ export function loadWeapon(w:World,id:string,supply?:Thing){
  }
  if(!rounds)return 'Нет подходящих боеприпасов'
  if(detachable&&!p.inserted&&!mag)return missingMagazine(w,id,spec.mag)
- const n=Math.min(nmax,rounds.count)
+ const n=Math.min(nmax,rounds.count,loose?1:nmax)
  let source:ReturnType<typeof bin>
- if(spec.mag&&mag&&!p.inserted){
+ if(detachable&&mag&&!p.inserted){
   source=bin(s,mag.parent)
   if(move(s,mag,loaded).code)return 'BUSY'
  }

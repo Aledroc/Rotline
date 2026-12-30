@@ -23,6 +23,7 @@ export const verbs:Record<string,string>={
 }
 export function actionName(v:Thing){
  const d=definition(v.definitionId)
+ if(d.id==='ammo_11')return 'Зарядить обоймой'
  if(v.cooked)return 'Съесть приготовленное'
  if(d.action==='insulate')return v.sealed?'Открыть кейс':'Защёлкнуть кейс'
  if(['equip','wear','haul'].includes(d.action)&&v.slot!==v.id)return 'Снять'

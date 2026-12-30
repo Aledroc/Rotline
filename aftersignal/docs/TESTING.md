@@ -4,6 +4,7 @@
 
 | Сценарий | Команда | Условия успеха |
 |---|---|---|
+| Обойма R5 | `node --test tests/combat-rifle-clip*.test.ts` и `node tools/test-combat-rifle-clip.mjs` | Одиночные патроны, частичное использование обоймы, масса, прерывание, два клиента, повтор пакета, перезапуск и Chromium |
 | Содержимое C24 и L20 | `node --test tests/combat-long-magazines*.test.ts` и `node tools/test-combat-long-magazines.mjs` | Совместимость, масса и вместимость, смена с патронником, отказ без потери, два клиента, перезапуск, смерть и инвентарь Chromium |
 | Содержимое C12 | `node --test tests/combat-magazine-content*.test.ts` и `node tools/test-combat-magazine-content.mjs` | Снаряжение, масса, два частично полных магазина, расход, смерть в фазах, перезапуск, два клиента и инвентарь Chromium |
 | Резерв магазина | `node --test tests/combat-magazine-reservation*.test.ts` и `node tools/test-combat-magazine-reservation.mjs` | Отказ без запасного, правильный экземпляр после паузы, спасения и рестарта, проверка повреждённой ссылки, два клиента и Chromium |

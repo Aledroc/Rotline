@@ -14,6 +14,7 @@ for(const [model,round] of [['ranged_04','ammo_04'],['ranged_06','ammo_03']] as 
   Object.assign(p,{x:930,y:910,gunId:gun.id})
   grant(w,'p',round,2)
   assert.equal(loadWeapon(w,'p'),'')
+  if(model==='ranged_06')assert.equal(loadWeapon(w,'p'),'')
   action(w,'p','hit',{x:1,y:0},false,undefined,()=>.5)
   assert.equal(p.ammo,1);assert.equal(p.chamber,false);assert.equal(gun.needsCycle,true)
   assert.equal(loadWeapon(w,'p'),'Требуется передёрнуть затвор · R')

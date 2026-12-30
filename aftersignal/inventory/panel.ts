@@ -224,7 +224,7 @@ export function inventoryPanel(send:(packet:object)=>void){
    row.append(num);stats.append(row)
   }
   if(v.count>1)attr('Количество',String(v.count))
-  if(magazineSpec(v.definitionId))attr('Патроны в магазине',String(v.magRounds??0)+' / '+magazineSpec(v.definitionId).capacity)
+  if(magazineSpec(v.definitionId))attr(magazineSpec(v.definitionId).clip?'Патроны в обойме':'Патроны в магазине',String(v.magRounds??0)+' / '+magazineSpec(v.definitionId).capacity)
   attr('Вес и объём',grams(weight(v))+' · '+litres(state.sizes[v.id].volumeMl))
   attr('Длина и хват',comma(d.lengthMm/10)+' см · '+(d.hands===2?'две руки':'одна рука'))
   if(d.capacityMl)attr('Вместимость',litres(d.capacityMl)+(v.sealed?' · закрыто':''))
@@ -314,7 +314,7 @@ export function inventoryPanel(send:(packet:object)=>void){
    if(d.liquidMl)detail.append(button('Набрать из крана',()=>act('Refill')))
    if(d.tag==='ranged')detail.append(button('Разрядить',()=>act('UseItem',{option:'empty'})))
    if(magazineSpec(v.definitionId)){
-    detail.append(button('Снарядить магазин',()=>act('UseItem',{option:'pack-magazine'})))
+    detail.append(button(magazineSpec(v.definitionId).clip?'Снарядить обойму':'Снарядить магазин',()=>act('UseItem',{option:'pack-magazine'})))
     if(v.magRounds)detail.append(button('Извлечь патроны',()=>act('UseItem',{option:'unpack-magazine'})))
    }
    if(d.tag==='fresh'&&freshness(v)==='spoiled')detail.append(button('В компост',()=>act('UseItem',{option:'compost'})))
