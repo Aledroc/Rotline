@@ -56,3 +56,49 @@ test('Общий маршрут · каждая особь проверяет с
  }
  assert.ok(group.every(m=>distance(m,target)<.2))
 })
+
+test('Общий маршрут · соседи в двух метрах проверяют собственный проход',()=>{
+ const {w}=ward(0)
+ const plan=scene.plans.get(w.sites[4].plan!)!
+ const door=floorOf(scene,plan)!.walls.find(e=>e.id.endsWith('/partition/13'))!
+ const group:Mob[]=Array.from({length:12},(_,i)=>({x:1100.2+i*.13,y:996.5,hp:100,cool:0}))
+ const target={x:1101,y:999}
+ setOpen(w,door,true)
+ for(const mob of group)assert.ok(direction(w,mob,target))
+ setOpen(w,door,false)
+ function advance(n:number){
+  for(let i=0;i<n;i++){
+   w.t++
+   for(const mob of group){
+    const before={...mob},d=direction(w,mob,target)
+    if(d)move(w,mob,d,2)
+    assert.ok(traversable(scene,w,before,mob),'чужой маршрут пересёк преграду')
+   }
+  }
+ }
+ advance(80)
+ assert.ok(group.every(mob=>mob.y<997.5))
+ setOpen(w,door,true)
+ advance(240)
+ assert.ok(group.every(mob=>distance(mob,target)<.3))
+})
+
+test('Общий маршрут · изменение двери в том же тике сбрасывает кэш геометрии',()=>{
+ const {w}=ward(0)
+ const plan=scene.plans.get(w.sites[4].plan!)!
+ const door=floorOf(scene,plan)!.walls.find(e=>e.id.endsWith('/partition/13'))!
+ const target={x:1101,y:999}
+ const before:Mob={x:1101,y:996.5,hp:100,cool:0}
+ const after:Mob={x:1101.13,y:996.5,hp:100,cool:0}
+ setOpen(w,door,false)
+ direction(w,before,target)
+ setOpen(w,door,true)
+ assert.ok(direction(w,after,target),'открытая дверь должна учитываться сразу')
+ for(let i=0;i<220;i++){
+  w.t++
+  const start={...after},d=direction(w,after,target)
+  if(d)move(w,after,d,2)
+  assert.ok(traversable(scene,w,start,after))
+ }
+ assert.ok(distance(after,target)<.3)
+})

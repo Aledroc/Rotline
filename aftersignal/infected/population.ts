@@ -5,14 +5,17 @@ import {floorOf} from '../interiors/layout.ts'
 import {world as worldPoint} from '../interiors/geometry.ts'
 import {cellId,CELL,interest,stream,type Bounds} from '../worldgen/spatial.ts'
 import {planAt,sceneOf,traversable,type Plan,type Position} from '../worldgen/scene.ts'
-import {loudness} from '../sound/propagation.ts'
+import {hear,loudness,type Arrival} from '../sound/propagation.ts'
+import type {Cue} from '../sound/events.ts'
 
 export type Density='residential'|'commercial'|'transport'|'sparse'
+export type GroupGoal=Position & {until:number,gate?:string,seq?:number}
 export type PopulationGroup={
  id:string,cell:string,kind:Density,budget:number,pending:number[],dormant:Mob[],dead:number[],heading:number,fatigue:number,
- goal?:Position & {until:number}
+ goal?:GroupGoal
 }
-type Signal=Position & {seq:number,t:number,radius:number}
+type GroupHearing={pending?:Arrival,members?:Record<string,Arrival>}
+type Signal=Position & {seq:number,t:number,radius:number,arrivals?:Record<string,GroupHearing>}
 type Loss=Position & {at:number}
 type Relief=Position & {until:number}
 export type Population={version:1,groups:Record<string,PopulationGroup>,last:number,signals?:Signal[],lastSignal?:number,
@@ -99,15 +102,92 @@ function birth(w:World,g:PopulationGroup,slot:number,observers:Observer[],mobs:M
  }
 }
 
+/** A stable representative for the still-abstract part of a cell's population. */
+function representative(w:World,g:PopulationGroup):Position|undefined{
+ const box=cellBounds(g.cell),scene=sceneOf(w)!
+ for(const [x,y] of [[.5,.5],[.25,.25],[.75,.25],[.25,.75],[.75,.75],
+  [.5,.25],[.5,.75],[.25,.5],[.75,.5]]){
+  const point={x:box.left+x*CELL,y:box.bottom+y*CELL,level:0}
+  if(traversable(scene,w,point,point))return point
+ }
+}
+/** Resolve the sound while the doors and weather still match the event. Known
+ * bodies are tested at their saved positions; pending members use one stable
+ * representative of their cell. A group learns only the audible opening. */
+function groupArrivals(w:World,cue:Cue,population:Population){
+ const result:Record<string,GroupHearing>={},radius=loudness(cue)
+ const bounds=sceneOf(w)!.map.header.bounds
+ // A clipped map edge can be audible without being a valid saved destination.
+ const usable=(a:Arrival)=>a.x>=bounds.left&&a.x<bounds.right&&a.y>=bounds.bottom&&a.y<bounds.top
+ const remembered=(arrival:Arrival):GroupGoal=>({x:arrival.x,y:arrival.y,level:arrival.level??0,
+  until:Math.max(w.t+160,population.last+1500),seq:cue.seq,...(arrival.gate?{gate:arrival.gate}:{})})
+ // Exact positions share the same graph query. The cache lasts only for this
+ // event, so a later door or weather change is always evaluated again.
+ const cached=new Map<string,Arrival|null>()
+ const listen=(point:Position)=>{
+  const key=JSON.stringify([point.x,point.y,point.level??0,!!point.track])
+  if(cached.has(key))return cached.get(key)??undefined
+  const arrival=hear(w,cue,point)
+  cached.set(key,arrival??null)
+  return arrival
+ }
+ const member=(group:PopulationGroup,mob:Mob,arrival:Arrival)=>{
+  if(mob.populationSlot===undefined||!usable(arrival))return
+  const entry=result[group.id]??={}
+  const members=entry.members??={}
+  members[String(mob.populationSlot)]=arrival
+  if((mob.remoteGoal?.seq??-1)<cue.seq)mob.remoteGoal=remembered(arrival)
+ }
+ // Live members already used the same sound graph earlier in this tick.
+ // Retain that result if they later leave the active ring.
+ for(const mob of w.mobs){
+  const group=mob.populationGroup&&population.groups[mob.populationGroup],memory=mob.heard
+  if(!group||memory?.seq!==cue.seq)continue
+  const arrival:Arrival={x:memory.x,y:memory.y,level:memory.level??0,
+   cost:memory.cost??dist(mob,cue),loss:memory.loss??0,...(memory.gate?{gate:memory.gate}:{})}
+  member(group,mob,arrival)
+ }
+ for(const group of Object.values(population.groups)){
+  for(const mob of group.dormant){
+   if(dist(mob,cue)>=radius)continue
+   const arrival=listen(mob)
+   if(arrival)member(group,mob,arrival)
+  }
+  if(group.pending.length&&distanceToCell(cue,cellBounds(group.cell))<radius){
+   const point=representative(w,group)
+   if(point&&dist(point,cue)<radius){
+    const arrival=listen(point)
+    if(arrival&&usable(arrival)){
+     (result[group.id]??={}).pending=arrival
+     if((group.goal?.seq??-1)<cue.seq)group.goal=remembered(arrival)
+    }
+   }
+  }
+ }
+ return result
+}
 /** Record each loud event once, including events between population ticks. */
 function rememberSignals(w:World,population:Population){
+ // A room may keep ticking without a living player; expired events must not
+ // become fresh memories when an old snapshot is reopened.
+ if(population.signals?.some(signal=>w.t-signal.t>500)){
+  population.signals=population.signals.filter(signal=>w.t-signal.t<=500)
+  w.settlement.changes++
+ }
+ // Published v14 snapshots can contain unresolved events. Their old geometry
+ // cannot be recovered, so resolve them once using the restored world state.
+ for(const signal of population.signals??[])if(signal.arrivals===undefined){
+  signal.arrivals=groupArrivals(w,{...signal,type:'noise'},population)
+  w.settlement.changes++
+ }
  for(const cue of w.events){
   if(cue.seq<=(population.lastSignal??0))continue
   population.lastSignal=cue.seq
   const radius=loudness(cue)
   if(radius<32||!Number.isFinite(radius))continue
   const signals=population.signals??=[]
-  signals.push({seq:cue.seq,t:cue.t,x:cue.x,y:cue.y,level:cue.level??0,radius})
+  signals.push({seq:cue.seq,t:cue.t,x:cue.x,y:cue.y,level:cue.level??0,radius,
+   arrivals:groupArrivals(w,cue,population)})
   if(signals.length>32)signals.shift()
   w.settlement.changes++
  }
@@ -132,53 +212,102 @@ function advanceGroups(w:World,population:Population,active:Set<string>,nearScre
  if(w.t-population.last<500)return
  const scene=sceneOf(w)!,bounds=scene.map.header.bounds
  const signals=(population.signals??[]).filter(s=>w.t-s.t<=500)
- const live=new Set(w.mobs.map(m=>m.populationGroup).filter((id):id is string=>!!id))
+  .sort((a,b)=>b.t-a.t||b.radius-a.radius||b.seq-a.seq)
+ const live=new Map<string,Mob[]>()
+ for(const mob of w.mobs)if(mob.populationGroup){
+  const list=live.get(mob.populationGroup)??[]
+  list.push(mob);live.set(mob.populationGroup,list)
+ }
+ function goalFor(select:(signal:Signal)=>Arrival|undefined):GroupGoal|undefined{
+  for(const signal of signals){
+   const arrival=select(signal)
+   if(arrival)return {x:arrival.x,y:arrival.y,level:arrival.level??0,until:w.t+1000,
+    seq:signal.seq,...(arrival.gate?{gate:arrival.gate}:{})}
+  }
+ }
+ function steps(origin:Position,goal:Position){
+  const box=cellBounds(cellId(origin)),centre={x:box.left+CELL/2,y:box.bottom+CELL/2}
+  const dx=goal.x-centre.x,dy=goal.y-centre.y
+  return Math.abs(dx)>=Math.abs(dy)?[[Math.sign(dx),0],[0,Math.sign(dy)]]:[[0,Math.sign(dy)],[Math.sign(dx),0]]
+ }
+ const inBounds=(point:Position)=>point.x>=bounds.left&&point.x<bounds.right&&point.y>=bounds.bottom&&point.y<bounds.top
  let changed=false
  for(const group of Object.values(population.groups)){
-  if(active.has(group.cell)||live.has(group.id))continue
-  const box=cellBounds(group.cell)
-  const signal=signals.filter(s=>(s.level??0)===0&&distanceToCell(s,box)<=s.radius)
-   .sort((a,b)=>b.t-a.t||b.radius-a.radius||b.seq-a.seq)[0]
-  if(signal){group.goal={x:signal.x,y:signal.y,level:0,until:w.t+1000};changed=true}
-  const goal=group.goal
-  if(!goal)continue
-  if(goal.until<=w.t||cellId(goal)===group.cell){delete group.goal;changed=true;continue}
-  const centre={x:box.left+CELL/2,y:box.bottom+CELL/2}
-  group.heading=Math.atan2(goal.y-centre.y,goal.x-centre.x)
-  if(!group.dormant.length&&!group.pending.length)continue
-  // A group can contain individuals that previously walked into other cells.
-  // Do not drag them together or move bodies on a different floor.
-  if(group.dormant.some(m=>cellId(m)!==group.cell||(m.level??0)!==0||nearScreen(m)))continue
-  const dx=goal.x-centre.x,dy=goal.y-centre.y
-  const steps=Math.abs(dx)>=Math.abs(dy)?[[Math.sign(dx),0],[0,Math.sign(dy)]]:[[0,Math.sign(dy)],[Math.sign(dx),0]]
-  for(const [sx,sy] of steps){
-   if(!sx&&!sy)continue
-   const next={x:centre.x+sx*CELL,y:centre.y+sy*CELL}
-   if(next.x<bounds.left||next.x>=bounds.right||next.y<bounds.bottom||next.y>=bounds.top)continue
-   if(group.dormant.length&&active.has(cellId(next)))continue
-   // Find a genuine traversable segment across the two cells, rather than
-   // moving an abstract group through a building or water mask.
-   let route=false
-   offsets:for(const ox of [-16,0,16])for(const oy of [-16,0,16]){
-    const from={x:centre.x+ox,y:centre.y+oy,level:0},to={x:from.x+sx*CELL,y:from.y+sy*CELL,level:0}
-    if(traversable(scene,w,from,to)){route=true;break offsets}
+  const originCell=group.cell
+  const activeMembers=live.get(group.id)??[],all=[...group.dormant,...activeMembers]
+  const pendingGoal=goalFor(s=>{
+   const heard=s.arrivals?.[group.id]
+   if(group.pending.length)return heard?.pending
+   return all.filter(m=>cellId(m)===group.cell&&(m.level??0)===0&&m.populationSlot!==undefined)
+    .map(m=>heard?.members?.[String(m.populationSlot)]).filter((a):a is Arrival=>!!a)
+    .sort((a,b)=>a.cost-b.cost)[0]
+  })
+  if(pendingGoal){group.goal=pendingGoal;changed=true}
+  if(group.goal&&group.goal.until<=w.t){delete group.goal;changed=true}
+  let moved=false
+  // Pending members are still abstract and retain the cell's representative.
+  const goal=group.goal,box=cellBounds(group.cell),centre={x:box.left+CELL/2,y:box.bottom+CELL/2,level:0}
+  if(goal&&group.pending.length&&!active.has(group.cell)&&(goal.level??0)===0&&cellId(goal)!==group.cell){
+   group.heading=Math.atan2(goal.y-centre.y,goal.x-centre.x)
+   for(const [sx,sy] of steps(centre,goal)){
+    if(!sx&&!sy)continue
+    const next={x:centre.x+sx*CELL,y:centre.y+sy*CELL,level:0}
+    if(!inBounds(next))continue
+    let route=false
+    offsets:for(const ox of [-16,0,16])for(const oy of [-16,0,16]){
+     const from={x:centre.x+ox,y:centre.y+oy,level:0},to={x:from.x+sx*CELL,y:from.y+sy*CELL,level:0}
+     if(traversable(scene,w,from,to)){route=true;break offsets}
+    }
+    if(route){group.cell=cellId(next);moved=true;break}
    }
-   if(!route)continue
-   if(group.dormant.some(m=>nearScreen({x:m.x+sx*CELL,y:m.y+sy*CELL,level:m.level??0})))continue
-   if(group.dormant.some(m=>!traversable(scene,w,m,{x:m.x+sx*CELL,y:m.y+sy*CELL,level:m.level??0})))continue
-   for(const body of group.dormant){
-    body.x+=sx*CELL;body.y+=sy*CELL
-    followStock(w,body)
+  }
+  // A member's own hearing and exact position remain independent, including
+  // after part of its original group has wandered into another cell.
+  for(const body of all){
+   const slot=body.populationSlot
+   const heard=slot===undefined?undefined:goalFor(s=>s.arrivals?.[group.id]?.members?.[String(slot)])
+   if(heard){body.remoteGoal=heard;changed=true}
+   else if(!body.remoteGoal&&group.goal?.seq===undefined&&group.goal&&
+    cellId(body)===originCell&&(body.level??0)===(group.goal.level??0)){
+    // Compatibility with a v14 group goal saved before individual memories.
+    body.remoteGoal={...group.goal};changed=true
+   }
+   if(body.remoteGoal&&body.remoteGoal.until<=w.t){delete body.remoteGoal;changed=true}
+   const target=body.remoteGoal
+   if(!target||activeMembers.includes(body)||(body.level??0)!==0||(target.level??0)!==0||
+    active.has(cellId(body))||nearScreen(body)||cellId(target)===cellId(body))continue
+   for(const [sx,sy] of steps(body,target)){
+    if(!sx&&!sy)continue
+    const next={x:body.x+sx*CELL,y:body.y+sy*CELL,level:0}
+    if(!inBounds(next)||active.has(cellId(next))||nearScreen(next)||!traversable(scene,w,body,next))continue
+    body.x=next.x;body.y=next.y;followStock(w,body)
     if(body.sight?.search&&body.sight.search.until<=w.t)delete body.sight.search
     if(body.sight?.last&&body.sight.last.until+1200<w.t)delete body.sight.last
+    moved=true;break
    }
-   group.cell=cellId(next);group.fatigue=Math.min(100,group.fatigue+2);changed=true
-   break
   }
+  // Keep the summary cell meaningful when all known members move together.
+  if(moved&&!group.pending.length&&!activeMembers.length&&group.dormant.length){
+   const first=group.dormant[0],cell=cellId(first)
+   if((first.level??0)===0&&group.dormant.every(m=>(m.level??0)===0&&cellId(m)===cell)&&cell!==group.cell){
+    group.cell=cell;changed=true
+   }
+  }
+  if(moved){group.fatigue=Math.min(100,group.fatigue+2);changed=true}
  }
  population.last=w.t
  if(population.signals?.length){population.signals=[];changed=true}
  if(changed)w.settlement.changes++
+}
+
+/** Give an activating member the group's last audible opening, not the source. */
+function applyGroupStimulus(w:World,group:PopulationGroup,mob:Mob,pending=false){
+ const goal=mob.remoteGoal??(pending||group.goal?.seq===undefined&&cellId(mob)===group.cell?group.goal:undefined)
+ if(!goal||goal.until<=w.t||(goal.level??0)!==(mob.level??0)||
+  mob.heard&&mob.heard.until>w.t&&mob.heard.seq>=(goal.seq??0))return
+ if(pending&&!mob.remoteGoal)mob.remoteGoal={...goal}
+ mob.heard={x:goal.x,y:goal.y,level:goal.level??0,until:Math.min(goal.until,w.t+160),
+  seq:goal.seq??0,...(goal.gate?{gate:goal.gate}:{})}
 }
 
 /** Move bodies between live simulation and persistent groups. A failed placement
@@ -228,6 +357,7 @@ export function populationStep(w:World,inputs?:Map<string,Input>){
     (active.has(cellId(m))||nearScreen(m))&&unseen(w,m,observers,w.mobs))
    const dormant=index<0?undefined:group.dormant[index]
    if(dormant){
+    applyGroupStimulus(w,group,dormant)
     group.dormant.splice(index,1);w.mobs.push(dormant)
    }else{
     if(!active.has(group.cell)||!group.pending.length)continue
@@ -237,6 +367,7 @@ export function populationStep(w:World,inputs?:Map<string,Input>){
     if(!entry)continue
     const mob:Mob={...entry.point,hp:100,cool:0,populationGroup:group.id,populationSlot:slot}
     populate(w,mob,entry.place)
+    applyGroupStimulus(w,group,mob,true)
     group.pending.shift();w.mobs.push(mob)
    }
    allowance--;changed=true
@@ -268,10 +399,22 @@ export function validatePopulation(w:World){
  const scene=sceneOf(w)
  if(population.version!==1||!population.groups||!w.store||!scene||
   !Number.isSafeInteger(population.last)||population.last<0||population.last>w.t)throw Error('Повреждён резерв населения')
+ const validArrival=(a:Arrival)=>!!a&&Number.isFinite(a.x)&&Number.isFinite(a.y)&&
+  Number.isFinite(a.cost)&&a.cost>=0&&Number.isFinite(a.loss)&&a.loss>=0&&
+  (a.level===undefined||Number.isSafeInteger(a.level))&&
+  (a.gate===undefined||typeof a.gate==='string'&&a.gate.length<=1000)
  if(population.lastSignal!==undefined&&(!Number.isSafeInteger(population.lastSignal)||population.lastSignal<0||population.lastSignal>w.eventSerial)||
   population.signals!==undefined&&(!Array.isArray(population.signals)||population.signals.length>32||population.signals.some(s=>
    !Number.isSafeInteger(s.seq)||s.seq<1||s.seq>(population.lastSignal??0)||!Number.isSafeInteger(s.t)||s.t<0||s.t>w.t||
-   !Number.isFinite(s.x)||!Number.isFinite(s.y)||!Number.isFinite(s.radius)||s.radius<32)))throw Error('Повреждены сигналы населения')
+   !Number.isFinite(s.x)||!Number.isFinite(s.y)||s.level!==undefined&&!Number.isSafeInteger(s.level)||
+   !Number.isFinite(s.radius)||s.radius<32||
+   s.arrivals!==undefined&&(!s.arrivals||typeof s.arrivals!=='object'||Array.isArray(s.arrivals)||
+    Object.entries(s.arrivals).some(([id,h])=>!Object.hasOwn(population.groups,id)||!h||
+     typeof h!=='object'||Array.isArray(h)||h.pending!==undefined&&!validArrival(h.pending)||
+     h.members!==undefined&&(!h.members||typeof h.members!=='object'||Array.isArray(h.members)||
+      Object.entries(h.members).some(([slot,a])=>!/^\d+$/.test(slot)||String(Number(slot))!==slot||
+       !Number.isSafeInteger(Number(slot))||Number(slot)>=population.groups[id].budget||!validArrival(a))))))))
+  throw Error('Повреждены сигналы населения')
  if(population.realMs!==undefined&&(!Number.isFinite(population.realMs)||population.realMs<0)||
   population.losses!==undefined&&(!Array.isArray(population.losses)||population.losses.length>64||population.losses.some(loss=>
    !Number.isFinite(loss.x)||!Number.isFinite(loss.y)||!Number.isFinite(loss.at)||loss.at<0||loss.at>(population.realMs??0)))||
@@ -284,6 +427,10 @@ export function validatePopulation(w:World){
   return Number.isSafeInteger(x)&&Number.isSafeInteger(y)&&x*CELL>=bounds.left&&y*CELL>=bounds.bottom&&
    x*CELL<bounds.right&&y*CELL<bounds.top
  }
+ const validGoal=(goal:GroupGoal)=>Number.isFinite(goal.x)&&Number.isFinite(goal.y)&&Number.isSafeInteger(goal.until)&&
+  goal.until>=0&&validCell(cellId(goal))&&(goal.level===undefined||Number.isSafeInteger(goal.level))&&
+  (goal.seq===undefined||Number.isSafeInteger(goal.seq)&&goal.seq>=0&&goal.seq<=w.eventSerial)&&
+  (goal.gate===undefined||typeof goal.gate==='string'&&goal.gate.length<=1000)
  const active=new Map<string,Mob[]>()
  for(const mob of w.mobs)if(mob.populationGroup){
   if(!population.groups[mob.populationGroup])throw Error('Потеряна группа заражённого')
@@ -296,8 +443,7 @@ export function validatePopulation(w:World){
    !Number.isSafeInteger(g.budget)||g.budget<1||g.budget>30||!Array.isArray(g.pending)||
    !Array.isArray(g.dormant)||!Array.isArray(g.dead)||!Number.isFinite(g.heading)||
    !Number.isFinite(g.fatigue)||g.fatigue<0||g.fatigue>100)throw Error('Повреждена группа заражённых')
-  if(g.goal&&(!Number.isFinite(g.goal.x)||!Number.isFinite(g.goal.y)||!Number.isSafeInteger(g.goal.until)||
-   g.goal.until<0||!validCell(cellId(g.goal))))throw Error('Повреждён маршрут группы')
+  if(g.goal&&!validGoal(g.goal))throw Error('Повреждён маршрут группы')
   const bodies=[...g.dormant,...(active.get(id)??[])]
   const slots=[...g.pending,...g.dead,...bodies.map(m=>m.populationSlot)]
   if(slots.length!==g.budget||new Set(slots).size!==g.budget||
@@ -306,7 +452,8 @@ export function validatePopulation(w:World){
    const root=mob.lootRoot?w.store.roots[mob.lootRoot]:undefined
    if(mob.populationGroup!==id||!mob.uid||ids.has(mob.uid)||!Number.isFinite(mob.hp)||mob.hp<=0||
     !Number.isFinite(mob.x+mob.y)||!root?.unavailable||root.kind!=='remains'||!root.where||
-    root.where.x!==mob.x||root.where.y!==mob.y||(root.where.level??0)!==(mob.level??0))throw Error('Потеряны вещи заражённого')
+    root.where.x!==mob.x||root.where.y!==mob.y||(root.where.level??0)!==(mob.level??0)||
+    mob.remoteGoal&&!validGoal(mob.remoteGoal))throw Error('Потеряны вещи заражённого')
    ids.add(mob.uid)
   }
  }

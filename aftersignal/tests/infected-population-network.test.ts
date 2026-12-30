@@ -50,7 +50,7 @@ test('Резерв WS · создание нового мира сразу уч�
   assert.deepEqual(c.world!.rules,{mode:'silence',spread:'strict'})
   await room.until(()=>room.read().population?.version===1,'Новый резерв не сохранён')
   const before=room.read()
-  assert.equal(before.version,14)
+  assert.equal(before.version,15)
   assert.ok(Object.values(before.population!.groups).some(g=>g.budget>0))
   await room.restart()
   const restored=await room.join(id,'&mode=silence&spread=strict')

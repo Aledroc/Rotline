@@ -12,7 +12,7 @@ import {call,pace,type Form} from './infected/forms.ts'
 import {bashHeardDoor} from './infected/barrier.ts'
 import {advanceGrasp,beginGrasp,clearGrasp,held,type Grasp} from './infected/grapple.ts'
 import {falling,hitBody,type HitZone} from './infected/body.ts'
-import {populationDeath,populationStep,preparePopulation,type Population} from './infected/population.ts'
+import {populationDeath,populationStep,preparePopulation,type GroupGoal,type Population} from './infected/population.ts'
 import {search as searchLastSeen} from './infected/search.ts'
 import {alertGroup} from './infected/alert.ts'
 import {advancePush,identifyMob,observeThreat,startPush} from './characters/defence.ts'
@@ -43,7 +43,7 @@ import {roleName} from './worldgen/roles.ts'
 import {stream} from './worldgen/spatial.ts'
 import {canAdvance,type RegionStream} from './worldgen/sync.ts'
 import data from './data.json' with {type:'json'}
-export const cfg={version:14,hz:20,walk:3.6,run:6,drive:12,reach:2.6,attack:12}
+export const cfg={version:15,hz:20,walk:3.6,run:6,drive:12,reach:2.6,attack:12}
 export type Point={x:number,y:number}
 export const dist=(a:Point,b:Point)=>Math.hypot(a.x-b.x,a.y-b.y)
 import {localNames,fieldSupplies} from './worldgen/scenario.ts'
@@ -60,7 +60,7 @@ export function hero(role:string,build=baseProfile(roles.includes(role as Role)?
  return {...character(build,now),...carry,...indoor,x:900,y:915,level:0,track:undefined as Track|undefined,role,hp:100,body:body(),vital:vital(1,now),...needs(),bag:{drink_01:1,pantry_07:1,carry_01:1,tools_04:role==='mechanic'?1:0,med_01:role==='medic'?3:1} as Record<string,number>,...weapon(),cool:0,light:false,online:true}
 }
 export type Mob=Position & {
- hp:number,cool:number,uid?:string,remains?:string,origin?:Origin,lootRoot?:string,populationGroup?:string,populationSlot?:number,form?:Form,rushUntil?:number,rushReady?:number,callAt?:number,callReady?:number,bashing?:boolean,doorAttack?:{id:string,hitAt:number},grasp?:Grasp,grab?:{target:string,locked:boolean},arms?:[number,number],legs?:[number,number],fallUntil?:number,stagger?:number,heardSeq?:number,heard?:Position & {until:number,seq:number,gate?:string},sight?:Sight,strike?:{start:number,target:string,x:number,y:number,hit:boolean}
+ hp:number,cool:number,uid?:string,remains?:string,origin?:Origin,lootRoot?:string,populationGroup?:string,populationSlot?:number,remoteGoal?:GroupGoal,form?:Form,rushUntil?:number,rushReady?:number,callAt?:number,callReady?:number,bashing?:boolean,doorAttack?:{id:string,hitAt:number},grasp?:Grasp,grab?:{target:string,locked:boolean},arms?:[number,number],legs?:[number,number],fallUntil?:number,stagger?:number,heardSeq?:number,heard?:Position & {until:number,seq:number,gate?:string,cost?:number,loss?:number},sight?:Sight,strike?:{start:number,target:string,x:number,y:number,hit:boolean}
 }
 export function fresh(){
  return {rules:defaultRules(''),settlement:settlement(),blood:undefined as (Position & {at:number})[]|undefined,fires:undefined as Position[]|undefined,nextMob:0,traces:[] as Trace[],insights:undefined as Insight|undefined,lost:{} as Record<string,Position>,store:undefined as Ledger|undefined,drops:[] as GroundItem[],exchange:0,offers:[] as {from:string,to:string,item:string,instance?:string,itemRev?:number,until:number,serial:number}[],campaign:campaign(),region:"",version:cfg.version,t:0,players:{} as Record<string,ReturnType<typeof hero>>,driver:'',fixed:false,power:false,sent:false,caseTaken:false,stored:false,spoiled:false,cold:18000,charge:0,fridge:false,lamps:false,radio:false,
@@ -509,7 +509,7 @@ export function tick(w:World,inputs:Map<string,Input>){
   z.heardSeq=event.seq
   if(event.emitter&&event.emitter===z.uid)continue
   const arrival=hear(w,event,z)
-  if(arrival)z.heard={x:arrival.x,y:arrival.y,level:arrival.level,until:w.t+160,seq:event.seq,gate:arrival.gate}
+  if(arrival)z.heard={...arrival,until:w.t+160,seq:event.seq}
  }
  if(falling(w,z))continue
  if(z.stagger&&w.t<z.stagger){clearGrasp(w,z);continue}

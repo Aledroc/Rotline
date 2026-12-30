@@ -79,10 +79,14 @@ export function isOpen(w:GeoWorld,p:Piece,scene=sceneOf(w)){
  }
  return !!w.geo?.changes[p.id]?.open
 }
+const geometryRevisions=new WeakMap<GeoWorld,number>()
+/** Runtime-only revision for caches that depend on doors or other patches. */
+export const geometryRevision=(w:GeoWorld)=>geometryRevisions.get(w)??0
 export function change(w:GeoWorld,id:string,value:Patch){
  const entry=w.geo!.changes[id]??={}
  Object.assign(entry,value)
  entry.rev=(entry.rev??0)+1
+ geometryRevisions.set(w,geometryRevision(w)+1)
 }
 export function setOpen(w:GeoWorld,p:Piece,value:boolean){
  const scene=sceneOf(w)

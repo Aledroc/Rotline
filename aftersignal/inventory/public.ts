@@ -16,7 +16,7 @@ export function commonFrame(w:World){
    packing:packing?{label:packing.label,start:packing.start,until:packing.until}:undefined}]
  }))
  const trades=offers.map(({instance,itemRev,...proposal})=>proposal)
- return JSON.stringify({...state,mobs:mobs.map(({heard,heardSeq,sight,lootRoot,populationGroup,populationSlot,rushReady,callReady,doorAttack,grasp,...mob})=>({...mob,...(doorAttack?{bashing:true}:{}),...(grasp?{grab:{target:grasp.target,locked:grasp.lockedAt!==undefined}}:{})})),noise:{x:0,y:0,end:0},settlement:{debt:settlement.debt},dead:dead.filter(b=>!b.down&&!b.converted),players:roster,offers:trades}).slice(0,-1)
+ return JSON.stringify({...state,mobs:mobs.map(({heard,heardSeq,sight,lootRoot,populationGroup,populationSlot,remoteGoal,rushReady,callReady,doorAttack,grasp,...mob})=>({...mob,...(doorAttack?{bashing:true}:{}),...(grasp?{grab:{target:grasp.target,locked:grasp.lockedAt!==undefined}}:{})})),noise:{x:0,y:0,end:0},settlement:{debt:settlement.debt},dead:dead.filter(b=>!b.down&&!b.converted),players:roster,offers:trades}).slice(0,-1)
 }
 export function worldFrame(w:World,id:string,base=commonFrame(w),ack?:number){
  const actor=w.players[id]

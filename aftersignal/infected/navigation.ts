@@ -1,11 +1,23 @@
 import type {Mob,Point,World} from '../sim.ts'
-import {distance} from '../worldgen/spatial.ts'
-import {sceneOf,traversable,type Position} from '../worldgen/scene.ts'
+import {distance,stream} from '../worldgen/spatial.ts'
+import {geometryRevision,sceneOf,traversable,type Position,type Scene} from '../worldgen/scene.ts'
 import {findRoute} from '../worldgen/route.ts'
 
 type Route={target:Position,points:Point[],next:number,until:number}
 const routes=new WeakMap<Mob,Route>()
-const sharedRoutes=new WeakMap<World,{tick:number,paths:Map<string,{target:Position,points:Point[]}>}>()
+const sharedRoutes=new WeakMap<World,{scene:Scene,tick:number,revision:number,edges:Map<string,boolean>,paths:Map<string,{target:Position,points:Point[]}>}>()
+const periods=new WeakMap<Mob,number>()
+
+/** Spread refreshes around the original two-second interval. A blocked next
+ * segment and a changed target still force an immediate recheck. */
+function routePeriod(w:World,m:Mob){
+ let period=periods.get(m)
+ if(period===undefined){
+  period=34+Math.floor(stream(w.store?.seed??w.region,'infected-route',m.uid??`${m.x},${m.y}`)()*13)
+  periods.set(m,period)
+ }
+ return period
+}
 
 /** Local routes are disposable. Position and remembered sound are persisted in the world. */
 export function direction(w:World,m:Mob,target:Position):Point|undefined{
@@ -26,13 +38,18 @@ export function direction(w:World,m:Mob,target:Position):Point|undefined{
  if(!route||w.t>=route.until||distance(route.target,target)>1||
     (route.target.level??0)!==(target.level??0)){
   let shared=sharedRoutes.get(w)
-  if(!shared||shared.tick!==w.t){shared={tick:w.t,paths:new Map()};sharedRoutes.set(w,shared)}
+  const revision=geometryRevision(w)
+  if(!shared||shared.scene!==scene||shared.tick!==w.t||shared.revision!==revision){
+   shared={scene,tick:w.t,revision,edges:new Map(),paths:new Map()};sharedRoutes.set(w,shared)
+  }
   const quantize=(n:number)=>Math.round(n*10)
-  const key=[m.level??0,quantize(m.x),quantize(m.y),quantize(target.x),quantize(target.y)].join(',')
+  // Nearby actors may use a route built earlier this tick, but only after
+  // verifying their own continuous segment to the shared first waypoint.
+  const key=[m.level??0,Math.floor(m.x/2),Math.floor(m.y/2),quantize(target.x),quantize(target.y)].join(',')
   const previous=shared.paths.get(key)
   if(previous?.points[1]&&(distance(previous.target,target)<1e-6||traversable(scene,w,previous.target,target))&&
     traversable(scene,w,m,{...previous.points[1],level:m.level})){
-   route={target:{...target},points:previous.points,next:1,until:w.t+40}
+   route={target:{...target},points:previous.points,next:1,until:w.t+routePeriod(w,m)}
    routes.set(m,route)
   }else{
   // Sound often arrives at the wall plane. Find a reachable point on this side.
@@ -46,10 +63,10 @@ export function direction(w:World,m:Mob,target:Position):Point|undefined{
     a.targetDistance-b.targetDistance||a.actorDistance-b.actorDistance)
   let points:Point[]=[]
   for(const {point} of valid.slice(0,2)){
-   const found=findRoute(scene,w,m,point,'walk',.5,1000)
+   const found=findRoute(scene,w,m,point,'walk',.5,1000,shared.edges)
    if(found){points=found;break}
   }
-  route={target:{...target},points,next:1,until:w.t+40}
+  route={target:{...target},points,next:1,until:w.t+routePeriod(w,m)}
   routes.set(m,route)
   if(points.length>1)shared.paths.set(key,{target:{...target},points})
   }

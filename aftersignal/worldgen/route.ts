@@ -23,14 +23,26 @@ export function simplifyPath(path:XY[],free:(a:XY,b:XY)=>boolean){
 /** Grid A* with continuous segment validation. No diagonal corner cutting.
  * start and end need not be grid aligned or cell centres. */
 export function findRoute(scene:Scene,w:GeoWorld,start:Position,end:Position,
- kind:Passage='walk',spacing=1,budget=50000):XY[]|undefined{
+ kind:Passage='walk',spacing=1,budget=50000,edges?:Map<string,boolean>):XY[]|undefined{
  const level=start.level??0
  if(level!==(end.level??0)||spacing<=0||!Number.isFinite(start.x+start.y+end.x+end.y+spacing))return
  const place=(p:XY)=>level?{...p,level}:p
- const free=(p:XY,q:XY)=>traversable(scene,w,place(p),place(q),kind)
+ const scale=1/spacing
+ const free=(p:XY,q:XY)=>{
+  const px=p.x*scale,py=p.y*scale,qx=q.x*scale,qy=q.y*scale
+  // Only short, grid-aligned edges are likely to recur between actors.
+  // Keep exact, directional coordinates; never cache arbitrary long shortcuts.
+  if(!edges||'track' in p||'track' in q||![px,py,qx,qy].every(Number.isSafeInteger)||
+   Math.abs(px-qx)>1||Math.abs(py-qy)>1)return traversable(scene,w,place(p),place(q),kind)
+  const key=`${level}:${kind}:${spacing}:${px},${py}:${qx},${qy}`
+  const cached=edges.get(key)
+  if(cached!==undefined)return cached
+  const result=traversable(scene,w,place(p),place(q),kind)
+  if(edges.size<25000)edges.set(key,result)
+  return result
+ }
  if(!free(start,start)||!free(end,end))return
  if(free(start,end))return [{x:start.x,y:start.y},{x:end.x,y:end.y}]
- const scale=1/spacing
  const coords=(x:number,y:number)=>x*1e6+y
  type Step={x:number,y:number,ix:number,iy:number,prev?:Step,cost:number}
  const origin:Step={x:start.x,y:start.y,ix:0,iy:0,cost:0}

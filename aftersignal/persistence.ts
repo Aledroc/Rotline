@@ -99,6 +99,11 @@ if(w.version===13&&target>=14){
  // Existing worlds retain their current population. New worlds opt into the reserve.
  w.version=14
 }
+if(w.version===14&&target>=15){
+ // Individual distant-hearing memory is private in v15. Refuse downgrades
+ // to older servers that could otherwise disclose or discard that state.
+ w.version=15
+}
 if(w.version!==target)throw Error('Несовместимый мир')
 return w
 }
