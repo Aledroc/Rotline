@@ -191,7 +191,7 @@ test('Звук · v16 сохраняет услышанную дверь без 
  const before=JSON.stringify(old),root=body.lootRoot!,items=[...w.store!.roots[root].contents]
  const next=restore(old,'training',scene)
  assert.equal(JSON.stringify(old),before)
- assert.equal(next.version,18)
+ assert.equal(next.version,19)
  assert.equal(next.mobs[0].heard?.gate,door.id)
  assert.equal(next.mobs[0].heard?.steps,undefined)
  assert.equal(next.mobs[0].remoteGoal?.steps,undefined)

@@ -13,9 +13,10 @@ import {nextSoundGoal,soundPortal} from './sound-route.ts'
 
 export type Density='residential'|'commercial'|'transport'|'sparse'
 export type GroupGoal=Position & {until:number,gate?:string,seq?:number,nextLevel?:number,steps?:SoundStep[]}
+export type PendingMember=Position & {place:number|'resident'|'shopper',goal?:GroupGoal}
 export type PopulationGroup={
  id:string,cell:string,kind:Density,budget:number,pending:number[],dormant:Mob[],dead:number[],heading:number,fatigue:number,
- goal?:GroupGoal
+ goal?:GroupGoal,pendingMembers?:Record<string,PendingMember>
 }
 type GroupHearing={pending?:Arrival,members?:Record<string,Arrival>}
 type Signal=Position & {seq:number,t:number,radius:number,arrivals?:Record<string,GroupHearing>}
@@ -56,7 +57,7 @@ export function preparePopulation(w:World){
    const id=x+','+y,kind=kindOf(cellPlans(w,id)),random=stream(w.store.seed,'population-budget',id)
    const [min,max]=limits[kind],raw=min+Math.floor(random()*(max-min+1))
    const scaled=raw*factors[w.rules.mode],budget=Math.floor(scaled)+(random()<scaled%1?1:0)
-   if(budget)groups[id]={id,cell:id,kind,budget,pending:Array.from({length:budget},(_,i)=>i),dormant:[],dead:[],heading:0,fatigue:0}
+   if(budget)groups[id]={id,cell:id,kind,budget,pending:Array.from({length:budget},(_,i)=>i),dormant:[],dead:[],heading:0,fatigue:0,pendingMembers:{}}
   }
  }
  w.population={version:1,groups,last:w.t}
@@ -83,7 +84,9 @@ function originPlace(plan?:Plan):number|'resident'|'shopper'{
  if(kinds.some(k=>['car_repair','garage','industrial'].includes(k)))return 2
  return kinds.some(k=>commerce.has(k))?'shopper':'resident'
 }
-function birth(w:World,g:PopulationGroup,slot:number,observers:Observer[],mobs:Mob[]){
+/** Candidate ordering is deterministic for each slot. Visibility is checked
+ * only at activation; this iterator itself never creates a body or an item. */
+function* birthCandidates(w:World,g:PopulationGroup,slot:number){
  const scene=sceneOf(w)!,box=cellBounds(g.cell),random=stream(w.store!.seed,'population-birth',g.id,slot)
  const plans=cellPlans(w,g.cell)
  for(let i=0;i<32;i++){
@@ -101,8 +104,33 @@ function birth(w:World,g:PopulationGroup,slot:number,observers:Observer[],mobs:M
    point={x:box.left+1+random()*(CELL-2),y:box.bottom+1+random()*(CELL-2),level:0}
    if(planAt(scene,point))continue
   }
-  if(unseen(w,point,observers,mobs))return {point,place:originPlace(plan)}
+  yield {point,place:originPlace(plan)}
  }
+}
+function birth(w:World,g:PopulationGroup,slot:number,observers:Observer[],mobs:Mob[]){
+ for(const candidate of birthCandidates(w,g,slot))
+  if(unseen(w,candidate.point,observers,mobs))return candidate
+}
+
+/** Reserve positions without creating bodies, stock, or exposure to clients.
+ * Old groups without pendingMembers retain their saved v18 behaviour. */
+function reservePending(w:World,g:PopulationGroup){
+ const members=g.pendingMembers,scene=sceneOf(w)
+ if(!members||!scene)return
+ const bounds=scene.map.header.bounds
+ let changed=false
+ for(const slot of g.pending){
+  const key=String(slot)
+  if(members[key])continue
+  for(const candidate of birthCandidates(w,g,slot)){
+   const p=candidate.point
+   if(p.x<bounds.left||p.x>=bounds.right||p.y<bounds.bottom||p.y>=bounds.top||!clear(w,p))continue
+   if([...Object.values(members),...g.dormant,...w.mobs].some(other=>
+    (other.level??0)===(p.level??0)&&dist(other,p)<.65))continue
+   members[key]={...p,place:candidate.place};changed=true;break
+  }
+ }
+ if(changed)w.settlement.changes++
 }
 
 /** A stable representative for the still-abstract part of a cell's population. */
@@ -158,7 +186,18 @@ function groupArrivals(w:World,cue:Cue,population:Population){
    const arrival=listen(mob)
    if(arrival)member(group,mob,arrival)
   }
-  if(group.pending.length&&distanceToCell(cue,cellBounds(group.cell))<radius){
+  if(group.pendingMembers){
+   if(group.pending.length&&distanceToCell(cue,cellBounds(group.cell))<radius)reservePending(w,group)
+   for(const slot of group.pending){
+    const pending=group.pendingMembers[String(slot)]
+    if(!pending||dist(pending,cue)>=radius)continue
+    const arrival=listen(pending)
+    if(!arrival||!usable(arrival))continue
+    const entry=result[group.id]??={}
+    ;(entry.members??={})[String(slot)]=arrival
+    if((pending.goal?.seq??-1)<cue.seq)pending.goal=remembered(arrival)
+   }
+  }else if(group.pending.length&&distanceToCell(cue,cellBounds(group.cell))<radius){
    const point=representative(w,group)
    if(point&&dist(point,cue)<radius){
     const arrival=listen(point)
@@ -254,9 +293,9 @@ function advanceGroups(w:World,population:Population,active:Set<string>,nearScre
   if(pendingGoal){group.goal=pendingGoal;changed=true}
   if(group.goal&&group.goal.until<=w.t){delete group.goal;changed=true}
   let moved=false
-  // Pending members are still abstract and retain the cell's representative.
+  // Legacy groups retain the shared cell representative.
   const goal=group.goal,box=cellBounds(group.cell),centre={x:box.left+CELL/2,y:box.bottom+CELL/2,level:0}
-  if(goal&&group.pending.length&&!active.has(group.cell)&&(goal.level??0)===0&&cellId(goal)!==group.cell){
+  if(goal&&!group.pendingMembers&&group.pending.length&&!active.has(group.cell)&&(goal.level??0)===0&&cellId(goal)!==group.cell){
    group.heading=Math.atan2(goal.y-centre.y,goal.x-centre.x)
    for(const [sx,sy] of steps(centre,goal)){
     if(!sx&&!sy)continue
@@ -268,6 +307,23 @@ function advanceGroups(w:World,population:Population,active:Set<string>,nearScre
      if(traversable(scene,w,from,to)){route=true;break offsets}
     }
     if(route){group.cell=cellId(next);moved=true;break}
+   }
+  }
+  // Reserved members move independently. Until portal and stair traversal is
+  // resolved for abstract members, keep their exact position rather than
+  // crossing an opening or inventing a route.
+  for(const pending of Object.values(group.pendingMembers??{})){
+   if(pending.goal&&pending.goal.until<=w.t){delete pending.goal;changed=true}
+   const target=pending.goal
+   if(!target||target.steps||target.nextLevel!==undefined||(pending.level??0)!==0||
+    (target.level??0)!==0||active.has(cellId(pending))||nearScreen(pending)||
+    cellId(target)===cellId(pending))continue
+   for(const [sx,sy] of steps(pending,target)){
+    if(!sx&&!sy)continue
+    const next={x:pending.x+sx*CELL,y:pending.y+sy*CELL,level:0}
+    if(!inBounds(next)||active.has(cellId(next))||nearScreen(next)||!safeSegment(pending,next)||
+     !traversable(scene,w,pending,next))continue
+    pending.x=next.x;pending.y=next.y;moved=true;break
    }
   }
   // A member's own hearing and exact position remain independent, including
@@ -377,7 +433,8 @@ export function populationStep(w:World,inputs?:Map<string,Input>){
  if(changed)w.mobs=live
  let allowance=4
  const groups=Object.values(population.groups).filter(g=>
-  (active.has(g.cell)&&g.pending.length)||g.dormant.some(m=>active.has(cellId(m))||nearScreen(m)))
+  (active.has(g.cell)&&g.pending.length)||Object.values(g.pendingMembers??{}).some(m=>active.has(cellId(m))||nearScreen(m))||
+  g.dormant.some(m=>active.has(cellId(m))||nearScreen(m)))
   .sort((a,b)=>{
    const center=(g:PopulationGroup)=>{const box=cellBounds(g.cell);return {x:box.left+32,y:box.bottom+32}}
    const nearest=(g:PopulationGroup)=>Math.min(...players.map(p=>dist(p,center(g))))
@@ -396,15 +453,34 @@ export function populationStep(w:World,inputs?:Map<string,Input>){
     applyGroupStimulus(w,group,dormant)
     group.dormant.splice(index,1);w.mobs.push(dormant)
    }else{
-    if(!active.has(group.cell)||!group.pending.length)continue
-    // Relief delays new arrivals; it never removes active pursuers or known bodies.
-    if(underRelief(population,cellBounds(group.cell)))continue
-    const slot=group.pending[0],entry=birth(w,group,slot,observers,w.mobs)
-    if(!entry)continue
+    if(!group.pending.length)continue
+    let index=-1,entry:{point:Position,place:number|'resident'|'shopper'}|undefined,ownGoal:GroupGoal|undefined
+    if(group.pendingMembers){
+     if(active.has(group.cell))reservePending(w,group)
+     for(const [i,slot] of group.pending.entries()){
+      const member=group.pendingMembers[String(slot)]
+      if(!member||!active.has(cellId(member))||underRelief(population,cellBounds(cellId(member))))continue
+      const plan=planAt(scene,member)
+      // A room touched after reservation cannot silently acquire a new body.
+      if(plan&&(w.sites.some(site=>site.plan===plan.id&&site.open)||
+       Object.keys(w.geo!.changes).some(id=>id.startsWith(plan.id+'/'))||
+       Object.keys(w.store!.searched).some(id=>id.startsWith(plan.id+'/'))))continue
+      if(!unseen(w,member,observers,w.mobs))continue
+      index=i;entry={point:{x:member.x,y:member.y,level:member.level??0},place:member.place};ownGoal=member.goal;break
+     }
+    }else{
+     if(!active.has(group.cell)||underRelief(population,cellBounds(group.cell)))continue
+     index=0;entry=birth(w,group,group.pending[0],observers,w.mobs)
+    }
+    if(!entry||index<0)continue
+    const slot=group.pending[index]
     const mob:Mob={...entry.point,hp:100,cool:0,populationGroup:group.id,populationSlot:slot}
     populate(w,mob,entry.place)
-    applyGroupStimulus(w,group,mob,true)
-    group.pending.shift();w.mobs.push(mob)
+    if(ownGoal)mob.remoteGoal={...ownGoal}
+    applyGroupStimulus(w,group,mob,!group.pendingMembers)
+    group.pending.splice(index,1)
+    if(group.pendingMembers)delete group.pendingMembers[String(slot)]
+    w.mobs.push(mob)
    }
    allowance--;changed=true
  }
@@ -498,6 +574,13 @@ export function validatePopulation(w:World){
    !Array.isArray(g.dormant)||!Array.isArray(g.dead)||!Number.isFinite(g.heading)||
    !Number.isFinite(g.fatigue)||g.fatigue<0||g.fatigue>100)throw Error('Повреждена группа заражённых')
   if(g.goal&&!validGoal(g.goal))throw Error('Повреждён маршрут группы')
+  if(g.pendingMembers!==undefined&&(!g.pendingMembers||typeof g.pendingMembers!=='object'||Array.isArray(g.pendingMembers)||
+   Object.entries(g.pendingMembers).some(([slot,member])=>!/^\d+$/.test(slot)||String(Number(slot))!==slot||
+    !g.pending.includes(Number(slot))||!member||!Number.isFinite(member.x)||!Number.isFinite(member.y)||
+    !validCell(cellId(member))||member.x<bounds.left||member.x>=bounds.right||
+    member.y<bounds.bottom||member.y>=bounds.top||(member.level??0)!==0||
+    ![2,3,4,'resident','shopper'].includes(member.place)||member.goal&&!validGoal(member.goal))))
+   throw Error('Повреждены позиции резерва')
   const bodies=[...g.dormant,...(active.get(id)??[])]
   const slots=[...g.pending,...g.dead,...bodies.map(m=>m.populationSlot)]
   if(slots.length!==g.budget||new Set(slots).size!==g.budget||

@@ -118,6 +118,11 @@ if(w.version===17&&target>=18){
  // Keep v17 memories intact; new cross-floor chains arise only from new sounds.
  w.version=18
 }
+if(w.version===18&&target>=19){
+ // Keep v18 groups and unresolved shared signals unchanged. New worlds use
+ // individual pending positions; no past event or location is fabricated.
+ w.version=19
+}
 if(w.version!==target)throw Error('Несовместимый мир')
 return w
 }

@@ -116,19 +116,28 @@ try{
  // Move with real keys. A mapped entrance can face any direction. Only read incoming snapshots.
  const view=views[0],held=new Set()
  const start=view.world.players[view.id]
- for(let step=0;step<60;step++){
+ // The server can process a release after the latest received position.
+ // Let movement settle, then correct any overshoot using a fresh snapshot.
+ for(let attempt=0;attempt<4;attempt++){
+  for(let step=0;step<60;step++){
+   const q=view.world.players[view.id],s=view.world.sites[0]
+   const x=s.x-q.x,y=s.y-q.y
+   if(Math.hypot(x,y)<1.02)break
+   const best=['d','w','a','s'].map((key,i)=>({key,advance:[x+y,y-x,-x-y,x-y][i]}))
+     .sort((a,b)=>b.advance-a.advance)[0].key
+   for(const key of held)if(key!==best){await a.keyboard.up(key);held.delete(key)}
+   if(!held.has(best)){await a.keyboard.down(best);held.add(best)}
+   await a.waitForTimeout(75)
+  }
+  for(const key of held)await a.keyboard.up(key)
+  held.clear()
+  await a.waitForTimeout(300)
   const q=view.world.players[view.id],s=view.world.sites[0]
-  const x=s.x-q.x,y=s.y-q.y
-  if(Math.hypot(x,y)<1.02)break
-  const best=['d','w','a','s'].map((key,i)=>({key,advance:[x+y,y-x,-x-y,x-y][i]}))
-    .sort((a,b)=>b.advance-a.advance)[0].key
-  for(const key of held)if(key!==best){await a.keyboard.up(key);held.delete(key)}
-  if(!held.has(best)){await a.keyboard.down(best);held.add(best)}
-  await a.waitForTimeout(75)
+  if(Math.hypot(s.x-q.x,s.y-q.y)<1.02)break
  }
- for(const key of held)await a.keyboard.up(key)
  const moved=view.world.players[view.id]
  assert.ok(Math.hypot(moved.x-start.x,moved.y-start.y)>1.8)
+ assert.ok(Math.hypot(moved.x-view.world.sites[0].x,moved.y-view.world.sites[0].y)<1.02,'Не удалось подойти к прачечной')
  assert.equal(view.world.sites[0].open,true)
  assert.equal(views[1].world.sites[0].open,true)
  await a.locator('#use').filter({hasText:'Обыскать'}).waitFor()
