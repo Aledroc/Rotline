@@ -1,7 +1,7 @@
 import {freeHands} from '../survival/model.ts'
 import {definition} from './catalog.ts'
 import {matchingAmmo} from './profiles.ts'
-import {children,move,rootOf,touch,syncCells} from './ledger.ts'
+import {bin,children,move,rootOf,touch,syncCells} from './ledger.ts'
 import {carrying,limit,owned,personal,refresh,stow} from './actors.ts'
 import type {World} from '../sim.ts'
 import type {Thing} from './model.ts'
@@ -20,9 +20,10 @@ export function weaponInfo(w:World,id:string){
 }
 export function arm(w:World,id:string,v:Thing){
  const s=w.store!,p=w.players[id],d=definition(v.definitionId)
- if(p.progress||p.ammo||p.inserted)return 'Сначала разрядите оружие'
+ if(p.progress||p.reloading||(p.ammo||p.inserted)&&p.gunId!==v.id)return 'Сначала разрядите оружие'
  const dest=personal(s,id,d.slot&&d.slot!=='grip'?'body':'hands')
  if(v.parent===dest.id){
+  if(p.ammo||p.inserted)return 'Сначала разрядите оружие'
   const result=stow(s,id,v,1,limit(p))
   if(!result.code&&p.gunId===v.id)delete p.gunId
   return result.code
@@ -53,21 +54,45 @@ export function loadWeapon(w:World,id:string,supply?:Thing){
  const spec=guns[definition(gun.definitionId).number-1]
  const loaded=personal(s,id,'loaded')
  const loose=spec.mag==='ammo_11'
+ if(supply&&rootOf(s,supply).owner!==id)return 'NO_ACCESS'
+ if(supply&&supply.definitionId!==spec.round&&supply.definitionId!==spec.mag)return 'INCOMPATIBLE'
+ if(p.ammo>0&&p.roundDef&&p.roundDef!==spec.round)return 'INCOMPATIBLE'
+ if(!supply&&p.ammo>0&&!p.chamber&&(!spec.mag||loose||p.inserted)){p.chamber=true;return ''}
+ const detachable=!!spec.mag&&!loose
+ const nmax=spec.capacity+(detachable?Number(p.chamber):0)-p.ammo
+ if(nmax<=0)return 'Оружие заряжено'
  const mag=spec.mag&&(supply?.definitionId===spec.mag?supply:carrying(s,id,spec.mag))
  const rounds=supply?.definitionId===spec.round?supply:carrying(s,id,spec.round)
- if(supply&&supply.definitionId!==spec.round&&supply.definitionId!==spec.mag)return 'INCOMPATIBLE'
  if(!rounds)return 'Нет подходящих боеприпасов'
- if(spec.mag&&!loose&&!p.inserted&&!mag)return 'Нужен '+definition(spec.mag).name
- const n=Math.min(spec.capacity-p.ammo+Number(p.chamber),rounds.count)
- if(n<=0)return 'NO_VOLUME'
+ if(detachable&&!p.inserted&&!mag)return missingMagazine(w,id,spec.mag)
+ const n=Math.min(nmax,rounds.count)
+ let source:ReturnType<typeof bin>
  if(spec.mag&&mag&&!p.inserted){
+  source=bin(s,mag.parent)
   if(move(s,mag,loaded).code)return 'BUSY'
-  p.magDef=mag.definitionId;p.inserted=true
  }
  const r=move(s,rounds,loaded,n)
- if(r.code)return r.code
+ if(r.code){
+  if(source&&mag&&move(s,mag,source).code)throw Error('Не удалось вернуть магазин')
+  return r.code
+ }
+ if(source&&mag){p.magDef=mag.definitionId;p.inserted=true}
  p.gunId=gun.id;p.ammo+=n;p.chamber=true;p.roundDef=spec.round
  refresh(w,id)
+ return ''
+}
+export function missingMagazine(w:World,id:string,required:string){
+ const p=w.players[id]
+ const wrong=['ammo_08','ammo_09','ammo_10','ammo_11'].some(key=>key!==required&&p.bag[key]>0)
+ return (wrong?'Несовместимый магазин · нужен ':'Нужен ')+definition(required).name
+}
+export function pistolReloadIssue(w:World,id:string){
+ const p=w.players[id]
+ if(p.progress||!p.chamber&&p.inserted&&p.ammo)return ''
+ if(!p.bag.ranged_01)return 'Сначала возьмите оружие'
+ if(p.ammo>=12+Number(p.chamber))return 'Оружие заряжено'
+ if(!p.bag.ammo_01)return 'Нет подходящих боеприпасов'
+ if(!p.inserted&&!p.bag.ammo_08)return missingMagazine(w,id,'ammo_08')
  return ''
 }
 export function supplyCharge(w:World,id:string,battery:Thing,receiver?:Thing){

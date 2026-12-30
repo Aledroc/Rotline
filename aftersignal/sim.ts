@@ -26,14 +26,14 @@ import {baseProfile} from './characters/creation.ts'
 import {equipment,roles,type Role,type Profile} from './characters/catalog.ts'
 import {advanceInventory,stopInventory,shortcut} from './inventory/commands.ts'
 import {definition} from './inventory/catalog.ts'
-import {weaponInfo,loadWeapon} from './inventory/loadout.ts'
+import {weaponInfo,loadWeapon,pistolReloadIssue} from './inventory/loadout.ts'
 import {firstShotTarget} from './combat/raycast.ts'
 import {attemptShot,firearm} from './combat/weapon-condition.ts'
-import {touch} from './inventory/ledger.ts'
+import {children,touch} from './inventory/ledger.ts'
 import {caravan} from './inventory/market.ts'
 import {decay,coldLoss} from './inventory/climate.ts'
 import {readyActor,initialize,balanceWeapon,spendRound,putCase,takeSite,installSource,recover,recoverOffline} from './inventory/state.ts'
-import {carrying,grant,handover,remove,wear,notify} from './inventory/actors.ts'
+import {carrying,grant,handover,personal,remove,wear,notify} from './inventory/actors.ts'
 import type {Equipment,Ledger,GroundItem} from './inventory/model.ts'
 import {defaultRoomOption,roomPrompt,portalOptions,cancelRoomJob,workRoom,usableBed} from './interiors/actions.ts'
 import {INTERIOR_VERSION,type IndoorHero} from './interiors/model.ts'
@@ -379,7 +379,11 @@ export function action(w:World,id:string,key:string,aim:Point,head=false,zone?:H
  if(key==='KeyG'){const l=Math.min(1,14/(Math.hypot(aim.x,aim.y)||1))
  const q={x:p.x+aim.x*l,y:p.y+aim.y*l,level:p.level,track:p.track}
  if(clear(w,q)&&visible(w,p,q,false)){w.noise={...q,end:w.t+120};sound('noise',q);p.cool=20}}
+ const heldGuns=key==='KeyR'||key==='hit'?children(w.store!,personal(w.store!,id,'hands')).filter(v=>definition(v.definitionId).tag==='ranged'):[]
+ const selected=p.gunId??(p.ammo>0?carrying(w.store!,id,'ranged_01')?.id:undefined)
+ const wrongGun=heldGuns.length>0&&!!selected&&!heldGuns.some(v=>v.id===selected)
  if(key==='KeyR'){
+  if(wrongGun){notify(w,id,'Другое оружие заряжено · сначала разрядите его');return}
   const stuck=firearm(w,id)
   if(stuck?.jammed&&stuck.durability>0){
    p.clearJam={gun:stuck.id,until:w.t+30,hp:p.hp}
@@ -389,11 +393,20 @@ export function action(w:World,id:string,key:string,aim:Point,head=false,zone?:H
   if(p.gunId&&w.store?.items[p.gunId]?.definitionId!=='ranged_01'){
    const code=loadWeapon(w,id)
    if(code)notify(w,id,code)
-  }else beginReload(p)
+   else delete p.notice
+  }else{
+   const problem=firearm(w,id)?.durability===0?'Оружие сломано':pistolReloadIssue(w,id)
+   if(problem)notify(w,id,problem)
+   else{beginReload(p);if(p.reloading)delete p.notice}
+  }
   return
  }
  if(key==='hit'){
  if(aim.x||aim.y)p.motion.yaw=Math.atan2(aim.y,aim.x)
+ if(heldGuns.length>0&&(!p.ammo||!p.chamber||wrongGun)){
+  emit(w,{x:p.x,y:p.y,level:p.level,type:'use',action:'load',radius:4,t:w.t})
+  notify(w,id,wrongGun?'Другое оружие заряжено · сначала разрядите его':'Пустой патронник · R зарядить');p.cool=5;return
+ }
  if(p.progress&&!p.chamber)return
  const gun=p.ammo>0&&p.chamber,spec=weaponInfo(w,id)
  if(gun){

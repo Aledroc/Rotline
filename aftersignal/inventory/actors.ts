@@ -73,6 +73,8 @@ export function refresh(w:World,id:string){
  if(cart)carry.cart=true
  if(held[0])carry.held=held[0].definitionId
  if(p.gunId&&(!item(s,p.gunId)||rootOf(s,s.items[p.gunId]).owner!==id))delete p.gunId
+ const heldGun=held.find(v=>definition(v.definitionId).tag==='ranged')
+ if(heldGun&&!p.ammo&&!p.inserted&&!p.progress&&!p.reloading)p.gunId=heldGun.id
  if(p.torchId){
   const light=item(s,p.torchId)
   if(!light?.active||!light.charge||rootOf(s,light).owner!==id){

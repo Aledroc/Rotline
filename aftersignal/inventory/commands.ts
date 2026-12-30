@@ -84,7 +84,8 @@ function check(w:World,id:string,c:Request,ctx:Context){
  if(c.other&&!item(s,c.other.id))return 'NO_TARGET'
  if(c.to&&s.roots[c.to.id]?.kind==='overflow')return 'NO_ACCESS'
  if(['UseItem','Load','Salvage','Refill','Trade'].includes(c.type)&&rootOf(s,v).owner!==id&&c.type!=='Trade')return 'NO_ACCESS'
- if(reservedWeapon(w,id,v)&&!(c.type==='Pin'||c.type==='UseItem'&&c.option==='empty'))return 'BUSY'
+ const takeLoaded=c.type==='UseItem'&&v.id===p.gunId&&definition(v.definitionId).tag==='ranged'&&!p.progress&&!p.reloading
+ if(reservedWeapon(w,id,v)&&!(c.type==='Pin'||c.type==='UseItem'&&c.option==='empty'||takeLoaded))return 'BUSY'
  if(c.other&&reservedWeapon(w,id,item(s,c.other.id)!)&&c.type==='UseItem'&&definition(v.definitionId).action==='dismantle')return 'BUSY'
  if(c.type==='Split'&&(c.count??0)>=v.count)return 'BAD_COUNT'
  if(['MoveItem','Drop','Retrieve'].includes(c.type)&&(c.count??1)>v.count)return 'BAD_COUNT'
