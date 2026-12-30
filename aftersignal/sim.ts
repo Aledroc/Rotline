@@ -28,6 +28,7 @@ import {advanceInventory,stopInventory,shortcut} from './inventory/commands.ts'
 import {definition} from './inventory/catalog.ts'
 import {weaponInfo,loadWeapon,pistolReloadIssue} from './inventory/loadout.ts'
 import {shotClear,traceShot} from './combat/raycast.ts'
+import {pelletDirections} from './combat/pellets.ts'
 import {startSwing,advanceSwing} from './combat/melee.ts'
 import {attemptShot,firearm} from './combat/weapon-condition.ts'
 import {children,touch} from './inventory/ledger.ts'
@@ -433,18 +434,31 @@ export function action(w:World,id:string,key:string,aim:Point,head=false,zone?:H
  const dx=m.x-p.x,dy=m.y-p.y
  return dx*aim.x+dy*aim.y>0&&Math.abs(dx*aim.y-dy*aim.x)/length<=((head||zone==='head')?.18:.36)
  }
- const shot=gun?traceShot(w,id,aim,spec.range*3,head||zone==='head'):undefined
- const z=gun?shot?.target:w.mobs.filter(m=>dist(m,p)<2.4&&(!zone||ray(m))&&visible(w,p,m,false)).sort((a,b)=>dist(p,a)-dist(p,b))[0]
+ if(gun){
+  const directions=spec.pellets>1?pelletDirections(aim,spec.spread,spec.pellets):[aim]
+  const impacts=new Map<Mob,number>()
+  for(const direction of directions){
+   const shot=traceShot(w,id,direction,spec.range*3,head||zone==='head'),z=shot.target
+   if(!z)continue
+   const range=dist(p,z)
+   const falloff=range<=spec.range?1:range<=spec.range*2?1-.45*(range-spec.range)/spec.range:.35
+   impacts.set(z,(impacts.get(z)??0)+spec.damage/spec.pellets*falloff*shot.multiplier)
+  }
+  for(const [z,damage] of impacts){
+   practice(w,id,{skill:'shooting',op:'hit',object:identifyMob(w,z),source:'Попадание'})
+   hitBody(w,z,damage,zone??(head?'head':'torso'))
+   if(z.hp<=0){releaseStock(w,z);populationDeath(w,z)}
+  }
+  if(impacts.size){w.mobs=w.mobs.filter(m=>m.hp>0);if([...impacts.keys()].some(z=>z.remains))followTurned(w)}
+  return
+ }
+ const z=w.mobs.filter(m=>dist(m,p)<2.4&&(!zone||ray(m))&&visible(w,p,m,false)).sort((a,b)=>dist(p,a)-dist(p,b))[0]
  if(!z)return
- const range=dist(p,z)
- const falloff=range<=spec.range?1:range<=spec.range*2?1-.45*(range-spec.range)/spec.range:.35
- if(gun)practice(w,id,{skill:'shooting',op:'hit',object:identifyMob(w,z),source:'Попадание'})
- else if(z.strike?.target===id&&!z.strike.hit&&w.t-z.strike.start<12){
+ if(z.strike?.target===id&&!z.strike.hit&&w.t-z.strike.start<12){
   z.strike=undefined;z.cool=9
   practice(w,id,{skill:'melee',op:'parry',object:identifyMob(w,z),source:'Отражение удара'})
  }
- const base=gun?spec.damage*falloff*(shot?.multiplier??1):34
- hitBody(w,z,base,zone??(gun&&head?'head':'torso'))
+ hitBody(w,z,34,zone??'torso')
  if(z.hp<=0){releaseStock(w,z);populationDeath(w,z)}
  w.mobs=w.mobs.filter(m=>m.hp>0)
  if(z.remains)followTurned(w)

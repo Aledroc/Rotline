@@ -11,7 +11,7 @@ export const guns=[
  [19,2.1,110,12,65,24,9],[65,.55,1150,46,105,5,11],[34,1.15,220,30,88,20,10],[29,1.5,140,24,90,20,10],
  [36,1.3,1350,16,8,1,0],[54,.9,2800,22,12,1,0]
 ].map(([damage,spread,cooldownMs,range,noise,capacity,mag],index)=>({
- damage,spread,cooldownMs,range,noise,capacity,mag:mag?'ammo_'+String(mag).padStart(2,'0'):'',
+ damage,spread,cooldownMs,range,noise,capacity,pellets:index===2||index===3?10:1,mag:mag?'ammo_'+String(mag).padStart(2,'0'):'',
  round:matchingAmmo[index]
 }))
 export function weaponInfo(w:World,id:string){
