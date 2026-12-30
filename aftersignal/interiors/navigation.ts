@@ -12,7 +12,7 @@ function blocked(f:Interior,a:XY,b:XY,r:number,kind:Passage,area:Bounds,w?:GeoWo
   const patch=w?.geo?.changes[wall.id]
   if(patch?.broken)continue
   if(wall.kind==='door'&&(!w||patch?.open||kind==='unlocked'&&(!wall.key||patch?.unlocked)))continue
-  if(wall.kind==='glass'&&kind==='vision')continue
+  if(wall.kind==='glass'&&(kind==='vision'||kind==='shot'))continue
   const e=wall.local
   if(!r?intersects(a,b,e.a,e.b):segmentDistance2(a,b,e.a,e.b)<(r+internalWall/2)**2-1e-8)return true
  }
@@ -20,7 +20,7 @@ function blocked(f:Interior,a:XY,b:XY,r:number,kind:Passage,area:Bounds,w?:GeoWo
   if(v.id===skip||!touches(area,v.bounds,r))continue
   const change=w?.geo?.changes[v.id]
   if(change?.broken||v.kind==='partition'&&change?.open)continue
-  if((kind==='vision'&&palette[v.kind].height<1.38)||(kind==='hand'&&palette[v.kind].height<.95))continue
+  if(((kind==='vision'||kind==='shot')&&palette[v.kind].height<1.38)||(kind==='hand'&&palette[v.kind].height<.95))continue
   if(boxHit(a,b,area,v.bounds,r))return true
  }
  return false

@@ -27,7 +27,7 @@ import {equipment,roles,type Role,type Profile} from './characters/catalog.ts'
 import {advanceInventory,stopInventory,shortcut} from './inventory/commands.ts'
 import {definition} from './inventory/catalog.ts'
 import {weaponInfo,loadWeapon,pistolReloadIssue} from './inventory/loadout.ts'
-import {firstShotTarget} from './combat/raycast.ts'
+import {shotClear,traceShot} from './combat/raycast.ts'
 import {startSwing,advanceSwing} from './combat/melee.ts'
 import {attemptShot,firearm} from './combat/weapon-condition.ts'
 import {children,touch} from './inventory/ledger.ts'
@@ -418,7 +418,7 @@ export function action(w:World,id:string,key:string,aim:Point,head=false,zone?:H
  const length=Math.hypot(aim.x,aim.y)
  if(!length)return
  const muzzle={x:p.x+.85*aim.x/length,y:p.y+.85*aim.y/length,level:p.level,track:p.track}
- if(!clear(w,muzzle,false,true)||!visible(w,p,muzzle))return
+ if(!shotClear(w,p,muzzle))return
  const condition=attemptShot(w,id)
  if(condition!=='ok'){
   emit(w,{x:p.x,y:p.y,level:p.level,type:'use',action:'load',radius:4,t:w.t})
@@ -433,7 +433,8 @@ export function action(w:World,id:string,key:string,aim:Point,head=false,zone?:H
  const dx=m.x-p.x,dy=m.y-p.y
  return dx*aim.x+dy*aim.y>0&&Math.abs(dx*aim.y-dy*aim.x)/length<=((head||zone==='head')?.18:.36)
  }
- const z=gun?firstShotTarget(w,id,aim,spec.range*3,head||zone==='head'):w.mobs.filter(m=>dist(m,p)<2.4&&(!zone||ray(m))&&visible(w,p,m,false)).sort((a,b)=>dist(p,a)-dist(p,b))[0]
+ const shot=gun?traceShot(w,id,aim,spec.range*3,head||zone==='head'):undefined
+ const z=gun?shot?.target:w.mobs.filter(m=>dist(m,p)<2.4&&(!zone||ray(m))&&visible(w,p,m,false)).sort((a,b)=>dist(p,a)-dist(p,b))[0]
  if(!z)return
  const range=dist(p,z)
  const falloff=range<=spec.range?1:range<=spec.range*2?1-.45*(range-spec.range)/spec.range:.35
@@ -442,7 +443,7 @@ export function action(w:World,id:string,key:string,aim:Point,head=false,zone?:H
   z.strike=undefined;z.cool=9
   practice(w,id,{skill:'melee',op:'parry',object:identifyMob(w,z),source:'Отражение удара'})
  }
- const base=gun?spec.damage*falloff:34
+ const base=gun?spec.damage*falloff*(shot?.multiplier??1):34
  hitBody(w,z,base,zone??(gun&&head?'head':'torso'))
  if(z.hp<=0){releaseStock(w,z);populationDeath(w,z)}
  w.mobs=w.mobs.filter(m=>m.hp>0)
