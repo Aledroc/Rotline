@@ -2,6 +2,7 @@ import {audible} from '../sound/propagation.ts'
 import {fieldInsights} from '../characters/expertise.ts'
 import {definition} from './catalog.ts'
 import {owned} from './actors.ts'
+import {magazineSpec} from './magazine-spec.ts'
 import {guns} from './loadout.ts'
 import {accuracy} from '../combat/accuracy.ts'
 import {dist,visible,type World} from '../sim.ts'
@@ -19,7 +20,8 @@ export function commonFrame(w:World){
   const weaponDef=gun?.definitionId??(p.carry.held?.startsWith('ranged_')?p.carry.held:p.bag.ranged_01?'ranged_01':undefined)
   const weaponSpec=weaponDef?guns[definition(weaponDef).number-1]:undefined
   const weaponAmmo=weaponSpec?.round,weaponSpread=weaponSpec?accuracy(p,weaponSpec.spread):undefined
-  const weaponReserve=weaponDef==='ranged_01'&&store?(p.bag.ammo_01??0)+owned(store,k,'ammo_08').reduce((n,v)=>n+(v.magRounds??0),0):undefined
+  const mag=weaponSpec&&magazineSpec(weaponSpec.mag)
+  const weaponReserve=mag&&store?(p.bag[mag.round]??0)+owned(store,k,weaponSpec!.mag).reduce((n,v)=>n+(v.magRounds??0),0):undefined
   const {exposures,jumps,drain,down,job,syndrome,...status}=vital
   const symptom=syndrome&&w.t>=syndrome.symptoms?syndrome:undefined
   const health={...status,syndrome:symptom,down:down?{at:down.at,until:down.until,signal:down.signal}:undefined,

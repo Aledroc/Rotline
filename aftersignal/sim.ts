@@ -27,7 +27,8 @@ import {equipment,roles,type Role,type Profile} from './characters/catalog.ts'
 import {advanceInventory,stopInventory,shortcut} from './inventory/commands.ts'
 import {definition} from './inventory/catalog.ts'
 import {weaponInfo,loadWeapon,pistolReloadIssue} from './inventory/loadout.ts'
-import {loosePistolRounds,packLoadedPistol,pistolSpare} from './inventory/magazine.ts'
+import {loosePistolRounds,packLoadedMagazine,pistolSpare} from './inventory/magazine.ts'
+import {magazineSpec} from './inventory/magazine-spec.ts'
 import {shotClear,traceShot} from './combat/raycast.ts'
 import {pelletDirections} from './combat/pellets.ts'
 import {accuracy,recoilAfterShot,recoverRecoil} from './combat/accuracy.ts'
@@ -244,8 +245,9 @@ export function interaction(w:World,id:string){
  if(offline)return {label:'Забрать вещи ушедшего героя',run:()=>{
   readyActor(w,id)
   const holder=Object.keys(w.players).find(k=>w.players[k]===offline)!
-  if((offline.magDef??'ammo_08')==='ammo_08'&&(offline.inserted||offline.hand>=0))
-   packLoadedPistol(w.store!,holder,offline.hand>=0?offline.hand:offline.ammo-Number(offline.chamber))
+  const mag=offline.magDef??'ammo_08'
+  if(magazineSpec(mag)&&(offline.inserted||offline.hand>=0))
+   packLoadedMagazine(w.store!,holder,mag,offline.hand>=0?offline.hand:offline.ammo-Number(offline.chamber))
   stripWeapon(offline);recoverOffline(w,id,holder)
  }}
  const body=w.dead.find(b=>movable(b)&&dist(p,b)<2&&visible(w,p,b,false))

@@ -1,4 +1,5 @@
 import {allowsLiquid,balanceVersion,catalog,definition,fuelTypes,liquidMass} from './catalog.ts'
+import {magazineSpec} from './magazine-spec.ts'
 import type {Ledger,Root,RootKind,Bin,Thing,Fluid} from './model.ts'
 
 export const gramLimit=1_000_000_000
@@ -81,7 +82,7 @@ export function mass(s:Ledger,b:Root|Thing):number{
  if(isItem(b)){
   const d=definition(b.definitionId)
   total=(d.massG-d.waterMl)*b.count
-  if(b.magRounds)total+=definition('ammo_01').massG*b.magRounds
+  if(b.magRounds)total+=definition(magazineSpec(b.definitionId)!.round).massG*b.magRounds
   if(b.fluid)total+=liquidMass(b.fluid.type,b.fluid.ml)
   if(['wear','wash','guard','carry'].includes(d.tag))total+=Math.round(d.massG*b.wet*.003)
  }
@@ -226,7 +227,7 @@ export function verify(s:Ledger){
    if(b.severeRepair!==undefined&&typeof b.severeRepair!=='boolean')throw Error('Ремонт предмета '+id)
    if(b.jammed!==undefined&&(typeof b.jammed!=='boolean'||d.tag!=='ranged'||d.number>8))throw Error('Задержка оружия '+id)
    if(b.needsCycle!==undefined&&(typeof b.needsCycle!=='boolean'||!['ranged_04','ranged_06'].includes(d.id)))throw Error('Затвор оружия '+id)
-   if(b.magRounds!==undefined&&(!integer(b.magRounds)||b.magRounds>12||d.id!=='ammo_08'||b.count!==1))throw Error('Патроны в магазине '+id)
+   if(b.magRounds!==undefined&&(!integer(b.magRounds)||!magazineSpec(d.id)||b.magRounds>magazineSpec(d.id).capacity||b.count!==1))throw Error('Патроны в магазине '+id)
    if(d.capacityMl&&depth>2||!d.capacityMl&&b.contents.length)throw Error('Вложение '+id)
    const f=b.fluid
    if(f&&(!catalog.has(f.type)||!allowsLiquid(d,f.type)||!integer(f.ml)||!f.ml||f.ml>d.liquidMl||

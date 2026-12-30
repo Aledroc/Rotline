@@ -66,9 +66,15 @@ test('Захват · прерывание удержания сбрасывае
  assert.equal(z.grasp!.progress,0)
 })
 test('Ползущий · рабочая рука позволяет захватить и укусить за ногу',()=>{
- const {w,p,z,inputs}=encounter()
+ const {w,s,p,z,inputs}=encounter()
  z.form='crawling'
  w.rules.spread='strict'
+ const uid=identifyMob(w,z),fraction=localHit(1,protection(w,'p',8),0)
+ for(let i=0;i<1000;i++){
+  s.seed='crawling-bite-'+i
+  if(stream(s.seed,'bite','p/1/'+uid,0)()<fraction)break
+ }
+ assert.ok(stream(s.seed,'bite','p/1/'+uid,0)()<fraction)
  for(let i=0;i<56;i++)tick(w,inputs)
  assert.ok(p.vital.exposures.some(e=>e.kind==='bite'&&e.zone>=6))
  assert.equal(p.body.slice(0,6).some(part=>part.trauma>0),false)
