@@ -286,7 +286,7 @@ function advanceGroups(w:World,population:Population,active:Set<string>,nearScre
    if(body.remoteGoal&&body.remoteGoal.until<=w.t){delete body.remoteGoal;changed=true}
    const target=body.remoteGoal
    if(!target||activeMembers.includes(body)||active.has(cellId(body))||nearScreen(body))continue
-   if(target.steps){
+   if(target.steps&&target.nextLevel===undefined){
     const first=target.steps[0]
     if(!first||first.gate!==target.gate||(first.level??0)!==(body.level??0)||dist(first,target)>1e-6)continue
     const portal=soundPortal(w,first),next=nextSoundGoal(target,w.t+1000)
@@ -299,8 +299,13 @@ function advanceGroups(w:World,population:Population,active:Set<string>,nearScre
     if(active.has(cellId(target))||nearScreen(target)||!safeSegment(body,target))continue
     const landing=stairLanding(w,body,target)
     if(!landing||active.has(cellId(landing))||nearScreen(landing))continue
-    Object.assign(body,landing);followStock(w,body);delete body.remoteGoal
-    if(target.seq!==undefined)body.remoteConsumed=Math.max(body.remoteConsumed??0,target.seq)
+    Object.assign(body,landing);followStock(w,body)
+    const next=nextSoundGoal(target,w.t+1000)
+    if(next)body.remoteGoal=next
+    else{
+     delete body.remoteGoal
+     if(target.seq!==undefined)body.remoteConsumed=Math.max(body.remoteConsumed??0,target.seq)
+    }
     moved=true;continue
    }
    if((body.level??0)!==0||(target.level??0)!==0||cellId(target)===cellId(body))continue
@@ -433,14 +438,17 @@ export function validatePopulation(w:World){
  const validSteps=(value:SoundStep[]|undefined,first:Position & {gate?:string})=>{
   if(value===undefined)return true
   if(!Array.isArray(value)||value.length<2||value.length>16)return false
+  let level=first.level??0
   return value.every((step,i)=>{
    if(!step||!Number.isFinite(step.x)||!Number.isFinite(step.y)||!Number.isSafeInteger(step.level)||
-    (step.level??0)!==(first.level??0)||typeof step.gate!=='string'||!step.gate||step.gate.length>1000)return false
-   if(i===0&&(step.gate!==first.gate||dist(step,first)>1e-6))return false
-   if(i===value.length-1)return step.toward===undefined&&Number.isSafeInteger(step.nextLevel)&&
-    Math.abs(step.nextLevel!-(step.level??0))===1
-   if(step.nextLevel!==undefined||!step.toward||!Number.isFinite(step.toward.x)||!Number.isFinite(step.toward.y))return false
-   return Math.abs(Math.hypot(step.toward.x,step.toward.y)-1)<1e-6
+    step.level!==level||typeof step.gate!=='string'||!step.gate||step.gate.length>1000)return false
+   if(i===0&&(step.gate!==first.gate||dist(step,first)>1e-6||step.nextLevel!==(first as {nextLevel?:number}).nextLevel))return false
+   if(step.nextLevel!==undefined){
+    if(step.toward!==undefined||!Number.isSafeInteger(step.nextLevel)||Math.abs(step.nextLevel-level)!==1)return false
+    level=step.nextLevel;return true
+   }
+   return !!step.toward&&Number.isFinite(step.toward.x)&&Number.isFinite(step.toward.y)&&
+    Math.abs(Math.hypot(step.toward.x,step.toward.y)-1)<1e-6
   })
  }
  const validArrival=(a:Arrival)=>!!a&&Number.isFinite(a.x)&&Number.isFinite(a.y)&&

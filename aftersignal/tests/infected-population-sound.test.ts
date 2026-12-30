@@ -63,7 +63,7 @@ test('Дальний слух · прежний v14 с неразрешённы�
  delete old.population.signals[0].arrivals
  const unchanged=JSON.stringify(old)
  const next=restore(old,'training',scene)
- assert.equal(next.version,17)
+ assert.equal(next.version,18)
  assert.equal(JSON.stringify(old),unchanged)
  assert.throws(()=>migrate(next,14),/Несовместимый мир/)
  next.players.p.online=true
@@ -100,7 +100,7 @@ test('Дальний слух · маршрут и вещи опубликова
  old.version=14
  const unchanged=JSON.stringify(old),items=[...w.store!.roots[body.lootRoot!].contents]
  const next=restore(old,'training',scene)
- assert.equal(next.version,17)
+ assert.equal(next.version,18)
  assert.equal(JSON.stringify(old),unchanged)
  next.players.p.online=true
  next.t=500;populationStep(next)
@@ -497,7 +497,7 @@ test('Дальний слух · v15 сохраняет прежний проё�
  delete raw.population.signals[0].arrivals[group.id].members['0'].nextLevel
  const unchanged=JSON.stringify(raw),root=body.lootRoot!,items=[...w.store!.roots[root].contents]
  const next=restore(raw,'training',scene)
- assert.equal(next.version,17)
+ assert.equal(next.version,18)
  assert.equal(JSON.stringify(raw),unchanged)
  assert.throws(()=>migrate(next,15),/Несовместимый мир/)
  next.players.p.online=true;next.t=500;populationStep(next)

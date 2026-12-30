@@ -21,7 +21,7 @@ export function toll(w:World,e:Piece){
  if(isOpen(w,e)||w.geo?.changes[e.id]?.open)return 0
  return e.kind==='door'?e.heavy?15:7:4
 }
-type Node=Position & {space:string,gate?:Piece,next?:Node,stairs?:string[],shaft?:string}
+type Node=Position & {space:string,gate?:Piece,next?:Node,stairs?:string[],shaft?:string,stable?:boolean}
 type Section={street:Node[],indoors:Node[],walls:Piece[],built:boolean}
 const geometry=new WeakMap<Plan,Section>()
 const eps=.002
@@ -31,7 +31,7 @@ const eps=.002
 function portals(e:Piece,inside:Node[],outside:Node[],shell?:Plan){
  const at=pointOf(e),n={...(e.normal??leftNormal(axis(e.a,e.b)))}
  if(shell&&!inShape(offset(at,n,eps),shell.shape)){n.x=-n.x;n.y=-n.y}
- const node=(sign:number,space:string):Node=>({...offset(at,n,sign*eps),level:e.level,space,gate:e})
+ const node=(sign:number,space:string):Node=>({...offset(at,n,sign*eps),level:e.level,space,gate:e,stable:true})
  const a=node(1,e.owner),b=node(-1,e.interior?e.owner:'')
  a.next=b;b.next=a
  inside.push(a);outside.push(b)
@@ -46,8 +46,8 @@ function section(scene:Scene,p:Plan,inside=false){
    const prev=ring[(i+ring.length-1)%ring.length],next=ring[(i+1)%ring.length]
    const u=leftNormal(axis({x:prev[0],y:prev[1]},q)),v=leftNormal(axis(q,{x:next[0],y:next[1]}))
    const delta={x:u.x+v.x,y:u.y+v.y}
-   if(!p.level)g.street.push({...offset(q,delta,-eps),space:'',level:0})
-   g.indoors.push({...offset(q,delta,eps),space:p.id,level:p.level})
+   if(!p.level)g.street.push({...offset(q,delta,-eps),space:'',level:0,stable:true})
+   g.indoors.push({...offset(q,delta,eps),space:p.id,level:p.level,stable:true})
   }
   geometry.set(p,g)
  }
@@ -56,7 +56,7 @@ function section(scene:Scene,p:Plan,inside=false){
   if(f){
    g.walls=[...p.walls,...f.walls]
    for(const e of f.walls)if(e.kind!=='inside')portals(e,g.indoors,g.indoors)
-   for(const v of f.fixtures)if(v.link)g.indoors.push({...v.stand,stairs:v.link,shaft:v.id,space:p.id})
+   for(const v of f.fixtures)if(v.link)g.indoors.push({...v.stand,stairs:v.link,shaft:v.id,space:p.id,stable:true})
   }
   g.built=true
  }
@@ -75,9 +75,40 @@ function stairs(scene:Scene,n:Node){
 // Portal geometry is immutable. Door and window state is evaluated separately
 // when crossing a portal, so only unobstructed segments can be shared.
 const segments=new WeakMap<Scene,WeakMap<Node,WeakMap<Node,boolean>>>()
-function free(scene:Scene,a:Node,b:Node){
- let sceneCache=segments.get(scene)
- if(!sceneCache)segments.set(scene,sceneCache=new WeakMap())
+type Metrics={rows:Map<Node,Map<Node,number>>,queue:[Node,Node][],head:number}
+const metrics=new WeakMap<Scene,Metrics>()
+function caches(scene:Scene){
+ let edge=segments.get(scene),metric=metrics.get(scene)
+ if(!edge)segments.set(scene,edge=new WeakMap())
+ if(!metric)metrics.set(scene,metric={rows:new Map(),queue:[],head:0})
+ return {edge,metric}
+}
+/** Geometry-only distances are directional and bounded per scene. No door,
+ * weather, listener or source result is cached here. */
+function metres(cache:Metrics,a:Node,b:Node){
+ if(!a.stable||!b.stable)return distance(a,b)
+ const prior=cache.rows.get(a)?.get(b)
+ if(prior!==undefined)return prior
+ const result=distance(a,b)
+ if(cache.queue.length<25000)cache.queue.push([a,b])
+ else{
+  const slot=cache.queue[cache.head],old=cache.rows.get(slot[0])!
+  old.delete(slot[1]);if(!old.size)cache.rows.delete(slot[0])
+  slot[0]=a;slot[1]=b;cache.head=(cache.head+1)%cache.queue.length
+ }
+ let row=cache.rows.get(a)
+ if(!row)cache.rows.set(a,row=new Map())
+ row.set(b,result)
+ return result
+}
+function free(scene:Scene,sceneCache:WeakMap<Node,WeakMap<Node,boolean>>,a:Node,b:Node){
+ // A listener node is created for one search. Keeping its segment in a
+ // shared cache cannot help later listeners and creates short-lived entries.
+ if(!a.stable||!b.stable){
+  const plan=scene.plans.get(a.space)
+  const walls=plan?section(scene,plan,true).walls:scene.walls.query(between(a,b))
+  return !walls.some(e=>e.level===levelOf(a)&&intersects(a,b,e.a,e.b))
+ }
  let row=sceneCache.get(a)
  if(!row)sceneCache.set(a,row=new WeakMap())
  const cached=row.get(b)
@@ -129,15 +160,21 @@ export function propagate(w:World,source:Position,listener:Position,radius:numbe
   if(levelOf(source)!==levelOf(listener))return
   return archived(w,source,listener,radius)
  }
- const node=(p:Position):Node=>({x:p.x,y:p.y,level:levelOf(p),space:planAt(scene,p)?.id??''})
- const from=origin??node(source),to=node(listener)
+ const node=(p:Position,stable=false):Node=>({x:p.x,y:p.y,level:levelOf(p),space:planAt(scene,p)?.id??'',stable})
+ const from=origin??node(source,true),to=node(listener)
  const traceFloors=levelOf(from)!==levelOf(to)
  const directPath=direct(w,scene,from,to,rain)
  let best:Arrival|undefined=directPath&&directPath.cost<radius?directPath:undefined
  let limit=best?.cost??radius
  if(best&&best.cost<=d+(!from.space||!to.space?rain:0)+1e-6)return best
  if(d+(!from.space||!to.space?rain:0)>=limit)return best
- const heap=new Frontier<Step>(),costs=new Map<Node,number>()
+ const cache=caches(scene)
+ const heap=new Frontier<Step>(),costs=new Map<Node,number>(),heuristics=new Map<Node,number>()
+ const remaining=(p:Node)=>{
+  const cached=heuristics.get(p)
+  if(cached!==undefined)return cached
+  const result=distance(p,to);heuristics.set(p,result);return result
+ }
  const seed={point:from,cost:from.space?0:rain,street:!from.space,loss:0}
  heap.push(d,seed)
  let street:Node[]|undefined
@@ -148,10 +185,10 @@ export function propagate(w:World,source:Position,listener:Position,radius:numbe
   if(cur.cost>(costs.get(a)??Infinity))continue
   function visit(b:Node,jump?:number,gate?:string,stair=false){
    const enters=!b.space&&!cur.street,extra=jump??0
-   const c=cur.cost+distance(a,b)+extra+(enters?rain:0)
+   const c=cur.cost+metres(cache.metric,a,b)+extra+(enters?rain:0)
    if(c>=(costs.get(b)??Infinity)-1e-7)return
-   const h=c+distance(b,to)
-   if(h>=limit-.00001||jump===undefined&&!free(scene!,a,b))return
+   const h=c+remaining(b)
+   if(h>=limit-.00001||jump===undefined&&!free(scene!,cache.edge,a,b))return
    const via=jump!==undefined?b:cur.via,loss=cur.loss+extra,name=gate??cur.gate
    // A later door replaces the stair as the listener's last opening. Only
    // retain a floor transition when the stair is the last audible portal.
@@ -165,13 +202,13 @@ export function propagate(w:World,source:Position,listener:Position,radius:numbe
      const steps:SoundStep[]=[]
      for(let link:Trace|undefined=trace;link&&steps.length<=16;link=link.prior){
       const {from,to,gate,stair}=link
-      if(stair){steps.push({x:to.x,y:to.y,level:levelOf(to),gate,nextLevel:levelOf(from)});break}
+      if(stair){steps.push({x:to.x,y:to.y,level:levelOf(to),gate,nextLevel:levelOf(from)});continue}
       const dx=from.x-to.x,dy=from.y-to.y,length=Math.hypot(dx,dy)
       if(!length){steps.length=0;break}
       steps.push({x:to.x,y:to.y,level:levelOf(to),gate,toward:{x:dx/length,y:dy/length}})
      }
-     // Keep only crossings ending at the nearest stair, never the source.
-     if(steps.length>1&&steps.length<=16&&steps.at(-1)?.nextLevel!==undefined)chain=steps
+     // Store openings only; the hidden source itself is never a route step.
+     if(steps.length>1&&steps.length<=16&&steps.some(step=>step.nextLevel!==undefined))chain=steps
     }
     best={x:q.x,y:q.y,level:levelOf(to),cost:c,gate:name,loss,...(nextLevel===undefined?{}:{nextLevel}),
      ...(chain?{steps:chain}:{})}
@@ -216,7 +253,7 @@ export function hear(w:World,cue:Cue,listener:Position){
  if(!scene)return propagate(w,cue,listener,loudness(cue))
  let source=sources.get(cue)
  if(!source||source.scene!==scene||source.origin.x!==cue.x||source.origin.y!==cue.y||source.origin.level!==levelOf(cue)){
-  source={scene,origin:{x:cue.x,y:cue.y,level:levelOf(cue),space:planAt(scene,cue)?.id??''}}
+  source={scene,origin:{x:cue.x,y:cue.y,level:levelOf(cue),space:planAt(scene,cue)?.id??'',stable:true}}
   sources.set(cue,source)
  }
  return propagate(w,cue,listener,loudness(cue),source.origin)

@@ -16,6 +16,7 @@
     "test:infected-body": "node tools/test-infected-body.mjs",
     "test:infected-stairs": "node tools/test-infected-stairs.mjs",
     "test:infected-sound-route": "node tools/test-infected-sound-route.mjs",
+    "test:infected-after-stairs": "node tools/test-infected-after-stairs.mjs",
     "test:week": "node tools/test-week.mjs",
     "test:health": "node tools/test-health.mjs",
     "test:hero": "node tools/actor-art.mjs",

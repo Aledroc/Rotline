@@ -45,7 +45,7 @@ import {roleName} from './worldgen/roles.ts'
 import {stream} from './worldgen/spatial.ts'
 import {canAdvance,type RegionStream} from './worldgen/sync.ts'
 import data from './data.json' with {type:'json'}
-export const cfg={version:17,hz:20,walk:3.6,run:6,drive:12,reach:2.6,attack:12}
+export const cfg={version:18,hz:20,walk:3.6,run:6,drive:12,reach:2.6,attack:12}
 export type Point={x:number,y:number}
 export const dist=(a:Point,b:Point)=>Math.hypot(a.x-b.x,a.y-b.y)
 import {localNames,fieldSupplies} from './worldgen/scenario.ts'

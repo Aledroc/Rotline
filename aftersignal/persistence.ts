@@ -114,6 +114,10 @@ if(w.version===16&&target>=17){
  // invent intermediate portals or a route to the original sound source.
  w.version=17
 }
+if(w.version===17&&target>=18){
+ // Keep v17 memories intact; new cross-floor chains arise only from new sounds.
+ w.version=18
+}
 if(w.version!==target)throw Error('Несовместимый мир')
 return w
 }

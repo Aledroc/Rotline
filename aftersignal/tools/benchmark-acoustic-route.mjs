@@ -17,12 +17,13 @@ for(let y=987;y<=1005&&listeners.length<120;y+=.8)for(let x=1073;x<=1106&&listen
 if(listeners.length!==120)throw Error('Недостаточно точек слушателей')
 emit(w,{x:stair.stand.x+1.5,y:stair.stand.y,level:0,type:'glass',radius:58,t:w.t})
 const cue=w.events[0],runs=[]
-let last
+let last,coldMs=0
 for(let i=0;i<6;i++){
  const start=performance.now(),results=listeners.map(q=>hear(w,cue,q)),ms=performance.now()-start
  last={heard:results.filter(Boolean).length,chains:results.filter(a=>a?.steps).length,
   costSum:Math.round(results.reduce((sum,a)=>sum+(a?.cost??0),0)*1000)/1000}
  if(i)runs.push(Math.round(ms*100)/100)
+ else coldMs=Math.round(ms*100)/100
 }
-console.log(JSON.stringify({version:w.version,listeners:listeners.length,warmRunsMs:runs,...last,
+console.log(JSON.stringify({version:w.version,listeners:listeners.length,coldMs,warmRunsMs:runs,...last,
  network:false,disk:false,routing:false}))

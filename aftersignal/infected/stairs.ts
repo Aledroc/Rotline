@@ -3,6 +3,7 @@ import {floorOf} from '../interiors/layout.ts'
 import {planAt,sceneOf,traversable,type Position} from '../worldgen/scene.ts'
 import {distance} from '../worldgen/spatial.ts'
 import {followStock} from './origin.ts'
+import {nextSoundGoal} from './sound-route.ts'
 
 type StairGoal=Position & {gate?:string,nextLevel?:number}
 
@@ -39,9 +40,16 @@ export function advanceStair(w:World,body:Mob){
  }
  if(w.t<progress.until)return true
  Object.assign(body,landing);followStock(w,body)
- if(body.remoteGoal?.seq===goal.seq)delete body.remoteGoal
- if(body.populationGroup)body.remoteConsumed=Math.max(body.remoteConsumed??0,goal.seq)
- delete body.heard;cancelStair(body)
+ const next=nextSoundGoal(goal,w.t+160)
+ const remote=body.remoteGoal?.seq===goal.seq?nextSoundGoal(body.remoteGoal,w.t+500):undefined
+ if(next)body.heard=next
+ else delete body.heard
+ if(body.remoteGoal?.seq===goal.seq){
+  if(remote)body.remoteGoal=remote
+  else delete body.remoteGoal
+ }
+ if(!next&&body.populationGroup)body.remoteConsumed=Math.max(body.remoteConsumed??0,goal.seq)
+ cancelStair(body)
  w.settlement.changes++
  return true
 }

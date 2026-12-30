@@ -30,11 +30,11 @@ export function nextSoundGoal<T extends RouteMemory>(memory:T,until:number):T|un
  if(!Array.isArray(steps)||steps.length<2||steps.length>16)return
  const remaining=steps.slice(1),next=remaining[0]
  if(!next||!Number.isFinite(next.x+next.y)||!Number.isSafeInteger(next.level)||
-  (next.level??0)!==(memory.level??0)||typeof next.gate!=='string'||!next.gate||next.gate.length>1000)return
- if(remaining.length===1){
-  if(!Number.isSafeInteger(next.nextLevel)||Math.abs(next.nextLevel!-(next.level??0))!==1||next.toward!==undefined)return
+  (next.level??0)!==(memory.nextLevel??memory.level??0)||typeof next.gate!=='string'||!next.gate||next.gate.length>1000)return
+ if(next.nextLevel!==undefined){
+  if(!Number.isSafeInteger(next.nextLevel)||Math.abs(next.nextLevel-(next.level??0))!==1||next.toward!==undefined)return
  }else if(!next.toward||!Number.isFinite(next.toward.x+next.toward.y)||
-  Math.abs(Math.hypot(next.toward.x,next.toward.y)-1)>1e-6||next.nextLevel!==undefined)return
+  Math.abs(Math.hypot(next.toward.x,next.toward.y)-1)>1e-6)return
  const {steps:_steps,nextLevel:_level,...prior}=memory
  return {...prior,x:next.x,y:next.y,level:next.level,gate:next.gate,until:Math.max(memory.until,until),
   ...(next.nextLevel===undefined?{}:{nextLevel:next.nextLevel}),...(remaining.length>1?{steps:remaining}:{})} as T
