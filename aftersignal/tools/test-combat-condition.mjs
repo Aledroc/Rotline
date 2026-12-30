@@ -30,6 +30,7 @@ await playtest({world,port:5266},async({open})=>{
  await page.locator('#task').filter({hasText:'Задержка оружия · R устранить'}).waitFor({state:'hidden'})
  await page.mouse.move(766,399);await page.mouse.down({button:'right'})
  await view.wait(p=>p.aiming,'прицел')
+ await view.wait(p=>Math.abs(Math.atan2(Math.sin(p.aimYaw-p.weaponYaw),Math.cos(p.aimYaw-p.weaponYaw)))<.03,'ствол направлен к цели')
  await page.mouse.click(766,399)
  await view.wait((p,w)=>p.ammo===1&&w.mobs[0].hp<100,'попадание после устранения')
  console.log('Задержка, подсказка, устранение клавишей R и выстрел проверены в игре')

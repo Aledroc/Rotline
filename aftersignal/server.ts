@@ -198,7 +198,7 @@ function join(ws:import('ws').WebSocket,req:import('node:http').IncomingMessage)
  control.autoResist=message.autoResist===true
  if(!key){
   p.aiming=message.aiming===true
-  if(p.aiming&&Number.isFinite(message.aimX)&&Number.isFinite(message.aimY)&&Math.abs(message.aimX)+Math.abs(message.aimY)<=10000&&(message.aimX||message.aimY))p.motion.yaw=Math.atan2(message.aimY,message.aimX)
+  if(p.aiming&&Number.isFinite(message.aimX)&&Number.isFinite(message.aimY)&&Math.abs(message.aimX)+Math.abs(message.aimY)<=10000&&(message.aimX||message.aimY))p.aimYaw=Math.atan2(message.aimY,message.aimX)
  }
  if(typeof message.viewRadius==='number'&&Number.isFinite(message.viewRadius))
   control.viewRadius=Math.max(256,Math.min(2048,message.viewRadius))

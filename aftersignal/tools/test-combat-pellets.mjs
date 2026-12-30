@@ -21,6 +21,7 @@ await playtest({world,port:5274},async({open})=>{
  const x=640+k*(dx+dy),y=360+k*(dx-dy)/2-k*1.15
  await page.mouse.move(x,y);await page.mouse.down({button:'right'})
  await view.wait(p=>p.aiming,'прицел')
+ await view.wait(p=>Math.abs(Math.atan2(Math.sin(p.aimYaw-p.weaponYaw),Math.cos(p.aimYaw-p.weaponYaw)))<.03,'ствол направлен к цели')
  await page.mouse.click(x,y)
  await view.wait((p,w)=>w.mobs[0]?.hp===120&&p.ammo===1,'урон дроби и расход патрона')
  await view.shot('shotgun-pellets')

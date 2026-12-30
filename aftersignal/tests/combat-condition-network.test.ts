@@ -42,6 +42,7 @@ test('Оружие WS · задержка, устранение и выстре�
   await room.until(()=>!next.world!.players[id].weaponFault,'Задержка устранена')
   next.send({x:0,y:0,aiming:true,aimX:1,aimY:0})
   await room.until(()=>next.world!.players[id].aiming,'Прицел')
+  await room.until(()=>Math.abs(next.world!.players[id].weaponYaw)<.01,'Ствол повернулся к цели')
   next.send({x:1,y:0,key:'hit',inputSeq:4})
   await room.until(()=>next.world!.mobs[0].hp===77,'Попадание')
   assert.equal(next.world!.players[id].ammo,1)

@@ -23,6 +23,7 @@ test('Прицел WS · режим, ходьба, отдача и сброс п
   c.send({x:0,y:0,aiming:true,aimX:1,aimY:0})
   await room.until(()=>peer.world!.players[id].aiming,'Прицел у второго игрока')
   await room.until(()=>c.world!.players[id].aiming&&Math.abs(c.world!.players[id].weaponSpread!-hip/2.2)<.001,'Точный угол')
+  await room.until(()=>Math.abs(c.world!.players[id].weaponYaw)<.01,'Ствол повернулся к цели')
   const aimed=c.world!.players[id].weaponSpread!
   c.send({x:0,y:1,run:true,slow:false,aiming:true,aimX:1,aimY:0})
   await room.until(()=>c.world!.players[id].motion.pace>1,'Движение с прицелом')

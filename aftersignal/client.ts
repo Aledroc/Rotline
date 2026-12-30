@@ -23,6 +23,7 @@ import {decodeTiles,receiveTiles} from './worldgen/sync.ts'
 import {gameMap,mapView,zoomMap} from './cartography.ts'
 import {drawDistrict} from './district-view.ts'
 import {aimParts} from './infected/aim.ts'
+import {shotClear} from './combat/raycast.ts'
 import type {HitZone} from './infected/body.ts'
 // Explicit archive keys include the empty string. First-time profiles start in the authored district.
 const previousHero=sessionStorage.player||localStorage.getItem('after-'+new URLSearchParams(location.search).get('player'))
@@ -181,7 +182,7 @@ function send(key=''){
  const held=(s:string)=>+keys.has(s)
  const zone=key==='hit'?aimZone():undefined
  const a=zone??(key?vector(mouse.x-innerWidth/2,mouse.y-innerHeight/2):vector(held('KeyD')-held('KeyA'),held('KeyS')-held('KeyW')))
- const look=vector(mouse.x-innerWidth/2,mouse.y-innerHeight/2)
+ const look=(aiming?aimZone():undefined)??vector(mouse.x-innerWidth/2,mouse.y-innerHeight/2)
  const viewRadius=Math.SQRT2*Math.hypot(innerWidth/2,innerHeight)/zoom+5
  ws.send(JSON.stringify({x:a.x,y:a.y,key,item:key==='KeyP'?inventory()[choice]:undefined,serial:w.offers.find(o=>o.to===id)?.serial,head:zone?.zone==='head',hitZone:zone?.zone,door:key==='KeyE'?doorRequest(w,id):undefined,loot:key==='KeyE'?lootRequest(w,id):undefined,aiming,aimX:look.x,aimY:look.y,run:keys.has('ShiftLeft'),slow:keys.has('KeyC'),quiet:keys.has('KeyZ'),resist:keys.has('Space'),autoResist:localStorage.getItem('autoResist')==='true',viewRadius}))
 }
@@ -325,6 +326,7 @@ function draw(){
 }
 function drawFrame(){
  const p=w.players[id],W=innerWidth,H=innerHeight,k=zoom
+ let muzzleBlocked=false
  if(canvas.width!==W||canvas.height!==H){canvas.width=W;canvas.height=H}
  $('hud').classList.toggle('mapOpen',showMap)
  $('osmCredit').hidden=!(showMap&&(scene?.map.header.kind==='osm'||regions[w.region]))
@@ -576,14 +578,22 @@ function drawFrame(){
  if((aiming||p.ammo>0)&&p.weaponSpread!==undefined){
   const look=aimZone()??vector(mouse.x-W/2,mouse.y-H/2),distance=Math.min(12,Math.hypot(look.x,look.y))
   if(distance>.1){
-   const center=Math.atan2(look.y,look.x),spread=p.weaponSpread*Math.PI/180
+   const intended=Math.atan2(look.y,look.x),center=aiming?p.weaponYaw:intended,spread=p.weaponSpread*Math.PI/180
    const [sx,sy]=xy(p.x,p.y,1.15)
    c.save();c.strokeStyle='#ffdc8a99';c.lineWidth=1;c.beginPath()
    for(const a of [center-spread,center+spread]){
     const [ex,ey]=xy(p.x+Math.cos(a)*distance,p.y+Math.sin(a)*distance,1.15)
     c.moveTo(sx,sy);c.lineTo(ex,ey)
    }
-   c.stroke();c.restore()
+   c.stroke()
+   if(aiming){
+    const muzzle={x:p.x+.85*Math.cos(center),y:p.y+.85*Math.sin(center),level:p.level,track:p.track}
+    muzzleBlocked=!shotClear(w,p,muzzle,p.weaponAmmo==='ammo_06'||p.weaponAmmo==='ammo_07')
+    const [ex,ey]=xy(p.x+Math.cos(center)*distance,p.y+Math.sin(center)*distance,1.15)
+    c.fillStyle=muzzleBlocked?'#ff785f':'#ffdc8a';c.beginPath();c.arc(ex,ey,3,0,Math.PI*2);c.fill()
+    c.strokeStyle='#fff0c8';c.beginPath();c.arc(mouse.x,mouse.y,5,0,Math.PI*2);c.stroke()
+   }
+   c.restore()
   }
  }
  const hit=aimZone()
@@ -614,7 +624,7 @@ function drawFrame(){
  const injuries=p.body.map((z,i)=>z.trauma?zones[i]+' · '+z.wound+' · '+Math.ceil(z.trauma)+(z.bandaged?' · бинт':z.loss?' · −'+z.loss+'/с':''):'').filter(Boolean)
  const loss=lossRate(p)
  const status=[]
- if(aiming&&p.weaponSpread!==undefined)status.push('Прицел · разброс ±'+p.weaponSpread.toFixed(1)+'°')
+ if(aiming&&p.weaponSpread!==undefined)status.push(muzzleBlocked?'Ствол упёрся · выстрел заблокирован':'Прицел · разброс ±'+p.weaponSpread.toFixed(1)+'°')
  if(p.weaponFault==='jammed')status.push('Задержка оружия · R устранить')
  if(p.weaponFault==='clearing')status.push('Устранение задержки · стойте на месте')
  if(p.weaponFault==='broken')status.push('Оружие сломано')

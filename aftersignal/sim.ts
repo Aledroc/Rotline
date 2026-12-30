@@ -30,6 +30,7 @@ import {weaponInfo,loadWeapon,pistolReloadIssue} from './inventory/loadout.ts'
 import {shotClear,traceShot} from './combat/raycast.ts'
 import {pelletDirections} from './combat/pellets.ts'
 import {accuracy,recoilAfterShot,recoverRecoil} from './combat/accuracy.ts'
+import {turnToward,weaponTurnStep} from './combat/turning.ts'
 import {advanceProjectiles,launchProjectile,type Projectile} from './combat/projectiles.ts'
 import {startSwing,advanceSwing} from './combat/melee.ts'
 import {attemptShot,firearm} from './combat/weapon-condition.ts'
@@ -66,7 +67,7 @@ export function needs(){
 export function hero(role:string,build=baseProfile(roles.includes(role as Role)?role as Role:'mechanic'),now=0){
  const indoor:IndoorHero={accessKeys:[],job:undefined,notice:undefined}
  const carry:Equipment={panic:0,cleanliness:0,morale:60,fever:0,carry:{massG:0,hands:0,comfortG:16000}}
- return {...character(build,now),...carry,...indoor,x:900,y:915,level:0,track:undefined as Track|undefined,role,hp:100,body:body(),vital:vital(1,now),...needs(),bag:{drink_01:1,pantry_07:1,carry_01:1,tools_04:role==='mechanic'?1:0,med_01:role==='medic'?3:1} as Record<string,number>,...weapon(),cool:0,light:false,online:true,aiming:false,recoil:0}
+ return {...character(build,now),...carry,...indoor,x:900,y:915,level:0,track:undefined as Track|undefined,role,hp:100,body:body(),vital:vital(1,now),...needs(),bag:{drink_01:1,pantry_07:1,carry_01:1,tools_04:role==='mechanic'?1:0,med_01:role==='medic'?3:1} as Record<string,number>,...weapon(),cool:0,light:false,online:true,aiming:false,recoil:0,weaponYaw:-Math.PI/2,aimYaw:-Math.PI/2}
 }
 export type Mob=Position & {
  hp:number,cool:number,uid?:string,remains?:string,origin?:Origin,lootRoot?:string,populationGroup?:string,populationSlot?:number,remoteGoal?:GroupGoal,remoteConsumed?:number,form?:Form,rushUntil?:number,rushReady?:number,callAt?:number,callReady?:number,bashing?:boolean,doorAttack?:{id:string,hitAt:number},grasp?:Grasp,grab?:{target:string,locked:boolean},arms?:[number,number],legs?:[number,number],fallUntil?:number,stagger?:number,heardSeq?:number,heard?:Position & {until:number,seq:number,gate?:string,cost?:number,loss?:number,nextLevel?:number,steps?:SoundStep[]},sight?:Sight,strike?:{start:number,target:string,x:number,y:number,hit:boolean}
@@ -408,7 +409,11 @@ export function action(w:World,id:string,key:string,aim:Point,head=false,zone?:H
   return
  }
  if(key==='hit'){
- if(aim.x||aim.y)p.motion.yaw=Math.atan2(aim.y,aim.x)
+ if(aim.x||aim.y){
+  const intended=Math.atan2(aim.y,aim.x)
+  if(p.aiming)p.aimYaw=intended
+  else p.weaponYaw=p.motion.yaw=intended
+ }
  if(heldGuns.length>0&&(!p.ammo||!p.chamber||wrongGun)){
   emit(w,{x:p.x,y:p.y,level:p.level,type:'use',action:'load',radius:4,t:w.t})
   notify(w,id,wrongGun?'Другое оружие заряжено · сначала разрядите его':'Пустой патронник · R зарядить');p.cool=5;return
@@ -417,10 +422,11 @@ export function action(w:World,id:string,key:string,aim:Point,head=false,zone?:H
  if(melee){startSwing(w,id,melee,aim,zone??'torso');return}
  if(p.progress&&!p.chamber)return
  const gun=p.ammo>0&&p.chamber,spec=weaponInfo(w,id)
+ const fireAim=p.aiming?{x:Math.cos(p.weaponYaw),y:Math.sin(p.weaponYaw)}:aim
  if(gun){
  const length=Math.hypot(aim.x,aim.y)
  if(!length)return
- const muzzle={x:p.x+.85*aim.x/length,y:p.y+.85*aim.y/length,level:p.level,track:p.track}
+ const muzzle={x:p.x+.85*fireAim.x/(Math.hypot(fireAim.x,fireAim.y)||1),y:p.y+.85*fireAim.y/(Math.hypot(fireAim.x,fireAim.y)||1),level:p.level,track:p.track}
  if(!shotClear(w,p,muzzle,spec.round==='ammo_06'||spec.round==='ammo_07'))return
  const condition=attemptShot(w,id)
  if(condition!=='ok'){
@@ -437,7 +443,7 @@ export function action(w:World,id:string,key:string,aim:Point,head=false,zone?:H
  return dx*aim.x+dy*aim.y>0&&Math.abs(dx*aim.y-dy*aim.x)/length<=((head||zone==='head')?.18:.36)
  }
  if(gun){
-  const directions=pelletDirections(aim,accuracy(p,spec.spread),spec.pellets,random)
+  const directions=pelletDirections(fireAim,accuracy(p,spec.spread),spec.pellets,random)
   p.recoil=recoilAfterShot(p.recoil??0,spec.spread)
   if(spec.round==='ammo_06'||spec.round==='ammo_07'){
    launchProjectile(w,id,directions[0],spec.round==='ammo_06'?'arrow':'bolt',spec.damage,spec.range,head||zone==='head',zone??(head?'head':'torso'))
@@ -547,8 +553,13 @@ export function tick(w:World,inputs:Map<string,Input>){
  if(!held(w,id))move(w,p,d,car?cfg.drive:speed*(injured?.75:1)*(leg>=45&&(p.support??0)<=w.t?.65:1)*(p.food<25&&p.bag.power_05?.9:1),car,d.tiles,p.carry.cart)
  const moving=!car&&(p.x!==x||p.y!==y)
  trackProgress(w,id,x,y,car,sprint,d.slow)
+ if(p.aiming&&!p.swing&&!p.push&&!car){
+  p.weaponYaw=turnToward(p.weaponYaw??p.motion.yaw,p.aimYaw??p.motion.yaw,weaponTurnStep)
+  p.motion.yaw=p.weaponYaw
+ }
  if(p.swing){p.motion.yaw=p.swing.angle;advanceSwing(w,id)}
  if(p.push)advancePush(w,id)
+ if(!p.aiming||p.swing||p.push||car)p.weaponYaw=p.motion.yaw
  if(p.packing)advanceInventory(w,id,moving||!!(d.x||d.y))
  if(p.job)workRoom(w,id,moving||!!(d.x||d.y))
  if(p.vital.job)advanceAid(w,id,moving||!!(d.x||d.y))
