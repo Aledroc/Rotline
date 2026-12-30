@@ -109,6 +109,11 @@ if(w.version===15&&target>=16){
  // such memory and must not invent a staircase or change their population.
  w.version=16
 }
+if(w.version===16&&target>=17){
+ // Old memories keep only the opening actually saved at the time. Never
+ // invent intermediate portals or a route to the original sound source.
+ w.version=17
+}
 if(w.version!==target)throw Error('Несовместимый мир')
 return w
 }

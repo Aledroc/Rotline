@@ -3,14 +3,16 @@ import {clear,dist,visible} from '../sim.ts'
 import {followStock,populate} from './origin.ts'
 import {floorOf} from '../interiors/layout.ts'
 import {world as worldPoint} from '../interiors/geometry.ts'
-import {cellId,CELL,interest,stream,type Bounds} from '../worldgen/spatial.ts'
+import {between,cells,cellId,CELL,grow,interest,stream,type Bounds} from '../worldgen/spatial.ts'
+import {distance2} from '../worldgen/shape.ts'
 import {planAt,sceneOf,traversable,type Plan,type Position} from '../worldgen/scene.ts'
-import {hear,loudness,type Arrival} from '../sound/propagation.ts'
+import {hear,loudness,type Arrival,type SoundStep} from '../sound/propagation.ts'
 import type {Cue} from '../sound/events.ts'
 import {cancelStair,stairLanding} from './stairs.ts'
+import {nextSoundGoal,soundPortal} from './sound-route.ts'
 
 export type Density='residential'|'commercial'|'transport'|'sparse'
-export type GroupGoal=Position & {until:number,gate?:string,seq?:number,nextLevel?:number}
+export type GroupGoal=Position & {until:number,gate?:string,seq?:number,nextLevel?:number,steps?:SoundStep[]}
 export type PopulationGroup={
  id:string,cell:string,kind:Density,budget:number,pending:number[],dormant:Mob[],dead:number[],heading:number,fatigue:number,
  goal?:GroupGoal
@@ -122,7 +124,7 @@ function groupArrivals(w:World,cue:Cue,population:Population){
  const usable=(a:Arrival)=>a.x>=bounds.left&&a.x<bounds.right&&a.y>=bounds.bottom&&a.y<bounds.top
  const remembered=(arrival:Arrival):GroupGoal=>({x:arrival.x,y:arrival.y,level:arrival.level??0,
   until:Math.max(w.t+160,population.last+1500),seq:cue.seq,...(arrival.gate?{gate:arrival.gate}:{}),
-  ...(arrival.nextLevel===undefined?{}:{nextLevel:arrival.nextLevel})})
+  ...(arrival.nextLevel===undefined?{}:{nextLevel:arrival.nextLevel}),...(arrival.steps?{steps:arrival.steps}:{})})
  // Exact positions share the same graph query. The cache lasts only for this
  // event, so a later door or weather change is always evaluated again.
  const cached=new Map<string,Arrival|null>()
@@ -147,7 +149,7 @@ function groupArrivals(w:World,cue:Cue,population:Population){
   if(!group||memory?.seq!==cue.seq)continue
   const arrival:Arrival={x:memory.x,y:memory.y,level:memory.level??0,
    cost:memory.cost??dist(mob,cue),loss:memory.loss??0,...(memory.gate?{gate:memory.gate}:{}),
-   ...(memory.nextLevel===undefined?{}:{nextLevel:memory.nextLevel})}
+   ...(memory.nextLevel===undefined?{}:{nextLevel:memory.nextLevel}),...(memory.steps?{steps:memory.steps}:{})}
   member(group,mob,arrival)
  }
  for(const group of Object.values(population.groups)){
@@ -211,7 +213,8 @@ function underRelief(population:Population,box:Bounds){
 
 /** Advance off-screen groups by one verified cell per ten game minutes.
  * Known bodies and their stock move only along individually clear paths. */
-function advanceGroups(w:World,population:Population,active:Set<string>,nearScreen:(point:Position)=>boolean){
+function advanceGroups(w:World,population:Population,active:Set<string>,nearScreen:(point:Position)=>boolean,
+ nearSegment:(a:Position,b:Position)=>boolean){
  if(w.t-population.last<500)return
  const scene=sceneOf(w)!,bounds=scene.map.header.bounds
  const signals=(population.signals??[]).filter(s=>w.t-s.t<=500)
@@ -226,7 +229,7 @@ function advanceGroups(w:World,population:Population,active:Set<string>,nearScre
    const arrival=select(signal)
    if(arrival)return {x:arrival.x,y:arrival.y,level:arrival.level??0,until:w.t+1000,
     seq:signal.seq,...(arrival.gate?{gate:arrival.gate}:{}),
-    ...(arrival.nextLevel===undefined?{}:{nextLevel:arrival.nextLevel})}
+    ...(arrival.nextLevel===undefined?{}:{nextLevel:arrival.nextLevel}),...(arrival.steps?{steps:arrival.steps}:{})}
   }
  }
  function steps(origin:Position,goal:Position){
@@ -235,6 +238,8 @@ function advanceGroups(w:World,population:Population,active:Set<string>,nearScre
   return Math.abs(dx)>=Math.abs(dy)?[[Math.sign(dx),0],[0,Math.sign(dy)]]:[[0,Math.sign(dy)],[Math.sign(dx),0]]
  }
  const inBounds=(point:Position)=>point.x>=bounds.left&&point.x<bounds.right&&point.y>=bounds.bottom&&point.y<bounds.top
+ const safeSegment=(a:Position,b:Position)=>!nearSegment(a,b)&&
+  !cells(grow(between(a,b),.001)).some(id=>active.has(id))
  let changed=false
  for(const group of Object.values(population.groups)){
   const originCell=group.cell
@@ -270,8 +275,10 @@ function advanceGroups(w:World,population:Population,active:Set<string>,nearScre
   for(const body of all){
    const slot=body.populationSlot
    const heard=slot===undefined?undefined:goalFor(s=>s.arrivals?.[group.id]?.members?.[String(slot)])
-   if(heard){body.remoteGoal=heard;changed=true}
-   else if(!body.remoteGoal&&group.goal?.seq===undefined&&group.goal&&
+   if(heard&&(heard.seq??0)>(body.remoteConsumed??-1)&&(heard.seq??0)>(body.remoteGoal?.seq??-1)){
+    body.remoteGoal=heard;changed=true
+   }
+   else if(!heard&&!body.remoteGoal&&group.goal?.seq===undefined&&group.goal&&
     cellId(body)===originCell&&(body.level??0)===(group.goal.level??0)){
     // Compatibility with a v14 group goal saved before individual memories.
     body.remoteGoal={...group.goal};changed=true
@@ -279,11 +286,21 @@ function advanceGroups(w:World,population:Population,active:Set<string>,nearScre
    if(body.remoteGoal&&body.remoteGoal.until<=w.t){delete body.remoteGoal;changed=true}
    const target=body.remoteGoal
    if(!target||activeMembers.includes(body)||active.has(cellId(body))||nearScreen(body))continue
+   if(target.steps){
+    const first=target.steps[0]
+    if(!first||first.gate!==target.gate||(first.level??0)!==(body.level??0)||dist(first,target)>1e-6)continue
+    const portal=soundPortal(w,first),next=nextSoundGoal(target,w.t+1000)
+    if(!portal||!next||!inBounds(portal.far)||!safeSegment(body,portal.far)||
+     !traversable(scene,w,body,portal.far))continue
+    Object.assign(body,portal.far);followStock(w,body);body.remoteGoal=next
+    moved=true;continue
+   }
    if(target.nextLevel!==undefined){
-    if(active.has(cellId(target))||nearScreen(target))continue
+    if(active.has(cellId(target))||nearScreen(target)||!safeSegment(body,target))continue
     const landing=stairLanding(w,body,target)
     if(!landing||active.has(cellId(landing))||nearScreen(landing))continue
     Object.assign(body,landing);followStock(w,body);delete body.remoteGoal
+    if(target.seq!==undefined)body.remoteConsumed=Math.max(body.remoteConsumed??0,target.seq)
     moved=true;continue
    }
    if((body.level??0)!==0||(target.level??0)!==0||cellId(target)===cellId(body))continue
@@ -319,7 +336,7 @@ function applyGroupStimulus(w:World,group:PopulationGroup,mob:Mob,pending=false)
  if(pending&&!mob.remoteGoal)mob.remoteGoal={...goal}
  mob.heard={x:goal.x,y:goal.y,level:goal.level??0,until:Math.min(goal.until,w.t+160),
   seq:goal.seq??0,...(goal.gate?{gate:goal.gate}:{}),
-  ...(goal.nextLevel===undefined?{}:{nextLevel:goal.nextLevel})}
+  ...(goal.nextLevel===undefined?{}:{nextLevel:goal.nextLevel}),...(goal.steps?{steps:goal.steps}:{})}
 }
 
 /** Move bodies between live simulation and persistent groups. A failed placement
@@ -338,8 +355,9 @@ export function populationStep(w:World,inputs?:Map<string,Input>){
  if(!players.length)return
  const observers=connected.map(([id,player])=>({player,radius:inputs?.get(id)?.viewRadius??512}))
  const nearScreen=(point:Position)=>observers.some(({player,radius})=>dist(player,point)<=radius+64)
+ const nearSegment=(a:Position,b:Position)=>observers.some(({player,radius})=>distance2(player,a,b)<=(radius+64)**2)
  const {active}=interest(players,scene.map.header.bounds)
- advanceGroups(w,population,active,nearScreen)
+ advanceGroups(w,population,active,nearScreen,nearSegment)
  let changed=false
  const live:Mob[]=[]
  for(const mob of w.mobs){
@@ -412,11 +430,24 @@ export function validatePopulation(w:World){
  const scene=sceneOf(w)
  if(population.version!==1||!population.groups||!w.store||!scene||
   !Number.isSafeInteger(population.last)||population.last<0||population.last>w.t)throw Error('Повреждён резерв населения')
+ const validSteps=(value:SoundStep[]|undefined,first:Position & {gate?:string})=>{
+  if(value===undefined)return true
+  if(!Array.isArray(value)||value.length<2||value.length>16)return false
+  return value.every((step,i)=>{
+   if(!step||!Number.isFinite(step.x)||!Number.isFinite(step.y)||!Number.isSafeInteger(step.level)||
+    (step.level??0)!==(first.level??0)||typeof step.gate!=='string'||!step.gate||step.gate.length>1000)return false
+   if(i===0&&(step.gate!==first.gate||dist(step,first)>1e-6))return false
+   if(i===value.length-1)return step.toward===undefined&&Number.isSafeInteger(step.nextLevel)&&
+    Math.abs(step.nextLevel!-(step.level??0))===1
+   if(step.nextLevel!==undefined||!step.toward||!Number.isFinite(step.toward.x)||!Number.isFinite(step.toward.y))return false
+   return Math.abs(Math.hypot(step.toward.x,step.toward.y)-1)<1e-6
+  })
+ }
  const validArrival=(a:Arrival)=>!!a&&Number.isFinite(a.x)&&Number.isFinite(a.y)&&
   Number.isFinite(a.cost)&&a.cost>=0&&Number.isFinite(a.loss)&&a.loss>=0&&
   (a.level===undefined||Number.isSafeInteger(a.level))&&
   (a.nextLevel===undefined||Number.isSafeInteger(a.nextLevel)&&Math.abs(a.nextLevel-(a.level??0))===1&&typeof a.gate==='string')&&
-  (a.gate===undefined||typeof a.gate==='string'&&a.gate.length<=1000)
+  (a.gate===undefined||typeof a.gate==='string'&&a.gate.length<=1000)&&validSteps(a.steps,a)
  if(population.lastSignal!==undefined&&(!Number.isSafeInteger(population.lastSignal)||population.lastSignal<0||population.lastSignal>w.eventSerial)||
   population.signals!==undefined&&(!Array.isArray(population.signals)||population.signals.length>32||population.signals.some(s=>
    !Number.isSafeInteger(s.seq)||s.seq<1||s.seq>(population.lastSignal??0)||!Number.isSafeInteger(s.t)||s.t<0||s.t>w.t||
@@ -445,7 +476,7 @@ export function validatePopulation(w:World){
   goal.until>=0&&validCell(cellId(goal))&&(goal.level===undefined||Number.isSafeInteger(goal.level))&&
   (goal.nextLevel===undefined||Number.isSafeInteger(goal.nextLevel)&&Math.abs(goal.nextLevel-(goal.level??0))===1&&typeof goal.gate==='string')&&
   (goal.seq===undefined||Number.isSafeInteger(goal.seq)&&goal.seq>=0&&goal.seq<=w.eventSerial)&&
-  (goal.gate===undefined||typeof goal.gate==='string'&&goal.gate.length<=1000)
+  (goal.gate===undefined||typeof goal.gate==='string'&&goal.gate.length<=1000)&&validSteps(goal.steps,goal)
  const active=new Map<string,Mob[]>()
  for(const mob of w.mobs)if(mob.populationGroup){
   if(!population.groups[mob.populationGroup])throw Error('Потеряна группа заражённого')
@@ -468,7 +499,8 @@ export function validatePopulation(w:World){
    if(mob.populationGroup!==id||!mob.uid||ids.has(mob.uid)||!Number.isFinite(mob.hp)||mob.hp<=0||
     !Number.isFinite(mob.x+mob.y)||!root?.unavailable||root.kind!=='remains'||!root.where||
     root.where.x!==mob.x||root.where.y!==mob.y||(root.where.level??0)!==(mob.level??0)||
-    mob.remoteGoal&&!validGoal(mob.remoteGoal))throw Error('Потеряны вещи заражённого')
+    mob.remoteGoal&&!validGoal(mob.remoteGoal)||mob.remoteConsumed!==undefined&&
+     (!Number.isSafeInteger(mob.remoteConsumed)||mob.remoteConsumed<0||mob.remoteConsumed>w.eventSerial))throw Error('Потеряны вещи заражённого')
    ids.add(mob.uid)
   }
  }

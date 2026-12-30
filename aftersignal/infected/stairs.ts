@@ -40,6 +40,7 @@ export function advanceStair(w:World,body:Mob){
  if(w.t<progress.until)return true
  Object.assign(body,landing);followStock(w,body)
  if(body.remoteGoal?.seq===goal.seq)delete body.remoteGoal
+ if(body.populationGroup)body.remoteConsumed=Math.max(body.remoteConsumed??0,goal.seq)
  delete body.heard;cancelStair(body)
  w.settlement.changes++
  return true

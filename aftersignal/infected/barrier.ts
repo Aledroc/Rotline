@@ -16,6 +16,13 @@ export function bashHeardDoor(w:World,m:Mob){
  if(distance(m,at)>1.35||!traversable(scene,w,m,at,'hand',door.id)){
   delete m.doorAttack;return false
  }
+ // Continue investigating this one heard route while physically working on
+ // its blocked door, including doors whose destruction takes over eight seconds.
+ if(memory.steps&&memory.until-w.t<40){
+  memory.until=w.t+80
+  if(m.remoteGoal?.seq===memory.seq)m.remoteGoal.until=Math.max(m.remoteGoal.until,memory.until)
+  w.settlement.changes++
+ }
  if(!m.doorAttack||m.doorAttack.id!==door.id){
   m.doorAttack={id:door.id,hitAt:w.t+20}
   return true
