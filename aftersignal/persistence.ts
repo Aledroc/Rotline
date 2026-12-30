@@ -1,4 +1,5 @@
 import {validateLives,disconnect} from './survival/lifecycle.ts'
+import {validatePopulation} from './infected/population.ts'
 import {vital,settlement,defaultRules,parseRules} from './survival/model.ts'
 import {functionOf} from './survival/trauma.ts'
 import {checkCharacter,oldCharacter} from './characters/growth.ts'
@@ -94,6 +95,10 @@ if(w.version===12&&target>=13){
  }
  w.version=13
 }
+if(w.version===13&&target>=14){
+ // Existing worlds retain their current population. New worlds opt into the reserve.
+ w.version=14
+}
 if(w.version!==target)throw Error('Несовместимый мир')
 return w
 }
@@ -138,6 +143,7 @@ w.lamps??=false
 w.region??=''
 checkLots(w)
 restoreInventory(w)
+validatePopulation(w)
 validateLives(w)
 for(const id of Object.keys(w.players))disconnect(w,id)
 return w

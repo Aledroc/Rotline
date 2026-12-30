@@ -18,9 +18,10 @@ const sounds={
  scrape:[.48,204,.16,1800,.5,7]
 } as const
 export function texture(e:Cue):keyof typeof sounds{
- if(e.type==='push')return 'hit'
+ if(e.type==='push'||e.type==='bash'||e.type==='grasp'||e.type==='fall')return 'hit'
  if(e.type==='noise')return 'tool'
  if(e.type==='gate')return 'scrape'
+ if(e.type==='call'||e.type==='breath')return 'hurt'
  if(Object.hasOwn(sounds,e.type))return e.type as keyof typeof sounds
  switch(e.action){
   case 'drink':case 'Pour':case 'Refill':case 'brew':case 'mix':case 'fill':case 'clean':case 'boil':

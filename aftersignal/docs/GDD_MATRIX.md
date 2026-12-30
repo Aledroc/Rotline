@@ -35,12 +35,12 @@ TODO означает отсутствие работающего результ
 | R07.3 | 329–355 | 05 | PARTIAL | 18 навыков, опыт, наставник, повторы, пороги и выбор улучшений | characters/growth.ts, journal.ts, motion.ts, work.ts | tests/characters-network.test.ts, test:characters, практика, наставник, цена каждого уровня, бонусы. Некоторые пороги ждут машин, производства и переговоров. |
 | R08.1 | 356–374 | 06 | PARTIAL | Восемь показателей, прогноз воды, покой, работа, сон | survival/conditions.ts, sim.ts, survival/summary.ts | tests/survival.test.ts, test:week. Расход воды на группу, еда, сон, холод, дождь, мораль, помехи и отдых. Остаются прицел и климат. |
 | R08.2 | 375–388 | 06 | IMPLEMENTED | 12 независимых зон, броня по одежде, функциональность, травмы и лечение | survival/trauma.ts, inventory/care.ts, survival/panel.ts | tests/survival.test.ts и interiors.test.ts, test:health. Расчёт с перекрытием, местные травмы, стекло, огонь, повязки, поддержка конечности, реальная помощь через H. |
-| R08.3 | 389–393 | 06 | PARTIAL | Раздельные осложнения и синдром, однократная проверка, режим и сроки | survival/trauma.ts, aid.ts, lifecycle.ts, rules.ts | Сроки, расходник, приёмник и заряженная рация, повторная загрузка, скрытая фаза и обращение в tests/survival.test.ts, rescue.test.ts. Захват и пробитие в 07. |
+| R08.3 | 389–393 | 06 | PARTIAL | Раздельные осложнения и синдром, однократная проверка, режим и сроки | survival/trauma.ts, aid.ts, lifecycle.ts, rules.ts, infected/grapple.ts | Сроки, расходник, приёмник, повторная загрузка, скрытая фаза и обращение. Проверка проникновения укуса и режимов передачи в tests/infected-grapple.test.ts. |
 | R08.4 | 394–399 | 06 | IMPLEMENTED | Падение, помощь, спасение, новый герой, тело, обращение, знания и дневник | survival/lifecycle.ts, aid.ts, characters/growth.ts, editor.ts | tests/rescue.test.ts, health-network.test.ts, test:health. Два помощника, обрыв, перезапуск, 4 безопасных входа в каждом из 4 миров, дневник и выдача один раз. |
-| R09.1 | 400–418 | 07 | TODO | Шесть состояний тела, роли по месту, карманы и реальные ключи | sim.ts | — |
-| R09.2 | 419–426 | 07 | PARTIAL | Цикл поиска, два луча, накопление, обход препятствий и стоимость звука | sim.ts, sound/propagation.ts, inventory/public.ts, sound/contact.ts | tests/propagation.test.ts проверяет путь звука у слушателя. Поиск и слух заражённых остаются в работе. |
-| R09.3 | 427–434 | 07 | PARTIAL | Контакт в окне, захваты, укус, конечности, переход на ползание | sim.ts | AI-02, сектор и один удар |
-| R09.4 | 435–440 | 07 | TODO | Резерв популяции, группы, миграция, постоянство и давление | sim.ts | — |
+| R09.1 | 400–418 | 07 | PARTIAL | Шесть состояний тела, роли по месту, карманы и реальные ключи | infected/forms.ts, infected/origin.ts, infected/population.ts | Проверены состояния и личные вещи стартовых и новых обитателей, резерв и сохранение ключа. Остались окончательные анимации и полный охват контекстов зданий. |
+| R09.2 | 419–426 | 07 | PARTIAL | Цикл поиска, два луча, накопление, обход препятствий и стоимость звука | infected/perception.ts, search.ts, alert.ts, navigation.ts, barrier.ts, sound/propagation.ts | Проверены поиск выходов, дверь, повторное обнаружение, групповая тревога и рестарт. Полный учёт укрытий остаётся открытым. |
+| R09.3 | 427–434 | 07 | PARTIAL | Контакт в окне, захваты, укус, конечности, переход на ползание | sim.ts, infected/grapple.ts, body.ts, aim.ts, characters/defence.ts | AI-02, tests/infected-grapple.test.ts, infected-body.test.ts, infected-body-network.test.ts, test:grapple, test:infected-body. Полная серверная реконструкция попаданий и окончательные анимации остаются в 08 и 14. |
+| R09.4 | 435–440 | 07 | PARTIAL | Резерв популяции, группы, миграция, постоянство и давление | infected/origin.ts, infected/population.ts, tests/infected-population.test.ts, tests/infected-pressure-network.test.ts | Проверены выгрузка, гибель, вещи, ограниченное движение групп и временная передышка после столкновения. Разделённые группы и точный дальний звуковой путь остаются открыты; старые миры остаются без добавленного населения. |
 | R10.1 | 441–450 | 08 | PARTIAL | Направление корпуса и ствола, препятствия, конус, отдача | sim.ts, client.ts | COM-02, угол |
 | R10.2 | 451–473 | 08 | PARTIAL | Все дальние модели, лучи и снаряды, пробитие, совместимость, союзники | sim.ts, reload.ts | COM-01, COM-03, Искра |
 | R10.3 | 474–492 | 08 | PARTIAL | Все модели ближнего боя, активная дуга, силы, толчок | sim.ts, characters/defence.ts | tests/characters.test.ts, стоимость, слабый толчок, промах, этаж, отмена удара и опыт. Дуги оружия в 08. |
@@ -112,9 +112,9 @@ TODO означает отсутствие работающего результ
 | LOOT-01 | R06.2 | VERIFIED | inventory/profiles.ts, tests/economy.test.ts, test.ts |
 | LOOT-02 | R06.1 | VERIFIED | server.ts, tests/inventory-network.test.ts, tools/test-inventory.mjs |
 | LOOT-03 | R06.3 | VERIFIED | inventory/ledger.ts, tests/ledger.test.ts, test:inventory |
-| AI-01 | R09.2 | PARTIAL | sound/propagation.ts, tests/propagation.test.ts. Реакция ИИ ожидает подключения. |
+| AI-01 | R09.2 | VERIFIED | tests/infected-barrier.test.ts, propagation.test.ts. Новый выстрел после открытия боковой двери меняет выбранный проём и маршрут заражённого. |
 | AI-02 | R09.3 | VERIFIED | sim.ts, test.ts |
-| AI-03 | R09.4 | TODO | — |
+| AI-03 | R09.4 | VERIFIED | tests/infected-origin.test.ts, infected-network.test.ts. Преследование через границу, роль, ранение и ключ после перезапуска, сетевой спор за предмет. |
 | COM-01 | R10.2 | VERIFIED | sim.ts, test.ts |
 | COM-02 | R10.1 | VERIFIED | sim.ts, test.ts |
 | COM-03 | R19.3 | VERIFIED | sim.ts, test.ts |

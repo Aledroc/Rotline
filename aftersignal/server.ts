@@ -5,6 +5,7 @@ import {decodeProfile} from './characters/creation.ts'
 import {pickBonus,staffInfo} from './characters/growth.ts'
 import {limited,type Profile} from './characters/catalog.ts'
 import {commonFrame,worldFrame} from './inventory/public.ts'
+import {isHitZone} from './infected/body.ts'
 import {beginInventory,byCommand,stopInventory,validRequest} from './inventory/commands.ts'
 import {view as inventoryView} from './inventory/access.ts'
 import {initialize,readyActor} from './inventory/state.ts'
@@ -24,6 +25,7 @@ import {WebSocketServer} from 'ws'
 import {createServer as vite} from 'vite'
 import {locationKey,legacyLocationKey} from "./earth.ts"
 import {cfg,give,answer,lootRequest,doorRequest,district,spawnHero,stepRoom,action,type Input,type World} from './sim.ts'
+import {advancePopulationClock} from './infected/population.ts'
 const app=process.env.SIM_ONLY?undefined:await vite({server:{fs:{deny:['**/*.osm.pbf','**/*world.json*','**/.env*','**/.git/**']},middlewareMode:true,hmr:false,ws:{port:Number(process.env.PORT||5173)+10000,host:'127.0.0.1'}},appType:'spa'})
 const points=directory(process.env.SAVE||'world.json')
 const server=createServer(async (req,res)=>{
@@ -74,7 +76,7 @@ return {file,journal,latest}
 function room(key:string,scene?:Scene,rule?:Rules){
 const {file,journal,latest}=files(key)
 const exists=existsSync(latest)
-const w:World=exists?restore(JSON.parse(readFileSync(latest,'utf8')),key,scene):district(key,scene)
+const w:World=exists?restore(JSON.parse(readFileSync(latest,'utf8')),key,scene):district(key,scene,rule??defaultRules(key))
 if(rule&&!exists)w.rules=rule
 initialize(w)
 function spawn(role:string,profile?:Profile){
@@ -94,6 +96,7 @@ function save(){
  if(existsSync(journal))unlinkSync(journal)
 }
 let dirty=false
+let lastWall=performance.now()
 const clients=new Map<import('ws').WebSocket,string>()
 // Номера команд относятся только к текущему соединению и никогда не попадают в мир.
 const applied=new WeakMap<import('ws').WebSocket,number>()
@@ -190,6 +193,11 @@ function join(ws:import('ws').WebSocket,req:import('node:http').IncomingMessage)
  if(!Number.isFinite(x)||!Number.isFinite(y)||Math.abs(x)+Math.abs(y)>10000)return
  const seq=message.inputSeq
  if(seq!==undefined&&(!Number.isSafeInteger(seq)||seq<1||seq<=(applied.get(ws)??0)))return
+ const control=inputs.get(id)!
+ control.resist=message.resist===true
+ control.autoResist=message.autoResist===true
+ if(typeof message.viewRadius==='number'&&Number.isFinite(message.viewRadius))
+  control.viewRadius=Math.max(256,Math.min(2048,message.viewRadius))
  if(key==='KeyP'){if(last!==w.t&&typeof item==='string'){give(w,id,item);last=w.t}return}
  if(key==='KeyY'||key==='KeyN'){
  if(!inputs.get(id)?.run&&answer(w,id,serial,key==='KeyY')){
@@ -217,10 +225,11 @@ function join(ws:import('ws').WebSocket,req:import('node:http').IncomingMessage)
  ws.send(JSON.stringify({conflict:true}));return
  }
  }
+ if(key==='hit'&&message.hitZone!==undefined&&!isHitZone(message.hitZone))return
  if(key){
   if(last===w.t)return
-  action(w,id,key,{x,y},head===true);dirty=true;last=w.t
- }else inputs.set(id,{x,y,run:!!run,slow:!!slow,quiet:message.quiet===true,tiles})
+  action(w,id,key,{x,y},head===true,isHitZone(message.hitZone)?message.hitZone:undefined);dirty=true;last=w.t
+ }else inputs.set(id,{x,y,run:!!run,slow:!!slow,quiet:message.quiet===true,resist:control.resist,autoResist:control.autoResist,viewRadius:control.viewRadius,tiles})
  if(seq!==undefined)applied.set(ws,seq)
  }catch(error){
   if(!(error instanceof SyntaxError))console.error('Ошибка обработки команды',error)
@@ -231,6 +240,9 @@ function join(ws:import('ws').WebSocket,req:import('node:http').IncomingMessage)
 }
 function step(){
  if(!inputs.size)return
+ const now=performance.now()
+ advancePopulationClock(w,now-lastWall)
+ lastWall=now
  const prev=w.t
  const hasWork=Object.values(w.players).filter(p=>p.job||p.packing||p.vital.job)
  const version=w.store!.rev,life=w.settlement.changes

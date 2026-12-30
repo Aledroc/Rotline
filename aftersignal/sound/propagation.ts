@@ -69,11 +69,21 @@ function stairs(scene:Scene,n:Node){
  }
  return out
 }
+// Portal geometry is immutable. Door and window state is evaluated separately
+// when crossing a portal, so only unobstructed segments can be shared.
+const segments=new WeakMap<Scene,WeakMap<Node,WeakMap<Node,boolean>>>()
 function free(scene:Scene,a:Node,b:Node){
+ let sceneCache=segments.get(scene)
+ if(!sceneCache)segments.set(scene,sceneCache=new WeakMap())
+ let row=sceneCache.get(a)
+ if(!row)sceneCache.set(a,row=new WeakMap())
+ const cached=row.get(b)
+ if(cached!==undefined)return cached
  const plan=scene.plans.get(a.space)
  const walls=plan?section(scene,plan,true).walls:scene.walls.query(between(a,b))
- for(const e of walls)if(e.level===levelOf(a)&&intersects(a,b,e.a,e.b))return false
- return true
+ const clear=!walls.some(e=>e.level===levelOf(a)&&intersects(a,b,e.a,e.b))
+ row.set(b,clear)
+ return clear
 }
 function direct(w:World,scene:Scene,a:Node,b:Node,rain:number){
  if(levelOf(a)!==levelOf(b))return
@@ -107,7 +117,7 @@ function direct(w:World,scene:Scene,a:Node,b:Node,rain:number){
 type Step={point:Node,cost:number,loss:number,street:boolean,via?:Node,gate?:string}
 /** Search in metres. A listener learns the last opening on the path, never a
  * target ID or the coordinates of a source concealed behind that opening. */
-export function propagate(w:World,source:Position,listener:Position,radius:number):Arrival|undefined{
+export function propagate(w:World,source:Position,listener:Position,radius:number,origin?:Node):Arrival|undefined{
  const d=distance(source,listener)
  if(d>=radius||radius<=0)return
  const scene=sceneOf(w),rain=conditions(w).rain?3:0
@@ -116,7 +126,7 @@ export function propagate(w:World,source:Position,listener:Position,radius:numbe
   return archived(w,source,listener,radius)
  }
  const node=(p:Position):Node=>({x:p.x,y:p.y,level:levelOf(p),space:planAt(scene,p)?.id??''})
- const from=node(source),to=node(listener)
+ const from=origin??node(source),to=node(listener)
  const directPath=direct(w,scene,from,to,rain)
  let best:Arrival|undefined=directPath&&directPath.cost<radius?directPath:undefined
  let limit=best?.cost??radius
@@ -176,8 +186,16 @@ function archived(w:World,source:Position,target:Position,radius:number):Arrival
  if(cost<radius)return {x:at.x,y:at.y,level:levelOf(target),gate,cost,loss}
 }
 
+const sources=new WeakMap<Cue,{scene:Scene,origin:Node}>()
 export function hear(w:World,cue:Cue,listener:Position){
- return propagate(w,cue,listener,loudness(cue))
+ const scene=sceneOf(w)
+ if(!scene)return propagate(w,cue,listener,loudness(cue))
+ let source=sources.get(cue)
+ if(!source||source.scene!==scene||source.origin.x!==cue.x||source.origin.y!==cue.y||source.origin.level!==levelOf(cue)){
+  source={scene,origin:{x:cue.x,y:cue.y,level:levelOf(cue),space:planAt(scene,cue)?.id??''}}
+  sources.set(cue,source)
+ }
+ return propagate(w,cue,listener,loudness(cue),source.origin)
 }
 const arrivals=new WeakMap<Cue,Map<string,Cue|null>>()
 export function audible(w:World,id:string){

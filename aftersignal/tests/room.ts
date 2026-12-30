@@ -11,10 +11,10 @@ import type {World} from '../sim.ts'
 import type {InventoryView,Receipt} from '../inventory/model.ts'
 
 /** Actual WS clients and a disposable copy of a save. Server restarts do not drain commands. */
-export async function roomTest(world:World,port:number){
+export async function roomTest(world:World,port:number,options:{newWorld?:boolean}={}){
  const dir=mkdtempSync(path(tmpdir(),'rotline-world-')),base=path(dir,'save.world.json')
  const key=world.region,file=key?base+'.'+key+'.world.json':base
- writeFileSync(file,JSON.stringify(world))
+ if(!options.newWorld)writeFileSync(file,JSON.stringify(world))
  let proc:ReturnType<typeof spawn>|undefined
  const errors:string[]=[]
  const read=()=>JSON.parse(readFileSync(file,'utf8')) as World

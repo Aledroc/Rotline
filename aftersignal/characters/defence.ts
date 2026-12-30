@@ -2,6 +2,7 @@ import {emit} from '../sound/events.ts'
 import {dist,move,visible,type Mob,type Point,type World} from '../sim.ts'
 import {level,practice} from './growth.ts'
 import {notify} from '../inventory/actors.ts'
+import {clearGrasp,held} from '../infected/grapple.ts'
 
 export type Push={start:number,x:number,y:number,weak:boolean,hp:number,duration:number}
 export function identifyMob(w:World,m:Mob){
@@ -10,7 +11,7 @@ export function identifyMob(w:World,m:Mob){
 }
 export function startPush(w:World,id:string,aim:Point){
  const p=w.players[id],trained=level(p,'melee')
- if(p.push||p.cool||p.hp<=0||w.driver===id)return
+ if(p.push||p.cool||p.hp<=0||w.driver===id||held(w,id))return
  if(p.carry.hands>=2){notify(w,id,'Для толчка нужна свободная рука');return}
  const angle=aim.x||aim.y?Math.atan2(aim.y,aim.x):p.motion.yaw
  const cost=trained>=7?7:9
@@ -34,13 +35,15 @@ export function advancePush(w:World,id:string){
   .sort((a,b)=>dist(p,a)-dist(p,b))[0]
  if(!z)return
  const guard=p.role==='guard'
- const distance=push.weak?.22:guard?1.12:.84
+ const heavy=z.form==='heavy'&&!guard
+ const distance=(push.weak?.22:guard?1.12:.84)*(heavy?.35:1)
  const start={x:z.x,y:z.y}
  for(let i=0;i<6;i++)move(w,z,push,distance*20/6)
  const repelled=z.strike?.target===id&&!z.strike.hit&&w.t-z.strike.start<12
  const blocked=dist(z,start)<distance*.5
  if(blocked&&!guard)p.cool+=4
- if(!blocked||guard||!push.weak){
+ if(!heavy&&(!blocked||guard||!push.weak)){
+  clearGrasp(w,z)
   z.strike=undefined
   z.stagger=w.t+(push.weak?3:guard?13:9)
   z.cool=Math.max(z.cool,z.stagger-w.t+2)

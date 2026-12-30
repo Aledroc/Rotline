@@ -1,9 +1,20 @@
 import {advanceAid} from './survival/aid.ts'
 import {attach,collapse,endOfLife,followTurned,movable,releaseDrag} from './survival/lifecycle.ts'
 import {canSprint,grip,metabolism} from './survival/conditions.ts'
-import {body,zones,vital,settlement,defaultRules,type Remains} from './survival/model.ts'
+import {body,zones,vital,settlement,defaultRules,type Remains,type Rules} from './survival/model.ts'
 import {wound,bleed} from './survival/trauma.ts'
 import {emit,type Cue} from './sound/events.ts'
+import {hear} from './sound/propagation.ts'
+import {direction as infectedDirection} from './infected/navigation.ts'
+import {detect,type Sight} from './infected/perception.ts'
+import {followStock,populate,releaseStock,type Origin} from './infected/origin.ts'
+import {call,pace,type Form} from './infected/forms.ts'
+import {bashHeardDoor} from './infected/barrier.ts'
+import {advanceGrasp,beginGrasp,clearGrasp,held,type Grasp} from './infected/grapple.ts'
+import {falling,hitBody,type HitZone} from './infected/body.ts'
+import {populationDeath,populationStep,preparePopulation,type Population} from './infected/population.ts'
+import {search as searchLastSeen} from './infected/search.ts'
+import {alertGroup} from './infected/alert.ts'
 import {advancePush,identifyMob,observeThreat,startPush} from './characters/defence.ts'
 import {observe,recordTrace,type Insight,type Trace} from './characters/expertise.ts'
 import {trackProgress} from './characters/motion.ts'
@@ -32,7 +43,7 @@ import {roleName} from './worldgen/roles.ts'
 import {stream} from './worldgen/spatial.ts'
 import {canAdvance,type RegionStream} from './worldgen/sync.ts'
 import data from './data.json' with {type:'json'}
-export const cfg={version:13,hz:20,walk:3.6,run:6,drive:12,reach:2.6,attack:12}
+export const cfg={version:14,hz:20,walk:3.6,run:6,drive:12,reach:2.6,attack:12}
 export type Point={x:number,y:number}
 export const dist=(a:Point,b:Point)=>Math.hypot(a.x-b.x,a.y-b.y)
 import {localNames,fieldSupplies} from './worldgen/scenario.ts'
@@ -49,11 +60,11 @@ export function hero(role:string,build=baseProfile(roles.includes(role as Role)?
  return {...character(build,now),...carry,...indoor,x:900,y:915,level:0,track:undefined as Track|undefined,role,hp:100,body:body(),vital:vital(1,now),...needs(),bag:{drink_01:1,pantry_07:1,carry_01:1,tools_04:role==='mechanic'?1:0,med_01:role==='medic'?3:1} as Record<string,number>,...weapon(),cool:0,light:false,online:true}
 }
 export type Mob=Position & {
- hp:number,cool:number,uid?:string,remains?:string,stagger?:number,strike?:{start:number,target:string,x:number,y:number,hit:boolean}
+ hp:number,cool:number,uid?:string,remains?:string,origin?:Origin,lootRoot?:string,populationGroup?:string,populationSlot?:number,form?:Form,rushUntil?:number,rushReady?:number,callAt?:number,callReady?:number,bashing?:boolean,doorAttack?:{id:string,hitAt:number},grasp?:Grasp,grab?:{target:string,locked:boolean},arms?:[number,number],legs?:[number,number],fallUntil?:number,stagger?:number,heardSeq?:number,heard?:Position & {until:number,seq:number,gate?:string},sight?:Sight,strike?:{start:number,target:string,x:number,y:number,hit:boolean}
 }
 export function fresh(){
  return {rules:defaultRules(''),settlement:settlement(),blood:undefined as (Position & {at:number})[]|undefined,fires:undefined as Position[]|undefined,nextMob:0,traces:[] as Trace[],insights:undefined as Insight|undefined,lost:{} as Record<string,Position>,store:undefined as Ledger|undefined,drops:[] as GroundItem[],exchange:0,offers:[] as {from:string,to:string,item:string,instance?:string,itemRev?:number,until:number,serial:number}[],campaign:campaign(),region:"",version:cfg.version,t:0,players:{} as Record<string,ReturnType<typeof hero>>,driver:'',fixed:false,power:false,sent:false,caseTaken:false,stored:false,spoiled:false,cold:18000,charge:0,fridge:false,lamps:false,radio:false,
- geo:undefined as GeoState|undefined,
+ geo:undefined as GeoState|undefined,population:undefined as Population|undefined,
  sites:data.sites.map((s):GeoSite=>({x:s.xM,y:s.yM,id:s.id,open:false,empty:false})),
  dead:[] as Remains[],
  noise:{x:0,y:0,end:0} as Position & {end:number},eventSerial:0,events:[] as Cue[],
@@ -314,7 +325,7 @@ export function canSleep(w:World,p:Hero){
  return p.hp>0&&!p.vital.drag&&(withinReach(w,p,bed(w),2.4)||!!usableBed(w,p))&&!p.body.some(b=>b.loss)&&p.food>5&&p.water>5&&
  !w.mobs.some(z=>dist(z,p)<10&&visible(w,z,p))&&!w.campaign.carrier
 }
-export function action(w:World,id:string,key:string,aim:Point,head=false){
+export function action(w:World,id:string,key:string,aim:Point,head=false,zone?:HitZone){
  const p=readyActor(w,id)
  if(p.vital.job){delete p.vital.job;p.vital.revision++;if(key!=='hit')return}
  if(p.hp<=0)return
@@ -384,9 +395,9 @@ export function action(w:World,id:string,key:string,aim:Point,head=false){
  const length=Math.hypot(aim.x,aim.y)||1
  const ray=(m:Point)=>{
  const dx=m.x-p.x,dy=m.y-p.y
- return dx*aim.x+dy*aim.y>0&&Math.abs(dx*aim.y-dy*aim.x)/length<=(head?.18:.36)
+ return dx*aim.x+dy*aim.y>0&&Math.abs(dx*aim.y-dy*aim.x)/length<=((head||zone==='head')?.18:.36)
  }
- const z=w.mobs.filter(m=>dist(m,p)<(gun?spec.range*3:2.4)&&(!gun||ray(m))&&visible(w,p,m,gun)).sort((a,b)=>dist(p,a)-dist(p,b))[0]
+ const z=w.mobs.filter(m=>dist(m,p)<(gun?spec.range*3:2.4)&&(!(gun||zone)||ray(m))&&visible(w,p,m,gun)).sort((a,b)=>dist(p,a)-dist(p,b))[0]
  if(!z)return
  const range=dist(p,z)
  if(gun&&Object.values(w.players).some(a=>a!==p&&a.online&&a.level===p.level&&dist(a,p)<range&&ray(a)))return
@@ -398,11 +409,13 @@ export function action(w:World,id:string,key:string,aim:Point,head=false){
   z.strike=undefined;z.cool=9
   practice(w,id,{skill:'melee',op:'parry',object:identifyMob(w,z),source:'Отражение удара'})
  }
- z.hp-=gun?spec.damage*(head?1.6:1)*falloff:tool?.durability?definition(tool.definitionId).damage:34
+ const base=gun?spec.damage*falloff:tool?.durability?definition(tool.definitionId).damage:34
+ hitBody(w,z,base,zone??(gun&&head?'head':'torso'))
+ if(z.hp<=0){releaseStock(w,z);populationDeath(w,z)}
  w.mobs=w.mobs.filter(m=>m.hp>0)
  if(z.remains)followTurned(w)
  }}
-export type Input=Point & {run:boolean,slow:boolean,quiet?:boolean,tiles?:RegionStream}
+export type Input=Point & {run:boolean,slow:boolean,quiet?:boolean,resist?:boolean,autoResist?:boolean,viewRadius?:number,tiles?:RegionStream}
 type Hero=ReturnType<typeof hero>
 export function stepRoom(w:World,inputs:Map<string,Input>){
  if(!inputs.size)return
@@ -466,7 +479,7 @@ export function tick(w:World,inputs:Map<string,Input>){
  const speed=(p.vital.drag?.7:d.quiet?.9:d.slow?1.7:p.carry.cart?2.45:sprint?cfg.run:p.bag.power_05?2.7:cfg.walk)*(ratio>1?.85:1)
  const injured=p.body.some(z=>z.loss>=.5)
  const {x,y}=p
- move(w,p,d,car?cfg.drive:speed*(injured?.75:1)*(leg>=45&&(p.support??0)<=w.t?.65:1)*(p.food<25&&p.bag.power_05?.9:1),car,d.tiles,p.carry.cart)
+ if(!held(w,id))move(w,p,d,car?cfg.drive:speed*(injured?.75:1)*(leg>=45&&(p.support??0)<=w.t?.65:1)*(p.food<25&&p.bag.power_05?.9:1),car,d.tiles,p.carry.cart)
  const moving=!car&&(p.x!==x||p.y!==y)
  trackProgress(w,id,x,y,car,sprint,d.slow)
  if(p.push)advancePush(w,id)
@@ -489,8 +502,19 @@ export function tick(w:World,inputs:Map<string,Input>){
  if(car)Object.assign(w.sites[1],{x:p.x,y:p.y,track:p.track})
  }
  for(const z of w.mobs){
+ if(z.lootRoot)followStock(w,z)
  if(z.cool)z.cool--
- if(z.stagger&&w.t<z.stagger)continue
+ for(const event of w.events){
+  if(event.seq<=(z.heardSeq??0))continue
+  z.heardSeq=event.seq
+  if(event.emitter&&event.emitter===z.uid)continue
+  const arrival=hear(w,event,z)
+  if(arrival)z.heard={x:arrival.x,y:arrival.y,level:arrival.level,until:w.t+160,seq:event.seq,gate:arrival.gate}
+ }
+ if(falling(w,z))continue
+ if(z.stagger&&w.t<z.stagger){clearGrasp(w,z);continue}
+ if(advanceGrasp(w,z,inputs)||z.stagger&&w.t<z.stagger)continue
+ if(z.callAt&&w.t>=z.callAt)call(w,z,false)
  if(z.strike){
  const a=z.strike,elapsed=(w.t-a.start)/cfg.hz
  const victim=w.players[a.target]
@@ -499,29 +523,43 @@ export function tick(w:World,inputs:Map<string,Input>){
  const dx=victim.x-z.x,dy=victim.y-z.y
  if(dx*a.x+dy*a.y>=Math.cos(32.5*Math.PI/180)*Math.hypot(dx,dy)){
  a.hit=true
- wound(w,a.target,(w.t+w.mobs.indexOf(z))%zones.length,cfg.attack,w.t%3===0?'cut':'scratch')
+ wound(w,a.target,z.form==='crawling'?6+(w.t%6):(w.t+w.mobs.indexOf(z))%zones.length,cfg.attack,w.t%3===0?'cut':'scratch')
  emit(w,{x:victim.x,y:victim.y,level:victim.level,t:w.t,type:'hurt'})
  if(victim.hp<=0)collapse(w,a.target)
- else grip(w,a.target)
+ else{
+  grip(w,a.target)
+  if(w.geo&&stream(w.store?.seed??w.region,'grasp',identifyMob(w,z),w.t)()<.5)beginGrasp(w,z,a.target)
+ }
  }
  }
  continue
  }
  z.strike=undefined
  }
- const p=Object.entries(w.players).filter(([id,a])=>a.online&&a.hp>0&&id!==w.driver&&dist(a,z)<13&&visible(w,z,a)).sort((a,b)=>dist(a[1],z)-dist(b[1],z))[0]?.[1]
- const q=w.noise.end>w.t&&(w.noise.level??0)===(z.level??0)&&dist(w.noise,z)<28?w.noise:p
+ const focus=w.geo?detect(w,z):undefined
+ const p=w.geo?(focus?w.players[focus]:undefined):Object.entries(w.players).filter(([id,a])=>a.online&&a.hp>0&&id!==w.driver&&dist(a,z)<13&&visible(w,z,a)).sort((a,b)=>dist(a[1],z)-dist(b[1],z))[0]?.[1]
+ if(p){call(w,z,true);alertGroup(w,z)}
+ if(!p&&bashHeardDoor(w,z))continue
+ if(p)delete z.doorAttack
+ const remembered=z.heard&&z.heard.until>w.t&&dist(z,z.heard)>.85?z.heard:undefined
+ const legacy=!w.geo&&w.noise.end>w.t&&(w.noise.level??0)===(z.level??0)&&dist(w.noise,z)<28?w.noise:undefined
+ const search=!p&&!remembered&&w.geo?searchLastSeen(w,z):undefined
+ const q=w.geo?p??remembered??search:legacy??p
  observeThreat(w,z,q===p&&p?Object.keys(w.players).find(id=>w.players[id]===p):undefined)
  if(!q)continue
- if(q===p&&!z.cool&&dist(z,p)<=1.25&&visible(w,z,p,false)){
+ if(q===p&&!z.cool&&!z.arms?.every(damage=>damage>=45)&&dist(z,p)<=1.25&&visible(w,z,p,false)){
  const dx=p.x-z.x,dy=p.y-z.y,len=Math.hypot(dx,dy)
  z.strike={start:w.t,target:Object.keys(w.players).find(id=>w.players[id]===p)!,x:len?dx/len:1,y:len?dy/len:0,hit:false}
  }else if(dist(z,q)>.85){
   const before={...z}
-  move(w,z,{x:q.x-z.x,y:q.y-z.y},2)
+  const heading=infectedDirection(w,z,q)
+  if(heading)move(w,z,heading,pace(w,z,!!p))
+  if(z.lootRoot)followStock(w,z)
+  if(z.sight&&dist(z,before)>.001)z.sight.yaw=Math.atan2(z.y-before.y,z.x-before.x)
   if(w.t%20===0&&dist(z,before)>.02)recordTrace(w,z)
  }
  }
+ populationStep(w,inputs)
  endOfLife(w)
 }
 
@@ -562,9 +600,9 @@ export function spawnHero(w:World,role:string,index=0,build?:Profile){
  p.x=w.sites[0].x;p.y=w.sites[0].y-5
  return p
 }
-export function district(key:string,scene?:Scene){
+export function district(key:string,scene?:Scene,rules?:Rules){
  const w=fresh()
- w.rules=defaultRules(key)
+ w.rules=rules??defaultRules(key)
  if(scene){
   const {header:h,places}=scene.map
   if(key!==h.id)throw Error('Неизвестный регион')
@@ -584,6 +622,9 @@ export function district(key:string,scene?:Scene){
   }
   checkLots(w)
   initialize(w)
+  const startingPlaces=new Map(w.mobs.map((mob,j)=>[mob,2+j%3]))
+  if(rules)preparePopulation(w)
+  w.mobs.forEach(z=>populate(w,z,startingPlaces.get(z)!))
   return w
  }
  if(!key){checkLots(w);return w}

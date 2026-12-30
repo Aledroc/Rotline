@@ -22,12 +22,14 @@ import {bindScene,type Scene} from './worldgen/scene.ts'
 import {decodeTiles,receiveTiles} from './worldgen/sync.ts'
 import {gameMap,mapView,zoomMap} from './cartography.ts'
 import {drawDistrict} from './district-view.ts'
+import {aimParts} from './infected/aim.ts'
+import type {HitZone} from './infected/body.ts'
 // Explicit archive keys include the empty string. First-time profiles start in the authored district.
 const previousHero=sessionStorage.player||localStorage.getItem('after-'+new URLSearchParams(location.search).get('player'))
 if(localStorage.getItem('district')===null&&!previousHero)localStorage.setItem('district',TRAINING)
 let selected=()=>localStorage.getItem('district')??''
 import {Matrix} from 'pixi.js'
-import {bed,canSleep,zones,lootRequest,doorRequest,cooling,ready,caseSpot,loadWatts,dist,interaction,target,title,inside,door,visible,type World,type Point} from './sim.ts'
+import {bed,canSleep,zones,lootRequest,doorRequest,cooling,ready,caseSpot,loadWatts,dist,interaction,target,title,inside,door,visible,type World,type Point,type Mob} from './sim.ts'
 const $=(id:string)=>document.getElementById(id)!
 $('sources').onclick=()=>($('credits') as HTMLDialogElement).showModal()
 const saved=selected()
@@ -126,7 +128,7 @@ $('enter').onclick=async()=>{
  }
  $('start').style.display='none';$('hud').hidden=false
  const actor=w.players[id]
- if(welcomed!==actor.vital.life){roster.sync(actor.profile);welcomed=actor.vital.life}
+ if(welcomed!==actor.vital.life){roster.sync(actor.profile);welcomed=actor.vital.life;send()}
  if(health.update(w))openHealth()
  const fresh=stream(w.events)
  const attacked=fresh.some(a=>a.type==='hurt'&&dist(a,actor)<.5&&a.level===actor.level)
@@ -151,14 +153,14 @@ const matrix=new Matrix()
 function vector(x:number,y:number){return matrix.applyInverse({x,y})}
 function aimZone(){
  const p=w.players[id]
- let best=Infinity,match:{x:number,y:number,head:boolean}|undefined
+ let best=Infinity,match:{x:number,y:number,zone:HitZone,dx:number,dy:number,r:number}|undefined
  for(const m of w.mobs){
  const x=m.x-p.x,y=m.y-p.y
  const screen=matrix.apply({x,y})
- for(const head of [true,false]){
- const delta=Math.hypot(mouse.x-innerWidth/2-screen.x,mouse.y-innerHeight/2-screen.y+(head?1.8:1.15)*zoom)
- if(delta<best&&delta<(head?.42:.58)*zoom&&visible(w,p,m)){
- best=delta;match={x,y,head}
+ for(const part of aimParts(m,w.t)){
+ const delta=Math.hypot(mouse.x-innerWidth/2-screen.x-part.x*zoom,mouse.y-innerHeight/2-screen.y-part.y*zoom)/(part.r*zoom)
+ if(delta<best&&delta<1&&visible(w,p,m)){
+ best=delta;match={x,y,zone:part.zone,dx:part.x,dy:part.y,r:part.r}
  }
  }
  }
@@ -177,10 +179,13 @@ function send(key=''){
   }
  }
  const held=(s:string)=>+keys.has(s)
- const zone=key==='hit'&&w.players[id].ammo?aimZone():undefined
+ const zone=key==='hit'?aimZone():undefined
  const a=zone??(key?vector(mouse.x-innerWidth/2,mouse.y-innerHeight/2):vector(held('KeyD')-held('KeyA'),held('KeyS')-held('KeyW')))
- ws.send(JSON.stringify({x:a.x,y:a.y,key,item:key==='KeyP'?inventory()[choice]:undefined,serial:w.offers.find(o=>o.to===id)?.serial,head:zone?.head,door:key==='KeyE'?doorRequest(w,id):undefined,loot:key==='KeyE'?lootRequest(w,id):undefined,run:keys.has('ShiftLeft'),slow:keys.has('KeyC'),quiet:keys.has('KeyZ')}))
+ const viewRadius=Math.SQRT2*Math.hypot(innerWidth/2,innerHeight)/zoom+5
+ ws.send(JSON.stringify({x:a.x,y:a.y,key,item:key==='KeyP'?inventory()[choice]:undefined,serial:w.offers.find(o=>o.to===id)?.serial,head:zone?.zone==='head',hitZone:zone?.zone,door:key==='KeyE'?doorRequest(w,id):undefined,loot:key==='KeyE'?lootRequest(w,id):undefined,run:keys.has('ShiftLeft'),slow:keys.has('KeyC'),quiet:keys.has('KeyZ'),resist:keys.has('Space'),autoResist:localStorage.getItem('autoResist')==='true',viewRadius}))
 }
+window.addEventListener('rotline-resist-mode',()=>send())
+window.addEventListener('resize',()=>send())
 onkeydown=e=>{
  if(e.repeat)return
  if(e.code==='F2'){e.preventDefault();textSize(!document.body.classList.contains('large'));return}
@@ -277,7 +282,7 @@ canvas.onmousedown=e=>{mouse={x:e.clientX,y:e.clientY};if(!e.button&&!document.h
 canvas.onwheel=e=>{
  if(showMap&&showFloor)return
  if(showMap&&w?.geo)zoomMap(e.deltaY)
- else zoom=Math.min(35,Math.max(11,zoom-Math.sign(e.deltaY)*2))
+ else {zoom=Math.min(35,Math.max(11,zoom-Math.sign(e.deltaY)*2));send()}
 }
 function polygon(color:string,...points:number[][]){
  c.fillStyle=color;c.beginPath();for(const [x,y] of points)c.lineTo(x,y);c.closePath();c.fill()
@@ -513,11 +518,14 @@ function drawFrame(){
    c.restore()
   })
  }
- function person(q:Point,color:string,enemy=false){
+ function person(q:Point,color:string,enemy=false,form?:string,calling=false,fallUntil?:number,body?:Mob){
  const [x,y]=xy(q.x,q.y)
  queue(q,()=>{
  c.save();c.translate(x,y);c.scale(k/20,k/20)
  oval(0,0,16,6,'#10191788')
+ if(form==='heavy')c.scale(1.25,1)
+ if(form==='crawling')c.scale(1.15,.5)
+ else if(fallUntil!==undefined)c.scale(1,Math.max(.5,Math.min(1,.5+(fallUntil-w.t)/28)))
  if(q===p){c.strokeStyle='#ffcb74';c.beginPath();c.ellipse(0,0,18,8,0,0,7);c.stroke()}
  const step=q===p&&['KeyW','KeyS','KeyA','KeyD'].some(code=>keys.has(code))?Math.sin(w.t*.8)*3:0
  for(const j of [-1,1]){c.fillStyle='#1d282c';c.fillRect(j*5-3,-20,7,19+j*step)}
@@ -525,12 +533,20 @@ function drawFrame(){
  polygon('#101e2588',[-10,-32],[-3,-29],[-3,-15],[-10,-20])
  oval(0,-36,7,8,enemy?'#97a185':'#e5af7e');oval(-1,-40,8,5,enemy?'#4f493c':'#26383a')
  if(enemy)oval(3,-36,3,1,'#ff583f')
+ if(calling){c.strokeStyle='#ffcb74';c.lineWidth=2;c.beginPath();c.arc(0,-38,12,Math.PI,Math.PI*2);c.stroke()}
  c.fillStyle='#303c38';c.fillRect(-12,-29,7,13)
  c.fillStyle=color;c.fillRect(7,-30,6,enemy?7:13)
+ if(body){
+  c.fillStyle=health.privacy()?'#d8c8a9':'#d8523e'
+  for(let i=0;i<2;i++){
+   if((body.arms?.[i]??0)>0)c.fillRect(i?8:-10,-26,4,(body.arms![i]>=45?5:3))
+   if((body.legs?.[i]??0)>0)c.fillRect(i?3:-7,-10,4,(body.legs![i]>=45?5:3))
+  }
+ }
  if(q===p&&p.ammo){c.translate(0,-22);c.rotate(Math.atan2(mouse.y-H/2,mouse.x-W/2));c.translate(0,22);c.fillStyle='#172327';c.fillRect(9,-24,14,4)}
  c.restore()})
  }
- for(const z of w.mobs)if(dist(p,z)<rad&&visible(w,p,z))person(z,z.strike&&w.t-z.strike.start<12?'#ff9b42':'#a24e3d',true)
+ for(const z of w.mobs)if(dist(p,z)<rad&&visible(w,p,z))person(z,z.bashing||z.strike&&w.t-z.strike.start<12?'#ff9b42':z.form==='fresh'?'#bc6b52':z.form==='limping'?'#877a5c':z.form==='caller'?'#aa7865':'#a24e3d',true,z.form,!!z.callAt,z.fallUntil,z)
  for(const [key,a] of Object.entries(w.players))if(key!==id&&(a.online||a.vital.down)&&key!==w.driver&&visible(w,p,a))survivor(key)
  if(id!==w.driver&&p.online)survivor(id)
  for(const hero of Object.values(w.players))if(hero.online&&hero.carry?.cart&&visible(w,p,hero)){
@@ -539,12 +555,14 @@ function drawFrame(){
  }
  objects.sort((a,b)=>a[0]-b[0]).forEach(o=>o[1]())
  paintLabels()
- if(p.ammo){
  const hit=aimZone()
  if(hit){
- const [x,y]=xy(p.x+hit.x,p.y+hit.y,hit.head?1.8:1.15)
- c.beginPath();c.arc(x,y,zoom*(hit.head?.42:.58),0,2*Math.PI);c.strokeStyle=hit.head?'#ff785f':'#ffd879';c.lineWidth=2;c.stroke()
- }
+ const [x,y]=xy(p.x+hit.x,p.y+hit.y)
+ const ax=x+hit.dx*zoom,ay=y+hit.dy*zoom
+ c.save();c.beginPath();c.arc(ax,ay,zoom*hit.r,0,2*Math.PI);c.strokeStyle=hit.zone==='head'?'#ff785f':'#ffd879';c.lineWidth=2;c.stroke()
+ c.fillStyle='#ffedc5';c.font='12px sans-serif';c.textAlign='left'
+ c.fillText(hit.zone==='head'?'Голова':hit.zone==='torso'?'Торс':hit.zone.endsWith('Arm')?'Рука':'Нога',ax+zoom*hit.r+4,ay)
+ c.restore()
  }
  if(p.light)glow(W/2,H/2,210,'#ffdf9255')
  for(const e of w.events){
@@ -565,6 +583,7 @@ function drawFrame(){
  const injuries=p.body.map((z,i)=>z.trauma?zones[i]+' · '+z.wound+' · '+Math.ceil(z.trauma)+(z.bandaged?' · бинт':z.loss?' · −'+z.loss+'/с':''):'').filter(Boolean)
  const loss=lossRate(p)
  const status=[]
+ if(w.mobs.some(z=>z.grab?.target===id))status.push(localStorage.getItem('autoResist')==='true'?'Захват · автоматическое сопротивление':'Захват · удерживайте пробел')
  if(p.vital.drag)status.push('Перенос тела · E оставить')
  if(p.vital.syndrome)status.push('◎ Синдром укуса · H')
  if(p.vital.wet>60)status.push('Промокание · укройтесь от дождя')

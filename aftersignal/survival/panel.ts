@@ -7,15 +7,22 @@ import {localCare,memories,phase,readings,remaining,reserves} from './summary.ts
 
 export function healthPanel(id:string,send:(packet:object)=>void,create:(fn:(code:string)=>void)=>void){
  const popup=get<HTMLDialogElement>('health'),pick=get<HTMLSelectElement>('bodyZone')
- const injured=get('injuryHint'),mild=get('gore')
+ const injured=get('injuryHint'),mild=get('gore'),automatic=get('autoResist')
  const hint=diagram(),art=diagram(i=>select(view!.who,i))
  const hudText=tag('span')
  const privacy=()=>localStorage.getItem('lessBlood')==='true'
  function display(){
   selected(mild,privacy())
   mild.textContent=privacy()?'Показать кровь':'Скрыть кровь'
+  const enabled=localStorage.getItem('autoResist')==='true'
+  selected(automatic,enabled)
+  automatic.textContent=enabled?'Автосопротивление включено':'Автосопротивление выключено'
  }
  mild.onclick=()=>{localStorage.setItem('lessBlood',String(!privacy()));display()}
+ automatic.onclick=()=>{
+  localStorage.setItem('autoResist',String(localStorage.getItem('autoResist')!=='true'))
+  display();window.dispatchEvent(new Event('rotline-resist-mode'))
+ }
  display()
  for(const [i,name] of zones.entries()){
   const option=tag('option',name)
@@ -39,6 +46,7 @@ export function healthPanel(id:string,send:(packet:object)=>void,create:(fn:(cod
  }
  function open(){
   if(shown())return
+  display()
   state.clear();view=undefined;lastPaint=-1
   get('patients').replaceChildren();get('careActions').replaceChildren()
   get('careMain').hidden=true

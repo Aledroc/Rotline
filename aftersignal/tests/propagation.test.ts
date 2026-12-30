@@ -1,12 +1,87 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {emit,newCues} from '../sound/events.ts'
-import {propagate} from '../sound/propagation.ts'
+import {hear,propagate} from '../sound/propagation.ts'
 import {worldFrame,commonFrame} from '../inventory/public.ts'
 import {floorOf} from '../interiors/layout.ts'
-import {pointOf,setOpen} from '../worldgen/scene.ts'
+import {pointOf,setOpen,traversable} from '../worldgen/scene.ts'
 import {distance} from '../worldgen/spatial.ts'
 import {scene,ward} from './ward.ts'
+import {tick,type Mob} from '../sim.ts'
+import {restore} from '../persistence.ts'
+
+test('Слух заражённого · запоминает доступный проём и не раскрывает цель клиенту',()=>{
+ for(const opened of [false,true]){
+  const {w,p,inputs}=ward(1)
+  const plan=scene.plans.get(w.sites[3].plan!)!
+  const heavy=floorOf(scene,plan)!.walls.find(e=>e.heavy)!
+  const side=plan.walls.find(e=>e.kind==='door'&&e.a.y===975)!
+  setOpen(w,side,opened)
+  Object.assign(p,{x:1013.7,y:971})
+  const z:Mob={x:1010,y:966,hp:100,cool:0}
+  w.mobs=[z]
+  emit(w,{x:p.x,y:p.y,type:'shot',t:w.t,radius:58})
+  tick(w,inputs)
+  assert.ok(z.heard)
+  assert.ok(distance(z.heard,pointOf(opened?side:heavy))<.01)
+  assert.equal(JSON.parse(worldFrame(w,'p')).mobs[0].heard,undefined)
+ }
+})
+
+test('Слух заражённого · старый неслышимый звук не появляется после открытия двери',()=>{
+ const {w,p,inputs}=ward(1)
+ const plan=scene.plans.get(w.sites[3].plan!)!
+ const side=plan.walls.find(e=>e.kind==='door'&&e.a.y===975)!
+ Object.assign(p,{x:1013.7,y:971})
+ const z:Mob={x:1010,y:966,hp:100,cool:0}
+ w.mobs=[z]
+ emit(w,{x:p.x,y:p.y,type:'shot',t:w.t,radius:22})
+ tick(w,inputs)
+ assert.equal(z.heard,undefined)
+ setOpen(w,side,true)
+ tick(w,inputs)
+ assert.equal(z.heard,undefined)
+ emit(w,{x:p.x,y:p.y,type:'shot',t:w.t,radius:22})
+ tick(w,inputs)
+ assert.ok(z.heard)
+ assert.ok(distance(z.heard,pointOf(side))<.01)
+})
+
+test('Слух заражённого · доходит до бокового входа по проходимому маршруту',()=>{
+ const {w,p,inputs}=ward(1)
+ const plan=scene.plans.get(w.sites[3].plan!)!
+ const side=plan.walls.find(e=>e.kind==='door'&&e.a.y===975)!
+ setOpen(w,side,true)
+ Object.assign(p,{x:1013.7,y:971})
+ const z:Mob={x:1010,y:966,hp:100,cool:0}
+ w.mobs=[z]
+ emit(w,{x:p.x,y:p.y,type:'shot',t:w.t,radius:58})
+ for(let i=0;i<120;i++){
+  const before={...z}
+  tick(w,inputs)
+  assert.ok(traversable(scene,w,before,z),'перемещение пересекает стену')
+ }
+ assert.ok(distance(z,pointOf(side))<1)
+})
+
+test('Слух заражённого · память и обработанное событие сохраняются при перезапуске',()=>{
+ const {w,p,inputs}=ward(1)
+ const plan=scene.plans.get(w.sites[3].plan!)!
+ const side=plan.walls.find(e=>e.kind==='door'&&e.a.y===975)!
+ setOpen(w,side,true)
+ Object.assign(p,{x:1013.7,y:971})
+ const z:Mob={x:1010,y:966,hp:100,cool:0}
+ w.mobs=[z]
+ emit(w,{x:p.x,y:p.y,type:'shot',t:w.t,radius:58})
+ tick(w,inputs)
+ const saved=JSON.parse(JSON.stringify(w))
+ const next=restore(saved,'training',scene)
+ assert.deepEqual(next.mobs[0].heard,z.heard)
+ assert.equal(next.mobs[0].heardSeq,z.heardSeq)
+ next.players.p.online=true
+ tick(next,inputs)
+ assert.equal(next.mobs[0].heard?.until,z.heard?.until)
+})
 
 test('Акустика участка · при открытии боковой двери меняется направление выстрела',()=>{
  const {w,p,q}=ward()
@@ -41,6 +116,24 @@ test('Акустика участка · при открытии боковой 
  assert.ok(distance(second,pointOf(side))<.01)
  assert.equal(second.loss,4)
  assert.equal(JSON.parse(worldFrame(w,'p')).events[0].cost,0)
+})
+
+test('Кэш акустики · состояние двери и координаты источника учитываются заново',()=>{
+ const {w,p,q}=ward()
+ const plan=scene.plans.get(w.sites[3].plan!)!
+ const heavy=floorOf(scene,plan)!.walls.find(e=>e.heavy)!
+ const side=plan.walls.find(e=>e.kind==='door'&&e.a.y===975)!
+ Object.assign(p,{x:1013.7,y:971})
+ Object.assign(q,{x:1010,y:966})
+ const cue={seq:1,x:p.x,y:p.y,type:'shot',t:w.t,radius:58}
+ assert.equal(hear(w,cue,q)?.gate,heavy.id)
+ setOpen(w,side,true)
+ assert.equal(hear(w,cue,q)?.gate,side.id)
+ cue.x=q.x;cue.y=q.y
+ assert.equal(hear(w,cue,q)?.cost,0)
+ setOpen(w,side,false)
+ cue.x=p.x;cue.y=p.y
+ assert.equal(hear(w,cue,q)?.gate,heavy.id)
 })
 
 test('Акустика больницы · дальность, обход стены, лестница и дождь на улице',()=>{
