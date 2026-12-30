@@ -45,7 +45,9 @@ export type Equipment={
  heatUntil?:number,lightUntil?:number,torchId?:string,mark?:Position & {label:string,until:number},marketCredit?:number,
  bonus?:{until:number,food:number},support?:number,fever?:number,panic?:number,
  gunId?:string,roundDef?:string,magDef?:string,knowledge?:string[],mending?:number,quietUntil?:number,
- singleLoad?:{gun:string,source:string,gunRev:number,sourceRev:number,hp:number,start:number,until:number,kind:'round'|'clip'},weaponLoad?:{start:number,until:number,kind:'round'|'clip'},
+ singleLoad?:{gun:string,source:string,gunRev:number,sourceRev:number,hp:number,start:number,until:number,kind:'round'|'clip'},
+ longReload?:{gun:string,source:string,gunRev:number,sourceRev:number,hp:number,start:number,until:number,committed:boolean},
+ weaponLoad?:{start:number,until:number,kind:'round'|'clip'|'magazine'},
  clearJam?:{gun:string,until:number,hp:number},cycleWeapon?:{gun:string,until:number,hp:number},weaponCycle?:'needed'|'cycling',weaponFault?:'jammed'|'clearing'|'broken',weaponDef?:string,weaponAmmo?:string,weaponSpread?:number,weaponReserve?:number
 }
 export type GroundItem=Position & {id:string,definitionId:string,count:number,cart?:boolean}

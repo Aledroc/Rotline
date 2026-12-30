@@ -24,12 +24,12 @@ function armed(model:typeof models[number]){
 for(const model of models){
  const [gunType,magType,round,capacity]=model
  test('Магазин длинного оружия · смена, патронник и перезапуск '+gunType,()=>{
-  const {w,p,s,old}=armed(model),spare=grant(w,'p',magType)
+  const {w,p,s,old,run}=armed(model),spare=grant(w,'p',magType)
   grant(w,'p',round,4);assert.equal(fillMagazine(w,'p',spare),'')
   const before=total(s,round),oldMass=mass(s,spare),carried=load(s,'p')
   assert.equal(p.bag[round],0)
   assert.equal(JSON.parse(commonFrame(w)+'}').players.p.weaponReserve,4)
-  action(w,'p','KeyR',{x:1,y:0})
+  action(w,'p','KeyR',{x:1,y:0});assert.equal(p.ammo,3);run(41)
   assert.equal(p.ammo,5);assert.equal(p.chamber,true);assert.equal(old.magRounds,2)
   assert.equal(spare.parent,personal(s,'p','loaded').id)
   assert.equal(total(s,round),before);assert.equal(load(s,'p'),carried);assert.equal(mass(s,spare),oldMass-4*(round==='ammo_01'?12:14))
@@ -37,7 +37,7 @@ for(const model of models){
   const copy=restore(JSON.parse(JSON.stringify(w)),'training',scene)
   assert.equal(copy.store!.items[old.id].magRounds,2);assert.equal(copy.players.p.ammo,5)
   action(w,'p','hit',{x:1,y:0},false,undefined,()=>.5);p.cool=0
-  action(w,'p','KeyR',{x:1,y:0})
+  action(w,'p','KeyR',{x:1,y:0});run(41)
   assert.equal(p.ammo,3);assert.equal(spare.magRounds,3);assert.equal(old.parent,personal(s,'p','loaded').id)
   assert.equal(total(s,round),before-1);assert.ok(verify(s))
  })
@@ -117,11 +117,11 @@ test('Магазины · закрытая сумка не отдаёт запа
 })
 
 for(const model of [models[0],models[1]])test('Магазин · можно заменить полный установленный '+model[1],()=>{
- const {w,p,s,old}=armed(model)
+ const {w,p,s,old,run}=armed(model)
  grant(w,'p',model[2],model[3]-2);assert.equal(loadWeapon(w,'p'),'')
  assert.equal(p.ammo,model[3]+1)
  const spare=grant(w,'p',model[1]);grant(w,'p',model[2],4);assert.equal(fillMagazine(w,'p',spare),'')
- const before=total(s,model[2]);action(w,'p','KeyR',{x:1,y:0})
+ const before=total(s,model[2]);action(w,'p','KeyR',{x:1,y:0});run(41)
  assert.equal(old.magRounds,model[3]);assert.equal(p.ammo,5);assert.equal(total(s,model[2]),before)
  assert.ok(verify(s))
 })

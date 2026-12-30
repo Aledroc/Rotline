@@ -58,7 +58,7 @@ export function stopInventory(w:World,id:string,code='INTERRUPTED'){
 type Context=ReturnType<typeof reachables>
 function check(w:World,id:string,c:Request,ctx:Context){
  const p=w.players[id],s=w.store!
- if(!p.online||p.wake||p.job||p.push||p.swing||p.vital.job||p.vital.drag||p.reloading||p.clearJam||p.cycleWeapon||p.singleLoad||p.hp<=0||w.driver===id)return 'BUSY'
+ if(!p.online||p.wake||p.job||p.push||p.swing||p.vital.job||p.vital.drag||p.reloading||p.clearJam||p.cycleWeapon||p.singleLoad||p.longReload||p.hp<=0||w.driver===id)return 'BUSY'
  if(c.type==='Search'||c.type==='Dismantle'){
   if((w.geo?.changes[c.from.id]?.rev??s.roots[c.from.id]?.rev??0)!==c.from.rev)return 'STALE_CONTAINER'
   const b=ctx.contacts.find(v=>v.id===c.from.id&&!!v.break===(c.type==='Dismantle')&&

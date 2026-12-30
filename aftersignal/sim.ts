@@ -349,6 +349,7 @@ export function action(w:World,id:string,key:string,aim:Point,head=false,zone?:H
  if(p.clearJam){delete p.clearJam;if(key==='KeyR'||key==='Escape')return}
  if(p.cycleWeapon){delete p.cycleWeapon;if(key==='KeyR'||key==='Escape')return}
  if(p.singleLoad){delete p.singleLoad;if(key==='KeyR'||key==='Escape')return}
+ if(p.longReload){delete p.longReload;if(key==='KeyR'||key==='Escape')return}
  if(p.vital.drag){if(key==='Escape'||key==='KeyE')releaseDrag(w,p);return}
  if(p.wake){p.wake=0;return}
  if(p.push){if(key==='Escape')delete p.push;return}
@@ -424,6 +425,14 @@ export function action(w:World,id:string,key:string,aim:Point,head=false,zone?:H
    p.singleLoad={gun:stuck.id,source:source.id,gunRev:stuck.rev,sourceRev:source.rev,hp:p.hp,start:w.t,until:w.t+Math.ceil(cfg.hz*(kind==='clip' ? .9 : .5)),kind}
    delete p.notice
    return
+  }
+  if(stuck&&['ranged_05','ranged_07','ranged_08'].includes(stuck.definitionId)&&stuck.durability>0&&!(p.ammo>0&&!p.chamber)){
+   const spec=weaponInfo(w,id),mag=chosen??magazineSpare(w,id,spec.mag,true)
+   if(mag?.definitionId===spec.mag&&(mag.magRounds??0)>0){
+    p.longReload={gun:stuck.id,source:mag.id,gunRev:stuck.rev,sourceRev:mag.rev,hp:p.hp,start:w.t,until:w.t+Math.ceil(cfg.hz*2.05),committed:false}
+    delete p.notice
+    return
+   }
   }
   if(p.gunId&&w.store?.items[p.gunId]?.definitionId!=='ranged_01'){
    const code=loadWeapon(w,id,chosen)
@@ -584,6 +593,25 @@ export function tick(w:World,inputs:Map<string,Input>){
    const code=loadWeapon(w,id,source)
    if(code)notify(w,id,code)
    else emit(w,{x:p.x,y:p.y,level:p.level,type:'use',action:'load',radius:4,t:w.t})
+  }
+ }
+ if(p.longReload){
+  const job=p.longReload,s=w.store!,gun=firearm(w,id),source=s.items[job.source],elapsed=(w.t-job.start)/cfg.hz
+  const invalid=!job.committed&&(!source||source.rev!==job.sourceRev||rootOf(s,source).owner!==id||line(s,source).some(v=>'sealed' in v&&v.sealed)||gun?.rev!==job.gunRev)
+  if(d.x||d.y||p.hp<job.hp||gun?.id!==job.gun||invalid)delete p.longReload
+  else if(!job.committed&&elapsed>=1.35){
+   const chamber=p.chamber
+   delete p.longReload
+   const code=loadWeapon(w,id,source)
+   if(code)notify(w,id,code)
+   else{
+    if(!chamber&&p.ammo>0)p.chamber=false
+    job.committed=true;p.longReload=job
+    emit(w,{x:p.x,y:p.y,level:p.level,type:'use',action:'load',radius:4,t:w.t})
+   }
+  }else if(job.committed){
+   if(elapsed>=1.68&&p.ammo>0&&!p.chamber)p.chamber=true
+   if(w.t>=job.until)delete p.longReload
   }
  }
  if(p.perkToast&&w.t>=p.perkToast.until)delete p.perkToast
