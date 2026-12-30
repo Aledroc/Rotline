@@ -694,6 +694,7 @@ function drawFrame(){
  if(w.drops?.some(b=>dist(p,b)<1.4))status.push('I · Рядом есть вещи')
  if(p.carry?.massG>p.carry?.comfortG)status.push('Перегруз · '+(p.carry.massG/1000).toFixed(1)+' кг · '+(p.carry.massG>p.carry.comfortG*1.3?'спринт недоступен':'шаг медленнее'))
  if(p.carry?.held)status.push('В руках · '+title(p.carry.held)+' · '+p.carry.hands+'/2')
+ if(p.carry?.support)status.push('Поддерживающая рука · '+title(p.carry.support))
  if(p.carry?.cart)status.push('Тележка · проход от 0,9 м')
  if(p.notice&&p.notice.until>w.t)status.push(p.notice.text)
  if(status.length)$('task').append((f?'':'\n')+status.join('\n'))

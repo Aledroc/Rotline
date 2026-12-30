@@ -30,7 +30,7 @@ import {weaponInfo,loadWeapon,pistolReloadIssue} from './inventory/loadout.ts'
 import {loosePistolRounds,looseRounds,magazineSpare,packLoadedMagazine,pistolSpare} from './inventory/magazine.ts'
 import {magazineSpec} from './inventory/magazine-spec.ts'
 import {selectedReloadSource} from './inventory/reload-sources.ts'
-import {drawReloadMagazine,extractReloadMagazine,reloadHand,stowReloadHand} from './inventory/long-reload.ts'
+import {drawReloadMagazine,extractReloadMagazine,reloadHand,stowReloadHand,supportHandAvailable} from './inventory/long-reload.ts'
 import {shotClear,traceShot} from './combat/raycast.ts'
 import {pelletDirections} from './combat/pellets.ts'
 import {accuracy,recoilAfterShot,recoverRecoil} from './combat/accuracy.ts'
@@ -430,6 +430,7 @@ export function action(w:World,id:string,key:string,aim:Point,head=false,zone?:H
   if(stuck&&['ranged_05','ranged_07','ranged_08'].includes(stuck.definitionId)&&stuck.durability>0&&!(p.ammo>0&&!p.chamber)){
    const spec=weaponInfo(w,id),mag=chosen??magazineSpare(w,id,spec.mag,true)
    if(mag?.definitionId===spec.mag&&(mag.magRounds??0)>0){
+    if(!supportHandAvailable(w,id)){notify(w,id,'NEED_HANDS');return}
     const hand=reloadHand(w,id)
     if(hand.contents.length&&(p.inserted||hand.contents[0]!==mag.id)){
      const code=stowReloadHand(w,id)
@@ -604,7 +605,7 @@ export function tick(w:World,inputs:Map<string,Input>){
  if(p.longReload){
   const job=p.longReload,s=w.store!,gun=firearm(w,id),source=s.items[job.source],elapsed=(w.t-job.start)/cfg.hz
   const invalid=!job.committed&&(!source||source.rev!==job.sourceRev||rootOf(s,source).owner!==id||line(s,source).some(v=>'sealed' in v&&v.sealed)||gun?.rev!==job.gunRev)
-  if(d.x||d.y||p.hp<job.hp||gun?.id!==job.gun||invalid)delete p.longReload
+  if(d.x||d.y||p.hp<job.hp||gun?.id!==job.gun||invalid||!supportHandAvailable(w,id))delete p.longReload
   else if(!job.removed&&elapsed>=.45){
    const code=extractReloadMagazine(w,id,weaponInfo(w,id).mag)
    if(code){delete p.longReload;notify(w,id,code)}else job.removed=true

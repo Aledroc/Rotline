@@ -66,12 +66,14 @@ function counts(s:Ledger,roots:Root[],old:Record<string,number>){
 export function refresh(w:World,id:string){
  const s=w.store!,p=w.players[id],roots=pockets(s,id)
  const held=children(s,personal(s,id,'hands')),cart=bodySlot(s,id,'trailer')
+ const support=s.roots['p/'+id+'/reloadhand'],mag=support?children(s,support)[0]:undefined
  const outfit=children(s,personal(s,id,'body'))
  p.clothing=Object.fromEntries(outfit.map(v=>[v.slot,v.definitionId]))
  const carry:Hero['carry']={massG:load(s,id),comfortG:capacityOf(p),
-  hands:held.reduce((n,v)=>n+pickupHands(v),cart?1:0),packed:true}
+  hands:held.reduce((n,v)=>n+pickupHands(v)-(mag&&v.id===p.gunId&&pickupHands(v)===2?1:0),cart?1:0)+Number(!!mag),packed:true}
  if(cart)carry.cart=true
  if(held[0])carry.held=held[0].definitionId
+ if(mag)carry.support=mag.definitionId
  if(p.gunId&&(!item(s,p.gunId)||rootOf(s,s.items[p.gunId]).owner!==id))delete p.gunId
  const heldGun=held.find(v=>definition(v.definitionId).tag==='ranged')
  if(heldGun&&!p.ammo&&!p.inserted&&!p.progress&&!p.reloading)p.gunId=heldGun.id

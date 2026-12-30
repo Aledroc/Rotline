@@ -37,7 +37,7 @@ export type ItemWork={
  intent:Request,start:number,until:number,hp:number,origin:Position,label:string,queue?:string[],moved?:number
 }
 export type Carry={
- massG:number,comfortG:number,hands:number,cart?:boolean,held?:string,armor?:{index:number,value:number}[],
+ massG:number,comfortG:number,hands:number,cart?:boolean,held?:string,support?:string,armor?:{index:number,value:number}[],
  packed?:boolean,vision?:number
 }
 export type Equipment={

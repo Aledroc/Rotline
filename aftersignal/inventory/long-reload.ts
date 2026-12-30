@@ -1,8 +1,15 @@
 import {addRoot,children,move} from './ledger.ts'
+import {armPain} from '../survival/model.ts'
 import {ground,personal,refresh,rollDrops,stow} from './actors.ts'
 import {packLoadedMagazine} from './magazine.ts'
 import type {World} from '../sim.ts'
 
+/** The gun occupies the leading hand while its support hand manipulates the magazine. */
+export function supportHandAvailable(w:World,id:string){
+ const s=w.store!,p=w.players[id],held=children(s,personal(s,id,'hands'))
+ if(p.vital.drag||p.vital.pressure!==undefined||armPain(p)>=70||p.carry.cart)return false
+ return held.every(v=>v.id===p.gunId)
+}
 /** A separate one-item ledger slot models the support hand during reload. */
 export function reloadHand(w:World,id:string){
  const s=w.store!,key='p/'+id+'/reloadhand'
@@ -21,6 +28,7 @@ export function stowReloadHand(w:World,id:string){
 export function extractReloadMagazine(w:World,id:string,type:string){
  const s=w.store!,p=w.players[id],loaded=personal(s,id,'loaded'),hand=reloadHand(w,id)
  if(!p.inserted)return ''
+ if(!supportHandAvailable(w,id))return 'NEED_HANDS'
  const mag=children(s,loaded).find(v=>v.definitionId===type)
  if(!mag||hand.contents.length)return 'BUSY'
  packLoadedMagazine(s,id,type,p.ammo-Number(p.chamber))
@@ -33,6 +41,7 @@ export function extractReloadMagazine(w:World,id:string,type:string){
 export function drawReloadMagazine(w:World,id:string,source:string){
  const s=w.store!,hand=reloadHand(w,id),mag=s.items[source]
  if(!mag)return 'NOT_FOUND'
+ if(!supportHandAvailable(w,id))return 'NEED_HANDS'
  if(mag.parent===hand.id)return ''
  if(hand.contents.length)return 'BUSY'
  const result=move(s,mag,hand)

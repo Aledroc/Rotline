@@ -1,3 +1,4 @@
+import {dropReloadHand} from '../inventory/long-reload.ts'
 import {day,hour,level,trait,panicFactor,heatLoss,recoveryBoost} from '../characters/growth.ts'
 import {identifyMob} from '../characters/defence.ts'
 import {roomTemp,freshness} from '../inventory/climate.ts'
@@ -94,7 +95,12 @@ export function canSprint(p:Hero,t:number){
 export {armPain}
 export function grip(w:World,id:string){
  const p=w.players[id],s=w.store
- if(!s||p.carry.hands<2||armPain(p)<70)return
+ if(!s||armPain(p)<70)return
+ if(s.roots['p/'+id+'/reloadhand']?.contents.length){
+  dropReloadHand(w,id);delete p.longReload
+  notify(w,id,'Травма руки · магазин остался на земле')
+ }
+ if(p.carry.hands<2)return
  for(const v of children(s,personal(s,id,'hands'))){
   if(pickupHands(v)<2)continue
   const floor=ground(s,p)
