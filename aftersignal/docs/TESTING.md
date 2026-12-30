@@ -4,6 +4,7 @@
 
 | Сценарий | Команда | Условия успеха |
 |---|---|---|
+| Содержимое C12 | `node --test tests/combat-magazine-content*.test.ts` и `node tools/test-combat-magazine-content.mjs` | Снаряжение, масса, два частично полных магазина, расход, смерть в фазах, перезапуск, два клиента и инвентарь Chromium |
 | Резерв магазина | `node --test tests/combat-magazine-reservation*.test.ts` и `node tools/test-combat-magazine-reservation.mjs` | Отказ без запасного, правильный экземпляр после паузы, спасения и рестарта, проверка повреждённой ссылки, два клиента и Chromium |
 | Ручное досылание | `node --test tests/combat-manual-cycle*.test.ts` и `node tools/test-combat-manual-cycle.mjs` | Ружьё и винтовка, запрет выстрела до досылания, прерывание, два клиента, перезапуск и R в Chromium |
 | Обслуживание предметов | `node --test tests/item-maintenance*.test.ts` и `node tools/test-item-maintenance.mjs` | Предел после тяжёлого ремонта, очистка, отказ без нужды, разрыв и конкуренция, перезапуск, инвентарь Chromium |

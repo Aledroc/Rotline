@@ -51,7 +51,8 @@ test('Магазин · резерв и выбранный экземпляр с
  assert.equal(rp.reloading,false);assert.equal(rp.reloadMag,undefined)
  assert.deepEqual(children(restored.store!,personal(restored.store!,'p','loaded')).filter(x=>x.definitionId==='ammo_08').map(x=>x.id),[next!.id])
  assert.notEqual(restored.store!.items[old.id].parent,personal(restored.store!,'p','loaded').id)
- assert.equal(Object.values(restored.store!.items).filter(x=>x.definitionId==='ammo_01').reduce((n,x)=>n+x.count,0),rounds)
+ assert.equal(Object.values(restored.store!.items).reduce((n,x)=>n+(x.definitionId==='ammo_01'?x.count:0)+(x.magRounds??0),0),rounds)
+ assert.equal(restored.store!.items[old.id].magRounds,2)
  assert.ok(verify(restored.store!))
 })
 

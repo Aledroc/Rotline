@@ -703,7 +703,7 @@ function drawFrame(){
  p.food<25?(p.food?'Труднее нести блок':'Голод −2 ♥/ч')+(p.bag.pantry_07?' · B есть':' · нужна еда'):''
  ].filter(Boolean)
  const readyLabel=p.weaponDef==='ranged_09'?(p.chamber?'стрела готова':'нет стрелы'):p.weaponDef==='ranged_10'?(p.chamber?'болт готов':'нет болта'):'патронник '+(p.chamber?'заряжен':'пуст')
- const gun=p.weaponDef?title(p.weaponDef)+'  '+p.ammo+' / '+(p.bag[p.weaponAmmo??'']||0)+' · '+readyLabel:''
+ const gun=p.weaponDef?title(p.weaponDef)+'  '+p.ammo+' / '+(p.weaponReserve??p.bag[p.weaponAmmo??'']??0)+' · '+readyLabel:''
  $('bag').textContent=bag? (jobs[p.profile.role].name+' · '+p.profile.call)+'  /  '+p.ammo+' в оружии\n'+stats+'\n'+injuries.join('\n')+(w.geo?'\nV  Глоток 100 мл   ·   B  Галеты\n\n':'\nV  Вода +20   ·   B  Галеты +15\n\n')+'↑ ↓ выбор · P передать рядом\n'+inventory().map((key,i)=>(choice===i?'▶ ':'')+title(key)+' × '+p.bag[key]).join('\n'):[p.energy<99||warnings.length?stats:'',...warnings,gun].filter(Boolean).join('\n')
  if(showMap){
  c.textAlign='center';c.fillStyle='#f9ecba';c.font='bold 17px Arial';c.fillText('M · Закрыть карту'+(osm?'     © OpenStreetMap contributors · ODbL':''),W/2,H-20)

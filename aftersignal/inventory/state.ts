@@ -7,6 +7,7 @@ import type {World} from '../sim.ts'
 import type {Ledger,Root,Thing} from './model.ts'
 import {addRoot,children,consume,inside,issue,ledger,move,personalRoots,rootOf,syncCells,touch,verify} from './ledger.ts'
 import {carrying,collect,equip,ground,notify,onFoot,personal,pockets,owned,refresh,restoreBag,rollDrops,stow,updateCarry} from './actors.ts'
+import {insertMagazineRounds,loosePistolRounds,packLoadedPistol} from './magazine.ts'
 import data from '../data.json' with {type:'json'}
 
 export const fixedSource=(i:number,box=false)=>'site/'+i+(box?'/case':'')
@@ -85,6 +86,7 @@ export function restoreInventory(w:World){
     throw Error('Некорректный резерв магазина')
   }
   const ammo=loaded.filter(i=>i.definitionId===(p.roundDef??'ammo_01')).reduce((n,v)=>n+v.count,0)
+  if(loaded.some(v=>v.magRounds))throw Error('Магазин в оружии не распакован')
   if(ammo!==p.ammo+Math.max(0,p.hand)||loaded.filter(i=>i.definitionId===(p.magDef??'ammo_08')).length!==Number(p.inserted||p.hand>=0))
    throw Error('Несогласованный магазин')
  }
@@ -186,8 +188,9 @@ export function recoverOffline(w:World,id:string,holder:string){
  if(!Object.values(p.bag).some(Boolean))p.bag={}
 }
 /** Match the phases of reload.ts, keeping the very same magazine through a pause or death. */
-export function balanceWeapon(w:World,id:string){
+export function balanceWeapon(w:World,id:string,previous=0,oldHand=-1){
  const s=w.store!,p=w.players[id],loaded=personal(s,id,'loaded')
+ if(previous<750&&p.progress>=750&&oldHand>=0)packLoadedPistol(s,id,oldHand)
  for(const [key,required] of [['ammo_08',Number(p.inserted||p.hand>=0)],['ammo_01',p.ammo+Math.max(0,p.hand)]] as const){
   const count=()=>children(s,loaded).filter(v=>v.definitionId===key).reduce((a,v)=>a+v.count,0)
   while(count()>required){
@@ -196,11 +199,12 @@ export function balanceWeapon(w:World,id:string){
    if(stow(s,id,v,n,1e9).code)move(s,v,personal(s,id,'overflow'),n)
   }
   while(count()<required){
-   const v=key==='ammo_08'&&p.reloadMag?s.items[p.reloadMag]:carrying(s,id,key)
+   const v=key==='ammo_08'&&p.reloadMag?s.items[p.reloadMag]:key==='ammo_01'?loosePistolRounds(s,id)[0]:carrying(s,id,key)
    if(v&&rootOf(s,v).owner!==id)throw Error('Запасной магазин недоступен')
    if(!v)throw Error('Нарушена сборка магазина')
    const n=Math.min(required-count(),v.count)
    if(move(s,v,loaded,n).code)throw Error('Не удалось загрузить магазин')
+   if(key==='ammo_08'&&v.magRounds&&insertMagazineRounds(s,loaded,v,w.t))throw Error('Не удалось перенести патроны магазина')
   }
  }
  refresh(w,id)

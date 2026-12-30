@@ -6,6 +6,7 @@ import {consume,move,rootOf} from './ledger.ts'
 import {closeCase,freshness} from './climate.ts'
 import {care,nourishment,refill} from './care.ts'
 import {arm,loadWeapon,supplyCharge,unload} from './loadout.ts'
+import {emptyMagazine,fillMagazine} from './magazine.ts'
 import {exchange,market} from './market.ts'
 import {work,garage,salvage} from './service.ts'
 import {outdoors} from './field.ts'
@@ -16,6 +17,8 @@ export {actionName,actionMs} from './verbs.ts'
 
 function effect(w:World,id:string,v:Thing,other:Thing|undefined,c:Request){
  const p=w.players[id],s=w.store!,d=definition(v.definitionId)
+ if(c.option==='pack-magazine')return fillMagazine(w,id,v)
+ if(c.option==='unpack-magazine')return emptyMagazine(w,id,v)
  if(c.option==='empty')return d.tag==='ranged'&&(!p.gunId||p.gunId===v.id)?unload(w,id):'INCOMPATIBLE'
  if(v.durability<=0)return 'BROKEN'
  if(v===other)return 'NO_TARGET'
@@ -49,7 +52,9 @@ export function applyItem(w:World,id:string,v:Thing,other:Thing|undefined,c:Requ
  const code=effect(w,id,v,other,c)
  if(!code&&!wasCooked&&c.option!=='compost'&&c.option!=='empty')used(w,id,v,other)
  const note=p.notes?.at(-1)
- return {code,message:note!==last?note:name+' · '+definition(v.definitionId).name}
+ const label=c.option==='pack-magazine'?'Снаряжён':c.option==='unpack-magazine'?'Патроны извлечены':name
+ const magazineAction=c.option==='pack-magazine'||c.option==='unpack-magazine'
+ return {code,message:code&&magazineAction?undefined:note!==last?note:label+' · '+definition(v.definitionId).name}
 }
 export function extraItem(w:World,id:string,v:Thing,other:Thing|undefined,c:Request){
  if(c.type==='Load')return {code:supplyCharge(w,id,v,other)}

@@ -128,6 +128,7 @@ export function inventoryPanel(send:(packet:object)=>void){
   const description:string[]=[]
   if(showSource)description.push(labelOf(parent(v)))
   if(v.fluid)description.push(litres(v.fluid.ml))
+  if(v.definitionId==='ammo_08')description.push('Патроны '+(v.magRounds??0)+'/12')
   if(definition(v.definitionId).capacityMl)description.push(v.sealed?'Закрыто':v.contents.length?'Внутри · '+v.contents.length:'Пусто')
   const state=freshness(v)
   if(state==='warning'||state==='spoiled')description.push(state==='spoiled'?'Испорчено':'Запах')
@@ -222,6 +223,7 @@ export function inventoryPanel(send:(packet:object)=>void){
    row.append(num);stats.append(row)
   }
   if(v.count>1)attr('Количество',String(v.count))
+  if(v.definitionId==='ammo_08')attr('Патроны в магазине',String(v.magRounds??0)+' / 12')
   attr('Вес и объём',grams(weight(v))+' · '+litres(state.sizes[v.id].volumeMl))
   attr('Длина и хват',comma(d.lengthMm/10)+' см · '+(d.hands===2?'две руки':'одна рука'))
   if(d.capacityMl)attr('Вместимость',litres(d.capacityMl)+(v.sealed?' · закрыто':''))
@@ -310,13 +312,17 @@ export function inventoryPanel(send:(packet:object)=>void){
    }
    if(d.liquidMl)detail.append(button('Набрать из крана',()=>act('Refill')))
    if(d.tag==='ranged')detail.append(button('Разрядить',()=>act('UseItem',{option:'empty'})))
+   if(v.definitionId==='ammo_08'){
+    detail.append(button('Снарядить магазин',()=>act('UseItem',{option:'pack-magazine'})))
+    if(v.magRounds)detail.append(button('Извлечь патроны',()=>act('UseItem',{option:'unpack-magazine'})))
+   }
    if(d.tag==='fresh'&&freshness(v)==='spoiled')detail.append(button('В компост',()=>act('UseItem',{option:'compost'})))
    exchange('Продать')
    detail.append(button('На землю',()=>act('Drop',{count:amount()}),'full secondary'))
   }
   bind(button(state.pinned.includes(v.id)?'★ Снять':'☆ Важное',()=>act('Pin'),''),
    button(compare===v.id?'Отменить':'Сравнить',()=>{compare=compare===v.id?'':v.id;details()},''))
-  if(self&&!v.contents.length&&!v.fluid&&d.tag!=='salvage'&&d.massG>=40){
+  if(self&&!v.contents.length&&!v.magRounds&&!v.fluid&&d.tag!=='salvage'&&d.massG>=40){
    const key='scrap/'+v.id
    detail.append(button(confirm===key?'Подтвердить разбор':'Разобрать вещь',()=>{
     if(confirm!==key){confirm=key;details();return}

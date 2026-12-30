@@ -67,7 +67,7 @@ export function issue(s:Ledger,parent:Root|Thing,definitionId:string,count=1,t=0
  return v
 }
 export function consume(s:Ledger,v:Thing,n=1){
- if(v.contents.length||!Number.isSafeInteger(n)||n<1||n>v.count||item(s,v.id)!==v)return false
+ if(v.contents.length||v.magRounds||!Number.isSafeInteger(n)||n<1||n>v.count||item(s,v.id)!==v)return false
  const p=bin(s,v.parent)!
  v.count-=n
  if(!v.count){
@@ -81,6 +81,7 @@ export function mass(s:Ledger,b:Root|Thing):number{
  if(isItem(b)){
   const d=definition(b.definitionId)
   total=(d.massG-d.waterMl)*b.count
+  if(b.magRounds)total+=definition('ammo_01').massG*b.magRounds
   if(b.fluid)total+=liquidMass(b.fluid.type,b.fluid.ml)
   if(['wear','wash','guard','carry'].includes(d.tag))total+=Math.round(d.massG*b.wet*.003)
  }
@@ -164,7 +165,7 @@ export function move(s:Ledger,v:Thing,dest:Root|Thing,count=v.count,options:Allo
  touch(s,src,changed,v)
  return {code:'',id:changed.id}
 }
-export const stackFields=['definitionId','durability','dirt','wet','tempC','warm','charge','keyOwner','sealed','bound','active','cooked','prepared','jammed','needsCycle'] as const
+export const stackFields=['definitionId','durability','dirt','wet','tempC','warm','charge','keyOwner','sealed','bound','active','cooked','prepared','jammed','needsCycle','magRounds'] as const
 export function compatible(a:Thing,b:Thing){
  return a!==b&&!a.fluid&&!b.fluid&&!a.contents.length&&!b.contents.length&&
   (a.maxDurability??100)===(b.maxDurability??100)&&!!a.severeRepair===!!b.severeRepair&&stackFields.every(k=>a[k]===b[k])&&
@@ -225,6 +226,7 @@ export function verify(s:Ledger){
    if(b.severeRepair!==undefined&&typeof b.severeRepair!=='boolean')throw Error('Ремонт предмета '+id)
    if(b.jammed!==undefined&&(typeof b.jammed!=='boolean'||d.tag!=='ranged'||d.number>8))throw Error('Задержка оружия '+id)
    if(b.needsCycle!==undefined&&(typeof b.needsCycle!=='boolean'||!['ranged_04','ranged_06'].includes(d.id)))throw Error('Затвор оружия '+id)
+   if(b.magRounds!==undefined&&(!integer(b.magRounds)||b.magRounds>12||d.id!=='ammo_08'||b.count!==1))throw Error('Патроны в магазине '+id)
    if(d.capacityMl&&depth>2||!d.capacityMl&&b.contents.length)throw Error('Вложение '+id)
    const f=b.fluid
    if(f&&(!catalog.has(f.type)||!allowsLiquid(d,f.type)||!integer(f.ml)||!f.ml||f.ml>d.liquidMl||

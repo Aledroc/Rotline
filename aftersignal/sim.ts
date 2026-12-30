@@ -27,6 +27,7 @@ import {equipment,roles,type Role,type Profile} from './characters/catalog.ts'
 import {advanceInventory,stopInventory,shortcut} from './inventory/commands.ts'
 import {definition} from './inventory/catalog.ts'
 import {weaponInfo,loadWeapon,pistolReloadIssue} from './inventory/loadout.ts'
+import {loosePistolRounds,packLoadedPistol,pistolSpare} from './inventory/magazine.ts'
 import {shotClear,traceShot} from './combat/raycast.ts'
 import {pelletDirections} from './combat/pellets.ts'
 import {accuracy,recoilAfterShot,recoverRecoil} from './combat/accuracy.ts'
@@ -243,6 +244,8 @@ export function interaction(w:World,id:string){
  if(offline)return {label:'Забрать вещи ушедшего героя',run:()=>{
   readyActor(w,id)
   const holder=Object.keys(w.players).find(k=>w.players[k]===offline)!
+  if((offline.magDef??'ammo_08')==='ammo_08'&&(offline.inserted||offline.hand>=0))
+   packLoadedPistol(w.store!,holder,offline.hand>=0?offline.hand:offline.ammo-Number(offline.chamber))
   stripWeapon(offline);recoverOffline(w,id,holder)
  }}
  const body=w.dead.find(b=>movable(b)&&dist(p,b)<2&&visible(w,p,b,false))
@@ -411,8 +414,9 @@ export function action(w:World,id:string,key:string,aim:Point,head=false,zone?:H
    const problem=firearm(w,id)?.durability===0?'Оружие сломано':pistolReloadIssue(w,id)
    if(problem)notify(w,id,problem)
    else{
-    if(!p.progress&&!(!p.chamber&&p.inserted&&p.ammo))p.reloadMag=carrying(w.store!,id,'ammo_08')?.id
-    beginReload(p)
+    if(!p.gunId){const gun=firearm(w,id);if(gun)p.gunId=gun.id}
+    if(!p.progress&&!(!p.chamber&&p.inserted&&p.ammo))p.reloadMag=pistolSpare(w,id)?.id
+    beginReload(p,p.reloadMag?w.store!.items[p.reloadMag]?.magRounds??0:0,loosePistolRounds(w.store!,id).reduce((n,v)=>n+v.count,0))
     if(p.reloading)delete p.notice
    }
   }
@@ -557,9 +561,9 @@ export function tick(w:World,inputs:Map<string,Input>){
  if(d.run&&(d.x||d.y))interrupt(p)
  if(p.reloading){
   readyActor(w,id)
-  const previous=p.progress
-  if(advanceReload(p,1000/cfg.hz))emit(w,{x:p.x,y:p.y,level:p.level,type:'use',action:'load',t:w.t})
-  if([450,750,1000,1350].some(at=>previous<at&&p.progress>=at))balanceWeapon(w,id)
+  const previous=p.progress,oldHand=p.hand,reserve=p.reloadMag?w.store!.items[p.reloadMag]?.magRounds??0:0
+  if(advanceReload(p,1000/cfg.hz,reserve,loosePistolRounds(w.store!,id).reduce((n,v)=>n+v.count,0)))emit(w,{x:p.x,y:p.y,level:p.level,type:'use',action:'load',t:w.t})
+  if([450,750,1000,1350].some(at=>previous<at&&p.progress>=at))balanceWeapon(w,id,previous,oldHand)
  }
  if(p.notice&&p.notice.until<=w.t)delete p.notice
  grip(w,id)

@@ -100,7 +100,7 @@ function info(w:World,id:string,c:Request,ctx:Context){
   return {ms:option.ms,label:option.label}
  }
  switch(c.type){
-  case 'UseItem':return {ms:ms+duration(w.players[id],v!),label:actionName(v!)}
+  case 'UseItem':return {ms:ms+duration(w.players[id],v!),label:c.option==='pack-magazine'?'Снарядить магазин':c.option==='unpack-magazine'?'Извлечь патроны':actionName(v!)}
   case 'Pin':return {ms:0,label:'Отметка'}
   case 'Pour':return {ms:ms+Math.max(500,(c.count??1)*1.5),label:'Переливание'}
   case 'TakeAll':return {ms:400,label:'Забрать по очереди'}

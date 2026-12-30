@@ -9,6 +9,7 @@ import {dress} from './trauma.ts'
 import {equip,notify,onFoot,owned,refresh,updateCarry,type Hero} from '../inventory/actors.ts'
 import {addRoot,children,issue,item,line,move,personalRoots,touch} from '../inventory/ledger.ts'
 import {readyActor} from '../inventory/state.ts'
+import {packMagazine} from '../inventory/magazine.ts'
 import {stopInventory} from '../inventory/commands.ts'
 import {clamp,type Memorial,type Remains} from './model.ts'
 import {planAt,sceneOf,traversable,type Position} from '../worldgen/scene.ts'
@@ -116,6 +117,12 @@ export function expire(w:World,id:string,turn=false){
  if(state.deceased)return
  collapse(w,id)
  const s=w.store!,b=w.dead.find(v=>v.down===id)!,root=s.roots[b.root!]
+ const kit=state.down!.loadout
+ if(kit.gunId&&s.items[kit.gunId]?.definitionId==='ranged_01'){
+  const parts=kit.places.filter(([,source])=>source==='p/'+id+'/loaded').map(([key])=>s.items[key]).filter(Boolean)
+  const mag=parts.find(v=>v.definitionId==='ammo_08')
+  if(mag)packMagazine(s,mag,parts.filter(v=>v.definitionId==='ammo_01'),kit.gun.hand>=0?kit.gun.hand:kit.gun.inserted?kit.gun.ammo-Number(kit.gun.chamber):0)
+ }
  const key=id+'/'+state.life
  const best=skillKeys.slice().sort((a,b)=>p.skills[b].level-p.skills[a].level||p.skills[b].xp-p.skills[a].xp).slice(0,2)
  const diary=issue(s,root,'paper_13',1,w.t)
