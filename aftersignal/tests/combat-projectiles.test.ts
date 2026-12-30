@@ -10,10 +10,13 @@ import {loadWeapon} from '../inventory/loadout.ts'
 import {worldFrame} from '../inventory/public.ts'
 import {initialize} from '../inventory/state.ts'
 import {restore} from '../persistence.ts'
-import {action,district,spawnHero,type Mob} from '../sim.ts'
+import {action as gameAction,district,spawnHero,type Mob} from '../sim.ts'
 import {buildScene} from '../worldgen/loader.ts'
 import {doorFixture,paneFixture,syntheticPiece} from './glass-fixture.ts'
 import {setOpen} from '../worldgen/scene.ts'
+
+// The geometric tests exercise the centre ray, independent of random spread.
+const action=(w:Parameters<typeof gameAction>[0],id:string,key:string,aim:Parameters<typeof gameAction>[3],head=false,zone?:Parameters<typeof gameAction>[5])=>gameAction(w,id,key,aim,head,zone,()=>.5)
 
 function prepared(model:'ranged_09'|'ranged_10'='ranged_09'){
  const map=buildScene('training'),w=district('training',map),p=w.players.p=spawnHero(w,'mechanic')

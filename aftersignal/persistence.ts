@@ -162,7 +162,7 @@ if(scene){
  bindScene(w,scene)
  if(raw.version<10)for(const p of [...Object.values(w.players),...w.dead,...w.mobs])fitExisting(w,scene,p)
 }
-for(const p of Object.values(w.players)){checkCharacter(p,p.role);p.motion.pace=0;p.online=false;p.wake=0;delete p.job;delete p.push;delete p.clearJam;delete p.swing;p.alertness??=100}
+for(const p of Object.values(w.players)){checkCharacter(p,p.role);p.motion.pace=0;p.aiming=false;p.recoil??=0;p.online=false;p.wake=0;delete p.job;delete p.push;delete p.clearJam;delete p.swing;p.alertness??=100}
 dropCargo(w,w.campaign.carrier)
 w.driver=''
 w.lamps??=false

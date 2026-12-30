@@ -26,7 +26,7 @@ export function trackProgress(w:World,id:string,x:number,y:number,car:boolean,sp
  m.crouch=Math.max(0,Math.min(1,m.crouch+(slow||m.quiet?1:-1)*.05/.28))
  m.pace=meters*20
  if(!meters)return
- m.yaw=Math.atan2(dy,dx)
+ if(!p.aiming)m.yaw=Math.atan2(dy,dx)
  m.distance+=meters
  const stride=sprint?2.3:m.quiet||slow?1.008:meters>.135?1.904:1.386
  const oldStep=Math.floor(m.step*2)

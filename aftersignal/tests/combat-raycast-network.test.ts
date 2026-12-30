@@ -23,6 +23,8 @@ test('Выстрел WS · союзник останавливает луч и �
  try{
   const a=await room.join(shooter),b=await room.join(ally)
   await room.until(()=>a.world!.players[ally]?.online,'Союзник подключился')
+  a.send({x:0,y:0,aiming:true,aimX:1,aimY:0})
+  await room.until(()=>a.world!.players[shooter].aiming,'Прицел')
   a.send({x:1,y:0,key:'hit',inputSeq:1})
   await room.until(()=>a.world!.players[shooter].ammo===1,'Первый выстрел')
   assert.equal(a.world!.mobs[0].hp,100)

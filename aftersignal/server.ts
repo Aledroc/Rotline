@@ -115,7 +115,7 @@ function join(ws:import('ws').WebSocket,req:import('node:http').IncomingMessage)
  clients.set(ws,id)
  const screen={open:false,rev:-1,seq:0,waiting:new Set<string>(),journal:false,edition:-1,health:false,who:id,zone:-1,nextHealth:0,viewSeq:0}
  screens.set(ws,screen)
- p.online=true;dirty=true
+ p.online=true;p.aiming=false;dirty=true
  const tiles=scene?streamState():undefined
  inputs.set(id,{x:0,y:0,run:false,slow:false,tiles})
  let last=-1,lastRoute=-5
@@ -196,6 +196,10 @@ function join(ws:import('ws').WebSocket,req:import('node:http').IncomingMessage)
  const control=inputs.get(id)!
  control.resist=message.resist===true
  control.autoResist=message.autoResist===true
+ if(!key){
+  p.aiming=message.aiming===true
+  if(p.aiming&&Number.isFinite(message.aimX)&&Number.isFinite(message.aimY)&&Math.abs(message.aimX)+Math.abs(message.aimY)<=10000&&(message.aimX||message.aimY))p.motion.yaw=Math.atan2(message.aimY,message.aimX)
+ }
  if(typeof message.viewRadius==='number'&&Number.isFinite(message.viewRadius))
   control.viewRadius=Math.max(256,Math.min(2048,message.viewRadius))
  if(key==='KeyP'){if(last!==w.t&&typeof item==='string'){give(w,id,item);last=w.t}return}
@@ -228,6 +232,7 @@ function join(ws:import('ws').WebSocket,req:import('node:http').IncomingMessage)
  if(key==='hit'&&message.hitZone!==undefined&&!isHitZone(message.hitZone))return
  if(key){
   if(last===w.t)return
+  if(key==='hit')control.run=false
   action(w,id,key,{x,y},head===true,isHitZone(message.hitZone)?message.hitZone:undefined);dirty=true;last=w.t
  }else inputs.set(id,{x,y,run:!!run,slow:!!slow,quiet:message.quiet===true,resist:control.resist,autoResist:control.autoResist,viewRadius:control.viewRadius,tiles})
  if(seq!==undefined)applied.set(ws,seq)
@@ -236,7 +241,7 @@ function join(ws:import('ws').WebSocket,req:import('node:http').IncomingMessage)
   return
  }
  })
- ws.on('close',()=>{stopInventory(w,id);disconnect(w,id);clients.delete(ws);inputs.delete(id);p.online=false;p.wake=0;delete p.job;delete p.push;w.offers=w.offers.filter(o=>o.from!==id&&o.to!==id);dropCargo(w,id);if(w.driver===id)w.driver='';save();if(!clients.size)rooms.delete(key)})
+ ws.on('close',()=>{stopInventory(w,id);disconnect(w,id);clients.delete(ws);inputs.delete(id);p.online=false;p.aiming=false;p.wake=0;delete p.job;delete p.push;w.offers=w.offers.filter(o=>o.from!==id&&o.to!==id);dropCargo(w,id);if(w.driver===id)w.driver='';save();if(!clients.size)rooms.delete(key)})
 }
 function step(){
  if(!inputs.size)return

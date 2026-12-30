@@ -348,12 +348,12 @@ test('COM-01 • Искра, голова и торс, союзник на ли�
  w.mobs=[{...w.mobs[0],x:936,y:910}]
  const ally=w.players.b=hero('medic')
  ally.x=933;ally.y=910
- action(w,'a','hit',aim,head)
+ action(w,'a','hit',aim,head,undefined,()=>.5)
  assert.equal(ally.hp,100);assert.equal(w.mobs[0].hp,100)
  ally.y=912
  const count=head?3:5
  for(let j=1;j<=count;j++){
- p.cool=0;action(w,'a','hit',aim,head)
+ p.cool=0;action(w,'a','hit',aim,head,undefined,()=>.5)
  assert.equal(w.mobs.length,j<count?1:0)
  if(head&&j===2)assert.ok(Math.abs(w.mobs[0].hp-26.4)<1e-8)
  }

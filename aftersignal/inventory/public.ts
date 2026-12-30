@@ -2,6 +2,7 @@ import {audible} from '../sound/propagation.ts'
 import {fieldInsights} from '../characters/expertise.ts'
 import {definition} from './catalog.ts'
 import {guns} from './loadout.ts'
+import {accuracy} from '../combat/accuracy.ts'
 import {dist,visible,type World} from '../sim.ts'
 
 /** One shared frame, then per-client visibility, acknowledgments and private ledgers. */
@@ -14,12 +15,13 @@ export function commonFrame(w:World){
   const gun=gunId?store?.items[gunId]:heldGun
   const weaponFault=gun?.durability===0?'broken':gun?.jammed?(clearJam?'clearing':'jammed'):undefined
   const weaponDef=gun?.definitionId??(p.carry.held?.startsWith('ranged_')?p.carry.held:p.bag.ranged_01?'ranged_01':undefined)
-  const weaponAmmo=weaponDef?guns[definition(weaponDef).number-1]?.round:undefined
+  const weaponSpec=weaponDef?guns[definition(weaponDef).number-1]:undefined
+  const weaponAmmo=weaponSpec?.round,weaponSpread=weaponSpec?accuracy(p,weaponSpec.spread):undefined
   const {exposures,jumps,drain,down,job,syndrome,...status}=vital
   const symptom=syndrome&&w.t>=syndrome.symptoms?syndrome:undefined
   const health={...status,syndrome:symptom,down:down?{at:down.at,until:down.until,signal:down.signal}:undefined,
    job:job?{label:job.label,start:job.start,until:job.until}:undefined}
-  return [k,{...hero,weaponFault,weaponDef,weaponAmmo,swing:swing?{start:swing.start,windup:swing.windup,duration:swing.duration,angle:swing.angle,weaponDef:store?.items[swing.weapon]?.definitionId}:undefined,clothing:down?.loadout.clothing??p.clothing,vital:health,
+  return [k,{...hero,weaponFault,weaponDef,weaponAmmo,weaponSpread,swing:swing?{start:swing.start,windup:swing.windup,duration:swing.duration,angle:swing.angle,weaponDef:store?.items[swing.weapon]?.definitionId}:undefined,clothing:down?.loadout.clothing??p.clothing,vital:health,
    body:body.map(({contaminated,healedAt,recovery,...z})=>z),
    packing:packing?{label:packing.label,start:packing.start,until:packing.until}:undefined}]
  }))

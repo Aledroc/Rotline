@@ -58,7 +58,7 @@ $('scale').onclick=()=>textSize(!document.body.classList.contains('large'))
 const slot=new URLSearchParams(location.search).get('player')
 const id=slot?(localStorage['after-'+slot]??=crypto.randomUUID()):(sessionStorage.player??=crypto.randomUUID())
 let w:World,ws:WebSocket,ac:AudioContext,angle=0,bag=false,zoom=21
-let mouse={x:0,y:0}
+let mouse={x:0,y:0},aiming=false,lastAimSent=0
 let choice=0
 let conflictUntil=0,boundaryUntil=0
 let scene:Scene|undefined
@@ -77,7 +77,7 @@ const rules=gameRules(()=>selected())
 const health=healthPanel(id,packet=>{if(ws?.readyState===1)ws.send(JSON.stringify(packet))},roster.successor)
 function openHealth(){
  if(!w||ws?.readyState!==1||$('hud').hidden)return
- actions.close();bag=false;showFloor=showMap=false;keys.clear();send()
+ aiming=false;actions.close();bag=false;showFloor=showMap=false;keys.clear();send()
  if(pack.shown())pack.reset()
  if(career.shown())career.close()
  health.open()
@@ -181,8 +181,9 @@ function send(key=''){
  const held=(s:string)=>+keys.has(s)
  const zone=key==='hit'?aimZone():undefined
  const a=zone??(key?vector(mouse.x-innerWidth/2,mouse.y-innerHeight/2):vector(held('KeyD')-held('KeyA'),held('KeyS')-held('KeyW')))
+ const look=vector(mouse.x-innerWidth/2,mouse.y-innerHeight/2)
  const viewRadius=Math.SQRT2*Math.hypot(innerWidth/2,innerHeight)/zoom+5
- ws.send(JSON.stringify({x:a.x,y:a.y,key,item:key==='KeyP'?inventory()[choice]:undefined,serial:w.offers.find(o=>o.to===id)?.serial,head:zone?.zone==='head',hitZone:zone?.zone,door:key==='KeyE'?doorRequest(w,id):undefined,loot:key==='KeyE'?lootRequest(w,id):undefined,run:keys.has('ShiftLeft'),slow:keys.has('KeyC'),quiet:keys.has('KeyZ'),resist:keys.has('Space'),autoResist:localStorage.getItem('autoResist')==='true',viewRadius}))
+ ws.send(JSON.stringify({x:a.x,y:a.y,key,item:key==='KeyP'?inventory()[choice]:undefined,serial:w.offers.find(o=>o.to===id)?.serial,head:zone?.zone==='head',hitZone:zone?.zone,door:key==='KeyE'?doorRequest(w,id):undefined,loot:key==='KeyE'?lootRequest(w,id):undefined,aiming,aimX:look.x,aimY:look.y,run:keys.has('ShiftLeft'),slow:keys.has('KeyC'),quiet:keys.has('KeyZ'),resist:keys.has('Space'),autoResist:localStorage.getItem('autoResist')==='true',viewRadius}))
 }
 window.addEventListener('rotline-resist-mode',()=>send())
 window.addEventListener('resize',()=>send())
@@ -203,11 +204,11 @@ onkeydown=e=>{
  }
  if(w.players[id].vital.deceased||e.ctrlKey||e.metaKey||e.altKey&&e.code!=='AltLeft')return
  if(e.code==='KeyJ'&&!e.altKey&&!e.ctrlKey&&!e.metaKey){
-  e.preventDefault();actions.close();bag=false;showFloor=showMap=false;keys.clear();send()
+  e.preventDefault();aiming=false;actions.close();bag=false;showFloor=showMap=false;keys.clear();send()
   career.open(w.t);draw();return
  }
  if(e.code==='KeyI'&&!e.altKey&&!e.ctrlKey&&!e.metaKey){
-  e.preventDefault();actions.close();bag=false;showFloor=showMap=false;keys.clear();send()
+  e.preventDefault();aiming=false;actions.close();bag=false;showFloor=showMap=false;keys.clear();send()
   pack.open(w.players[id].hp);draw();return
  }
  if(actions.input(e.code)){e.preventDefault();return}
@@ -222,7 +223,7 @@ onkeydown=e=>{
   bag=!bag
  }
  if(e.code==='KeyE'&&w.geo?.interiors&&!showMap&&!w.players[id].job){
-  actions.begin(()=>{keys.clear();send();bag=false})
+  actions.begin(()=>{aiming=false;keys.clear();send();bag=false})
   return
  }
  if(bag&&['ArrowUp','ArrowDown'].includes(e.code)){
@@ -233,11 +234,12 @@ onkeydown=e=>{
  }
  if(e.code==='KeyP'&&!bag)return
  if(e.code==='Escape'){
+  if(aiming){aiming=false;send()}
   if(w.players[id].job||w.players[id].packing||w.players[id].vital.job||w.players[id].vital.drag)send('Escape')
   actions.close();bag=false;showMap=showFloor=false
  }
  if(e.code==='KeyM'){
-  actions.close();showMap=!showMap;showFloor=false;keys.clear();send();draw();return
+  aiming=false;actions.close();showMap=!showMap;showFloor=false;keys.clear();send();draw();return
  }
  if(showMap){
   if(!showFloor&&scene&&ws.readyState===1){
@@ -266,9 +268,9 @@ onkeyup=e=>{
  if(e.code==='KeyE'&&actions.release())send('KeyE')
  send()
 }
-onblur=()=>{actions.close();keys.clear();send()}
+onblur=()=>{aiming=false;actions.close();keys.clear();send()}
 document.addEventListener('visibilitychange',()=>{
- actions.close();keys.clear();send()
+ aiming=false;actions.close();keys.clear();send()
  if(document.hidden)ac?.suspend()
  else ac?.resume()
 })
@@ -277,8 +279,16 @@ canvas.onmousemove=e=>{
   mapView.x+=e.clientX-mouse.x;mapView.y+=e.clientY-mouse.y
  }
  mouse={x:e.clientX,y:e.clientY}
+ if(aiming&&performance.now()-lastAimSent>=50){lastAimSent=performance.now();send()}
 }
-canvas.onmousedown=e=>{mouse={x:e.clientX,y:e.clientY};if(!e.button&&!document.hidden&&!showMap&&!actions.visible()&&!pack.shown()&&!career.shown()&&!health.shown())send('hit')}
+canvas.oncontextmenu=e=>e.preventDefault()
+canvas.onmousedown=e=>{
+ mouse={x:e.clientX,y:e.clientY}
+ if(document.hidden||showMap||actions.visible()||pack.shown()||career.shown()||health.shown())return
+ if(e.button===2){e.preventDefault();aiming=true;send()}
+ else if(e.button===0)send('hit')
+}
+window.addEventListener('mouseup',e=>{if(e.button===2&&aiming){aiming=false;send()}})
 canvas.onwheel=e=>{
  if(showMap&&showFloor)return
  if(showMap&&w?.geo)zoomMap(e.deltaY)
@@ -563,6 +573,19 @@ function drawFrame(){
   c.save();c.strokeStyle=shot.kind==='arrow'?'#f2d69a':'#d7e5df';c.lineWidth=2
   c.beginPath();c.moveTo(tx,ty);c.lineTo(x,y);c.stroke();c.restore()
  }
+ if((aiming||p.ammo>0)&&p.weaponSpread!==undefined){
+  const look=aimZone()??vector(mouse.x-W/2,mouse.y-H/2),distance=Math.min(12,Math.hypot(look.x,look.y))
+  if(distance>.1){
+   const center=Math.atan2(look.y,look.x),spread=p.weaponSpread*Math.PI/180
+   const [sx,sy]=xy(p.x,p.y,1.15)
+   c.save();c.strokeStyle='#ffdc8a99';c.lineWidth=1;c.beginPath()
+   for(const a of [center-spread,center+spread]){
+    const [ex,ey]=xy(p.x+Math.cos(a)*distance,p.y+Math.sin(a)*distance,1.15)
+    c.moveTo(sx,sy);c.lineTo(ex,ey)
+   }
+   c.stroke();c.restore()
+  }
+ }
  const hit=aimZone()
  if(hit){
  const [x,y]=xy(p.x+hit.x,p.y+hit.y)
@@ -591,6 +614,7 @@ function drawFrame(){
  const injuries=p.body.map((z,i)=>z.trauma?zones[i]+' · '+z.wound+' · '+Math.ceil(z.trauma)+(z.bandaged?' · бинт':z.loss?' · −'+z.loss+'/с':''):'').filter(Boolean)
  const loss=lossRate(p)
  const status=[]
+ if(aiming&&p.weaponSpread!==undefined)status.push('Прицел · разброс ±'+p.weaponSpread.toFixed(1)+'°')
  if(p.weaponFault==='jammed')status.push('Задержка оружия · R устранить')
  if(p.weaponFault==='clearing')status.push('Устранение задержки · стойте на месте')
  if(p.weaponFault==='broken')status.push('Оружие сломано')

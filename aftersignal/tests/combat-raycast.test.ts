@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {firstShotTarget,rayEntry} from '../combat/raycast.ts'
-import {action,fresh,hero,type Mob} from '../sim.ts'
+import {action as gameAction,fresh,hero,type Mob} from '../sim.ts'
+
+// The geometric tests exercise the centre ray, independent of random spread.
+const action=(w:Parameters<typeof gameAction>[0],id:string,key:string,aim:Parameters<typeof gameAction>[3],head=false,zone?:Parameters<typeof gameAction>[5])=>gameAction(w,id,key,aim,head,zone,()=>.5)
 
 test('Луч · первое пересечение силуэта, направление и граница',()=>{
  const o={x:0,y:0},d={x:2,y:0}

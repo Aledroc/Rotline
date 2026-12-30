@@ -5,11 +5,14 @@ import {grant} from '../inventory/actors.ts'
 import {loadWeapon} from '../inventory/loadout.ts'
 import {initialize} from '../inventory/state.ts'
 import {restore} from '../persistence.ts'
-import {action,clear,district,spawnHero,visible,type Mob,type World} from '../sim.ts'
+import {action as gameAction,clear,district,spawnHero,visible,type Mob,type World} from '../sim.ts'
 import {buildScene} from '../worldgen/loader.ts'
 import {change,setOpen,type Scene} from '../worldgen/scene.ts'
 import {doorFixture,paneFixture,syntheticPiece} from './glass-fixture.ts'
 import {scene,ward} from './ward.ts'
+
+// The geometric tests exercise the centre ray, independent of random spread.
+const action=(w:Parameters<typeof gameAction>[0],id:string,key:string,aim:Parameters<typeof gameAction>[3],head=false,zone?:Parameters<typeof gameAction>[5])=>gameAction(w,id,key,aim,head,zone,()=>.5)
 
 function armed(w:World,id='p',amount=4){
  grant(w,id,'ranged_01');grant(w,id,'ammo_08');grant(w,id,'ammo_01',amount)

@@ -29,6 +29,7 @@ import {definition} from './inventory/catalog.ts'
 import {weaponInfo,loadWeapon,pistolReloadIssue} from './inventory/loadout.ts'
 import {shotClear,traceShot} from './combat/raycast.ts'
 import {pelletDirections} from './combat/pellets.ts'
+import {accuracy,recoilAfterShot,recoverRecoil} from './combat/accuracy.ts'
 import {advanceProjectiles,launchProjectile,type Projectile} from './combat/projectiles.ts'
 import {startSwing,advanceSwing} from './combat/melee.ts'
 import {attemptShot,firearm} from './combat/weapon-condition.ts'
@@ -65,7 +66,7 @@ export function needs(){
 export function hero(role:string,build=baseProfile(roles.includes(role as Role)?role as Role:'mechanic'),now=0){
  const indoor:IndoorHero={accessKeys:[],job:undefined,notice:undefined}
  const carry:Equipment={panic:0,cleanliness:0,morale:60,fever:0,carry:{massG:0,hands:0,comfortG:16000}}
- return {...character(build,now),...carry,...indoor,x:900,y:915,level:0,track:undefined as Track|undefined,role,hp:100,body:body(),vital:vital(1,now),...needs(),bag:{drink_01:1,pantry_07:1,carry_01:1,tools_04:role==='mechanic'?1:0,med_01:role==='medic'?3:1} as Record<string,number>,...weapon(),cool:0,light:false,online:true}
+ return {...character(build,now),...carry,...indoor,x:900,y:915,level:0,track:undefined as Track|undefined,role,hp:100,body:body(),vital:vital(1,now),...needs(),bag:{drink_01:1,pantry_07:1,carry_01:1,tools_04:role==='mechanic'?1:0,med_01:role==='medic'?3:1} as Record<string,number>,...weapon(),cool:0,light:false,online:true,aiming:false,recoil:0}
 }
 export type Mob=Position & {
  hp:number,cool:number,uid?:string,remains?:string,origin?:Origin,lootRoot?:string,populationGroup?:string,populationSlot?:number,remoteGoal?:GroupGoal,remoteConsumed?:number,form?:Form,rushUntil?:number,rushReady?:number,callAt?:number,callReady?:number,bashing?:boolean,doorAttack?:{id:string,hitAt:number},grasp?:Grasp,grab?:{target:string,locked:boolean},arms?:[number,number],legs?:[number,number],fallUntil?:number,stagger?:number,heardSeq?:number,heard?:Position & {until:number,seq:number,gate?:string,cost?:number,loss?:number,nextLevel?:number,steps?:SoundStep[]},sight?:Sight,strike?:{start:number,target:string,x:number,y:number,hit:boolean}
@@ -333,7 +334,7 @@ export function canSleep(w:World,p:Hero){
  return p.hp>0&&!p.vital.drag&&(withinReach(w,p,bed(w),2.4)||!!usableBed(w,p))&&!p.body.some(b=>b.loss)&&p.food>5&&p.water>5&&
  !w.mobs.some(z=>dist(z,p)<10&&visible(w,z,p))&&!w.campaign.carrier
 }
-export function action(w:World,id:string,key:string,aim:Point,head=false,zone?:HitZone){
+export function action(w:World,id:string,key:string,aim:Point,head=false,zone?:HitZone,random=Math.random){
  const p=readyActor(w,id)
  if(p.vital.job){delete p.vital.job;p.vital.revision++;if(key!=='hit')return}
  if(p.hp<=0)return
@@ -436,11 +437,12 @@ export function action(w:World,id:string,key:string,aim:Point,head=false,zone?:H
  return dx*aim.x+dy*aim.y>0&&Math.abs(dx*aim.y-dy*aim.x)/length<=((head||zone==='head')?.18:.36)
  }
  if(gun){
+  const directions=pelletDirections(aim,accuracy(p,spec.spread),spec.pellets,random)
+  p.recoil=recoilAfterShot(p.recoil??0,spec.spread)
   if(spec.round==='ammo_06'||spec.round==='ammo_07'){
-   launchProjectile(w,id,aim,spec.round==='ammo_06'?'arrow':'bolt',spec.damage,spec.range,head||zone==='head',zone??(head?'head':'torso'))
+   launchProjectile(w,id,directions[0],spec.round==='ammo_06'?'arrow':'bolt',spec.damage,spec.range,head||zone==='head',zone??(head?'head':'torso'))
    return
   }
-  const directions=spec.pellets>1?pelletDirections(aim,spec.spread,spec.pellets):[aim]
   const impacts=new Map<Mob,number>()
   for(const direction of directions){
    const shot=traceShot(w,id,direction,spec.range*3,head||zone==='head'),z=shot.target
@@ -512,6 +514,7 @@ export function tick(w:World,inputs:Map<string,Input>){
   continue
  }
  if(p.cool)p.cool--
+ p.recoil=recoverRecoil(p.recoil??0)
  if(p.clearJam){
   const job=p.clearJam,gun=firearm(w,id)
   if(d.x||d.y||p.hp<job.hp||gun?.id!==job.gun||!gun.jammed)delete p.clearJam
@@ -537,7 +540,7 @@ export function tick(w:World,inputs:Map<string,Input>){
  p.carry.comfortG=capacityOf(p)
  const ratio=p.carry.massG/p.carry.comfortG
  p.motion.quiet=!!d.quiet
- const sprint=!p.vital.drag&&p.vital.pressure===undefined&&!p.push&&!p.swing&&!d.quiet&&ratio<=1.3&&!p.carry.cart&&leg<70&&d.run&&!d.slow&&!p.winded&&!car&&canSprint(p,w.t)
+ const sprint=!p.aiming&&!p.vital.drag&&p.vital.pressure===undefined&&!p.push&&!p.swing&&!d.quiet&&ratio<=1.3&&!p.carry.cart&&leg<70&&d.run&&!d.slow&&!p.winded&&!car&&canSprint(p,w.t)
  const speed=(p.vital.drag?.7:d.quiet?.9:d.slow?1.7:p.carry.cart?2.45:sprint?cfg.run:p.bag.power_05?2.7:cfg.walk)*(ratio>1?.85:1)
  const injured=p.body.some(z=>z.loss>=.5)
  const {x,y}=p

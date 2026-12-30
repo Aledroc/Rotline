@@ -19,6 +19,8 @@ test('Дробь WS · один патрон, общий урон и сохра�
  const room=await roomTest(w,5273)
  try{
   const c=await room.join(id),peer=await room.join(other)
+  c.send({x:0,y:0,aiming:true,aimX:1,aimY:0})
+  await room.until(()=>c.world!.players[id].aiming,'Прицел')
   c.send({x:1,y:0,key:'hit',inputSeq:1})
   await room.until(()=>peer.world!.mobs[0]?.hp===120,'Суммарный урон у напарника')
   assert.equal(c.world!.players[id].ammo,1)
