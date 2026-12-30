@@ -23,6 +23,7 @@ import {regions,revision} from './regions.ts'
 import {createServer} from 'node:http'
 import {existsSync,readFileSync,writeFileSync,unlinkSync} from 'node:fs'
 import {replaceSave} from './replace-save.ts'
+import {nextTick} from './tick-clock.ts'
 import {WebSocketServer} from 'ws'
 import {createServer as vite} from 'vite'
 import {locationKey,legacyLocationKey} from "./earth.ts"
@@ -251,6 +252,8 @@ function join(ws:import('ws').WebSocket,req:import('node:http').IncomingMessage)
 function step(){
  if(!inputs.size)return
  const now=performance.now()
+ const interval=now-lastWall
+ const measure=process.env.ROTLINE_TIMING==='1'&&process.send
  advancePopulationClock(w,now-lastWall)
  lastWall=now
  const prev=w.t,hadProjectiles=w.projectiles.length>0
@@ -258,7 +261,10 @@ function step(){
  const version=w.store!.rev,life=w.settlement.changes
  stepRoom(w,inputs)
  if(hadProjectiles||life!==w.settlement.changes||hasWork.some(p=>!p.job&&!p.packing&&!p.vital.job)||version!==w.store!.rev)dirty=true
- if(dirty||Math.floor(prev/20)!==Math.floor(w.t/20)){save();dirty=false}
+ const simulated=measure?performance.now():0
+ const saving=dirty||Math.floor(prev/20)!==Math.floor(w.t/20)
+ if(saving){save();dirty=false}
+ const saved=measure?performance.now():0
  const msg=commonFrame(w)
  for(const [ws,id] of clients){
   if(ws.readyState!==1||ws.bufferedAmount>=65536)continue
@@ -289,6 +295,11 @@ function step(){
   }
   ws.send(worldFrame(w,id,msg,applied.get(ws)))
  }
+ if(measure&&process.connected){
+  const end=performance.now()
+  process.send!({interval,simulation:simulated-now,save:saving?saved-simulated:null,
+   dispatch:end-saved,tick:end-now})
+ }
 
 }
 return {join,step,rules:w.rules}
@@ -314,5 +325,13 @@ sockets.on('connection',async(ws,req)=>{
   ws.close(4003,'Region unavailable')
  }
 })
-setInterval(()=>{for(const r of rooms.values())r.step()},process.env.SIM_ONLY && process.env.FAST_TEST ? 6 : 1000/cfg.hz)
+const period=process.env.SIM_ONLY && process.env.FAST_TEST ? 6 : 1000/cfg.hz
+let deadline=performance.now()+period
+function runTick(){
+ for(const r of rooms.values())r.step()
+ const finished=performance.now()
+ deadline=nextTick(deadline,finished,period)
+ setTimeout(runTick,Math.ceil(deadline-finished))
+}
+setTimeout(runTick,period)
 server.listen(Number(process.env.PORT||5173),'127.0.0.1',()=>console.log('После сигнала • http://127.0.0.1:'+ (process.env.PORT||5173)))

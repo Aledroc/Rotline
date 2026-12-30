@@ -1,4 +1,6 @@
 import {gameRules} from './survival/rules.ts'
+import {frameQueue} from './frame-queue.ts'
+import {PeerMotion} from './peer-motion.ts'
 import {healthPanel} from './survival/panel.ts'
 import {lossRate} from './survival/trauma.ts'
 import {newCues} from './sound/events.ts'
@@ -128,11 +130,11 @@ $('enter').onclick=async()=>{
   conflictText=packet.conflict==='room'?'Действие отменено • состояние объекта изменилось':packet.conflict==='door'?'Дверь уже сдвинули':'Обыск отменён • содержимое уже изменилось'
   return
  }
- w=packet
- if(w.geo){
+ if(packet.geo){
   if(!scene){ws.send(JSON.stringify({type:'MapRefresh'}));return}
-  bindScene(w,scene)
+  bindScene(packet,scene)
  }
+ w=packet
  $('start').style.display='none';$('hud').hidden=false
  const actor=w.players[id]
  if(welcomed!==actor.vital.life){roster.sync(actor.profile);welcomed=actor.vital.life;send()}
@@ -144,11 +146,21 @@ $('enter').onclick=async()=>{
  for(const a of fresh)fx.play(w,id,angle,a)
  const proximity=Math.max(0,1-dist(w.players[id],w.sites[0])/10)
  volume.gain.setTargetAtTime(cooling(w)?.045*proximity:0,ac.currentTime,.12)
+ actions.update(w,id)
+ const tracked=new Set<string>(),now=performance.now()
+ if(!document.hidden&&!showMap)for(const [key,peer] of Object.entries(w.players)){
+  if(key===id||key===w.driver||!peer.online||peer.vital.down||peer.vital.deceased||peer.carry?.cart||!visible(w,actor,peer))continue
+  tracked.add(key)
+  peers.receive(key,peer,w.t,now)
+ }
+ peers.retain(tracked)
  trace?.snapshot(received,parsed,packet.inputAck)
  draw()
- trace?.pose(w.players,id)
  }
  ws.onclose=e=>{
+  frames.reset()
+  peers.clear()
+  trace=undefined
   health.reset();roster.reset();career.close();pack.reset();actions.close();reloadChoices.close();motor.stop();volume.disconnect();fx.close();$('start').style.display='flex'
   $('hud').hidden=true;$('osmCredit').hidden=true
   enter.disabled=false;enter.textContent='Войти в мир  →'
@@ -284,6 +296,7 @@ onkeyup=e=>{
 }
 onblur=()=>{aiming=false;actions.close();reloadChoices.close();keys.clear();send()}
 document.addEventListener('visibilitychange',()=>{
+ peers.clear()
  aiming=false;actions.close();reloadChoices.close();keys.clear();send()
  if(document.hidden)ac?.suspend()
  else ac?.resume()
@@ -293,20 +306,22 @@ canvas.onmousemove=e=>{
   mapView.x+=e.clientX-mouse.x;mapView.y+=e.clientY-mouse.y
  }
  mouse={x:e.clientX,y:e.clientY}
+ if(aiming||showMap&&e.buttons===1)draw()
  if(aiming&&performance.now()-lastAimSent>=50){lastAimSent=performance.now();send()}
 }
 canvas.oncontextmenu=e=>e.preventDefault()
 canvas.onmousedown=e=>{
  mouse={x:e.clientX,y:e.clientY}
  if(document.hidden||showMap||actions.visible()||reloadChoices.visible()||pack.shown()||career.shown()||health.shown())return
- if(e.button===2){e.preventDefault();aiming=true;send()}
+ if(e.button===2){e.preventDefault();aiming=true;send();draw()}
  else if(e.button===0)send('hit')
 }
-window.addEventListener('mouseup',e=>{if(e.button===2&&aiming){aiming=false;send()}})
+window.addEventListener('mouseup',e=>{if(e.button===2&&aiming){aiming=false;send();draw()}})
 canvas.onwheel=e=>{
  if(showMap&&showFloor)return
  if(showMap&&w?.geo)zoomMap(e.deltaY)
  else {zoom=Math.min(35,Math.max(11,zoom-Math.sign(e.deltaY)*2));send()}
+ draw()
 }
 function polygon(color:string,...points:number[][]){
  c.fillStyle=color;c.beginPath();for(const [x,y] of points)c.lineTo(x,y);c.closePath();c.fill()
@@ -344,6 +359,7 @@ function frameTrace(){
   performance.measure(name,{start,end})
  }
  return {
+  sample,
   input(){
    pending.set(++seq,performance.now())
    pending.delete(seq-128)
@@ -373,21 +389,28 @@ function frameTrace(){
   }
  }
 }
-function draw(){
- if(!profile){drawFrame();return}
+const peers=new PeerMotion()
+let refreshHud=false
+const frames=frameQueue(()=>{
  const start=performance.now()
- drawFrame()
- performance.measure('rotline.draw',{start})
- if(performance.getEntriesByName('rotline.draw').length>3000)performance.clearMeasures('rotline.draw')
+ const moving=peers.moving(start)
+ drawFrame(start,refreshHud)
+ refreshHud=false
+ if(trace)trace.sample('draw',start,performance.now())
+ if(moving&&!showMap&&!document.hidden)frames.invalidate()
+})
+function draw(){
+ refreshHud=true
+ if(w&&ws?.readyState===WebSocket.OPEN&&!$('hud').hidden)frames.invalidate()
 }
-function drawFrame(){
+function drawFrame(frameTime:number,updateHud:boolean){
+ const sceneStart=trace?performance.now():0
  const p=w.players[id],W=innerWidth,H=innerHeight,k=zoom
  let muzzleBlocked=false
  if(canvas.width!==W||canvas.height!==H){canvas.width=W;canvas.height=H}
  $('hud').classList.toggle('mapOpen',showMap)
  $('osmCredit').hidden=!(showMap&&(scene?.map.header.kind==='osm'||regions[w.region]))
  tags.length=0
- actions.update(w,id)
  const goal=target(w,id),names=localNames(w),f=floorAt(w,p)
  const course=f?guideTo(w,id,f,goal.p):undefined
  if(showMap&&scene){
@@ -562,13 +585,17 @@ function drawFrame(){
   glow(x,y,28,'#64e0c274');label(x,y-25,p.mark.label,'#99e4c4')
  }
  for(const b of [...w.dead,...Object.values(w.players).filter(a=>!a.online&&Object.values(a.bag).some(Boolean))]){if(visible(w,p,b))box(b.x,b.y,.4,.36,.6,'#c1a577','#765637','#927345')}
+ const presented:Record<string,Point>={}
  function survivor(key:string){
   const actor=w.players[key],self=key===id,m=actor.motion
   if(actor.vital.deceased)return
-  const [x,y]=xy(actor.x,actor.y)
+  const sample=self?undefined:peers.at(key,frameTime)
+  const point=sample&&visible(w,p,{x:sample.x,y:sample.y,level:actor.level,track:actor.track})?sample:actor
+  if(trace)presented[key]=point
+  const [x,y]=xy(point.x,point.y)
   const turn=cameraTurn(m.yaw,angle,turns.get(key))
   turns.set(key,turn)
-  queue(actor,()=>{
+  queue(point,()=>{
    c.save()
    c.lineWidth=1.5
    oval(x,y,k*.7,k*.28,'#10191788')
@@ -619,6 +646,7 @@ function drawFrame(){
  for(const z of w.mobs)if(dist(p,z)<rad&&visible(w,p,z))person(z,z.bashing||z.strike&&w.t-z.strike.start<12?'#ff9b42':z.form==='fresh'?'#bc6b52':z.form==='limping'?'#877a5c':z.form==='caller'?'#aa7865':'#a24e3d',true,z.form,!!z.callAt,z.fallUntil,z)
  for(const [key,a] of Object.entries(w.players))if(key!==id&&(a.online||a.vital.down)&&key!==w.driver&&visible(w,p,a))survivor(key)
  if(id!==w.driver&&p.online)survivor(id)
+ trace?.pose(presented,id)
  for(const hero of Object.values(w.players))if(hero.online&&hero.carry?.cart&&visible(w,p,hero)){
   const [x,y]=xy(hero.x,hero.y)
   queue(hero,()=>drawDrop(c,x-k,y+2,'carry_12',k*2))
@@ -672,6 +700,9 @@ function drawFrame(){
  c.save();c.translate(W/2,H/2);c.rotate(theta);const len=Math.min(109,Math.max(zoom*1.8,Math.hypot(gx-W/2,gy-H/2)))
  polygon('#ffc065',[len,0],[len-19,-9],[len-14,0],[len-19,9]);c.restore()
  }
+ const hudStart=trace?performance.now():0
+ trace?.sample('scene',sceneStart,hudStart)
+ if(!updateHud)return
  const minutes=(1100+Math.floor(w.t/50))%1440
  $('clock').textContent=[Math.floor(minutes/60),minutes%60].map(n=>String(n).padStart(2,'0')).join(':')+'   •   ♥ '+Math.ceil(p.hp)+'   •   '+Object.values(w.players).filter(a=>a.online).length+'/4'
  $('task').innerHTML='<b>87,4 МГц　/　ЗЕЛЁНАЯ ЛАМПА</b>\n'+goal.text+'\n'+(w.sent?(w.spoiled?'«Партия нагрелась. Принимаю здесь».':'«Вижу вашу лампу. Уже иду».'):(names[goal.i]??"Дом")+' · '+Math.round(dist(p,goal.p))+' м')
@@ -767,6 +798,10 @@ function drawFrame(){
  const readyLabel=p.weaponDef==='ranged_09'?(p.chamber?'стрела готова':'нет стрелы'):p.weaponDef==='ranged_10'?(p.chamber?'болт готов':'нет болта'):'патронник '+(p.chamber?'заряжен':'пуст')
  const gun=p.weaponDef?title(p.weaponDef)+'  '+p.ammo+' / '+(p.weaponReserve??p.bag[p.weaponAmmo??'']??0)+' · '+readyLabel:''
  $('bag').textContent=bag? (jobs[p.profile.role].name+' · '+p.profile.call)+'  /  '+p.ammo+' в оружии\n'+stats+'\n'+injuries.join('\n')+(w.geo?'\nV  Глоток 100 мл   ·   B  Галеты\n\n':'\nV  Вода +20   ·   B  Галеты +15\n\n')+'↑ ↓ выбор · P передать рядом\n'+inventory().map((key,i)=>(choice===i?'▶ ':'')+title(key)+' × '+p.bag[key]).join('\n'):[p.energy<99||warnings.length?stats:'',...warnings,gun].filter(Boolean).join('\n')
+ if(trace){
+  const hudEnd=performance.now()
+  trace.sample('hud',hudStart,hudEnd)
+ }
  if(showMap){
  c.textAlign='center';c.fillStyle='#f9ecba';c.font='bold 17px Arial';c.fillText('M · Закрыть карту'+(osm?'     © OpenStreetMap contributors · ODbL':''),W/2,H-20)
  const scale=Math.min(W/320,(H-55)/180,4)

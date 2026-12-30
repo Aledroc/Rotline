@@ -17,12 +17,21 @@ refresh(world,ids[0])
 const long=grant(world,ids[1],'ammo_10')
 grant(world,ids[1],'ammo_05',12)
 refresh(world,ids[1])
-await playtest({world,port:15367},async({open,restart})=>{
+const ticks=[]
+await playtest({world,port:15367,onTick:t=>ticks.push(t)},async({open,restart})=>{
  const a=await open('trace-a',ids[0]),b=await open('trace-b',ids[1],{profile:false})
  const {page}=a
  page.setDefaultTimeout(5000)
- await Promise.all([a,b].map(v=>v.page.evaluate(()=>{
+ const warmup=Number(process.env.FRAME_WARMUP_MS??0)
+ const legs=Number(process.env.FRAME_LEGS??6)
+ assert.ok(Number.isInteger(legs)&&legs>=6&&Number.isFinite(warmup)&&warmup>=0)
+ await page.waitForTimeout(warmup)
+ ticks.length=0
+ const observers=await Promise.all([a,b].map(v=>v.page.evaluateHandle(()=>{
   performance.clearMeasures()
+  const entries=[]
+  const observer=new PerformanceObserver(list=>entries.push(...list.getEntries()))
+  observer.observe({entryTypes:['measure']})
   let last=performance.now()
   performance.mark('startWalk')
   function frame(){
@@ -32,9 +41,10 @@ await playtest({world,port:15367},async({open,restart})=>{
    if(!performance.getEntriesByName('stopWalk').length)requestAnimationFrame(frame)
   }
   requestAnimationFrame(frame)
+  return {entries,observer}
  })))
  await Promise.all([a,b].map(async(v,i)=>{
-  for(let n=0;n<6;n++){
+  for(let n=0;n<legs;n++){
    const key=(n+i)%2?'a':'d'
    await v.page.keyboard.down(key)
    await v.page.waitForTimeout(410)
@@ -42,22 +52,46 @@ await playtest({world,port:15367},async({open,restart})=>{
    await v.page.waitForTimeout(70)
   }
  }))
- const report=v=>v.page.evaluate(()=>{
+ const report=handle=>handle.evaluate(({entries,observer})=>{
   performance.mark('stopWalk')
+  entries.push(...observer.takeRecords())
+  observer.disconnect()
   const start=performance.getEntriesByName('startWalk')[0].startTime
-  return ['raf','snapshot','parse','apply','draw','ack','hero','peer'].map(metric=>{
-  const values=performance.getEntriesByName('rotline.'+metric).filter(e=>e.startTime>=start).map(e=>e.duration).sort((a,b)=>a-b)
+  return ['raf','snapshot','parse','apply','scene','hud','draw','ack','hero','peer'].map(metric=>{
+  const values=entries.filter(e=>e.name==='rotline.'+metric&&e.startTime>=start).map(e=>e.duration).sort((a,b)=>a-b)
   const p=q=>values[Math.ceil(values.length*q)-1]?.toFixed(2)
   return {metric,n:values.length,p50:p(.5),p95:p(.95),p99:p(.99),max:p(1),over50:values.filter(x=>x>50).length}
   })
  })
- const [stats,control]=await Promise.all([report(a),report(b)])
+ const [stats,control]=await Promise.all(observers.map(report))
+ await Promise.all(observers.map(handle=>handle.dispose()))
+ console.table(['interval','simulation','save','dispatch','tick'].map(metric=>{
+  const values=ticks.map(t=>t[metric]).filter(Number.isFinite).sort((a,b)=>a-b)
+  assert.ok(values.length,metric)
+  const p=q=>values[Math.ceil(values.length*q)-1].toFixed(2)
+  const mean=values.reduce((sum,v)=>sum+v,0)/values.length
+  return {metric,n:values.length,mean:mean.toFixed(2),p50:p(.5),p95:p(.95),p99:p(.99),max:p(1)}
+ }))
  console.log('Без профилирования',control[0])
  assert.ok(control[0].n>1)
  for(const row of control.slice(1))assert.equal(row.n,0,row.metric)
  assert.equal(b.world.inputAck,undefined)
  console.table(stats)
  for(const row of stats)assert.ok(row.n>=2,row.metric)
+ const count=metric=>stats.find(row=>row.metric===metric).n
+ assert.ok(count('peer')>count('snapshot'))
+ await page.waitForTimeout(300)
+ await page.mouse.move(510,330)
+ await page.mouse.down({button:'right'})
+ await page.evaluate(()=>performance.clearMeasures())
+ await page.mouse.move(790,370,{steps:48})
+ await page.mouse.up({button:'right'})
+ const aim=await page.evaluate(()=>({
+  frames:performance.getEntriesByName('rotline.draw').length,
+  snapshots:performance.getEntriesByName('rotline.snapshot').length
+ }))
+ console.log('Движение мыши при прицеливании',aim)
+ assert.ok(aim.frames>aim.snapshots&&aim.snapshots>0)
  const inspect=async v=>{
   await v.page.keyboard.press('i')
   await v.page.locator('#kitList [data-id="'+mag.id+'"]').click({timeout:5000})
