@@ -8,6 +8,8 @@ import {emit} from '../sound/events.ts'
 import {hear} from '../sound/propagation.ts'
 import {setOpen} from '../worldgen/scene.ts'
 import {buildScene} from '../worldgen/loader.ts'
+import {floorOf} from '../interiors/layout.ts'
+import {cellId} from '../worldgen/spatial.ts'
 import {roomTest} from './room.ts'
 
 test('Дальний слух WS · сохранённый проём и личные вещи переживают аварийный рестарт',async()=>{
@@ -100,6 +102,64 @@ test('Дальний слух WS · личная память активного
   const next=await room.join(id,'',inspect)
   assert.deepEqual(room.read().mobs[0].remoteGoal,before)
   assert.equal(next.world!.mobs[0].remoteGoal,undefined)
+  assert.deepEqual(leaks,[])
+ }finally{await room.dispose()}
+})
+
+test('Дальний слух WS · переход по лестнице и вещи сохраняются после аварийного рестарта',async()=>{
+ const scene=buildScene('training'),w=district('training',scene),id=randomUUID()
+ w.players[id]=spawnHero(w,'mechanic')
+ Object.assign(w.players[id],{x:1500,y:1500})
+ const plan=scene.plans.get(w.sites[4].plan!)!
+ const stair=floorOf(scene,plan)!.fixtures.find(v=>v.link)!
+ const body:Mob={...stair.stand,level:1,hp:73,cool:0,populationSlot:0,arms:[12,0]}
+ const cell=cellId(body);body.populationGroup=cell;populate(w,body,'resident')
+ const group:PopulationGroup={id:cell,cell,kind:'residential',budget:1,pending:[],dormant:[body],dead:[],heading:0,fatigue:0}
+ w.mobs=[];w.t=499;w.population={version:1,groups:{[cell]:group},last:0}
+ const root=body.lootRoot!,items=[...w.store!.roots[root].contents]
+ emit(w,{...stair.stand,type:'glass',radius:32,t:w.t})
+ const room=await roomTest(w,5270),leaks:string[]=[]
+ try{
+  const inspect=(wire:string)=>{if(wire.includes('"nextLevel"')||wire.includes('"remoteGoal"')||wire.includes('"population"'))leaks.push(wire)}
+  await room.join(id,'',inspect)
+  await room.until(()=>room.read().population?.groups[cell].dormant[0]?.level===0,'Нет перехода по лестнице')
+  await room.restart()
+  await room.join(id,'',inspect)
+  const saved=room.read(),restored=saved.population!.groups[cell].dormant[0]
+  assert.equal(restored.uid,body.uid)
+  assert.equal(restored.level,0)
+  assert.equal(restored.hp,73)
+  assert.deepEqual(restored.arms,[12,0])
+  assert.equal(saved.store!.roots[root].where?.level,0)
+  assert.deepEqual(saved.store!.roots[root].contents,items)
+  assert.deepEqual(leaks,[])
+ }finally{await room.dispose()}
+})
+
+test('Лестница WS · активный переход не раскрывает память и переживает рестарт',async()=>{
+ const scene=buildScene('training'),w=district('training',scene),id=randomUUID()
+ w.players[id]=spawnHero(w,'mechanic')
+ const plan=scene.plans.get(w.sites[4].plan!)!
+ const stair=floorOf(scene,plan)!.fixtures.find(v=>v.link)!
+ Object.assign(w.players[id],stair.stand)
+ const body:Mob={...stair.stand,level:1,hp:73,cool:0,arms:[12,0]}
+ populate(w,body,'resident');w.mobs=[body]
+ const root=body.lootRoot!,items=[...w.store!.roots[root].contents]
+ emit(w,{...stair.stand,type:'glass',radius:32,t:w.t})
+ const room=await roomTest(w,5271),leaks:string[]=[]
+ try{
+  const inspect=(wire:string)=>{if(wire.includes('"nextLevel"')||wire.includes('"heard"'))leaks.push(wire)}
+  const first=await room.join(id,'',inspect)
+  assert.equal(first.world!.mobs[0].heard,undefined)
+  await room.until(()=>room.read().mobs[0]?.level===0,'Нет перехода активного заражённого')
+  await room.restart()
+  await room.join(id,'',inspect)
+  const saved=room.read(),restored=saved.mobs[0]
+  assert.equal(restored.uid,body.uid)
+  assert.equal(restored.level,0)
+  assert.deepEqual(restored.arms,[12,0])
+  assert.equal(saved.store!.roots[root].where?.level,0)
+  assert.deepEqual(saved.store!.roots[root].contents,items)
   assert.deepEqual(leaks,[])
  }finally{await room.dispose()}
 })

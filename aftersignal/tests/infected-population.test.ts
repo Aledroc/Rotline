@@ -34,7 +34,7 @@ test('Резерв · плотности режимов воспроизводи
  const restored=restore(old,'training',scene)
  assert.equal(restored.population,undefined)
  assert.equal(restored.mobs.length,old.mobs.length)
- assert.equal(restored.version,15)
+ assert.equal(restored.version,16)
  assert.equal(JSON.stringify(old),original)
 })
 
@@ -45,7 +45,7 @@ test('Новый мир · исходные встречи входят в бю�
   assert.ok(w.mobs.every(m=>m.populationGroup&&m.populationSlot!==undefined))
   const before=JSON.parse(JSON.stringify(w))
   const restored=restore(before,'training',scene)
-  assert.equal(restored.version,15)
+  assert.equal(restored.version,16)
   assert.equal(restored.rules.mode,mode)
   assert.deepEqual(restored.population,w.population)
  }

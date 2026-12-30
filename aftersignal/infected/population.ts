@@ -7,9 +7,10 @@ import {cellId,CELL,interest,stream,type Bounds} from '../worldgen/spatial.ts'
 import {planAt,sceneOf,traversable,type Plan,type Position} from '../worldgen/scene.ts'
 import {hear,loudness,type Arrival} from '../sound/propagation.ts'
 import type {Cue} from '../sound/events.ts'
+import {cancelStair,stairLanding} from './stairs.ts'
 
 export type Density='residential'|'commercial'|'transport'|'sparse'
-export type GroupGoal=Position & {until:number,gate?:string,seq?:number}
+export type GroupGoal=Position & {until:number,gate?:string,seq?:number,nextLevel?:number}
 export type PopulationGroup={
  id:string,cell:string,kind:Density,budget:number,pending:number[],dormant:Mob[],dead:number[],heading:number,fatigue:number,
  goal?:GroupGoal
@@ -120,7 +121,8 @@ function groupArrivals(w:World,cue:Cue,population:Population){
  // A clipped map edge can be audible without being a valid saved destination.
  const usable=(a:Arrival)=>a.x>=bounds.left&&a.x<bounds.right&&a.y>=bounds.bottom&&a.y<bounds.top
  const remembered=(arrival:Arrival):GroupGoal=>({x:arrival.x,y:arrival.y,level:arrival.level??0,
-  until:Math.max(w.t+160,population.last+1500),seq:cue.seq,...(arrival.gate?{gate:arrival.gate}:{})})
+  until:Math.max(w.t+160,population.last+1500),seq:cue.seq,...(arrival.gate?{gate:arrival.gate}:{}),
+  ...(arrival.nextLevel===undefined?{}:{nextLevel:arrival.nextLevel})})
  // Exact positions share the same graph query. The cache lasts only for this
  // event, so a later door or weather change is always evaluated again.
  const cached=new Map<string,Arrival|null>()
@@ -144,7 +146,8 @@ function groupArrivals(w:World,cue:Cue,population:Population){
   const group=mob.populationGroup&&population.groups[mob.populationGroup],memory=mob.heard
   if(!group||memory?.seq!==cue.seq)continue
   const arrival:Arrival={x:memory.x,y:memory.y,level:memory.level??0,
-   cost:memory.cost??dist(mob,cue),loss:memory.loss??0,...(memory.gate?{gate:memory.gate}:{})}
+   cost:memory.cost??dist(mob,cue),loss:memory.loss??0,...(memory.gate?{gate:memory.gate}:{}),
+   ...(memory.nextLevel===undefined?{}:{nextLevel:memory.nextLevel})}
   member(group,mob,arrival)
  }
  for(const group of Object.values(population.groups)){
@@ -222,7 +225,8 @@ function advanceGroups(w:World,population:Population,active:Set<string>,nearScre
   for(const signal of signals){
    const arrival=select(signal)
    if(arrival)return {x:arrival.x,y:arrival.y,level:arrival.level??0,until:w.t+1000,
-    seq:signal.seq,...(arrival.gate?{gate:arrival.gate}:{})}
+    seq:signal.seq,...(arrival.gate?{gate:arrival.gate}:{}),
+    ...(arrival.nextLevel===undefined?{}:{nextLevel:arrival.nextLevel})}
   }
  }
  function steps(origin:Position,goal:Position){
@@ -274,8 +278,15 @@ function advanceGroups(w:World,population:Population,active:Set<string>,nearScre
    }
    if(body.remoteGoal&&body.remoteGoal.until<=w.t){delete body.remoteGoal;changed=true}
    const target=body.remoteGoal
-   if(!target||activeMembers.includes(body)||(body.level??0)!==0||(target.level??0)!==0||
-    active.has(cellId(body))||nearScreen(body)||cellId(target)===cellId(body))continue
+   if(!target||activeMembers.includes(body)||active.has(cellId(body))||nearScreen(body))continue
+   if(target.nextLevel!==undefined){
+    if(active.has(cellId(target))||nearScreen(target))continue
+    const landing=stairLanding(w,body,target)
+    if(!landing||active.has(cellId(landing))||nearScreen(landing))continue
+    Object.assign(body,landing);followStock(w,body);delete body.remoteGoal
+    moved=true;continue
+   }
+   if((body.level??0)!==0||(target.level??0)!==0||cellId(target)===cellId(body))continue
    for(const [sx,sy] of steps(body,target)){
     if(!sx&&!sy)continue
     const next={x:body.x+sx*CELL,y:body.y+sy*CELL,level:0}
@@ -307,7 +318,8 @@ function applyGroupStimulus(w:World,group:PopulationGroup,mob:Mob,pending=false)
   mob.heard&&mob.heard.until>w.t&&mob.heard.seq>=(goal.seq??0))return
  if(pending&&!mob.remoteGoal)mob.remoteGoal={...goal}
  mob.heard={x:goal.x,y:goal.y,level:goal.level??0,until:Math.min(goal.until,w.t+160),
-  seq:goal.seq??0,...(goal.gate?{gate:goal.gate}:{})}
+  seq:goal.seq??0,...(goal.gate?{gate:goal.gate}:{}),
+  ...(goal.nextLevel===undefined?{}:{nextLevel:goal.nextLevel})}
 }
 
 /** Move bodies between live simulation and persistent groups. A failed placement
@@ -335,6 +347,7 @@ export function populationStep(w:World,inputs?:Map<string,Input>){
   const onScreen=group&&!active.has(cellId(mob))&&observers.some(({player,radius})=>
    dist(player,mob)<=radius+64&&visible(w,player,mob))
   if(group&&!active.has(cellId(mob))&&!onScreen&&!mob.grasp&&!mob.remains){
+   cancelStair(mob)
    group.dormant.push(mob);changed=true
   }else live.push(mob)
  }
@@ -402,6 +415,7 @@ export function validatePopulation(w:World){
  const validArrival=(a:Arrival)=>!!a&&Number.isFinite(a.x)&&Number.isFinite(a.y)&&
   Number.isFinite(a.cost)&&a.cost>=0&&Number.isFinite(a.loss)&&a.loss>=0&&
   (a.level===undefined||Number.isSafeInteger(a.level))&&
+  (a.nextLevel===undefined||Number.isSafeInteger(a.nextLevel)&&Math.abs(a.nextLevel-(a.level??0))===1&&typeof a.gate==='string')&&
   (a.gate===undefined||typeof a.gate==='string'&&a.gate.length<=1000)
  if(population.lastSignal!==undefined&&(!Number.isSafeInteger(population.lastSignal)||population.lastSignal<0||population.lastSignal>w.eventSerial)||
   population.signals!==undefined&&(!Array.isArray(population.signals)||population.signals.length>32||population.signals.some(s=>
@@ -429,6 +443,7 @@ export function validatePopulation(w:World){
  }
  const validGoal=(goal:GroupGoal)=>Number.isFinite(goal.x)&&Number.isFinite(goal.y)&&Number.isSafeInteger(goal.until)&&
   goal.until>=0&&validCell(cellId(goal))&&(goal.level===undefined||Number.isSafeInteger(goal.level))&&
+  (goal.nextLevel===undefined||Number.isSafeInteger(goal.nextLevel)&&Math.abs(goal.nextLevel-(goal.level??0))===1&&typeof goal.gate==='string')&&
   (goal.seq===undefined||Number.isSafeInteger(goal.seq)&&goal.seq>=0&&goal.seq<=w.eventSerial)&&
   (goal.gate===undefined||typeof goal.gate==='string'&&goal.gate.length<=1000)
  const active=new Map<string,Mob[]>()

@@ -12,7 +12,9 @@ export const radii:Record<string,number>={
  gate:17,bash:14,hurt:9,scrape:5,shuffle:5,attack:4,breath:8,grasp:6,use:3
 }
 export const loudness=(e:Cue)=>e.radius??radii[e.type]??4
-export type Arrival=Position & {cost:number,gate?:string,loss:number}
+/** nextLevel is private AI memory: the floor immediately beyond the last
+ * audible stair, not the position or identity of the concealed source. */
+export type Arrival=Position & {cost:number,gate?:string,loss:number,nextLevel?:number}
 export function toll(w:World,e:Piece){
  if(e.kind==='wall'||e.kind==='inside')return Infinity
  if(isOpen(w,e)||w.geo?.changes[e.id]?.open)return 0
@@ -114,7 +116,7 @@ function direct(w:World,scene:Scene,a:Node,b:Node,rain:number){
  const t=Math.max(0,last)
  return {x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t,level:levelOf(b),cost,gate,loss}
 }
-type Step={point:Node,cost:number,loss:number,street:boolean,via?:Node,gate?:string}
+type Step={point:Node,cost:number,loss:number,street:boolean,via?:Node,gate?:string,nextLevel?:number}
 /** Search in metres. A listener learns the last opening on the path, never a
  * target ID or the coordinates of a source concealed behind that opening. */
 export function propagate(w:World,source:Position,listener:Position,radius:number,origin?:Node):Arrival|undefined{
@@ -141,24 +143,27 @@ export function propagate(w:World,source:Position,listener:Position,radius:numbe
   const a=cur.point
   if(key>=limit-.00001)break
   if(cur.cost>(costs.get(a)??Infinity))continue
-  function visit(b:Node,jump?:number,gate?:string){
+  function visit(b:Node,jump?:number,gate?:string,stair=false){
    const enters=!b.space&&!cur.street,extra=jump??0
    const c=cur.cost+distance(a,b)+extra+(enters?rain:0)
    if(c>=(costs.get(b)??Infinity)-1e-7)return
    const h=c+distance(b,to)
    if(h>=limit-.00001||jump===undefined&&!free(scene!,a,b))return
    const via=jump!==undefined?b:cur.via,loss=cur.loss+extra,name=gate??cur.gate
+   // A later door replaces the stair as the listener's last opening. Only
+   // retain a floor transition when the stair is the last audible portal.
+   const nextLevel=jump!==undefined?(stair?levelOf(a):undefined):cur.nextLevel
    if(b===to){
     const q=via??(a===from?from:a)
-    best={x:q.x,y:q.y,level:levelOf(to),cost:c,gate:name,loss}
+    best={x:q.x,y:q.y,level:levelOf(to),cost:c,gate:name,loss,...(nextLevel===undefined?{}:{nextLevel})}
     limit=c;return
    }
    costs.set(b,c)
-   heap.push(h,{point:b,cost:c,loss,street:cur.street||enters,via,gate:name})
+   heap.push(h,{point:b,cost:c,loss,street:cur.street||enters,via,gate:name,nextLevel})
   }
   if(a.space===to.space&&a.level===to.level)visit(to)
   if(a.next)visit(a.next,toll(w,a.gate!),a.gate!.id)
-  if(a.stairs)for(const b of stairs(scene,a))visit(b,3,a.shaft)
+  if(a.stairs)for(const b of stairs(scene,a))visit(b,3,a.shaft,true)
   const plan=scene.plans.get(a.space)
   if(plan){
    for(const v of section(scene,plan,true).indoors)if(v!==a)visit(v)

@@ -104,6 +104,11 @@ if(w.version===14&&target>=15){
  // to older servers that could otherwise disclose or discard that state.
  w.version=15
 }
+if(w.version===15&&target>=16){
+ // v16 retains the audible next floor privately. Older snapshots have no
+ // such memory and must not invent a staircase or change their population.
+ w.version=16
+}
 if(w.version!==target)throw Error('Несовместимый мир')
 return w
 }
