@@ -75,10 +75,10 @@ test('Егерь · частичная обойма сохраняет оста�
 })
 
 test('Егерь · R выбирает заряженную обойму, а пустая не расходует патроны',()=>{
- const {w,p,s}=armed(),clip=grant(w,'p','ammo_11')
+ const {w,p,s,run}=armed(),clip=grant(w,'p','ammo_11')
  grant(w,'p','ammo_03',4);assert.equal(fillMagazine(w,'p',clip),'')
  const source=clip.parent,before=total(s)
- action(w,'p','KeyR',{x:1,y:0})
+ action(w,'p','KeyR',{x:1,y:0});assert.equal(p.ammo,0);run(18)
  assert.equal(p.ammo,4);assert.equal(clip.magRounds,undefined);assert.equal(clip.parent,source)
  assert.equal(p.inserted,false);assert.equal(total(s),before)
  assert.equal(loadWeapon(w,'p',clip),'Обойма пуста');assert.equal(p.ammo,4)
@@ -108,11 +108,11 @@ test('Егерь · зарядка пустого оружия снимает о
 })
 
 test('Обойма · сломанная не используется, исправная выбирается автоматически',()=>{
- const {w,p,s}=armed(),broken=grant(w,'p','ammo_11'),ready=grant(w,'p','ammo_11')
+ const {w,p,s,run}=armed(),broken=grant(w,'p','ammo_11'),ready=grant(w,'p','ammo_11')
  grant(w,'p','ammo_03',3);assert.equal(fillMagazine(w,'p',broken),'');broken.durability=0
  grant(w,'p','ammo_03',2);assert.equal(fillMagazine(w,'p',ready),'')
  assert.equal(loadWeapon(w,'p',broken),'BROKEN');assert.equal(broken.magRounds,3);assert.equal(p.ammo,0)
- action(w,'p','KeyR',{x:1,y:0})
+ action(w,'p','KeyR',{x:1,y:0});assert.equal(p.ammo,0);run(18)
  assert.equal(p.ammo,2);assert.equal(ready.magRounds,undefined);assert.equal(broken.magRounds,3)
  assert.ok(verify(s))
 })

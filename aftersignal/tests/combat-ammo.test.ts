@@ -28,7 +28,7 @@ test('Оружие · предел заряда всех десяти модел
   p.gunId=gun.id
   if(spec.mag)grant(w,'p',spec.mag)
   grant(w,'p',spec.round,spec.capacity+3)
-  if(spec.mag==='ammo_11')for(let n=0;n<spec.capacity-1;n++){
+  if([1,2,3,5].includes(index))for(let n=0;n<spec.capacity-1;n++){
    assert.equal(loadWeapon(w,'p'),'',gun.definitionId)
    assert.equal(p.ammo,n+1,gun.definitionId)
   }
@@ -156,7 +156,7 @@ test('Оружие · пустой пистолет в другой руке н�
 })
 
 test('Оружие · пистолет, вручную перенесённый во вторую руку, выбирается для зарядки',()=>{
- const {w,p,s}=ward(1)
+ const {w,p,s,run}=ward(1)
  const light=grant(w,'p','power_13'),gun=grant(w,'p','ranged_02')
  assert.equal(move(s,light,personal(s,'p','hands')).code,'')
  assert.equal(move(s,gun,personal(s,'p','hands')).code,'')
@@ -167,6 +167,7 @@ test('Оружие · пистолет, вручную перенесённый 
  assert.equal(visible.weaponAmmo,'ammo_02')
  grant(w,'p','ammo_02',1)
  action(w,'p','KeyR',{x:1,y:0})
+ assert.equal(p.ammo,0);run(10)
  assert.equal(p.ammo,1)
  assert.equal(p.chamber,true)
 })

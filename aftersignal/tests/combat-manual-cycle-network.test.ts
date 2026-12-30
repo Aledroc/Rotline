@@ -14,7 +14,7 @@ test('Ручной затвор WS · два клиента, отключени�
  Object.assign(w.players[id],{x:930,y:910});Object.assign(w.players[other],{x:930,y:912})
  w.mobs=[];initialize(w,'manual-cycle-network')
  const gun=grant(w,id,'ranged_04');w.players[id].gunId=gun.id
- grant(w,id,'ammo_04',2);assert.equal(loadWeapon(w,id),'')
+ grant(w,id,'ammo_04',2);assert.equal(loadWeapon(w,id),'');assert.equal(loadWeapon(w,id),'')
  const room=await roomTest(w,5278)
  try{
   const c=await room.join(id),peer=await room.join(other)

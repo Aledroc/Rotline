@@ -22,7 +22,7 @@ export function weaponInfo(w:World,id:string){
 }
 export function arm(w:World,id:string,v:Thing){
  const s=w.store!,p=w.players[id],d=definition(v.definitionId)
- if(p.cycleWeapon)return 'BUSY'
+ if(p.cycleWeapon||p.singleLoad)return 'BUSY'
  if(p.progress||p.reloading||(p.ammo||p.inserted)&&p.gunId!==v.id)return 'Сначала разрядите оружие'
  const dest=personal(s,id,d.slot&&d.slot!=='grip'?'body':'hands')
  if(v.parent===dest.id){
@@ -41,7 +41,7 @@ export function arm(w:World,id:string,v:Thing){
 }
 export function unload(w:World,id:string){
  const p=w.players[id],s=w.store!,loaded=personal(s,id,'loaded')
- if(p.progress||p.reloading||p.cycleWeapon)return 'BUSY'
+ if(p.progress||p.reloading||p.cycleWeapon||p.singleLoad)return 'BUSY'
  const gun=p.gunId?s.items[p.gunId]:carrying(s,id,'ranged_01')
  const mag=p.magDef??(gun?.definitionId==='ranged_01'?'ammo_08':'')
  if(p.inserted&&magazineSpec(mag))packLoadedMagazine(s,id,mag,p.ammo-Number(p.chamber))
@@ -78,7 +78,7 @@ function swapMagazine(w:World,id:string,spare:Thing,type:string,round:string){
 }
 export function loadWeapon(w:World,id:string,supply?:Thing){
  const p=w.players[id],s=w.store!,gun=p.gunId?s.items[p.gunId]:carrying(s,id,'ranged_01')
- if(p.progress||p.reloading||p.cycleWeapon)return 'BUSY'
+ if(p.progress||p.reloading||p.cycleWeapon||p.singleLoad)return 'BUSY'
  if(!gun||rootOf(s,gun).owner!==id||gun.durability<=0)return 'Сначала возьмите оружие'
  if(gun.needsCycle&&p.ammo>0)return 'Требуется передёрнуть затвор · R'
  const spec=guns[definition(gun.definitionId).number-1]
@@ -117,7 +117,7 @@ export function loadWeapon(w:World,id:string,supply?:Thing){
  }
  if(!rounds)return 'Нет подходящих боеприпасов'
  if(detachable&&!p.inserted&&!mag)return missingMagazine(w,id,spec.mag)
- const n=Math.min(nmax,rounds.count,loose?1:nmax)
+ const n=Math.min(nmax,rounds.count,['ranged_02','ranged_03','ranged_04','ranged_06'].includes(gun.definitionId)?1:nmax)
  let source:ReturnType<typeof bin>
  if(detachable&&mag&&!p.inserted){
   source=bin(s,mag.parent)

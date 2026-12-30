@@ -14,7 +14,7 @@ for(const [model,round] of [['ranged_04','ammo_04'],['ranged_06','ammo_03']] as 
   Object.assign(p,{x:930,y:910,gunId:gun.id})
   grant(w,'p',round,2)
   assert.equal(loadWeapon(w,'p'),'')
-  if(model==='ranged_06')assert.equal(loadWeapon(w,'p'),'')
+  assert.equal(loadWeapon(w,'p'),'')
   action(w,'p','hit',{x:1,y:0},false,undefined,()=>.5)
   assert.equal(p.ammo,1);assert.equal(p.chamber,false);assert.equal(gun.needsCycle,true)
   assert.equal(loadWeapon(w,'p'),'Требуется передёрнуть затвор · R')
@@ -46,7 +46,7 @@ for(const [model,round] of [['ranged_04','ammo_04'],['ranged_06','ammo_03']] as 
 test('Ручной затвор · разрядка отменяет необходимость досылания',()=>{
  const {w,p,s}=ward(1),gun=grant(w,'p','ranged_04')
  Object.assign(p,{x:930,y:910,gunId:gun.id});grant(w,'p','ammo_04',2)
- assert.equal(loadWeapon(w,'p'),'')
+ assert.equal(loadWeapon(w,'p'),'');assert.equal(loadWeapon(w,'p'),'')
  action(w,'p','hit',{x:1,y:0},false,undefined,()=>.5)
  assert.equal(gun.needsCycle,true)
  assert.equal(unload(w,'p'),'')
@@ -57,7 +57,7 @@ test('Ручной затвор · разрядка отменяет необх�
 test('Ручной затвор · ранение прерывает действие без потери патрона',()=>{
  const {w,p,inputs}=ward(1),gun=grant(w,'p','ranged_04')
  Object.assign(p,{x:930,y:910,gunId:gun.id});grant(w,'p','ammo_04',2)
- assert.equal(loadWeapon(w,'p'),'')
+ assert.equal(loadWeapon(w,'p'),'');assert.equal(loadWeapon(w,'p'),'')
  action(w,'p','hit',{x:1,y:0},false,undefined,()=>.5)
  p.cool=0;action(w,'p','KeyR',{x:1,y:0});p.hp--
  tick(w,inputs)
@@ -76,7 +76,7 @@ test('Ручной затвор · оставшееся без патронов 
 test('Ручной затвор · предмет в другой руке не превращает выстрел в удар',()=>{
  const {w,p,s}=ward(1),gun=grant(w,'p','ranged_04')
  Object.assign(p,{x:930,y:910,gunId:gun.id});grant(w,'p','ammo_04',2)
- assert.equal(loadWeapon(w,'p'),'')
+ assert.equal(loadWeapon(w,'p'),'');assert.equal(loadWeapon(w,'p'),'')
  action(w,'p','hit',{x:1,y:0},false,undefined,()=>.5)
  const light=grant(w,'p','power_13')
  assert.equal(move(s,light,personal(s,'p','hands')).code,'')

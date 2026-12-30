@@ -14,7 +14,7 @@ test('Дробь WS · один патрон, общий урон и сохра�
  Object.assign(w.players[id],{x:930,y:910});Object.assign(w.players[other],{x:930,y:908})
  initialize(w,'pellets-network')
  const gun=grant(w,id,'ranged_03');w.players[id].gunId=gun.id
- grant(w,id,'ammo_04',2);assert.equal(loadWeapon(w,id),'')
+ grant(w,id,'ammo_04',2);assert.equal(loadWeapon(w,id),'');assert.equal(loadWeapon(w,id),'')
  w.mobs=[{x:932,y:910,hp:200,cool:0,stagger:1000}]
  const room=await roomTest(w,5273)
  try{

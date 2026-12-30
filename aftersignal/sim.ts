@@ -27,7 +27,7 @@ import {equipment,roles,type Role,type Profile} from './characters/catalog.ts'
 import {advanceInventory,stopInventory,shortcut} from './inventory/commands.ts'
 import {definition} from './inventory/catalog.ts'
 import {weaponInfo,loadWeapon,pistolReloadIssue} from './inventory/loadout.ts'
-import {loosePistolRounds,packLoadedMagazine,pistolSpare} from './inventory/magazine.ts'
+import {loosePistolRounds,looseRounds,magazineSpare,packLoadedMagazine,pistolSpare} from './inventory/magazine.ts'
 import {magazineSpec} from './inventory/magazine-spec.ts'
 import {shotClear,traceShot} from './combat/raycast.ts'
 import {pelletDirections} from './combat/pellets.ts'
@@ -36,7 +36,7 @@ import {turnToward,weaponTurnStep} from './combat/turning.ts'
 import {advanceProjectiles,launchProjectile,type Projectile} from './combat/projectiles.ts'
 import {startSwing,advanceSwing} from './combat/melee.ts'
 import {attemptShot,firearm} from './combat/weapon-condition.ts'
-import {children,touch} from './inventory/ledger.ts'
+import {children,line,rootOf,touch} from './inventory/ledger.ts'
 import {caravan} from './inventory/market.ts'
 import {decay,coldLoss} from './inventory/climate.ts'
 import {readyActor,initialize,balanceWeapon,spendRound,putCase,takeSite,installSource,recover,recoverOffline} from './inventory/state.ts'
@@ -347,6 +347,7 @@ export function action(w:World,id:string,key:string,aim:Point,head=false,zone?:H
  if(p.swing){if(key==='Escape')delete p.swing;return}
  if(p.clearJam){delete p.clearJam;if(key==='KeyR'||key==='Escape')return}
  if(p.cycleWeapon){delete p.cycleWeapon;if(key==='KeyR'||key==='Escape')return}
+ if(p.singleLoad){delete p.singleLoad;if(key==='KeyR'||key==='Escape')return}
  if(p.vital.drag){if(key==='Escape'||key==='KeyE')releaseDrag(w,p);return}
  if(p.wake){p.wake=0;return}
  if(p.push){if(key==='Escape')delete p.push;return}
@@ -405,6 +406,17 @@ export function action(w:World,id:string,key:string,aim:Point,head=false,zone?:H
   }
   if(stuck?.needsCycle&&stuck.durability>0&&p.ammo>0){
    p.cycleWeapon={gun:stuck.id,until:w.t+12,hp:p.hp}
+   delete p.notice
+   return
+  }
+  if(stuck&&['ranged_02','ranged_03','ranged_04','ranged_06'].includes(stuck.definitionId)&&stuck.durability>0&&!(p.ammo>0&&!p.chamber)){
+   const s=w.store!,spec=weaponInfo(w,id)
+   if(p.ammo>=spec.capacity){notify(w,id,'Оружие заряжено');return}
+   const clip=stuck.definitionId==='ranged_06'?magazineSpare(w,id,'ammo_11',true):undefined
+   const source=clip?.magRounds?clip:looseRounds(s,id,spec.round)[0]
+   if(!source){notify(w,id,'Нет подходящих боеприпасов');return}
+   const kind=source.definitionId==='ammo_11'?'clip':'round'
+   p.singleLoad={gun:stuck.id,source:source.id,gunRev:stuck.rev,sourceRev:source.rev,hp:p.hp,start:w.t,until:w.t+Math.ceil(cfg.hz*(kind==='clip' ? .9 : .5)),kind}
    delete p.notice
    return
   }
@@ -557,6 +569,16 @@ export function tick(w:World,inputs:Map<string,Input>){
   else if(w.t>=job.until){
    delete gun.needsCycle;touch(w.store!,gun);p.chamber=true;delete p.cycleWeapon
    emit(w,{x:p.x,y:p.y,level:p.level,type:'use',action:'load',radius:4,t:w.t})
+  }
+ }
+ if(p.singleLoad){
+  const job=p.singleLoad,s=w.store!,gun=firearm(w,id),source=s.items[job.source]
+  if(d.x||d.y||p.hp<job.hp||gun?.id!==job.gun||gun.rev!==job.gunRev||!source||source.rev!==job.sourceRev||rootOf(s,source).owner!==id||line(s,source).some(v=>'sealed' in v&&v.sealed))delete p.singleLoad
+  else if(w.t>=job.until){
+   delete p.singleLoad
+   const code=loadWeapon(w,id,source)
+   if(code)notify(w,id,code)
+   else emit(w,{x:p.x,y:p.y,level:p.level,type:'use',action:'load',radius:4,t:w.t})
   }
  }
  if(p.perkToast&&w.t>=p.perkToast.until)delete p.perkToast

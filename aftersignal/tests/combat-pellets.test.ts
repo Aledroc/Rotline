@@ -11,7 +11,7 @@ function shotgun(model:'ranged_03'|'ranged_04'){
  const env=ward(1,'pellets-'+model),{w,p}=env
  const gun=grant(w,'p',model);p.gunId=gun.id
  grant(w,'p','ammo_04',2)
- assert.equal(loadWeapon(w,'p'),'')
+ assert.equal(loadWeapon(w,'p'),'');assert.equal(loadWeapon(w,'p'),'')
  return env
 }
 function fixedRandom(fn:()=>void,value=.5){
