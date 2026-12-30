@@ -97,7 +97,7 @@ export function pistolReloadIssue(w:World,id:string){
  if(!p.bag.ranged_01)return 'Сначала возьмите оружие'
  if(p.ammo>=12+Number(p.chamber))return 'Оружие заряжено'
  if(!p.bag.ammo_01)return 'Нет подходящих боеприпасов'
- if(!p.inserted&&!p.bag.ammo_08)return missingMagazine(w,id,'ammo_08')
+ if(!p.bag.ammo_08)return p.inserted?'Нужен запасной: '+definition('ammo_08').name:missingMagazine(w,id,'ammo_08')
  return ''
 }
 export function supplyCharge(w:World,id:string,battery:Thing,receiver?:Thing){

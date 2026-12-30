@@ -9,7 +9,7 @@ import {dist,visible,type World} from '../sim.ts'
 export function commonFrame(w:World){
  const {store,drops,players,offers,traces,insights,settlement,dead,events,noise,mobs,population,projectiles,...state}=w
  const roster=Object.fromEntries(Object.entries(players).map(([k,p])=>{
-  const {packing,notes,pinned,knowledge,gunId,clearJam,cycleWeapon,swing,book,skills,vital,body,...hero}=p
+  const {packing,notes,pinned,knowledge,gunId,reloadMag,clearJam,cycleWeapon,swing,book,skills,vital,body,...hero}=p
   const hands=store?.roots['p/'+k+'/hands']
   const heldGun=hands?.contents.map(item=>store!.items[item]).find(item=>item&&definition(item.definitionId).tag==='ranged')
   const gun=gunId?store?.items[gunId]:heldGun

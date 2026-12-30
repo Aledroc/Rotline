@@ -5,7 +5,7 @@ import {caravan} from './market.ts'
 import {definition} from './catalog.ts'
 import type {World} from '../sim.ts'
 import type {Ledger,Root,Thing} from './model.ts'
-import {addRoot,children,consume,inside,issue,ledger,move,personalRoots,syncCells,touch,verify} from './ledger.ts'
+import {addRoot,children,consume,inside,issue,ledger,move,personalRoots,rootOf,syncCells,touch,verify} from './ledger.ts'
 import {carrying,collect,equip,ground,notify,onFoot,personal,pockets,owned,refresh,restoreBag,rollDrops,stow,updateCarry} from './actors.ts'
 import data from '../data.json' with {type:'json'}
 
@@ -79,6 +79,11 @@ export function restoreInventory(w:World){
  }
  for(const id of Object.keys(w.players)){
   const p=w.players[id],loaded=inside(s,personal(s,id,'loaded'))
+  if(p.reloadMag){
+   const reserve=s.items[p.reloadMag]
+   if(!reserve||reserve.definitionId!=='ammo_08'||rootOf(s,reserve).owner!==id||!p.progress&&!p.reloading)
+    throw Error('Некорректный резерв магазина')
+  }
   const ammo=loaded.filter(i=>i.definitionId===(p.roundDef??'ammo_01')).reduce((n,v)=>n+v.count,0)
   if(ammo!==p.ammo+Math.max(0,p.hand)||loaded.filter(i=>i.definitionId===(p.magDef??'ammo_08')).length!==Number(p.inserted||p.hand>=0))
    throw Error('Несогласованный магазин')
@@ -191,7 +196,8 @@ export function balanceWeapon(w:World,id:string){
    if(stow(s,id,v,n,1e9).code)move(s,v,personal(s,id,'overflow'),n)
   }
   while(count()<required){
-   const v=carrying(s,id,key)
+   const v=key==='ammo_08'&&p.reloadMag?s.items[p.reloadMag]:carrying(s,id,key)
+   if(v&&rootOf(s,v).owner!==id)throw Error('Запасной магазин недоступен')
    if(!v)throw Error('Нарушена сборка магазина')
    const n=Math.min(required-count(),v.count)
    if(move(s,v,loaded,n).code)throw Error('Не удалось загрузить магазин')

@@ -1,5 +1,5 @@
 import {clear,dist,spawnHero,visible,type World,type Mob} from '../sim.ts'
-import {weapon} from '../reload.ts'
+import {interrupt,weapon} from '../reload.ts'
 import {dropCargo} from '../campaign.ts'
 import {hour,day} from '../characters/growth.ts'
 import {skillKeys,skills,limited,type Profile} from '../characters/catalog.ts'
@@ -43,14 +43,15 @@ export function collapse(w:World,id:string){
  if(w.driver===id)w.driver=''
  if(p.packing)stopInventory(w,id)
  disconnect(w,id)
+ if(p.reloading)interrupt(p)
  w.offers=w.offers.filter(o=>o.from!==id&&o.to!==id)
  const name='body/'+(++s.serial)
  const root=addRoot(s,name,'remains','Снаряжение · '+p.profile.call,{where:onFoot(p),unavailable:true})
  const kit=owned(s,id,'clinic_07').find(v=>v.durability>0&&p.pinned?.includes(v.id)&&!line(s,v).some(b=>'sealed' in b&&b.sealed))
- const {ammo,inserted,hand,chamber,progress,gunId,roundDef,magDef,pinned}=p
+ const {ammo,inserted,hand,chamber,progress,reloadMag,gunId,roundDef,magDef,pinned}=p
  const duration=state.falls?600:1200
  state.down={at:w.t,until:w.t+duration,root:name,loadout:{
-  places:[],kit:kit?.id,pinned,clothing:{...p.clothing},gunId,roundDef,magDef,gun:{ammo,inserted,hand,chamber,progress,reloading:false}
+  places:[],kit:kit?.id,pinned,clothing:{...p.clothing},gunId,roundDef,magDef,gun:{ammo,inserted,hand,chamber,progress,reloading:false,reloadMag}
  }}
  state.falls++
  // Lock one physical inventory at the fallen actor. Reattach original roots on rescue.

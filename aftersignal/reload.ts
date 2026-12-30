@@ -1,5 +1,5 @@
 export function weapon(){
- return {ammo:0,inserted:false,chamber:false,hand:-1,progress:0,reloading:false}
+ return {ammo:0,inserted:false,chamber:false,hand:-1,progress:0,reloading:false,reloadMag:undefined as string|undefined}
 }
 type Shooter=ReturnType<typeof weapon>&{bag:Record<string,number>}
 export function beginReload(p:Shooter){
@@ -7,12 +7,12 @@ export function beginReload(p:Shooter){
  if(p.progress){p.reloading=true;return}
  if(!p.chamber&&p.inserted&&p.ammo){
  p.progress=1460
- }else if(!p.bag.ammo_01||(!p.inserted&&!p.bag.ammo_08)||p.ammo>=12+Number(p.chamber))return
+ }else if(!p.bag.ammo_01||!p.bag.ammo_08||p.ammo>=12+Number(p.chamber))return
  p.reloading=true
 }
 export function interrupt(p:Shooter){
  p.reloading=false
- if(p.progress<450)p.progress=0
+ if(p.progress<450){p.progress=0;p.reloadMag=undefined}
 }
 export function advanceReload(p:Shooter,ms:number){
  if(!p.reloading)return false
@@ -30,14 +30,14 @@ export function advanceReload(p:Shooter,ms:number){
  p.hand=-1
  }
  if(passed(1000)){
- if(!p.bag.ammo_08||!p.bag.ammo_01){p.progress=0;p.reloading=false;return false}
+ if(!p.bag.ammo_08||!p.bag.ammo_01){p.progress=0;p.reloading=false;p.reloadMag=undefined;return false}
  p.hand=Math.min(12,p.bag.ammo_01)
  p.bag.ammo_01-=p.hand;p.bag.ammo_08--
  }
  const click=passed(1350)
  if(click){p.ammo+=p.hand;p.hand=-1;p.inserted=true}
  if(passed(1680)&&p.ammo)p.chamber=true
- if(p.progress>=2050){p.reloading=false;p.progress=0}
+ if(p.progress>=2050){p.reloading=false;p.progress=0;p.reloadMag=undefined}
  return click
 }
 export function stripWeapon(p:Shooter){

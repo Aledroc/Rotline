@@ -410,7 +410,11 @@ export function action(w:World,id:string,key:string,aim:Point,head=false,zone?:H
   }else{
    const problem=firearm(w,id)?.durability===0?'Оружие сломано':pistolReloadIssue(w,id)
    if(problem)notify(w,id,problem)
-   else{beginReload(p);if(p.reloading)delete p.notice}
+   else{
+    if(!p.progress&&!(!p.chamber&&p.inserted&&p.ammo))p.reloadMag=carrying(w.store!,id,'ammo_08')?.id
+    beginReload(p)
+    if(p.reloading)delete p.notice
+   }
   }
   return
  }
