@@ -1,6 +1,6 @@
 import type {Mob,Point,World} from '../sim.ts'
 import {distance,stream} from '../worldgen/spatial.ts'
-import {geometryRevision,sceneOf,traversable,type Position,type Scene} from '../worldgen/scene.ts'
+import {passageRevision,sceneOf,traversable,type Position,type Scene} from '../worldgen/scene.ts'
 import {findRoute} from '../worldgen/route.ts'
 
 type Route={target:Position,points:Point[],next:number,until:number}
@@ -38,14 +38,19 @@ export function direction(w:World,m:Mob,target:Position):Point|undefined{
  if(!route||w.t>=route.until||distance(route.target,target)>1||
     (route.target.level??0)!==(target.level??0)){
   let shared=sharedRoutes.get(w)
-  const revision=geometryRevision(w)
-  if(!shared||shared.scene!==scene||shared.tick!==w.t||shared.revision!==revision){
+  const revision=passageRevision(w)
+  if(!shared||shared.scene!==scene||shared.revision!==revision||scene.warm&&shared.tick!==w.t){
    shared={scene,tick:w.t,revision,edges:new Map(),paths:new Map()};sharedRoutes.set(w,shared)
+  }else if(shared.tick!==w.t){
+   // The server's complete scene is immutable between geometry revisions.
+   // Reuse only grid-edge results; actor-specific paths still expire each tick.
+   // Streamed scenes may replace their warm cells, so they never reuse edges.
+   shared.tick=w.t;shared.paths.clear()
   }
   const quantize=(n:number)=>Math.round(n*10)
   // Nearby actors may use a route built earlier this tick, but only after
   // verifying their own continuous segment to the shared first waypoint.
-  const key=[m.level??0,Math.floor(m.x/2),Math.floor(m.y/2),quantize(target.x),quantize(target.y)].join(',')
+  const key=[m.level??0,Math.floor(m.x/4),Math.floor(m.y/4),quantize(target.x),quantize(target.y)].join(',')
   const previous=shared.paths.get(key)
   if(previous?.points[1]&&(distance(previous.target,target)<1e-6||traversable(scene,w,previous.target,target))&&
     traversable(scene,w,m,{...previous.points[1],level:m.level})){

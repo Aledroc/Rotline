@@ -84,9 +84,21 @@ export class SpatialIndex<T extends {bounds:Bounds}> {
   }
  }
  query(b:Bounds){
+  const x0=Math.floor(b.left/this.size),y0=Math.floor(b.bottom/this.size)
+  const x1=Math.max(x0,Math.ceil(b.right/this.size)-1),y1=Math.max(y0,Math.ceil(b.top/this.size)-1)
+  // Most collision and sound queries stay in one bucket. Preserve the same
+  // deduplication semantics even when the same object was added twice.
+  if(x0===x1&&y0===y1){
+   const bucket=this.buckets.get(x0+','+y0)
+   if(!bucket?.length)return []
+   if(bucket.length===1)return touches(b,bucket[0].bounds)?[bucket[0]]:[]
+   const found=new Set<T>()
+   for(const v of bucket)if(touches(b,v.bounds))found.add(v)
+   return [...found]
+  }
   const found=new Set<T>()
-  for(const k of cells(b,this.size)){
-   const bucket=this.buckets.get(k)
+  for(let x=x0;x<=x1;x++)for(let y=y0;y<=y1;y++){
+   const bucket=this.buckets.get(x+','+y)
    if(bucket)for(const v of bucket)if(touches(b,v.bounds))found.add(v)
   }
   return [...found]

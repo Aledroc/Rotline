@@ -80,10 +80,18 @@ export function isOpen(w:GeoWorld,p:Piece,scene=sceneOf(w)){
  return !!w.geo?.changes[p.id]?.open
 }
 const geometryRevisions=new WeakMap<GeoWorld,number>()
+const passageRevisions=new WeakMap<GeoWorld,number>()
+const passageKeys=['open','broken','curtain','unlocked'] as const
 /** Runtime-only revision for caches that depend on doors or other patches. */
 export const geometryRevision=(w:GeoWorld)=>geometryRevisions.get(w)??0
+/** Revision for passability, visibility and reach; damage and read state do
+ * not alter any of those until their corresponding geometry patch changes. */
+export const passageRevision=(w:GeoWorld)=>passageRevisions.get(w)??0
 export function change(w:GeoWorld,id:string,value:Patch){
  const entry=w.geo!.changes[id]??={}
+ if(passageKeys.some(key=>
+  Object.hasOwn(value,key)&&entry[key]!==value[key]))
+  passageRevisions.set(w,passageRevision(w)+1)
  Object.assign(entry,value)
  entry.rev=(entry.rev??0)+1
  geometryRevisions.set(w,geometryRevision(w)+1)
@@ -92,7 +100,10 @@ export function setOpen(w:GeoWorld,p:Piece,value:boolean){
  const scene=sceneOf(w)
  if(scene?.plans.get(p.owner)?.entry===p.id){
   const s=siteFor(w,p.owner)
-  if(s)s.open=value
+  if(s){
+   if(s.open!==value)passageRevisions.set(w,passageRevision(w)+1)
+   s.open=value
+  }
  }
  change(w,p.id,{open:value})
 }

@@ -136,6 +136,20 @@ test('Кэш акустики · состояние двери и координ
  assert.equal(hear(w,cue,q)?.gate,heavy.id)
 })
 
+test('Акустика · обратный обход сохраняет затухание при смене двери и погоды',()=>{
+ const {w}=ward()
+ const plan=scene.plans.get(w.sites[3].plan!)!
+ const side=plan.walls.find(e=>e.kind==='door'&&e.a.y===975)!
+ const a={x:1013.7,y:971,level:0},b={x:1010,y:966,level:0}
+ for(const rain of [0,1])for(const open of [false,true,false]){
+  w.settlement.day={rain,tempC:16};setOpen(w,side,open)
+  const forward=propagate(w,a,b,58)!,reverse=propagate(w,b,a,58)!
+  assert.ok(forward&&reverse)
+  assert.ok(Math.abs(forward.cost-reverse.cost)<1e-6)
+  assert.equal(forward.loss,reverse.loss)
+ }
+})
+
 test('Акустика больницы · дальность, обход стены, лестница и дождь на улице',()=>{
  const {w}=ward()
  const a={x:1103,y:996.5},b={x:1103,y:998.5}

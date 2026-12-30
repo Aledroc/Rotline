@@ -3,7 +3,7 @@ import test from 'node:test'
 import {direction} from '../infected/navigation.ts'
 import {floorOf} from '../interiors/layout.ts'
 import {move,type Mob} from '../sim.ts'
-import {setOpen,traversable} from '../worldgen/scene.ts'
+import {change,geometryRevision,passageRevision,setOpen,traversable} from '../worldgen/scene.ts'
 import {distance} from '../worldgen/spatial.ts'
 import {scene,ward} from './ward.ts'
 
@@ -57,11 +57,11 @@ test('Общий маршрут · каждая особь проверяет с
  assert.ok(group.every(m=>distance(m,target)<.2))
 })
 
-test('Общий маршрут · соседи в двух метрах проверяют собственный проход',()=>{
+test('Общий маршрут · соседи в четырёх метрах проверяют собственный проход',()=>{
  const {w}=ward(0)
  const plan=scene.plans.get(w.sites[4].plan!)!
  const door=floorOf(scene,plan)!.walls.find(e=>e.id.endsWith('/partition/13'))!
- const group:Mob[]=Array.from({length:12},(_,i)=>({x:1100.2+i*.13,y:996.5,hp:100,cool:0}))
+ const group:Mob[]=Array.from({length:12},(_,i)=>({x:1100.2+i*.25,y:996.5,hp:100,cool:0}))
  const target={x:1101,y:999}
  setOpen(w,door,true)
  for(const mob of group)assert.ok(direction(w,mob,target))
@@ -101,4 +101,41 @@ test('Общий маршрут · изменение двери в том же 
   assert.ok(traversable(scene,w,start,after))
  }
  assert.ok(distance(after,target)<.3)
+})
+
+test('Проходимость · повреждения сохраняются без сброса до изменения прохода',()=>{
+ const {w}=ward(0)
+ const plan=scene.plans.get(w.sites[4].plan!)!
+ const door=floorOf(scene,plan)!.walls.find(e=>e.id.endsWith('/partition/13'))!
+ const originalPassage=passageRevision(w),originalGeometry=geometryRevision(w)
+ change(w,door.id,{doorDamage:10,strength:3})
+ assert.equal(passageRevision(w),originalPassage)
+ assert.equal(geometryRevision(w),originalGeometry+1)
+ assert.equal(w.geo!.changes[door.id].doorDamage,10)
+ change(w,door.id,{doorDamage:20})
+ assert.equal(passageRevision(w),originalPassage)
+ change(w,door.id,{broken:true})
+ assert.equal(passageRevision(w),originalPassage+1)
+ change(w,door.id,{broken:true,doorDamage:30})
+ assert.equal(passageRevision(w),originalPassage+1)
+ for(const patch of [{open:true},{curtain:true},{unlocked:true}]){
+  const before=passageRevision(w)
+  change(w,door.id,patch)
+  assert.equal(passageRevision(w),before+1)
+ }
+ const before=passageRevision(w)
+ change(w,door.id,{open:undefined})
+ assert.equal(passageRevision(w),before+1)
+})
+
+test('Проходимость · внешний вход учитывает состояние участка',()=>{
+ const {w}=ward(0)
+ const site=w.sites[3],plan=scene.plans.get(site.plan!)!,door=scene.byEntry.get(plan.entry!)!
+ setOpen(w,door,true)
+ const before=passageRevision(w)
+ // Compatibility with a site whose legacy open flag differs from its patch.
+ site.open=false
+ setOpen(w,door,true)
+ assert.ok(passageRevision(w)>before)
+ assert.equal(site.open,true)
 })

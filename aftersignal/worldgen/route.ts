@@ -28,13 +28,15 @@ export function findRoute(scene:Scene,w:GeoWorld,start:Position,end:Position,
  if(level!==(end.level??0)||spacing<=0||!Number.isFinite(start.x+start.y+end.x+end.y+spacing))return
  const place=(p:XY)=>level?{...p,level}:p
  const scale=1/spacing
+ const edgePrefix=`${level}:${kind}:${spacing}:`
  const free=(p:XY,q:XY)=>{
   const px=p.x*scale,py=p.y*scale,qx=q.x*scale,qy=q.y*scale
   // Only short, grid-aligned edges are likely to recur between actors.
   // Keep exact, directional coordinates; never cache arbitrary long shortcuts.
-  if(!edges||'track' in p||'track' in q||![px,py,qx,qy].every(Number.isSafeInteger)||
+  if(!edges||'track' in p||'track' in q||!Number.isSafeInteger(px)||!Number.isSafeInteger(py)||
+   !Number.isSafeInteger(qx)||!Number.isSafeInteger(qy)||
    Math.abs(px-qx)>1||Math.abs(py-qy)>1)return traversable(scene,w,place(p),place(q),kind)
-  const key=`${level}:${kind}:${spacing}:${px},${py}:${qx},${qy}`
+  const key=`${edgePrefix}${px},${py}:${qx},${qy}`
   const cached=edges.get(key)
   if(cached!==undefined)return cached
   const result=traversable(scene,w,place(p),place(q),kind)
