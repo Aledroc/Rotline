@@ -13,7 +13,7 @@ import {nextSoundGoal,soundPortal} from './sound-route.ts'
 
 export type Density='residential'|'commercial'|'transport'|'sparse'
 export type GroupGoal=Position & {until:number,gate?:string,seq?:number,nextLevel?:number,steps?:SoundStep[]}
-export type PendingMember=Position & {place:number|'resident'|'shopper',goal?:GroupGoal}
+export type PendingMember=Position & {place:number|'resident'|'shopper',goal?:GroupGoal,entry?:{plan:string,stamp:string}}
 export type PopulationGroup={
  id:string,cell:string,kind:Density,budget:number,pending:number[],dormant:Mob[],dead:number[],heading:number,fatigue:number,
  goal?:GroupGoal,pendingMembers?:Record<string,PendingMember>
@@ -25,6 +25,18 @@ type Relief=Position & {until:number}
 export type Population={version:1,groups:Record<string,PopulationGroup>,last:number,signals?:Signal[],lastSignal?:number,
  realMs?:number,losses?:Loss[],relief?:Relief[]}
 const cursors=new WeakMap<World,number>()
+// Runtime index; rebuilt from saved members on first use and never serialized.
+const entryIndexes=new WeakMap<Population,Set<PendingMember>>()
+function enteredMembers(population:Population){
+ let index=entryIndexes.get(population)
+ if(!index){
+  index=new Set()
+  for(const group of Object.values(population.groups))
+   for(const member of Object.values(group.pendingMembers??{}))if(member.entry)index.add(member)
+  entryIndexes.set(population,index)
+ }
+ return index
+}
 const housing=new Set(['house','detached','apartments','terrace','hotel'])
 const commerce=new Set(['shop','supermarket','convenience','hardware','restaurant','office','fuel'])
 const transport=new Set(['station'])
@@ -76,6 +88,23 @@ function unseen(w:World,p:Position,observers:Observer[],mobs:Mob[]){
  if(mobs.some(m=>(m.level??0)===(p.level??0)&&dist(m,p)<.65))return false
  return observers.every(({player,radius})=>dist(player,p)>=18&&
   (dist(player,p)>radius||!visible(w,player,p)))
+}
+/** A changed room may only receive a reserved participant that physically
+ * entered it after the latest observed state. Exact state, not a hash, avoids
+ * treating a later interaction as the earlier arrival. */
+function touchedStamp(w:World,plan:Plan){
+ const prefix=plan.id+'/'
+ const opened=w.sites.some(site=>site.plan===plan.id&&site.open)
+ const changes=Object.keys(w.geo!.changes).filter(id=>id.startsWith(prefix)).sort()
+ const searched=Object.keys(w.store!.searched).filter(id=>id.startsWith(prefix)).sort()
+ if(!opened&&!changes.length&&!searched.length)return
+ return JSON.stringify([opened,changes.map(id=>[id,w.geo!.changes[id]]),searched.map(id=>[id,w.store!.searched[id]])])
+}
+function recordPendingEntry(w:World,member:PendingMember){
+ const scene=sceneOf(w)!,plan=planAt(scene,member),stamp=plan&&touchedStamp(w,plan)
+ const index=w.population&&entryIndexes.get(w.population)
+ if(plan&&stamp&&stamp.length<=100000){member.entry={plan:plan.id,stamp};index?.add(member)}
+ else{delete member.entry;index?.delete(member)}
 }
 function originPlace(plan?:Plan):number|'resident'|'shopper'{
  const kinds=plan?.uses.map(u=>u.kind)??[]
@@ -277,8 +306,39 @@ function advanceGroups(w:World,population:Population,active:Set<string>,nearScre
   return Math.abs(dx)>=Math.abs(dy)?[[Math.sign(dx),0],[0,Math.sign(dy)]]:[[0,Math.sign(dy)],[Math.sign(dx),0]]
  }
  const inBounds=(point:Position)=>point.x>=bounds.left&&point.x<bounds.right&&point.y>=bounds.bottom&&point.y<bounds.top
+ // Door state cannot change during this synchronous group update. Reuse only
+ // the validated opening geometry; rebuild on the next update or event.
+ const portals=new Map<string,ReturnType<typeof soundPortal>|null>()
+ const portalFor=(step:SoundStep)=>{
+  const key=JSON.stringify([step.gate,step.x,step.y,step.level,step.toward?.x,step.toward?.y])
+  if(portals.has(key))return portals.get(key)??undefined
+  const result=soundPortal(w,step)
+  portals.set(key,result??null)
+  return result
+ }
+ // Retain references so a crossing earlier in this update immediately frees
+ // its former spot and reserves its destination for the remaining members.
+ const occupied:Position[]=[...w.mobs]
+ for(const group of Object.values(population.groups))
+  occupied.push(...group.dormant,...Object.values(group.pendingMembers??{}))
+ const taken=(point:Position,actor:Position)=>occupied.some(other=>other!==actor&&
+  (other.level??0)===(point.level??0)&&(other.track?.deck??0)===(point.track?.deck??0)&&dist(other,point)<.65)
  const safeSegment=(a:Position,b:Position)=>!nearSegment(a,b)&&
   !cells(grow(between(a,b),.001)).some(id=>active.has(id))
+ const availableLanding=(actor:Position,target:GroupGoal)=>{
+  const landing=stairLanding(w,actor,target)
+  if(!landing)return
+  const plan=planAt(scene,landing)
+  if(!plan)return
+  const candidates:Position[]=[landing]
+  for(const radius of [.8,1.2])for(let i=0;i<8;i++){
+   const angle=Math.PI*i/4
+   candidates.push({x:landing.x+Math.cos(angle)*radius,y:landing.y+Math.sin(angle)*radius,level:landing.level??0})
+  }
+  return candidates.find(point=>inBounds(point)&&!taken(point,actor)&&!active.has(cellId(point))&&
+   !nearScreen(point)&&safeSegment(landing,point)&&planAt(scene,point)?.id===plan.id&&
+   traversable(scene,w,landing,point))
+ }
  let changed=false
  for(const group of Object.values(population.groups)){
   const originCell=group.cell
@@ -309,21 +369,41 @@ function advanceGroups(w:World,population:Population,active:Set<string>,nearScre
     if(route){group.cell=cellId(next);moved=true;break}
    }
   }
-  // Reserved members move independently. Until portal and stair traversal is
-  // resolved for abstract members, keep their exact position rather than
-  // crossing an opening or inventing a route.
+  // Reserved members follow only physically verified openings. Their route
+  // advances after crossing, and remains private until materialization.
   for(const pending of Object.values(group.pendingMembers??{})){
    if(pending.goal&&pending.goal.until<=w.t){delete pending.goal;changed=true}
    const target=pending.goal
-   if(!target||target.steps||target.nextLevel!==undefined||(pending.level??0)!==0||
-    (target.level??0)!==0||active.has(cellId(pending))||nearScreen(pending)||
-    cellId(target)===cellId(pending))continue
+   if(!target||active.has(cellId(pending))||nearScreen(pending))continue
+   if(target.steps&&target.nextLevel===undefined){
+    const first=target.steps[0]
+    if(!first||first.gate!==target.gate||(first.level??0)!==(pending.level??0)||dist(first,target)>1e-6)continue
+    const portal=portalFor(first)
+    if(!portal||!inBounds(portal.far)||taken(portal.far,pending)||!safeSegment(pending,portal.far))continue
+    const next=nextSoundGoal(target,w.t+1000)
+    if(!next||!traversable(scene,w,pending,portal.far))continue
+    Object.assign(pending,portal.far);recordPendingEntry(w,pending);pending.goal=next;moved=true;continue
+   }
+   if(target.nextLevel!==undefined){
+    if(active.has(cellId(target))||nearScreen(target)||!safeSegment(pending,target))continue
+    const landing=availableLanding(pending,target)
+    if(!landing)continue
+    Object.assign(pending,landing);recordPendingEntry(w,pending)
+    const next=nextSoundGoal(target,w.t+1000)
+    if(next)pending.goal=next
+    else delete pending.goal
+    moved=true;continue
+   }
+   if((pending.level??0)!==0||(target.level??0)!==0||cellId(target)===cellId(pending))continue
    for(const [sx,sy] of steps(pending,target)){
     if(!sx&&!sy)continue
     const next={x:pending.x+sx*CELL,y:pending.y+sy*CELL,level:0}
-    if(!inBounds(next)||active.has(cellId(next))||nearScreen(next)||!safeSegment(pending,next)||
+    if(!inBounds(next)||taken(next,pending)||active.has(cellId(next))||nearScreen(next)||!safeSegment(pending,next)||
      !traversable(scene,w,pending,next))continue
-    pending.x=next.x;pending.y=next.y;moved=true;break
+    const priorPlan=planAt(scene,pending)?.id
+    pending.x=next.x;pending.y=next.y
+    if(planAt(scene,pending)?.id!==priorPlan)recordPendingEntry(w,pending)
+    moved=true;break
    }
   }
   // A member's own hearing and exact position remain independent, including
@@ -345,16 +425,17 @@ function advanceGroups(w:World,population:Population,active:Set<string>,nearScre
    if(target.steps&&target.nextLevel===undefined){
     const first=target.steps[0]
     if(!first||first.gate!==target.gate||(first.level??0)!==(body.level??0)||dist(first,target)>1e-6)continue
-    const portal=soundPortal(w,first),next=nextSoundGoal(target,w.t+1000)
-    if(!portal||!next||!inBounds(portal.far)||!safeSegment(body,portal.far)||
-     !traversable(scene,w,body,portal.far))continue
+    const portal=portalFor(first)
+    if(!portal||!inBounds(portal.far)||taken(portal.far,body)||!safeSegment(body,portal.far))continue
+    const next=nextSoundGoal(target,w.t+1000)
+    if(!next||!traversable(scene,w,body,portal.far))continue
     Object.assign(body,portal.far);followStock(w,body);body.remoteGoal=next
     moved=true;continue
    }
    if(target.nextLevel!==undefined){
     if(active.has(cellId(target))||nearScreen(target)||!safeSegment(body,target))continue
-    const landing=stairLanding(w,body,target)
-    if(!landing||active.has(cellId(landing))||nearScreen(landing))continue
+    const landing=availableLanding(body,target)
+    if(!landing)continue
     Object.assign(body,landing);followStock(w,body)
     const next=nextSoundGoal(target,w.t+1000)
     if(next)body.remoteGoal=next
@@ -368,7 +449,7 @@ function advanceGroups(w:World,population:Population,active:Set<string>,nearScre
    for(const [sx,sy] of steps(body,target)){
     if(!sx&&!sy)continue
     const next={x:body.x+sx*CELL,y:body.y+sy*CELL,level:0}
-    if(!inBounds(next)||active.has(cellId(next))||nearScreen(next)||!traversable(scene,w,body,next))continue
+    if(!inBounds(next)||taken(next,body)||active.has(cellId(next))||nearScreen(next)||!traversable(scene,w,body,next))continue
     body.x=next.x;body.y=next.y;followStock(w,body)
     if(body.sight?.search&&body.sight.search.until<=w.t)delete body.sight.search
     if(body.sight?.last&&body.sight.last.until+1200<w.t)delete body.sight.last
@@ -406,15 +487,32 @@ export function populationStep(w:World,inputs?:Map<string,Input>){
  const population=w.population,scene=sceneOf(w)
  if(!population||!scene)return
  rememberSignals(w,population)
+ const connected=Object.entries(w.players).filter(([,p])=>p.online&&!p.vital.deceased)
+ const observers=connected.map(([id,player])=>({player,radius:inputs?.get(id)?.viewRadius??512}))
+ // A player can inspect and leave between two population updates. Revoke
+ // entry proof on every game tick, not only when the group is selected.
+ let invalidated=false
+ if(observers.length){
+  const index=enteredMembers(population)
+  for(const member of index){
+   if(!member.entry){index.delete(member);continue}
+   if(observers.some(({player,radius})=>{
+    if((player.level??0)!==(member.level??0))return false
+    const d=dist(player,member)
+    return d<=Math.max(18,radius)&&visible(w,player,member)
+   })){
+    delete member.entry;index.delete(member);invalidated=true
+   }
+  }
+ }
+ if(invalidated)w.settlement.changes++
  if(w.t%5)return
  if(population.relief?.some(r=>r.until<=(population.realMs??0))){
   population.relief=population.relief.filter(r=>r.until>(population.realMs??0))
   w.settlement.changes++
  }
- const connected=Object.entries(w.players).filter(([,p])=>p.online&&!p.vital.deceased)
  const players=connected.map(([,p])=>p)
  if(!players.length)return
- const observers=connected.map(([id,player])=>({player,radius:inputs?.get(id)?.viewRadius??512}))
  const nearScreen=(point:Position)=>observers.some(({player,radius})=>dist(player,point)<=radius+64)
  const nearSegment=(a:Position,b:Position)=>observers.some(({player,radius})=>distance2(player,a,b)<=(radius+64)**2)
  const {active}=interest(players,scene.map.header.bounds)
@@ -460,11 +558,10 @@ export function populationStep(w:World,inputs?:Map<string,Input>){
      for(const [i,slot] of group.pending.entries()){
       const member=group.pendingMembers[String(slot)]
       if(!member||!active.has(cellId(member))||underRelief(population,cellBounds(cellId(member))))continue
-      const plan=planAt(scene,member)
-      // A room touched after reservation cannot silently acquire a new body.
-      if(plan&&(w.sites.some(site=>site.plan===plan.id&&site.open)||
-       Object.keys(w.geo!.changes).some(id=>id.startsWith(plan.id+'/'))||
-       Object.keys(w.store!.searched).some(id=>id.startsWith(plan.id+'/'))))continue
+      const plan=planAt(scene,member),stamp=plan&&touchedStamp(w,plan)
+      // A checked room may contain a participant only after an actual entry,
+      // and only while no later interaction or observation invalidates it.
+      if(stamp&&(!plan||member.entry?.plan!==plan.id||member.entry.stamp!==stamp))continue
       if(!unseen(w,member,observers,w.mobs))continue
       index=i;entry={point:{x:member.x,y:member.y,level:member.level??0},place:member.place};ownGoal=member.goal;break
      }
@@ -479,7 +576,11 @@ export function populationStep(w:World,inputs?:Map<string,Input>){
     if(ownGoal)mob.remoteGoal={...ownGoal}
     applyGroupStimulus(w,group,mob,!group.pendingMembers)
     group.pending.splice(index,1)
-    if(group.pendingMembers)delete group.pendingMembers[String(slot)]
+    if(group.pendingMembers){
+     const member=group.pendingMembers[String(slot)]
+     if(member)entryIndexes.get(population)?.delete(member)
+     delete group.pendingMembers[String(slot)]
+    }
     w.mobs.push(mob)
    }
    allowance--;changed=true
@@ -578,8 +679,12 @@ export function validatePopulation(w:World){
    Object.entries(g.pendingMembers).some(([slot,member])=>!/^\d+$/.test(slot)||String(Number(slot))!==slot||
     !g.pending.includes(Number(slot))||!member||!Number.isFinite(member.x)||!Number.isFinite(member.y)||
     !validCell(cellId(member))||member.x<bounds.left||member.x>=bounds.right||
-    member.y<bounds.bottom||member.y>=bounds.top||(member.level??0)!==0||
-    ![2,3,4,'resident','shopper'].includes(member.place)||member.goal&&!validGoal(member.goal))))
+    member.y<bounds.bottom||member.y>=bounds.top||!Number.isSafeInteger(member.level??0)||
+    (member.level??0)!==0&&!planAt(scene,member)||
+    ![2,3,4,'resident','shopper'].includes(member.place)||member.goal&&!validGoal(member.goal)||
+    member.entry!==undefined&&(!member.entry||typeof member.entry.plan!=='string'||
+     typeof member.entry.stamp!=='string'||member.entry.stamp.length>100000||
+     planAt(scene,member)?.id!==member.entry.plan))))
    throw Error('Повреждены позиции резерва')
   const bodies=[...g.dormant,...(active.get(id)??[])]
   const slots=[...g.pending,...g.dead,...bodies.map(m=>m.populationSlot)]

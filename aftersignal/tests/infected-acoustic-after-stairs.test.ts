@@ -59,7 +59,7 @@ test('Звук · переход v17 не выдумывает новый мар
  delete old.mobs[0].heard.steps
  const before=JSON.stringify(old),next=restore(old,'training',scene)
  assert.equal(JSON.stringify(old),before)
- assert.equal(next.version,19)
+ assert.equal(next.version,20)
  assert.equal(next.mobs[0].heard?.steps,undefined)
  assert.throws(()=>migrate(next,17),/Несовместимый мир/)
 })

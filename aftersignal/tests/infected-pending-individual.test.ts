@@ -67,7 +67,7 @@ test('Резерв · миграция v18 оставляет старую об�
  const raw=JSON.parse(JSON.stringify(w));raw.version=18
  const saved=JSON.stringify(raw),next=restore(raw,'training',scene)
  assert.equal(JSON.stringify(raw),saved)
- assert.equal(next.version,19)
+ assert.equal(next.version,20)
  assert.deepEqual(next.population!.groups[group.id].goal,raw.population.groups[group.id].goal)
  assert.equal(next.population!.groups[group.id].pendingMembers,undefined)
  assert.throws(()=>migrate(next,18),/Несовместимый мир/)

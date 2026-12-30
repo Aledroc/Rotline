@@ -9,7 +9,7 @@ type StairGoal=Position & {gate?:string,nextLevel?:number}
 
 /** Resolve the last audible stair against the current floor plans. This is a
  * physical transition, not knowledge of the sound's hidden source. */
-export function stairLanding(w:World,body:Mob,goal:StairGoal):Position|undefined{
+export function stairLanding(w:World,body:Position,goal:StairGoal):Position|undefined{
  if(goal.nextLevel===undefined||Math.abs(goal.nextLevel-(body.level??0))!==1||
   (goal.level??0)!==(body.level??0))return
  const scene=sceneOf(w),plan=scene&&planAt(scene,goal)

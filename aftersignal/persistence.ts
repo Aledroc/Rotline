@@ -123,6 +123,7 @@ if(w.version===18&&target>=19){
  // individual pending positions; no past event or location is fabricated.
  w.version=19
 }
+if(w.version===19&&target>=20)w.version=20
 if(w.version!==target)throw Error('Несовместимый мир')
 return w
 }
