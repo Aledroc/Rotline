@@ -1,3 +1,4 @@
+import {newId} from '../uuid.ts'
 import {catalog,definition,groups,tickHour} from './catalog.ts'
 import {actionName,actionMs} from './verbs.ts'
 import {lifeOf,freshness} from './climate.ts'
@@ -63,7 +64,7 @@ export function inventoryPanel(send:(packet:object)=>void){
  }
  function submit(type:Operation,from:Revision,fields:Partial<Request>={}){
   if(queue||current?.work){message('Идёт действие · Esc прервать',true);return}
-  queue=crypto.randomUUID();pending=fields.itemId??''
+  queue=newId();pending=fields.itemId??''
   send({v:1,type,commandId:queue,inputSeq:++sequence,from:ref(from),...fields})
   if(pending)list.querySelector('[data-id="'+pending+'"]')?.classList.add('pending')
   message('Ожидаем подтверждения')

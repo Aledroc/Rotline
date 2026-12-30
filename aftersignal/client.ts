@@ -1,3 +1,4 @@
+import {newId} from './uuid.ts'
 import {gameRules} from './survival/rules.ts'
 import {healthPanel} from './survival/panel.ts'
 import {lossRate} from './survival/trauma.ts'
@@ -58,7 +59,7 @@ function textSize(large:boolean){
 textSize(localStorage.getItem('large')==='true')
 $('scale').onclick=()=>textSize(!document.body.classList.contains('large'))
 const slot=new URLSearchParams(location.search).get('player')
-const id=slot?(localStorage['after-'+slot]??=crypto.randomUUID()):(sessionStorage.player??=crypto.randomUUID())
+const id=slot?(localStorage['after-'+slot]??=newId()):(sessionStorage.player??=newId())
 let w:World,ws:WebSocket,ac:AudioContext,angle=0,bag=false,zoom=21
 let mouse={x:0,y:0},aiming=false,lastAimSent=0
 let choice=0

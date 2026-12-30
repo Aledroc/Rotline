@@ -36,6 +36,7 @@
     "test:interiors": "node tools/test-interiors.mjs",
     "test:route": "node route.mjs",
     "dev": "node server.ts",
+    "wispbyte": "npm run build && node tools/wispbyte.mjs",
     "build": "node assets.mjs && tsc && vite build && node tools/package-data.mjs",
     "debug:interiors": "node tools/interior-report.mjs",
     "debug:regions": "node tools/geo-report.mjs",
@@ -68,6 +69,7 @@
   "private": true,
   "devDependencies": {
     "@napi-rs/canvas": "^1.2.1",
+    "esbuild": "0.28.2",
     "happy-dom": "^21.0.4",
     "osm-pbf-parser": "^2.3.0"
   }

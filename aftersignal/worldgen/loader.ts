@@ -54,7 +54,7 @@ export function loadScene(key:string):Promise<Scene>{
  if(loading>=2||!identify(key))return Promise.reject(Error('Регион временно недоступен'))
  loading++
  const task=new Promise<Scene>((resolve,reject)=>{
-  const worker=new Worker(new URL('./loader.ts',import.meta.url),{workerData:{task:'prepareDistrict',key}})
+  const worker=new Worker(new URL(import.meta.url.endsWith('.mjs')?'./loader.mjs':'./loader.ts',import.meta.url),{workerData:{task:'prepareDistrict',key}})
   worker.once('message',({map,view,floors}:{map:DistrictMap,view:InitialView,floors:Interior[]})=>{
    try{
     const scene=createScene(map)

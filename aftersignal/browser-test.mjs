@@ -7,7 +7,7 @@ import {join} from 'node:path'
 import assert from 'node:assert/strict'
 const executablePath=process.env.WEBVIEW||(['/usr/bin/chromium','/usr/bin/google-chrome'].find(path=>existsSync(path)))
 const dir=mkdtempSync(join(tmpdir(),'aftersignal-play-'))
-const server=spawn(process.execPath,['server.ts'],{env:{...process.env,PORT:'5199',SAVE:join(dir,'world.json')},windowsHide:true,stdio:['ignore','pipe','inherit']})
+const server=spawn(process.execPath,[process.env.GAME_ENTRY||'server.ts'],{env:{...process.env,PORT:'5199',SAVE:join(dir,'world.json')},windowsHide:true,stdio:['ignore','pipe','inherit']})
 let browser
 try{
  await Promise.race([once(server.stdout,'data'),once(server,'exit').then(()=>{throw Error('server exit')})])
