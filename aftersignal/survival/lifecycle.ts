@@ -37,7 +37,7 @@ export function disconnect(w:World,id:string){
  const p=w.players[id]
  releaseDrag(w,p)
  if(p.vital.job)p.vital.revision++
- delete p.vital.job;delete p.vital.pressure;delete p.vital.restAt;delete p.clearJam;delete p.cycleWeapon;delete p.singleLoad;delete p.longReload;delete p.swing
+ delete p.vital.job;delete p.vital.pressure;delete p.vital.restAt;delete p.clearJam;delete p.cycleWeapon;delete p.singleLoad;delete p.longReload;delete p.magPrep;delete p.swing
 }
 export function collapse(w:World,id:string){
  const p=readyActor(w,id),s=w.store!,state=p.vital

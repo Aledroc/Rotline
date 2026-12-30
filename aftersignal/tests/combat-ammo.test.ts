@@ -82,7 +82,7 @@ test('Оружие · чужие боеприпасы и отказ перено
 test('Оружие · досылание имеющегося заряда не требует новых боеприпасов',()=>{
  for(const [index,spec] of guns.entries()){
   if(index===0)continue
-  const {w,p}=ward(1,'chamber-'+index)
+  const {w,p,run}=ward(1,'chamber-'+index)
   const gun=grant(w,'p','ranged_'+String(index+1).padStart(2,'0'))
   p.gunId=gun.id
   if(spec.mag&&spec.mag!=='ammo_11')grant(w,'p',spec.mag)
@@ -91,6 +91,7 @@ test('Оружие · досылание имеющегося заряда не 
   p.chamber=false
   assert.equal(p.bag[spec.round]??0,0)
   action(w,'p','KeyR',{x:1,y:0})
+  if([4,6,7].includes(index)){assert.equal(p.chamber,false,gun.definitionId);run(14)}
   assert.equal(p.chamber,true,gun.definitionId)
   assert.equal(p.ammo,1,gun.definitionId)
  }

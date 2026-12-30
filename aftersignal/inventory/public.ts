@@ -11,7 +11,7 @@ import {dist,visible,type World} from '../sim.ts'
 export function commonFrame(w:World){
  const {store,drops,players,offers,traces,insights,settlement,dead,events,noise,mobs,population,projectiles,...state}=w
  const roster=Object.fromEntries(Object.entries(players).map(([k,p])=>{
-  const {packing,notes,pinned,knowledge,gunId,reloadMag,clearJam,cycleWeapon,singleLoad,longReload,swing,book,skills,vital,body,...hero}=p
+  const {packing,notes,pinned,knowledge,gunId,reloadMag,clearJam,cycleWeapon,singleLoad,longReload,magPrep,swing,book,skills,vital,body,...hero}=p
   const hands=store?.roots['p/'+k+'/hands']
   const heldGun=hands?.contents.map(item=>store!.items[item]).find(item=>item&&definition(item.definitionId).tag==='ranged')
   const gun=gunId?store?.items[gunId]:heldGun
@@ -26,7 +26,7 @@ export function commonFrame(w:World){
   const symptom=syndrome&&w.t>=syndrome.symptoms?syndrome:undefined
   const health={...status,syndrome:symptom,down:down?{at:down.at,until:down.until,signal:down.signal}:undefined,
    job:job?{label:job.label,start:job.start,until:job.until}:undefined}
-  return [k,{...hero,weaponLoad:singleLoad?{start:singleLoad.start,until:singleLoad.until,kind:singleLoad.kind}:longReload?{start:longReload.start,until:longReload.until,kind:'magazine'}:undefined,weaponFault,weaponCycle,weaponDef,weaponAmmo,weaponSpread,weaponReserve,swing:swing?{start:swing.start,windup:swing.windup,duration:swing.duration,angle:swing.angle,weaponDef:store?.items[swing.weapon]?.definitionId}:undefined,clothing:down?.loadout.clothing??p.clothing,vital:health,
+  return [k,{...hero,weaponLoad:singleLoad?{start:singleLoad.start,until:singleLoad.until,kind:singleLoad.kind}:longReload?{start:longReload.start,until:longReload.until,kind:'magazine'}:magPrep?{start:magPrep.start,until:magPrep.until,kind:'packing'}:undefined,weaponFault,weaponCycle,weaponDef,weaponAmmo,weaponSpread,weaponReserve,swing:swing?{start:swing.start,windup:swing.windup,duration:swing.duration,angle:swing.angle,weaponDef:store?.items[swing.weapon]?.definitionId}:undefined,clothing:down?.loadout.clothing??p.clothing,vital:health,
    body:body.map(({contaminated,healedAt,recovery,...z})=>z),
    packing:packing?{label:packing.label,start:packing.start,until:packing.until}:undefined}]
  }))

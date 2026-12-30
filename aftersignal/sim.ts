@@ -27,7 +27,7 @@ import {equipment,roles,type Role,type Profile} from './characters/catalog.ts'
 import {advanceInventory,stopInventory,shortcut} from './inventory/commands.ts'
 import {definition} from './inventory/catalog.ts'
 import {weaponInfo,loadWeapon,pistolReloadIssue} from './inventory/loadout.ts'
-import {loosePistolRounds,looseRounds,magazineSpare,packLoadedMagazine,pistolSpare} from './inventory/magazine.ts'
+import {fillMagazine,loosePistolRounds,looseRounds,magazineSpare,packLoadedMagazine,pistolSpare} from './inventory/magazine.ts'
 import {magazineSpec} from './inventory/magazine-spec.ts'
 import {selectedReloadSource} from './inventory/reload-sources.ts'
 import {drawReloadMagazine,extractReloadMagazine,reloadHand,stowReloadHand,supportHandAvailable} from './inventory/long-reload.ts'
@@ -351,6 +351,7 @@ export function action(w:World,id:string,key:string,aim:Point,head=false,zone?:H
  if(p.cycleWeapon){delete p.cycleWeapon;if(key==='KeyR'||key==='Escape')return}
  if(p.singleLoad){delete p.singleLoad;if(key==='KeyR'||key==='Escape')return}
  if(p.longReload){delete p.longReload;if(key==='KeyR'||key==='Escape')return}
+ if(p.magPrep){delete p.magPrep;if(key==='KeyR'||key==='Escape')return}
  if(p.vital.drag){if(key==='Escape'||key==='KeyE')releaseDrag(w,p);return}
  if(p.wake){p.wake=0;return}
  if(p.push){if(key==='Escape')delete p.push;return}
@@ -427,8 +428,25 @@ export function action(w:World,id:string,key:string,aim:Point,head=false,zone?:H
    delete p.notice
    return
   }
+  if(stuck&&['ranged_05','ranged_07','ranged_08'].includes(stuck.definitionId)&&stuck.durability>0&&p.ammo>0&&!p.chamber&&p.inserted){
+   if(!supportHandAvailable(w,id)){notify(w,id,'NEED_HANDS');return}
+   const loaded=personal(w.store!,id,'loaded'),mag=children(w.store!,loaded).find(v=>v.definitionId===weaponInfo(w,id).mag)
+   if(mag){
+    const start=w.t-Math.round(cfg.hz*1.35)
+    p.longReload={gun:stuck.id,source:mag.id,gunRev:stuck.rev,sourceRev:mag.rev,hp:p.hp,start,until:start+Math.ceil(cfg.hz*2.05),committed:true,removed:true,stowed:true,drawn:true}
+    delete p.notice
+    return
+   }
+  }
   if(stuck&&['ranged_05','ranged_07','ranged_08'].includes(stuck.definitionId)&&stuck.durability>0&&!(p.ammo>0&&!p.chamber)){
    const spec=weaponInfo(w,id),mag=chosen??magazineSpare(w,id,spec.mag,true)
+   if(mag?.definitionId===spec.mag&&!(mag.magRounds??0)){
+    if(!supportHandAvailable(w,id)){notify(w,id,'NEED_HANDS');return}
+    if(!looseRounds(w.store!,id,spec.round).length){notify(w,id,'Нет подходящих боеприпасов');return}
+    p.magPrep={gun:stuck.id,source:mag.id,gunRev:stuck.rev,sourceRev:mag.rev,hp:p.hp,start:w.t,until:w.t+Math.ceil(cfg.hz*.5)}
+    delete p.notice
+    return
+   }
    if(mag?.definitionId===spec.mag&&(mag.magRounds??0)>0){
     if(!supportHandAvailable(w,id)){notify(w,id,'NEED_HANDS');return}
     const hand=reloadHand(w,id)
@@ -436,10 +454,15 @@ export function action(w:World,id:string,key:string,aim:Point,head=false,zone?:H
      const code=stowReloadHand(w,id)
      if(code){notify(w,id,code);return}
     }
-    p.longReload={gun:stuck.id,source:mag.id,gunRev:stuck.rev,sourceRev:mag.rev,hp:p.hp,start:w.t,until:w.t+Math.ceil(cfg.hz*2.05),committed:false,removed:!p.inserted,stowed:!p.inserted,drawn:mag.parent===hand.id}
+    const drawn=mag.parent===hand.id
+    const start=w.t-Math.round(cfg.hz*(p.inserted?0:drawn?1:.75))
+    p.longReload={gun:stuck.id,source:mag.id,gunRev:stuck.rev,sourceRev:mag.rev,hp:p.hp,start,until:start+Math.ceil(cfg.hz*2.05),committed:false,removed:!p.inserted,stowed:!p.inserted,drawn}
     delete p.notice
     return
    }
+  }
+  if(stuck&&['ranged_05','ranged_07','ranged_08'].includes(stuck.definitionId)&&stuck.durability>0&&!(p.ammo>0&&!p.chamber)){
+   notify(w,id,'Нужен совместимый запасной магазин');return
   }
   if(p.gunId&&w.store?.items[p.gunId]?.definitionId!=='ranged_01'){
    const code=loadWeapon(w,id,chosen)
@@ -602,6 +625,20 @@ export function tick(w:World,inputs:Map<string,Input>){
    else emit(w,{x:p.x,y:p.y,level:p.level,type:'use',action:'load',radius:4,t:w.t})
   }
  }
+ if(p.magPrep){
+  const job=p.magPrep,s=w.store!,gun=firearm(w,id),mag=s.items[job.source]
+  if(d.x||d.y||p.hp<job.hp||gun?.id!==job.gun||gun.rev!==job.gunRev||!mag||mag.rev!==job.sourceRev||rootOf(s,mag).owner!==id||line(s,mag).some(v=>'sealed' in v&&v.sealed)||!supportHandAvailable(w,id))delete p.magPrep
+  else if(w.t>=job.until){
+   const code=fillMagazine(w,id,mag,1),spec=magazineSpec(mag.definitionId)!
+   if(code){delete p.magPrep;notify(w,id,code)}
+   else if((mag.magRounds??0)>=spec.capacity||!looseRounds(s,id,spec.round).length){
+    delete p.magPrep
+    action(w,id,'KeyR',{x:0,y:0},false,undefined,Math.random,{id:mag.id,rev:mag.rev,gun:gun.id,gunRev:gun.rev})
+   }else{
+    job.sourceRev=mag.rev;job.start=w.t;job.until=w.t+Math.ceil(cfg.hz*.5)
+   }
+  }
+ }
  if(p.longReload){
   const job=p.longReload,s=w.store!,gun=firearm(w,id),source=s.items[job.source],elapsed=(w.t-job.start)/cfg.hz
   const invalid=!job.committed&&(!source||source.rev!==job.sourceRev||rootOf(s,source).owner!==id||line(s,source).some(v=>'sealed' in v&&v.sealed)||gun?.rev!==job.gunRev)
@@ -627,7 +664,10 @@ export function tick(w:World,inputs:Map<string,Input>){
     emit(w,{x:p.x,y:p.y,level:p.level,type:'use',action:'load',radius:4,t:w.t})
    }
   }else if(job.committed){
-   if(elapsed>=1.68&&p.ammo>0&&!p.chamber)p.chamber=true
+   if(elapsed>=1.68&&p.ammo>0&&!p.chamber){
+    p.chamber=true
+    emit(w,{x:p.x,y:p.y,level:p.level,type:'use',action:'load',radius:4,t:w.t})
+   }
    if(w.t>=job.until)delete p.longReload
   }
  }

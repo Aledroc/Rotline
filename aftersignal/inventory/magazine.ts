@@ -14,7 +14,7 @@ export const pistolSpare=(w:World,id:string)=>magazineSpare(w,id,'ammo_08')
 const available=(s:Ledger,v:Thing)=>!line(s,v).some(b=>'sealed' in b&&b.sealed)
 export const looseRounds=(s:Ledger,id:string,type:string)=>owned(s,id,type).filter(v=>available(s,v))
 export const loosePistolRounds=(s:Ledger,id:string)=>looseRounds(s,id,'ammo_01')
-export function fillMagazine(w:World,id:string,mag:Thing){
+export function fillMagazine(w:World,id:string,mag:Thing,limit=Infinity){
  const s=w.store!,spec=magazineSpec(mag.definitionId)
  if(!spec||rootOf(s,mag).owner!==id)return 'INCOMPATIBLE'
  if(mag.durability<=0)return 'BROKEN'
@@ -22,7 +22,7 @@ export function fillMagazine(w:World,id:string,mag:Thing){
  if(!room)return spec.clip?'Обойма снаряжена':'Магазин заряжен'
  const rounds=looseRounds(s,id,spec.round)[0]
  if(!rounds)return 'Нет подходящих боеприпасов'
- const n=Math.min(room,rounds.count)
+ const n=Math.min(room,rounds.count,limit)
  if(!consume(s,rounds,n))return 'NO_STOCK'
  mag.magRounds=(mag.magRounds??0)+n;touch(s,mag);refresh(w,id)
  return ''

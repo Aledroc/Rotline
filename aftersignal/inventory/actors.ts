@@ -201,9 +201,9 @@ export function equip(w:World,id:string){
 }
 export function reservedWeapon(w:World,id:string,v:Thing){
  const p=w.players[id],s=w.store!
- if(!p.reloading&&!p.progress&&!p.inserted&&!p.ammo&&!p.singleLoad&&!p.longReload&&p.hand<0)return false
+ if(!p.reloading&&!p.progress&&!p.inserted&&!p.ammo&&!p.singleLoad&&!p.longReload&&!p.magPrep&&p.hand<0)return false
  return [v,...inside(s,v)].some(x=>x.id===p.gunId||!p.gunId&&x.definitionId==='ranged_01'||
-  (p.reloading||p.progress>0||p.singleLoad||p.longReload)&&x.definitionId.startsWith('ammo_'))
+  (p.reloading||p.progress>0||p.singleLoad||p.longReload||p.magPrep)&&x.definitionId.startsWith('ammo_'))
 }
 export function handover(w:World,from:string,to:string,d:string,preview=false,instance?:string){
  const s=w.store!,p=w.players[to]

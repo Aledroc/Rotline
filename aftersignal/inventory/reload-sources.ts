@@ -18,7 +18,7 @@ export function reloadSources(w:World,id:string):ReloadSource[]{
  const detachable=!!spec.mag&&spec.mag!=='ammo_11'
  return owned(s,id).filter(v=>{
   if(line(s,v).some(b=>'sealed' in b&&b.sealed))return false
-  if(detachable)return v.definitionId===spec.mag&&v.durability>0&&((v.magRounds??0)>0||looseRounds(s,id,spec.round).length>0&&(gun.definitionId==='ranged_01'||!p.inserted))
+  if(detachable)return v.definitionId===spec.mag&&v.durability>0&&((v.magRounds??0)>0||looseRounds(s,id,spec.round).length>0)
   if(v.definitionId===spec.round)return v.count>0
   return !!spec.mag&&v.definitionId===spec.mag&&v.durability>0&&(v.magRounds??0)>0
  }).map(v=>{

@@ -640,7 +640,7 @@ function drawFrame(){
  if(p.weaponCycle==='cycling')status.push('Досылание · стойте на месте')
  if(p.weaponLoad){
   const load=p.weaponLoad,elapsed=(w.t-load.start)/20
-  const label=load.kind==='clip'?'Зарядка обоймой':load.kind==='round'?'Вкладывание патрона':elapsed<.45?'Подготовка магазина':elapsed<1.35?'Смена магазина':elapsed<1.7?'Досылание':'Подготовка оружия'
+  const label=load.kind==='clip'?'Зарядка обоймой':load.kind==='round'?'Вкладывание патрона':load.kind==='packing'?'Снаряжение магазина':elapsed<.45?'Подготовка магазина':elapsed<1.35?'Смена магазина':elapsed<1.7?'Досылание':'Подготовка оружия'
   status.push(label+' · стойте на месте')
  }
  if(w.mobs.some(z=>z.grab?.target===id))status.push(localStorage.getItem('autoResist')==='true'?'Захват · автоматическое сопротивление':'Захват · удерживайте пробел')
