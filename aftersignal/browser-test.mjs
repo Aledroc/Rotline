@@ -27,6 +27,15 @@ try{
   const url=new URL(socket.url())
   if(url.pathname!=='/play')return
   view.id=url.searchParams.get('id')
+  assert.equal(url.searchParams.get('control'),'2')
+  view.controls=[]
+  socket.on('framesent',({payload})=>{
+   const packet=JSON.parse(payload.toString())
+   if(Number.isSafeInteger(packet.inputSeq)&&!packet.key&&Number.isFinite(packet.x)&&Number.isFinite(packet.y)){
+    view.controls.push(packet)
+    if(view.controls.length>128)view.controls.shift()
+   }
+  })
   socket.on('framereceived',({payload})=>{
    const packet=JSON.parse(payload.toString())
    if(packet.tiles)view.tiles=packet.tiles
@@ -118,6 +127,27 @@ try{
  const start=view.world.players[view.id]
  // The server can process a release after the latest received position.
  // Let movement settle, then correct any overshoot using a fresh snapshot.
+ const controlWait=async(check,label)=>{
+  const until=Date.now()+3500
+  while(!check()&&Date.now()<until)await a.waitForTimeout(35)
+  assert.ok(check(),label)
+ }
+ const marker=view.controls.at(-1)?.inputSeq??0
+ const destination=view.world.sites[0],dx=destination.x-start.x,dy=destination.y-start.y
+ const probe=['d','w','a','s'].map((key,i)=>({key,advance:[dx+dy,dy-dx,-dx-dy,dx-dy][i]})).sort((a,b)=>b.advance-a.advance)[0].key
+ const pulses=()=>view.controls.filter(p=>p.inputSeq>marker&&(p.x||p.y))
+ await a.keyboard.down(probe)
+ await a.waitForTimeout(350)
+ await controlWait(()=>pulses().length>=3,'Удержание клавиши не отправило heartbeat')
+ assert.ok(pulses().every((p,i,list)=>!i||list[i-1].inputSeq<p.inputSeq),'Номера управления не возрастают')
+ const blurring=pulses().at(-1).inputSeq
+ await a.evaluate(()=>window.dispatchEvent(new Event('blur')))
+ const neutral=()=>view.controls.find(p=>p.inputSeq>blurring&&!p.x&&!p.y)
+ await controlWait(()=>neutral()&&(view.world.inputAck??0)>=neutral().inputSeq,'Blur не отправил подтверждённый нейтральный ввод')
+ const frozen={...view.world.players[view.id]},frozenTick=view.world.t
+ await controlWait(()=>view.world.t>=frozenTick+4,'Нет тиков после blur')
+ assert.equal(view.world.players[view.id].x,frozen.x);assert.equal(view.world.players[view.id].y,frozen.y)
+ await a.keyboard.up(probe)
  for(let attempt=0;attempt<4;attempt++){
   for(let step=0;step<60;step++){
    const q=view.world.players[view.id],s=view.world.sites[0]

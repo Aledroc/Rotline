@@ -128,6 +128,7 @@ let lastWall=performance.now()
 const clients=new Map<import('ws').WebSocket,string>()
 // Номера команд относятся только к текущему соединению и никогда не попадают в мир.
 const applied=new WeakMap<import('ws').WebSocket,number>()
+const heartbeatAt=new WeakMap<import('ws').WebSocket,number>()
 const screens=new WeakMap<import('ws').WebSocket,{open:boolean,rev:number,seq:number,waiting:Set<string>,journal:boolean,edition:number,health:boolean,who:string,zone:number,nextHealth:number,viewSeq:number}>()
 function join(ws:import('ws').WebSocket,req:import('node:http').IncomingMessage){
  const url=new URL(req.url!,'http://localhost'),id=url.searchParams.get('id')||''
@@ -150,6 +151,8 @@ function join(ws:import('ws').WebSocket,req:import('node:http').IncomingMessage)
  p.online=true;p.aiming=false;dirty=true
  const tiles=scene?streamState():undefined
  inputs.set(id,{x:0,y:0,run:false,slow:false,tiles})
+ const heartbeat=url.searchParams.get('control')==='2'
+ if(heartbeat)heartbeatAt.set(ws,performance.now())
  let last=-1,lastRoute=-5
  ws.on('message',raw=>{
  try{
@@ -227,15 +230,19 @@ function join(ws:import('ws').WebSocket,req:import('node:http').IncomingMessage)
  }
  if(!Number.isFinite(x)||!Number.isFinite(y)||Math.abs(x)+Math.abs(y)>10000)return
  const seq=message.inputSeq
+ if(heartbeat&&!key&&seq===undefined)return
  if(seq!==undefined&&(!Number.isSafeInteger(seq)||seq<1||seq<=(applied.get(ws)??0)))return
  const control=inputs.get(id)!
- control.resist=message.resist===true
- control.autoResist=message.autoResist===true
+ if(!key||!heartbeat){
+  control.resist=message.resist===true
+  control.autoResist=message.autoResist===true
+ }
  if(!key){
+  if(heartbeat)heartbeatAt.set(ws,performance.now())
   p.aiming=message.aiming===true
   if(p.aiming&&Number.isFinite(message.aimX)&&Number.isFinite(message.aimY)&&Math.abs(message.aimX)+Math.abs(message.aimY)<=10000&&(message.aimX||message.aimY))p.aimYaw=Math.atan2(message.aimY,message.aimX)
  }
- if(typeof message.viewRadius==='number'&&Number.isFinite(message.viewRadius))
+ if((!key||!heartbeat)&&typeof message.viewRadius==='number'&&Number.isFinite(message.viewRadius))
   control.viewRadius=Math.max(256,Math.min(2048,message.viewRadius))
  if(key==='KeyP'){if(last!==w.t&&typeof item==='string'){give(w,id,item);last=w.t}return}
  if(key==='KeyY'||key==='KeyN'){
@@ -281,6 +288,14 @@ function join(ws:import('ws').WebSocket,req:import('node:http').IncomingMessage)
 function step(){
  if(!inputs.size)return
  const now=performance.now()
+ for(const [ws,id] of clients){
+  const at=heartbeatAt.get(ws)
+  if(at===undefined||now-at<250)continue
+  const d=inputs.get(id)
+  if(!d)continue
+  d.x=d.y=0;d.run=d.slow=d.quiet=d.resist=false
+  w.players[id].aiming=false
+ }
  advancePopulationClock(w,now-lastWall)
  lastWall=now
  const prev=w.t,hadProjectiles=w.projectiles.length>0

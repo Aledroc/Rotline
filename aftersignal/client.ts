@@ -62,6 +62,7 @@ const slot=new URLSearchParams(location.search).get('player')
 const id=slot?(localStorage['after-'+slot]??=newId()):(sessionStorage.player??=newId())
 let w:World&{roomCapacity?:number},ws:WebSocket,ac:AudioContext,angle=0,bag=false,zoom=21
 let mouse={x:0,y:0},aiming=false,lastAimSent=0
+let controlSeq=0,lastControlPacket:object|undefined
 let choice=0
 let conflictUntil=0,boundaryUntil=0
 let scene:Scene|undefined
@@ -106,7 +107,12 @@ $('enter').onclick=async()=>{
  volume.gain.value=0
  motor.connect(volume).connect(ac.destination)
  motor.start()
- ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/play?region='+encodeURIComponent(selected())+'&id='+id+'&build='+roster.code()+rules.query())
+ controlSeq=0;lastControlPacket=undefined
+ ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/play?region='+encodeURIComponent(selected())+'&id='+id+'&build='+roster.code()+rules.query()+'&control=2')
+ const socket=ws
+ const heartbeat=window.setInterval(()=>{
+  if(ws===socket&&socket.readyState===1&&!document.hidden&&socket.bufferedAmount===0&&lastControlPacket)sendControl(lastControlPacket)
+ },100)
  ws.onmessage=e=>{
  const packet=JSON.parse(e.data)
  if(packet.health){health.receive(packet.health,packet.viewSeq);return}
@@ -145,6 +151,7 @@ $('enter').onclick=async()=>{
  draw()
  }
  ws.onclose=e=>{
+  window.clearInterval(heartbeat);lastControlPacket=undefined
   health.reset();roster.reset();career.close();pack.reset();actions.close();reloadChoices.close();motor.stop();volume.disconnect();fx.close();$('start').style.display='flex'
   $('hud').hidden=true;$('osmCredit').hidden=true
   enter.disabled=false;enter.textContent='Войти в мир  →'
@@ -174,6 +181,11 @@ function aimZone(){
 function inventory(){
  return Object.keys(w.players[id].bag).filter(k=>w.players[id].bag[k]>0)
 }
+function sendControl(packet:object){
+ if(ws?.readyState!==1)return
+ lastControlPacket=packet
+ ws.send(JSON.stringify({...packet,inputSeq:++controlSeq}))
+}
 function send(key=''){
  if(ws?.readyState!==1||!w||$('hud').hidden)return
  if(key==='KeyE'&&w.geo?.interiors){
@@ -188,7 +200,8 @@ function send(key=''){
  const a=zone??(key?vector(mouse.x-innerWidth/2,mouse.y-innerHeight/2):vector(held('KeyD')-held('KeyA'),held('KeyS')-held('KeyW')))
  const look=(aiming?aimZone():undefined)??vector(mouse.x-innerWidth/2,mouse.y-innerHeight/2)
  const viewRadius=Math.SQRT2*Math.hypot(innerWidth/2,innerHeight)/zoom+5
- ws.send(JSON.stringify({x:a.x,y:a.y,key,item:key==='KeyP'?inventory()[choice]:undefined,serial:w.offers.find(o=>o.to===id)?.serial,head:zone?.zone==='head',hitZone:zone?.zone,door:key==='KeyE'?doorRequest(w,id):undefined,loot:key==='KeyE'?lootRequest(w,id):undefined,aiming,aimX:look.x,aimY:look.y,run:keys.has('ShiftLeft'),slow:keys.has('KeyC'),quiet:keys.has('KeyZ'),resist:keys.has('Space'),autoResist:localStorage.getItem('autoResist')==='true',viewRadius}))
+ const packet={x:a.x,y:a.y,key,item:key==='KeyP'?inventory()[choice]:undefined,serial:w.offers.find(o=>o.to===id)?.serial,head:zone?.zone==='head',hitZone:zone?.zone,door:key==='KeyE'?doorRequest(w,id):undefined,loot:key==='KeyE'?lootRequest(w,id):undefined,aiming,aimX:look.x,aimY:look.y,run:keys.has('ShiftLeft'),slow:keys.has('KeyC'),quiet:keys.has('KeyZ'),resist:keys.has('Space'),autoResist:localStorage.getItem('autoResist')==='true',viewRadius}
+ if(key)ws.send(JSON.stringify(packet));else sendControl(packet)
 }
 window.addEventListener('rotline-resist-mode',()=>send())
 window.addEventListener('resize',()=>send())
@@ -268,7 +281,7 @@ onkeydown=e=>{
  if(e.code==='KeyQ')angle--
  if(e.code==='KeyX')angle++
  keys.add(e.code)
- if(['KeyP','KeyY','KeyN','Digit1','Digit2','Digit3','Digit4','Digit5','KeyT','KeyE','KeyF','KeyR','KeyG','KeyH','KeyV','KeyB','KeyL','Space'].includes(e.code))send(e.code)
+ if(['KeyP','KeyY','KeyN','Digit1','Digit2','Digit3','Digit4','Digit5','KeyT','KeyE','KeyF','KeyR','KeyG','KeyH','KeyV','KeyB','KeyL','Space'].includes(e.code)){send(e.code);if(e.code==='Space')send()}
  else send()
 }
 onkeyup=e=>{
