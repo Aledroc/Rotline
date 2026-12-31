@@ -171,11 +171,11 @@ export function drawDistrict(w:World,scene:Scene,id:string,goal:number,tools:Dis
    if(high>low)fill(colour,pos(l,low),pos(r,low),pos(r,high),pos(l,high))
   }
   if(open){
-   line(pos(a),pos(b),isDoor?'#ace0ad':'#87aa8d',k*.24)
+   line(pos(a),pos(b),isDoor?'#746d5c':'#65796d',k*.24)
    if(isDoor&&!w.geo?.changes[s.id]?.broken){
     const leaf=offset(a,s.normal!,distance(a,b))
     quad(0,Math.min(h,2.25),'#895236',a,leaf)
-    line(pos(a,Math.min(h,2.25)),pos(leaf,Math.min(h,2.25)),'#ffb957',k*.12)
+    line(pos(a,Math.min(h,2.25)),pos(leaf,Math.min(h,2.25)),'#9c805f',k*.10)
    }
    if(h>2.5)quad(2.5,h,colour)
   }else{
@@ -195,7 +195,7 @@ export function drawDistrict(w:World,scene:Scene,id:string,goal:number,tools:Dis
      quad(1.42,2.06,'#5d6151',lerp(l,r,.18),lerp(l,r,.82))
      quad(.96,1.05,'#f3d9a1',lerp(a,b,.66),lerp(a,b,.86))
     }
-    line(pos(a,cap),pos(b,cap),'#ffc576',k*.12)
+    line(pos(a,cap),pos(b,cap),'#97795a',k*.10)
    }
    if(isWindow){
     if(h>1){
@@ -207,7 +207,7 @@ export function drawDistrict(w:World,scene:Scene,id:string,goal:number,tools:Dis
     }else line(pos(a,h),pos(b,h),'#81c7cd',k*.21)
    }
   }
-  if(!open||h>2.5)line(pos(a,h),pos(b,h),isDoor&&h<1?'#ffc475':isWindow&&h<1?'#97ddd9':'#d7cfae',k*.1)
+  if(!open||h>2.5)line(pos(a,h),pos(b,h),isDoor&&h<1?'#8f7655':isWindow&&h<1?'#97ddd9':'#d7cfae',k*.1)
   if(isDoor&&p.entry===s.id&&h>=2.9){
    const sign=entrySign(p),l=lerp(a,b,.12),r=lerp(a,b,.88)
    quad(2.51,2.88,'#303a37',a,b)
@@ -220,11 +220,8 @@ export function drawDistrict(w:World,scene:Scene,id:string,goal:number,tools:Dis
     if(sign.glyph==='awning')quad(2.75,2.79,'#d7c8a4',lerp(l,r,.18),lerp(l,r,.82))
    }
   }
-  if(isDoor){
-   const [dx,dy]=pos(q,.14)
-   glow(dx,dy,1.65*k,open?'#c1ffbd66':'#ffb35588')
-   line(pos(a),pos(b),open?'#acf6c5':'#ffd083',k*.1)
-  }
+  // Doors are ordinary building materials, never persistent luminous POI markers.
+  if(isDoor)line(pos(a),pos(b),open?'#686b5c':'#796044',k*.07)
  }
  function fixtures(p:Plan,index:number){
   const access=p.access

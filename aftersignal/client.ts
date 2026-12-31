@@ -831,7 +831,7 @@ function drawFrame(updateHud:boolean){
  const [u,v]=xy(x,y,near?3.5:4.7)
  if(i<5||near)label(u,v,(names[i]??"Дом")+(i===0&&w.power?' • 220 В':''),i===goal.i?'#ffbf6a':'#edecd6')
  if(!near&&matrix.d>0)return
- const [m,n]=xy(x,y-6,.15);glow(m,n,46,'#ffb45788');oval(m,n,5,3,s.open?'#bcffc1':'#ffb561')
+ const [m,n]=xy(x,y-6,.15);oval(m,n,5,3,s.open?'#7b816d':'#886c50')
  })
  if(!health.privacy())for(const mark of w.blood??[]){
   const [x,y]=xy(mark.x,mark.y,.012)
