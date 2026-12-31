@@ -69,7 +69,7 @@ button:focus-visible{outline:3px solid #ffc06d}
 #earth #real button{width:auto;flex:1}
 #earth select{width:100%;background:#172a2c;border:1px solid #68817b;color:#eff4df;font:inherit}
 #earth .visual{position:sticky;top:0;align-self:start;display:flex;flex-direction:column;align-items:center;gap:5px}
-#earth #planet,body.large #earth #planet{width:min(100%,65vh,600px);height:auto}
+#earth #planet,body.large #earth #planet{width:min(100%,60vh,600px);height:auto}
 #earth a,#osmCredit{color:#8fddc3}
 #earth .field button{flex:1}
 #earth #find{flex:none}
@@ -150,28 +150,36 @@ body.large #keys{max-height:none;padding:0}body.large #openControls{font-size:1.
 <link rel="stylesheet" href="/characters/creator.css">
 <canvas></canvas><div id="start"><section class="dispatch"><div class="dispatch-band"><small>ROTLINE　/　87,4 МГц</small><button id="scale" aria-label="Масштаб текста">Аа 100%</button></div>
 <h1>ПОСЛЕ<br>СИГНАЛА</h1>
-<b class="dispatch-tag">01　/　ЗЕЛЁНАЯ ЛАМПА</b>
-<p>В больнице остались лекарства. Доставьте их<br>в убежище и верните питание в прачечную.</p>
-<small>ПРОФЕССИЯ</small>
-<article><button class="active" id="mechanic">Механик<span>Гаечный ключ на старте</span></button><button id="medic">Фельдшер<span>Два бинта на старте</span></button></article>
-<div class="dispatch-grid"><button id="choose"></button>
-<button id="customize">Персонаж <span id="roleLabel"></span></button>
-<button id="survivalRules" aria-haspopup="dialog">Условия мира</button>
-<button id="ambienceStart" type="button" aria-haspopup="dialog">Звук окружения</button></div>
+<b class="dispatch-tag">ВЫЖИВАНИЕ　/　СОВМЕСТНЫЙ МИР</b>
+<p>Создайте героя, выберите район на глобусе или присоединитесь к группе друга.</p>
+<div class="dispatch-grid"><button id="customize">Создать персонажа <span id="roleLabel"></span></button>
+<button id="choose"></button>
+<button id="partyEntry" type="button" aria-haspopup="dialog">Группа / код друга <span id="partyLabel">Не в группе</span></button>
+</div>
 <button id="enter">Войти в мир &nbsp; →</button>
 <button id="cancelReconnect" hidden>Отменить повторный вход</button>
-<p id="info">Учебный район · Совместный мир</p><p id="profileProtection" role="status" hidden></p><footer><button id="sources">Авторы и источники</button></footer></section></div>
+<p id="info">Учебный район · Совместный мир</p><p id="profileProtection" role="status" hidden></p><footer><button id="survivalRules" aria-haspopup="dialog">Настройки мира</button><button id="ambienceStart" type="button" aria-haspopup="dialog">Звук</button><button id="sources">Авторы и источники</button></footer></section></div>
 <div id="hud" hidden>
+ <nav id="fieldNav" aria-label="Быстрые разделы"><button type="button" data-field-panel="kit"><kbd>I</kbd><span>Вещи</span></button><button type="button" data-field-panel="health"><kbd>H</kbd><span>Здоровье</span></button><button type="button" data-field-panel="journal"><kbd>J</kbd><span>Дневник</span></button><button type="button" data-field-panel="map"><kbd>M</kbd><span>Карта</span></button><button type="button" data-field-panel="group"><span>Группа</span></button></nav>
  <aside id="task"></aside>
  <aside id="keys" class="field-console" aria-label="Полевой планшет">
   <div id="clock"><span class="radio-led" aria-hidden="true"></span><span id="clockText"></span><button id="leaveSession" type="button" aria-label="Выйти в главное меню" title="Выйти в главное меню">Меню</button><button id="claimProfile" type="button" hidden>Защитить старый профиль</button></div>
   <aside id="bag"></aside>
-  <nav id="fieldNav" aria-label="Быстрые разделы"><button type="button" data-field-panel="kit"><kbd>I</kbd><span>Вещи</span></button><button type="button" data-field-panel="health"><kbd>H</kbd><span>Здоровье</span></button><button type="button" data-field-panel="journal"><kbd>J</kbd><span>Дневник</span></button><button type="button" data-field-panel="map"><kbd>M</kbd><span>Карта</span></button></nav>
+  
   <div class="field-tools"><button id="openControls" type="button" aria-haspopup="dialog" aria-controls="controlsWindow" aria-expanded="false"><kbd>F1</kbd> Управление</button><button id="ambienceHud" type="button" aria-label="Громкость звука окружения" aria-haspopup="dialog">F4 · звук</button></div>
  </aside>
  <div id="moodleStack" aria-label="Состояние героя"><div id="fieldVitals" aria-label="Активные состояния"></div><button id="injuryHint" hidden type="button" aria-label="Открыть здоровье"></button></div>
  <aside id="use" aria-label="Действие рядом"></aside><aside id="actions" aria-label="Действия рядом" hidden></aside><aside id="reloadChoices" aria-label="Источник перезарядки" hidden></aside>
 </div>
+<dialog id="partyWindow" class="personUI" aria-labelledby="partyHeading">
+ <header><h2 id="partyHeading">Группа</h2><button id="partyClose" class="dismiss" aria-label="Закрыть группу">×</button></header>
+ <div class="party-content">
+  <p id="partyHelp">Создайте группу для выбранного района. Передайте код другу: новый герой появится возле живого участника, если рядом безопасно.</p>
+  <div id="partyEmpty"><button id="partyCreate" class="primary" type="button">Создать группу</button><label for="partyInput">Код друга</label><div class="party-row"><input id="partyInput" autocomplete="off" spellcheck="false" placeholder="Код группы"><button id="partyJoin" type="button">Присоединиться</button></div></div>
+  <div id="partyActive" hidden><small>КОД ПРИГЛАШЕНИЯ</small><div class="party-row"><input id="partyCode" readonly aria-label="Код приглашения"><button id="partyCopy" type="button">Копировать</button></div><div id="partyMembers" aria-label="Участники группы"></div><button id="partyRegion" type="button" hidden>Выбрать район группы</button><button id="partyLeave" type="button">Покинуть группу</button></div>
+  <p id="partyNotice" role="status"></p>
+ </div>
+</dialog>
 <aside id="mapPanel" hidden aria-label="Маршрут по району">
  <header><div><small>ПОЛЕВАЯ КАРТА</small><h2 id="mapTitle"></h2><p id="mapSubtitle"></p></div><button id="mapClose" type="button" aria-label="Закрыть карту">×</button></header>
  <div id="mapMain"><div class="map-mode" aria-label="Способ пути"><button id="mapFoot" type="button" aria-pressed="true">Пешком</button><button id="mapCar" type="button" aria-pressed="false">На фургоне</button></div>
@@ -240,7 +248,9 @@ body.large #keys{max-height:none;padding:0}body.large #openControls{font-size:1.
 <a id="osmCredit" hidden href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors · ODbL 1.0</a>
 <dialog id="earth" aria-labelledby="earthTitle">
 <div class="visual"><canvas id="planet" width="600" height="600" aria-label="Глобус и предварительная карта района"></canvas>
+<button id="zoomDistrict" hidden>Приблизить район до домов</button>
 <div class="field" id="previewButtons" hidden><button id="backEarth">К глобусу</button><button id="turnPreview">Повернуть ↻</button></div>
+<p id="landingStatus" hidden role="status"></p>
 <p id="mapHelp">Вращайте глобус мышью. Колесо меняет масштаб.<br>Выберите точку на суше или найдите её по названию.</p>
 <p>Берега и города · Natural Earth<br>Дороги и здания · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors · ODbL</a></p></div>
 <section><small>ПЕРЕД ВЫХОДОМ　/　КАРТА МИРА</small><h2 id="earthTitle">Где начать вылазку?</h2>

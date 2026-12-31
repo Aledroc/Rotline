@@ -3,8 +3,9 @@ import {countries,locationKey,legacyLocationKey,nearestLand} from './earth.ts'
 import {regions} from './regions.ts'
 import {OSM,known,identify,TRAINING,terrainNames,provisional} from './worldgen/catalog.ts'
 import {citiesList,findPlaces,caption,coordinates,type LonLat} from './worldgen/places.ts'
-import {paintPreview} from './cartography.ts'
-import type {Overview} from './worldgen/scene.ts'
+import {paintPreview,previewPoint} from './cartography.ts'
+import {chooseLanding,landingKey,readLanding,type LandingPreview,type LandingTarget} from './worldgen/landing.ts'
+import type {XY} from './worldgen/spatial.ts'
 
 const keyPoint=(key:string):LonLat|undefined=>{
  if(key===TRAINING)return
@@ -22,7 +23,7 @@ export function globe(){
  const dialog=$('earth') as HTMLDialogElement,canvas=$('planet') as HTMLCanvasElement
  const c=canvas.getContext('2d')!,search=$('search') as HTMLInputElement
  const accept=$('accept') as HTMLButtonElement,notice=$('notice')
- const help=$('mapHelp').innerHTML
+ const help='Вращайте глобус мышью. Колесо меняет масштаб. Выберите точку на суше или найдите её по названию.'
  const option=(name:string,key:string)=>{
   const opt=document.createElement('option')
   opt.textContent=name;opt.value=key
@@ -34,12 +35,13 @@ export function globe(){
  if(region!==TRAINING&&!keyPoint(region))region=''
  let point:LonLat=keyPoint(region)??[37.62,55.75]
  let [lon,lat]=point,scale=275,quarter=0,zoom=1
- let overview:Overview|undefined
+ let overview:LandingPreview|undefined,chosenLanding:LandingTarget|undefined
+ let centre:XY={x:1024,y:1024}
  const projection=geoOrthographic().translate([300,300]).precision(.5)
  const path=geoPath(projection,c)
  const grid=geoGraticule10()
  function draw(){
-  if(overview){paintPreview(c,overview,quarter,zoom);return}
+  if(overview){paintPreview(c,overview,quarter,zoom,centre,chosenLanding);return}
   projection.rotate([-lon,-lat]).scale(scale)
   c.clearRect(0,0,600,600)
   const ocean=c.createRadialGradient(216,150,0,300,300,scale)
@@ -67,26 +69,34 @@ export function globe(){
    c.strokeStyle='#102120';c.lineWidth=1;c.strokeRect(x-11,y-11,22,22)
   }
  }
- function setPreview(view?:Overview){
+ function setPreview(view?:LandingPreview){
   overview=view
   $('previewButtons').hidden=!view
-  $('mapHelp').innerHTML=view?'Обзор района · 2,048 × 2,048 км<br>Колесо меняет масштаб. Планировки игровые.':help
-  canvas.style.cursor=view?'zoom-in':'grab'
+  $('zoomDistrict').hidden=!!view||!pending
+  $('mapHelp').textContent=view?'Колесо — масштаб до дома, перетаскивание — перемещение. Нажмите на здание с доступным входом или его маркер.':help;
+  $('landingStatus').hidden=!view
+  canvas.style.cursor=view?'crosshair':'grab'
   draw()
  }
  let request=0
- const cache=new Map<string,Overview>()
+ const cache=new Map<string,LandingPreview>()
+ let previewTimer:number|undefined
+ function landingStatus(){const status=$('landingStatus');status.textContent=chosenLanding?'Точка высадки · '+chosenLanding.label+' · '+(overview?.header.kind==='osm'?'Снимок OSM':'Игровая модель'):'Выберите здание или войдите с обычной точки.'}
+ function loadedPreview(data:LandingPreview){
+  const previous=readLanding(localStorage,pending);chosenLanding=data.landings.find(v=>v.id===previous?.id);centre=chosenLanding?{...chosenLanding.near}:{x:1024,y:1024};if(chosenLanding)zoom=16;setPreview(data);landingStatus()
+ }
+ function queuePreview(key:string){if(previewTimer!==undefined)window.clearTimeout(previewTimer);previewTimer=window.setTimeout(()=>{previewTimer=undefined;if(pending===key)void preview(key)},220)}
  async function preview(key:string){
   const seq=++request
   const loaded=cache.get(key)
-  if(loaded){setPreview(loaded);return}
+  if(loaded){loadedPreview(loaded);return}
   $('mapHelp').textContent='Загружаем контуры и дороги…'
   try{
    const res=await fetch('/region-preview?region='+encodeURIComponent(key))
    if(!res.ok)throw Error()
-   const data:Overview=await res.json()
-   cache.set(key,data)
-   if(seq===request&&pending===key)setPreview(data)
+   const data:LandingPreview=await res.json()
+   cache.set(key,data);if(cache.size>3)cache.delete(cache.keys().next().value!)
+   if(seq===request&&pending===key)loadedPreview(data)
   }catch{if(seq===request)$('mapHelp').textContent='Предпросмотр недоступен. Выберите точку ещё раз.'}
  }
  function display(key:string){
@@ -114,9 +124,9 @@ export function globe(){
   $('shore').hidden=$('synthetic').hidden=mode.hidden=terrain.hidden=$('pointTools').hidden=accept.disabled=true
   setPreview()
  }
- function select(q:LonLat,intent=''){
+ function select(q:LonLat,intent='',showDistrict=true){
   clear()
-  point=q;quarter=0;zoom=1
+  point=q;quarter=0;zoom=1;chosenLanding=undefined;centre={x:1024,y:1024}
   const coords=locationKey(q[1],q[0])
   if(!coords){
    $('place').textContent='На этой точке вода'
@@ -154,13 +164,14 @@ export function globe(){
     header.modeled?'Смоделировано ещё '+header.modeled+' зданий.':'Пустые участки сохранены.',
     (header.medical?'':'Медпункт вымышлен. ')+'Входы и обстановка игровые.'
    ].join('\n')
-   preview(pending)
+   if(showDistrict)queuePreview(pending)
   }else{
    const remote=['island','forest','polar'].includes(terrain.value)
    $('details').textContent=(exact?'Отдельная предварительная версия.':'Снимок OSM ещё не подготовлен.')+
     (remote?'\nПолевой старт без уличной сети.':'\nДома и дороги смоделированы.')+' Новая карта получит отдельное сохранение.'
+   if(showDistrict)queuePreview(pending)
   }
-  pinList();draw()
+  $('zoomDistrict').hidden=false;pinList();draw()
  }
  function focus(q:LonLat,key=''){
   ;[lon,lat]=q;scale=950;select(q,key)
@@ -177,6 +188,7 @@ export function globe(){
   region=key;localStorage.setItem('district',key)
   localStorage.setItem('districtLabel',display(key))
   $('choose').textContent=key?'◎  '+display(key)+'  ·  Сменить район':'◎  Выбрать место на Земле'
+  const landing=readLanding(localStorage,key);if(landing)$('choose').textContent+=' · '+landing.label
   const h=known(key)
   $('info').textContent=(h?'Снимок '+h.date+' · здания '+h.count:key===TRAINING?'Учебный район · два этажа':key?identify(key)?'Предварительная модель':'Архивный район':'Учебный район')+' · Совместный мир'
   if(dialog.open)dialog.close()
@@ -236,16 +248,17 @@ export function globe(){
  $('copyCode').onclick=()=>publish('store')
  $('queue').onclick=()=>publish('queue')
  $('choose').onclick=()=>{
-  dialog.showModal();dialog.scrollTop=0;search.value=''
+  dialog.showModal();dialog.scrollTop=0;search.value='';region=localStorage.getItem('district')||region
   point=keyPoint(region)??point
-  ;[lon,lat]=point;select(point,region===TRAINING?'':region)
+  ;[lon,lat]=point;select(point,region===TRAINING?'':region,false)
  }
  $('synthetic').onclick=()=>select(point,known(pending)?locationKey(lat,lon)+'~city':'')
- $('backEarth').onclick=()=>{request++;setPreview()}
+ $('backEarth').onclick=()=>{request++;if(previewTimer!==undefined)window.clearTimeout(previewTimer);setPreview()}
+ $('zoomDistrict').onclick=()=>{if(pending)void preview(pending)}
  $('turnPreview').onclick=()=>{quarter=(quarter+1)%4;draw()}
  mode.onchange=()=>select(point,pending.split('~')[0]+'~'+mode.value)
  terrain.onchange=()=>select(point,pending.split('~')[0]+'~'+terrain.value)
- accept.onclick=()=>{if(pending)commit(pending)}
+ accept.onclick=()=>{if(pending){if(chosenLanding)localStorage.setItem(landingKey(pending),JSON.stringify({id:chosenLanding.id,label:chosenLanding.label}));else localStorage.removeItem(landingKey(pending));commit(pending)}}
  $('tutorial').onclick=()=>commit(TRAINING)
  $('legacyTutorial').onclick=()=>commit('')
  $('cancel').onclick=()=>dialog.close()
@@ -253,11 +266,16 @@ export function globe(){
  $('find').onclick=find
  let drag:number[]=[]
  canvas.onpointerdown=e=>{
-  if(overview)return
+  if(overview){canvas.setPointerCapture(e.pointerId);drag=[e.clientX,e.clientY,centre.x,centre.y];return}
   canvas.setPointerCapture(e.pointerId);drag=[e.clientX,e.clientY,lon,lat]
  }
  canvas.onpointermove=e=>{
   if(!drag.length)return
+  if(overview){
+   const r=canvas.getBoundingClientRect(),x=(e.clientX-drag[0])*600/r.width,y=(e.clientY-drag[1])*600/r.height
+   const origin={x:drag[2],y:drag[3]},shift=previewPoint(300+x,300+y,quarter,zoom,origin)
+   centre={x:Math.max(0,Math.min(2048,2*origin.x-shift.x)),y:Math.max(0,Math.min(2048,2*origin.y-shift.y))};draw();return
+  }
   const factor=34377/(canvas.clientWidth*scale)
   lon=((drag[2]-(e.clientX-drag[0])*factor)%360+540)%360-180
   lat=Math.max(-90,Math.min(90,drag[3]+(e.clientY-drag[1])*factor));draw()
@@ -266,19 +284,29 @@ export function globe(){
   const r=canvas.getBoundingClientRect()
   if(drag.length&&Math.hypot(e.clientX-drag[0],e.clientY-drag[1])<5){
    const x=(e.clientX-r.left)*600/r.width,y=(e.clientY-r.top)*600/r.height
-   if(Math.hypot(x-300,y-300)<=scale)select(projection.invert!([x,y])!)
+   if(overview){
+    const point=previewPoint(x,y,quarter,zoom,centre),target=chooseLanding(overview,point)
+    if(target){chosenLanding=target;landingStatus();draw()}
+    else {$('landingStatus').textContent='Нет доступного входа в выбранной точке. Приблизьте карту и выберите другое здание.'}
+   }else if(Math.hypot(x-300,y-300)<=scale)select(projection.invert!([x,y])!)
   }
   drag=[]
  }
  canvas.onpointercancel=()=>{drag=[]}
  canvas.onwheel=e=>{
   e.preventDefault()
-  if(overview)zoom=Math.min(8,Math.max(1,zoom*Math.exp(-e.deltaY*.0015)))
+  if(overview){
+   const r=canvas.getBoundingClientRect(),x=(e.clientX-r.left)*600/r.width,y=(e.clientY-r.top)*600/r.height
+   const before=previewPoint(x,y,quarter,zoom,centre)
+   zoom=Math.min(128,Math.max(1,zoom*Math.exp(-e.deltaY*.0015)))
+   const after=previewPoint(x,y,quarter,zoom,centre)
+   centre={x:Math.max(0,Math.min(2048,centre.x+before.x-after.x)),y:Math.max(0,Math.min(2048,centre.y+before.y-after.y))}
+  }
   else scale=Math.min(30000,Math.max(260,scale*Math.exp(-e.deltaY*.0015)))
   draw()
  }
  dialog.onclose=()=>{
-  request++;cache.clear();overview=undefined
+  request++;if(previewTimer!==undefined)window.clearTimeout(previewTimer);cache.clear();overview=undefined
   c.clearRect(0,0,600,600)
  }
  commit(region)

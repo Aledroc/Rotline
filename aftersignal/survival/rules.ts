@@ -23,7 +23,7 @@ export function gameRules(place:()=>string){
   get('infectionHint').textContent=spreadRules[state.spread]
   get('rulesNotice').textContent=!ready?'Проверяем сохранение…':locked?
    'Условия этого мира уже заданы.':'Эти условия сохранятся для всей группы после первого входа.'
-  link.textContent=ready?modes[state.mode]+' · передача '+spreadModes[state.spread].toLowerCase()+'　›':'Проверяем условия…'
+  link.textContent='Настройки мира';link.title=ready?modes[state.mode]+' · Заражение: '+spreadModes[state.spread].toLowerCase():'Проверяем настройки мира…'
  }
  async function refresh(){
   key=place()
@@ -44,7 +44,7 @@ export function gameRules(place:()=>string){
   }catch(error){
    if(request!==token)return false
    const msg='Не удалось проверить условия. Нажмите, чтобы повторить.'
-   link.textContent=msg;link.title=String(error)
+   link.textContent='Настройки мира';link.title=msg
    get('rulesNotice').textContent=msg
    return false
   }

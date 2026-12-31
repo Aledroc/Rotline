@@ -1,8 +1,8 @@
 import {fieldIcon} from './icons.ts'
 import {activeMoodles,type Readings} from './moodles.ts'
 import type {InputBindings,BindingAction} from '../input/bindings.ts'
-export type FieldPanel='kit'|'health'|'journal'|'map'
-const panels:Record<FieldPanel,BindingAction>={kit:'KeyI',health:'KeyH',journal:'KeyJ',map:'KeyM'}
+export type FieldPanel='kit'|'health'|'journal'|'map'|'group'
+const panels:Partial<Record<FieldPanel,BindingAction>>={kit:'KeyI',health:'KeyH',journal:'KeyJ',map:'KeyM'}
 export function fieldHud(root:HTMLElement,nav:HTMLElement,bindings:InputBindings,open:(panel:FieldPanel)=>void){
  const buttons=Array.from(nav.querySelectorAll<HTMLButtonElement>('[data-field-panel]'))
  for(const button of buttons){const panel=button.dataset.fieldPanel as FieldPanel;button.prepend(fieldIcon(panel));button.onclick=()=>open(panel)}
@@ -11,7 +11,7 @@ export function fieldHud(root:HTMLElement,nav:HTMLElement,bindings:InputBindings
  function update(readings:Readings){
   if(lastRevision!==bindings.revision()){
    lastRevision=bindings.revision()
-   for(const button of buttons){const label=bindings.label(panels[button.dataset.fieldPanel as FieldPanel]);button.querySelector('kbd')!.textContent=label;button.title=button.textContent!.trim()+' · '+label}
+   for(const button of buttons){const key=panels[button.dataset.fieldPanel as FieldPanel],label=key?bindings.label(key):'';const kbd=button.querySelector('kbd');if(kbd)kbd.textContent=label;button.setAttribute('aria-label',button.querySelector('span')!.textContent!+(label?' · '+label:''));button.title=button.getAttribute('aria-label')!}
   }
   const next=activeMoodles(readings),sig=next.map(v=>[v.key,v.level,v.value,v.detail]).join('|')
   if(signature===sig)return

@@ -9,7 +9,7 @@ await playtest({world,port:5303,production:true,viewport:{width:1280,height:720}
  const v=await open('field-hud',id),page=v.page
  const nav=page.locator('#fieldNav'),moodle=page.locator('[data-moodle=water]')
  await moodle.waitFor();assert.equal(await moodle.getAttribute('data-level'),'2');assert.equal(await page.locator('.moodle').count(),1)
- assert.equal(await nav.locator('button').count(),4)
+ assert.equal(await nav.locator('button').count(),5)
  assert.ok(await page.evaluate(()=>{const root=document.querySelector('#keys'),r=root.getBoundingClientRect(),m=document.querySelector('#moodleStack').getBoundingClientRect();return r.width<=300&&r.height<=155&&root.contains(document.querySelector('#clock'))&&root.contains(document.querySelector('#bag'))&&m.right>innerWidth-20&&m.top<20}))
  await moodle.hover()
  await v.shot('moodles-normal');await moodle.click();await page.locator('#health').waitFor();await page.locator('#healthClose').click()
@@ -26,5 +26,5 @@ await playtest({world,port:5303,production:true,viewport:{width:1280,height:720}
  await v.shot('moodles-compact')
  await nav.locator('[data-field-panel=kit]').focus();await page.keyboard.press('Enter');await page.locator('#kit').waitFor()
  await page.keyboard.press('Escape');await page.locator('#kit').waitFor({state:'hidden'})
- console.log('Actual field HUD: active right-side moodles, low water tooltip, no healthy stat bars, four mouse buttons and keyboard navigation, held movement released while inventory open, world continues, 1280×720 and 800×600 large type, map return')
+ console.log('Actual field HUD: active right-side moodles, low water tooltip, no healthy stat bars, five field icon buttons and keyboard navigation, held movement released while inventory open, world continues, 1280×720 and 800×600 large type, map return')
 })

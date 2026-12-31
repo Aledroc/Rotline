@@ -8,7 +8,7 @@ world.mobs=[];assert.ok(clear(world,spot));Object.assign(p,spot)
 await playtest({world,port:5306,production:true},async({open})=>{
  const v=await open('setup-screens',id,{enter:false}),page=v.page
  const bounded=async s=>assert.ok(await page.locator(s).evaluate(el=>{const r=el.getBoundingClientRect();return r.left>=0&&r.top>=0&&r.right<=innerWidth+.5&&r.bottom<=innerHeight+.5&&el.scrollWidth<=el.clientWidth+1}),s)
- await page.locator('#enter').waitFor();assert.equal(await page.locator('.dispatch-grid button').count(),4);await v.shot('dispatch-desktop')
+ await page.locator('#enter').waitFor();assert.equal(await page.locator('.dispatch-grid button').count(),5);await v.shot('dispatch-desktop')
  await page.locator('#customize').click();await page.locator('#creator').waitFor();await bounded('#creator');await v.shot('creator-desktop');await page.locator('#exitCreator').click()
  await page.locator('#choose').click();await page.locator('#earth').waitFor();await bounded('#earth');await v.shot('earth-desktop');await page.locator('#cancel').click()
  await page.locator('#survivalRules').click();await page.locator('#rulesWindow').waitFor();await bounded('#rulesWindow');await v.shot('rules-desktop');await page.locator('#closeRules').click()

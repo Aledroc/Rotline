@@ -85,7 +85,7 @@ try{
   await shot(page,'browser-preview')
  }
  await page.locator('#accept').click()
- if(i===2)await page.locator('#medic').click()
+ if(i===2){await page.locator('#customize').click();await page.locator('#createNav button').filter({hasText:'Профессия'}).click();await page.locator('[data-job=medic]').click();await page.locator('#saveBuild').click()}
  const entered=performance.now()
  await page.locator('#enter').click()
  await page.locator('#task').waitFor()

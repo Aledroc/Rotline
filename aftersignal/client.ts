@@ -1,3 +1,5 @@
+import {partyPanel} from './hud/party.ts'
+import {readLanding} from './worldgen/landing.ts'
 import {mapPanel} from './hud/map-panel.ts'
 import {fieldHud,type FieldPanel} from './hud/field.ts'
 import {inVan,vanSeat,passengerSeat,vanCount,vanCapacity} from './worldgen/van-seats.ts'
@@ -69,13 +71,14 @@ const $=(id:string)=>document.getElementById(id)!
 $('sources').onclick=()=>($('credits') as HTMLDialogElement).showModal()
 const saved=selected()
 $('choose').textContent=saved?'◎  '+(localStorage.getItem('districtLabel')||(saved===TRAINING?'Зелёная лампа':'')||known(saved)?.name||regions[saved]?.name||saved)+'  ·  Сменить район':'◎  Выбрать место на Земле'
+if(readLanding(localStorage,saved))$('choose').textContent+=' · '+readLanding(localStorage,saved)!.label
 if(saved)$('info').textContent=(saved===TRAINING?'Учебный район · два этажа':known(saved)?'Снимок '+known(saved)?.date:identify(saved)?'Предварительная модель':'Архивный район')+' · Совместный мир'
 $('choose').onclick=async()=>{
  const button=$('choose') as HTMLButtonElement
  button.disabled=true
  try{
   const {globe}=await import('./globe.ts')
-  selected=globe()
+  globe()
   button.disabled=false;button.click()
  }catch{
   button.disabled=false
@@ -228,6 +231,7 @@ const help=controlHelp($('openControls'),$('controlsWindow') as HTMLDialogElemen
 function openFieldPanel(panel:FieldPanel){
  if(!w||$('hud').hidden||document.hidden||document.querySelector('dialog[open]')||pack.shown()||career.shown())return
  if(panel==='health'){uiPlay('open',true);openHealth();draw();return}
+ if(panel==='group'){aiming=false;actions.close();reloadChoices.close();keys.clear();send();uiPlay('open',true);party.open();return}
  if(w.players[id].vital.deceased)return
  aiming=false;actions.close();reloadChoices.close();bag=false;keys.clear();send()
  if(panel==='map'){showMap=!showMap;showFloor=false}
@@ -237,6 +241,16 @@ function openFieldPanel(panel:FieldPanel){
  }
  uiPlay('open',true);draw()
 }
+const choosePartyRegion=(key:string)=>{
+ localStorage.setItem('district',key);const label=known(key)?.name||(key===TRAINING?'Зелёная лампа':identify(key)?'Район группы':regions[key]?.name??'Мир группы')
+ localStorage.setItem('districtLabel',label)
+ $('choose').textContent='◎ '+label+' · Сменить район'
+ $('info').textContent='Район группы выбран. Можно войти.'
+ void rules.refresh()
+}
+const party=partyPanel(id,selected,()=>safeProofTransport(location.protocol,location.hostname)?deviceProof(id,localStorage,bytes=>crypto.getRandomValues(bytes)):undefined,
+ choosePartyRegion,()=>!!ws&&ws.readyState===1&&!$('hud').hidden,packet=>{if(ws?.readyState===1)ws.send(JSON.stringify(packet))})
+$('partyEntry').onclick=()=>party.open()
 const field=fieldHud($('fieldVitals'),$('fieldNav'),bindings,openFieldPanel)
 // The existing server accepts one route request per three simulation ticks.
  // Coalesce rapid map clicks locally rather than silently dropping the latest
@@ -279,7 +293,7 @@ claimProfile.onclick=()=>{
 }
 let retryTimer:number|undefined,finishSession:((code:number,refreshRules?:boolean)=>void)|undefined,pageLeaving=false
 function lockSessionMenu(locked:boolean){
- for(const id of ['choose','customize','survivalRules','mechanic','medic'])$(id).toggleAttribute('inert',locked)
+ for(const id of ['choose','customize','survivalRules','partyEntry'])$(id).toggleAttribute('inert',locked)
 }
 function showSessionMenu(code:number,refreshRules=code===1000||code===4005||code===4001){
  const enter=$('enter') as HTMLButtonElement
@@ -288,7 +302,7 @@ function showSessionMenu(code:number,refreshRules=code===1000||code===4005||code
  $('start').style.display='flex';$('hud').hidden=true;mapInterface.hide();$('osmCredit').hidden=true;$('injuryHint').hidden=true
  $('info').textContent=code===1000?'Сеанс завершён. Можно войти снова.':code===4005?'Проверьте условия мира. Их уже задал другой игрок.':code===4004?'Проверьте профессию и код сборки.':code===4006?'Нет безопасной свободной точки появления. Попробуйте позже.':code===4001?'Герой уже в игре или достигнут предел сервера. Попробуйте позже.':
   code===4002?'Район не найден. Проверьте точку на суше.':
-  code===4003?'Не удалось загрузить сохранение или снимок. Попробуйте позже.':code===4007?'Ключ профиля района отсутствует или неверен. Используйте исходный браузер и HTTPS (или localhost); UUID не даёт доступ.':'Связь потеряна. Войдите снова.'
+  code===4003?'Не удалось загрузить сохранение или снимок. Попробуйте позже.':code===4008?'Группа не готова: проверьте код и дождитесь друга в мире.':code===4007?'Ключ профиля района отсутствует или неверен. Используйте исходный браузер и HTTPS (или localhost); UUID не даёт доступ.':'Связь потеряна. Войдите снова.'
  if(refreshRules&&!pageLeaving&&!document.hidden)void rules.refresh()
 }
 function cancelSession(){
@@ -310,6 +324,7 @@ window.addEventListener('pageshow',()=>{pageLeaving=false})
 $('enter').onclick=async()=>{
  const enter=$('enter') as HTMLButtonElement
  if(enter.disabled)return
+ if(party.mismatch()){$('info').textContent='Группа находится в другом районе. Выберите её район или покиньте группу.';party.open();return}
  enter.disabled=true;enter.textContent='Готовим район…'
  if(location.protocol&&!rules.ready()&&!await rules.refresh()){
   enter.disabled=false;enter.textContent='Войти в мир  →'
@@ -322,10 +337,10 @@ $('enter').onclick=async()=>{
  if(!secure&&location.protocol==='http:'&&!window.confirm('HTTP без шифрования: ключ не будет передан, доступ только в старом режиме. Для защиты нового профиля откройте HTTPS. Продолжить без защиты?')){enter.disabled=false;enter.textContent='Войти в мир  →';return}
  profileAccess=undefined;claimProfile.hidden=true;profileProtection.hidden=true
  if(!secure)showProfileAccess(undefined,'HTTP без шифрования: ключ не передаётся, только старый режим доступа.')
- const region=selected(),epoch=recovery.begin()
+ const region=selected(),epoch=recovery.begin(),landing=readLanding(localStorage,region)
  // Capture the exact world/profile once. A retry never changes region, role or
  // permissions and never resends an old action/receipt/held input.
- const url=(location.protocol==='https:'?'wss://':'ws://')+location.host+'/play?region='+encodeURIComponent(region)+'&id='+id+'&build='+roster.code()+rules.query()+'&control=2&snapshot=1'+(flowEnabled?'&flow=1':'')+(predictionEnabled?'&motion=1':'')+(interestEnabled?'&aoi=1':'')+(corpseEnabled?'&corpses=1':'')+(proof?'&auth=1':'')
+ const url=(location.protocol==='https:'?'wss://':'ws://')+location.host+'/play?region='+encodeURIComponent(region)+'&id='+id+'&build='+roster.code()+rules.query()+'&control=2&snapshot=1'+(flowEnabled?'&flow=1':'')+(predictionEnabled?'&motion=1':'')+(interestEnabled?'&aoi=1':'')+(corpseEnabled?'&corpses=1':'')+(proof?'&auth=1':'')+(party.active()?'&party=1':'')+(landing?'&landing='+encodeURIComponent(landing.id):'')
  connectSession(url,region,epoch,proof)
 }
 function connectSession(url:string,region:string,epoch:number,proof?:string){
@@ -390,6 +405,7 @@ function connectSession(url:string,region:string,epoch:number,proof?:string){
  if(finished||ws!==socket||!recovery.active(epoch))return
  watch.received(performance.now())
  const packet=JSON.parse(e.data)
+ if(Object.hasOwn(packet,'party')||packet.partyNotice){party.receive(packet.party,packet.partyNotice);return}
  if(packet.profileAccess){
   const access=packet.profileAccess as ProfileAccess
   if((access.state==='protected'||access.state==='legacy')&&typeof access.mayClaim==='boolean')showProfileAccess(access)
@@ -553,6 +569,7 @@ onkeydown=e=>{
  }
  if(e.repeat)return
  if(raw==='F4'&&!e.altKey&&!e.ctrlKey&&!e.metaKey){e.preventDefault();uiPlay('open',true);toggleAmbience();return}
+ if(party.shown()){if(raw==='Escape'){e.preventDefault();party.close()}return}
  if(ambience.shown()){if(raw==='Escape'){e.preventDefault();ambience.close()}return}
  if(raw==='F2'){e.preventDefault();textSize(!document.body.classList.contains('large'));return}
  if(!w||$('hud').hidden||document.hidden)return
@@ -648,7 +665,7 @@ onkeydown=e=>{
 onkeyup=e=>{
  const code=bindings.canonical(e.code)
  if(code)keys.delete(code)
- if(help.shown()||pack.shown()||career.shown()||health.shown()||ambience.shown())return
+ if(help.shown()||pack.shown()||career.shown()||health.shown()||ambience.shown()||party.shown())return
  if(code==='KeyE'){
   const tap=actions.release()
   if(tap?.value)submitContext(tap.value)
@@ -672,7 +689,7 @@ canvas.onmousemove=e=>{
 canvas.oncontextmenu=e=>e.preventDefault()
 canvas.onmousedown=e=>{
  mouse={x:e.clientX,y:e.clientY}
- if(document.hidden||showMap||actions.visible()||reloadChoices.visible()||pack.shown()||career.shown()||health.shown()||ambience.shown())return
+ if(document.hidden||showMap||actions.visible()||reloadChoices.visible()||pack.shown()||career.shown()||health.shown()||ambience.shown()||party.shown())return
  if(e.button===2){actions.cancelPending();e.preventDefault();aiming=true;send()}
  else if(e.button===0){actions.cancelPending();send('hit')}
 }

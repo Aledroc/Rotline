@@ -136,3 +136,26 @@ body.large #mapSites button .site-name,body.large #mapPanel button{font-size:15p
 #mapPanel.floor #mapHints{display:none}
 #mapPanel.floor #mapClose{background:#2c4434}
 #mapPanel[hidden],body.large #mapPanel[hidden]{display:none!important}
+#start #partyEntry{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:40px}
+#start #partyLabel{font:11px/1.2 monospace;color:#b8cba4;margin:0}
+#start .dispatch-grid{margin-top:12px}
+#start .dispatch h1{margin-bottom:12px}
+#partyWindow{width:min(450px,92vw);height:fit-content!important;max-height:88vh;background:#162d23;color:#e5dcc1;border:1px solid #af966a;border-top:3px solid #af966a;box-shadow:inset 0 0 0 2px #354e3a,3px 3px #182f2280}
+#partyWindow>header{display:flex;justify-content:space-between;align-items:center;background:#2b4232;padding:10px 14px;border-bottom:1px solid #788767}
+#partyWindow h2{font:700 22px/1.1 Arial;color:#eddbad}
+#partyWindow .party-content{padding:12px 14px;overflow:auto;display:flex;flex-direction:column;gap:9px}
+#partyWindow .party-content p{font:14px/1.4 Arial;color:#c9d3b6}
+#partyWindow .party-row{display:flex;gap:6px;margin:6px 0}
+#partyWindow .party-row input{flex:1;min-width:0;background:#1f3729;border:1px solid #74886a;color:#e8dfbe;padding:7px 8px;font:600 15px/1.2 monospace}
+#partyWindow button{background:#2b4434;border:1px solid #74866a;color:#e1ddbf;padding:8px 10px;font:600 13px/1.2 Arial}
+#partyWindow button.primary{width:100%;background:#d4b77f;color:#263323;border-color:#e3c892;margin:0 0 10px}
+#partyWindow button:disabled{opacity:.55}
+#partyWindow .party-content label,#partyWindow .party-content small{font:600 12px/1.2 Arial;color:#dabc86}
+#partyMembers{display:grid;gap:4px;margin:8px 0}
+#partyMembers .party-member{display:flex;justify-content:space-between;gap:9px;background:#263e30;border-left:2px solid #9ab78b;padding:6px 8px;font:13px/1.2 Arial;color:#d5dfbd}
+#partyMembers .party-member[data-online=false]{border-left-color:#7c7c61;color:#aeb7a3}
+#partyNotice{color:#dbbe89!important;min-height:1.3em}
+#earth #landingStatus{font:600 13px/1.3 Arial;color:#e6cd98;background:#314737;border-left:3px solid #c5a66e;padding:7px}
+
+#start .dispatch footer {justify-content:space-between;flex-wrap:wrap}
+#start .dispatch footer button#survivalRules,#start .dispatch footer button#ambienceStart {width:auto;margin:0;padding:4px 6px;border:1px solid #697b60;font:11px/1.2 Arial;color:#b9c8ad;background:transparent}

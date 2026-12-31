@@ -1,3 +1,6 @@
+import {Parties} from './network/party.ts'
+import {partySpawn} from './network/party-spawn.ts'
+import {landingAnchor,landingPreview} from './worldgen/landing.ts'
 import {inVan,passengerSeat} from './worldgen/van-seats.ts'
 import {defaultRules,parseRules,type Rules} from './survival/model.ts'
 import {healthView,startAid} from './survival/aid.ts'
@@ -53,10 +56,12 @@ if(!Number.isSafeInteger(roomCapacity)||roomCapacity<0)throw Error('ROTLINE_ROOM
 const production=process.env.NODE_ENV==='production'
 const app=production||process.env.SIM_ONLY?undefined:await (await import('vite')).createServer({server:{fs:{deny:['**/*.osm.pbf','**/*world.json*','**/.env*','**/.git/**']},middlewareMode:true,hmr:false,ws:{port:Number(process.env.PORT||5173)+10000,host:'127.0.0.1'}},appType:'spa'})
 const points=directory(process.env.SAVE||'world.json')
+const parties=new Parties()
 const server=createServer(async (req,res)=>{
  let url:URL
  try{url=new URL(req.url||'/','http://localhost')}catch{res.writeHead(400).end();return}
  if(url.pathname==='/world-point'){await points(req,res,url);return}
+ if(url.pathname==='/party'){await parties.http(req,res,validPlace);return}
  if(url.pathname==='/world-rules'){
   const key=url.searchParams.get('region')||''
   if(!validPlace(key)){res.writeHead(400).end();return}
@@ -72,11 +77,11 @@ const server=createServer(async (req,res)=>{
  }
  if(url.pathname==='/region-preview'){
   const key=url.searchParams.get('region')||''
-  if(!known(key)){res.writeHead(404).end();return}
+  if(!identify(key)||!validPlace(key)){res.writeHead(404).end();return}
   try{
    const scene=await loadScene(key)
    res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'private, max-age=3600'})
-   res.end(JSON.stringify(scene.map.overview))
+   res.end(JSON.stringify(landingPreview(scene)))
   }catch(error){console.error('Не загружена обзорная карта',error);res.writeHead(503).end()}
   return
  }
@@ -108,15 +113,15 @@ const exists=existsSync(latest)
 const w:World=exists?restore(JSON.parse(readFileSync(latest,'utf8')),key,scene):district(key,scene,rule??defaultRules(key))
 if(rule&&!exists)w.rules=rule
 initialize(w)
-function spawn(role:string,profile?:Profile){
+function spawn(role:string,profile?:Profile,preferred?:import('./worldgen/scene.ts').Position){
  const index=inputs.size,p=spawnHero(w,role,index,profile)
  if(!scene){p.x+=([0,-1.15,1.15,0][index]||0);if(index===3)p.y+=.9}
- const base={x:p.x,y:p.y,level:p.level}
+ const base=preferred?{x:preferred.x,y:preferred.y,level:preferred.level??0}:{x:p.x,y:p.y,level:p.level}
  const occupied=Object.values(w.players).filter(actor=>actor.online&&!actor.vital.deceased)
  const free=(q:typeof base)=>clear(w,q)&&(!scene||traversable(scene,w,base,q,'walk'))&&
   occupied.every(actor=>actor.level!==q.level||Math.hypot(actor.x-q.x,actor.y-q.y)>=.7)&&
   w.mobs.every(mob=>(mob.level??0)!==q.level||Math.hypot(mob.x-q.x,mob.y-q.y)>=2)
- if(free(base))return p
+ if(free(base))return Object.assign(p,base)
  // Preserve four existing canonical slots; for larger groups look for a nearby reachable free point.
  for(let radius=1.2;radius<=36;radius+=1.2){
   const count=Math.max(8,Math.ceil(2*Math.PI*radius/1.2))
@@ -172,6 +177,8 @@ function join(ws:import('ws').WebSocket,req:import('node:http').IncomingMessage,
  if(!/^[a-f0-9-]{36}$/.test(id)){ws.close(4001);return}
  const access=profileDecision(!!w.players[id],w.profileProofs?.[id],proofHash)
  if(access==='reject'){rejectProof(ws);return}
+ const partyFlag=url.searchParams.get('party'),party=partyFlag==='1'?parties.admission(id,proofHash,key):undefined
+ if(partyFlag!==null&&(partyFlag!=='1'||access==='legacy'||!party&&!w.players[id])){ws.close(4008,'Group verification failed');return}
  if(inputs.has(id)||(roomCapacity>0&&inputs.size>=roomCapacity)){ws.close(4001);return}
  if(url.searchParams.has('mode')&&(url.searchParams.get('mode')!==w.rules.mode||url.searchParams.get('spread')!==w.rules.spread)){
   ws.close(4005,'Rules changed');return
@@ -180,7 +187,16 @@ function join(ws:import('ws').WebSocket,req:import('node:http').IncomingMessage,
  const build=!w.players[id]&&code?decodeProfile(code,limited(key)):undefined
  if(!w.players[id]&&code!==null&&!build){ws.close(4004,'Invalid build');return}
  let p=w.players[id]
- if(!p){const created=spawn(build?.role??(url.searchParams.get('role')==='medic'?'medic':'mechanic'),build)
+ if(!p){
+  const role=build?.role??(url.searchParams.get('role')==='medic'?'medic':'mechanic')
+  const friends=party?parties.friends(party):[]
+  if(party&&!friends.length&&!parties.isLeader(party)){ws.close(4008,'Wait for an online group friend');return}
+  const near=friends.length?partySpawn(w,scene,friends):undefined
+  if(friends.length&&!near){ws.close(4006,'No safe spawn near group');return}
+  // A verified online friend is stronger than an optional globe choice.
+  const landing=url.searchParams.get('landing'),preferred=!near&&landing&&scene?landingAnchor(scene,landing):undefined
+  if(!near&&landing&&!preferred){ws.close(4006,'Selected landing unavailable');return}
+  const created=near?Object.assign(spawnHero(w,role,inputs.size,build),near):spawn(role,build,preferred)
   if(!created){ws.close(4006,'No safe spawn');return}
   p=w.players[id]=created
  }
@@ -200,6 +216,8 @@ function join(ws:import('ws').WebSocket,req:import('node:http').IncomingMessage,
  const screen={open:false,rev:-1,seq:0,waiting:new Set<string>(),journal:false,edition:-1,health:false,who:id,zone:-1,nextHealth:0,viewSeq:0}
  screens.set(ws,screen)
  p.online=true;p.aiming=false;dirty=true
+ if(party)parties.activate(party,ws,p.profile)
+ else if(partyFlag==='1')parties.missing(ws)
  const tiles=scene?streamState():undefined
  inputs.set(id,{x:0,y:0,run:false,slow:false,tiles})
  const heartbeat=url.searchParams.get('control')==='2'
@@ -220,6 +238,11 @@ function join(ws:import('ws').WebSocket,req:import('node:http').IncomingMessage,
   }
   return
  }
+ if(message.type==='PartyRefresh'){
+  if(profileDecision(true,w.profileProofs?.[id],proofHash)==='protected')parties.refresh(ws,id,proofHash,w.region,p.profile)
+  else ws.send(JSON.stringify({party:null,partyNotice:'Требуется защищённый профиль'}));return
+ }
+ if(message.type==='PartyLeave'){parties.leaveSocket(ws);return}
  if(message.type==='FrameAck'){flowClients.get(ws)?.acknowledge(message.frameAck);return}
  if(message.type==='SnapshotRefresh'){if(compactClients.has(ws)){snapshotSent.delete(ws);interestSent.delete(ws);flowClients.get(ws)?.refresh()}corpseClients.get(ws)?.projection.reset();return}
  const {x,y,run,slow,key,loot,head,item,serial,door}=message
@@ -357,11 +380,12 @@ function join(ws:import('ws').WebSocket,req:import('node:http').IncomingMessage,
   return
  }
  })
- ws.once('close',()=>{if(clients.get(ws)!==id)return;flowClients.delete(ws);interestClients.delete(ws);interestSent.delete(ws);if(interestClients.size<2)interests.reset();if(motionClients.delete(ws))motionClientCount--;stopInventory(w,id);disconnect(w,id);clients.delete(ws);inputs.delete(id);p.online=false;p.aiming=false;p.wake=0;delete p.job;delete p.push;w.offers=w.offers.filter(o=>o.from!==id&&o.to!==id);dropCargo(w,id);if(w.driver===id)w.driver='';save();if(!clients.size)rooms.delete(key)})
+ ws.once('close',()=>{if(clients.get(ws)!==id)return;parties.disconnect(ws);flowClients.delete(ws);interestClients.delete(ws);interestSent.delete(ws);if(interestClients.size<2)interests.reset();if(motionClients.delete(ws))motionClientCount--;stopInventory(w,id);disconnect(w,id);clients.delete(ws);inputs.delete(id);p.online=false;p.aiming=false;p.wake=0;delete p.job;delete p.push;w.offers=w.offers.filter(o=>o.from!==id&&o.to!==id);dropCargo(w,id);if(w.driver===id)w.driver='';save();if(!clients.size)rooms.delete(key)})
 }
 function step(){
  if(!inputs.size)return
- // Final parked pose/fuel is a durable gameplay boundary, not a per-tick save.
+ // A final parked vehicle pose/fuel is a durable gameplay boundary. Capture
+ // before watchdog parking and flush only the transition, never driving ticks.
  const wasRolling=!!w.geo&&Math.abs(w.sites[1].speed??0)>0
  const now=performance.now()
  for(const [ws,id] of clients){
@@ -497,6 +521,7 @@ const rooms=new Map<string,ReturnType<typeof room>>()
 sockets.on('connection',async(ws,req)=>{
  const url=new URL(req.url!,'http://localhost'),key=url.searchParams.get('region')||''
  if(!validPlace(key)){ws.close(4002);return}
+ if(url.searchParams.has('party')&&(url.searchParams.get('party')!=='1'||url.searchParams.get('auth')!=='1')){ws.close(4008,'Group verification failed');return}
  const spot=identify(key)
  const rules=parseRules(url.searchParams.get('mode'),url.searchParams.get('spread'))
  if(!rules&&(url.searchParams.has('mode')||url.searchParams.has('spread'))){ws.close(4005);return}
@@ -509,7 +534,8 @@ sockets.on('connection',async(ws,req)=>{
   const scene=spot&&!rooms.has(key)?await loadScene(key):undefined
   if(ws.readyState!==1)return
   if(!rooms.has(key))rooms.set(key,room(key,scene,rules))
-  rooms.get(key)!.join(ws,req,proof)
+  const active=rooms.get(key)!;active.join(ws,req,proof)
+  if(!active.load().clients&&rooms.get(key)===active)rooms.delete(key)
  }catch(error){
   console.error('Ошибка загрузки мира',error)
   ws.close(4003,'Region unavailable')

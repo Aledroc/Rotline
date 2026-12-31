@@ -53,14 +53,25 @@ function sheet(c:Context,map:Overview){
  }
  c.drawImage(canvas,0,0)
 }
-export function paintPreview(c:Context,map:Overview,quarter:number,zoom:number){
+export function previewPoint(x:number,y:number,quarter:number,zoom:number,centre:XY){
+ const k=zoom*600/2048,a=quarter*Math.PI/2,dx=(x-300)/k,dy=(y-300)/k
+ return {x:centre.x+dx*Math.cos(a)+dy*Math.sin(a),y:centre.y+dx*Math.sin(a)-dy*Math.cos(a)}
+}
+export function paintPreview(c:Context,map:Overview,quarter:number,zoom:number,centre:XY={x:1024,y:1024},selection?:{index:number,near:XY}){
  c.save()
  c.clearRect(0,0,600,600)
  c.translate(300,300)
  c.rotate(Math.PI*quarter/2)
  c.scale(zoom*600/2048,zoom*600/2048)
- c.translate(-1024,-1024)
- sheet(c,map)
+ c.translate(-centre.x,-(2048-centre.y))
+ if(zoom>7)paintAtlas(c,map);else sheet(c,map)
+ if(selection&&map.footprints[selection.index]){
+  outlinePath(c,map.footprints[selection.index],(x,y)=>[x,2048-y])
+  c.strokeStyle='#ebc67e';c.lineWidth=4/(zoom*600/2048);c.stroke()
+  const q=selection.near,r=5/(zoom*600/2048)
+  c.fillStyle='#ffc473';c.strokeStyle='#26362b';c.lineWidth=2/(zoom*600/2048)
+  c.beginPath();c.arc(q.x,2048-q.y,r,0,Math.PI*2);c.fill();c.stroke()
+ }
  c.restore()
  c.save()
  c.strokeStyle='#f6c074';c.lineWidth=2
@@ -71,7 +82,7 @@ export function paintPreview(c:Context,map:Overview,quarter:number,zoom:number){
  c.fillStyle='#152727e8';c.fillRect(14,544,172,40)
  c.fillStyle='#fff0c8';c.fillText(Math.round(512/zoom)+' м',25,568)
  c.fillRect(25,575,150,2);c.fillRect(25,569,2,8);c.fillRect(173,569,2,8)
- c.strokeStyle='#edb860';c.beginPath();c.arc(300,300,10,0,Math.PI*2);c.stroke()
+ 
  c.restore()
 }
 

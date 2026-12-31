@@ -41,12 +41,7 @@ export function editor(id:string,place:()=>string,audio:()=>AudioContext){
  let chosen=recall()??initial(),draft=structuredClone(chosen)
  let clip=0,turn=1,tab=0,frame=0,last=0,drag:number|undefined
  function refresh(){
-  label.textContent=chosen.call+' · '+jobs[chosen.role].name
-  for(const key of tutorial){
-   const b=get(key)
-   b.classList.toggle('active',chosen.role===key)
-   selected(b,chosen.role===key)
-  }
+  label.textContent=chosen.call+' · '+chosen.name
   link.setAttribute('aria-label','Настроить персонажа · '+label.textContent)
  }
  function saved(p:Profile,remember=true){
@@ -60,7 +55,6 @@ export function editor(id:string,place:()=>string,audio:()=>AudioContext){
   if(profile)saved(profile,false)
   else if(lesson()&&!tutorial.includes(chosen.role))saved(initial(),false)
  }
- for(const role of tutorial)get(role).onclick=()=>saved({...chosen,role})
  get('earth').addEventListener('close',active)
  const animation=(now:number)=>{
   if(!panel.open)return

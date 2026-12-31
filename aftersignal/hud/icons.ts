@@ -13,6 +13,7 @@ const art={
  morale:'<path fill="#9baa87" d="M4 4h16v16H4Z"/><path fill="#3e5147" d="M7 8h3v3H7Zm7 0h3v3h-3Z"/><path fill="none" d="m7 17 5-3 5 3"/>',
  dirt:'<path fill="#8c7c5b" d="m3 8 5-4 7 1 5 4-1 7-6 5-7-2-4-5Z"/><path fill="#c1ad82" d="m7 8 4 2-2 3-4-2Zm9 4 3 1-1 4-4-2Z"/>',
  load:'<path fill="#a68c66" d="M3 10h18v11H3Z"/><path fill="#c5ae7f" d="M8 4h8l3 6H5Z"/><path fill="none" d="M7 13h10m-10 4h10"/>',
+ group:'<path fill="#adbd9e" d="M9 3h6v6H9ZM6 11h12v10H6Z"/><path fill="#c5ad7e" d="M2 6h5v5H2Zm-1 7h5v7H1Zm16-7h5v5h-5Zm1 7h5v7h-5Z"/>',
  kit:'<path fill="#84917a" d="M4 7 8 3h9l4 5v13H3V8Z"/><path fill="#c5b38a" d="M4 8h17v6H4Z"/><path fill="#54685c" d="M7 14h11v6H7Zm2-9h7v2H9Z"/><path fill="#e6d5a9" d="M10 12h4v5h-4Z"/>',
  health:'<path fill="#a69d83" d="M3 7h18v14H3Z"/><path fill="#d3bc94" d="M8 4h8v3H8ZM4 7h16v4H4Z"/><path fill="#b96f5a" d="M10 10h4v3h3v4h-3v3h-4v-3H7v-4h3Z"/>',
  journal:'<path fill="#8b785a" d="M5 2h15v20H5L2 19V5Z"/><path fill="#e3d2a7" d="M7 4h11v15H7Z"/><path fill="none" d="M10 8h5m-5 4h5m-5 4h4M4 6v12"/>',
