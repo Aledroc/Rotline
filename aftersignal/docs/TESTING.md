@@ -1,5 +1,7 @@
 # Воспроизводимая проверка
 
+CI53029903031 Q2.6: build + focused + 2 actual Chromium PASS, native bedroom door, walked through threshold, zero errors. Следующий диагностический gate Q0.2: npm run build; ROTLINE_PROFILE_DELTA=1 ROTLINE_PROFILE_ARMED=1 ROTLINE_PROFILE_SIM=1 ROTLINE_PROFILE_COUNTS=4,32,64 node tools/profile-live-server.mjs (сохранить rotline-profile-live.log); actual Chromium tools/test-frame-flow.mjs. 1 физический автомобиль, rain+2 fires, 120 исходных заражённых; p95/p99 и minFrames не равно целевой 12-автомобильной приёмке.
+
 Q2.6 residential v4 · локально `node --test tests/interior-residential.test.ts` PASS: 11 точных планов из geo/city.json.gz, 33 неизменных полных SHA v1–3, геометрия/функциональные комнаты/окна/реальные двухэтажные лестницы. CI: 1) npm run build; 2) node --test tests/interior-residential.test.ts tests/interior-topology.test.ts tests/interior-furnishing.test.ts; 3) MAP_OUT=… node tools/test-interior-residential-browser.mjs. Третья группа проверяет живого героя в открытой гостиной и открытие спальни/проход клавиатурой, сохраняет два снимка. Ожидается CI; не трактовать локальную геометрию как проверенный Chromium.
 
 Chromium 161, три входа с ROTLINE_OSM_ENDPOINT=off и пустым кешем. node tools/test-osm-live.mjs --krasnodar, затем дважды с --shortcut и выбором стрелкой. 3861 контур, 0 добавленных, 3314 доступных зданий. Сборка прошла.
