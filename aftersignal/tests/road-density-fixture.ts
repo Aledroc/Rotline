@@ -12,7 +12,7 @@ export const distance=(a:Position,b:Position)=>Math.hypot(a.x-b.x,a.y-b.y)
 export const actualKeys=[{key:'d',x:1,y:1},{key:'s',x:1,y:-1},{key:'a',x:-1,y:-1},{key:'w',x:-1,y:1}]
 /** Find a safe actual input on the existing swept kernel/scene. This only
  * selects a starting route; all movement itself must be by real authority. */
-export function probeDirection(w:World,scene:Scene,vehicle:Position&{yaw?:number,speed?:number},road?:RoadVehicle,keysOnly=false){
+export function probeDirection(w:World,scene:Scene,vehicle:Position&{yaw?:number,speed?:number},road?:RoadVehicle,keysOnly=false):{key:string,x:number,y:number}|undefined{
  const physics=road?sedanPhysics:vanPhysics,cap=road?sedanMaxSpeed*Math.max(.28,road.condition/100):12,originalYaw=normalizeYaw(vehicle.yaw)
  const candidates=keysOnly?actualKeys:[{key:'',x:Math.cos(originalYaw),y:Math.sin(originalYaw)},{key:'',x:-Math.cos(originalYaw),y:-Math.sin(originalYaw)},...actualKeys]
  const valid=candidates.map(input=>{
