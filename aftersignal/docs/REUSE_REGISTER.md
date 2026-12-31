@@ -131,3 +131,5 @@ Accepted [CI 52901571061](https://github.com/Aledroc/Rotline/actions/runs/529015
 
 ### Q2.4a agricultural expertise
 CDDA [74a0eb1d seed.json](https://github.com/CleverRaven/Cataclysm-DDA/blob/74a0eb1dd613b602df297abce03901c023e20e56/data/json/items/comestibles/seed.json), iexamine.cpp, skill.cpp (CC BY-SA conceptual reference, independently curated original IDs and gameplay). Project Zomboid [Farm of Fear](https://projectzomboid.com/blog/news/2022/11/farm-of-fear/). Luanti/Minetest game MIT v5.8.0 [farming/api.lua at b9c08947](https://github.com/luanti-org/minetest_game/blob/b9c089474cc343b37f90cb8cefc4b5553af2e9ea/mods/farming/api.lua) reviewed growth stages and timer; native ledger, practice, mentor, state/clock reused rather than importing Lua node API. Candidate pure 2/2; actual server/browser pending.
+
+Accepted [CI 52902924528](https://github.com/Aledroc/Rotline/actions/runs/52902924528): 464/464 and real two-client agriculture/mentor/restart, exact physical seed/produce. No new dependency; original native practice and ledger.

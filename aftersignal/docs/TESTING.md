@@ -243,3 +243,9 @@ Combined CPU4/5 CI52894316002 cluster64 perception31.53→37.76, tick59.46→63.
 - `npm run build && npm test`: 461/461 CI52901571061, freight role/weight/length, training market, old unopened section on restore.
 - `MAP_OUT=... node tools/test-freight.mjs`: 3 actual Chromium profiles, one owner of nested package, exact child IDs/restart, two actual E actions with distinct timing. CI52901571061. Prior failure wrong personal-tab fixture and obsolete false-empty assertion corrected, no production workaround.
 - Same production source full test:route, test:browser, AOI/prediction/Wispbyte CI52900865441, p95 render9,9/7,3 ms.
+
+
+### Q2.4a: рост культур и полезные уровни земледелия
+- `npm run build && npm test`: 464/464 CI52902924528, 382 catalog actions, actual district mentor/practice, novice gate, no duplicate harvest, old plot migration and five crops.
+- `MAP_OUT=... node tools/test-garden.mjs`: 2 actual Chromium profiles, prepared bed, 25% tomato seedling, exact water spend, mentor, tomato/seed, journal and restart. CI52902924528.
+- Same runtime source route/browser/AOI/prediction/Wispbyte CI52902337210, p95 render8,4/10,4ms. No full Q2.4/Q2.7 claim.
