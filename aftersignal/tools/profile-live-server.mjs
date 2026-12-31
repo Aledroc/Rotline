@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import {mkdtempSync,writeFileSync,readFileSync,rmSync} from 'node:fs'
+import {mkdtempSync,writeFileSync,readFileSync,existsSync,rmSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {spawn} from 'node:child_process'
@@ -40,6 +40,7 @@ const root=mkdtempSync(join(tmpdir(),'rotline-profile-'))
 const base=join(root,'world.json'),port=5204,key=fleetMode?fleetRegion:'training'
 const source=fleetMode?naturalFleet():undefined,scene=source?.scene??buildScene(key),centre={x:1013.7,y:971,level:0}
 const saveFile=base+'.'+key+'.world.json'
+const durableFuel=()=>{const file=JSON.parse(readFileSync(saveFile,'utf8')),wal=existsSync(saveFile+'.wal')?JSON.parse(readFileSync(saveFile+'.wal','utf8')):undefined,state=wal&&wal.t>=file.t?wal:file;return {tick:state.t,byId:new Map([['van',state.store.van.fuel],...(state.roadVehicles??[]).map(v=>[v.id,v.fuelMl])])}}
 async function run(stress,count=4){
  const ids=Array.from({length:count},(_,i)=>'00000000-0000-4000-8000-'+String(i+1).padStart(12,'0'))
  const fixture=fleetMode?makeFleetStress(source,ids,arm):undefined,w=fixture?.world??district(key,scene)
@@ -117,7 +118,7 @@ async function run(stress,count=4){
   }
   while(witness.size>24)witness.delete(witness.keys().next().value)
  }
- let movementStart=Infinity,sampleStart=Infinity,armedCoverage=0,motionFrames=0
+ let movementStart=Infinity,sampleStart=Infinity,armedCoverage=0,motionFrames=0,durableStart
  const boarded=new Set(),boardingRequests=new Map(),vehicles=new Map(),maxVehicles={present:0,drivers:0,moving:0},initialVanFuel=w.store.van.fuel,initialRoadFuel=Object.fromEntries((w.roadVehicles??[]).map(v=>[v.id,v.fuelMl]));let vehicleWitnessTick=-1,liveWeather={min:1,max:0},maxVisibleFires=0,liveMobs={min:Infinity,max:0},minAlive=Infinity,maxAlive=0
  function fleetEvidence(packet){
   if(!fleetMode||!Number.isFinite(sampleStart)||packet.t<=vehicleWitnessTick)return
@@ -246,7 +247,7 @@ async function run(stress,count=4){
    // Drop one possibly partial post-boarding window. Align client traffic
    // and ACK sampling with receipt of the actual server warmup boundary.
    while(!profiles.slice(profileStart).some(p=>p.activeClients===count)&&Date.now()<deadline)await delay(100)
-   profileStart=profiles.length;sampleStart=performance.now();armedCoverage=motionFrames=0
+   profileStart=profiles.length;durableStart=durableFuel();sampleStart=performance.now();armedCoverage=motionFrames=0
    for(const t of traffic)Object.assign(t,{frames:0,bytes:0,first:0,last:0,wireFirst:0,wireLast:0,maxMobs:0,compression:'',deltaFrames:0,negotiatedFrames:0,resyncs:0,aoiFrames:0,aoiPatches:0})
    for(const m of motionEvidence??[]){m.ackSent=0;m.ackSamples=[];m.ackUnknown=0;m.motionSent=0;m.grants=0;m.frames=0;m.travel=0;m.lastPoint=null;m.lastTick=null;m.lastReceive=null;m.gaps=[];m.tickGaps=[]}
    vehicles.clear();maxVehicles.present=maxVehicles.drivers=maxVehicles.moving=0;vehicleWitnessTick=-1
@@ -279,10 +280,10 @@ async function run(stress,count=4){
   }:undefined
   let fleetSummary
   if(fleetMode){
-   const durable=JSON.parse(readFileSync(saveFile,'utf8')),byRoad=new Map(durable.roadVehicles.map(v=>[v.id,v]))
-   fleetSummary={present:maxVehicles.present,kinds:[...new Set([...vehicles.values()].map(v=>v.kind))],rain:liveWeather,maxVisibleFires,liveMobs,minAlive,maxAlive,driverTarget:driverCount,actuallyBoarded:boarded.size,maxDrivers:maxVehicles.drivers,maxMovingSameFrame:maxVehicles.moving,moved:[...vehicles.values()].filter(v=>v.travel>.2).length,parkedExpected:12-driverCount,parkedObserved:[...vehicles.values()].filter(v=>v.owners.size===0&&v.travel===0).length,witnessed:[...vehicles.values()].map(v=>({id:v.id,kind:v.kind,owners:[...v.owners],travelMetres:Math.round(v.travel*100)/100,maxSpeed:Math.round(v.maxSpeed*100)/100,frames:v.frames,fuelStartMl:v.fuelStart??(v.id==='van'?initialVanFuel:initialRoadFuel[v.id]),fuelEndMl:v.fuelEnd,fuelSavedMl:v.id==='van'?durable.store.van.fuel:byRoad.get(v.id)?.fuelMl}))}
-   fleetSummary.fuelConsumers=fleetSummary.witnessed.filter(v=>v.owners.length===1&&v.fuelEndMl<v.fuelStartMl).length
-   fleetSummary.parkedUntouched=fleetSummary.witnessed.filter(v=>v.owners.length===0).every(v=>v.fuelEndMl===v.fuelStartMl&&v.travel===0)
+   const durable=durableFuel()
+   fleetSummary={present:maxVehicles.present,kinds:[...new Set([...vehicles.values()].map(v=>v.kind))],rain:liveWeather,maxVisibleFires,liveMobs,minAlive,maxAlive,driverTarget:driverCount,actuallyBoarded:boarded.size,maxDrivers:maxVehicles.drivers,maxMovingSameFrame:maxVehicles.moving,moved:[...vehicles.values()].filter(v=>v.travel>.2).length,parkedExpected:12-driverCount,parkedObserved:[...vehicles.values()].filter(v=>v.owners.size===0&&v.travel===0).length,witnessed:[...vehicles.values()].map(v=>({id:v.id,kind:v.kind,owners:[...v.owners],travelMetres:Math.round(v.travel*100)/100,maxSpeed:Math.round(v.maxSpeed*100)/100,frames:v.frames,fuelStartMl:v.fuelStart??(v.id==='van'?initialVanFuel:initialRoadFuel[v.id]),fuelEndMl:v.fuelEnd,fuelDurableStartMl:durableStart?.byId.get(v.id),fuelSavedMl:durable.byId.get(v.id)}))}
+   fleetSummary.durableTicks=[durableStart?.tick,durable.tick];fleetSummary.fuelConsumers=fleetSummary.witnessed.filter(v=>v.owners.length===1&&v.fuelSavedMl<v.fuelDurableStartMl).length
+   fleetSummary.parkedUntouched=fleetSummary.witnessed.filter(v=>v.owners.length===0).every(v=>v.fuelEndMl===v.fuelStartMl&&v.fuelSavedMl===v.fuelDurableStartMl&&v.travelMetres===0)
    fleetSummary.coverageComplete=fleetSummary.present===12&&fleetSummary.kinds.length===12&&fleetSummary.rain.min>=.65&&fleetSummary.maxVisibleFires===2&&fleetSummary.liveMobs.max>=120&&fleetSummary.maxDrivers===driverCount&&fleetSummary.moved===driverCount&&fleetSummary.fuelConsumers===driverCount&&fleetSummary.parkedObserved===12-driverCount&&fleetSummary.parkedUntouched
    // Delivery/actual motion under extreme load is a diagnosis, not a
    // fabricated capacity PASS. Always report every scale; fail only the
