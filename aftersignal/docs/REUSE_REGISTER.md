@@ -177,3 +177,7 @@ Native Node perf_hooks, ws bufferedAmount and existing profiling; [Node event lo
 
 ### Q0.2 bounded parsed snapshot flow
 Existing MIT [fast-json-patch 3.1.1](https://github.com/Starcounter-Jack/JSON-Patch/tree/3.1.1) compare/applyPatch and [MDN WebSocket](https://developer.mozilla.org/en-US/docs/Web/API/WebSocket) no native backpressure. Exact composable RFC6902 operation sequences reuse already serialized primary changes: collapse only primitive replace runs without intervening structural overlap. No new dependency or protocol format; optional negotiated flow, default unchanged. CI52914791601 measured mixed CPU and real bounded frame ACK; no default gain claimed.
+
+
+### Q2.11a ambience
+[CDDA sounds.cpp pinned](https://github.com/CleverRaven/Cataclysm-DDA/blob/74a0eb1dd613b602df297abce03901c023e20e56/src/sounds.cpp) `sfx::do_ambient` CC BY-SA conceptual separation of weather/indoor/outdoor channels; [PZ developer Noiseworks](https://projectzomboid.com/blog/news/2021/05/bohemian-rhapzedy/) design reference. Existing WebAudio foley, weatherSampler and geometry reused; native AudioBufferSource, BiquadFilter, AudioParam ramps. Original noise textures, no copied sound/music or code, no dependency. Real local analyser two profiles.

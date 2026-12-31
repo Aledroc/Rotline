@@ -75,8 +75,8 @@ TODO означает отсутствие работающего результ
 | R19.2 | 852–872 | 14 | TODO | Таймлайн выстрела, общая поза, обратная кинематика и отличия моделей | client.ts | — |
 | R19.3 | 873–886 | 08,14 | PARTIAL | Фазы смены магазина, руки и размещение вещей при отмене | reload.ts | COM-03, численный баланс |
 | R19.4 | 887–890 | 14 | TODO | 144 позы и переходы на разных частотах с сетевой задержкой | client.ts | — |
-| R20.1 | 891–911 | 14 | PARTIAL | Десять групп оригинальных вариаций с источником | sound/contact.ts, characters/portrait.ts | tests/contact.test.ts, 13 вариантов материала и действия по 6 импульсов, 4 синтезированных тембра. Остальные группы в 14. |
-| R20.2 | 912–919 | 14 | PARTIAL | Мастера и Opus, микшер, пространственный звук и контрольная запись | sound/events.ts, sound/contact.ts, client.ts | tests/contact.test.ts, события одного тика, повторный кадр, перезапуск, стереопанорама. Остались SND-01, микшер, мастера и контрольная запись. |
+| R20.1 | 891–911 | 14 | PARTIAL | Десять групп оригинальных вариаций с источником | sound/contact.ts, characters/portrait.ts | tests/contact.test.ts, 13 вариантов материала и действия по 6 импульсов, 4 синтезированных тембра. Q2.11a original 9 regional/weather ambient textures and bounded local sources; остальные группы в 14. |
+| R20.2 | 912–919 | 14 | PARTIAL | Мастера и Opus, микшер, пространственный звук и контрольная запись | sound/events.ts, sound/contact.ts, client.ts | tests/contact.test.ts, события одного тика, повторный кадр, перезапуск, стереопанорама. Q2.11a actual two Chromium profiles with real WebAudio analyser, indoor/door/outdoor filtering and mute/persist; full SND-01, mixer, masters and reference recording remain. |
 | R21.1 | 920–937 | 13,14 | PARTIAL | Разделение модулей, PixiJS, HTML, единая симуляция | server.ts, sim.ts, client.ts | build, Canvas и Matrix |
 | R21.2 | 938–956 | 13 | PARTIAL | Порядок событий, идемпотентность, ревизии и история выстрела | server.ts | LOOT-02, SAVE-01 для одной операции RFC6902 MIT delta, exact state and resync/legacy fallback, CI52884241680, реальный ledger и private own fields. |
 | R21.3 | 957–964 | 13 | PARTIAL | Частоты, предсказание, очередь, нейтральный ввод, разрыв и восстановление | server.ts | network.mjs, 20 Гц и перезаход Q0.3a/d exact input and responsive preview, Q2.10a actual recovery, safe no replay and bounded native lease, CI52911411107; Q0.2 experimental parsed frame flow, exact bounded chain, opt-in only CI52914791601. |
@@ -120,7 +120,7 @@ TODO означает отсутствие работающего результ
 | COM-03 | R19.3 | VERIFIED | sim.ts, test.ts |
 | ART-01 | R19.4 | TODO | — |
 | ART-02 | R18.3 | TODO | — |
-| SND-01 | R20.2 | TODO | — |
+| SND-01 | R20.2 | PARTIAL | Q2.11a actual WebAudio analyser, regional ambience; complete mix remains |
 | CAR-01 | R11.3 | TODO | — |
 | CAR-02 | R11.4 | TODO | — |
 | CAR-03 | R11.2 | TODO | — |

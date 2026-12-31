@@ -261,3 +261,8 @@ Exploratory transport changes rejected locally: native ws level1 no context 32/6
 **Приоритет владельца 09:27 UTC+3:** ускорить работу над основой, не повторять полный набор тестов после каждой правки; сборка, целевой тест, короткий фактический запуск. Полный регресс только на крупном рубеже/фундаментальной правке. Следующие блоки — уже подготовленные рабочие механики.
 
 Final opt-in source 5798b4e3, CI52915510852 all 3 groups PASS (486/486 + real opted-in/default profiles + route/baseline Chromium/AOI/prediction/Wispbyte).
+
+
+**Q2.11a — regional environmental ambience:** source 9a59c086, actual local Chromium 161 two real profiles: closed room LP1800/RMS .0041 vs outdoor6200/.0152, opened actual door2871/.0142, mute disconnected and RMS0, rejoin preserves slider35% (gain .1225). Nine original non-musical 12s mono textures, at most four loop sources, ≤4Hz local listener, weather/roof/coast/biome and door attenuation, source lifetime bounded, existing one-shots unchanged. No new server work/packets, no external recordings or music. Local 3/3 tests PASS, actual analyser not physical-device listening. CI52916042799 verified: build, focused 3/3 tests, and two actual Chromium profiles PASS. First shortened owner-approved gate; no full regression claimed for this block.  remaining full mix and cues PARTIAL.
+
+Next Q2.9b resident then Q2.2b physical van, core control and survival blocks.

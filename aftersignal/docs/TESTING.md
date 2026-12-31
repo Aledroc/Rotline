@@ -309,3 +309,7 @@ Combined CPU4/5 CI52894316002 cluster64 perception31.53→37.76, tick59.46→63.
 Для обычной механики ровно короткая сборка, целевая проверка и реальная игра; полный многосотенный регресс только на крупных рубежах/архитектурных изменениях или обнаруженной регрессии. Существующие проверки не удалять. Не обещать то, что не проверено.
 
 Final opt-in source 5798b4e3, CI52915510852 all 3 groups PASS (486/486 + real opted-in/default profiles + route/baseline Chromium/AOI/prediction/Wispbyte).
+
+
+### Q2.11a local regional ambience
+**Q2.11a — regional environmental ambience:** source 9a59c086, actual local Chromium 161 two real profiles: closed room LP1800/RMS .0041 vs outdoor6200/.0152, opened actual door2871/.0142, mute disconnected and RMS0, rejoin preserves slider35% (gain .1225). Nine original non-musical 12s mono textures, at most four loop sources, ≤4Hz local listener, weather/roof/coast/biome and door attenuation, source lifetime bounded, existing one-shots unchanged. No new server work/packets, no external recordings or music. Local 3/3 tests PASS, actual analyser not physical-device listening. CI52916042799 verified: build, focused 3/3 tests, and two actual Chromium profiles PASS. First shortened owner-approved gate; no full regression claimed for this block.  remaining full mix and cues PARTIAL.
