@@ -1,4 +1,4 @@
-import {axis,leftNormal,offset,inShape,lerp} from './worldgen/shape.ts'
+import {axis,leftNormal,offset,inShape,lerp,type Shape} from './worldgen/shape.ts'
 import type {XY} from './worldgen/spatial.ts'
 import type {Plan,Piece} from './worldgen/scene.ts'
 /** A cutaway is a property of a whole supporting wall line, not of its
@@ -31,4 +31,21 @@ export function wallRenderStrips(wall:Piece):readonly Piece[]{
  const n=Math.min(24,Math.max(1,Math.ceil(length/1.35)))
  const result=n===1?[wall]:Array.from({length:n},(_,i)=>({...wall,a:i===0?wall.a:lerp(wall.a,wall.b,i/n),b:i===n-1?wall.b:lerp(wall.a,wall.b,(i+1)/n)}))
  strips.set(wall,result);return result
+}
+
+// Screen AABB of a world footprint swept vertically from floor to roof.
+// Broad phase only: the precise occupied mask uses the actual rings+holes.
+type Project=(x:number,y:number,h?:number)=>number[]
+type ScreenBounds={left:number,right:number,top:number,bottom:number}
+export function projectionBounds(shape:Shape,project:Project,height:number):ScreenBounds{
+ let left=Infinity,right=-Infinity,top=Infinity,bottom=-Infinity
+ for(const [x,y] of shape[0])for(const h of height?[0,height]:[0]){
+  const [u,v]=project(x,y,h)
+  left=Math.min(left,u);right=Math.max(right,u);top=Math.min(top,v);bottom=Math.max(bottom,v)
+ }
+ return {left,right,top,bottom}
+}
+export function overlapsOccupiedProjection(shape:Shape,project:Project,occupied:ScreenBounds){
+ const b=projectionBounds(shape,project,3.1)
+ return b.left<occupied.right&&b.right>occupied.left&&b.top<occupied.bottom&&b.bottom>occupied.top
 }

@@ -1,5 +1,5 @@
 import {paintRooms} from './interiors/render.ts'
-import {wallCutHeight,wallRenderStrips} from './district-cut.ts'
+import {wallCutHeight,wallRenderStrips,overlapsOccupiedProjection,projectionBounds} from './district-cut.ts'
 import {floorOf,layoutMap} from './interiors/layout.ts'
 import {localNames} from './worldgen/scenario.ts'
 import {ready,type World} from './sim.ts'
@@ -40,6 +40,24 @@ export function drawDistrict(w:World,scene:Scene,id:string,goal:number,tools:Dis
  const M=[x1-x0,y1-y0,x2-x0,y2-y0,x0,y0] as const
  const pos=(p:XY,h=0)=>xy(p.x,p.y,h)
  const depth=(q:XY)=>pos(q)[1]
+ // Building silhouettes can overlap in screen space even when their world
+ // footprints never intersect. The occupied floor is an explicit visibility
+ // mask, independent of painter order, facade/roof style and zoom/quadrant.
+ const homeScreen=home?projectionBounds(home.shape,xy,0):undefined
+ const occupiedClip=home?new Path2D():undefined
+ if(home&&occupiedClip){
+  occupiedClip.rect(-W,-H,W*3,H*3)
+  for(const ring of home.shape){
+   ring.forEach(([x,y],i)=>{const [u,v]=xy(x,y);if(i)occupiedClip.lineTo(u,v);else occupiedClip.moveTo(u,v)})
+   occupiedClip.closePath()
+  }
+ }
+ const occluding=new Set(homeScreen?plans.filter(p=>p!==home&&overlapsOccupiedProjection(p.shape,xy,homeScreen)).map(p=>p.id):[])
+ function outsideOccupied(p:Plan,paint:()=>void){
+  if(!occupiedClip||!occluding.has(p.id)){paint();return}
+  c.save();c.clip(occupiedClip,'evenodd');paint();c.restore()
+ }
+
  function fill(color:string,...points:number[][]){
   c.beginPath()
   for(const [x,y] of points)c.lineTo(x,y)
@@ -293,7 +311,7 @@ export function drawDistrict(w:World,scene:Scene,id:string,goal:number,tools:Dis
  // strips are cached immutable views, not new wall pieces or save IDs.
  function queueWall(p:Plan,s:Piece){
   const pieces=wallRenderStrips(s)
-  for(const part of pieces)queue(pointOf(part),()=>wall(p,part,true,pieces.length===1))
+  for(const part of pieces)queue(pointOf(part),()=>outsideOccupied(p,()=>wall(p,part,true,pieces.length===1)))
   if(pieces.length>1&&p===home)for(const shelf of tools.mountedShelves?.get(s.id)??[])queue(shelf,()=>{
    paintStorage(c,shelf,xy)
    if(tools.highlight){const [u,v]=pos(shelf,1.3);label(u,v,'Полка','#99e4c4')}
@@ -317,8 +335,7 @@ export function drawDistrict(w:World,scene:Scene,id:string,goal:number,tools:Dis
    // A narrow street may put the hero behind a foreground roof. Reveal the silhouette.
    const obscures=inShape({x:player.x+Math.sign(M[1])*3.1,y:player.y+Math.sign(M[3])*3.1},p.shape)
    if(obscures)c.globalAlpha=.48
-   for(const s of parts)wall(p,s,false)
-   paving(p,3.1,true)
+   outsideOccupied(p,()=>{for(const s of parts)wall(p,s,false);paving(p,3.1,true)})
    c.globalAlpha=1
   }
   if(!isHere&&(index>=0||close)){
