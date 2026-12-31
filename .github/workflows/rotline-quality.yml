@@ -36,17 +36,14 @@ jobs:
           if ! probe; then npx playwright install-deps chromium; probe; fi
       - name: Scenario 1 - build
         run: npm run build
-      - name: Scenario 2 - focused native tile pixel equality
-        run: |
-          export WEBVIEW=$(node --input-type=module -e "import {chromium} from 'playwright'; console.log(chromium.executablePath())")
-          test -x "$WEBVIEW"
-          NODE_ENV=development node tools/test-active-tile-pixels.mjs
-      - name: Scenario 3 - actual production Chromium moving crowd AB/BA
+      - name: Scenario 2 - focused physical wheel and native look mapping
+        run: node --test tests/van-wheels.test.ts
+      - name: Scenario 3 - actual Chromium wheel appearance and repair
         run: |
           export WEBVIEW=$(node --input-type=module -e "import {chromium} from 'playwright'; console.log(chromium.executablePath())")
           test -x "$WEBVIEW"
           mkdir -p "${RUNNER_TEMP}/rotline-screens"
-          NODE_ENV=production MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-active-tile-live.mjs | tee "${RUNNER_TEMP}/rotline-profile-active-tiles.log"
+          NODE_ENV=production MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-van-wheels-browser.mjs
       - name: Preserve tracked development source for recovery
         run: git -C .. archive --format=zip --output="${RUNNER_TEMP}/rotline-source.zip" HEAD aftersignal AGENTS.md .agents/skills
       - uses: actions/upload-artifact@v4

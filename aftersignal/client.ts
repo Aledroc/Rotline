@@ -967,7 +967,7 @@ function drawFrame(updateHud:boolean){
  c.save()
  const clipped=clipVehicleBehindExteriors(c,vehicleOccluders,xy,{x:vx,y:vy,frontDepth:xy(front.x,front.y)[1]},k)
  const occupants=Object.fromEntries(([0,1,2] as VanSeat[]).flatMap(seat=>{const actor=w.players[seatOccupant(w,seat)];return actor?.online&&!actor.vital.deceased?[[seat,{look:actor.profile.look,clothing:actor.clothing}]]:[]}))
- paintVehicle(c,vx,vy,k,angle,{powered:w.fixed,yaw,cargoOpen:w.vehicleStatus?.cargoOpen,frontBody:w.vehicleStatus?.frontBody,windows:w.vehicleStatus?.windows,occupants})
+ paintVehicle(c,vx,vy,k,angle,{powered:w.fixed,yaw,cargoOpen:w.vehicleStatus?.cargoOpen,frontBody:w.vehicleStatus?.frontBody,windows:w.vehicleStatus?.windows,wheelLooks:w.vehicleStatus?.wheelLooks,occupants})
  c.restore()
  const [u,v]=xy(x,y,2.7),speed=s.speed??0
  const occupancy=w.geo?' · '+vanCount(w)+'/'+vanCapacity:''

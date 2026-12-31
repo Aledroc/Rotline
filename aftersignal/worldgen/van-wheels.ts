@@ -6,9 +6,20 @@ import {issue,touch} from '../inventory/ledger.ts'
  * independently of the condition and revisions of any other part. */
 export const wheelSlots=['fl','fr','rl','rr'] as const
 export type WheelSlot=typeof wheelSlots[number]
+export type WheelLook=0|1|2 // normal, worn, destroyed but still mounted
+export type VanWheelLooks=readonly [WheelLook,WheelLook,WheelLook,WheelLook] // FL, FR, RL, RR
 export const wheelLabel:Record<WheelSlot,string>={fl:'Переднее левое',fr:'Переднее правое',rl:'Заднее левое',rr:'Заднее правое'}
 export const wheelDef=(s:Ledger)=>'auto_'+(14+['S','M','L'].indexOf(s.van.tyre))
 export const wheelAt=(s:Ledger,k:WheelSlot):Thing|undefined=>s.van.wheels?s.items[s.van.wheels[k]]:undefined
+/** Four direct mounted-part lookups; no item ID, precise condition, root,
+ * or whole-ledger scan in the public cosmetic band. Unknown legacy stays
+ * unknown, rather than inventing individual damage from a weakest scalar. */
+export function vanWheelLooks(s:Ledger):VanWheelLooks|undefined{
+ if(!s.van.wheels)return
+ const band=(k:WheelSlot):WheelLook|undefined=>{const n=wheelAt(s,k)?.durability;return typeof n==='number'&&Number.isFinite(n)?n<=0?2:n<35?1:0:undefined}
+ const fl=band('fl'),fr=band('fr'),rl=band('rl'),rr=band('rr')
+ if(fl!==undefined&&fr!==undefined&&rl!==undefined&&rr!==undefined)return [fl,fr,rl,rr]
+}
 export function validInstalledWheels(s:Ledger){
  const v=s.van
  if(!v.wheels)return true // older saves are migrated exactly once

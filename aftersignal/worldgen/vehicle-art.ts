@@ -4,11 +4,12 @@
  * No external geometry, brands or server state. */
 import {paintVanOccupants,type VanOccupants} from './van-occupants-art.ts'
 import {vanWindowLook,type VanWindowsRead} from './van-windows.ts'
+import type {VanWheelLooks,WheelLook} from './van-wheels.ts'
 type V=[number,number,number]
 type S=[number,number]
 type Facet={pts:V[],normal:V,color:string,edge:string,weight:number,group:number,closed:boolean}
 type Surface=CanvasRenderingContext2D|OffscreenCanvasRenderingContext2D
-export type VehicleVisualState={powered:boolean,yaw?:number,cargoOpen?:boolean,frontBody?:number,windows?:VanWindowsRead,occupants?:VanOccupants}
+export type VehicleVisualState={powered:boolean,yaw?:number,cargoOpen?:boolean,frontBody?:number,windows?:VanWindowsRead,wheelLooks?:VanWheelLooks,occupants?:VanOccupants}
 export const vanBounds={halfLength:2.4,halfWidth:1.04,height:2.08} as const
 const ink='#263336',rubber='#242b2b',glass='#334f54'
 const faceA='#8c9a8b',faceB='#697972',roof='#c6c6b3',trim='#4d5e59'
@@ -18,7 +19,13 @@ const add=(list:Facet[],pts:V[],normal:V,color:string,group=1,edge=ink,weight=.0
 const line=(list:Facet[],pts:V[],normal:V,color=ink,weight=.026,group=3)=>add(list,pts,normal,'',group,color,weight,false)
 const atop:V=[0,0,1],front:V=[1,0,0],back:V=[-1,0,0]
 const f3=(x:number,y:number,z:number):V=>[x,y,z]
-function model(powered:boolean,cargoOpen=false,damage=0,panes:[number,number]=[0,0]):Facet[]{
+const normalWheels:VanWheelLooks=[0,0,0,0]
+/** Local +X is the nose, +Y the driver's left (same vanSeatDoorOffset).
+ * Select before camera/yaw projection; rotating camera cannot swap tyres. */
+export function wheelLookAt(looks:VanWheelLooks,localX:number,localY:number):WheelLook{
+ return looks[(localX>0?0:2)+(localY>0?0:1)]??0
+}
+function model(powered:boolean,cargoOpen=false,damage=0,panes:[number,number]=[0,0],wheels:VanWheelLooks=normalWheels):Facet[]{
  const M:Facet[]=[],P=(p:V[],n:V,col:string,g=1,e=ink,w=.045)=>add(M,p,n,col,g,e,w)
  // Closed chassis with separate rubber tyres and bumper/valance. Front/rear
  // taper inside the same authoritative collision rectangle.
@@ -27,16 +34,37 @@ function model(powered:boolean,cargoOpen=false,damage=0,panes:[number,number]=[0
   const p=(xz:number[][],width:number,col:string,g=1,e=ink,w=.04)=>P(py(xz,width),n,col,g,e,w)
   const l=(xz:number[][],width:number,col=ink,w=.023,g=3)=>line(M,py(xz,width),n,col,w,g)
   for(const a of [-1.47,1.43]){
-   const rings=[.79,.925,1.03],radius=.425
+   const rings=[.79,.925,1.03],radius=.425,look=wheelLookAt(wheels,a,side)
    const tire=(r:number,y:number,offset=0):V[]=>Array.from({length:16},(_,i)=>[a+r*Math.cos(i*tau/16+offset),y*side,.447+r*Math.sin(i*tau/16+offset)] as V)
-   const inner=tire(radius*.95,rings[0]),thread=tire(radius,rings[1]),outer=tire(radius*.95,rings[2])
+   // Keep the original rim and hub centred. Only the rubber contour and
+   // local sidewall details change. A zero-condition tyre is still mounted,
+   // so draw deflated/torn rubber rather than a magically missing wheel.
+   const rubberRing=(r:number,y:number):V[]=>look===0?tire(r,y):Array.from({length:16},(_,i)=>{
+    const t=i*tau/16,sn=Math.sin(t),cs=Math.cos(t)
+    const shape=look===2?(sn>0?.83:.90)*(i%3===0?.92:1):.97
+    const x=a+r*shape*cs*(sn<-.25?1.06:1)
+    const z=Math.max(look===2?.10:.065,.447+r*shape*sn)
+    return [x,y*side,z] as V
+   })
+   const inner=rubberRing(radius*.95,rings[0]),thread=rubberRing(radius,rings[1]),outer=rubberRing(radius*.95,rings[2])
    for(let i=0;i<16;i++){
     const j=(i+1)%16,theta=(i+.5)*tau/16,n2:V=[Math.cos(theta),side*.16,Math.sin(theta)]
     P([inner[i],inner[j],thread[j],thread[i]],n2,i%2?'#384040':'#343c3e',0,rubber,.015)
     P([thread[i],thread[j],outer[j],outer[i]],n2,i%2?'#2d3634':'#313938',0,rubber,.016)
    }
-   P(outer,n,rubber,0,ink,.035)
-   P(tire(radius*.60,rings[2]+.004),n,'#666f6d',0,'#1d292b',.05)
+   P(outer,n,look===2?'#383c37':look===1?'#303b39':rubber,0,ink,.035)
+   if(look){
+    // Worn groove/scuff stays outside the steel rim; on a ruined tyre the
+    // folded lower sidewall and torn edge make the physical condition readable.
+    const y=1.032*side
+    line(M,[[a-.33,y,.35],[a-.28,y,.23],[a-.13,y,.14],[a+.05,y,.12]],n,'#716b50',.028,0)
+    line(M,[[a+.24,y,.71],[a+.31,y,.60],[a+.34,y,.47]],n,'#657268',.025,0)
+    if(look===2){
+     P([[a-.36,y,.20],[a-.27,y,.08],[a-.08,y,.055],[a+.22,y,.07],[a+.36,y,.15],[a+.28,y,.22],[a+.09,y,.13],[a-.10,y,.20]],n,'#28332f',0,'#53605a',.035)
+     line(M,[[a-.31,y,.20],[a-.18,y,.16],[a-.10,y,.24],[a+.03,y,.19],[a+.18,y,.24]],n,'#847861',.028,0)
+    }
+   }
+   P(tire(radius*.60,rings[2]+.004),n,look===2?'#887967':look===1?'#737971':'#666f6d',0,'#1d292b',.05)
    P(tire(radius*.37,rings[2]+.005),n,'#354346',0,'#77817a',.023)
    P(tire(radius*.12,rings[2]+.006),n,'#8e9282',0,ink,.019)
    for(let i=0;i<6;i++){const t=i*tau/6;line(M,[[a+.125*Math.cos(t),side*1.037,.447+.125*Math.sin(t)],[a+.217*Math.cos(t),side*1.037,.447+.217*Math.sin(t)]],n,'#99a49a',.036,0)}
@@ -200,17 +228,18 @@ function renderView(g:Surface,facets:Facet[],view:number){
   if(f.weight>0&&f.edge){g.strokeStyle=f.edge;g.lineWidth=f.weight;g.stroke()}
  }
 }
-function sprite(view:number,powered:boolean,cargoOpen:boolean,damage:number,panes:[number,number]){
- const key=view+':'+Number(powered)+':'+Number(cargoOpen)+':'+damage+':'+panes.join(''),stored=sprites.get(key)
+function sprite(view:number,powered:boolean,cargoOpen:boolean,damage:number,panes:[number,number],wheels:VanWheelLooks){
+ const wheelKey=wheels.join('')
+ const key=view+':'+Number(powered)+':'+Number(cargoOpen)+':'+damage+':'+panes.join('')+':'+wheelKey,stored=sprites.get(key)
  if(stored){sprites.delete(key);sprites.set(key,stored);return stored}
  const w=cargoOpen?openWidth:width
  const b=typeof OffscreenCanvas!=='undefined'?new OffscreenCanvas(w,height):Object.assign(document.createElement('canvas'),{width:w,height})
  const g=b.getContext('2d') as Surface|null
  if(!g)return
  g.translate(w/2,oy);g.scale(density,density)
- const index=(cargoOpen?2:0)+Number(powered),variant=index+':'+damage+':'+panes.join('')
- let geometry=damage||panes[0]||panes[1]?damagedModels.get(variant):models[index]
- if(!geometry){geometry=model(powered,cargoOpen,damage,panes);if(damagedModels.size>=16)damagedModels.delete(damagedModels.keys().next().value!);damagedModels.set(variant,geometry)}
+ const index=(cargoOpen?2:0)+Number(powered),variant=index+':'+damage+':'+panes.join('')+':'+wheelKey
+ let geometry=damage||panes[0]||panes[1]||wheelKey!=='0000'?damagedModels.get(variant):models[index]
+ if(!geometry){geometry=model(powered,cargoOpen,damage,panes,wheels);if(damagedModels.size>=16)damagedModels.delete(damagedModels.keys().next().value!);damagedModels.set(variant,geometry)}
  renderView(g,geometry,view)
  if(sprites.size>=cacheMax)sprites.delete(sprites.keys().next().value!)
  sprites.set(key,b)
@@ -221,7 +250,8 @@ function sprite(view:number,powered:boolean,cargoOpen:boolean,damage:number,pane
 export function paintVehicle(c:CanvasRenderingContext2D,x:number,y:number,zoom:number,camera:number,visual:VehicleVisualState){
  const view=turnIndex(visual.yaw??0,camera)
  const condition=visual.frontBody??100,damage=condition<80?2:condition<95?1:0
- const b=sprite(view,visual.powered,!!visual.cargoOpen,damage,[vanWindowLook(visual.windows?.left),vanWindowLook(visual.windows?.right)])
+ const wheels=visual.wheelLooks?.length===4&&visual.wheelLooks.every(n=>n===0||n===1||n===2)?visual.wheelLooks:normalWheels
+ const b=sprite(view,visual.powered,!!visual.cargoOpen,damage,[vanWindowLook(visual.windows?.left),vanWindowLook(visual.windows?.right)],wheels)
  if(!b)return
  const off=zoom/density,a=view*tau/viewCount,s=Math.sin(a),v=Math.cos(a)
  const ground=(x:number,y:number):S=>[zoom*((v+s)*x+(v-s)*y),zoom*((v-s)*x-(v+s)*y)*.5]
