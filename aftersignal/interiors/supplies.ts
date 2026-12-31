@@ -11,6 +11,7 @@ import {ageStock,setLid} from '../inventory/climate.ts'
 import {change,sceneOf} from '../worldgen/scene.ts'
 import {stream} from '../worldgen/spatial.ts'
 import {palette} from './presets.ts'
+import {advanceLocalFridge} from '../inventory/refrigerator.ts'
 
 export const searchable=(v:Fixture)=>!v.binding&&(['store','work'].includes(palette[v.kind].action)||!!v.grants)
 const surface=new Set(['desk','table','workbench','till','tray','duty'])
@@ -122,6 +123,7 @@ export function quickTake(w:World,id:string,f:Interior,v:Fixture,index=0){
 }
 export function fixtureLid(w:World,v:Fixture,open:boolean){
  const s=w.store!
+ if(s.refrigerators?.[v.id])advanceLocalFridge(w,v.id)
  for(const k of s.searched[v.id]??[])setLid(w,s.roots[k],open)
  change(w,v.id,{open})
 }

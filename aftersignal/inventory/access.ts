@@ -35,7 +35,7 @@ export function adjacent(w:World,id:string){
    contacts.push({id:v.id,rev,label:v.name+' · '+slot.name,ms:b?.opened?250:slot.ms,section:index})
   }
   if(ids?.some(k=>s.roots[k]?.opened)){
-   contacts.push({id:v.id,rev,label:'Разобрать · '+v.name,ms:4000,break:true})
+   contacts.push({id:v.id,rev,label:'Разобрать · '+v.name,ms:4000,break:true,...(s.refrigerators?.[v.id]?{reason:'Сначала снимите резервный блок'}:{})})
   }
  }
  for(const b of Object.values(s.roots)){
@@ -95,6 +95,7 @@ export function search(w:World,id:string,intent:Request){
  if((state.rev??0)!==r.rev)return 'STALE_CONTAINER'
  if(!f||!v||!searchable(v)||state.broken||v.key&&!state.unlocked)return 'NO_ACCESS'
  if(intent.type==='Dismantle'){
+  if(s.refrigerators?.[v.id])return 'Сначала выключите холодильник и снимите резервный блок'
   if(intent.option!=='spill'||!s.searched[v.id]?.some(key=>s.roots[key]?.opened))return 'NO_ACCESS'
   const floor=ground(s,v.stand,'После разбора')
   for(const b of materialize(w,f,v)){

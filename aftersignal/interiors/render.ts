@@ -189,6 +189,13 @@ function model(w:World,v:Fixture,f:Interior,highlight:boolean,tools:DistrictTool
   solid(0,0,1,1,0,high,...metal);face(.05,.13,.95,high-.1,medFridge?'#537c7b':'#9aada3')
   face(.06,high*.65,.94,high*.69,'#3b5755');face(.77,high*.31,.83,high*.58,pale);face(.77,high*.74,.83,high*.9,pale)
   for(let i=0;i<3;i++)face(.15+i*.23,.08,.28+i*.23,.13,'#354e4a')
+  if(!medFridge&&state?.coldPower){
+   const power=state.coldPower
+   solid(.08,.10,.67,.76,high,high+.24,'#a18e64','#6d674b','#4a5146')
+   solid(.23,.22,.51,.55,high+.24,high+.275,'#51645a','#354540','#293b37')
+   face(.13,high+.08,.28,high+.17,power.on?'#a9dd9e':power.wh?'#d8b36c':'#945b4b')
+   face(.12,high*.80,.26,high*.88,power.on?'#b2d8ac':'#586761')
+  }
   if(medFridge){face(.12,.25,.68,high*.59,'#36545a');for(let i=0;i<3;i++){const z=.34+i*.27;face(.14,z,.65,z+.04,'#8baea5');if(!empty)face(.17,z+.06,.37,z+.18,i%2?'#c9d6c1':'#cfa986')};face(.34,high*.73,.52,high*.89,'#dbe9c8');face(.26,high*.79,.61,high*.83,'#dbe9c8')}
  }else if(kind==='basket'||kind==='pallet'||kind==='pack'){
   if(kind==='pallet'){for(let i=0;i<3;i++)solid(.07+i*.31,.04,.19+i*.31,.96,0,.13,...wood);for(let i=0;i<4;i++)solid(.01,.04+i*.24,.99,.22+i*.24,.13,.20,...wood);if(!empty){solid(.1,.12,.49,.59,.20,high,...wood);solid(.53,.19,.91,.86,.20,high-.08,'#a7a48a','#726b52','#514b3c');mark(.25,.2,.34,.48,high+.001,pale)}}

@@ -3,6 +3,7 @@ import {children,isItem,line,rootOf,touch} from './ledger.ts'
 import type {World} from '../sim.ts'
 import type {Root,Thing} from './model.ts'
 import {collectRain} from './rain-collector.ts'
+import {advanceLocalFridges,localColdRunning} from './refrigerator.ts'
 
 export const lifeOf=(v:Thing)=>v.cooked?30:definition(v.fluid?.type??v.definitionId).life
 export function freshness(v:Thing){
@@ -12,7 +13,7 @@ export function freshness(v:Thing){
  return fraction>=1?'spoiled':fraction>=.7?'warning':'fresh'
 }
 export function coldSource(w:World,b:Root){
- return (b.kind==='fridge'&&b.slot==='base'||b.id==='home/fridge')&&w.power&&w.fridge&&w.charge>0
+ return (b.kind==='fridge'&&localColdRunning(w,b.object))||((b.kind==='fridge'&&b.slot==='base'||b.id==='home/fridge')&&w.power&&w.fridge&&w.charge>0)
 }
 export function setLid(w:World,b:Root,open:boolean){
  if(b.kind==='fridge'&&!b.open&&open)b.cold=Math.max(0,(b.cold??0)-tickHour/6)
@@ -47,9 +48,9 @@ export function roomTemp(w:World){
  return w.region.endsWith('~polar')?-8:w.region.endsWith('~island')?32:20
 }
 /** Charge cold stores for elapsed game time, including unobserved, unopened supplies. */
-export function ageStock(w:World,b:Root,to=w.t,temp=roomTemp(w)){
+export function ageStock(w:World,b:Root,to=w.t,temp=roomTemp(w),forcePowered?:boolean){
  const s=w.store!,from=b.lastCold??0,dt=Math.max(0,to-from)
- const powered=coldSource(w,b)
+ const powered=forcePowered??coldSource(w,b)
  const cooling=powered?dt:Math.min(dt,Math.floor((b.cold??0)/(b.open?3:1)))
  const update=(v:Thing)=>{
   const ticks=to-v.aged
@@ -83,7 +84,8 @@ export function decay(w:World){
  const s=w.store
  if(!s)return
  if(s.spots?.some(q=>q.until<=w.t))s.spots=s.spots.filter(q=>q.until>w.t)
- for(const b of Object.values(s.roots))if(b.contents.length||b.cold!==undefined){ageStock(w,b);if(b.rain)collectRain(w,b)}
+ const handled=advanceLocalFridges(w)
+ for(const b of Object.values(s.roots))if(b.contents.length||b.cold!==undefined){if(!handled.has(b.id))ageStock(w,b);if(b.rain)collectRain(w,b)}
  for(const box of Object.values(s.items)){
   if(box.definitionId!=='clinic_05'||!box.sealed)continue
   const b=rootOf(s,box)

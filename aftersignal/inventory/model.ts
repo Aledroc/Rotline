@@ -5,6 +5,7 @@ import type {CorpseLook} from '../infected/corpses.ts'
 import type {StorageMount} from './storage.ts'
 import type {BedLook} from './bedding-shape.ts'
 import type {RainCatchment} from './rain-collector.ts'
+import type {ColdMount} from './refrigerator.ts'
 
 export type Fluid={type:string,ml:number,quality:number,tempC:number,warm:number}
 export type Bin={id:string,rev:number,contents:string[]}
@@ -25,7 +26,7 @@ export type Ledger={
  version:number,serial:number,rev:number,seed:string,roots:Record<string,Root>,items:Record<string,Thing>,
  searched:Record<string,string[]>,receipts:Record<string,Receipt[]>,equipment:Record<string,string>,
  history:Record<string,string>,market?:{arrival:number,cash:number,trades:number,relation:number},van:{tyre:'S'|'M'|'L',fuel:number,fuelRemainder?:number,diesel:number,oil:number,coolant:number,service:number,tow:boolean},
- plots?:Plot[],
+ refrigerators?:Record<string,ColdMount>,plots?:Plot[],
  spots?:Array<Position & {kind:string,until:number}>,
  base:{comfort:number,heat:number,wire:number,defence:number,crops:number,tended:number,water:number,log:string[]}
 }

@@ -264,5 +264,11 @@ export function verify(s:Ledger){
  }
  for(const [id,b] of Object.entries(s.roots))walk(b,id,0)
  if(seen.size!==Object.keys(s.items).length+Object.keys(s.roots).length)throw Error('Предмет без владельца')
+ for(const [id,mount] of Object.entries(s.refrigerators??{})){
+  const root=mount&&s.roots[mount.root],block=root&&s.items[root.contents[0]]
+  if(!root||root.id!=='cold-power/'+id||root.kind!=='installed'||root.object!==id||root.owner||
+    !root.where||root.contents.length!==1||block?.definitionId!=='power_05'||block.parent!==root.id||
+    s.equipment.power_05===block.id||!integer(mount.at))throw Error('Питание холодильника '+id)
+ }
  return true
 }

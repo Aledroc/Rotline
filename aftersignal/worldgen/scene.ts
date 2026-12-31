@@ -8,6 +8,7 @@ import type {Mask} from './osm.ts'
 import type {Use} from './roles.ts'
 
 import type {Track} from './transport.ts'
+import type {ColdPowerPublic} from '../inventory/refrigerator.ts'
 import type {GeneratorPublic} from '../inventory/generator-state.ts'
 import {makeFuelStations,installFuelStations,type FuelStation,type FuelStock} from './fuel-sites.ts'
 export type Position=XY & {level?:number,track?:Track}
@@ -32,7 +33,7 @@ export type DistrictMap={
  header:Header,plans:Plan[],masks:Mask[],roads:Road[],places:Landmark[],missing?:MissingPoint[],fuelStations?:FuelStation[],
  cot:XY,case:XY,service?:XY,spawn:XY[],routes:XY[][],overview:Overview
 }
-export type Patch={cleaned?:boolean,curtain?:boolean,windowBoards?:number,strength?:number,doorDamage?:number,doorWarning?:number,open?:boolean,broken?:boolean,empty?:boolean,stockSection?:number,rev?:number,unlocked?:boolean,water?:number,read?:boolean,lit?:boolean,generator?:GeneratorPublic,fuel?:FuelStock}
+export type Patch={cleaned?:boolean,curtain?:boolean,windowBoards?:number,strength?:number,doorDamage?:number,doorWarning?:number,open?:boolean,broken?:boolean,empty?:boolean,stockSection?:number,rev?:number,unlocked?:boolean,water?:number,read?:boolean,lit?:boolean,coldPower?:ColdPowerPublic,generator?:GeneratorPublic,fuel?:FuelStock}
 export type GeoState={
  version:number,id:string,seed:string,source:string,changes:Record<string,Patch>,blocked:string[],interiors?:number,legacyHalls?:string[]
 }

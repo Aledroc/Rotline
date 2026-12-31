@@ -21,6 +21,7 @@ import {freeHands as clinicHands} from '../survival/model.ts'
 import {clinicKey,supplyKey,clinicCap,clinicSpeech,nearClinic,donateClinic,openClinic,type Supply} from '../community/clinic.ts'
 import {residentAt,residentKey,nearResident,talkResident} from '../community/resident.ts'
 import {bindWindowJob,finishWindowJob,reserveWindow,windowOp,windowReason,windowStrength,boltStrength} from './window-work.ts'
+import {ordinaryFridge,mountColdPower,switchColdPower,removeColdPower} from '../inventory/refrigerator.ts'
 import {medicalRoom,isMedicalStorage} from "../survival/medical-station.ts"
 import {stationStock,type FuelGrade} from '../worldgen/fuel-sites.ts'
 import {reachablePumps,fuelName,fuelLitres,vanPumpReason,refuelParkedVan} from '../inventory/fuel-station.ts'
@@ -245,6 +246,22 @@ function fixtureOptions(w:World,id:string,f:Interior,v:Fixture){
    else note(w,p,w.sent?'«Вижу вашу лампу. Уже иду».':'87,4 МГц · сигнал у прачечной')
    change(w,v.id,{read:true})
   },{noise:5,reason:main&&!w.charge?'Нет питания':!main&&!p.bag.signal_01&&!p.bag.signal_02?'Нужен приёмник':undefined}))
+ }
+ if(ordinaryFridge(w,f,v)){
+  const power=state.coldPower,act=(fn:()=>string)=>()=>{const error=fn();if(error)note(w,p,error)}
+  if(!power)list.push(pick('mount-cold','Подключить резервный блок',2.5,act(()=>mountColdPower(w,id,v.id)),{
+   manual:true,hands:2,tool:'Имеющийся резервный блок · 9 кг',reason:!p.bag.power_05?'Нужен резервный блок':undefined
+  }))
+  else{
+   const status=power.on?'Работает · '+power.wh+' Вт·ч · '+power.watts+' Вт':'Выключен · '+power.wh+' Вт·ч'
+   list.push(pick('inspect-cold',status,0,()=>note(w,p,status,5),{hands:0,manual:true}))
+   list.push(pick('chill',power.on?'Выключить холодильник':'Включить холодильник',.45,act(()=>switchColdPower(w,id,v.id,!power.on)),{
+    manual:true,hands:1,noise:1,reason:!power.on&&!power.wh?'Блок разряжен':!freeHands(p)?'Освободите руку':undefined
+   }))
+   list.push(pick('remove-cold','Снять резервный блок',2,act(()=>removeColdPower(w,id,v.id)),{manual:true,hands:1,
+    reason:power.on?'Сначала выключите холодильник':!freeHands(p)?'Освободите руку':undefined
+   }))
+  }
  }
  if(v.kind==='cold'&&f.id===w.sites[0].plan){
   list.push(pick('chill',w.fridge?'Выключить холодильник':'Включить холодильник',.25,()=>{
