@@ -201,6 +201,8 @@ Final opt-in source 5798b4e3, CI52915510852 all 3 groups PASS (486/486 + real op
 
 **Следующий блок:** Q2.3.
 
+**Q2.2b — physical van resources:** source 05adc199. Existing van consumes integer gameplay ml by measured travel and idle with fractional remainder retained, zero fuel parks/clears held driving, actual fuel container transfers at reachable side of oriented hull, low tyre/oil/coolant condition constrains speed. Public coarse shared vehicle status only, no item IDs/no new packets; existing repair/service/authoritative driver and save rules retained. Local focused 2/2 and prior 8 related checks passed; actual local two profiles plus restart: exhausted driving stops, refill existing canister 1L, both see public fuel, real reverse moves/consumes, persisted resource condition. No new vehicle class or physical passenger seats yet; helper Q2.2c started. CI52916581189: build, focused 2/2 and actual two-profile Chromium fuel/refill/restart PASS.
+
 ### Q2.3 · Предметы, лут и осмысленная экономика (GDD-04) · PARTIAL
 
 **Навыки:** survival-crafting, save-systems, game-ui-ux.

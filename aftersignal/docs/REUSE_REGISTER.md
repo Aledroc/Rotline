@@ -185,3 +185,7 @@ Existing MIT [fast-json-patch 3.1.1](https://github.com/Starcounter-Jack/JSON-Pa
 
 ### Q2.9b workshop resident
 CDDA [npc.cpp](https://github.com/CleverRaven/Cataclysm-DDA/blob/74a0eb1dd613b602df297abce03901c023e20e56/src/npc.cpp), NPC activities conceptual reference CC BY-SA; PZ [The Zuckerverse](https://projectzomboid.com/blog/news/2022/03/the-zuckerverse/) historical design reference only. [Yuka 10591304 MIT](https://github.com/Mugen87/yuka/tree/10591304811222d6856020d5de129b39ef43b58d) considered, not added because existing interiorPath/pass/traversable/setOpen already exact. Native rig, original art and bounded schedule. No new dependency.
+
+
+### Q2.2b physical van resources
+CDDA vehicle.cpp and vehicle part/resource model as conceptual reference, original fictional rate; existing native vehicle movement, physical inventory and service ledger reused. No new dependency or mass/capacity changes. Existing oriented hull/clearance and prior Wispbyte support intact; actual local browser comparison and save.
