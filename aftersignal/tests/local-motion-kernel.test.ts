@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {district,spawnHero,move,type Input,type World} from '../sim.ts'
 import {buildScene} from '../worldgen/loader.ts'
-import {carFits,onMap,traversable,type Position,type Scene} from '../worldgen/scene.ts'
+import {carFits,onMap,traversable,change,type Position,type Scene} from '../worldgen/scene.ts'
 import {nextSurface} from '../worldgen/transport.ts'
 import {cells,around} from '../worldgen/spatial.ts'
 import {streamState,canAdvance,type RegionStream} from '../worldgen/sync.ts'
@@ -51,6 +51,10 @@ test('server grant is narrow, tile-certified, per recipient and disappears for u
  }
  assert(grant,'ordinary outdoor mode must be granted')
  assert.equal(grant.ack,1);assert.equal(grant.serial,1)
+ // The outdoor certification only sees immutable road/wall/plan geometry.
+ // An unrelated stock metadata patch must not revoke the movement grant.
+ change(w,w.sites[0].plan!,{empty:true})
+ assert.deepEqual(localMotionGrant(w,id,input,1,new Set()),grant)
  assert.equal(JSON.parse(commonFrame(w)+'}').motionGrant,undefined)
  assert.deepEqual(JSON.parse(worldFrame(w,id,undefined,1,0,grant)).motionGrant,grant)
  assert.equal(JSON.parse(worldFrame(w,id,undefined,1,0)).motionGrant,undefined)

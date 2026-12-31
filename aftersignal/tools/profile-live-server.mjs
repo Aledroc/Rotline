@@ -21,6 +21,7 @@ import {chooseForm} from '../infected/forms.ts'
 import {readyActor} from '../inventory/state.ts'
 import {grant} from '../inventory/actors.ts'
 const arm=process.env.ROTLINE_PROFILE_ARMED==='1'
+const motionMode=process.env.ROTLINE_PROFILE_MOTION==='1'
 
 /** Actual 20 Hz server, four WebSocket clients, ordinary durable checkpoints.
  * The current game only implements one vehicle; this is NOT GDD-21 acceptance. */
@@ -107,7 +108,7 @@ async function run(stress,count=4){
   }
   while(witness.size>24)witness.delete(witness.keys().next().value)
  }
- let movementStart=Infinity,armedCoverage=0
+ let movementStart=Infinity,armedCoverage=0,motionFrames=0
  let buffer=''
  const ready=new Promise((resolve,reject)=>{
   server.stdout.on('data',chunk=>{
@@ -124,7 +125,7 @@ async function run(stress,count=4){
  try{
   await Promise.race([ready,delay(15000,undefined,{ref:false}).then(()=>{throw Error('server startup timeout')})])
   for(const [i,id] of ids.entries()){
-   const ws=new WebSocket('ws://127.0.0.1:'+port+'/play?region=training&id='+id+(deltaMode?'&snapshot=1':'')+(aoiMode&&i!==0?'&aoi=1':'')+(aoiFixture?'&control=2':''),{perMessageDeflate:true})
+   const ws=new WebSocket('ws://127.0.0.1:'+port+'/play?region=training&id='+id+(deltaMode?'&snapshot=1':'')+(aoiMode&&i!==0?'&aoi=1':'')+(aoiFixture||motionMode?'&control=2':'')+(motionMode?'&motion=1':''),{perMessageDeflate:true})
    sockets.push(ws)
    const reader=snapshotReader(()=>{traffic[i].resyncs++;ws.send(JSON.stringify({type:'SnapshotRefresh'}))})
    ws.addEventListener('message',ev=>{
@@ -137,6 +138,7 @@ async function run(stress,count=4){
     if(Object.values(packet.players).filter(p=>p.online).length!==count)return
     if(projected){t.aoiFrames++;if(groupPatch)t.aoiPatches++}
     verifyCoverage(i,packet,projected)
+    if(packet.motionGrant)motionFrames++
     if(arm)armedCoverage=Math.max(armedCoverage,Object.values(packet.players).filter(p=>typeof p.weaponReserve==='number').length)
     t.frames++;t.bytes+=Buffer.byteLength(ev.data)
     if(!t.first){t.first=performance.now();t.wireFirst=ws._socket?.bytesRead??0;t.compression=ws.extensions}
@@ -146,7 +148,7 @@ async function run(stress,count=4){
    await Promise.race([once(ws,'open'),delay(10000,undefined,{ref:false}).then(()=>{throw Error('websocket connect timeout')})])
    // Both arms of the AOI A/B use the same reported viewport radius.
    // Preserve the original baseline behavior unless explicitly profiling AOI.
-   if(aoiFixture){
+   if(aoiFixture||motionMode){
     let seq=0
     const pulse=()=>{if(ws.readyState!==WebSocket.OPEN)return
      const phase=Number.isFinite(movementStart)?Math.floor((performance.now()-movementStart)/3000):0
@@ -164,7 +166,8 @@ async function run(stress,count=4){
   // TCP counts include frame headers and any streamed tiles between the game snapshots; report separately from raw JSON.
   const stats=received.map(t=>({frames:t.frames,maxMobs:t.maxMobs,compression:t.compression,deltaFrames:t.deltaFrames,negotiatedFrames:t.negotiatedFrames,resyncs:t.resyncs,aoiFrames:t.aoiFrames,aoiPatches:t.aoiPatches,rawBytesPerSecond:Math.round(t.bytes/((t.last-t.first)/1000)),wireBytesPerSecond:Math.round((t.wireLast-t.wireFirst)/((t.last-t.first)/1000))}))
   const median=key=>{const values=stats.map(t=>t[key]).sort((a,b)=>a-b);return values[Math.floor(values.length/2)]??0}
-  console.log('ROTLINE_LIVE_BASELINE '+JSON.stringify({stress,count,deltaMode,aoiMode,layout:spread?'scattered':'clustered',complete,armedCoverage,profiles:records,clientStats:{received:received.length,medianRawBytesPerSecond:median('rawBytesPerSecond'),medianWireBytesPerSecond:median('wireBytesPerSecond'),compression:[...new Set(stats.map(t=>t.compression))],minFrames:stats.length?Math.min(...stats.map(t=>t.frames)):0,maxMobs:stats.length?Math.max(...stats.map(t=>t.maxMobs)):0,deltaFrames:stats.reduce((n,t)=>n+t.deltaFrames,0),negotiatedFrames:stats.reduce((n,t)=>n+t.negotiatedFrames,0),resyncs:stats.reduce((n,t)=>n+t.resyncs,0),aoiFrames:stats.reduce((n,t)=>n+t.aoiFrames,0),aoiPatches:stats.reduce((n,t)=>n+t.aoiPatches,0),coverageChecks,coverageErrors},gameplay:stress?'120 initial zombies, rain, two fire spots, one vehicle':'idle profiles'}))
+  console.log('ROTLINE_LIVE_BASELINE '+JSON.stringify({stress,count,deltaMode,aoiMode,motionMode,layout:spread?'scattered':'clustered',complete,armedCoverage,motionFrames,profiles:records,clientStats:{received:received.length,medianRawBytesPerSecond:median('rawBytesPerSecond'),medianWireBytesPerSecond:median('wireBytesPerSecond'),compression:[...new Set(stats.map(t=>t.compression))],minFrames:stats.length?Math.min(...stats.map(t=>t.frames)):0,maxMobs:stats.length?Math.max(...stats.map(t=>t.maxMobs)):0,deltaFrames:stats.reduce((n,t)=>n+t.deltaFrames,0),negotiatedFrames:stats.reduce((n,t)=>n+t.negotiatedFrames,0),resyncs:stats.reduce((n,t)=>n+t.resyncs,0),aoiFrames:stats.reduce((n,t)=>n+t.aoiFrames,0),aoiPatches:stats.reduce((n,t)=>n+t.aoiPatches,0),coverageChecks,coverageErrors},gameplay:stress?'120 initial zombies, rain, two fire spots, one vehicle':'idle profiles'}))
+  if(motionMode&&spread)assert.ok(motionFrames>0,'motion grant profile must exercise actual grants')
   if(arm)assert.ok(armedCoverage>=Math.floor(count*.8),'armed fixture did not exercise reserve projection')
   if(deltaMode&&complete)assert.ok(stats.some(t=>t.deltaFrames>0),'expected compact frames')
   if(aoiMode){

@@ -84,7 +84,7 @@ const visuals=visualHistory()
 const infectedArt=infectedRenderer()
 let corpseVisuals:CorpseVisual[]=[]
 const corpseEnabled=new URLSearchParams(location.search).get('corpses')!=='0'
-const predictionEnabled=new URLSearchParams(location.search).get('prediction')==='1'
+const predictionEnabled=new URLSearchParams(location.search).get('prediction')!=='0'
 const interestEnabled=new URLSearchParams(location.search).get('aoi')==='1'
 const predictor=localPrediction()
 let motionSerial=0
