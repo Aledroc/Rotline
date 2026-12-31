@@ -10,7 +10,7 @@ import {identify,OSM,terrainNames,TRAINING} from './catalog.ts'
 import {attachView,firstView,type InitialView} from './sync.ts'
 import {unpack} from './pack.ts'
 import {syntheticLayer} from './terrain.ts'
-import {generate} from './generate.ts'
+import {generate,generateLive} from './generate.ts'
 import {loadOsmLayer} from './osm-provider.ts'
 import {createScene,type DistrictMap,type Scene} from './scene.ts'
 
@@ -43,7 +43,7 @@ export async function buildLiveScene(key:string){
  // Geographical geometry is OSM; game roles/interiors remain authored.
  const terrain=Math.abs(lat)>=66.5?'polar':snapshot.layer.features.length>30?'city':snapshot.layer.features.length>0?'rural':'forest'
  const name=(snapshot.testFixture?'ТЕСТОВЫЙ СНИМОК · ':'OSM ')+lat.toFixed(4)+', '+lon.toFixed(4)
- const scene=generate(snapshot.layer,{name,id:key,kind:'osm',mode:'map',lat,lon,source:snapshot.digest,date:snapshot.date,seed:key.slice(0,-4),terrain}).scene
+ const scene=generateLive(snapshot.layer,{name,id:key,kind:'osm',mode:'map',lat,lon,source:snapshot.digest,date:snapshot.date,seed:key.slice(0,-4),terrain}).scene
  if(snapshot.testFixture){scene.map.header.testFixture=true;scene.map.overview.header.testFixture=true}
  return scene
 }

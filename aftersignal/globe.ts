@@ -87,12 +87,12 @@ export function globe(){
  function landingStatus(){
   const status=$('landingStatus'),v=chosenLanding
   const source={tag:'этажность OSM',height:'оценка по высоте',default:'этажность неизвестна',mixed:'смешанные сведения',snapshot:'этажи в снимке',model:'модель'}
-  status.textContent=v?'Точка высадки · '+v.label+' · '+v.levels+' эт. ('+source[v.levelSource]+') · '+(overview?.header.testFixture?'ТЕСТОВАЯ карта':overview?.header.kind==='osm'?'Снимок OSM':'Игровая модель'):'Выберите здание или войдите с обычной точки.'
+  status.textContent=v?'Точка высадки · '+v.label+' · '+v.levels+' эт. ('+source[v.levelSource]+') · '+(overview?.header.testFixture?'ТЕСТОВАЯ карта':overview?.header.kind==='osm'&&!v.id.startsWith('game/')?'Снимок OSM':'Игровая модель'):'Выберите здание или войдите с обычной точки.'
  }
  function loadedPreview(data:LandingPreview){
   if(data.header.kind==='osm'&&identify(pending)?.dynamic){
    const h=data.header
-   $('details').textContent=[h.testFixture?'ТЕСТОВАЯ карта, не география города':'Снимок OSM '+h.date+' · реальная геометрия','Контуров '+h.count+' · назначения известны у '+h.coverage+'%','Интерьеры, население и игровой сценарий смоделированы.'].join('\n')
+   $('details').textContent=[h.testFixture?'ТЕСТОВАЯ карта, не география города':'Снимок OSM '+h.date+' · география района',h.modeled?'Контуров OSM — '+(h.count-h.modeled)+' · игровой лагерь — '+h.modeled+' здания':'Контуров '+h.count+' · назначения известны у '+h.coverage+'%','Интерьеры, население и игровой сценарий смоделированы.'].join('\n')
    accept.disabled=false;accept.textContent='Выбрать район →';$('queue').hidden=true
   }
   const previous=readLanding(localStorage,pending)

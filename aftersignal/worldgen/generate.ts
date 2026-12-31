@@ -53,6 +53,7 @@ function connected(scene:Scene,a:XY,b:XY){
  if(!route)return
  return route
 }
+class MissingLandmark extends Error {}
 function reserveLandmarks(scene:Scene){
  const {map}=scene
  const eligible=map.plans.filter((p):p is Usable=>approachValid(scene,p))
@@ -91,7 +92,7 @@ function reserveLandmarks(scene:Scene){
    chosen.push(p)
    success=true;break
   }
-  if(!success)throw Error('Нет достижимого здания для функции '+role)
+  if(!success)throw new MissingLandmark('Не удалось разместить объекты задания в этом районе.')
  }
  const [home,garage,police,hospital]=chosen
  const homeRoute=connected(scene,hospital.approach,home.approach)
@@ -157,6 +158,24 @@ export function overview(map:DistrictMap):Overview{
   water:map.masks.filter(m=>m.kind==='water').map(m=>rough(m.shape)),
   green:map.masks.filter(m=>m.kind==='forest'||m.kind==='park').map(m=>rough(m.shape))}
 }
+/** Preserve every playable snapshot. Only an impossible scenario needs a camp. */
+export function generateLive(layer:Layer,recipe:Recipe){
+ try{return generate(layer,recipe)}
+ catch(error){if(!(error instanceof MissingLandmark))throw error}
+ // Forest is traversable. Keep its rendering and all OSM features, exclude
+ // only woodland from the parcel reservation pass for the fictional camp.
+ const site={...layer,masks:layer.masks.filter(m=>m.kind!=='forest')}
+ for(const [x,y] of [[1024,1024],[768,1024],[1280,1024],[1024,768],[1024,1280]]){
+  const parcels=roles.map((kind,i)=>({kind,id:'game/0/'+kind,direction:{x:1,y:0},
+   centre:{x:x+(i%2?40:-40),y:y+(i<2?-40:40)},width:20,depth:15}))
+  const camp=fillParcels(site,parcels,recipe.seed)
+  if(camp.length!==roles.length)continue
+  try{return generate({...layer,features:[...layer.features,...camp]},recipe)}
+  catch(error){if(!(error instanceof MissingLandmark))throw error}
+ }
+ throw new MissingLandmark('Нет свободного места для лагеря. Выберите соседний участок суши.')
+}
+
 export function generate(layer:Layer,recipe:Recipe){
  const data={...layer,masks:cropMasks(layer.masks)}
  const attempts:{id:string,attempt:number,cause:string}[]=[]
