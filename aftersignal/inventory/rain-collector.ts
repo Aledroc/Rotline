@@ -7,6 +7,7 @@ import {localWalls,planAt,sceneOf,traversable,waterAt,type Position} from '../wo
 import {distance} from '../worldgen/spatial.ts'
 import {distance2} from '../worldgen/shape.ts'
 import type {Root,Thing} from './model.ts'
+import {tentAt} from './tent-shape.ts'
 import {freeHands} from '../survival/model.ts'
 
 export const rainCollector='rain-collector'
@@ -21,7 +22,7 @@ const cap=()=>definition('camp_07').liquidMl
 const bucket=(w:World,b:Root)=>b.rain&&b.object===rainCollector&&b.kind==='ground'&&!b.unavailable&&b.contents.length===1&&w.store!.items[b.contents[0]]?.definitionId==='camp_07'?w.store!.items[b.contents[0]]:undefined
 function outdoor(w:World,q:Position){
  const s=sceneOf(w)
- return !!s&&!q.level&&!q.track&&!planAt(s,q)&&!waterAt(s,q,.38)&&traversable(s,w,q,q,'walk')&&
+ return !!s&&!q.level&&!q.track&&!planAt(s,q)&&!tentAt(w,q)&&!waterAt(s,q,.38)&&traversable(s,w,q,q,'walk')&&
   !localWalls(w,q,.9).some(e=>['door','arch','window'].includes(e.kind)&&distance2(q,e.a,e.b)<.75**2)
 }
 export function rainPlacement(w:World,id:string){

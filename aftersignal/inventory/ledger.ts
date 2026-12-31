@@ -137,8 +137,8 @@ export function move(s:Ledger,v:Thing,dest:Root|Thing,count=v.count,options:Allo
  const src=bin(s,v.parent)
  if(!src||bin(s,dest.id)!==dest||item(s,v.id)!==v||!src.contents.includes(v.id))return {code:'NOT_FOUND'}
  if(!Number.isSafeInteger(count)||count<=0||count>v.count||src===dest&&count===v.count)return {code:'BAD_COUNT'}
- if(v.storage?.wall)return {code:'RESERVED'} // unmount empty shelf before transport
- if(!isItem(dest)&&['built-storage','rain-collector'].includes(dest.object??'')&&dest.contents.length)return {code:'NO_SLOT'}
+ if(v.storage?.wall||!isItem(src)&&src.tentYaw!==undefined)return {code:'RESERVED'} // unmount empty shelf before transport
+ if(!isItem(dest)&&['built-storage','rain-collector','camp-shelter'].includes(dest.object??'')&&dest.contents.length)return {code:'NO_SLOT'}
  const chain=line(s,dest)
  if(chain.includes(v))return {code:'CYCLE'}
  if(chain.length-1+height(s,v)>2)return {code:'TOO_DEEP'}
@@ -248,6 +248,7 @@ export function verify(s:Ledger){
     !Number.isFinite(f.tempC)||!valid(f.warm)||!valid(f.quality)||f.quality>100))throw Error('Жидкость '+id)
   }else{
    if(![b.capacityMl,b.lengthMm,b.maxLoadG].every(integer))throw Error('Ёмкость '+id)
+   if(b.tentYaw!==undefined){const v=s.items[b.contents[0]];if(!Number.isFinite(b.tentYaw)||b.kind!=='ground'||b.object!=='camp-shelter'||!b.where||b.where.level||b.where.track||b.contents.length!==1||v?.definitionId!=='camp_01'||v?.bound!=='deployed-tent')throw Error('Развёрнутая палатка '+id)}
    if(b.rain){const r=b.rain,v=s.items[b.contents[0]];if(b.kind!=='ground'||b.object!=='rain-collector'||!b.where||b.contents.length!==1||v?.definitionId!=='camp_07'||!integer(r.sampled)||!integer(r.published)||r.published>r.sampled||!valid(r.pending)||r.pending>10000)throw Error('Дождевое ведро '+id)}
   }
   for(const key of b.contents){

@@ -36,7 +36,7 @@ type Project=(x:number,y:number,h?:number)=>number[]
 export function makePrecipitation(){
  let previous:WeakRef<object>|undefined,key='',drops:Drop[]=[],rebuilds=0
  function paint(c:CanvasRenderingContext2D,scene:object,seed:string,centre:XY,covered:(p:XY)=>boolean,
-  inside:boolean,weather:WeatherSample,t:number,xy:Project,k:number):number{
+  inside:boolean,weather:WeatherSample,t:number,xy:Project,k:number,liveCovered?:(p:XY)=>boolean):number{
   if(inside||weather.precip<.045)return 0
   const cell=seed+'/'+Math.floor(centre.x/spacing)+'/'+Math.floor(centre.y/spacing)
   if(previous?.deref()!==scene||key!==cell){previous=new WeakRef(scene);key=cell;drops=weatherDrops(seed,centre,covered);rebuilds++}
@@ -48,6 +48,7 @@ export function makePrecipitation(){
   // One particle path for all visible drops/flakes. Camera-independent
   // world anchoring and vector wind; purely presentation, no state writes.
   const one=(d:Drop,shift=0,dx=0,dy=0)=>{
+   if(liveCovered?.({x:d.x+dx,y:d.y+dy}))return
    const phase=(d.phase+shift+t*(snow?.012:.073))%1,h=(1-phase)*(snow?2.65:3.1)
    const wind=(1-phase)*(snow?1.15:.75)
    const x=d.x+dx-weather.windX*wind+(snow?Math.sin(phase*Math.PI*2+d.phase*6)*.16:0),y=d.y+dy-weather.windY*wind
@@ -82,7 +83,7 @@ export function makePrecipitation(){
     for(const d of drops){
      if(d.rank>amount)break
      const phase=(d.phase+t*.073)%1
-     if(phase<.92)continue
+     if(phase<.92||liveCovered?.(d))continue
      const [u,v]=xy(d.x,d.y,.025),r=Math.max(1.5,k*(.055+(phase-.92)*.8))
      if(u<0||u>W||v<0||v>H)continue
      c.moveTo(u+r,v);c.ellipse(u,v,r,r*.49,0,0,Math.PI*2)

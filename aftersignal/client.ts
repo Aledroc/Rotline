@@ -30,6 +30,8 @@ import {reloadMenu} from './inventory/reload-menu.ts'
 import {drawDrop} from './inventory/sprites.ts'
 import {paintStorage} from './inventory/storage-art.ts'
 import {paintRainBucket} from './inventory/rain-art.ts'
+import {paintTent} from './inventory/tent-art.ts'
+import {tentAt,underTent,type TentPose} from './inventory/tent-shape.ts'
 import {paintInstalledGenerator} from './inventory/generator-art.ts'
 import {generatorPublic} from './inventory/generator-state.ts'
 import {paintVehicle} from './worldgen/vehicle-art.ts'
@@ -915,10 +917,11 @@ function drawFrame(updateHud:boolean){
  }
  for(const drop of groundDrops)if(visible(w,p,drop))queue(drop,()=>{
   const [x,y]=xy(drop.x,drop.y)
-  if(drop.storage)paintStorage(c,drop,xy)
+  if(drop.tentYaw!==undefined)paintTent(c,drop as typeof drop & TentPose,xy,underTent(drop as typeof drop & TentPose,p))
+  else if(drop.storage)paintStorage(c,drop,xy)
   else if(drop.rain!==undefined)paintRainBucket(c,drop,xy)
   else drawDrop(c,x,y,drop.meal==='stew'?'kitchen_06':drop.definitionId,drop.cart?k*2:k*1.35)
-  if(keys.has('AltLeft'))label(x,y-k*1.6,(drop.rain!==undefined?'Дождевое ведро':drop.meal==='stew'?'Овощная похлёбка':title(drop.definitionId))+' · '+bindings.label('KeyI'),'#99e4c4')
+  if(keys.has('AltLeft'))label(x,y-k*1.6,(drop.tentYaw!==undefined?'Развёрнутая палатка':drop.rain!==undefined?'Дождевое ведро':drop.meal==='stew'?'Овощная похлёбка':title(drop.definitionId))+' · '+bindings.label('KeyI'),'#99e4c4')
  })
  const installedGenerator=generatorPublic(w)
  if(installedGenerator&&dist(p,installedGenerator.where)<rad&&visible(w,p,installedGenerator.where))queue(installedGenerator.where,()=>{
@@ -1007,7 +1010,7 @@ function drawFrame(updateHud:boolean){
  objects.sort((a,b)=>a[0]-b[0]).forEach(o=>o[1]())
  const sky=skySample(w.t,w.region,w.geo?.seed)
  if(scene&&w.geo&&sky.precip>=.045)precipitation.paint(c,scene,w.geo.seed,camera,q=>underRoofDrop(scene!,q),
-  !!planAt(scene,p)||inVan(w,id)||!!(p.track&&p.track.deck<0)||!!p.level&&!p.track,sky,w.t,xy,k)
+  !!planAt(scene,p)||inVan(w,id)||!!(p.track&&p.track.deck<0)||!!p.level&&!p.track,sky,w.t,xy,k,q=>!!tentAt(w,q))
  paintLabels()
  for(const shot of w.projectiles??[]){
   if((shot.level??0)!==p.level||dist(p,shot)>45||!visible(w,p,shot))continue

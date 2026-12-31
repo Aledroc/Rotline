@@ -18,6 +18,7 @@ import {reason} from './reasons.ts'
 import {recipeId,recipes} from './recipes.ts'
 import {prepareCraft,finishCraft} from './craft.ts'
 import {collectRain} from './rain-collector.ts'
+import {tentFoldMs} from './tent.ts'
 
 const operations=new Set(['MoveItem','Split','Combine','Pour','UseItem','Drop','TakeAll','Search','Dismantle',
  'Pin','Load','Unseal','Refill','Salvage','Retrieve','Trade','Craft'])
@@ -92,7 +93,7 @@ function check(w:World,id:string,c:Request,ctx:Context){
  if(c.to&&s.roots[c.to.id]?.kind==='hands'&&c.to.id!==v.parent&&definition(v.definitionId).hands>freeHands(p))return 'NEED_HANDS'
  if(c.other&&!item(s,c.other.id))return 'NO_TARGET'
  if(c.to&&s.roots[c.to.id]?.kind==='overflow')return 'NO_ACCESS'
- const unmount=c.type==='UseItem'&&c.option==='unmount-storage'&&v.storage?.wall
+ const unmount=c.type==='UseItem'&&(c.option==='unmount-storage'&&v.storage?.wall||['tent-fold','tent-sleep'].includes(c.option??'')&&rootOf(s,v).tentYaw!==undefined&&v.definitionId==='camp_01')
  if(['UseItem','Load','Salvage','Refill','Trade'].includes(c.type)&&rootOf(s,v).owner!==id&&c.type!=='Trade'&&!unmount)return 'NO_ACCESS'
  const takeLoaded=c.type==='UseItem'&&v.id===p.gunId&&definition(v.definitionId).tag==='ranged'&&!p.progress&&!p.reloading
  if(reservedWeapon(w,id,v)&&!(c.type==='Pin'||c.type==='UseItem'&&c.option==='empty'||takeLoaded))return 'BUSY'
@@ -110,7 +111,7 @@ function info(w:World,id:string,c:Request,ctx:Context){
   return {ms:option.ms,label:option.label}
  }
  switch(c.type){
-  case 'UseItem':if(c.option==='collect-rain')return {ms:1400,label:'Поставить ведро под дождь'};if(c.option==='unmount-storage')return {ms:2500,label:'Снять полку'};return {ms:ms+(c.option==='pack-magazine'?500:duration(w.players[id],v!)),label:c.option==='pack-magazine'?(magazineSpec(v!.definitionId)?.clip?'Снарядить обойму':'Снарядить магазин'):c.option==='unpack-magazine'?'Извлечь патроны':actionName(v!)}
+  case 'UseItem':if(c.option==='tent-fold')return {ms:tentFoldMs,label:'Сложить палатку'};if(c.option==='tent-sleep')return {ms:0,label:'Спать под тентом'};if(c.option==='collect-rain')return {ms:1400,label:'Поставить ведро под дождь'};if(c.option==='unmount-storage')return {ms:2500,label:'Снять полку'};return {ms:ms+(c.option==='pack-magazine'?500:duration(w.players[id],v!)),label:c.option==='pack-magazine'?(magazineSpec(v!.definitionId)?.clip?'Снарядить обойму':'Снарядить магазин'):c.option==='unpack-magazine'?'Извлечь патроны':actionName(v!)}
   case 'Pin':return {ms:0,label:'Отметка'}
   case 'Pour':return {ms:ms+Math.max(500,(c.count??1)*1.5),label:'Переливание'}
   case 'TakeAll':return {ms:400,label:'Забрать по очереди'}

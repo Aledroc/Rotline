@@ -13,6 +13,7 @@ import {planAt,sceneOf,waterAt} from '../worldgen/scene.ts'
 import {distance} from '../worldgen/spatial.ts'
 import type {Request,Thing} from './model.ts'
 import {placeStorage} from './storage.ts'
+import {deployTent} from './tent.ts'
 
 function write(w:World,id:string,text:string){
  const p=w.players[id]
@@ -109,6 +110,7 @@ export function outdoors(w:World,id:string,v:Thing,c:Request):string|undefined{
   return ''
  }
  if(a==='place'&&['home_05','home_06'].includes(d.id))return placeStorage(w,id,v)
+ if(d.id==='camp_01')return deployTent(w,id,v)
  if(['shelter','place','coolRoom'].includes(a)){
   const b=ground(s,p,d.name)
   const result=move(s,v,b)

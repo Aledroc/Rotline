@@ -1,3 +1,4 @@
+import {tentAt} from '../inventory/tent-shape.ts'
 import {inVan} from '../worldgen/van-seats.ts'
 import {dropReloadHand} from '../inventory/long-reload.ts'
 import {day,hour,level,trait,panicFactor,heatLoss,recoveryBoost} from '../characters/growth.ts'
@@ -23,7 +24,7 @@ export function conditions(w:World):Environment{
 }
 export function sheltered(w:World,p:Hero){
  const scene=sceneOf(w)
- return scene?!!planAt(scene,p):w.sites.some((a,i)=>i!==1&&inside(p,a,w))
+ return !!tentAt(w,p)||(scene?!!planAt(scene,p):w.sites.some((a,i)=>i!==1&&inside(p,a,w)))
 }
 export function besideFire(w:World,p:Hero,range=1.6){
  return w.store?.spots?.some(q=>q.kind==='fire'&&q.until>w.t&&dist(q,p)<=range&&visible(w,p,q,false))
@@ -135,7 +136,7 @@ export function metabolism(w:World,id:string,moving:boolean,running:boolean){
  danger(w,p)
  const quality=p.body.some(z=>z.kind==='burn'&&z.trauma&&!z.bandaged)?.6:1
  const crowded=p.wake&&w.dead.some(v=>!v.down&&dist(v,p)<4&&visible(w,v,p,false))
- const comfort=crowded?.75:1
+ const comfort=crowded?.75:tentAt(w,p)?.75:1
  p.alertness=clamp(p.alertness+(p.wake?11*recoveryBoost(p)*quality*comfort:withdrawal?-5:-4)/hour)
  if(p.wake){
   b.restAt??=t
