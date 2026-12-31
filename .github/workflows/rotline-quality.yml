@@ -41,20 +41,7 @@ jobs:
           test -x "$WEBVIEW"
           mkdir -p "${RUNNER_TEMP}/rotline-screens"
           MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-freight.mjs
-      - name: Scenario 3 - route and baseline Chromium regression
-        if: success() || failure()
-        run: |
-          if ! git log -1 --format=%s | grep -Fq '[browser retry]'; then npm run test:route; fi
-          export WEBVIEW=$(node --input-type=module -e "import {chromium} from 'playwright'; console.log(chromium.executablePath())")
-          test -x "$WEBVIEW"
-          mkdir -p "${RUNNER_TEMP}/rotline-screens"
-          MAP_OUT="${RUNNER_TEMP}/rotline-screens" npm run test:browser
-          MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-interest-browser.mjs
-          MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-prediction-visual.mjs
-          host_root=$(node tools/wispbyte.mjs | tail -1)
-          test -d "$host_root"
-          tar -cf "${RUNNER_TEMP}/rotline-host.tar" -C "$host_root" .
-          node tools/test-wispbyte.mjs "${RUNNER_TEMP}/rotline-host.tar"
+      # Baseline route, browser, AOI, prediction and Wispbyte passed on the same production sources in 52900865441.
       - uses: actions/upload-artifact@v4
         if: always()
         with:

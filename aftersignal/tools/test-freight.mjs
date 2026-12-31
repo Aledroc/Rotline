@@ -25,10 +25,12 @@ await playtest({world,port:5257},async({open,read,restart})=>{
  const click=(v,label)=>v.page.locator('#kit button').filter({hasText:label}).first().click()
  const pick=(v,id)=>v.page.locator('#kitList [data-id="'+id+'"]').click()
  await bag(a);await bag(b)
+ // The physical shelves are in the real Nearby tab, not personal inventory.
+ for(const v of [a,b])await v.page.getByRole('button',{name:'Рядом',exact:true}).click()
  const n=a.receipts.length
- await click(a,'Осмотреть · '+cargo.v.name+' · Полка')
+ await a.page.locator('#kit [data-search="'+cargo.v.id+'"]').filter({hasText:'Полка'}).first().click()
  await a.wait(()=>a.receipts.length>n&&a.receipts.at(-1).code==='OK'&&a.inventory.roots.some(r=>r.object===cargo.v.id&&r.opened),'real shipment opened')
- await b.page.bringToFront();await b.page.keyboard.press('x')
+ await b.page.bringToFront()
  const root=a.inventory.roots.find(r=>r.object===cargo.v.id&&r.opened)
  const box=a.inventory.items.find(v=>v.parent===root.id&&v.definitionId===expected[0]&&v.contents.length)
  assert.ok(box)

@@ -180,7 +180,12 @@ test('Два обыска • один шкаф, одна выдача и рев
  assert.ok(!p.job&&!q.job)
  assert.ok(!useRoom(w,'q',a))
  const r=restore(w,w.region,scene)
- assert.ok(r.geo!.changes[cart.id].empty)
+ // First section was consumed exactly once, but the unknown deeper section
+ // is no longer incorrectly advertised as empty after restart.
+ assert.equal(r.geo!.changes[cart.id].empty,false)
+ assert.equal(r.geo!.changes[cart.id].stockSection,1)
+ const sections=r.store!.searched[cart.id].map(id=>r.store!.roots[id])
+ assert.ok(sections[0].opened&&!sections[0].contents.length&&!sections[1].opened)
  assert.equal(r.geo!.changes[cart.id].rev,1)
  assert.deepEqual(r.players.p.bag,p.bag)
 })
