@@ -14,6 +14,7 @@ export async function playtest({world,port,viewport={width:1280,height:720}},run
  const file=world?.region?base+'.'+world.region+'.world.json':base
  const executablePath=process.env.WEBVIEW||['/usr/bin/chromium','/usr/bin/google-chrome'].find(path=>existsSync(path))
  const errors=[]
+ let restartInProgress=false,restartWindow=0,expectedDisconnects=0
  let browser,server
  const pages=[]
  const check=()=>assert.deepEqual(errors,[])
@@ -35,7 +36,15 @@ export async function playtest({world,port,viewport={width:1280,height:720}},run
    page.setDefaultTimeout(12000)
    const view={page,id,frames:0,conflicts:[],receipts:[]}
    page.on('pageerror',err=>errors.push(err.stack))
-   page.on('console',message=>{if(message.type()==='error')errors.push(message.text())})
+   page.on('console',message=>{
+    if(message.type()!=='error')return
+    const text=message.text()
+    // Killing the actual dev server intentionally interrupts its running HTTP
+    // resources. Only the exact reset message during this explicit test window
+    // is expected; all application exceptions and other console errors fail.
+    if((restartInProgress||performance.now()<restartWindow)&&text==='Failed to load resource: net::ERR_CONNECTION_RESET'){expectedDisconnects++;return}
+    errors.push(text)
+   })
    if(id)await page.addInitScript(({slot,id,region,large})=>{
     if(location.hostname!=='127.0.0.1')return
     localStorage.setItem('after-'+slot,id)
@@ -84,8 +93,9 @@ export async function playtest({world,port,viewport={width:1280,height:720}},run
    if(options.enter!==false)await view.enter()
    return view
   }
-  await run({open,read:()=>JSON.parse(readFileSync(file,'utf8')),restart:async()=>{await stop();await start()}})
+  await run({open,read:()=>JSON.parse(readFileSync(file,'utf8')),restart:async()=>{check();restartInProgress=true;try{await stop();await start()}finally{restartWindow=performance.now()+1500;restartInProgress=false}}})
   check()
+  if(expectedDisconnects)console.log('Intentional server restart resource resets:',expectedDisconnects)
   console.log('Chromium '+browser.version()+' • профилей '+pages.length+' • исключений и ошибок консоли нет')
  }catch(error){
   if(process.env.MAP_OUT)for(const [i,page] of pages.entries())if(!page.isClosed())
