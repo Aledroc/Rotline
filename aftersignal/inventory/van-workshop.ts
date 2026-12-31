@@ -1,6 +1,7 @@
 import type {World} from '../sim.ts'
 import type {Thing} from './model.ts'
 import {owned,wear,notify} from './actors.ts'
+import {coolingTemperature,radiatorLeakRate} from '../worldgen/van-cooling.ts'
 
 const band=(value:number)=>value<15?'критический (<15%)':value<40?'низкий (15–39%)':value<75?'средний (40–74%)':'в норме (75–100%)'
 /** Store observations, never a live remote view of parts. The existing
@@ -20,4 +21,14 @@ export function inspectVanStartingGear(w:World,id:string,precise:boolean,used?:T
  const prefix=precise?'Замер фургона: ':'Осмотр фургона: '
  p.notes=[...(p.notes??[]).filter(x=>!x.startsWith(prefix)),prefix+summary+'. '+symptom].slice(-30)
  return ''
+}
+
+export function inspectVanCooling(w:World,id:string){
+ const s=w.store,p=w.players[id];if(!s||!p)return
+ const rad=s.items[s.equipment.auto_05]
+ const summary='Радиатор '+(rad&&rad.durability>=35?'исправен':'изношен')+' · ОЖ '+(s.van.coolant/1000).toFixed(2)+' л.'
+ const hint=radiatorLeakRate(w)>0?'Требуется замена радиатора.':s.van.coolant<500?'Долейте охлаждающую жидкость.':'Течь не обнаружена.'
+ const thermal=coolingTemperature(w)>=94?' Мотор горячий.':''
+ notify(w,id,summary+' '+hint+thermal,12)
+ const prefix='Осмотр охлаждения: ';p.notes=[...(p.notes??[]).filter(x=>!x.startsWith(prefix)),prefix+summary+' '+hint+thermal].slice(-30)
 }

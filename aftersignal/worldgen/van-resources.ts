@@ -2,14 +2,15 @@ import type {World} from '../sim.ts'
 import {vanPhysics,normalizeYaw} from './van-dynamics.ts'
 import type {Position} from './scene.ts'
 import {touch} from '../inventory/ledger.ts'
-export type VanStatus={fuelMl:number,oilMl:number,coolantMl:number,service:number,tyre?:number,starterFault?:true,low:boolean,lowFluids:boolean}
+import {coolingStatus,vanHeatLocked,heatSpeedFactor} from './van-cooling.ts'
+export type VanStatus={fuelMl:number,oilMl:number,coolantMl:number,service:number,tyre?:number,starterFault?:true,engineTempC?:number,heatLocked?:true,coolantLeak?:true,low:boolean,lowFluids:boolean}
 const tyreOf=(w:World)=>{const s=w.store;if(!s)return;return s.items[s.equipment['auto_'+(14+['S','M','L'].indexOf(s.van.tyre))]]}
 /** Coarse shared vehicle inspection data, not ledger identities. Ceil fuel
  * display so the last fraction of a liter never masquerades as an empty tank. */
 export function vanStatus(w:World):VanStatus|undefined{
  const s=w.store;if(!w.geo||!s)return
  const tyre=tyreOf(w)
- return {...(starterFailed(w)?{starterFault:true as const}:{}),fuelMl:Math.ceil(s.van.fuel/100)*100,oilMl:Math.ceil(s.van.oil/100)*100,coolantMl:Math.ceil(s.van.coolant/100)*100,service:Math.ceil(s.van.service),tyre:tyre?Math.ceil(tyre.durability):undefined,low:s.van.fuel<=500,lowFluids:s.van.oil<300||s.van.coolant<500}
+ return {...coolingStatus(w),...(starterFailed(w)?{starterFault:true as const}:{}),fuelMl:Math.ceil(s.van.fuel/100)*100,oilMl:Math.ceil(s.van.oil/100)*100,coolantMl:Math.ceil(s.van.coolant/100)*100,service:Math.ceil(s.van.service),tyre:tyre?Math.ceil(tyre.durability):undefined,low:s.van.fuel<=500,lowFluids:s.van.oil<300||s.van.coolant<500}
 }
 export function nearVanHull(w:World,p:Position,reach=.85){const v=w.sites[1];if((p.level??0)!==(v.level??0)||(p.track?.deck??0)!==(v.track?.deck??0))return false;const yaw=normalizeYaw(v.yaw),dx=p.x-v.x,dy=p.y-v.y;const forward=Math.abs(dx*Math.cos(yaw)+dy*Math.sin(yaw)),side=Math.abs(-dx*Math.sin(yaw)+dy*Math.cos(yaw));return Math.hypot(Math.max(0,forward-vanPhysics.halfLength),Math.max(0,side-vanPhysics.halfWidth))<=reach}
 export function starterFailed(w:World){
@@ -32,14 +33,14 @@ export function vanSpeedLimit(w:World,base:number){
  const t=tyreOf(w),s=w.store.van
  const tyre=t?Math.max(.35,Math.min(1,t.durability/35)):1
  const fluids=s.oil<300||s.coolant<500?.65:1
- return base*tyre*fluids
+ return base*tyre*fluids*heatSpeedFactor(w)
 }
 /** Fictional gameplay quantities, in integer ml. Fractional remainder is
  * persisted to prevent losing fuel by stepping or reconnecting at low speed. */
 export function burnVanFuel(w:World,meters:number,hz:number){
  const s=w.store;if(!w.geo||!s||!w.driver)return true
  const van=s.van,old=van.fuel
- if(old<=0)return false
+ if(old<=0||vanHeatLocked(w))return false
  const remainder=Number.isFinite(van.fuelRemainder)?Math.max(0,van.fuelRemainder!):0
  const use=remainder+.20/hz+Math.max(0,meters)*.90
  const amount=Math.floor(use);van.fuelRemainder=use-amount

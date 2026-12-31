@@ -24,7 +24,7 @@ import {bindWindowJob,finishWindowJob,reserveWindow,windowOp,windowReason,window
 import {ordinaryFridge,mountColdPower,switchColdPower,removeColdPower} from '../inventory/refrigerator.ts'
 import {medicalRoom,isMedicalStorage} from "../survival/medical-station.ts"
 import {nearVanHull} from '../worldgen/van-resources.ts'
-import {inspectVanStartingGear} from '../inventory/van-workshop.ts'
+import {inspectVanStartingGear,inspectVanCooling} from '../inventory/van-workshop.ts'
 import {visible} from '../sim.ts'
 import {stationStock,type FuelGrade} from '../worldgen/fuel-sites.ts'
 import {reachablePumps,fuelName,fuelLitres,vanPumpReason,refuelParkedVan} from '../inventory/fuel-station.ts'
@@ -331,6 +331,7 @@ export function roomOptions(w:World,id:string){
   const check=choice(w,p,{id:'workshop/van-start'},'Фургон · под капотом',van)
   list.push(check('van-inspect','Осмотреть пусковые узлы',3,()=>inspectVanStartingGear(w,id,false),{manual:true,tool:'Без инструмента · примерное состояние'}))
   list.push(check('van-measure','Измерить пусковую цепь',6,()=>inspectVanStartingGear(w,id,true),{manual:true,tool:'Мультиметр · точное измерение',reason:p.bag.tools_16?undefined:'Нужен мультиметр'}))
+  list.push(check('van-cooling','Осмотреть систему охлаждения',3,()=>inspectVanCooling(w,id),{manual:true,tool:'Радиатор · запас ОЖ · следы течи'}))
  }
  const resident=residentAt(w)
  if(resident&&nearResident(w,id)){

@@ -36,7 +36,7 @@ function initialSupplies(w:World,s:Ledger){
  const battery=issue(s,van,'auto_01')
  if(!w.fixed){battery.charge=3;battery.durability=37}
  s.equipment.auto_01=battery.id
- if(w.geo)ensureStarter(s)
+ if(w.geo){ensureVanPart(s,'auto_04');ensureVanPart(s,'auto_05')}
  addRoot(s,'van/glove','vehicle','Бардачок',{capacityMl:7000,lengthMm:400,searchMs:600})
  addRoot(s,'van/trunk','vehicle','Багажник',{capacityMl:540000,lengthMm:1900,maxLoadG:500000,searchMs:2400})
  const base=addRoot(s,'home/power','installed','Малый контур')
@@ -73,18 +73,18 @@ export function readyActor(w:World,id:string){
  if(!w.store)initialize(w)
  return equip(w,id)
 }
-// Migration for geographic worlds saved before individual starters existed.
-function ensureStarter(s:Ledger){
- if(s.equipment.auto_04)return
+// Migration for geographic worlds saved before individual van parts existed.
+function ensureVanPart(s:Ledger,def:string){
+ if(s.equipment[def])return
  const root=s.roots['van/installed']
  if(!root)return
- const starter=children(s,root).find(x=>x.definitionId==='auto_04')??issue(s,root,'auto_04')
- s.equipment.auto_04=starter.id
+ const part=children(s,root).find(x=>x.definitionId===def)??issue(s,root,def)
+ s.equipment[def]=part.id
 }
 export function restoreInventory(w:World){
  if(w.store)verify(w.store)
  const s=initialize(w)
- if(w.geo)ensureStarter(s)
+ if(w.geo){ensureVanPart(s,'auto_04');ensureVanPart(s,'auto_05')}
  // Repair old first-section-only empty flags using already saved roots.
  // Do not touch items, tables or ownership during this compatibility pass.
  syncAllFixtureStock(w)

@@ -63,6 +63,7 @@ import {bindScene,carFits,onMap,change,doorwayFree,isOpen,nearbyDoor,planAt,scen
 import type {Track} from './worldgen/transport.ts'
 import {moveInScene,movementTarget,movementHz,ordinaryWalk} from './worldgen/locomotion.ts'
 import {nearVanHull,vanHasFuel,starterFailed,type VanStatus} from './worldgen/van-resources.ts'
+import {advanceVanCooling,vanHeatLocked} from './worldgen/van-cooling.ts'
 import {boardVan,boardPassenger,passengerReason,driveVan,leaveVan,parkVan,vanExitPoint} from './worldgen/van-control.ts'
 import {roleName} from './worldgen/roles.ts'
 import {stream} from './worldgen/spatial.ts'
@@ -246,7 +247,7 @@ export function interaction(w:World,id:string,options?:Option[]):(PrimaryTicket 
  if(p.job)return {context:contextId('cancel-room',p.job.subject,p.job.op,p.job.start,p.job.rev),label:'Прервать действие',run:()=>cancelRoomJob(w,p)}
  if(inVan(w,id)){
   const seat=passengerSeat(w,id),rolling=seat!==undefined&&Math.abs(van.speed??0)>.05,exit=rolling?undefined:vanExitPoint(w,id)
-  return {context:contextId('exit-vehicle',van.id,seat??0,rolling,!!exit),label:rolling?'Выход после остановки':exit?'Выйти':'Нет места для выхода',reason:rolling?'Дождитесь полной остановки':exit?undefined:'Сначала остановитесь там, где есть свободный проход',run:()=>leaveVan(w,id)}
+  return {context:contextId('exit-vehicle',van.id,seat??0,rolling,!!exit),label:rolling?'Выход после остановки':exit?(seat===undefined&&vanHeatLocked(w)?'Выйти · дать мотору остыть':'Выйти'):'Нет места для выхода',reason:rolling?'Дождитесь полной остановки':exit?undefined:'Сначала остановитесь там, где есть свободный проход',run:()=>leaveVan(w,id)}
  }
  if(w.geo&&w.driver&&nearVanHull(w,p,1.1)&&visible(w,p,van)){
   const reason=passengerReason(w,id),seat=freePassengerSeat(w)
@@ -321,9 +322,9 @@ export function interaction(w:World,id:string,options?:Option[]):(PrimaryTicket 
   if(pump)return roomPrompt(w,id,pump)
  }
  if(dist(p,van)<3.2&&!w.driver&&visible(w,p,van)){
- const repair=p.bag.auto_01&&p.bag.tools_04,hasFuel=vanHasFuel(w),fault=starterFailed(w)
- return {context:contextId('van',van.id,w.fixed,!!repair,hasFuel,fault),label:w.fixed?(fault?'Двигатель не схватывает':hasFuel?'Сесть за руль':'Нет топлива · заправьте фургон'):repair?'Установить батарею':'Нужна батарея из мастерской',
-  reason:w.fixed&&fault?'Щелчок под капотом · удерживайте E для осмотра':w.fixed&&!hasFuel?'Нет топлива · используйте ёмкость с бензином':!w.fixed&&!repair?'Нужна батарея из мастерской':undefined,run:()=>{
+ const repair=p.bag.auto_01&&p.bag.tools_04,hasFuel=vanHasFuel(w),fault=starterFailed(w),hot=vanHeatLocked(w)
+ return {context:contextId('van',van.id,w.fixed,!!repair,hasFuel,fault,hot),label:w.fixed?(hot?'Двигатель перегрет':fault?'Двигатель не схватывает':hasFuel?'Сесть за руль':'Нет топлива · заправьте фургон'):repair?'Установить батарею':'Нужна батарея из мастерской',
+  reason:w.fixed&&hot?'Дайте мотору остыть · проверьте охлаждение':w.fixed&&fault?'Щелчок под капотом · удерживайте E для осмотра':w.fixed&&!hasFuel?'Нет топлива · используйте ёмкость с бензином':!w.fixed&&!repair?'Нужна батарея из мастерской':undefined,run:()=>{
  if(w.fixed){if(hasFuel)boardVan(w,id)}
  else if(repair){readyActor(w,id);installSource(w,id,'auto_01')}
  }}}
@@ -623,6 +624,7 @@ export function tick(w:World,inputs:Map<string,Input>,detail?:SimDetail){
   if(w.cold===0)w.spoiled=true
  }
  w.t++
+ if(w.geo&&w.store&&w.t%20===0&&advanceVanCooling(w))parkVan(w)
  advanceProjectiles(w)
  if(w.store&&w.t%20===0){const decayStart=detail?performance.now():0;decay(w);caravan(w);if(detail)detail.inventoryDecay+=performance.now()-decayStart}
  if(w.offers.length)w.offers=w.offers.filter(o=>o.until>w.t&&canGive(w,o.from,o.to,o.item))
