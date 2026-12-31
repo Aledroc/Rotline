@@ -1,5 +1,11 @@
 import assert from 'node:assert/strict'
-import {randomUUID} from 'node:crypto'
+import {randomUUID,createHash} from 'node:crypto'
+import {mkdtempSync,readFileSync,writeFileSync,rmSync} from 'node:fs'
+import {tmpdir} from 'node:os'
+import {join} from 'node:path'
+import {gunzipSync} from 'node:zlib'
+import {execFileSync} from 'node:child_process'
+import {osmBounds,parseOverpass} from '../worldgen/osm-provider.ts'
 import {district} from '../sim.ts'
 import {buildScene} from '../worldgen/loader.ts'
 import {distance} from '../worldgen/spatial.ts'
@@ -7,8 +13,16 @@ import {playtest} from './playtest.mjs'
 // This scene uses the actual bundled Krasnodar OSM snapshot. The provider
 // is disabled, so an arbitrary city must not be relabelled as real OSM.
 process.env.ROTLINE_OSM_ENDPOINT='off'
-const world=district('training',buildScene('training'));world.mobs=[]
-await playtest({world,port:5392,production:true},async({open})=>{
+const temp=mkdtempSync(join(tmpdir(),'rotline-osm-import-browser-'))
+process.env.ROTLINE_OSM_CACHE=join(temp,'cache')
+const region={lat:45.04,lon:38.98},input='geo/krasnodar.json.gz',packed=readFileSync(input)
+const manifest={...region,license:'ODbL-1.0',format:'overpass-json',sourceUrl:'https://overpass.private.coffee/api/interpreter',sourceSha256:createHash('sha256').update(packed).digest('hex'),date:parseOverpass(gunzipSync(packed)).date,coverage:osmBounds(region)}
+const receipt=join(temp,'receipt.json');writeFileSync(receipt,JSON.stringify(manifest))
+try{
+ const report=JSON.parse(execFileSync(process.execPath,['tools/import-osm-region.mjs',input,receipt],{encoding:'utf8'}))
+ assert.equal(report.source,'openstreetmap');assert.ok(report.features>100)
+ const world=district('training',buildScene('training'));world.mobs=[]
+ await playtest({world,port:5392,production:true},async({open})=>{
  const a=await open('osm-recovery',randomUUID(),{enter:false,beforeGoto:async page=>{
   await page.route('**/assets/countries-50m*.json',route=>route.abort())
  }})
@@ -40,5 +54,7 @@ await playtest({world,port:5392,production:true},async({open})=>{
  await p.locator('#accept').click();await a.enter()
  await a.wait((m,w)=>w.region===data.header.id&&distance(m,data.landings[0].near)<36,'actual bundled OSM spawn',25000)
  await a.shot('real-krasnodar-entered')
- console.log('Actual Chromium: offline bundled atlas, stale preview abandoned, real Krasnodar snapshot and house spawn with provider off, not a fixture.')
+ console.log('Actual Chromium: bundled atlas, stale preview abandoned, real Krasnodar operator-imported immutable snapshot and house spawn with provider off, not a fixture.')
 })
+
+}finally{rmSync(temp,{recursive:true,force:true})}

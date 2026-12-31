@@ -37,7 +37,7 @@ jobs:
       - name: Scenario 1 - build
         run: npm run build
       - name: Scenario 2 - focused check
-        run: node --test tests/preview-request.test.ts tests/district-loads.test.ts tests/osm-provider.test.ts tests/osm-levels.test.ts
+        run: node --test tests/preview-request.test.ts tests/district-loads.test.ts tests/osm-provider.test.ts tests/osm-levels.test.ts tests/osm-import.test.ts
       - name: Scenario 3 - actual Chromium
         run: |
           export WEBVIEW=$(node --input-type=module -e "import {chromium} from 'playwright'; console.log(chromium.executablePath())")
