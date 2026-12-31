@@ -45,3 +45,5 @@ Q0.2 IO принят после 432/432, точного generation/WAL test и �
 
 ### Q0.2 CPU2 · существующий SpatialIndex/точные ячейки
 CDDA creature_tracker/game.cpp как концепция локального поиска, RBush MIT и Yuka MIT оценены. Для exact union фиксированных 64м ячеек и ранжирования одного списка новый индекс не нужен: переиспользованы существующие worldgen/spatial.ts и geometry. Dedup identical center, active-only when warm not used, compute exact nearest once preserving stable tie order, skip held query before no-op move. Helper synthetic benchmark equal ordered sets/identities; server A/B and optional detailed profile pending. Не заимствовано чужое C++/арт.
+
+Accepted CI 52885893345: exact equality, synthetic ranking/interest gains, live p95 small change only, no false equivalence. Detailed profile identifies perception as dominant, not reserve ranking in this fixture.
