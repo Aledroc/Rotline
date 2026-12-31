@@ -83,7 +83,11 @@ export function globe(){
  let request=0
  const cache=new Map<string,LandingPreview>()
  let previewTimer:number|undefined
- function landingStatus(){const status=$('landingStatus');status.textContent=chosenLanding?'Точка высадки · '+chosenLanding.label+' · '+(overview?.header.testFixture?'ТЕСТОВАЯ карта':overview?.header.kind==='osm'?'Снимок OSM':'Игровая модель'):'Выберите здание или войдите с обычной точки.'}
+ function landingStatus(){
+  const status=$('landingStatus'),v=chosenLanding
+  const source={tag:'этажность OSM',height:'оценка по высоте',default:'этажность неизвестна',mixed:'смешанные сведения',snapshot:'этажи в снимке',model:'модель'}
+  status.textContent=v?'Точка высадки · '+v.label+' · '+v.levels+' эт. ('+source[v.levelSource]+') · '+(overview?.header.testFixture?'ТЕСТОВАЯ карта':overview?.header.kind==='osm'?'Снимок OSM':'Игровая модель'):'Выберите здание или войдите с обычной точки.'
+ }
  function loadedPreview(data:LandingPreview){
   if(data.header.kind==='osm'&&identify(pending)?.dynamic){
    const h=data.header

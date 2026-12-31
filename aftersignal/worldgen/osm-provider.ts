@@ -72,7 +72,7 @@ export function osmQuery(centre:Location){
  }
  return '[out:json][timeout:20][maxsize:134217728];\n(\n'+rows.join('\n')+'\n);\n(._;>>;);\nout body qt;'
 }
-const keepKeys=new Set([...areaKeys,'type','entrance','level','building:min_level','building:levels','min_height','height','highway','motor_vehicle','motorcar','access','foot','tunnel','bridge','layer','width','surface','oneway','junction','maxheight','area','disused','abandoned','demolished','construction'])
+const keepKeys=new Set([...areaKeys,'type','entrance','level','building:min_level','building:levels','building:levels:underground','roof:height','min_height','height','highway','motor_vehicle','motorcar','access','foot','tunnel','bridge','layer','width','surface','oneway','junction','maxheight','area','disused','abandoned','demolished','construction'])
 const integerId=(x:unknown):x is number=>Number.isSafeInteger(x)&&Number(x)>0
 const record=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v)
 function tags(raw:unknown):Tags{

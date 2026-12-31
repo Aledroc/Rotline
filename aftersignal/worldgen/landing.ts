@@ -2,7 +2,7 @@ import {roleName} from './roles.ts'
 import {planAt,traversable,type Overview,type Plan,type Position,type Scene} from './scene.ts'
 import {distance} from './spatial.ts'
 import {inShape} from './shape.ts'
-export type LandingTarget={id:string,index:number,label:string,near:{x:number,y:number}}
+export type LandingTarget={id:string,index:number,label:string,near:{x:number,y:number},levels:number,levelSource:'tag'|'height'|'default'|'mixed'|'snapshot'|'model'}
 export type LandingPreview=Overview & {landings:LandingTarget[]}
 const staticWorld={sites:[]}
 /** A house marker is only an invitation to use its real authored approach.
@@ -21,11 +21,21 @@ export function landingPreview(scene:Scene):LandingPreview{
  const saved=cache.get(scene);if(saved)return saved
  // overview.footprints is generated in this exact ground-plan order.
  const landings:LandingTarget[]=[]
+ const groups=Map.groupBy(scene.map.plans,p=>p.building)
+ const levelInfo=new Map<string,Pick<LandingTarget,'levels'|'levelSource'>>()
+ function info(p:Plan):Pick<LandingTarget,'levels'|'levelSource'>{
+  const cached=levelInfo.get(p.building);if(cached)return cached
+  const rows=(groups.get(p.building)??[p]).filter(v=>v.level>=0)
+  const levels=new Set(rows.map(v=>v.level)).size
+  const sources=new Set(rows.map(v=>v.floorSource??(scene.map.header.kind==='osm'?'snapshot':'model')))
+  const result:Pick<LandingTarget,'levels'|'levelSource'>={levels,levelSource:sources.size===1?[...sources][0]:'mixed'}
+  levelInfo.set(p.building,result);return result
+ }
  let index=0
  for(const p of scene.map.plans){
   if(p.level!==0)continue
   const q=landingAnchor(scene,p.id)
-  if(q)landings.push({id:p.id,index,label:title(p),near:{x:q.x,y:q.y}})
+  if(q)landings.push({id:p.id,index,label:title(p),near:{x:q.x,y:q.y},...info(p)})
   index++
  }
  const result={...scene.map.overview,landings};cache.set(scene,result);return result

@@ -1,7 +1,7 @@
 import {projector,unwrap,type Location} from './geo.ts'
 import {worldBounds,byId,grow,touches,contains,cm,clamp,SpatialIndex,type Bounds,type XY} from './spatial.ts'
 import {inRing,inShape,pair,shapeBounds,surface,type Shape,type Ring} from './shape.ts'
-import {interior,repair,type Feature,type Diagnostic} from './solids.ts'
+import {interior,repair,type Feature,type Diagnostic,type FloorSource} from './solids.ts'
 import {roadBox,type Road,type RoadPoint} from './roads.ts'
 
 export type Tags=Record<string,string>
@@ -15,6 +15,31 @@ export type Entrance=XY & {id:string,level:number,access:string}
 export type Layer={features:Feature[],roads:Road[],masks:Mask[],pois:Interest[],entrances:Entrance[],diagnostics:Diagnostic[]}
 export const osmId=(type:string,id:number)=>'osm/'+type+'/'+id
 const num=(s:string|undefined,def:number)=>s&&Number.isFinite(parseFloat(s))?parseFloat(s):def
+
+const integerTag=(value:string|undefined)=>value&&/^\d+$/.test(value.trim())&&Number.isSafeInteger(Number(value))?Number(value):undefined
+function metreTag(value:string|undefined){
+ const match=value?.trim().match(/^(\d+(?:\.\d+)?)\s*(m|ft|feet)?$/i)
+ if(!match)return
+ const n=Number(match[1])*(match[2]&&match[2].toLowerCase()!=='m'?.3048:1)
+ return n>0&&Number.isFinite(n)?n:undefined
+}
+/** OSM non-roof above-ground levels include skipped base levels of parts.
+ * Preserve explicit integer counts; height-derived values are labeled guesses.
+ * Zero-level underground features are not falsely represented above ground.
+ * Existing local gameplay supports above-ground levels, ceiling protects host. */
+export function mappedLevels(tags:Tags):{level:number,end:number,source:FloorSource}|undefined{
+ const min=integerTag(tags['building:min_level'])
+ const level=clamp(min??Math.floor((metreTag(tags.min_height)??0)/3),0,127)
+ const explicit=integerTag(tags['building:levels'])
+ if(explicit===0&&integerTag(tags['building:levels:underground']))return
+ if(explicit!==undefined&&explicit>level)return {level,end:Math.min(128,explicit),source:explicit>128?'mixed':'tag'}
+ // A tall hall, church tower or depot is not evidence for many floors.
+ if(['church','cathedral','chapel','mosque','synagogue','temple','sports_hall','stadium','warehouse','industrial','roof','hangar'].includes(tags.building)||tags.amenity==='place_of_worship')return {level,end:level+1,source:'default'}
+ const height=metreTag(tags.height),roof=metreTag(tags['roof:height'])??0
+ if(height!==undefined&&height>roof&&Math.round((height-roof)/3)>level)
+  return {level,end:clamp(Math.round((height-roof)/3),level+1,128),source:'height'}
+ return {level,end:level+1,source:'default'}
+}
 const flag=(s:string|undefined)=>!!s&&!['no','false','0'].includes(s)
 const nonFunctional=new Set(['no','yes','disused','abandoned','vacant','construction','closed','empty'])
 const allowedRoles=new Set(['hospital','clinic','pharmacy','police','fire_station','fuel','school','library','restaurant',
@@ -118,10 +143,10 @@ export function extractLayer(all:{nodes:Map<number,Node>,ways:Map<number,Way>,re
   const part=flag(tags['building:part'])
   const f=classify(tags)
   if(building){
-   const bottom=clamp(Math.trunc(num(tags['building:min_level'],Math.floor(num(tags.min_height,0)/3))),-12,128)
-   const count=clamp(Math.trunc(num(tags['building:levels'],Math.round(num(tags.height,3)/3))),1,128)
-   features.push({id,polygons:matching,priority:id.startsWith('osm/relation/')?3:2,level:bottom,
-    end:Math.max(bottom+1,count),kind:f.active?f.kind:'abandoned',part,sourceRefs:refs})
+   const floors=mappedLevels(tags)
+   if(floors)features.push({id,polygons:matching,priority:id.startsWith('osm/relation/')?3:2,level:floors.level,
+    end:floors.end,floorSource:floors.source,kind:f.active?f.kind:'abandoned',part,sourceRefs:refs})
+   else diagnostics.push({id,cause:'Подземный объект; наземные этажи не выдуманы'})
   }
   const mask=zone(tags)
   if(mask||f.source!=='building'){
