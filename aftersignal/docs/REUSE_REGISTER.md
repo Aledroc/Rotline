@@ -107,3 +107,5 @@ Accepted [CI 52896520785](https://github.com/Aledroc/Rotline/actions/runs/528965
 
 ### Q2.1a · acoustic investigation, same floor
 [CDDA 74a0eb1d monmove.cpp](https://github.com/CleverRaven/Cataclysm-DDA/blob/74a0eb1dd613b602df297abce03901c023e20e56/src/monmove.cpp), sounds.cpp (CC BY-SA design reference); Yuka AStar MIT 105913 reviewed, existing Rotline acoustic route/portal graph preferred because it already represents verified geometry and exact attenuation. No external implementation copied. Candidate private multi-portal continuation only, actual test pending.
+
+Accepted [CI 52898514923](https://github.com/Aledroc/Rotline/actions/runs/52898514923): 454/454 and actual two physically crossed doors. [CI 52897827881](https://github.com/Aledroc/Rotline/actions/runs/52897827881) confirmed previous actual browser routes and paired CPU results; no performance gain claimed. No new dependency or public source coordinates.
