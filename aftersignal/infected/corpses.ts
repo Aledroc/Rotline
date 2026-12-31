@@ -105,7 +105,7 @@ function select(store:Ledger,idx:Index,actor:Position,radius:number,visible:(a:P
  // visibility test per candidate, max checkLimit; never send an occluded body.
  for(const {rows,key} of cells){
   for(const row of idx.ordered(key,rows,rank)){
-   if(store.roots[row.root.id]!==row.root||row.root.unavailable||distance(actor,row.look)>r2)continue
+   if(store.roots[row.root.id]!==row.root||row.root.unavailable||row.root.infectedCorpse?.uid!==row.look.uid||row.root.infectedCorpse.at!==row.look.at||distance(actor,row.look)>r2)continue
    if(checked++>=checkLimit)return result
    if(visible(actor,row.look))result.push(row.look)
    if(result.length>=corpseLimit)return result

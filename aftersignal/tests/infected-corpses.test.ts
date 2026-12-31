@@ -45,8 +45,9 @@ test('Q1.1 • a confirmed death preserves one stock, original artwork and persi
  const after=rows(corpseProjection().update(restored.store,restored.players.p,40,0,scene,(a,b)=>visible(restored,a,b)))
  assert.deepEqual(after,first);verify(restored.store!)
  // Older v20 saves already contain available infection stock, not an exact death pose.
- delete saved.infectedCorpse
- assert.deepEqual(rows(corpseProjection().update(restored.store,restored.players.p,40,0,scene,()=>true)),[])
+ const legacy=JSON.parse(JSON.stringify(w));delete legacy.store.roots[root.id].infectedCorpse
+ const old=restore(legacy,'training',scene)
+ assert.deepEqual(rows(corpseProjection().update(old.store,old.players.p,40,0,scene,()=>true)),[])
 })
 test('Q1.1 • private spatial projection, 120 visible bodies, bounded dense work and unchanged packets',()=>{
  const ledger={roots:{}} as unknown as Ledger

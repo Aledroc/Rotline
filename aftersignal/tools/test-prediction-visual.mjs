@@ -25,7 +25,12 @@ Object.assign(b,{x:p.x+2,y:p.y+2,level:0})
 readyActor(world,other)
 world.mobs=[]
 await playtest({world,port:5268},async({open})=>{
+ const sent=[]
  const a=await open('prediction',id,{query:'&prediction=1',beforeGoto:async page=>{
+  page.on('websocket',socket=>{
+   if(new URL(socket.url()).pathname!=='/play')return
+   socket.on('framesent',({payload})=>{const frame=JSON.parse(payload.toString());if(Number.isSafeInteger(frame.inputSeq)&&!frame.key)sent.push(frame)})
+  })
   await page.addInitScript(()=>{
    const send=WebSocket.prototype.send
    WebSocket.prototype.send=function(data){
@@ -55,8 +60,12 @@ await playtest({world,port:5268},async({open})=>{
  await page.waitForFunction(({x,y,ack})=>performance.getEntriesByName('rotline.predicted').some(({detail:d})=>d.authoritativeX===x&&d.authoritativeY===y&&d.seq>d.ack&&Math.hypot(d.x-x,d.y-y)>.001),initial,{timeout:3500})
  const evidence=await page.evaluate(({x,y,ack})=>performance.getEntriesByName('rotline.predicted').map(e=>e.detail).find(d=>d.authoritativeX===x&&d.authoritativeY===y&&d.seq>d.ack&&Math.hypot(d.x-x,d.y-y)>.001),initial)
  await a.wait(me=>Math.hypot(me.x-initial.x,me.y-initial.y)>.03,'authoritative movement follows delayed control')
+ const marker=sent.at(-1)?.inputSeq??0
  await page.keyboard.up('d')
- await a.wait((me,w)=>w.motionGrant&&w.motionGrant.control.x===0&&w.motionGrant.control.y===0,'authoritative release')
+ await a.wait((me,w)=>{
+  const released=sent.find(v=>v.inputSeq>marker&&v.x===0&&v.y===0)
+  return released&&w.inputAck>=released.inputSeq&&w.motionGrant&&w.motionGrant.control.x===0&&w.motionGrant.control.y===0
+ },'authoritative ACK of actual delayed release packet')
  const frozen={x:a.me.x,y:a.me.y}
  await page.waitForTimeout(450)
  assert.equal(a.me.x,frozen.x);assert.equal(a.me.y,frozen.y)
