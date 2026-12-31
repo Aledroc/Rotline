@@ -4,7 +4,7 @@ import type {World,Point} from '../sim.ts'
 import {carFits,onMap,sceneOf,traversable,type Position,type Scene} from './scene.ts'
 import {nextSurface,streetsOf,type Track} from './transport.ts'
 import {canAdvance,type RegionStream} from './sync.ts'
-import {vanHasFuel,vanSpeedLimit,nearVanHull} from './van-resources.ts'
+import {vanHasFuel,vanSpeedLimit,nearVanHull,starterFailed,wearStarter} from './van-resources.ts'
 import {freePassengerSeat,inVan,passengerSeat} from './van-seats.ts'
 import {advanceVan,normalizeYaw,vanFitsLane,vanPhysics,type VanPose,type VanSurface} from './van-dynamics.ts'
 const radius=Math.hypot(vanPhysics.halfLength,vanPhysics.halfWidth)+.09
@@ -38,8 +38,8 @@ export function driveVan(w:World,id:string,d:Point,tiles:RegionStream|undefined,
 }
 export function boardVan(w:World,id:string){
  const p=w.players[id]
- if(!p||w.driver||inVan(w,id)||!w.fixed||!vanHasFuel(w))return false
- parkVan(w);w.driver=id
+ if(!p||w.driver||inVan(w,id)||!w.fixed||!vanHasFuel(w)||starterFailed(w))return false
+ parkVan(w);wearStarter(w);w.driver=id
  Object.assign(p,position(w.sites[1]))
  return true
 }

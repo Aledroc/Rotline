@@ -36,6 +36,7 @@ function initialSupplies(w:World,s:Ledger){
  const battery=issue(s,van,'auto_01')
  if(!w.fixed){battery.charge=3;battery.durability=37}
  s.equipment.auto_01=battery.id
+ if(w.geo)ensureStarter(s)
  addRoot(s,'van/glove','vehicle','Бардачок',{capacityMl:7000,lengthMm:400,searchMs:600})
  addRoot(s,'van/trunk','vehicle','Багажник',{capacityMl:540000,lengthMm:1900,maxLoadG:500000,searchMs:2400})
  const base=addRoot(s,'home/power','installed','Малый контур')
@@ -72,9 +73,18 @@ export function readyActor(w:World,id:string){
  if(!w.store)initialize(w)
  return equip(w,id)
 }
+// Migration for geographic worlds saved before individual starters existed.
+function ensureStarter(s:Ledger){
+ if(s.equipment.auto_04)return
+ const root=s.roots['van/installed']
+ if(!root)return
+ const starter=children(s,root).find(x=>x.definitionId==='auto_04')??issue(s,root,'auto_04')
+ s.equipment.auto_04=starter.id
+}
 export function restoreInventory(w:World){
  if(w.store)verify(w.store)
  const s=initialize(w)
+ if(w.geo)ensureStarter(s)
  // Repair old first-section-only empty flags using already saved roots.
  // Do not touch items, tables or ownership during this compatibility pass.
  syncAllFixtureStock(w)
@@ -129,7 +139,7 @@ export function install(w:World,id:string,v:Thing){
  const dest=s.roots[van?'van/installed':'home/power'],old=s.items[s.equipment[d]]
  if(v.durability<=0||d==='auto_01'&&v.charge<15||d==='power_05'&&v.charge<=0)return 'NO_CHARGE'
  if(move(s,v,dest).code)return 'NO_ACCESS'
- if(old)move(s,old,ground(s,van?w.sites[1]:w.sites[0]))
+ if(old)move(s,old,ground(s,van?(w.geo?w.players[id]:w.sites[1]):w.sites[0]))
  s.equipment[d]=v.id
  if(van&&(!old||old.durability<35||d==='auto_01'&&!w.fixed)){
   const p=w.players[id]

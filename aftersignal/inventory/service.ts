@@ -6,6 +6,7 @@ import {carrying,ground,owned,wear,reservedWeapon} from './actors.ts'
 import {drain,refill,useUnit,drink} from './care.ts'
 import {nearVanHull} from '../worldgen/van-resources.ts'
 import {installGenerator,fuelGenerator} from './generator.ts'
+import {inspectVanStartingGear} from './van-workshop.ts'
 import {install} from './state.ts'
 import {visible,type World} from '../sim.ts'
 import {nearbyFixtures,portalOptions} from '../interiors/actions.ts'
@@ -60,6 +61,10 @@ export function work(w:World,id:string,v:Thing,other?:Thing):string|undefined{
   return error
  }
  if(a==='measure'||a==='diagnose'){
+  if(v.definitionId==='tools_16'&&!other&&at(w,id,1)&&w.geo){
+   if(w.driver)return 'Нужен остановленный фургон рядом'
+   return inspectVanStartingGear(w,id,true,v)
+  }
   const check=other??(at(w,id,1)?s.items[s.equipment.auto_01]:undefined)
   const detail=check?definition(check.definitionId).name+' · ресурс '+Math.round(check.durability)+'% · заряд '+Math.round(check.charge):
    'Груз '+Math.round(p.carry.massG)+' г · рукам доступно '+(2-p.carry.hands)+' мест'

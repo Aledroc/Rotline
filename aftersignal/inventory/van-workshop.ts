@@ -1,0 +1,23 @@
+import type {World} from '../sim.ts'
+import type {Thing} from './model.ts'
+import {owned,wear,notify} from './actors.ts'
+
+const band=(value:number)=>value<15?'критический (<15%)':value<40?'низкий (15–39%)':value<75?'средний (40–74%)':'в норме (75–100%)'
+/** Store observations, never a live remote view of parts. The existing
+ * journal is private, bounded and saved; no per-tick scans or new packets. */
+export function inspectVanStartingGear(w:World,id:string,precise:boolean,used?:Thing){
+ const s=w.store,p=w.players[id];if(!s||!p)return 'Узлы недоступны'
+ const battery=s.items[s.equipment.auto_01],starter=s.items[s.equipment.auto_04]
+ if(precise){
+  const meter=used??owned(s,id,'tools_16').find(v=>v.durability>0)
+  if(!meter||meter.durability<=0){const error='Нужен исправный мультиметр';notify(w,id,error);return error}
+  wear(s,meter,.25)
+ }
+ const fmt=(v:number)=>precise?Math.floor(Math.max(0,Math.min(100,v)))+'%':band(v)
+ const summary='АКБ: заряд '+(battery?fmt(battery.charge):'нет')+' · Стартер: ресурс '+(starter?fmt(starter.durability):'нет')
+ const symptom=!starter||starter.durability<15?'Стартер требует замены.':!battery||battery.charge<15?'Зарядите или замените АКБ.':'Пусковые узлы исправны.'
+ notify(w,id,summary+'. '+symptom,9)
+ const prefix=precise?'Замер фургона: ':'Осмотр фургона: '
+ p.notes=[...(p.notes??[]).filter(x=>!x.startsWith(prefix)),prefix+summary+'. '+symptom].slice(-30)
+ return ''
+}

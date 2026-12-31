@@ -62,7 +62,7 @@ import {bindScene,carFits,onMap,change,doorwayFree,isOpen,nearbyDoor,planAt,scen
  type GeoState,type GeoSite,type Scene,type Position,type Landmark} from './worldgen/scene.ts'
 import type {Track} from './worldgen/transport.ts'
 import {moveInScene,movementTarget,movementHz,ordinaryWalk} from './worldgen/locomotion.ts'
-import {nearVanHull,vanHasFuel,type VanStatus} from './worldgen/van-resources.ts'
+import {nearVanHull,vanHasFuel,starterFailed,type VanStatus} from './worldgen/van-resources.ts'
 import {boardVan,boardPassenger,passengerReason,driveVan,leaveVan,parkVan,vanExitPoint} from './worldgen/van-control.ts'
 import {roleName} from './worldgen/roles.ts'
 import {stream} from './worldgen/spatial.ts'
@@ -321,9 +321,9 @@ export function interaction(w:World,id:string,options?:Option[]):(PrimaryTicket 
   if(pump)return roomPrompt(w,id,pump)
  }
  if(dist(p,van)<3.2&&!w.driver&&visible(w,p,van)){
- const repair=p.bag.auto_01&&p.bag.tools_04,hasFuel=vanHasFuel(w)
- return {context:contextId('van',van.id,w.fixed,!!repair,hasFuel),label:w.fixed?(hasFuel?'Сесть за руль':'Нет топлива · заправьте фургон'):repair?'Установить батарею':'Нужна батарея из мастерской',
-  reason:w.fixed&&!hasFuel?'Нет топлива · используйте ёмкость с бензином':!w.fixed&&!repair?'Нужна батарея из мастерской':undefined,run:()=>{
+ const repair=p.bag.auto_01&&p.bag.tools_04,hasFuel=vanHasFuel(w),fault=starterFailed(w)
+ return {context:contextId('van',van.id,w.fixed,!!repair,hasFuel,fault),label:w.fixed?(fault?'Двигатель не схватывает':hasFuel?'Сесть за руль':'Нет топлива · заправьте фургон'):repair?'Установить батарею':'Нужна батарея из мастерской',
+  reason:w.fixed&&fault?'Щелчок под капотом · удерживайте E для осмотра':w.fixed&&!hasFuel?'Нет топлива · используйте ёмкость с бензином':!w.fixed&&!repair?'Нужна батарея из мастерской':undefined,run:()=>{
  if(w.fixed){if(hasFuel)boardVan(w,id)}
  else if(repair){readyActor(w,id);installSource(w,id,'auto_01')}
  }}}

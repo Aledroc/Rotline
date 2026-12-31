@@ -16,7 +16,7 @@ const topics:Record<string,Skill>={
 }
 export function duration(p:Partial<Character>,v:Thing){
  const {action}=definition(v.definitionId),skill=topics[action]
- const base=action==='mend'?7000:actionMs(v)
+ const base=v.definitionId==='auto_04'?16000:v.definitionId==='tools_16'?6000:action==='mend'?7000:actionMs(v)
  if(!skill||v.cooked)return base
  return workTime(p,skill,base)*(action==='stabilize'&&level(p,'medicine')>=7?.8:1)
 }
