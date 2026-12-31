@@ -371,7 +371,10 @@ export function action(w:World,id:string,key:string,aim:Point,head=false,zone?:H
  if(key==='KeyE'&&expectedContext!==undefined&&!matchesPrimaryContext(w,id,expectedContext))return false
  // Passengers read the map, but cannot move, shoot, loot or operate the
  // roadside world through the closed cabin. E is the sole boarding exit.
- if(passengerSeat(w,id)!==undefined){if(key==='KeyE'&&p.hp>0)interaction(w,id)?.run();return}
+ if(passengerSeat(w,id)!==undefined){
+  if(key==='KeyE'&&p.hp>0){interaction(w,id)?.run();if(!inVan(w,id))emit(w,{x:p.x,y:p.y,level:p.level,track:p.track,t:w.t,type:'use',action:'vehicle-exit',radius:3})}
+  return
+ }
  if(p.vital.job){delete p.vital.job;p.vital.revision++;if(key!=='hit')return}
  if(p.hp<=0)return
  if(p.swing){if(key==='Escape')delete p.swing;return}
@@ -391,16 +394,16 @@ export function action(w:World,id:string,key:string,aim:Point,head=false,zone?:H
  if(key!=='hit')return
  }
  if(key==='KeyL'){observe(w,id);return}
- if(key==='KeyT'&&beginSleep(w,id))return
- function sound(type:string,pos:Point=p,radius?:number){emit(w,{x:pos.x,y:pos.y,type,t:w.t,level:p.level,radius})}
- if(key==='KeyE'){const a=interaction(w,id);if(a){a.run();if(!('intent' in a))sound('use')}}
+ if(key==='KeyT'&&beginSleep(w,id)){emit(w,{x:p.x,y:p.y,level:p.level,track:p.track,t:w.t,type:'use',action:'rest',radius:2});return}
+ function sound(type:string,pos:Point=p,radius?:number,action?:string){emit(w,{x:pos.x,y:pos.y,type,t:w.t,level:p.level,radius,...(action?{action}:{})})}
+ if(key==='KeyE'){const a=interaction(w,id);if(a){const seated=inVan(w,id);a.run();if(!('intent' in a)){const after=inVan(w,id);sound('use',p,seated!==after?3:undefined,seated!==after?(after?'vehicle-enter':'vehicle-exit'):undefined)}}}
  if(w.power&&withinReach(w,p,w.sites[0])){
  const c=w.campaign
  if((key==='Digit4'||key==='Digit5')&&w.sent&&!c.won&&!c.carrier&&!c.cargo&&c.uptime>=4*hour&&!c.scheduled)
  c.scheduled=w.t+(key==='Digit4'?hour/4:hour)
- if(key==='Digit1'){w.fridge=!w.fridge;electrical(w,id,'fridge');sound('use')}
- if(key==='Digit3'){w.lamps=!w.lamps;electrical(w,id,'lamps');sound('use')}
- if(key==='Digit2'){w.radio=!w.radio;electrical(w,id,'radio');sound('use')}
+ if(key==='Digit1'){w.fridge=!w.fridge;electrical(w,id,'fridge');sound('use',p,undefined,'chill')}
+ if(key==='Digit3'){w.lamps=!w.lamps;electrical(w,id,'lamps');sound('use',p,undefined,'light')}
+ if(key==='Digit2'){w.radio=!w.radio;electrical(w,id,'radio');sound('use',p,undefined,'listen')}
  }
  if(w.geo){
   if(key==='KeyF'){shortcut(w,id,['power_13','power_14','power_12','utility_05']);return}
@@ -410,14 +413,14 @@ export function action(w:World,id:string,key:string,aim:Point,head=false,zone?:H
  }
  if(key==='KeyF')p.light=!p.light
  if(key==='KeyV'&&p.water<=99&&p.bag.drink_01){
- if(remove(w,id,'drink_01')){p.water=Math.min(100,p.water+20);sound('use')}
+ if(remove(w,id,'drink_01')){p.water=Math.min(100,p.water+20);sound('use',p,undefined,'drink')}
  }
  if(key==='KeyB'&&p.food<=99&&p.bag.pantry_07){
- if(remove(w,id,'pantry_07')){p.food=Math.min(100,p.food+15);sound('use')}
+ if(remove(w,id,'pantry_07')){p.food=Math.min(100,p.food+15);sound('use',p,undefined,'eat')}
  }
  if(key==='KeyH'&&p.bag.med_01){
  const zone=p.body.reduce((a,b)=>a.loss>=b.loss?a:b)
- if(zone.loss&&remove(w,id,'med_01')){zone.bandaged=true;zone.loss=0;zone.remaining=0;sound('use')}
+ if(zone.loss&&remove(w,id,'med_01')){zone.bandaged=true;zone.loss=0;zone.remaining=0;sound('use',p,undefined,'dress')}
  }
  if(p.cool)return
  if(key==='Space'){startPush(w,id,aim);return}

@@ -13,6 +13,7 @@ import {lossRate} from './survival/trauma.ts'
 import {newCues} from './sound/events.ts'
 import {uiAudio,uiStorage,uiVoiceBudget,type UiCue} from './sound/ui.ts'
 import {contacts} from './sound/contact.ts'
+import {sceneSfx} from './sound/scene-sfx.ts'
 import {ambientAudio} from './sound/ambient.ts'
 import {ambientReader} from './sound/ambient-world.ts'
 import {ambienceMenu} from './sound/ambient-menu.ts'
@@ -299,7 +300,7 @@ function connectSession(url:string,region:string,epoch:number,proof?:string){
  keys.clear();aiming=false;actions.close();bag=false;showMap=showFloor=false;scene=undefined;mapView.zoom=region===TRAINING?6:1;mapView.x=mapView.y=0;mapView.directions=undefined
  $('hud').classList.remove('mapOpen')
  ac??=new AudioContext();ac.resume()
- const stream=newCues(),fx=contacts(ac,32-1-ambientLoopBudget-uiVoiceBudget)
+ const stream=newCues(),fx=contacts(ac,32-2-ambientLoopBudget-uiVoiceBudget),localSfx=sceneSfx(ac,(w,key,ang,cue)=>fx.play(w,key,ang,cue))
  const atmosphere=ambientAudio(ac,ambience.prefs()),listen=ambientReader()
  activeAtmosphere=atmosphere
  const motor=ac.createOscillator(),volume=ac.createGain()
@@ -323,7 +324,7 @@ function connectSession(url:string,region:string,epoch:number,proof?:string){
   if(finished)return
   finished=true;window.clearInterval(heartbeat)
   if(socket.readyState<2)try{socket.close(code===1000?1000:4000,code===1000?'Leaving':'Receive timeout')}catch{}
-  motor.stop();volume.disconnect();fx.close();atmosphere.close()
+  motor.stop();volume.disconnect();localSfx.close();fx.close();atmosphere.close()
   if(activeAtmosphere===atmosphere)activeAtmosphere=undefined
   if(ws!==socket)return
   ambience.close()
@@ -400,6 +401,7 @@ function connectSession(url:string,region:string,epoch:number,proof?:string){
  pack.update(actor.hp,w.t,attacked)
  if(attacked)career.close()
  for(const a of fresh)fx.play(w,id,angle,a)
+ localSfx.update(w,id,angle,performance.now(),document.hidden)
  const atmosphereState=listen(w,id,scene,skySample(w.t,w.region,w.geo?.seed),angle,performance.now())
  if(atmosphereState)atmosphere.update(atmosphereState)
  const proximity=Math.max(0,1-dist(w.players[id],w.sites[0])/10)

@@ -230,7 +230,7 @@ function complete(w:World,id:string,r:Treatment){
    delete b.syndrome;p.fever=0
    break
  }
- emit(w,{...onFoot(p),type:'use',action:'dress',radius:2,t:w.t})
+ emit(w,{...onFoot(p),type:'use',action:r.op==='treat'&&v?definition(v.definitionId).action:r.op,radius:2,t:w.t})
  updateCarry(w)
  return ''
 }

@@ -36,9 +36,9 @@ function choice(w:World,p:Character,v:{id:string},object:string,q:Position){
  })
 }
 const note=(w:World,p:Character,text:string,seconds=4)=>{p.notice={text,until:w.t+seconds*20}}
-function event(w:World,q:Position,type:string,noise=0){
+function event(w:World,q:Position,type:string,noise=0,action?:string){
  const pos={x:q.x,y:q.y,level:q.level??0}
- emit(w,{...pos,t:w.t,type,radius:noise||undefined})
+ emit(w,{...pos,t:w.t,type,radius:noise||undefined,...(action?{action}:{})})
  if(noise)w.noise={...pos,end:w.t+Math.max(14,noise*3)}
 }
 function ownerInside(w:World,p:Character,e:Piece){
@@ -329,7 +329,7 @@ export function useRoom(w:World,id:string,intent:Intent){
   if(option.op==='force')event(w,p,'scrape',option.noise)
  }else{
   option.execute()
-  event(w,option.point,'use',option.noise)
+  event(w,option.point,'use',option.noise,option.op==='window'?(option.label.startsWith('Закрыть')?'window-close':'window-open'):option.op)
  }
  return true
 }
@@ -348,11 +348,11 @@ export function workRoom(w:World,id:string,moving:boolean){
  if(windowOp(job.op)){
   const result=finishWindowJob(w,id,job)
   if(result){cancelRoomJob(w,p,result);return true}
-  delete p.job;event(w,option.point,'use',option.noise);return true
+  delete p.job;event(w,option.point,'use',option.noise,option.op==='window'?(option.label.startsWith('Закрыть')?'window-close':'window-open'):option.op);return true
  }
  delete p.job
  option.execute()
- event(w,option.point,'use',option.noise)
+ event(w,option.point,'use',option.noise,option.op==='window'?(option.label.startsWith('Закрыть')?'window-close':'window-open'):option.op)
  return true
 }
 export function defaultRoomOption(w:World,id:string,options=roomOptions(w,id)){
