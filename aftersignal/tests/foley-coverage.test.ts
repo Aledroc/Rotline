@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {fresh,hero} from '../sim.ts'
 import {contactCacheLimit,contactVoiceBudget,texture} from '../sound/contact.ts'
 import {foleyKinds,renderFoley} from '../sound/foley.ts'
-import {engineSamples,infectedFoley} from '../sound/scene-sfx.ts'
+import {engineSamples,infectedFoley,engineRunning,engineTransition} from '../sound/scene-sfx.ts'
 import type {Cue} from '../sound/events.ts'
 
 test('Native Foley: all kinds finite/distinct, bounded buffers and loop seam, real action dispatch',()=>{
@@ -33,4 +33,13 @@ test('Snapshot Foley: movement not culling, crawl distinction, stationary vocal,
  for(let t=400;t<4200;t+=100)f.update(w,'p',0,t)
  assert.ok(emitted.some(e=>e.type==='zgroan'));assert.ok(emitted.slice(2).every(e=>e.type==='zgroan'))
  w.mobs=[];f.update(w,'p',0,4300);assert.equal(f.tracked(),0)
+})
+
+test('engine audio follows authoritative heat lock even with driver still seated',()=>{
+ const w=fresh();w.driver='p';w.fixed=true;w.vehicleStatus={fuelMl:500,oilMl:700,coolantMl:100,service:100,low:false,lowFluids:true}
+ assert.equal(engineRunning(w),true);assert.equal(engineTransition(false,w),'motorStart')
+ w.vehicleStatus.heatLocked=true
+ assert.equal(engineRunning(w),false);assert.equal(engineTransition(true,w),'motorStall');assert.equal(engineTransition(false,w),undefined)
+ delete w.vehicleStatus.heatLocked;w.driver=''
+ assert.equal(engineTransition(true,w),'motorStop')
 })

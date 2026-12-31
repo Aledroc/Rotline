@@ -50,6 +50,12 @@ export function infectedFoley(play:Play){
  }
  return {update,reset:()=>{tracks.clear();last=-Infinity},tracked:()=>tracks.size}
 }
+/** Authoritative public vehicle state, including a seated driver after a stall. */
+export const engineRunning=(w:World)=>!!w.driver&&w.fixed&&(w.vehicleStatus?.fuelMl??1)>0&&!w.vehicleStatus?.heatLocked
+export function engineTransition(prior:boolean|undefined,w:World){
+ const running=engineRunning(w)
+ return prior===undefined||prior===running?undefined:running?'motorStart':w.vehicleStatus?.heatLocked?'motorStall':'motorStop'
+}
 export function sceneSfx(ac:AudioContext,play:Play){
  let engine:AudioBufferSourceNode|undefined,gain:GainNode|undefined,filter:BiquadFilterNode|undefined,pan:StereoPannerNode|undefined,buffer:AudioBuffer|undefined
  let prior:boolean|undefined,serial=0,previous=-Infinity,quietAt=0,closed=false
@@ -65,9 +71,10 @@ export function sceneSfx(ac:AudioContext,play:Play){
   if(closed)return
   if(hidden||ac.state!=='running'){stop();infected.reset();prior=undefined;return}
   if(now-previous<100)return;previous=now
-  const p=w.players[id],van=w.sites[1],running=!!w.driver&&w.fixed&&(w.vehicleStatus?.fuelMl??1)>0
+  const p=w.players[id],van=w.sites[1],running=engineRunning(w)
   const distance=dist(p,van),same=sameFloor(p,van),audible=same&&distance<30
-  if(prior!==undefined&&prior!==running&&audible)play(w,id,angle,{x:van.x,y:van.y,level:van.level,track:van.track,t:w.t,seq:++serial,type:running?'motorStart':'motorStop',radius:30})
+  const cue=engineTransition(prior,w)
+  if(cue&&audible)play(w,id,angle,{x:van.x,y:van.y,level:van.level,track:van.track,t:w.t,seq:++serial,type:cue,radius:30})
   prior=running
   if(!audible||!running){
    if(engine){if(!quietAt){quietAt=now;gain!.gain.setTargetAtTime(0,ac.currentTime,.028)}else if(now-quietAt>180)stop()}
