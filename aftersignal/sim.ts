@@ -12,6 +12,7 @@ import {detect,createSenseRoster,type Sight} from './infected/perception.ts'
 import {followStock,populate,releaseStock,type Origin} from './infected/origin.ts'
 import {call,pace,type Form} from './infected/forms.ts'
 import {bashHeardDoor} from './infected/barrier.ts'
+import {advanceWindow,cancelWindow} from './infected/window-route.ts'
 import {advanceGrasp,beginGrasp,clearGrasp,held,type Grasp} from './infected/grapple.ts'
 import {falling,hitBody,type HitZone} from './infected/body.ts'
 import {populationDeath,populationStep,preparePopulation,type GroupGoal,type Population} from './infected/population.ts'
@@ -790,15 +791,15 @@ export function tick(w:World,inputs:Map<string,Input>,detail?:SimDetail){
   if(arrival)z.heard={...arrival,until:w.t+160,seq:event.seq}
  }
  if(detail)detail.mobHearing+=performance.now()-hearingStart
- if(falling(w,z)){cancelStair(z);continue}
- if(z.stagger&&w.t<z.stagger){cancelStair(z);clearGrasp(w,z);continue}
+ if(falling(w,z)){cancelStair(z);cancelWindow(z);continue}
+ if(z.stagger&&w.t<z.stagger){cancelStair(z);cancelWindow(z);clearGrasp(w,z);continue}
  const gripStart=detail?performance.now():0
  const grasping=advanceGrasp(w,z,inputs)||z.stagger&&w.t<z.stagger
  if(detail)detail.mobGrasp+=performance.now()-gripStart
- if(grasping){cancelStair(z);continue}
+ if(grasping){cancelStair(z);cancelWindow(z);continue}
  if(z.callAt&&w.t>=z.callAt)call(w,z,false)
  if(z.strike){
- cancelStair(z)
+ cancelStair(z);cancelWindow(z)
  const a=z.strike,elapsed=(w.t-a.start)/cfg.hz
  const victim=w.players[a.target]
  if(elapsed<1.23){
@@ -833,6 +834,7 @@ export function tick(w:World,inputs:Map<string,Input>,detail?:SimDetail){
  const p=focus?w.players[focus]:undefined
  const passageStart=detail?performance.now():0
  if(p){cancelStair(z);call(w,z,true);alertGroup(w,z)}
+ if(advanceWindow(w,z,p)){if(detail)detail.mobPassage+=performance.now()-passageStart;cancelStair(z);continue}
  if(!p&&bashHeardDoor(w,z)){if(detail)detail.mobPassage+=performance.now()-passageStart;cancelStair(z);continue}
  if(p)delete z.doorAttack
  if(!p&&advanceStair(w,z)){if(detail)detail.mobPassage+=performance.now()-passageStart;continue}
