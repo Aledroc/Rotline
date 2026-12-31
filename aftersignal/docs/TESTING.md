@@ -171,3 +171,7 @@
 
 ## Q0.3a · контроль непрерывного ввода
 [CI 52883083348](https://github.com/Aledroc/Rotline/actions/runs/52883083348), 7ab1a0da. Build, 429/429, focused WS 2,04с, watchdog 250мс, устаревшие/пустые sequence отклонены, fresh heartbeat сохраняет движение, neutral останавливает, дискретное событие не повторяется, legacy клиент совместим. Real Chromium: down/hold 350мс, возрастающие heartbeat, blur отправляет neutral и server ACK, 4 тика позиция неизменна. Маршрут и Wispbyte PASS. 4 клиента/120 заражённых p95 1,49–4,11, wire 58,95КБ/с, render p95 9,5/5,0мс. Не считать prediction/interpolation закрытыми.
+
+
+## Q0.2 · MIT RFC6902 snapshot delta · 31.12.2026
+[CI 52884241680](https://github.com/Aledroc/Rotline/actions/runs/52884241680), SHA 81b0e2a. A/B same-runner, реальные ws+permessage-deflate, 120 заражённых, 1 машина, 2 очага, дождь. 4 p95 tick 2,94→2,81 / 1,55→1,16 мс; wire 59,13→8,70 КБ/с, minFrames200→200. 32 p95 tick 40,89→18,58 мс, network8,60→1,89, wire124,89→61,12, minFrames94→99, >50мс3→0. 64 p95 tick64,42→36,72, simulation36,33→27,78, network31,15→4,38, wire85,58→78,39, raw1,83МБ/с→0,40МБ/с, minFrames42→49, >50мс23→2, 3106/3170 delta frames, resync0. 431/431, exact legacy/full/delta, private data isolation, malformed/proto blocked, bounded alternate base and resync, route+Chromium p95 9,3/4,9ms, Wispbyte packaged standalone PASS. First failed run 52883821798 had TS inference and 64 no compact due gaps; fixed. 64 not yet sustainable full simulation/traffic (49/100 min received), one van only, not physical host benchmark.
