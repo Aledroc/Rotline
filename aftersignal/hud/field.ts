@@ -1,3 +1,4 @@
+import {fieldIcon} from './icons.ts'
 import type {InputBindings,BindingAction} from '../input/bindings.ts'
 export type FieldPanel='kit'|'health'|'journal'|'map'
 type Readings={hp:number;energy:number;water:number;food:number;alertness:number}
@@ -10,11 +11,11 @@ export function fieldHud(root:HTMLElement,nav:HTMLElement,bindings:InputBindings
   const name=document.createElement('span');name.className='reserve-label';name.textContent=label
   const value=document.createElement('span');value.className='reserve-value'
   const meter=document.createElement('meter');meter.min=0;meter.max=100;meter.setAttribute('aria-label',label)
-  row.append(name,value,meter);root.append(row)
+  row.title=label;row.append(fieldIcon(key),name,value,meter);root.append(row)
   return {key,limit,row,value,meter}
  })
  const buttons=Array.from(nav.querySelectorAll<HTMLButtonElement>('[data-field-panel]'))
- for(const button of buttons)button.onclick=()=>open(button.dataset.fieldPanel as FieldPanel)
+ for(const button of buttons){const panel=button.dataset.fieldPanel as FieldPanel;button.prepend(fieldIcon(panel));button.onclick=()=>open(panel)}
  let lastRevision=-1
  function update(readings:Readings){
   if(lastRevision!==bindings.revision()){

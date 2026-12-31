@@ -187,7 +187,10 @@ export function healthPanel(id:string,send:(packet:object)=>void,create:(fn:(cod
   life=b.life;past=death
   const problem=p.body.some(z=>z.trauma||z.loss||z.complication)
   const need=needWarning(p)
-  injured.hidden=!(problem||death||b.down||b.syndrome||need)
+  // Reserve status already carries these actionable details in the same
+  // compact field instrument; reserve the wound row for distinct warnings.
+  const repeated=['Нет воды','Нет еды','Жажда','Голод','Сильная усталость'].includes(need)||need==='Нет сил'&&p.winded
+  injured.hidden=!(problem||death||b.down||b.syndrome||need&&!repeated)
   if(!injured.hidden){
    hint.update(p.body)
    const label=death?'Новый герой':b.down?'SOS · '+Math.ceil((b.down.until-w.t)/20)+' с':b.syndrome?'◎ Синдром':problem?'Травма':need

@@ -1,63 +1,82 @@
-/* Field interface: Rotline's dark enamel, muted brass, and pale green radio ink. */
-#clock{padding:10px 12px;gap:7px;min-width:min(340px,46vw);border-left:2px solid #bf955f}
-#clockText{flex:1;white-space:normal;font:600 13px/1.3 monospace;letter-spacing:.03em;color:#e9d4ac}
-#fieldVitals{flex:1 0 100%;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;border-top:1px solid #344c4a;padding-top:8px;letter-spacing:normal}
-#fieldVitals .field-reserve{display:grid;grid-template-columns:1fr auto;gap:3px 4px;align-items:end;min-width:0;color:#c2d9cc;font:600 11px/1.2 Arial,sans-serif}
-#fieldVitals .reserve-label{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#fieldVitals .reserve-value{font-variant-numeric:tabular-nums;color:#f1e4c9}
-#fieldVitals meter{grid-column:1/-1;width:100%;height:5px;display:block;accent-color:#95d6bb}
-#fieldVitals meter::-webkit-meter-bar{background:#263c3c;border:0;border-radius:0}
-#fieldVitals meter::-webkit-meter-optimum-value{background:#94c9ac;border-radius:0}
-#fieldVitals [data-state=warn] meter::-webkit-meter-optimum-value{background:#edbf7a}
-#fieldVitals [data-state=low] meter::-webkit-meter-optimum-value{background:#e49a79}
-#fieldVitals [data-state=low] .reserve-value{color:#ffbd9b}
-#keys{max-width:calc(100vw - 390px);flex-wrap:wrap;gap:5px}
-#fieldNav{display:flex;gap:4px;flex-wrap:wrap}
-#fieldNav button{display:flex;align-items:center;gap:5px;background:#102127ed;border:1px solid #536963;color:#e5e5d1;font:600 13px/1.15 Arial;padding:7px 8px;white-space:nowrap;text-align:center}
-#fieldNav kbd{color:#ffbb70;border:1px solid #86795e;padding:2px 5px;background:#25312f;font:bold 12px/1 monospace;letter-spacing:0}
-#fieldNav button:hover,#fieldNav button:focus-visible{background:#34433b;color:#ffda9c;border-color:#ffbf72}
-#bag{top:126px;max-width:min(350px,45vw)}
-#task{max-width:min(370px,44vw);padding:12px 16px;font-size:14px;line-height:1.45}
-#task b{font-size:11px;letter-spacing:.08em}
-body.large #fieldVitals .field-reserve{font-size:13px}
-body.large #clockText{font-size:17px}
-body.large #bag{top:155px}
-body.large #fieldNav button{font-size:15px}
-@media(max-width:1000px){
- #keys{max-width:53vw}
- #fieldNav button{font-size:12px;padding:6px}
- #fieldVitals .field-reserve{grid-template-columns:1fr;gap:2px}
- #fieldVitals .reserve-value{grid-row:2}
- #fieldVitals meter{grid-row:3}
- #bag{top:146px}
+/* Original compact Rotline field instrument. Square enamel housing, warm
+   brass strip, desaturated cloth/metal pictograms from the game palette. */
+#hud #keys.field-console{--plate:#142925f2;--seam:#405b54;--brass:#b39c70;--light:#e4dcc1;--green:#b5c9af;
+ position:fixed;left:max(12px,env(safe-area-inset-left));bottom:max(12px,env(safe-area-inset-bottom));
+ width:min(310px,45vw);max-width:none;height:auto;max-height:none;display:flex;flex-direction:column;
+ align-items:stretch;gap:5px;padding:8px 9px 6px;background:var(--plate);border:1px solid var(--brass);
+ border-top:3px solid var(--brass);color:var(--light);font:12px/1.25 Arial,sans-serif;
+ box-shadow:inset 0 0 0 2px #213b33,2px 3px 0 #182c28a0;overflow:visible;white-space:normal;pointer-events:auto}
+#hud #keys:before,#hud #keys:after{content:"";position:absolute;width:4px;height:4px;top:4px;background:#a09577;box-shadow:inset 1px 1px #dfcda7;border-radius:50%;pointer-events:none}
+#hud #keys:before{left:4px}#hud #keys:after{right:4px}
+#hud #clock{position:static;display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;
+ width:auto;min-width:0;max-width:none;background:transparent;border:0;padding:0 4px 4px;border-bottom:1px solid var(--seam);font-size:12px}
+#clock .radio-led{width:7px;height:7px;background:#c49e62;box-shadow:0 0 0 2px #685d45;border-radius:50%;flex:none}
+#clockText{flex:1;color:#decaa1;font:600 12px/1.2 monospace;letter-spacing:.025em;text-align:left}
+#hud #leaveSession{font:600 11px/1.2 Arial;letter-spacing:0;padding:3px 6px;background:#233d34;border-color:#67795f}
+#fieldVitals{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+#fieldVitals .field-reserve{display:grid;grid-template-columns:18px 1fr;gap:2px 3px;align-items:center;min-width:0;font:600 11px/1.15 Arial;color:var(--green)}
+#fieldVitals .field-icon{width:18px;height:18px;grid-column:1;grid-row:1}
+#fieldVitals .reserve-value{grid-column:2;grid-row:1;font-variant-numeric:tabular-nums;color:#e5d9b9;text-align:right}
+#fieldVitals .reserve-label{grid-column:1/-1;grid-row:2;font-size:10px;text-align:center;color:#b8c7af;white-space:normal}
+#fieldVitals meter{grid-row:3;grid-column:1/-1;width:100%;height:6px;display:block;accent-color:#91b996}
+#fieldVitals meter::-webkit-meter-bar{background:#344d3f;border:0;border-radius:0}
+#fieldVitals meter::-webkit-meter-optimum-value{background:#a4be93;border-radius:0}
+#fieldVitals [data-state=warn] meter::-webkit-meter-optimum-value{background:#cead68}
+#fieldVitals [data-state=low] meter::-webkit-meter-optimum-value{background:#ca826b}
+#fieldVitals [data-state=low] .reserve-value{color:#ffc8a2}
+#hud #injuryHint{position:static;width:100%;min-height:0;max-height:28px;padding:3px 5px;display:flex;background:#354037;border:1px solid #826857;gap:5px;color:#f0c6aa;text-align:left}
+#hud #injuryHint[hidden]{display:none}
+#hud #injuryHint .bodyFigure{height:20px;width:12px;flex:none}
+#hud #injuryHint span{font:600 11px/1.2 Arial;margin:0}
+#hud #bag{position:static;max-width:none;max-height:3em;overflow:auto;pointer-events:auto;border:0;background:transparent;
+ color:#e6c8a0;font:11px/1.3 Arial;padding:0 3px;white-space:pre-line;text-align:left}
+#hud #bag:empty{display:none}
+#hud #bag.expanded{position:fixed;top:14px;right:14px;left:auto;max-height:55vh;width:min(350px,45vw);
+ background:#142925f5;border:1px solid var(--brass);padding:10px;color:#e4dcc1;font:14px/1.4 Arial;box-shadow:2px 3px #17312aaa}
+#fieldNav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+#fieldNav button{position:relative;display:grid;grid-template-rows:25px min-content;justify-items:center;align-items:center;
+ gap:2px;padding:4px 2px 3px;min-width:0;border:1px solid #647864;
+ background:linear-gradient(145deg,#30463a,#233a31);box-shadow:inset 0 1px #6d7d63;
+ color:#e4dcc1;font:600 11px/1.05 Arial,sans-serif;cursor:pointer}
+#fieldNav .field-icon{width:25px;height:25px}
+#fieldNav kbd{position:absolute;top:2px;left:3px;font:bold 10px/1 monospace;color:#deb87b;background:#1e332b;padding:2px 3px;border:1px solid #7a7759;letter-spacing:0}
+#fieldNav button:hover,#fieldNav button:focus-visible{outline:2px solid #e5bc7d;outline-offset:-2px;background:#465743;color:#ffdf99}
+#hud .field-tools{display:flex;justify-content:space-between;gap:8px;border-top:1px solid var(--seam);padding-top:4px}
+#hud #openControls,#hud #ambienceHud{font:600 11px/1.15 Arial;background:transparent;border:0;color:#b8c6b3;padding:2px 3px;margin:0}
+#hud #openControls kbd{font:600 10px/1 monospace;padding:1px 4px;border-color:#ad9d76;color:#e6c38a}
+#hud #task{top:12px;left:12px;max-width:min(260px,38vw);max-height:28vh;padding:8px 10px;line-height:1.35;
+ background:#152922d9;border-left:2px solid #c2a16e;white-space:pre-line;color:#e3dfc9;font:13px/1.35 Arial}
+#hud #task b{font:600 10px/1.2 monospace;letter-spacing:.05em;color:#e3c28d}
+#hud #use{bottom:max(14%,110px);max-width:min(430px,48vw);border-left:2px solid #b39c70;
+ background:#152922eb;color:#e0dbc3}
+#hud #use .context-primary{background:#31493a;border-color:#8fa181;color:#eadac0}
+#hud #use.busy{background:linear-gradient(to right,#365743f2 var(--done),#152922f2 var(--done))}
+body.large #hud #keys.field-console{width:min(340px,45vw);font-size:14px}
+body.large #fieldVitals .reserve-label{font-size:12px}
+body.large #fieldVitals .reserve-value,body.large #fieldNav button{font-size:13px}
+body.large #hud #task{font-size:16px}
+body.large #hud #bag.expanded{font-size:18px}
+body.large #hud #bag{font-size:13px}
+body.large #hud #use{font-size:16px}
+body.large #hud #injuryHint span{font-size:13px}
+@media(max-width:950px){
+ #hud #use{bottom:max(14%,190px);max-width:48vw}
+ #hud #keys.field-console{width:min(300px,45vw)}
+ body.large #hud #keys.field-console{width:min(320px,46vw)}
+ #hud #task{max-width:36vw}
 }
-@media(max-width:700px){
- #clock{min-width:0;max-width:49vw;right:8px;top:8px;padding:7px}
- #fieldVitals{grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
- #task{top:8px;left:8px;font-size:12px;padding:8px;max-width:43vw}
- #fieldNav button{font-size:11px;padding:5px}
- #fieldNav kbd{padding:2px 3px;font-size:10px}
- #bag,body.large #bag{top:185px}
+@media(max-width:600px){
+ #hud #keys.field-console,body.large #hud #keys.field-console{left:6px;bottom:6px;width:min(280px,58vw);padding:6px;gap:4px}
+ #hud #task{top:6px;left:6px;max-width:60vw}
+ #hud #use{bottom:max(14%,200px);max-width:90vw}
+ #hud #bag.expanded{top:8px;right:8px;max-width:45vw}
+ #trainingCoach{max-width:37vw}
 }
-/* Give the view back to the player: reserve strip fits its contents rather
-   than expanding to half the viewport; numbers are never squeezed by labels. */
-#clock{width:min(440px,48vw)}
-#fieldVitals .field-reserve{grid-template-columns:1fr;gap:3px}
-#fieldVitals .reserve-label{white-space:normal}
-#fieldVitals .reserve-value{grid-row:2}
-#fieldVitals meter{grid-row:3;height:6px}
-#bag{top:140px;font-size:14px;line-height:1.35;padding:10px 13px}
-body.large #bag{top:155px;font-size:18px;line-height:1.4}
-body.large #task{font-size:18px}
-#injuryHint{bottom:max(15vh,100px);font-size:13px;padding:5px 8px;gap:5px}
-#injuryHint .bodyFigure{height:44px;width:24px}
-body.large #injuryHint{font-size:16px}
-body.large #trainingCoach{max-height:min(120px,20vh)}
-@media(max-width:700px){
- #clock{width:49vw}
- #bag,body.large #bag{top:185px}
- body.large #task{font-size:15px}
-}
-#hud #bag{top:136px;right:22px}
-body.large #hud #bag{top:158px}
-@media(max-width:700px){#hud #bag,body.large #hud #bag{top:190px;right:8px}}
+#hud #keys.field-console{width:min(284px,43vw);gap:4px;padding:6px 8px 5px}
+#fieldNav button{grid-template-rows:20px min-content;gap:1px;padding:3px 2px 2px}
+#fieldNav .field-icon{width:21px;height:21px}
+#fieldNav button span{margin:0;font:inherit;line-height:1.12;color:inherit}
+#fieldVitals .reserve-label{font-size:10px}
+body.large #hud #keys.field-console{width:min(302px,43vw)}
+body.large #fieldNav button{font-size:12px}
+body.large #trainingCoach{max-height:min(122px,21vh)}
