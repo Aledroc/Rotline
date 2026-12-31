@@ -4,6 +4,7 @@ import type {World,Point} from '../sim.ts'
 import {carFits,onMap,sceneOf,traversable,type Position,type Scene} from './scene.ts'
 import {nextSurface,streetsOf,type Track} from './transport.ts'
 import {canAdvance,type RegionStream} from './sync.ts'
+import {vanHasFuel,vanSpeedLimit} from './van-resources.ts'
 import {advanceVan,normalizeYaw,vanFitsLane,vanPhysics,type VanPose,type VanSurface} from './van-dynamics.ts'
 const radius=Math.hypot(vanPhysics.halfLength,vanPhysics.halfWidth)+.09
 const position=(p:Position)=>({x:p.x,y:p.y,level:p.level??0,track:p.track?{...p.track}:undefined})
@@ -30,13 +31,13 @@ function surface(scene:Scene,w:World,from:VanPose,next:VanPose,tiles?:RegionStre
 export function driveVan(w:World,id:string,d:Point,tiles:RegionStream|undefined,maxSpeed:number,hz:number){
  const scene=sceneOf(w),van=w.sites[1],p=w.players[id]
  if(!p||w.driver!==id)return
- if(!scene){parkVan(w);return}
- const next=advanceVan(van,d,(from,to)=>surface(scene,w,from,to,tiles),maxSpeed,hz)
+ if(!scene||!vanHasFuel(w)){parkVan(w);return}
+ const next=advanceVan(van,d,(from,to)=>surface(scene,w,from,to,tiles),vanSpeedLimit(w,maxSpeed),hz)
  Object.assign(van,next);Object.assign(p,position(next))
 }
 export function boardVan(w:World,id:string){
  const p=w.players[id]
- if(!p||w.driver||!w.fixed)return false
+ if(!p||w.driver||!w.fixed||!vanHasFuel(w))return false
  parkVan(w);w.driver=id
  Object.assign(p,position(w.sites[1]))
  return true

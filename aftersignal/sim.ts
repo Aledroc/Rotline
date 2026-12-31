@@ -58,6 +58,7 @@ import {bindScene,carFits,onMap,change,doorwayFree,isOpen,nearbyDoor,planAt,scen
  type GeoState,type GeoSite,type Scene,type Position,type Landmark} from './worldgen/scene.ts'
 import type {Track} from './worldgen/transport.ts'
 import {moveInScene,movementTarget,movementHz,ordinaryWalk} from './worldgen/locomotion.ts'
+import {vanHasFuel,type VanStatus} from './worldgen/van-resources.ts'
 import {boardVan,driveVan,leaveVan,parkVan,vanExitPoint} from './worldgen/van-control.ts'
 import {roleName} from './worldgen/roles.ts'
 import {stream} from './worldgen/spatial.ts'
@@ -83,7 +84,7 @@ export type Mob=Position & {
  hp:number,cool:number,uid?:string,remains?:string,origin?:Origin,lootRoot?:string,populationGroup?:string,populationSlot?:number,remoteGoal?:GroupGoal,remoteConsumed?:number,form?:Form,rushUntil?:number,rushReady?:number,callAt?:number,callReady?:number,bashing?:boolean,doorAttack?:{id:string,hitAt:number},grasp?:Grasp,grab?:{target:string,locked:boolean},arms?:[number,number],legs?:[number,number],fallUntil?:number,stagger?:number,heardSeq?:number,heard?:Position & {until:number,seq:number,gate?:string,cost?:number,loss?:number,nextLevel?:number,steps?:SoundStep[],finishPortal?:SoundStep},sight?:Sight,strike?:{start:number,target:string,x:number,y:number,hit:boolean}
 }
 export function fresh(){
- return {rules:defaultRules(''),settlement:settlement(),blood:undefined as (Position & {at:number})[]|undefined,fires:undefined as Position[]|undefined,nextMob:0,traces:[] as Trace[],insights:undefined as Insight|undefined,lost:{} as Record<string,Position>,store:undefined as Ledger|undefined,drops:[] as GroundItem[],exchange:0,offers:[] as {from:string,to:string,item:string,instance?:string,itemRev?:number,until:number,serial:number}[],campaign:campaign(),region:"",version:cfg.version,t:0,players:{} as Record<string,ReturnType<typeof hero>>,driver:'',fixed:false,power:false,sent:false,caseTaken:false,stored:false,spoiled:false,cold:18000,charge:0,fridge:false,lamps:false,radio:false,
+ return {rules:defaultRules(''),settlement:settlement(),blood:undefined as (Position & {at:number})[]|undefined,fires:undefined as Position[]|undefined,nextMob:0,traces:[] as Trace[],insights:undefined as Insight|undefined,lost:{} as Record<string,Position>,store:undefined as Ledger|undefined,drops:[] as GroundItem[],exchange:0,offers:[] as {from:string,to:string,item:string,instance?:string,itemRev?:number,until:number,serial:number}[],campaign:campaign(),region:"",version:cfg.version,t:0,players:{} as Record<string,ReturnType<typeof hero>>,driver:'',fixed:false,vehicleStatus:undefined as VanStatus|undefined,power:false,sent:false,caseTaken:false,stored:false,spoiled:false,cold:18000,charge:0,fridge:false,lamps:false,radio:false,
  geo:undefined as GeoState|undefined,population:undefined as Population|undefined,projectiles:[] as Projectile[],
  sites:data.sites.map((s,i):GeoSite=>({x:s.xM,y:s.yM,id:s.id,open:false,empty:false,...(i===1?{yaw:0,speed:0}:{})})),
  dead:[] as Remains[],
@@ -304,10 +305,10 @@ export function interaction(w:World,id:string,options?:Option[]):(PrimaryTicket 
   if(visible(w,p,goal,false))return {...job,context:contextId('campaign',job.label,goal.x,goal.y,(goal as Position).level)}
  }
  if(dist(p,van)<3.2&&!w.driver&&visible(w,p,van)){
- const repair=p.bag.auto_01&&p.bag.tools_04
- return {context:contextId('van',van.id,w.fixed,!!repair),label:w.fixed?'Сесть за руль':repair?'Установить батарею':'Нужна батарея из мастерской',
-  reason:!w.fixed&&!repair?'Нужна батарея из мастерской':undefined,run:()=>{
- if(w.fixed)boardVan(w,id)
+ const repair=p.bag.auto_01&&p.bag.tools_04,hasFuel=vanHasFuel(w)
+ return {context:contextId('van',van.id,w.fixed,!!repair,hasFuel),label:w.fixed?(hasFuel?'Сесть за руль':'Нет топлива · заправьте фургон'):repair?'Установить батарею':'Нужна батарея из мастерской',
+  reason:w.fixed&&!hasFuel?'Нет топлива · используйте ёмкость с бензином':!w.fixed&&!repair?'Нужна батарея из мастерской':undefined,run:()=>{
+ if(w.fixed){if(hasFuel)boardVan(w,id)}
  else if(repair){readyActor(w,id);installSource(w,id,'auto_01')}
  }}}
  if(w.geo?.interiors)return roomPrompt(w,id,defaultRoomOption(w,id,options))

@@ -937,6 +937,7 @@ function drawFrame(updateHud:boolean){
  const injuries=p.body.map((z,i)=>z.trauma?zones[i]+' · '+z.wound+' · '+Math.ceil(z.trauma)+(z.bandaged?' · бинт':z.loss?' · −'+z.loss+'/с':''):'').filter(Boolean)
  const loss=lossRate(p)
  const status=[]
+ if(w.vehicleStatus&&(w.driver===id||dist(p,w.sites[1])<3.2&&visible(w,p,w.sites[1]))){const van=w.vehicleStatus;status.push('Фургон · '+(van.fuelMl/1000).toFixed(1)+' л'+(van.low?' · низкий запас':'')+' · '+Math.round(Math.abs(w.sites[1].speed??0)*3.6)+' км/ч');if(van.tyre!==undefined&&van.tyre<35)status.push('Изношенные шины · '+van.tyre+'%');if(van.lowFluids)status.push('Проверьте жидкости · мощность ограничена')}
  if(w.geo&&(sky.precip>=.045||sky.tempC<6||sky.tempC>=30)){
   const air=(sky.tempC>=0?'+':'')+Math.round(sky.tempC)+' °C'
   status.push((sky.precip<.045?'Воздух':sky.snow?'Снег':sky.precip>.67?'Ливень':'Дождь')+' · '+air)

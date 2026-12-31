@@ -1,5 +1,7 @@
 import {emit} from '../sound/events.ts'
 import type {World} from '../sim.ts'
+import {burnVanFuel} from '../worldgen/van-resources.ts'
+import {parkVan} from '../worldgen/van-control.ts'
 import {distance} from '../worldgen/spatial.ts'
 import {landmark} from './work.ts'
 import {level,practice,stepNoise,talent} from './growth.ts'
@@ -20,6 +22,7 @@ export function trackProgress(w:World,id:string,x:number,y:number,car:boolean,sp
    s.van.service=Math.max(0,s.van.service-wear)
    if(tyre)tyre.durability=Math.max(0,tyre.durability-wear*(maintained?.6:1)*(talent(p,'mechanics',6,1)?.7:1))
   }
+  if(!burnVanFuel(w,meters,20))parkVan(w)
   m.pace=0;m.crouch=0
   return
  }

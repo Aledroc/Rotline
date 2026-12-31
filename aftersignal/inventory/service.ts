@@ -4,6 +4,7 @@ import {definition,fuelTypes} from './catalog.ts'
 import {consume,issue,move,touch} from './ledger.ts'
 import {carrying,ground,owned,wear,reservedWeapon} from './actors.ts'
 import {drain,refill,useUnit,drink} from './care.ts'
+import {nearVanHull} from '../worldgen/van-resources.ts'
 import {installGenerator,fuelGenerator} from './generator.ts'
 import {install} from './state.ts'
 import {visible,type World} from '../sim.ts'
@@ -15,7 +16,7 @@ import type {Thing} from './model.ts'
 const clamped=(v:number)=>Math.min(100,Math.max(0,v))
 function at(w:World,id:string,i:number){
  const p=w.players[id],site=w.sites[i]
- return distance(p,site)<=1.4&&visible(w,p,site,false)
+ return (i===1&&w.geo?nearVanHull(w,p):distance(p,site)<=1.4)&&visible(w,p,site,false)
 }
 export function salvage(w:World,id:string,v:Thing){
  if(reservedWeapon(w,id,v)||v.contents.length||v.magRounds||v.fluid||v.bound||v.keyOwner||['signal_01','power_05','clinic_05','clinic_12','clinic_06','auto_01'].includes(v.definitionId))return 'RESERVED'

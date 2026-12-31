@@ -20,7 +20,7 @@ export type Root=Bin & {
 export type Ledger={
  version:number,serial:number,rev:number,seed:string,roots:Record<string,Root>,items:Record<string,Thing>,
  searched:Record<string,string[]>,receipts:Record<string,Receipt[]>,equipment:Record<string,string>,
- history:Record<string,string>,market?:{arrival:number,cash:number,trades:number,relation:number},van:{tyre:'S'|'M'|'L',fuel:number,diesel:number,oil:number,coolant:number,service:number,tow:boolean},
+ history:Record<string,string>,market?:{arrival:number,cash:number,trades:number,relation:number},van:{tyre:'S'|'M'|'L',fuel:number,fuelRemainder?:number,diesel:number,oil:number,coolant:number,service:number,tow:boolean},
  plots?:Plot[],
  spots?:Array<Position & {kind:string,until:number}>,
  base:{comfort:number,heat:number,wire:number,defence:number,crops:number,tended:number,water:number,log:string[]}
