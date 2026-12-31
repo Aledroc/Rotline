@@ -298,6 +298,11 @@ Next Q2.12a compact F1, contextual onboarding, physical bindings, thermal, auth,
 Next Q2.12b contextual five-step onboarding and Q2.12c remap, then thermal/auth/craft/passengers.
 
 
-**Q2.12b contextual onboarding:** source f7a2a51b. Five actual local-profile steps: real movement, actual door, inventory receipt/transfer, H and J; no artificial tutorial flags from mere menu display, no mutation or pause of server. Compact skippable/repeatable local card; each profile independent; 800×600/large readable. Local focused progress test and actual two-profile Chromium walkthrough passed; no new packet. CI pending.
+**Q2.12b contextual onboarding:** source f7a2a51b. Five actual local-profile steps: real movement, actual door, inventory receipt/transfer, H and J; no artificial tutorial flags from mere menu display, no mutation or pause of server. Compact skippable/repeatable local card; each profile independent; 800×600/large readable. Local focused progress test and actual two-profile Chromium walkthrough passed; no new packet. CI52918724390: build, focused 2/2 physical bindings and actual two-profile Chromium accessibility/persistence PASS.
 
 Next Q2.12c physical key remapping.
+
+
+**Q2.12c physical remapping:** source ffa0c022. Twelve main physical bindings (4 movement, run/slow/quiet, E interaction, I/H/J/M); local independent profile preferences, explicit conflict swap, invalid/duplicate storage falls back, reset defaults. Only canonical existing server input sent, neutralizes movement while modal/remapping, old key no longer acts, dynamic HUD/context/inventory/coach/map hints; fixed F1/F2/F4/R/Esc and secondary/weapon bindings not yet remapped. Actual local two Chromium at 1280×720 and 800×600 F2: arrows, three gaits, real E tap/hold, I/H/J/M toggles, independent settings and persistence/reset passed; 2/2 focused checks. CI pending.
+
+Next Q2.5b thermal clothing and Q2.10b capability identity, then physical recipes and passengers.
