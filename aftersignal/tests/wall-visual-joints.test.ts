@@ -8,6 +8,7 @@ import {distance} from '../worldgen/spatial.ts'
 import {axis,segmentDistance2} from '../worldgen/shape.ts'
 const cross=(a:{x:number,y:number},b:{x:number,y:number})=>a.x*b.y-a.y*b.x
 const sub=(a:{x:number,y:number},b:{x:number,y:number})=>({x:a.x-b.x,y:a.y-b.y})
+const dot=(a:{x:number,y:number},b:{x:number,y:number})=>a.x*b.x+a.y*b.y
 test('Actual Vaduz hospital and police: attached walls stop at facade (no overshoot), separated panes and depth slices retain source geometry',()=>{
  const sc=buildScene(OSM[0].map.id)
  for(const kind of ['hospital','police']){
@@ -16,6 +17,11 @@ test('Actual Vaduz hospital and police: attached walls stop at facade (no oversh
   for(const wall of walls){
    assert.ok(distance(wall.a,wall.b)>.024)
    const a=wall.a,u=sub(wall.b,a)
+   if(wall.kind==='inside'){const unit=axis(wall.a,wall.b),length=distance(wall.a,wall.b)
+    for(const e of facade){if(Math.abs(cross(unit,axis(e.a,e.b)))>.08)continue;const one=sub(e.a,a),two=sub(e.b,a);if(Math.max(Math.abs(cross(one,unit)),Math.abs(cross(two,unit)))>.72)continue
+     const x=dot(one,unit),y=dot(two,unit),span=Math.min(length,Math.max(x,y))-Math.max(0,Math.min(x,y));assert.ok(span<.08,'double rear wall '+wall.id+' '+e.id)
+    }
+   }
    for(const b of facade){const v=sub(b.b,b.a),den=cross(u,v);if(Math.abs(den)<1e-9)continue
     const t=cross(sub(b.a,a),v)/den,s=cross(sub(b.a,a),u)/den
     assert.ok(!(t>.001&&t<.999&&s>.001&&s<.999),'partition overshot shell '+wall.id+' '+b.id)

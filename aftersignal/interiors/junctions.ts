@@ -3,7 +3,7 @@ import {between,distance,type XY} from '../worldgen/spatial.ts'
 import type {Piece,Plan} from '../worldgen/scene.ts'
 import {local,world} from './geometry.ts'
 import type {Interior,Partition} from './model.ts'
-const margin=.19,halfPier=.34,minPane=.63,eps=1e-5
+const margin=.19,wallBand=.72,snapBand=.76,halfPier=.34,minPane=.63,eps=1e-5
 const dot=(a:XY,b:XY)=>a.x*b.x+a.y*b.y
 const cross=(a:XY,b:XY)=>a.x*b.y-a.y*b.x
 const delta=(a:XY,b:XY)=>({x:a.x-b.x,y:a.y-b.y})
@@ -26,9 +26,19 @@ export function joinFacade(plan:Plan,f:Interior){
   if(w.kind!=='inside'){walls.push(w);continue}
   const len=distance(w.a,w.b),u=axis(w.a,w.b),ranges:Array<readonly[number,number]>=[]
   for(const e of plan.walls){
-   if(Math.abs(dot(u,axis(e.a,e.b)))<.998)continue
-   if(Math.abs(delta(e.a,w.a).x*u.y-delta(e.a,w.a).y*u.x)>margin||Math.abs(delta(e.b,w.a).x*u.y-delta(e.b,w.a).y*u.x)>margin)continue
-   const a=dot(delta(e.a,w.a),u),b=dot(delta(e.b,w.a),u)
+   if(Math.abs(dot(u,axis(e.a,e.b)))<.996)continue
+   // Rectangular room fitting can place an entire redundant back wall
+   // 20–55 cm inside a slightly rotated real facade. A strip narrower than
+   // a walkable passage is not a second room wall. Clip only the overlap
+   // with the actual facade, even when the separation changes along it.
+   const da=cross(delta(e.a,w.a),u),db=cross(delta(e.b,w.a),u),dd=db-da
+   let lo=0,hi=1
+   if(Math.abs(dd)<eps){if(Math.abs(da)>wallBand)continue}
+   else{
+    const x=(-wallBand-da)/dd,y=(wallBand-da)/dd
+    lo=Math.max(0,Math.min(x,y));hi=Math.min(1,Math.max(x,y));if(hi<=lo)continue
+   }
+   const a=dot(delta(lerp(e.a,e.b,lo),w.a),u),b=dot(delta(lerp(e.a,e.b,hi),w.a),u)
    ranges.push(overlap(0,len,Math.min(a,b),Math.max(a,b)))
   }
   let at=0,n=0
@@ -40,10 +50,10 @@ export function joinFacade(plan:Plan,f:Interior){
  for(let i=0;i<walls.length;i++){
   const w=walls[i];if(w.kind!=='inside')continue
   const snap=(p:XY,other:XY)=>{
-   const dir=axis(other,p);let best=.38,at=p
-   for(const e of plan.walls){if(e.kind==='door'||e.kind==='arch'||distance2(p,e.a,e.b)>margin**2)continue
+   const dir=axis(other,p);let best=snapBand,at=p
+   for(const e of plan.walls){if(e.kind==='door'||e.kind==='arch'||distance2(p,e.a,e.b)>snapBand**2)continue
     const side=axis(e.a,e.b),den=cross(dir,side);if(Math.abs(den)<.20)continue
-    const t=cross(delta(e.a,p),side)/den;if(t< -margin||Math.abs(t)>best)continue
+    const t=cross(delta(e.a,p),side)/den;if(t< -snapBand||Math.abs(t)>best)continue
     const q={x:p.x+dir.x*t,y:p.y+dir.y*t}
     if(distance2(q,e.a,e.b)>eps**2)continue
     best=Math.abs(t);at=q
