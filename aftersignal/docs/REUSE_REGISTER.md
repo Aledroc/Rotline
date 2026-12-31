@@ -237,3 +237,7 @@ Existing projection math, true facade shell/segments and native isometric render
 
 ### Q2.2c passenger seats
 CDDA vehicle attachment/seat and PZ shared vehicle role concept; existing exact oriented van hull, movement/authority, safe exit, existing dirty critical checkpoint and native public state reused. No new dependency. Actual two profiles plus whole foundation crash/restart confirmed parked position after narrow fix.
+
+
+### Q2.3c survival recipes
+Existing native Rotline care/nourishment/water quality, ledger resources, recipe conditions and original bowl art reused; CDDA crafting/ingredient and container concepts CC BY-SA conceptual only. No dependency or actual real-world medical/cooking guidance; fictional game rates.
