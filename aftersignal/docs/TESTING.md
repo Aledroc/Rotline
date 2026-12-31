@@ -431,3 +431,6 @@ Final opt-in source 5798b4e3, CI52915510852 all 3 groups PASS (486/486 + real op
 
 
 **Q2.12l additional situational moodles — VERIFIED:** source 43473df9, CI52928155833 build, focused and actual production Chrome PASS. Added pain, panic, low morale and dirt from real game stats to existing thirst/hunger/cold/etc badges; native original vector art, three severities, actual click opens health. Crowded valid states form a compact upper-right two-column stack only when >6; actual 800×600 large screen with eleven conditions, hover and click, no center occlusion or console errors. User subsequently requested vertical top-left action icons and entry workflow with group invitation and selectable globe-to-house spawn; those are the next GUI increments.
+
+
+**Q2.8e door reinforcement — VERIFIED:** source 0252815b, CI52929306216 build, focused and actual Chromium PASS. Timed real metal door bolt +60 existing strength consumes exact scrap/bolt/four screws, concurrent order cancels by revision, reusable native render and contextual sound. No change to existing gameplay collision beyond door reinforcement.
