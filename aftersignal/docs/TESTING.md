@@ -361,3 +361,7 @@ Final opt-in source 5798b4e3, CI52915510852 all 3 groups PASS (486/486 + real op
 
 ### Q2.11c visual correction
 **Q2.11c owner door-glow correction:** source 9a5fceef, CI52919656797 build, focused script check and actual Chromium unlocked door closed/open PASS. Remove permanent orange/green halo and luminous frame/threshold; doors now neutral wood/metal material with normal open leaf, context E retained, map legend unchanged. Legacy doorway glow removed too. No gameplay or collision change; actual local closed/open screenshots inspected. Owner 09:54 requests sounds for all interactions; helper broad world foley, root local UI cues, next work continues.
+
+
+### Q2.11d UI feedback
+**Q2.11d UI sound feedback:** source 393767b4, CI52920044947 build, 1 focused bounded-cue test and actual Chromium PASS. Four original short non-musical mechanical cues (tap/open/receipt OK/conflict), one shared existing AudioContext, max two local voices reserved from total32, cache four buffers, no world event/packet/server load. Native trusted clicks and actual keyboard modal actions, bounded dedup receipt, local separate F4 interface mute persisted; actual WebAudio analyser nonzero on keyboard and receipt, mute no sources. Digital measurement only, not physical listening. Owner requests full gameplay sounds; helper doing broad SFX after real base save bug; next remove debug sound rings while preserving audible events and correct camera cuts at wall/clear pane.

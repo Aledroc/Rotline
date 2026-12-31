@@ -225,3 +225,7 @@ OWASP [WebSocket Security Cheat Sheet](https://cheatsheetseries.owasp.org/cheats
 
 ### Q2.3b crafting
 CDDA [requirements.cpp](https://github.com/CleverRaven/Cataclysm-DDA/blob/74a0eb1dd613b602df297abce03901c023e20e56/src/requirements.cpp) ingredient/tool separation and crafting.cpp circumstances, CC BY-SA conceptual reference only. Existing native TS ledger, packing, receipt, revisions, original assets; no new dependencies or weight/capacity changes.
+
+
+### Q2.11d UI feedback
+Existing native WebAudio audio context, one-shot buffer/gain lifecycle, actual receipt and native DOM interactions; original procedural mechanical signals, no music/recordings/dependency. Local mute independent of ambience, no server work.
