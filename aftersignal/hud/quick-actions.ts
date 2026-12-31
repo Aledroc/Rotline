@@ -54,7 +54,7 @@ export function quickOptions(w:World,id:string,view:InventoryView|undefined,hood
  if(near){
   const locked=vanLocked(w)
   const seat=quickVehicleInteraction(w,id)
-  const seatOption:QuickOption=seat?{id:'seat',icon:seated?'exit':'seat',label:seated?'Выйти':locked?(seat.reason?'Заперт':'Отпереть'):seat.label.startsWith('Установить батарею')?'Батарея':w.driver?'Пассажир':'За руль',detail:seat.label,reason:seat.reason,action:!seat.reason?{kind:'vehicle',ticket:{context:seat.context,label:seat.label}}:undefined}:unavailable('За руль','seat','seat','Подойдите к свободной стороне')
+  const seatOption:QuickOption=seat?{id:'seat',icon:seated?'exit':'seat',label:seated?'Выйти':locked?(seat.reason?'Заперт':'Отпереть'):seat.label.startsWith('Установить батарею')?'Батарея':seat.label.startsWith('Сесть пассажиром')||w.driver?'Пассажир':'За руль',detail:seat.label,reason:seat.reason,action:!seat.reason?{kind:'vehicle',ticket:{context:seat.context,label:seat.label}}:undefined}:unavailable('За руль','seat','seat','Подойдите к свободной стороне')
   const walkReach=w.geo?nearVanHull(w,p):distance(p,van)<=1.4
   const common=seated?'Сначала выйдите':!parked?'Остановите фургон и выйдите':!walkReach||!visible(w,p,van,false)?'Подойдите вплотную к фургону':undefined
   const fuel=qualified({id:'refuel',icon:'can',label:'Из канистры',detail:fuelCan?definition(fuelCan.v.definitionId).name+' · '+fuelLitres(fuelCan.v.fluid!.ml)+' · до 1 л за действие':'Заправить из личной тары',action:fuelCan?item(fuelCan):undefined},

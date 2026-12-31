@@ -7,7 +7,7 @@ import {fieldHud,type FieldPanel} from './hud/field.ts'
 import {vehicleWheel} from './hud/vehicle-wheel.ts'
 import {quickOptions} from './hud/quick-actions.ts'
 import {nearVanHood} from './worldgen/van-resources.ts'
-import {inVan,vanSeat,passengerSeat,vanCount,vanCapacity} from './worldgen/van-seats.ts'
+import {inVan,vanSeat,passengerSeat,vanCount,vanCapacity,vanSeatShort,seatOccupant,type VanSeat} from './worldgen/van-seats.ts'
 import {controlHelp} from './controls-help.ts'
 import {inputBindings} from './input/bindings.ts'
 import {trainingCoach} from './tutorial/coach.ts'
@@ -569,7 +569,7 @@ function readContext(){
  const p=w.players[id]
  const present=!!(p?.online&&p.hp>0&&!p.vital.down&&!p.vital.deceased&&!contextBusy(p)&&
   !w.mobs.some(z=>z.grab?.target===id)&&!quickWheel.shown()&&!showMap&&!document.hidden&&!vanWorkshop.shown()&&!pack.fieldBlocked()&&!health.shown()&&!career.shown())
- const allowed=present&&!!w.geo?.interiors&&!inVan(w,id)&&!p.track
+ const allowed=present&&!!w.geo?.interiors&&(inVan(w,id)||!p.track)
  // The same nearby list is reused for HUD primary/alternatives and open
  // menu. Do not separately recompute it for each row or render frame.
  const options=allowed?fieldRoomOptions(roomOptions(w,id)):[]
@@ -688,6 +688,7 @@ onkeydown=e=>{
  }
  if(reloadChoices.input(raw)){e.preventDefault();return}
  if(actions.input(raw===bindings.physical('KeyE')?'KeyE':raw==='KeyE'?'':raw,e.shiftKey)){e.preventDefault();if(!actions.visible())draw();return}
+ if(code==='KeyZ'&&!showMap&&inVan(w,id)){e.preventDefault();openContextMenu();return}
  if(code==='AltLeft'||code==='Space'){e.preventDefault()}
  if(code==='Tab'){
   e.preventDefault()
@@ -954,12 +955,14 @@ function drawFrame(updateHud:boolean){
  const [vx,vy]=xy(x,y)
  c.save()
  const clipped=clipVehicleBehindExteriors(c,vehicleOccluders,xy,{x:vx,y:vy,frontDepth:xy(front.x,front.y)[1]},k)
- paintVehicle(c,vx,vy,k,angle,{powered:w.fixed,yaw,cargoOpen:w.vehicleStatus?.cargoOpen,frontBody:w.vehicleStatus?.frontBody,windows:w.vehicleStatus?.windows})
+ const occupants=Object.fromEntries(([0,1,2] as VanSeat[]).flatMap(seat=>{const actor=w.players[seatOccupant(w,seat)];return actor?.online&&!actor.vital.deceased?[[seat,{look:actor.profile.look,clothing:actor.clothing}]]:[]}))
+ paintVehicle(c,vx,vy,k,angle,{powered:w.fixed,yaw,cargoOpen:w.vehicleStatus?.cargoOpen,frontBody:w.vehicleStatus?.frontBody,windows:w.vehicleStatus?.windows,occupants})
  c.restore()
  const [u,v]=xy(x,y,2.7),speed=s.speed??0
  const occupancy=w.geo?' · '+vanCount(w)+'/'+vanCapacity:''
- const vanLabel=w.fixed?(w.geo&&inVan(w,id)?(passengerSeat(w,id)!==undefined?'Пассажир':'Фургон')+' · '+(speed<-.1?'R ':'')+Math.round(Math.abs(speed)*3.6)+' км/ч'+occupancy:'Фургон'+occupancy):'Фургон • 0 В'
+ const vanLabel=w.fixed?(w.geo&&inVan(w,id)?(vanSeatShort[vanSeat(w,id)!])+' · '+(speed<-.1?'R ':'')+Math.round(Math.abs(speed)*3.6)+' км/ч'+occupancy:'Фургон'+occupancy):'Фургон • 0 В'
  if(!clipped.hidesBody||inVan(w,id)||dist(p,s)<3.2)label(u,v,vanLabel,'#ffc373')
+ if(w.geo&&inVan(w,id)&&keys.has('AltLeft'))label(u,v-k*.55,([0,1,2] as VanSeat[]).map(seat=>vanSeatShort[seat]+': '+(w.players[seatOccupant(w,seat)]?.profile.call??'—')).join(' · '),'#dfd6b7')
  });return}
  if(scene)return
  const near=inside(p,s)||dist(p,door(s))<5||dist(p,s)<10
@@ -1238,7 +1241,7 @@ function drawFrame(updateHud:boolean){
  const injuries=p.body.map((z,i)=>z.trauma?zones[i]+' · '+z.wound+' · '+Math.ceil(z.trauma)+(z.bandaged?' · бинт':z.loss?' · −'+z.loss+'/с':''):'').filter(Boolean)
  const loss=lossRate(p)
  const status=[]
- if(w.vehicleStatus&&(inVan(w,id)||dist(p,w.sites[1])<3.2&&visible(w,p,w.sites[1]))){const van=w.vehicleStatus;status.push((passengerSeat(w,id)!==undefined?'Пассажир · место '+(passengerSeat(w,id)!+1)+'/3 · ':'Фургон · ')+(van.fuelMl/1000).toFixed(1)+' л'+(van.low?' · низкий запас':'')+' · '+Math.round(Math.abs(w.sites[1].speed??0)*3.6)+' км/ч');if(van.tyre!==undefined&&van.tyre<35)status.push('Изношенные шины · '+van.tyre+'%');if(van.windows&&(van.windows.left.open||van.windows.right.open))status.push('Стёкла · '+[van.windows.left.open?(van.windows.left.condition===0?'левое разбито':'левое открыто'):'',van.windows.right.open?(van.windows.right.condition===0?'правое разбито':'правое открыто'):''].filter(Boolean).join(' · '));if(van.frontBody!==undefined&&van.frontBody<95)status.push('Повреждён кузов · '+van.frontBody+'%');if(van.brakeCondition!==undefined&&van.brakeCondition<65)status.push('Износ тормозов · '+van.brakeCondition+'%');if(van.oilLocked)status.push('Мотор заглох · проверьте смазку');else if(van.lowOilPressure)status.push('Низкое давление масла'+(van.oilLeak?' · течь':''));else if(van.oilLeak)status.push('Течь масла');if(van.electricalLocked)status.push('Двигатель заглох · пропала зарядка');else if(van.batteryFault)status.push(van.batteryFault==='charge'?'АКБ · низкий заряд'+(van.charging?' · заряжается':''):van.batteryFault==='broken'?'АКБ разрушена':'Нет АКБ');else if(van.generatorFault&&inVan(w,id))status.push('Ремень повреждён · нет зарядки');if(van.lowFluids&&!van.heatLocked&&!van.coolantLeak&&!van.lowOilPressure&&!van.oilLocked)status.push('Мало жидкостей · тяга ограничена');if(van.engineTempC!==undefined&&(inVan(w,id)||van.heatLocked||van.coolantLeak||van.engineTempC>=100))status.push('Мотор ~'+van.engineTempC+' °C'+(van.heatLocked?' · ЗАГЛОХ':van.engineTempC>=100?' · перегрев':'')+(van.coolantLeak?' · течь':'')+(van.heatLocked||van.coolantLeak?' · ОЖ '+(van.coolantMl/1000).toFixed(1)+' л':''))}
+ if(w.vehicleStatus&&(inVan(w,id)||dist(p,w.sites[1])<3.2&&visible(w,p,w.sites[1]))){const van=w.vehicleStatus;status.push((inVan(w,id)?vanSeatShort[vanSeat(w,id)!]+' · '+bindings.label('KeyZ')+' места · ':'Фургон · ')+(van.fuelMl/1000).toFixed(1)+' л'+(van.low?' · низкий запас':'')+' · '+Math.round(Math.abs(w.sites[1].speed??0)*3.6)+' км/ч');if(van.tyre!==undefined&&van.tyre<35)status.push('Изношенные шины · '+van.tyre+'%');if(van.windows&&(van.windows.left.open||van.windows.right.open))status.push('Стёкла · '+[van.windows.left.open?(van.windows.left.condition===0?'левое разбито':'левое открыто'):'',van.windows.right.open?(van.windows.right.condition===0?'правое разбито':'правое открыто'):''].filter(Boolean).join(' · '));if(van.frontBody!==undefined&&van.frontBody<95)status.push('Повреждён кузов · '+van.frontBody+'%');if(van.brakeCondition!==undefined&&van.brakeCondition<65)status.push('Износ тормозов · '+van.brakeCondition+'%');if(van.oilLocked)status.push('Мотор заглох · проверьте смазку');else if(van.lowOilPressure)status.push('Низкое давление масла'+(van.oilLeak?' · течь':''));else if(van.oilLeak)status.push('Течь масла');if(van.electricalLocked)status.push('Двигатель заглох · пропала зарядка');else if(van.batteryFault)status.push(van.batteryFault==='charge'?'АКБ · низкий заряд'+(van.charging?' · заряжается':''):van.batteryFault==='broken'?'АКБ разрушена':'Нет АКБ');else if(van.generatorFault&&inVan(w,id))status.push('Ремень повреждён · нет зарядки');if(van.lowFluids&&!van.heatLocked&&!van.coolantLeak&&!van.lowOilPressure&&!van.oilLocked)status.push('Мало жидкостей · тяга ограничена');if(van.engineTempC!==undefined&&(inVan(w,id)||van.heatLocked||van.coolantLeak||van.engineTempC>=100))status.push('Мотор ~'+van.engineTempC+' °C'+(van.heatLocked?' · ЗАГЛОХ':van.engineTempC>=100?' · перегрев':'')+(van.coolantLeak?' · течь':'')+(van.heatLocked||van.coolantLeak?' · ОЖ '+(van.coolantMl/1000).toFixed(1)+' л':''))}
  if(w.geo&&(sky.precip>=.045||sky.tempC<6||sky.tempC>=30)){
   const air=(sky.tempC>=0?'+':'')+Math.round(sky.tempC)+' °C'
   status.push((sky.precip<.045?'Воздух':sky.snow?'Снег':sky.precip>.67?'Ливень':'Дождь')+' · '+air)

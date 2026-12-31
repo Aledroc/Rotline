@@ -1,4 +1,5 @@
-import {inVan} from '../worldgen/van-seats.ts'
+import {inVan,seatOccupant,seatRevision,vanSeatLabel,type VanSeat} from '../worldgen/van-seats.ts'
+import {switchVanSeat,switchVanSeatReason} from '../worldgen/van-control.ts'
 import {wound} from '../survival/trauma.ts'
 import {armPain,freeHands} from '../survival/model.ts'
 import {emit} from '../sound/events.ts'
@@ -333,7 +334,14 @@ export function pumpOptions(w:World,id:string):Option[]{
 }
 export function roomOptions(w:World,id:string){
  const p=w.players[id]
- if(!p||!w.geo?.interiors||inVan(w,id)||p.track||!p.online)return []
+ if(!p||!w.geo?.interiors||!p.online)return []
+ if(inVan(w,id)){
+  const generation=seatRevision(w),van=w.sites[1],pick=choice(w,p,{id:'vehicle/seats/'+generation},'Места фургона',van)
+  return ([0,1,2] as VanSeat[]).map(seat=>{const occupant=seatOccupant(w,seat),name=occupant?w.players[occupant]?.profile.call??'Занято':'Свободно'
+   return pick('van-seat-'+seat,vanSeatLabel[seat]+' · '+name,0,()=>{if(!switchVanSeat(w,id,seat,generation))note(w,p,'Место изменилось · выберите снова')},{hands:0,manual:true,reason:switchVanSeatReason(w,id,seat)||undefined})
+  })
+ }
+ if(p.track)return []
  const f=floorAt(w,p)
  const list=f?nearbyFixtures(w,p).flatMap(v=>fixtureOptions(w,id,f,v)):[]
  list.push(...clinicOptions(w,id))

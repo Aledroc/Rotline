@@ -1,6 +1,7 @@
 import {bedAt} from './inventory/bedding-shape.ts'
 import {tentAt} from './inventory/tent-shape.ts'
-import {inVan,passengerSeat,freePassengerSeat,vanCount,type VanPassengers} from './worldgen/van-seats.ts'
+import {vanDoorSeat} from './worldgen/van-seat-door.ts'
+import {inVan,passengerSeat,vanSeatLabel,seatRevision,vanCount,type VanPassengers} from './worldgen/van-seats.ts'
 import {advanceAid} from './survival/aid.ts'
 import {attach,collapse,endOfLife,followTurned,movable,releaseDrag} from './survival/lifecycle.ts'
 import {canSprint,grip,metabolism,conditions,sheltered} from './survival/conditions.ts'
@@ -64,7 +65,7 @@ import {bindScene,carFits,onMap,change,doorwayFree,isOpen,nearbyDoor,planAt,scen
  type GeoState,type GeoSite,type Scene,type Position,type Landmark} from './worldgen/scene.ts'
 import type {Track} from './worldgen/transport.ts'
 import {moveInScene,movementTarget,movementHz,ordinaryWalk} from './worldgen/locomotion.ts'
-import {vanLockedPrompt} from './inventory/van-lock.ts'
+import {vanLocked,vanLockedPrompt} from './inventory/van-lock.ts'
 import {nearVanHull,nearVanHood,nearVanRear,vanHasFuel,starterFailed,type VanStatus} from './worldgen/van-resources.ts'
 import {advanceVanOil,oilFailure,oilStalled} from './worldgen/van-oil.ts'
 import {advanceVanElectrical,batteryFailure,electricalStalled} from './worldgen/van-electrical.ts'
@@ -94,7 +95,7 @@ export type Mob=Position & {
  hp:number,cool:number,uid?:string,remains?:string,origin?:Origin,lootRoot?:string,populationGroup?:string,populationSlot?:number,remoteGoal?:GroupGoal,remoteConsumed?:number,form?:Form,rushUntil?:number,rushReady?:number,callAt?:number,callReady?:number,bashing?:boolean,doorAttack?:{id:string,hitAt:number},grasp?:Grasp,grab?:{target:string,locked:boolean},arms?:[number,number],legs?:[number,number],fallUntil?:number,stagger?:number,heardSeq?:number,heard?:Position & {until:number,seq:number,gate?:string,cost?:number,loss?:number,nextLevel?:number,steps?:SoundStep[],finishPortal?:SoundStep},sight?:Sight,strike?:{start:number,target:string,x:number,y:number,hit:boolean}
 }
 export function fresh(){
- return {rules:defaultRules(''),settlement:settlement(),blood:undefined as (Position & {at:number})[]|undefined,fires:undefined as Position[]|undefined,nextMob:0,traces:[] as Trace[],insights:undefined as Insight|undefined,lost:{} as Record<string,Position>,store:undefined as Ledger|undefined,drops:[] as GroundItem[],exchange:0,offers:[] as {from:string,to:string,item:string,instance?:string,itemRev?:number,until:number,serial:number}[],campaign:campaign(),region:"",version:cfg.version,t:0,players:{} as Record<string,ReturnType<typeof hero>>,profileProofs:undefined as Record<string,string>|undefined,driver:'',vanPassengers:undefined as VanPassengers|undefined,fixed:false,vehicleStatus:undefined as VanStatus|undefined,power:false,sent:false,caseTaken:false,stored:false,spoiled:false,cold:18000,charge:0,fridge:false,lamps:false,radio:false,
+ return {rules:defaultRules(''),settlement:settlement(),blood:undefined as (Position & {at:number})[]|undefined,fires:undefined as Position[]|undefined,nextMob:0,traces:[] as Trace[],insights:undefined as Insight|undefined,lost:{} as Record<string,Position>,store:undefined as Ledger|undefined,drops:[] as GroundItem[],exchange:0,offers:[] as {from:string,to:string,item:string,instance?:string,itemRev?:number,until:number,serial:number}[],campaign:campaign(),region:"",version:cfg.version,t:0,players:{} as Record<string,ReturnType<typeof hero>>,profileProofs:undefined as Record<string,string>|undefined,driver:'',vanPassengers:undefined as VanPassengers|undefined,vanSeatRevision:0,fixed:false,vehicleStatus:undefined as VanStatus|undefined,power:false,sent:false,caseTaken:false,stored:false,spoiled:false,cold:18000,charge:0,fridge:false,lamps:false,radio:false,
  geo:undefined as GeoState|undefined,population:undefined as Population|undefined,projectiles:[] as Projectile[],
  sites:data.sites.map((s,i):GeoSite=>({x:s.xM,y:s.yM,id:s.id,open:false,empty:false,...(i===1?{yaw:0,speed:0}:{})})),
  dead:[] as Remains[],
@@ -251,23 +252,29 @@ export function locker(seed:string,tutorial=false){
 function vehicleInteraction(w:World,id:string,occupant:boolean):(PrimaryTicket & {run:()=>unknown})|undefined{
  const p=w.players[id],van=w.sites[1]
  if(!p||p.hp<=0||p.vital.drag)return
+ const doorSeat=vanDoorSeat(w,p)
  if(occupant){
  if(inVan(w,id)){
   const seat=passengerSeat(w,id),rolling=seat!==undefined&&Math.abs(van.speed??0)>.05,exit=rolling?undefined:vanExitPoint(w,id)
   return {context:contextId('exit-vehicle',van.id,seat??0,rolling,!!exit),label:rolling?'Выход после остановки':exit?(seat===undefined&&vanHeatLocked(w)?'Выйти · дать мотору остыть':seat===undefined&&electricalStalled(w)?'Выйти · пропала зарядка':seat===undefined&&oilStalled(w)?'Выйти · проверьте масло':'Выйти'):'Нет места для выхода',reason:rolling?'Дождитесь полной остановки':exit?undefined:'Сначала остановитесь там, где есть свободный проход',run:()=>leaveVan(w,id)}
  }
- if(w.geo&&w.driver&&nearVanHull(w,p,1.1)&&visible(w,p,van)){
-  const reason=passengerReason(w,id),seat=freePassengerSeat(w)
-  return {context:contextId('board-passenger',van.id,w.driver,seat,reason),label:reason||'Сесть пассажиром · '+vanCount(w)+'/3',reason:reason||undefined,run:()=>boardPassenger(w,id)}
+ if(w.geo&&w.driver&&!vanLocked(w)&&nearVanHull(w,p,1.1)&&visible(w,p,van,false)){
+  const reason=doorSeat===0?'Место водителя занято':doorSeat===undefined?'Подойдите к пассажирской двери':passengerReason(w,id,doorSeat)
+  return {context:contextId('board-passenger',van.id,seatRevision(w),doorSeat,reason),label:reason||'Сесть пассажиром · '+vanSeatLabel[doorSeat as 1|2],reason:reason||undefined,run:()=>{if(doorSeat===1||doorSeat===2)boardPassenger(w,id,doorSeat)}}
  }
   return
  }
  const lockedVan=vanLockedPrompt(w,id);if(lockedVan)return lockedVan
+ if(w.geo&&!w.driver&&(doorSeat===1||doorSeat===2)&&visible(w,p,van,false)){
+  const reason=passengerReason(w,id,doorSeat)
+  return {context:contextId('board-passenger',van.id,seatRevision(w),doorSeat,reason),label:reason||'Сесть пассажиром · '+vanSeatLabel[doorSeat],reason:reason||undefined,run:()=>boardPassenger(w,id,doorSeat)}
+ }
  if(dist(p,van)<3.2&&!w.driver&&visible(w,p,van)){
+ if(w.geo&&doorSeat!==0)return {context:contextId('driver-door',van.id,seatRevision(w)),label:'Подойдите к левой водительской двери',reason:'Место водителя доступно у передней левой двери',run:()=>{}}
  const repair=p.bag.auto_01&&p.bag.tools_04,hasFuel=vanHasFuel(w),fault=starterFailed(w),hot=vanHeatLocked(w)
  const battery=batteryFailure(w),ready=w.geo?!battery:w.fixed,replace=!ready&&!!repair,lube=oilFailure(w)
  const problem=battery==='broken'?'АКБ разрушена':battery==='missing'?'Нет батареи':w.fixed?'АКБ разряжена':'Нужна батарея из мастерской'
- return {context:contextId('van',van.id,ready,!!repair,hasFuel,fault,hot,battery,lube),label:ready?(hot?'Двигатель перегрет':lube==='oil'?'Нет давления масла':lube==='engine'?'Двигатель повреждён':fault?'Двигатель не схватывает':hasFuel?'Сесть за руль':'Нет топлива · заправьте фургон'):replace?'Установить батарею':problem,
+ return {context:contextId('van',van.id,seatRevision(w),ready,!!repair,hasFuel,fault,hot,battery,lube),label:ready?(hot?'Двигатель перегрет':lube==='oil'?'Нет давления масла':lube==='engine'?'Двигатель повреждён':fault?'Двигатель не схватывает':hasFuel?'Сесть за руль':'Нет топлива · заправьте фургон'):replace?'Установить батарею':problem,
   reason:ready&&hot?'Дайте мотору остыть · проверьте охлаждение':ready&&lube?'Проверьте смазку и ресурс мотора в капоте':ready&&fault?'Щелчок под капотом · удерживайте E для осмотра':ready&&!hasFuel?'Нет топлива · используйте ёмкость с бензином':!ready&&!replace?(w.geo?'Осмотрите капот · зарядите или замените АКБ':problem):undefined,run:()=>{
  if(ready){if(hasFuel)boardVan(w,id)}
  else if(replace){readyActor(w,id);installSource(w,id,'auto_01')}

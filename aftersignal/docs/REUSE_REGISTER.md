@@ -347,3 +347,5 @@ Q2.2 vehicle keys: PZ Build39, Spiffospaced, CDDA JSON flags referenced above. R
 Q2.6 furnishing v3: CDDA MAPGEN/intermediate guide, PZ Taylorsville refs above. Conceptual room-role and clustering only, existing native placement/renderer/stock. No code or asset import. Skills procedural-gen, game-visuals, save-systems.
 
 Q2.6 fixture silhouettes: CDDA TILESET/MAPGEN, PZ Taylorsville, original existing Canvas primitives and validated identifiers. Skills create-game-assets/procedural-gen. No imported artwork.
+
+Q2.2 seat interaction: PZ SirenZ/BaseVehicle, CDDA VEHICLES_JSON design principle BOARDABLE; native exact doors, original rig and physical existing vehicle model. No third-party source/asset import.

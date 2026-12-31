@@ -177,6 +177,7 @@ dropCargo(w,w.campaign.carrier)
 // Historic ground vans had no vehicle orientation. Preserve +X (a saved
 // raised lane gets its own bearing); a
 // crash/reconnect never resumes velocity or keeps a disconnected driver.
+w.vanSeatRevision=Number.isSafeInteger(w.vanSeatRevision)&&w.vanSeatRevision>=0?w.vanSeatRevision:0
 parkVan(w)
 if(w.driver)leaveVan(w,w.driver,true)
 w.driver=''

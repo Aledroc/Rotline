@@ -2,12 +2,13 @@
  * Coordinates are metres, local +X toward nose, +Z above ground.
  * Van extents match worldgen/scene.ts carFits(2.4,1.04).
  * No external geometry, brands or server state. */
+import {paintVanOccupants,type VanOccupants} from './van-occupants-art.ts'
 import {vanWindowLook,type VanWindowsRead} from './van-windows.ts'
 type V=[number,number,number]
 type S=[number,number]
 type Facet={pts:V[],normal:V,color:string,edge:string,weight:number,group:number,closed:boolean}
 type Surface=CanvasRenderingContext2D|OffscreenCanvasRenderingContext2D
-export type VehicleVisualState={powered:boolean,yaw?:number,cargoOpen?:boolean,frontBody?:number,windows?:VanWindowsRead}
+export type VehicleVisualState={powered:boolean,yaw?:number,cargoOpen?:boolean,frontBody?:number,windows?:VanWindowsRead,occupants?:VanOccupants}
 export const vanBounds={halfLength:2.4,halfWidth:1.04,height:2.08} as const
 const ink='#263336',rubber='#242b2b',glass='#334f54'
 const faceA='#8c9a8b',faceB='#697972',roof='#c6c6b3',trim='#4d5e59'
@@ -51,6 +52,11 @@ function model(powered:boolean,cargoOpen=false,damage=0,panes:[number,number]=[0
   // Recesses in cargo doors, separate cabin windows, darker inside frames.
   p([[-2.16,1.25],[-2.13,1.79],[-1.93,1.87],[-.39,1.87],[-.33,1.25]],1.001,faceB,2,ink,.028)
   p([[-2.08,1.31],[-2.03,1.78],[-1.92,1.81],[-.45,1.81],[-.39,1.32]],1.005,'#87958a',3,'#a4aa98',.023)
+  // Fixed crew-seat quarter glass inset into the original sliding door.
+  // Operable left/right cabin panes remain separate physical components.
+  p([[-1.34,1.30],[-1.37,1.80],[-.42,1.84],[-.37,1.30]],1.009,glass,3,ink,.035)
+  p([[-1.30,1.34],[-1.32,1.76],[-.45,1.79],[-.41,1.34]],1.012,'#4d6c70',4,'#607b77',.018)
+  p([[-1.28,1.72],[-1.24,1.76],[-.51,1.78],[-.55,1.68]],1.014,'#829590',5,'',0)
   const pane=panes[side===1?0:1]
   p([[.04,1.27],[.02,1.90],[.66,1.91],[.91,1.80],[1.39,1.25]],1.004,pane>=2?'#263632':glass,2,ink,.045)
   if(pane<2){
@@ -225,6 +231,8 @@ export function paintVehicle(c:CanvasRenderingContext2D,x:number,y:number,zoom:n
   const [x,y]=ground(p[0],p[1]);if(i)c.lineTo(x,y);else c.moveTo(x,y)
  }
  c.closePath();c.fill()
- c.drawImage(b,-b.width/2*off,-oy*off,b.width*off,height*off);c.restore()
+ c.drawImage(b,-b.width/2*off,-oy*off,b.width*off,height*off)
+ if(visual.occupants)paintVanOccupants(c,zoom,a,visual.yaw??0,camera,visual.occupants,visual.windows,!!visual.cargoOpen)
+ c.restore()
 }
 

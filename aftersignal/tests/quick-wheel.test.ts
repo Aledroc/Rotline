@@ -7,6 +7,7 @@ import {beginInventory,advanceInventory} from '../inventory/commands.ts'
 import {action,interaction,matchesPrimaryContext,quickVehicleInteraction} from '../sim.ts'
 import {nearVanHood,vanStatus} from '../worldgen/van-resources.ts'
 import {verify} from '../inventory/ledger.ts'
+import {passengerSeat,inVan} from '../worldgen/van-seats.ts'
 import {wheelSegment} from '../hud/vehicle-wheel.ts'
 test('quick choices are exact, private, revisioned, no E priority change and no automatic drinking',()=>{
  const {world:w,owner,partner,can,drink}=quickWheelFixture(['owner','partner']),s=w.store!,p=w.players[owner]
@@ -27,10 +28,10 @@ test('quick choices are exact, private, revisioned, no E priority change and no 
  w.vehicleStatus=vanStatus(w)
  assert.notEqual(quickIdentity(get(owner).options.find(o=>o.id==='refuel')!),quickIdentity(opt))
  assert.ok(action(w,owner,'KeyE',{x:0,y:0},false,undefined,Math.random,undefined,ticket.context)!==false)
- assert.equal(w.driver,owner)
+ assert.equal(passengerSeat(w,owner),1);assert.equal(w.driver,'')
  assert.equal(matchesPrimaryContext(w,owner,ticket.context),false)
  const exit=quickVehicleInteraction(w,owner)!;assert.ok(matchesPrimaryContext(w,owner,exit.context))
- action(w,owner,'KeyE',{x:0,y:0},false,undefined,Math.random,undefined,exit.context);assert.equal(w.driver,'')
+ action(w,owner,'KeyE',{x:0,y:0},false,undefined,Math.random,undefined,exit.context);assert.ok(!inVan(w,owner));assert.equal(w.driver,'')
  assert.ok(verify(s))
  assert.equal(new Set(Array.from({length:6},(_,i)=>wheelSegment(i,6).d)).size,6)
  console.log('Private exact canister and stale identity, legacy E priority maintained at real mapped fuel station, explicit current vehicle seat/exit token, no automatic drinking.')

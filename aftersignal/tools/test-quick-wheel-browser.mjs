@@ -28,7 +28,8 @@ await playtest({world,port:5331,production:true},async({open,read})=>{
  // Primarily E is pump inspection here; explicit wheel selection uses same
  // native seat operation rather than silently auto-targeting the pump.
  await show(a);await a.page.locator('[data-quick="seat"][aria-disabled="false"]').waitFor()
- await a.page.keyboard.press('Home');assert.equal(await choice(a,'seat').getAttribute('aria-current'),'true');await a.page.keyboard.press('Enter');await a.wait((p,w)=>w.driver===owner,'keyboard real driver entry')
+ await a.page.keyboard.press('Home');assert.equal(await choice(a,'seat').getAttribute('aria-current'),'true');await a.page.keyboard.press('Enter');await a.wait((p,w)=>w.vanPassengers?.[0]===owner,'keyboard real right passenger entry')
+ await a.page.keyboard.press('z');const driver=a.page.locator('#actions button').filter({hasText:'Водительское'});await driver.waitFor();await driver.click();await a.wait((p,w)=>w.driver===owner,'switch to empty driver seat')
  await show(a);await a.shot('wheel-vehicle-seated')
  await choice(a,'seat').click();await a.wait((p,w)=>!w.driver,'real exit')
  await show(a);await a.page.keyboard.press('Escape');await a.page.locator('#quickWheel').waitFor({state:'hidden'})

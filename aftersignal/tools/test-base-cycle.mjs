@@ -60,7 +60,7 @@ await playtest({world,port:5288},async({open,read,restart})=>{
  await b.page.keyboard.press('i');await a.page.bringToFront()
  await page.locator('#use').filter({hasText:'Открыть дверь'}).waitFor();await page.keyboard.press('k');await a.wait((_,w)=>w.sites[0].open,'remapped interaction opens real door')
  await approach(a,{x:900,y:911.4,level:0},()=>page.locator('#use').filter({hasText:'Сесть за руль'}).isVisible());await page.keyboard.press('k');await b.wait((_,w)=>w.driver===ids[0],'builder boards')
- await approach(b,{x:899,y:911.4,level:0},()=>b.page.locator('#use').filter({hasText:'Сесть пассажиром'}).isVisible());await b.page.keyboard.press('e');await a.wait((_,w)=>passengerSeat(w,ids[1])===1,'actual second seat')
+ await approach(b,{x:899,y:911.4,level:0},()=>b.page.locator('#use').filter({hasText:'Сесть пассажиром · Заднее'}).isVisible());await b.page.keyboard.press('e');await a.wait((_,w)=>passengerSeat(w,ids[1])===2,'actual rear side seat')
  const start={...a.world.sites[1]};await page.bringToFront();await page.keyboard.down('s');await b.wait((p,w)=>dist(w.sites[1],start)>1.2&&Math.abs(w.sites[1].speed)>1&&dist(p,w.sites[1])<.001,'actual shared ride',10000)
  await b.shot('base-shared-ride');await page.keyboard.up('s');await a.wait((_,w)=>w.sites[1].speed===0,'safe stop');const parked={...a.world.sites[1]};assert.ok(dist(read().sites[1],parked)<.01,'confirmed parked pose saved before frame')
  const sockets=[0,0],frames=[a.frames,b.frames]

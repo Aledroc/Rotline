@@ -1,5 +1,6 @@
 /** Authoritative van adapter for geographic districts. The archived flat
  * district keeps its old movement/reach behaviour for saved routes. */
+import {visible} from '../sim.ts'
 import type {World,Point} from '../sim.ts'
 import {carObstruction,onMap,sceneOf,traversable,type Position,type Scene} from './scene.ts'
 import {nextSurface,streetsOf,type Track} from './transport.ts'
@@ -13,7 +14,8 @@ import {vanLocked} from '../inventory/van-lock.ts'
 import {closeVehicleCargo} from '../inventory/van-cargo.ts'
 import {flushWheelWear} from './van-wheels.ts'
 import {vanHeatLocked} from './van-cooling.ts'
-import {freePassengerSeat,inVan,passengerSeat} from './van-seats.ts'
+import {vanDoorSeat,vanSeatDoorOffset} from './van-seat-door.ts'
+import {inVan,passengerSeat,vanSeat,vanSeatLabel,seatOccupant,seatRevision,seatChanged,type VanSeat} from './van-seats.ts'
 import {advanceVan,normalizeYaw,vanFitsLane,vanPhysics,type VanPose,type VanSurface} from './van-dynamics.ts'
 const radius=Math.hypot(vanPhysics.halfLength,vanPhysics.halfWidth)+.09
 const position=(p:Position)=>({x:p.x,y:p.y,level:p.level??0,track:p.track?{...p.track}:undefined})
@@ -48,30 +50,62 @@ export function driveVan(w:World,id:string,d:Point,tiles:RegionStream|undefined,
  Object.assign(van,next);Object.assign(p,position(next));syncVanPassengers(w)
  if(impact>=3)impactVanFront(w,impact)
 }
-export function boardVan(w:World,id:string){
- const p=w.players[id]
- if(!p||w.driver||vanLocked(w)||inVan(w,id)||(w.geo?!!batteryFailure(w):!w.fixed)||!vanHasFuel(w)||starterFailed(w)||vanHeatLocked(w)||electricalStalled(w)||oilFailure(w)||oilStalled(w))return false
- if(!drawStartup(w))return false
+function driverReady(w:World){return !(w.geo?batteryFailure(w):!w.fixed)&&vanHasFuel(w)&&!starterFailed(w)&&!vanHeatLocked(w)&&!electricalStalled(w)&&!oilFailure(w)&&!oilStalled(w)}
+function takeDriver(w:World,id:string){
+ if(!driverReady(w)||!drawStartup(w))return false
  parkVan(w);closeVehicleCargo(w);wearStarter(w);w.driver=id;w.fixed=true
- Object.assign(p,position(w.sites[1]))
+ const p=w.players[id];Object.assign(p,position(w.sites[1]));p.aiming=false;p.motion.pace=0;p.motion.quiet=false
  return true
 }
-/** Passengers board only during a genuine stop, with a free seat and physical
- * reach of this hull. The driver owns steering/throttle/fuel exactly as before. */
-export function passengerReason(w:World,id:string){
+export function boardVan(w:World,id:string){
  const p=w.players[id],van=w.sites[1]
- if(!w.geo||!w.driver||!p?.online||p.hp<=0||inVan(w,id)||!nearVanHull(w,p,1.1))return 'Подойдите к фургону'
+ if(!p||!p.online||p.hp<=0||p.vital.down||p.vital.deceased||w.driver||vanLocked(w)||inVan(w,id)||p.carry.cart)return false
+ if(w.geo&&(Math.abs(van.speed??0)>.05||vanDoorSeat(w,p)!==0||!visible(w,p,van,false)))return false
+ if(!takeDriver(w,id))return false
+ seatChanged(w);return true
+}
+/** A cold/engine-less vehicle can still be occupied from the matching
+ * passenger door. A driver need not already be present. */
+export function passengerReason(w:World,id:string,target?:1|2){
+ const p=w.players[id],van=w.sites[1],seat=p&&vanDoorSeat(w,p)
+ if(!w.geo||!p?.online||p.hp<=0||p.vital.down||p.vital.deceased||inVan(w,id)||!nearVanHull(w,p,1.1)||!visible(w,p,van,false))return 'Подойдите к фургону'
+ if(vanLocked(w))return 'Фургон заперт'
  if(Math.abs(van.speed??0)>.05)return 'Дождитесь остановки фургона'
  if(p.carry.cart)return 'Сначала оставьте тележку'
- if(!freePassengerSeat(w))return 'Все 3 места заняты'
+ if(seat!==1&&seat!==2||target!==undefined&&seat!==target)return 'Подойдите к соответствующей пассажирской двери'
+ if(seatOccupant(w,seat))return 'Это место занято'
  return ''
 }
-export function boardPassenger(w:World,id:string){
- if(passengerReason(w,id))return false
- const seat=freePassengerSeat(w)!,p=w.players[id]
+export function boardPassenger(w:World,id:string,target?:1|2){
+ if(passengerReason(w,id,target))return false
+ const p=w.players[id],seat=vanDoorSeat(w,p) as 1|2
  ;(w.vanPassengers??=['',''])[seat-1]=id
- Object.assign(p,position(w.sites[1]));p.aiming=false;p.motion.pace=0;p.motion.quiet=false
- return true
+ closeVehicleCargo(w);Object.assign(p,position(w.sites[1]));p.aiming=false;p.motion.pace=0;p.motion.quiet=false
+ seatChanged(w);return true
+}
+export function switchVanSeatReason(w:World,id:string,target:VanSeat){
+ const p=w.players[id],seat=vanSeat(w,id)
+ if(!w.geo||seat===undefined||!p?.online||p.hp<=0||p.vital.down||p.vital.deceased)return 'Сначала сядьте в фургон'
+ if(seat===target)return 'Ваше место'
+ if(seatOccupant(w,target))return 'Место занято'
+ if(Math.abs(w.sites[1].speed??0)>.05)return 'Остановите фургон'
+ if(vanLocked(w))return 'Фургон заперт'
+ if(target===0&&!driverReady(w))return 'Двигатель не готов к запуску'
+ return ''
+}
+/** One authoritative transition; stale tickets cannot take a newly occupied
+ * seat. Starting from a passenger seat uses the same real battery/fuel path. */
+export function switchVanSeat(w:World,id:string,target:VanSeat,expected:number){
+ if(seatRevision(w)!==expected||switchVanSeatReason(w,id,target))return false
+ const from=vanSeat(w,id)!
+ if(target===0){if(!takeDriver(w,id))return false;w.vanPassengers![from-1]=''}
+ else {
+  if(from===0){parkVan(w);w.driver='';clearElectricalStall(w);clearOilStall(w)}
+  else w.vanPassengers![from-1]=''
+  ;(w.vanPassengers??=['',''])[target-1]=id
+ }
+ const p=w.players[id];p.aiming=false;p.motion.pace=0
+ seatChanged(w);return true
 }
 function syncVanPassengers(w:World){
  const van=w.sites[1]
@@ -89,7 +123,8 @@ export function vanExitPoint(w:World,id:string):Position|undefined{
  // Side doors first; front/back and diagonal clear spots are fallbacks
  // for narrow raised roads. All exits lie just outside the original hull.
  const l=vanPhysics.halfLength+.48,r=vanPhysics.halfWidth+.48
- for(const [a,b] of [[0,r],[0,-r],[-l,0],[l,0],[-l*.5,r],[-l*.5,-r],[l*.5,r],[l*.5,-r]]){
+ const seat=vanSeat(w,id),prefer=vanSeatDoorOffset(seat??0),preferred:[number,number]=[prefer[0],prefer[1]*r]
+ for(const [a,b] of [preferred,[prefer[0],-prefer[1]*r] as [number,number],[0,r],[0,-r],[-l*.5,r],[-l*.5,-r],[-l,0],[l,0],[l*.5,r],[l*.5,-r]]){
   const point:Position={x:van.x+front.x*a+side.x*b,y:van.y+front.y*a+side.y*b,level:van.level??0}
   const track=nextSurface(scene,w,van,point,false)
   if(track===null||(track?.deck??0)!==(van.track?.deck??0))continue
@@ -112,5 +147,5 @@ export function leaveVan(w:World,id:string,forced=false){
  if(p&&w.geo)Object.assign(p,point??position(w.sites[1]))
  if(seat!==undefined)w.vanPassengers![seat-1]=''
  else {w.driver='';clearElectricalStall(w);clearOilStall(w)}
- return true
+ seatChanged(w);return true
 }
