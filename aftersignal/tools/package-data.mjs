@@ -16,6 +16,7 @@ const publish=(name,digest)=>{
 for(const area of manifest.areas)publish(area.path,area.sha256)
 publish('report.json',manifest.reportDigest)
 publish('manifest.json')
+publish('krasnodar.json.gz','dcdb7b29c8017f914b3c952163613b910b0ac81cfc535a184885dedc87ea8595')
 copyFileSync('LICENSES.md','dist/LICENSES.md')
 appendFileSync('dist/THIRD-PARTY-NOTICES.md','\n\n'+readFileSync('LICENSES.md','utf8'))
 // Pinned MIT RFC6902 implementation is bundled in client and standalone server.

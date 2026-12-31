@@ -3,7 +3,8 @@
  * from user-provided URLs, no automatic public-service rotation or synthetic
  * fallback. Call from the existing two-at-a-time district generation worker. */
 import {createHash,randomBytes} from 'node:crypto'
-import {mkdir,open,readdir,stat,link,unlink} from 'node:fs/promises'
+import {gunzipSync} from 'node:zlib'
+import {readFile,mkdir,open,readdir,stat,link,unlink} from 'node:fs/promises'
 import {dirname,resolve,join} from 'node:path'
 import {projector,unwrap,type Location} from './geo.ts'
 import {worldBounds,grow} from './spatial.ts'
@@ -121,8 +122,9 @@ export function parseOverpass(raw:string|Uint8Array):Parsed{
 const sha=(raw:Uint8Array|string)=>createHash('sha256').update(raw).digest('hex')
 const cachePath=()=>resolve(process.env.ROTLINE_OSM_CACHE||join(dirname(resolve(process.env.SAVE||'world.json')),'.rotline-osm-cache'))
 const loopback=(u:URL)=>['localhost','127.0.0.1','[::1]'].includes(u.hostname)
+const defaultEndpoint='https://overpass.private.coffee/api/interpreter'
 function configuredEndpoint(){
- const configured=process.env.ROTLINE_OSM_ENDPOINT?.trim()??'https://overpass.private.coffee/api/interpreter'
+ const configured=process.env.ROTLINE_OSM_ENDPOINT?.trim()??defaultEndpoint
  if(!configured||configured==='off')throw err('NOT_CONFIGURED','Провайдер OpenStreetMap не настроен на сервере')
  let u:URL;try{u=new URL(configured)}catch{throw err('NOT_CONFIGURED','Неверный адрес настроенного провайдера OSM')}
  if(!(u.protocol==='https:'||u.protocol==='http:'&&loopback(u)&&/^http:\/\/(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?\//i.test(configured))||u.username||u.password||u.search||u.hash||!u.hostname||!u.pathname.endsWith('/interpreter'))throw err('NOT_CONFIGURED','Провайдер OSM должен быть доверенным HTTPS /interpreter (HTTP только loopback)')
@@ -199,6 +201,13 @@ export function loadOsmLayer(centre:Location):Promise<OsmSnapshot>{
  const dir=cachePath(),file=join(dir,sha(queryVersion+'\0'+centreId(centre))+'.osm-snapshot'),old=pending.get(file)
  if(old)return old;if(pending.size>=maxActive)return Promise.reject(err('BUSY','Подготовка других OSM-районов · повторите позже'))
  const task=(async()=>{const hit=await readCache(file,centre);if(hit)return hit
+  // A pinned world always wins. Explicit custom providers retain their own data.
+  const endpoint=process.env.ROTLINE_OSM_ENDPOINT?.trim()
+  if(centre.lat===45.04&&centre.lon===38.98&&(endpoint===undefined||endpoint===defaultEndpoint||endpoint==='off')){
+   const packed=await readFile(new URL('../geo/krasnodar.json.gz',import.meta.url))
+   if(sha(packed)!=='dcdb7b29c8017f914b3c952163613b910b0ac81cfc535a184885dedc87ea8595')throw err('INVALID','Повреждён снимок Краснодара')
+   return snapshot(gunzipSync(packed,{maxOutputLength:rawLimit}),centre,false)
+  }
   configuredEndpoint();await budget(dir);const raw=await download(centre),parsed=parseOverpass(raw)
   if(parsed.testFixture&&!loopback(configuredEndpoint()))throw err('INVALID','Тестовые данные допустимы только из локального mock-провайдера')
   // Validate conversion before committing the raw snapshot. If another worker

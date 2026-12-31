@@ -12,7 +12,8 @@ await playtest({port:5339,production:true},async({open})=>{
  const prefix=forest?'44.7126,39.5559':city?'45.04,38.98':coast?'4.7633':'47.142'
  await p.locator('#search').fill(forest?'44.7126, 39.5559':city?'Краснодар':coast?'4.7633, -2.0022':'47.142, 9.522')
  const response=p.waitForResponse(r=>r.url().includes('/region-preview?')&&decodeURIComponent(r.url()).includes('osm-'+prefix),{timeout:60000})
- await p.locator('#find').click()
+ if(city&&process.argv.includes('--shortcut'))await p.locator('#real button').filter({hasText:'Краснодар'}).click()
+ else await p.locator('#find').click()
  const res=await response,data=await res.json()
  assert.ok(res.ok(),data.error)
  assert.equal(data.header.kind,'osm')
@@ -20,6 +21,13 @@ await playtest({port:5339,production:true},async({open})=>{
  await p.locator('#previewButtons').waitFor()
  console.log('OSM',data.header.count-data.header.modeled,'modeled',data.header.modeled)
  await a.shot(forest?'osm-forest':city?'osm-krasnodar':coast?'osm-coast':'osm-live')
+ if(city){
+  assert.equal(data.header.id,'osm-45.04,38.98~map')
+  assert.ok(data.header.count>data.header.modeled)
+  await p.locator('#planet').press('ArrowRight')
+  await p.locator('#landingStatus').filter({hasText:'Точка высадки'}).waitFor()
+  await a.shot('osm-krasnodar-house')
+ }
  await p.locator('#accept').click()
  await a.enter()
  await a.wait((_,w)=>w.region===data.header.id,'live OSM district',25000)

@@ -347,6 +347,10 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 Исходники героя в assets/svg/hero созданы для Rotline. Формы в characters/shapes.ts, компоновка, цвета, привязки и движения в characters/rig.ts, сборщик tools/actor-art.mjs. Восемь направлений и лист частей зарегистрированы в assets.json. Варианты голоса в characters/portrait.ts и звуковые импульсы в sound/contact.ts получены программным синтезом Web Audio, версия мира 12. Записей исполнителей и семплов сторонних библиотек в них нет.
 
+### Краснодар · 45.04, 38.98
+
+geo/krasnodar.json.gz · © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Снимок 2026-12-24T06:36:50.000Z через overpass.private.coffee. Сохранены узлы, пути, отношения и теги игрового импортёра.
+
 ### Районы OSM по запросу
 
 При настроенном разрешённом Overpass-провайдере новые географические участки извлекаются из OpenStreetMap для текущего 2 × 2 км района; сохраняются неизменяемые локальные снимки исходных данных с метаданными и SHA-256. © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). При распространении производной геобазы вместе с сервером необходимо предоставить её и исходный закреплённый снимок на тех же условиях. Игровая генерация и программный код остаются отдельными. Файл `tests/fixtures/osm-provider-krasnodar.json` — специально искусственная тестовая геометрия, не карта Краснодара и не OSM-данные.
