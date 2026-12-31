@@ -1,5 +1,6 @@
 import {clean,dress,functionOf} from '../survival/trauma.ts'
 import {besideFire,sharedMeal} from '../survival/conditions.ts'
+import {stoveHeat} from './stove.ts'
 import {practice,talent} from '../characters/growth.ts'
 import {definition,tickHour,waterTypes} from './catalog.ts'
 import {bin,consume,move,touch,line} from './ledger.ts'
@@ -77,7 +78,7 @@ function portion(s:Ledger,v:Thing){
 }
 export function cookingHeat(w:World,id:string){
  const p=w.players[id]
- return Math.hypot(w.sites[0].x-p.x,w.sites[0].y-p.y)<=1.4&&w.power&&w.charge>0||(p.heatUntil??0)>w.t||besideFire(w,p)
+ return Math.hypot(w.sites[0].x-p.x,w.sites[0].y-p.y)<=1.4&&w.power&&w.charge>0||(p.heatUntil??0)>w.t||besideFire(w,p)||stoveHeat(w,p,true)
 }
 export function nourishment(w:World,id:string,v:Thing,other?:Thing):string|undefined{
  const s=w.store!,p=w.players[id],d=definition(v.definitionId)

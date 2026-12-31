@@ -21,6 +21,7 @@ import {freeHands as clinicHands} from '../survival/model.ts'
 import {clinicKey,supplyKey,clinicCap,clinicSpeech,nearClinic,donateClinic,openClinic,type Supply} from '../community/clinic.ts'
 import {residentAt,residentKey,nearResident,talkResident} from '../community/resident.ts'
 import {bindWindowJob,finishWindowJob,reserveWindow,windowOp,windowReason,windowStrength,boltStrength} from './window-work.ts'
+import {kitchenStove,stoveTicks,stoveReason,stoveStatus,reserveStove,bindStoveJob,finishStove,extinguishStove} from '../inventory/stove.ts'
 import {ordinaryFridge,mountColdPower,switchColdPower,removeColdPower} from '../inventory/refrigerator.ts'
 import {medicalRoom,isMedicalStorage} from "../survival/medical-station.ts"
 import {nearVanHull} from '../worldgen/van-resources.ts'
@@ -187,6 +188,12 @@ function fixtureOptions(w:World,id:string,f:Interior,v:Fixture){
  const state=w.geo!.changes[v.id]??{}
  const def=palette[v.kind]
  const pick=choice(w,p,v,v.name,v.face)
+ if(kitchenStove(f,v)){
+  const on=stoveTicks(w,v.id)>0,stove=choice(w,p,v,'Кухонная печь',v.face)
+  if(on)list.push(stove('stove-stop','Погасить печь',.8,()=>{const code=extinguishStove(w,id,v.id);if(code)note(w,p,code)}, {noise:2,manual:true,reason:stoveReason(w,id,v.id,false)||undefined}))
+  else list.push(stove('stove-start','Запустить печь',2.5,()=>{}, {noise:2,hands:2,manual:true,tool:'1 доска на полу рядом · спички или зажигалка',reason:stoveReason(w,id,v.id,true)||undefined}))
+  list.push(stove('stove-inspect','Осмотреть печь',0,()=>note(w,p,stoveStatus(w,v.id),5),{hands:0,manual:true}))
+ }
  if(v.link){
   for(const plan of v.link){
    const dest=availableLink(w,p,v,plan)
@@ -367,11 +374,14 @@ export function useRoom(w:World,id:string,intent:Intent){
  const window=windowOp(option.op)?localWalls(w,p).find(e=>e.id===option.subject&&e.kind===(option.op==='install-door-bolt'?'door':'window')):undefined
  const reservation=window&&windowOp(option.op)?reserveWindow(w,id,window,option.op):undefined
  if(windowOp(option.op)&&(!reservation||typeof reservation==='string')){note(w,p,typeof reservation==='string'?reservation:'Преграда недоступна');return true}
+ const stovePlan=option.op==='stove-start'?reserveStove(w,id,option.subject):undefined
+ if(typeof stovePlan==='string'){note(w,p,stovePlan);return true}
  const {x,y,level}=p
  if(option.seconds){
   p.job={...intentOf(option),until:w.t+Math.ceil(option.seconds*20),start:w.t,origin:{x,y,level},damage:p.hp}
   if(intent.choice!==undefined)selectedJobs.set(p.job,intent.choice)
   if(reservation&&typeof reservation!=='string')bindWindowJob(p.job,reservation)
+  if(stovePlan)bindStoveJob(p.job,stovePlan)
   if(option.op==='force')event(w,p,'scrape',option.noise)
  }else{
   option.execute()
@@ -395,6 +405,11 @@ export function workRoom(w:World,id:string,moving:boolean){
   const result=finishWindowJob(w,id,job)
   if(result){cancelRoomJob(w,p,result);return true}
   delete p.job;event(w,option.point,'use',option.noise,option.op==='window'?(option.label.startsWith('Закрыть')?'window-close':'window-open'):option.op);return true
+ }
+ if(job.op==='stove-start'){
+  const code=finishStove(w,id,job)
+  if(code){cancelRoomJob(w,p,code);return true}
+  delete p.job;event(w,option.point,'use',option.noise,option.op);return true
  }
  delete p.job
  option.execute()

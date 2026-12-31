@@ -1,5 +1,6 @@
 import {bedAt,bedComfort,bedWarmth} from '../inventory/bedding-shape.ts'
 import {tentAt} from '../inventory/tent-shape.ts'
+import {stoveHeat} from '../inventory/stove.ts'
 import {inVan} from '../worldgen/van-seats.ts'
 import {dropReloadHand} from '../inventory/long-reload.ts'
 import {day,hour,level,trait,panicFactor,heatLoss,recoveryBoost} from '../characters/growth.ts'
@@ -31,7 +32,7 @@ export function besideFire(w:World,p:Hero,range=1.6){
  return w.store?.spots?.some(q=>q.kind==='fire'&&q.until>w.t&&dist(q,p)<=range&&visible(w,p,q,false))
 }
 export function warmth(w:World,p:Hero){
- return (p.heatUntil??0)>w.t||besideFire(w,p)||w.power&&w.charge>0&&w.store?.base.heat&&
+ return (p.heatUntil??0)>w.t||besideFire(w,p)||stoveHeat(w,p)||w.power&&w.charge>0&&w.store?.base.heat&&
  dist(p,w.sites[0])<2.8&&visible(w,p,w.sites[0],false)
 }
 export function panic(p:Hero,amount:number,t:number){

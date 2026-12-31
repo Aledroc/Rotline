@@ -6,6 +6,7 @@ import {isOpen,pointOf,sceneOf,siteFor,traversable,type Plan,type Position} from
 import {zoneAt} from './layout.ts'
 import {unproject,corners,width,depth} from './geometry.ts'
 import {palette,type Surface} from './presets.ts'
+import {kitchenStove,stoveTicks} from '../inventory/stove.ts'
 import type {Fixture,Interior,Partition,Zone} from './model.ts'
 
 const tones:Record<Surface,[string,string,string]>={
@@ -155,6 +156,22 @@ function model(w:World,v:Fixture,f:Interior,highlight:boolean,tools:DistrictTool
     face(x+.03,z+h*.2,x+.18,z+h*.217,'#6e786f')
    }
   }
+ }else if(kitchenStove(f,v)){
+  // Enamel cooker and matching preparation counter share the existing
+  // furniture footprint. Ring geometry follows its actual isometric axes.
+  const on=stoveTicks(w,v.id)>0
+  solid(.02,.02,.98,.98,.07,high-.12,'#8c9690','#4b625e','#364946')
+  solid(.03,.02,.56,.98,high-.12,high,'#c2c8b3','#88988d','#546e68')
+  solid(.58,0,.98,1,high-.1,high,...wood)
+  for(const x of [.18,.42]){
+   const ring=(r:number,col:string)=>{const points=Array.from({length:24},(_,i)=>{const t=i*Math.PI/12;return project(x+Math.cos(t)*r, .48+Math.sin(t)*r*1.8,high+.012)});rect(c,col,points)}
+   ring(.105,'#243a3a');ring(.082,on?'#b56840':'#839189');ring(.064,'#263b3b');ring(.037,on?'#efac65':'#657570')
+  }
+  face(.07,.19,.51,.57,'#30433f');face(.096,.22,.48,.54,on?'#9f553c':'#3d514c');face(.12,.26,.455,.49,on?'#d68a50':'#1f3738')
+  face(.15,.59,.42,.625,'#d7c3a1');face(.07,.67,.51,.75,'#526d66')
+  for(const x of [.13,.28,.44])face(x,.692,x+.055,.735,on?'#e1b37b':'#303f3c')
+  face(.62,.13,.95,.63,'#92785c');face(.72,.52,.88,.555,'#dcc9a5')
+  if(!empty){mark(.64,.18,.84,.62,high+.012,pale);solid(.85,.48,.94,.75,high,high+.10,...metal)}
  }else if(['table','desk','workbench','duty','till','log','tray','maintenance','trolley','radio','light'].includes(kind)){
   const cart=['maintenance','trolley'].includes(kind)
   const base=kind==='radio'?.77:kind==='light'?.45:high
