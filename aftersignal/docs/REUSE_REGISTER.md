@@ -249,3 +249,7 @@ Native deterministic scene masks, OSM ground/road/building/parking checks and Ca
 
 ### Q2.8c window reinforcement
 Existing Rotline physical inventory/placement/geometry revision, original shared window ID and pane layout, bash behavior; CDDA construction/shelter concept reference. No external art or dependency. Actual native board visuals spanning real panes only; original pier remains solid.
+
+
+### Q2.12f moodles
+Official Project Zomboid Moodles public documentation (link above), UI levels and state-change refresh as behavioral inspiration; implementation native TypeScript/HTML/CSS, original path art and existing Rotline needs data; no third-party code or assets copied. Existing project game-ui-ux/input-systems/create-game-assets applied.
