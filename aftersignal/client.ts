@@ -60,7 +60,7 @@ textSize(localStorage.getItem('large')==='true')
 $('scale').onclick=()=>textSize(!document.body.classList.contains('large'))
 const slot=new URLSearchParams(location.search).get('player')
 const id=slot?(localStorage['after-'+slot]??=newId()):(sessionStorage.player??=newId())
-let w:World,ws:WebSocket,ac:AudioContext,angle=0,bag=false,zoom=21
+let w:World&{roomCapacity?:number},ws:WebSocket,ac:AudioContext,angle=0,bag=false,zoom=21
 let mouse={x:0,y:0},aiming=false,lastAimSent=0
 let choice=0
 let conflictUntil=0,boundaryUntil=0
@@ -149,7 +149,7 @@ $('enter').onclick=async()=>{
   $('hud').hidden=true;$('osmCredit').hidden=true
   enter.disabled=false;enter.textContent='Войти в мир  →'
   void rules.refresh()
-  $('info').textContent=e.code===4005?'Проверьте условия мира. Их уже задал другой игрок.':e.code===4004?'Проверьте профессию и код сборки.':e.code===4001?'Мир заполнен или герой уже в игре. Откройте новую вкладку.':
+  $('info').textContent=e.code===4005?'Проверьте условия мира. Их уже задал другой игрок.':e.code===4004?'Проверьте профессию и код сборки.':e.code===4006?'Нет безопасной свободной точки появления. Попробуйте позже.':e.code===4001?'Герой уже в игре или достигнут предел сервера. Откройте новую вкладку.':
    e.code===4002?'Район не найден. Проверьте точку на суше.':
    e.code===4003?'Не удалось загрузить сохранение или снимок. Попробуйте позже.':'Связь потеряна. Войдите снова.'
  }
@@ -626,7 +626,8 @@ function drawFrame(){
  polygon('#ffc065',[len,0],[len-19,-9],[len-14,0],[len-19,9]);c.restore()
  }
  const minutes=(1100+Math.floor(w.t/50))%1440
- $('clock').textContent=[Math.floor(minutes/60),minutes%60].map(n=>String(n).padStart(2,'0')).join(':')+'   •   ♥ '+Math.ceil(p.hp)+'   •   '+Object.values(w.players).filter(a=>a.online).length+'/4'
+ const count=Object.values(w.players).filter(a=>a.online).length
+ $('clock').textContent=[Math.floor(minutes/60),minutes%60].map(n=>String(n).padStart(2,'0')).join(':')+'   •   ♥ '+Math.ceil(p.hp)+'   •   '+(w.roomCapacity?count+'/'+w.roomCapacity:'Игроков: '+count)
  $('task').innerHTML='<b>87,4 МГц　/　ЗЕЛЁНАЯ ЛАМПА</b>\n'+goal.text+'\n'+(w.sent?(w.spoiled?'«Партия нагрелась. Принимаю здесь».':'«Вижу вашу лампу. Уже иду».'):(names[goal.i]??"Дом")+' · '+Math.round(dist(p,goal.p))+' м')
  const home=p.level===0&&dist(p,w.sites[0])<=2.6
  const watts=loadWatts(w)

@@ -36,7 +36,7 @@ jobs:
         if: success() || failure()
         run: |
           set -o pipefail
-          node tools/profile-live-server.mjs | tee "${RUNNER_TEMP}/rotline-profile.log"
+          ROTLINE_PROFILE_SCALE=1 node tools/profile-live-server.mjs | tee "${RUNNER_TEMP}/rotline-profile.log"
       - name: Scenario 3 - cooperative route and Chromium
         if: success() || failure()
         run: |

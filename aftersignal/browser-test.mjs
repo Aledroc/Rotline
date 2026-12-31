@@ -83,7 +83,7 @@ try{
  assert.ok(view.tiles.plans.some(p=>p.id===view.world.sites[0].plan))
  }
  const [a,b]=pages
- await a.locator('#clock').filter({hasText:'2/4'}).waitFor()
+ await a.locator('#clock').filter({hasText:'Игроков: 2'}).waitFor()
  await shot(a,'browser-spawn')
  await a.keyboard.press('Tab')
  await a.keyboard.press('p')
@@ -201,7 +201,7 @@ try{
  await a.setViewportSize({width:1280,height:720})
  await a.reload()
  await a.locator('#enter').click()
- await a.locator('#clock').filter({hasText:'2/4'}).waitFor()
+ await a.locator('#clock').filter({hasText:'Игроков: 2'}).waitFor()
  await a.keyboard.press('Tab')
  await a.locator('#bag').filter({hasText:'Приёмник'}).waitFor()
  assert.equal(view.world.sites[0].empty,true)

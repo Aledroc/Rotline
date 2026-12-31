@@ -22,7 +22,7 @@ try{
  const response=await page.goto('http://127.0.0.1:10178/?player=1')
  assert.equal(response.status(),200)
  await page.locator('#enter').click({timeout:8000})
- await page.locator('#clock').filter({hasText:'1/4'}).waitFor({timeout:20000})
+ await page.locator('#clock').filter({hasText:'Игроков: 1'}).waitFor({timeout:20000})
  assert.deepEqual(errors,[])
  console.log('OK ZIP, isolated node index.js, HTTP 10178, WS, private files')
 }finally{

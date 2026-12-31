@@ -25,10 +25,14 @@ import {existsSync,readFileSync,writeFileSync,renameSync,unlinkSync} from 'node:
 import {WebSocketServer} from 'ws'
 import {serve} from './http-static.ts'
 import {locationKey,legacyLocationKey} from "./earth.ts"
-import {cfg,give,answer,lootRequest,doorRequest,district,spawnHero,stepRoom,action,type Input,type World} from './sim.ts'
+import {cfg,give,answer,lootRequest,doorRequest,district,spawnHero,stepRoom,clear,action,type Input,type World} from './sim.ts'
+import {traversable} from './worldgen/scene.ts'
 import {advancePopulationClock} from './infected/population.ts'
 import {createTickProfiler} from './profiling/tick.ts'
 const profiler=createTickProfiler()
+// 0/omitted means no fixed admission cap. A host may impose a measured capacity.
+const roomCapacity=Number(process.env.ROTLINE_ROOM_LIMIT??0)
+if(!Number.isSafeInteger(roomCapacity)||roomCapacity<0)throw Error('ROTLINE_ROOM_LIMIT must be a non-negative integer')
 const production=process.env.NODE_ENV==='production'
 const app=production||process.env.SIM_ONLY?undefined:await (await import('vite')).createServer({server:{fs:{deny:['**/*.osm.pbf','**/*world.json*','**/.env*','**/.git/**']},middlewareMode:true,hmr:false,ws:{port:Number(process.env.PORT||5173)+10000,host:'127.0.0.1'}},appType:'spa'})
 const points=directory(process.env.SAVE||'world.json')
@@ -86,11 +90,24 @@ const w:World=exists?restore(JSON.parse(readFileSync(latest,'utf8')),key,scene):
 if(rule&&!exists)w.rules=rule
 initialize(w)
 function spawn(role:string,profile?:Profile){
- if(scene)return spawnHero(w,role,inputs.size,profile)
- const p=spawnHero(w,role,inputs.size,profile)
- p.x+=([0,-1.15,1.15,0][inputs.size]||0)
- if(inputs.size===3)p.y+=.9
- return p
+ const index=inputs.size,p=spawnHero(w,role,index,profile)
+ if(!scene){p.x+=([0,-1.15,1.15,0][index]||0);if(index===3)p.y+=.9}
+ const base={x:p.x,y:p.y,level:p.level}
+ const occupied=Object.values(w.players).filter(actor=>actor.online&&!actor.vital.deceased)
+ const free=(q:typeof base)=>clear(w,q)&&(!scene||traversable(scene,w,base,q,'walk'))&&
+  occupied.every(actor=>actor.level!==q.level||Math.hypot(actor.x-q.x,actor.y-q.y)>=.7)&&
+  w.mobs.every(mob=>(mob.level??0)!==q.level||Math.hypot(mob.x-q.x,mob.y-q.y)>=2)
+ if(free(base))return p
+ // Preserve four existing canonical slots; for larger groups look for a nearby reachable free point.
+ for(let radius=1.2;radius<=36;radius+=1.2){
+  const count=Math.max(8,Math.ceil(2*Math.PI*radius/1.2))
+  for(let n=0;n<count;n++){
+   const angle=2*Math.PI*(n+(index%8)/8)/count
+   const q={x:base.x+radius*Math.cos(angle),y:base.y+radius*Math.sin(angle),level:base.level}
+   if(free(q))return Object.assign(p,q)
+  }
+ }
+ return undefined
 }
 const inputs=new Map<string,Input>()
 function commit(path:string){
@@ -114,14 +131,18 @@ const applied=new WeakMap<import('ws').WebSocket,number>()
 const screens=new WeakMap<import('ws').WebSocket,{open:boolean,rev:number,seq:number,waiting:Set<string>,journal:boolean,edition:number,health:boolean,who:string,zone:number,nextHealth:number,viewSeq:number}>()
 function join(ws:import('ws').WebSocket,req:import('node:http').IncomingMessage){
  const url=new URL(req.url!,'http://localhost'),id=url.searchParams.get('id')||''
- if(!/^[a-f0-9-]{36}$/.test(id)||inputs.has(id)||inputs.size>=4){ws.close(4001);return}
+ if(!/^[a-f0-9-]{36}$/.test(id)||inputs.has(id)||(roomCapacity>0&&inputs.size>=roomCapacity)){ws.close(4001);return}
  if(url.searchParams.has('mode')&&(url.searchParams.get('mode')!==w.rules.mode||url.searchParams.get('spread')!==w.rules.spread)){
   ws.close(4005,'Rules changed');return
  }
  const code=url.searchParams.get('build')
  const build=!w.players[id]&&code?decodeProfile(code,limited(key)):undefined
  if(!w.players[id]&&code!==null&&!build){ws.close(4004,'Invalid build');return}
- const p=w.players[id]??=spawn(build?.role??(url.searchParams.get('role')==='medic'?'medic':'mechanic'),build)
+ let p=w.players[id]
+ if(!p){const created=spawn(build?.role??(url.searchParams.get('role')==='medic'?'medic':'mechanic'),build)
+  if(!created){ws.close(4006,'No safe spawn');return}
+  p=w.players[id]=created
+ }
  readyActor(w,id)
  clients.set(ws,id)
  const screen={open:false,rev:-1,seq:0,waiting:new Set<string>(),journal:false,edition:-1,health:false,who:id,zone:-1,nextHealth:0,viewSeq:0}
@@ -306,7 +327,7 @@ function step(){
    screen.rev=w.store!.rev
   }
   const frameStart=profiler?performance.now():0
-  const frame=worldFrame(w,id,msg,applied.get(ws))
+  const frame=worldFrame(w,id,msg,applied.get(ws),roomCapacity)
   if(profiler){profiler.sample('frame',performance.now()-frameStart);profiler.wire(Buffer.byteLength(frame))}
   ws.send(frame)
  }
