@@ -4,7 +4,7 @@ import {buildScene} from '../worldgen/loader.ts'
 import {OSM} from '../worldgen/catalog.ts'
 import {layoutMap} from '../interiors/layout.ts'
 import {exteriorFamilies,exteriorLayer,exposedRoof,stackQuery,storeyHeight} from '../district-stack.ts'
-import {projectionBounds,occupiedSilhouetteOverlap} from '../district-cut.ts'
+import {projectionBounds,occupiedSilhouetteOverlap,exteriorWallFacing} from '../district-cut.ts'
 import {surface} from '../worldgen/shape.ts'
 import {overlap} from '../worldgen/solids.ts'
 const scene=buildScene(OSM[0].map.id),prepared=layoutMap(scene).results.size
@@ -36,5 +36,16 @@ test('Tall exterior broad phase includes true projected height and extends only 
   assert.ok(eq(one.top-upper.top,3*storeyHeight));assert.ok(eq(one.bottom-upper.bottom,3*storeyHeight));assert.equal(one.left,upper.left)
   const expanded=stackQuery(p.bounds,layer.top,{x,y});assert.ok(expanded.right-expanded.left>p.bounds.right-p.bounds.left&&expanded.top-expanded.bottom>p.bounds.top-p.bounds.bottom)
   const displaced=p.shape.map(r=>r.map(([a,b])=>[a-layer.base*x,b-layer.base*y] as [number,number]));assert.ok(occupiedSilhouetteOverlap(p.shape,displaced,xy,layer.base,layer.top))
+ }
+})
+
+
+test('Actual opaque hospital boundary faces retain near side and reduce hidden back-side wall draws in each quadrant',()=>{
+ const f=family('298497551'),p=f.plans[2]
+ for(const [x,y] of [[1,-1],[1,1],[-1,1],[-1,-1]]){
+  const front=p.walls.filter(w=>exteriorWallFacing(p,w,{x,y})),back=p.walls.filter(w=>!exteriorWallFacing(p,w,{x,y}))
+  assert.ok(front.length>20&&back.length>20&&front.length+back.length===p.walls.length)
+  assert.ok(back.every(w=>exteriorWallFacing(p,w,{x:-x,y:-y})), 'every removed exterior wall faces reverse camera')
+  console.log('Opaque upper hospital quadrant '+x+'/'+y+' retains '+front.length+' / '+p.walls.length+' faces')
  }
 })

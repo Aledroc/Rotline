@@ -16,7 +16,7 @@
 | Q2.3 | PARTIAL | реальные конечные контейнеры, лут, тележка | остальная экономика/предметы |
 | Q2.4 | PARTIAL | агрономия, навыки и наставник | остальные навыки/профессии и эффекты |
 | Q2.5 | PARTIAL | лечение, тепловой стресс | недельный цикл потребностей, полный охват травм |
-| Q2.6 | PARTIAL | OSM-глобус, настоящий Краснодар offline, серверный импорт, жилой v4 CI53029903031; bounded split CI53043397574 accepted | owner actual Wispbyte retest, residential v5 VERIFIED actual CI53054103852 13 domestic/6 public, 28.375m²→0 significant pockets, 52 historical SHA, 2 real former pockets walked; этажи/крыши candidate, глобальная география |
+| Q2.6 | PARTIAL | OSM-глобус, настоящий Краснодар offline, серверный импорт, жилой v4 CI53029903031; bounded split CI53043397574 accepted | owner actual Wispbyte retest, residential v5 VERIFIED actual CI53054103852 13 domestic/6 public, 28.375m²→0 significant pockets, 52 historical SHA, 2 real former pockets walked; этажи/крыши first green CI53054951043 but visual/perf repair pending, глобальная география |
 | Q2.7 | PARTIAL | погода, солнце, свет, тени | полный визуальный цикл и разные регионы |
 | Q2.8 | PARTIAL | плита, холодильник, консервация | полный цикл убежища/воды/энергии/ремесла |
 | Q2.9 | PARTIAL | опциональная кампания и журнал | NPC, события и последствия целиком |

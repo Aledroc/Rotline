@@ -1,6 +1,6 @@
 import {paintRooms} from './interiors/render.ts'
 import {wallFinish} from "./interiors/finishes.ts"
-import {wallCutHeight,wallRenderStrips,overlapsOccupiedProjection,projectionBounds,occupiedSilhouetteOverlap,frontDepthPoint} from './district-cut.ts'
+import {wallCutHeight,wallRenderStrips,projectionBounds,occupiedSilhouetteOverlap,frontDepthPoint,exteriorWallFacing} from './district-cut.ts'
 import {floorOf,layoutMap} from './interiors/layout.ts'
 import {exteriorFamilies,exteriorHeight,exteriorLayer,stackQuery,storeyHeight,type ExteriorLayer} from './district-stack.ts'
 import {localNames} from './worldgen/scenario.ts'
@@ -30,6 +30,17 @@ type SurfaceLayer={image:HTMLCanvasElement,key:string,tx:number,ty:number,floraR
 const layers=new WeakMap<Scene,SurfaceLayer>()
 const shadowWeather=weatherSampler()
 const silhouetteCache=new WeakMap<Plan,WeakMap<Plan,Map<string,boolean>>>()
+const exteriorFaces=new WeakMap<readonly Piece[],Map<string,{all:Piece[],front:Piece[],apertures:Piece[]}>>()
+const fadeScratch=new WeakMap<CanvasRenderingContext2D,HTMLCanvasElement>()
+function sortedExteriorFaces(plan:Plan,source:readonly Piece[],signs:XY){
+ const key=signs.x+'/'+signs.y
+ let angles=exteriorFaces.get(source);if(!angles){angles=new Map();exteriorFaces.set(source,angles)}
+ let value=angles.get(key);if(value)return value
+ const rank=(e:Piece)=>(e.a.x+e.b.x)*signs.x+(e.a.y+e.b.y)*signs.y
+ const all=source.slice().sort((a,b)=>rank(a)-rank(b))
+ value={all,front:all.filter(s=>exteriorWallFacing(plan,s,signs)),apertures:all.filter(s=>s.kind==='door'||s.kind==='window'||s.kind==='arch'||s.kind==='glass')}
+ angles.set(key,value);return value
+}
 const mathNoise=(x:number,y:number)=>Math.abs(Math.sin(x*128.3+y*71.7)*43758)%1
 /** Local metric geometry, projected by the same camera as the hero and vehicle. */
 export function drawDistrict(w:World,scene:Scene,id:string,goal:number,tools:DistrictTools){
@@ -53,12 +64,12 @@ export function drawDistrict(w:World,scene:Scene,id:string,goal:number,tools:Dis
  const families=exteriorFamilies(scene,stackQuery(area,maxHeight,signs))
  const active=new Set(plans.map(p=>p.id))
  const visibleStacks=families.flatMap(family=>{
-  const visible=family.plans.filter(p=>{
-   if(family.id===home?.building&&p.level!==level)return false
-   if(p===home)return true
+  const visible=family.plans.flatMap(p=>{
+   if(family.id===home?.building&&p.level!==level)return []
    const base=(p.level-level)*storeyHeight,b=projectionBounds(p.shape,xy,base+storeyHeight,base)
-   return b.right>=-k*2&&b.left<=W+k*2&&b.bottom>=-k*2&&b.top<=H+k*3
-  }).map(p=>exteriorLayer(scene,family,p,level))
+   if(p!==home&&(b.right< -k*2||b.left>W+k*2||b.bottom< -k*2||b.top>H+k*3))return []
+   return [{...exteriorLayer(scene,family,p,level),screen:b}]
+  })
   // Preserve the existing far-to-near ground silhouette depth. One group
   // can't interleave a neighboring family's roof between its storeys.
   const ground=family.plans.filter(p=>p.level===Math.max(family.minimum,Math.min(level,family.frontier)))
@@ -71,7 +82,9 @@ export function drawDistrict(w:World,scene:Scene,id:string,goal:number,tools:Dis
  if(home&&silhouettes&&!silhouetteCache.has(home))silhouetteCache.set(home,silhouettes)
  const overlaps=(layer:ExteriorLayer)=>{
   const p=layer.plan
-  if(!home||!homeScreen||!silhouettes||!overlapsOccupiedProjection(p.shape,xy,homeScreen,layer.base,layer.top))return false
+  if(!home||!homeScreen||!silhouettes)return false
+  const b=layer.screen??projectionBounds(p.shape,xy,layer.top,layer.base)
+  if(b.right<=homeScreen.left||b.left>=homeScreen.right||b.top>=homeScreen.bottom||b.bottom<=homeScreen.top)return false
   const byAngle=silhouettes.get(p)??new Map<string,boolean>()
   let result=byAngle.get(occlusionKey)
   if(result===undefined){result=occupiedSilhouetteOverlap(p.shape,home.shape,xy,layer.base,layer.top);byAngle.set(occlusionKey,result);if(byAngle.size>48)byAngle.delete(byAngle.keys().next().value!);silhouettes.set(p,byAngle)}
@@ -82,6 +95,19 @@ export function drawDistrict(w:World,scene:Scene,id:string,goal:number,tools:Dis
  function fadeOccupied(p:Plan,paint:()=>void){
   if(!occluding.has(p.building)){paint();return}
   c.save();c.globalAlpha*=.28;paint();c.restore()
+ }
+ // Multistorey ghosting must apply opacity to one completed silhouette,
+ // not to hundreds of overlapping window/wall/roof primitives. Reuse one
+ // bounded canvas per real main context; no per-stack allocations.
+ function compositeStack(alpha:number,paint:()=>void){
+  const target=c
+  let image=fadeScratch.get(target);if(!image){image=document.createElement('canvas');fadeScratch.set(target,image)}
+  if(image.width!==W||image.height!==H){image.width=W;image.height=H}
+  const ctx=image.getContext('2d')
+  if(!ctx){target.save();target.globalAlpha*=alpha;paint();target.restore();return}
+  ctx.save();ctx.resetTransform();ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over';ctx.clearRect(0,0,W,H);ctx.lineCap=target.lineCap;ctx.lineJoin=target.lineJoin
+  c=ctx;try{paint()}finally{c=target;ctx.restore()}
+  target.save();target.globalAlpha*=alpha;target.drawImage(image,0,0);target.restore()
  }
 
  function fill(color:string,...points:number[][]){
@@ -405,19 +431,30 @@ export function drawDistrict(w:World,scene:Scene,id:string,goal:number,tools:Dis
     const covers=(h:number)=>inShape({x:player.x+signs.x*h,y:player.y+signs.y*h},p.shape)
     return covers(top)||(family.plans.length>1&&(covers(base)||covers((top+base)/2)))
    })
+   const multistorey=family.plans.length>1
+   // Existing resolved facade receipts are read-only here: exterior drawing
+   // must never prepare an upstairs interior. Cache exact order/facing by
+   // immutable wall-array identity and the four camera quadrants.
+   const faces=outside.map(layer=>{
+    const p=layer.plan,floor=w.geo?.interiors?layoutMap(scene).results.get(p.id)?.floor:undefined
+    const source=floor?.facade??p.walls
+    return {layer,faces:multistorey?sortedExteriorFaces(p,source,signs):{all:source.slice().sort((a,b)=>depth(pointOf(a))-depth(pointOf(b))),front:[],apertures:[]}}
+   })
+   // Open, broken or transparent aperture means a far wall might genuinely
+   // be visible through it; keep all surfaces for that entire family.
+   const closed=multistorey&&faces.every(v=>v.faces.apertures.every(s=>!isOpen(w,s)&&!w.geo?.changes[s.id]?.open&&!w.geo?.changes[s.id]?.broken))
    const paint=()=>{
-    for(const layer of outside){
+    for(const {layer,faces:parts} of faces){
      const {plan:p,base,top,roofs}=layer
-     const floor=w.geo?.interiors?layoutMap(scene).results.get(p.id)?.floor:undefined
-     const parts=(floor?.facade??p.walls).slice().sort((a,b)=>depth(pointOf(a))-depth(pointOf(b)))
-     for(const s of parts)wall(p,s,false,true,base)
+     for(const s of closed?parts.front:parts.all)wall(p,s,false,true,base)
      for(const shape of roofs)paving(p,top,true,shape)
     }
    }
-   if(occluding.has(family.id))fadedExteriors.push(()=>fadeOccupied(primary,paint))
+   if(occluding.has(family.id))fadedExteriors.push(()=>multistorey?compositeStack(.28,paint):fadeOccupied(primary,paint))
    else{
     if(!obscures)tools.vehicleOccluders?.push(...outside)
-    c.save();if(obscures)c.globalAlpha=.48;paint();c.restore()
+    if(obscures&&multistorey)compositeStack(.48,paint)
+    else{c.save();if(obscures)c.globalAlpha=.48;paint();c.restore()}
    }
   }
   const p=primary,index=w.sites.findIndex(s=>s.plan===p.id),close=p.level===level&&p.walls.some(e=>distance2(player,e.a,e.b)<1.9**2)

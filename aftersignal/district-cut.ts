@@ -21,6 +21,19 @@ export function wallCutHeight(plan:Plan,wall:Piece,player:XY,depth:(p:XY)=>numbe
  return depth(offset(midpoint,inward,-1))>depth(midpoint)+.001?low:full
 }
 
+/** A closed opaque extrusion hides outside walls facing away from the
+ * camera. Only eliminate a real boundary segment with a proven outward
+ * side. Keep tangent/ambiguous segments, never use this for cutaways or
+ * a stack with open portals. The caller composites whole faded stacks. */
+export function exteriorWallFacing(plan:Plan,wall:Piece,signs:XY){
+ if(wall.interior)return true
+ const midpoint=lerp(wall.a,wall.b,.5),n=leftNormal(axis(wall.a,wall.b))
+ const left=inShape(offset(midpoint,n,.035),plan.shape),right=inShape(offset(midpoint,n,-.035),plan.shape)
+ if(left===right)return true
+ const side=left?-1:1
+ return (n.x*signs.x+n.y*signs.y)*side>=-1e-8
+}
+
 // Draw-only strips: a long wall cannot have one painter depth at its midpoint
 // or at the player-nearest point. Keep original geometry/IDs and keep complete
 // doors, window frames and openings; split only opaque supporting surfaces.
@@ -114,7 +127,7 @@ export function clipVehicleBehindExteriors(c:CanvasRenderingContext2D,plans:read
  }
  for(const layer of plans){
   const p='plan' in layer?layer.plan:layer,base='plan' in layer?layer.base:0,top='plan' in layer?layer.top:3.1,roofs='plan' in layer?layer.roofs:[p.shape]
-  const b=projectionBounds(p.shape,project,top,base)
+  const b=('plan' in layer?layer.screen:undefined)??projectionBounds(p.shape,project,top,base)
   if(b.right<=aabb.left||b.left>=aabb.right||b.bottom<=aabb.top||b.top>=aabb.bottom||b.bottom+base*k<=vehicle.frontDepth)continue
   for(const shape of roofs)cut(shape.map(r=>nearDepthRing(r.map(([x,y])=>project(x,y,top) as Pair),vehicle.frontDepth-top*k)))
   for(const ring of p.shape)for(let i=0;i<ring.length;i++){
