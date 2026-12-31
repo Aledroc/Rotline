@@ -253,3 +253,7 @@ Existing Rotline physical inventory/placement/geometry revision, original shared
 
 ### Q2.12f moodles
 Official Project Zomboid Moodles public documentation (link above), UI levels and state-change refresh as behavioral inspiration; implementation native TypeScript/HTML/CSS, original path art and existing Rotline needs data; no third-party code or assets copied. Existing project game-ui-ux/input-systems/create-game-assets applied.
+
+
+### Q2.1b infected window passage
+CDDA [monmove.cpp pinned](https://github.com/CleverRaven/Cataclysm-DDA/blob/74a0eb1dd613b602df297abce03901c023e20e56/src/monmove.cpp#L1329) — climbing eligibility, terrain support and obstacle bash prior to movement. Native Rotline timed passage and exact actual window geometry reused instead of porting turn-based C++; no direct copied code. Actual focused and Chromium verified.
