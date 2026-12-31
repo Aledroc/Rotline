@@ -7,6 +7,7 @@ import {around,byId,distance,type XY} from './worldgen/spatial.ts'
 import {outlinePath,lerp,offset,nearest,distance2,inShape,type Shape} from './worldgen/shape.ts'
 import {isOpen,planAt,pointOf,siteFor,traversable,waterAt,type Scene,type Piece,type Plan} from './worldgen/scene.ts'
 import {approachFor,entrySign,paintApproach,paintFacadeDetail,paintRoofDetail} from './district-detail.ts'
+import {floraForView,isCanopy,paintCanopy,paintGroundFlora} from './district-flora.ts'
 import {roleName} from './worldgen/roles.ts'
 
 export type DistrictTools={
@@ -19,7 +20,7 @@ export type DistrictTools={
 }
 const roofs=['#596668','#835b47','#526362','#726964','#625d57','#69524c']
 const fronts=['#acafa2','#bfaa8e','#8d9f9b','#ac9482','#b3a78a','#9b8776']
-type SurfaceLayer={image:HTMLCanvasElement,key:string,tx:number,ty:number}
+type SurfaceLayer={image:HTMLCanvasElement,key:string,tx:number,ty:number,floraReady:boolean}
 const layers=new WeakMap<Scene,SurfaceLayer>()
 const mathNoise=(x:number,y:number)=>Math.abs(Math.sin(x*128.3+y*71.7)*43758)%1
 /** Local metric geometry, projected by the same camera as the hero and vehicle. */
@@ -32,6 +33,7 @@ export function drawDistrict(w:World,scene:Scene,id:string,goal:number,tools:Dis
  const plans=scene.index.query(area).filter(p=>p.level===level).sort(byId)
  const terrain=scene.map.header.terrain
  const snow=terrain==='polar'
+ const flora=level===0?floraForView(scene,area):{items:[],complete:true}
  const [x0,y0]=xy(0,0),[x1,y1]=xy(1,0),[x2,y2]=xy(0,1)
  const M=[x1-x0,y1-y0,x2-x0,y2-y0,x0,y0] as const
  const pos=(p:XY,h=0)=>xy(p.x,p.y,h)
@@ -71,6 +73,7 @@ export function drawDistrict(w:World,scene:Scene,id:string,goal:number,tools:Dis
    }
    c.fill()
   }
+  if(level===0)for(const f of flora.items)paintGroundFlora(c,f,snow)
   c.lineCap='round';c.lineJoin='round'
   if(level===0)for(const p of plans){
    const path=approachFor(scene,p,(a,b)=>!planAt(scene,a)&&!planAt(scene,b)&&
@@ -100,14 +103,14 @@ export function drawDistrict(w:World,scene:Scene,id:string,goal:number,tools:Dis
   for(const p of plans)polygon(p.shape,0,'#11262750',undefined,1,1.3,-1.7)
   for(const p of plans)paving(p,0,false)
  }
- if(!layer||layerKey!==layer.key||Math.abs(x0-layer.tx)>margin-1||Math.abs(y0-layer.ty)>margin-1){
+ if(!layer||layerKey!==layer.key||Math.abs(x0-layer.tx)>margin-1||Math.abs(y0-layer.ty)>margin-1||!layer.floraReady&&flora.complete){
   const image=layer?.image??document.createElement('canvas')
   const ctx=image.getContext('2d')
   if(ctx){
    image.width=W+margin*2;image.height=H+margin*2
    ctx.translate(margin,margin)
    c=ctx;ground(margin);c=tools.c
-   layer={image,key:layerKey,tx:x0,ty:y0}
+   layer={image,key:layerKey,tx:x0,ty:y0,floraReady:flora.complete}
    layers.set(scene,layer)
   }else ground(0)
  }
@@ -119,25 +122,11 @@ export function drawDistrict(w:World,scene:Scene,id:string,goal:number,tools:Dis
    if(i%3===0)for(const x of [1054,1058])box(x,y,.16,.17,.6,'#cfb482','#614531','#85694b')
   }
  }
- if(terrain==='forest'||terrain==='island'){
-  for(let x=Math.floor(area.left/4)*4;x<area.right;x+=4)for(let y=Math.floor(area.bottom/4)*4;y<area.top;y+=4){
-   const n=mathNoise(x,y)
-   if(n<.46)continue
-   const q={x:x+n*4,y:y+mathNoise(y,x)*4}
-   const [u,v]=pos(q)
-   if(u< -k*2||u>W+2*k||v<0||v>H+k*6||distance(player,q)<2||
-    plans.some(p=>inShape(q,p.shape)||p.walls.some(e=>distance2(q,e.a,e.b)<4))||
-    scene.water.query(around(q,.4)).some(m=>inShape(q,m.shape)))continue
-   queue(q,()=>{
-    const size=.7+n*.4
-    box(q.x,q.y,.13,.13,1.4*size,'#8e735a','#554333','#3d372f')
-    for(let i=0;i<4;i++){
-     const b=(1.34-i*.16)*k*size,h=v-k*(1+i*.7)*size
-     fill(i<2?'#203f34':'#2f5441',[u-b,h],[u,h-2*k],[u+b,h],[u,h+.42*k])
-     fill(i<2?'#2a4d3e':'#416248',[u-b,h],[u,h-2*k],[u-b*.14,h],[u,h+.42*k])
-    }
-   })
-  }
+ if(level===0){
+  const visible=flora.items.filter(isCanopy).map(f=>({f,p:pos(f)})).filter(({p:[u,v]})=>u> -k*5&&u<W+k*5&&v>0&&v<H+k*6)
+  // At tiny zoom, keep the same deterministic high-rank distant silhouettes.
+  if(visible.length>240)visible.sort((a,b)=>a.f.rank-b.f.rank).length=240
+  for(const {f,p:[u,v]} of visible)queue(f,()=>{const playerScreen=pos(player),hidden=v>=playerScreen[1]&&v-playerScreen[1]<4.6*k&&Math.abs(u-playerScreen[0])<2.1*k,nearVan=distance(f,w.sites[1])<2.9;paintCanopy(c,f,k,u,v,nearVan?.23:hidden?.42:1,snow)})
  }
  function paving(p:Plan,h:number,roof:boolean){
   const tone=roof?(snow?'#b1bdbc':roofs[p.colour]):p.kind==='garage'?'#686f6c':'#918d79'
