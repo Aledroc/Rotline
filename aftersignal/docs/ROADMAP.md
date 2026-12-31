@@ -259,6 +259,8 @@ Final opt-in source 5798b4e3, CI52915510852 all 3 groups PASS (486/486 + real op
 
 **Следующий блок:** Q2.7.
 
+**Q2.6c — room/facade junctions:** owner report 09:35. Source c86998a2. Actual sample: all 21 valid training floors +24 floors each of the two OSM maps; 113 partition-to-opening clearance conflicts before, 0 after (≥.145m to clear window/door/arch), 0 overlapping nonhall rooms, 109 true opaque facade piers. Exact SHA256 89238fe86fcccd04496fefbdd5c1ea2619bd8b992f870b0822678f0f0c86fbd3 of 69 pre/post room IDs and bounds, fixture IDs/bounds, door/arch IDs/positions and accepted attempt, all unchanged. Clip duplicate parallel backwall against real shell, extend short axis-aligned endpoints to facade, derive continuous opaque piers with angle-aware clearance, trim tiny pane fragments. Existing window ID persists for all panes of same assembly; solid jamb remains opaque even when old window opened/broken. Actual floor map and projected rendering share effective facade, real E opens adjacent pane; legacy raw map/OSM shell and save IDs preserved. Cached layout-only change, no new per-tick simulation or network packet; close visible floor uses derived facade, distant unseen roof uses raw low-detail until floor materialized. Focused 1/1 test + related eight acoustic checks PASS local; one actual Chromium profile real pane action + plan/render PASS, screenshots delivered. CI52917838869: build, focused 69-floor invariant+old fingerprint test, actual Chromium floor/clear pane action PASS. No claim every plan in every possible seed audited.
+
 ### Q2.7 · Погода, календарь, свет и видимость (GDD-12) · PARTIAL
 
 **Навыки:** game-visuals, procedural-gen, performance-optimization, audio-design.

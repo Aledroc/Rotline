@@ -193,3 +193,7 @@ CDDA vehicle.cpp and vehicle part/resource model as conceptual reference, origin
 
 ### Q2.11b interiors
 Existing original interior presets, projected corners/fixture collision and contextual E/T authority reused. CDDA MAPGEN and PZ room function design references; no copied art or external dependency. Native original projected furnishings; three local real room profiles and actual bed action.
+
+
+### Q2.6c room junction geometry
+[CDDA MAPGEN at 74a0eb1d](https://github.com/CleverRaven/Cataclysm-DDA/blob/74a0eb1dd613b602df297abce03901c023e20e56/doc/JSON/MAPGEN.md) (CC BY-SA conceptual room/palette continuity, no code copied); existing Rotline exact shape segments, wall IDs, immutable layout, preserved authoring and native floor renderer. No new dependency. 69 concrete floors sample, same room/fixture/door hash, local actual E pane action. Reuse-first kept original geometry rather than importing a generic dungeon tool.
