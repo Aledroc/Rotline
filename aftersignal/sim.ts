@@ -276,7 +276,7 @@ export function interaction(w:World,id:string,options?:Option[]):(PrimaryTicket 
     setOpen(w,entry,!open)
    }}
   }
-  const plan=extraChest(w,p)
+  const plan=w.geo.interiors?undefined:extraChest(w,p)
   if(plan)return {context:contextId('search-plan',plan.id,w.geo.changes[plan.id]?.rev??0),label:'Обыскать • '+roleName(plan.uses[0]?.kind),run:()=>{
    if(w.geo!.changes[plan.id]?.empty)return
    change(w,plan.id,{empty:true})
@@ -297,8 +297,8 @@ export function interaction(w:World,id:string,options?:Option[]):(PrimaryTicket 
  }}
  if(!withinReach(w,p,i===4?serviceSpot(w):s))continue
  if(i===4&&!s.empty)return {context:contextId('reserve',s.id),label:'Взять резервный блок • 9 кг',run:()=>{if(s.empty)return;readyActor(w,id);takeSite(w,id,4)}}
- if(i>=5&&!s.empty)return {context:contextId('search-site',s.id),label:"Обыскать дом",run:()=>{if(s.empty)return;readyActor(w,id);s.empty=true;grant(w,id,i%2?"drink_01":"pantry_07",1)}}
- if(!s.empty)return {context:contextId('search-site',s.id),label:'Обыскать • '+localNames(w)[i],run:()=>{if(s.empty)return
+ if(i>=5&&!s.empty)return {context:contextId('search-site',s.id),label:w.geo?.interiors?"Забрать запас объекта":"Обыскать дом",run:()=>{if(s.empty)return;readyActor(w,id);s.empty=true;grant(w,id,i%2?"drink_01":"pantry_07",1)}}
+ if(!s.empty)return {context:contextId('search-site',s.id),label:(w.geo?.interiors?'Забрать запас задания · ':'Обыскать • ')+localNames(w)[i],run:()=>{if(s.empty)return
   readyActor(w,id)
   if(takeSite(w,id,i)&&i===3&&!w.geo?.interiors)
    for(const item of locker(w.store!.seed+'|police',true))grant(w,id,item,1)}}

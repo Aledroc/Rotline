@@ -43,7 +43,7 @@ import {paintFuelPump} from './worldgen/fuel-art.ts'
 import {nearbyFuelStations,stationStock} from './worldgen/fuel-sites.ts'
 import {fuelLitres,reachablePumps} from './inventory/fuel-station.ts'
 import {roomMenu} from './interiors/menu.ts'
-import {roomOptions,type Intent} from './interiors/actions.ts'
+import {roomOptions,fieldRoomOptions,type Intent} from './interiors/actions.ts'
 import {samePrimary,roomPhase,type PrimaryTicket} from './interiors/context.ts'
 import {contextPrompt} from './interiors/context-prompt.ts'
 import {zoneAt} from './interiors/layout.ts'
@@ -511,7 +511,7 @@ function readContext(){
  const allowed=present&&!!w.geo?.interiors&&!inVan(w,id)&&!p.track
  // The same nearby list is reused for HUD primary/alternatives and open
  // menu. Do not separately recompute it for each row or render frame.
- const options=allowed?roomOptions(w,id):[]
+ const options=allowed?fieldRoomOptions(roomOptions(w,id)):[]
  const a=present?interaction(w,id,allowed?options:undefined):undefined
  const primary:PrimaryTicket|undefined=a?{context:a.context,label:a.label,intent:a.intent,detail:a.detail,
   reason:a.reason,seconds:a.seconds,noise:a.noise,hands:a.hands}:undefined

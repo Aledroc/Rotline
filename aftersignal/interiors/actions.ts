@@ -374,7 +374,10 @@ export function workRoom(w:World,id:string,moving:boolean){
  event(w,option.point,'use',option.noise,option.op==='window'?(option.label.startsWith('Закрыть')?'window-close':'window-open'):option.op)
  return true
 }
+// The two-pane inventory owns ordinary searching and opening storage.
+export const fieldRoomOptions=(options:Option[])=>options.filter(o=>o.op!=='take'&&!(o.op==='shut'&&o.label.startsWith('Открыть')))
 export function defaultRoomOption(w:World,id:string,options=roomOptions(w,id)){
+ options=fieldRoomOptions(options)
  return options.find(o=>!o.manual&&!o.reason)??options.find(o=>!o.manual)??options.find(o=>o.op==='force')
 }
 export function roomPrompt(w:World,id:string,option?:Option){
