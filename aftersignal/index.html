@@ -145,21 +145,20 @@ body.large #keys{max-height:none;padding:0}body.large #openControls{font-size:1.
 #clock #claimProfile{font:600 12px Arial,sans-serif;padding:7px;letter-spacing:normal;color:#e5c998;margin-left:5px}
 </style>
 <link rel="stylesheet" href="/hud/field.css">
-<canvas></canvas><div id="start"><section><button id="scale" aria-label="Масштаб текста">Аа 100%</button>
-<small>▮▮▮ &nbsp; 87,4 МГц &nbsp; / &nbsp; СИГНАЛ ОБНАРУЖЕН</small>
+<link rel="stylesheet" href="/hud/screens.css">
+<canvas></canvas><div id="start"><section class="dispatch"><div class="dispatch-band"><small>ROTLINE　/　87,4 МГц</small><button id="scale" aria-label="Масштаб текста">Аа 100%</button></div>
 <h1>ПОСЛЕ<br>СИГНАЛА</h1>
-<b>01 &nbsp; ЗЕЛЁНАЯ ЛАМПА</b>
+<b class="dispatch-tag">01　/　ЗЕЛЁНАЯ ЛАМПА</b>
 <p>В больнице остались лекарства. Доставьте их<br>в убежище и верните питание в прачечную.</p>
 <small>ПРОФЕССИЯ</small>
 <article><button class="active" id="mechanic">Механик<span>Гаечный ключ на старте</span></button><button id="medic">Фельдшер<span>Два бинта на старте</span></button></article>
-<button id="customize">Настроить персонажа <span id="roleLabel"></span></button>
-<button id="choose"></button>
+<div class="dispatch-grid"><button id="choose"></button>
+<button id="customize">Персонаж <span id="roleLabel"></span></button>
 <button id="survivalRules" aria-haspopup="dialog">Условия мира</button>
-<button id="ambienceStart" type="button" aria-haspopup="dialog">Звук окружения</button>
+<button id="ambienceStart" type="button" aria-haspopup="dialog">Звук окружения</button></div>
 <button id="enter">Войти в мир &nbsp; →</button>
 <button id="cancelReconnect" hidden>Отменить повторный вход</button>
-<p id="info">Учебный район · Тестовая геометрия · Совместный мир</p><p id="profileProtection" role="status" hidden></p></section>
-<footer><button id="sources">Авторы и источники</button>18:20 &nbsp; // &nbsp; ДЕНЬ 01</footer></div>
+<p id="info">Учебный район · Совместный мир</p><p id="profileProtection" role="status" hidden></p><footer><button id="sources">Авторы и источники</button></footer></section></div>
 <div id="hud" hidden>
  <aside id="task"></aside>
  <aside id="keys" class="field-console" aria-label="Полевой планшет">

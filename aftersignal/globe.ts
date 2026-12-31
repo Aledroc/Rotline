@@ -178,7 +178,7 @@ export function globe(){
   localStorage.setItem('districtLabel',display(key))
   $('choose').textContent=key?'◎  '+display(key)+'  ·  Сменить район':'◎  Выбрать место на Земле'
   const h=known(key)
-  $('info').textContent=(h?'Снимок '+h.date+' · здания '+h.count:key===TRAINING?'Учебный район · два этажа':key?identify(key)?'Предварительная модель':'Архивный район':'Учебный район')+' · 1–4 игрока'
+  $('info').textContent=(h?'Снимок '+h.date+' · здания '+h.count:key===TRAINING?'Учебный район · два этажа':key?identify(key)?'Предварительная модель':'Архивный район':'Учебный район')+' · Совместный мир'
   if(dialog.open)dialog.close()
  }
  async function publish(operation:'store'|'queue'){
