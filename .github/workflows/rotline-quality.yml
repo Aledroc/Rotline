@@ -29,21 +29,10 @@ jobs:
           cache: npm
           cache-dependency-path: aftersignal/package-lock.json
       - run: npm ci
-      - name: Prepare real Chromium (install OS dependencies only if needed)
-        run: |
-          npx playwright install chromium
-          probe() { node --input-type=module -e "import {chromium} from 'playwright'; const b=await chromium.launch({executablePath:chromium.executablePath(),headless:true,args:['--no-sandbox']}); await b.close()"; }
-          if ! probe; then npx playwright install-deps chromium; probe; fi
-      - name: Scenario 1 - build
+      - name: Scenario 1 - build and type check test-only exact delta helper
         run: npm run build
-      - name: Scenario 2 - focused existing cargo access and physical foley semantics
-        run: node --test tests/road-cargo.test.ts tests/van-cargo.test.ts
-      - name: Scenario 3 - actual Chromium clickable V rear hint, same existing cargo, compact viewport
-        run: |
-          export WEBVIEW=$(node --input-type=module -e "import {chromium} from 'playwright'; console.log(chromium.executablePath())")
-          test -x "$WEBVIEW"
-          mkdir -p "${RUNNER_TEMP}/rotline-screens"
-          NODE_ENV=production MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-road-cargo-hint-browser.mjs
+      - name: Scenario 2 - actual native-frame sibling replace micro, no production change
+        run: node tools/test-sibling-delta-micro.mjs | tee "${RUNNER_TEMP}/rotline-profile-sibling-micro.log"
       - name: Preserve tracked development source for recovery
         run: git -C .. archive --format=zip --output="${RUNNER_TEMP}/rotline-source.zip" HEAD aftersignal AGENTS.md .agents/skills
       - uses: actions/upload-artifact@v4
