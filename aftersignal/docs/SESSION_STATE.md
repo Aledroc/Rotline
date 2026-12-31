@@ -293,6 +293,11 @@ Next Q2.8b installed generator art, compact F1, coach/remap, thermal, auth, craf
 Next Q2.12a compact F1, contextual onboarding, physical bindings, thermal, auth, craft and passenger mechanics.
 
 
-**Q2.12a compact control help:** source 6c760c22. Native F1 modal with compact three-column desktop and accessible scroll at 800×600 large font; F2/F4 existing, native button. Opening neutralizes held movement/action and disables accidental E while dialog open, world and other profiles continue; closing requires fresh input. Local actual Chromium two screen sizes, held movement release and new input, F2 and no overflow passed. Existing controls preserved. CI pending.
+**Q2.12a compact control help:** source 6c760c22. Native F1 modal with compact three-column desktop and accessible scroll at 800×600 large font; F2/F4 existing, native button. Opening neutralizes held movement/action and disables accidental E while dialog open, world and other profiles continue; closing requires fresh input. Local actual Chromium two screen sizes, held movement release and new input, F2 and no overflow passed. Existing controls preserved. CI52918540318: build, focused local progress check and actual two-profile five-step Chromium PASS.
 
 Next Q2.12b contextual five-step onboarding and Q2.12c remap, then thermal/auth/craft/passengers.
+
+
+**Q2.12b contextual onboarding:** source f7a2a51b. Five actual local-profile steps: real movement, actual door, inventory receipt/transfer, H and J; no artificial tutorial flags from mere menu display, no mutation or pause of server. Compact skippable/repeatable local card; each profile independent; 800×600/large readable. Local focused progress test and actual two-profile Chromium walkthrough passed; no new packet. CI pending.
+
+Next Q2.12c physical key remapping.

@@ -335,7 +335,7 @@ Final opt-in source 5798b4e3, CI52915510852 all 3 groups PASS (486/486 + real op
 
 **Q2.11a — regional environmental ambience:** source 9a59c086, actual local Chromium 161 two real profiles: closed room LP1800/RMS .0041 vs outdoor6200/.0152, opened actual door2871/.0142, mute disconnected and RMS0, rejoin preserves slider35% (gain .1225). Nine original non-musical 12s mono textures, at most four loop sources, ≤4Hz local listener, weather/roof/coast/biome and door attenuation, source lifetime bounded, existing one-shots unchanged. No new server work/packets, no external recordings or music. Local 3/3 tests PASS, actual analyser not physical-device listening. CI52916042799 verified: build, focused 3/3 tests, and two actual Chromium profiles PASS. First shortened owner-approved gate; no full regression claimed for this block.  remaining full mix and cues PARTIAL.
 
-**Q2.11b interior functionality and native furnishings:** source c75c4c62. Distinct projected cot/couch/rails/shower/cold storage/pharmacy/pallet/basket/pack, clipped role rugs/stripes/scuffs, same actual fixture collision/ID and room role. Local real Chromium three room profiles (p95 2.2/3.3/2.2ms in combined candidate; previous baseline 3.8/4.6/2.1, not isolated A/B). Found and fixed actual hospital cot prompt “Прочитать Кровать”: real contextual E/primary action uses authoritative shared beginSleep routine, existing T wake, non-readable fixtures inspected rather than fictitious reading. No new state or altered collision. Focused local test, real actual Chromium cot sleep/wake passed. CI pending.
+**Q2.11b interior functionality and native furnishings:** source c75c4c62. Distinct projected cot/couch/rails/shower/cold storage/pharmacy/pallet/basket/pack, clipped role rugs/stripes/scuffs, same actual fixture collision/ID and room role. Local real Chromium three room profiles (p95 2.2/3.3/2.2ms in combined candidate; previous baseline 3.8/4.6/2.1, not isolated A/B). Found and fixed actual hospital cot prompt “Прочитать Кровать”: real contextual E/primary action uses authoritative shared beginSleep routine, existing T wake, non-readable fixtures inspected rather than fictitious reading. No new state or altered collision. Focused local test, real actual Chromium cot sleep/wake passed. CI52918540318: build, focused local progress check and actual two-profile five-step Chromium PASS.
 
 ### Q2.12 · Меню, HUD, обучение, доступность (GDD-15) · PARTIAL
 
@@ -350,6 +350,8 @@ Final opt-in source 5798b4e3, CI52915510852 all 3 groups PASS (486/486 + real op
 **Следующий блок:** Q3.
 
 **Q2.12a compact control help:** source 6c760c22. Native F1 modal with compact three-column desktop and accessible scroll at 800×600 large font; F2/F4 existing, native button. Opening neutralizes held movement/action and disables accidental E while dialog open, world and other profiles continue; closing requires fresh input. Local actual Chromium two screen sizes, held movement release and new input, F2 and no overflow passed. Existing controls preserved. CI pending.
+
+**Q2.12b contextual onboarding:** source f7a2a51b. Five actual local-profile steps: real movement, actual door, inventory receipt/transfer, H and J; no artificial tutorial flags from mere menu display, no mutation or pause of server. Compact skippable/repeatable local card; each profile independent; 800×600/large readable. Local focused progress test and actual two-profile Chromium walkthrough passed; no new packet. CI pending.
 
 ### Q3 · Приёмка целого продукта · TODO
 

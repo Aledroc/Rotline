@@ -205,3 +205,7 @@ Existing Rotline native projected box primitives, existing Q2.8a physical machin
 
 ### Q2.12a compact controls
 Existing native dialog/key focus and Q0.3 input watchdog, Q2.10 recovery. Native accessible DOM, no UI library. Skills game-ui-ux/input-systems; one contextual real Chromium interaction across desktop/narrow.
+
+
+### Q2.12b contextual onboarding
+Existing authoritative client input/receipt/door state and native H/J interfaces reused; PZ first-session readability and CDDA onboarding conceptual references, no data/UI copied. No library, no server state; local profile progress validated.
