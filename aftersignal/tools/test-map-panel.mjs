@@ -16,7 +16,7 @@ await playtest({world,port:5307,production:true},async({open})=>{
  await page.waitForFunction(()=>!document.querySelector('#mapReset').disabled)
  assert.ok(packets.some(x=>x.target===2&&x.mode==='foot'))
  await v.shot('map-native-foot')
- await map.locator('#mapCar').click();await page.waitForTimeout(500);assert.ok(packets.some(x=>x.target===2&&x.mode==='car'))
+ await map.locator('#mapCar').click();await page.locator('#mapRouteText').filter({hasText:'Фургон'}).waitFor();assert.ok(packets.some(x=>x.target===2&&x.mode==='car'))
  await map.locator('#mapReset').click();assert.equal(await map.locator('#mapReset').isDisabled(),true)
  await page.setViewportSize({width:800,height:600});await page.keyboard.press('F2');await page.waitForTimeout(100)
  assert.ok(await map.evaluate(el=>{const r=el.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth+.5&&r.top>=0&&r.bottom<=innerHeight+.5&&el.scrollWidth<=el.clientWidth+1}))

@@ -236,8 +236,23 @@ function openFieldPanel(panel:FieldPanel){
  uiPlay('open',true);draw()
 }
 const field=fieldHud($('fieldVitals'),$('fieldNav'),bindings,openFieldPanel)
-const routeRequest=(target:number,mode:string,avoid?:string)=>{if(ws?.readyState===1)ws.send(JSON.stringify({type:'Route',target,mode,avoid}))}
-const mapInterface=mapPanel(routeRequest,()=>{showMap=showFloor=false;draw()},()=>{if(w&&floorAt(w,w.players[id])){showFloor=!showFloor;draw()}},draw)
+// The existing server accepts one route request per three simulation ticks.
+ // Coalesce rapid map clicks locally rather than silently dropping the latest
+ // choice. No change to the existing transport or server rate limit.
+let mapTimer:number|undefined,lastRouteTick=-Infinity,lastRouteSocket:WebSocket|undefined
+function cancelMapRequest(){if(mapTimer!==undefined)window.clearTimeout(mapTimer);mapTimer=undefined}
+function routeRequest(target:number,mode:string,avoid?:string){
+ cancelMapRequest();const socket=ws,deadline=performance.now()+2500
+ if(lastRouteSocket!==socket){lastRouteTick=-Infinity;lastRouteSocket=socket}
+ function sendLatest(){
+  mapTimer=undefined
+  if(!w||!showMap||socket!==ws||socket?.readyState!==1||performance.now()>deadline)return
+  if(w.t-lastRouteTick<4){mapTimer=window.setTimeout(sendLatest,50);return}
+  lastRouteTick=w.t;socket.send(JSON.stringify({type:'Route',target,mode,avoid}))
+ }
+ sendLatest()
+}
+const mapInterface=mapPanel(routeRequest,()=>{showMap=showFloor=false;cancelMapRequest();draw()},()=>{if(w&&floorAt(w,w.players[id])){showFloor=!showFloor;draw()}},draw,cancelMapRequest)
 const recovery=new RecoveryPlan()
 const claimProfile=$('claimProfile') as HTMLButtonElement,profileProtection=$('profileProtection')
 let profileAccess:ProfileAccess|undefined
