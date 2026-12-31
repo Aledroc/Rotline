@@ -240,11 +240,13 @@ export function locker(seed:string,tutorial=false){
  }
  return result
 }
-export function interaction(w:World,id:string,options?:Option[]):(PrimaryTicket & {run:()=>unknown})|undefined{
+/** Shared server-owned vehicle operation. Default E keeps its existing
+ * priority; an explicitly selected V wheel ticket can address the van
+ * without retargeting an unrelated E action. */
+function vehicleInteraction(w:World,id:string,occupant:boolean):(PrimaryTicket & {run:()=>unknown})|undefined{
  const p=w.players[id],van=w.sites[1]
- if(p.hp<=0||p.vital.drag)return
- if(p.packing)return {context:contextId('cancel-inventory',p.packing.start,p.packing.label),label:'Прервать действие',run:()=>stopInventory(w,id)}
- if(p.job)return {context:contextId('cancel-room',p.job.subject,p.job.op,p.job.start,p.job.rev),label:'Прервать действие',run:()=>cancelRoomJob(w,p)}
+ if(!p||p.hp<=0||p.vital.drag)return
+ if(occupant){
  if(inVan(w,id)){
   const seat=passengerSeat(w,id),rolling=seat!==undefined&&Math.abs(van.speed??0)>.05,exit=rolling?undefined:vanExitPoint(w,id)
   return {context:contextId('exit-vehicle',van.id,seat??0,rolling,!!exit),label:rolling?'Выход после остановки':exit?(seat===undefined&&vanHeatLocked(w)?'Выйти · дать мотору остыть':'Выйти'):'Нет места для выхода',reason:rolling?'Дождитесь полной остановки':exit?undefined:'Сначала остановитесь там, где есть свободный проход',run:()=>leaveVan(w,id)}
@@ -253,6 +255,31 @@ export function interaction(w:World,id:string,options?:Option[]):(PrimaryTicket 
   const reason=passengerReason(w,id),seat=freePassengerSeat(w)
   return {context:contextId('board-passenger',van.id,w.driver,seat,reason),label:reason||'Сесть пассажиром · '+vanCount(w)+'/3',reason:reason||undefined,run:()=>boardPassenger(w,id)}
  }
+  return
+ }
+ if(dist(p,van)<3.2&&!w.driver&&visible(w,p,van)){
+ const repair=p.bag.auto_01&&p.bag.tools_04,hasFuel=vanHasFuel(w),fault=starterFailed(w),hot=vanHeatLocked(w)
+ return {context:contextId('van',van.id,w.fixed,!!repair,hasFuel,fault,hot),label:w.fixed?(hot?'Двигатель перегрет':fault?'Двигатель не схватывает':hasFuel?'Сесть за руль':'Нет топлива · заправьте фургон'):repair?'Установить батарею':'Нужна батарея из мастерской',
+  reason:w.fixed&&hot?'Дайте мотору остыть · проверьте охлаждение':w.fixed&&fault?'Щелчок под капотом · удерживайте E для осмотра':w.fixed&&!hasFuel?'Нет топлива · используйте ёмкость с бензином':!w.fixed&&!repair?'Нужна батарея из мастерской':undefined,run:()=>{
+ if(w.fixed){if(hasFuel)boardVan(w,id)}
+ else if(repair){readyActor(w,id);installSource(w,id,'auto_01')}
+ }}}
+}
+export function quickVehicleInteraction(w:World,id:string){
+ const a=vehicleInteraction(w,id,true)??vehicleInteraction(w,id,false)
+ return a?{...a,context:contextId('quick-vehicle',a.context)}:undefined
+}
+const quickVehicleToken=(value:unknown)=>typeof value==='string'&&value.startsWith('["quick-vehicle",')
+function chosenInteraction(w:World,id:string,token:unknown){
+ return quickVehicleToken(token)?quickVehicleInteraction(w,id):interaction(w,id)
+}
+export function interaction(w:World,id:string,options?:Option[]):(PrimaryTicket & {run:()=>unknown})|undefined{
+ const p=w.players[id],van=w.sites[1]
+ if(p.hp<=0||p.vital.drag)return
+ if(p.packing)return {context:contextId('cancel-inventory',p.packing.start,p.packing.label),label:'Прервать действие',run:()=>stopInventory(w,id)}
+ if(p.job)return {context:contextId('cancel-room',p.job.subject,p.job.op,p.job.start,p.job.rev),label:'Прервать действие',run:()=>cancelRoomJob(w,p)}
+ const occupant=vehicleInteraction(w,id,true)
+ if(occupant)return occupant
  const departed=Object.entries(w.players).find(([,a])=>!a.online&&Object.values(a.bag).some(Boolean)&&dist(a,p)<2&&visible(w,p,a,false))
  if(departed)return {context:contextId('recover-offline',departed[0]),label:'Забрать вещи ушедшего героя',run:()=>{
   readyActor(w,id)
@@ -324,13 +351,8 @@ export function interaction(w:World,id:string,options?:Option[]):(PrimaryTicket 
  if(w.geo&&p.online&&nearVanHood(w,p)&&visible(w,p,van,false)){
  return {context:contextId('van-hood',van.id),label:'Осмотреть капот · состояние машины',run:()=>{}}
  }
- if(dist(p,van)<3.2&&!w.driver&&visible(w,p,van)){
- const repair=p.bag.auto_01&&p.bag.tools_04,hasFuel=vanHasFuel(w),fault=starterFailed(w),hot=vanHeatLocked(w)
- return {context:contextId('van',van.id,w.fixed,!!repair,hasFuel,fault,hot),label:w.fixed?(hot?'Двигатель перегрет':fault?'Двигатель не схватывает':hasFuel?'Сесть за руль':'Нет топлива · заправьте фургон'):repair?'Установить батарею':'Нужна батарея из мастерской',
-  reason:w.fixed&&hot?'Дайте мотору остыть · проверьте охлаждение':w.fixed&&fault?'Щелчок под капотом · удерживайте E для осмотра':w.fixed&&!hasFuel?'Нет топлива · используйте ёмкость с бензином':!w.fixed&&!repair?'Нужна батарея из мастерской':undefined,run:()=>{
- if(w.fixed){if(hasFuel)boardVan(w,id)}
- else if(repair){readyActor(w,id);installSource(w,id,'auto_01')}
- }}}
+ const parked=vehicleInteraction(w,id,false)
+ if(parked)return parked
  if(w.geo?.interiors)return roomPrompt(w,id,defaultRoomOption(w,id,options))
 }
 /** Optional new-client E intent: compare with the authoritative current
@@ -341,7 +363,7 @@ export function matchesPrimaryContext(w:World,id:string,token:unknown){
     p.vital.job||p.vital.drag||p.wake||p.push||p.swing||p.packing||p.job||p.reloading||p.clearJam||
     p.cycleWeapon||p.singleLoad||p.longReload||p.magPrep||
     w.mobs.some(m=>m.grasp?.target===id||m.grab?.target===id))return false
- const a=interaction(w,id)
+ const a=chosenInteraction(w,id,token)
  return !!a&&a.context===token&&!a.reason&&!a.intent
 }
 export function canGive(w:World,from:string,to:string,item:string){
@@ -384,7 +406,7 @@ export function action(w:World,id:string,key:string,aim:Point,head=false,zone?:H
  // Passengers read the map, but cannot move, shoot, loot or operate the
  // roadside world through the closed cabin. E is the sole boarding exit.
  if(passengerSeat(w,id)!==undefined){
-  if(key==='KeyE'&&p.hp>0){interaction(w,id)?.run();if(!inVan(w,id))emit(w,{x:p.x,y:p.y,level:p.level,track:p.track,t:w.t,type:'use',action:'vehicle-exit',radius:3})}
+  if(key==='KeyE'&&p.hp>0){chosenInteraction(w,id,expectedContext)?.run();if(!inVan(w,id))emit(w,{x:p.x,y:p.y,level:p.level,track:p.track,t:w.t,type:'use',action:'vehicle-exit',radius:3})}
   return
  }
  if(p.vital.job){delete p.vital.job;p.vital.revision++;if(key!=='hit')return}
@@ -408,7 +430,7 @@ export function action(w:World,id:string,key:string,aim:Point,head=false,zone?:H
  if(key==='KeyL'){observe(w,id);return}
  if(key==='KeyT'&&beginSleep(w,id)){emit(w,{x:p.x,y:p.y,level:p.level,track:p.track,t:w.t,type:'use',action:'rest',radius:2});return}
  function sound(type:string,pos:Point=p,radius?:number,action?:string){emit(w,{x:pos.x,y:pos.y,type,t:w.t,level:p.level,radius,...(action?{action}:{})})}
- if(key==='KeyE'){const a=interaction(w,id);if(a){const seated=inVan(w,id);a.run();if(!('intent' in a)){const after=inVan(w,id);sound('use',p,seated!==after?3:undefined,seated!==after?(after?'vehicle-enter':'vehicle-exit'):undefined)}}}
+ if(key==='KeyE'){const a=chosenInteraction(w,id,expectedContext);if(a){const seated=inVan(w,id);a.run();if(!('intent' in a)){const after=inVan(w,id);sound('use',p,seated!==after?3:undefined,seated!==after?(after?'vehicle-enter':'vehicle-exit'):undefined)}}}
  if(w.power&&withinReach(w,p,w.sites[0])){
  const c=w.campaign
  if((key==='Digit4'||key==='Digit5')&&w.sent&&!c.won&&!c.carrier&&!c.cargo&&c.uptime>=4*hour&&!c.scheduled)

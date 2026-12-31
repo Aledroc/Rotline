@@ -15,7 +15,7 @@ export const defaultLayout=():Layout=>Object.fromEntries(actions.map(a=>[a,a])) 
 export const bindingsKey=(profile:string)=>'rotline:bindings:v1:'+profile
 const fixed:Record<string,string>={
  KeyB:'Еда',KeyF:'Фонарь',KeyG:'Шум',KeyL:'Следы',KeyN:'Отказ',KeyP:'Передача',KeyQ:'Поворот / меню',
- KeyR:'Перезарядка / маршрут',KeyT:'Сон',KeyV:'Вода',KeyX:'Поворот / меню',KeyY:'Принять',
+ KeyR:'Перезарядка / маршрут',KeyT:'Сон',KeyV:'Круг быстрых действий',KeyX:'Поворот / меню',KeyY:'Принять',
  Digit1:'Убежище / карта',Digit2:'Убежище / карта',Digit3:'Убежище / карта',Digit4:'Рейс / карта',Digit5:'Учебный бинт / карта',
  Escape:'Назад / отмена',F1:'Справка',F2:'Размер текста',F4:'Звук',Tab:'Сводка / меню',Space:'Сопротивление',Enter:'Подтверждение',
  AltLeft:'Подсветка',AltRight:'Подсветка',Backspace:'Сброс маршрута',Slash:'Поиск',Home:'Навигация',End:'Навигация'
