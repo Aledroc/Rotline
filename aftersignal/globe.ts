@@ -6,6 +6,7 @@ import {citiesList,findPlaces,caption,coordinates,type LonLat} from './worldgen/
 import {paintPreview,previewPoint} from './cartography.ts'
 import {chooseLanding,landingKey,readLanding,type LandingPreview,type LandingTarget} from './worldgen/landing.ts'
 import type {XY} from './worldgen/spatial.ts'
+import {previewRequests} from './worldgen/preview-request.ts'
 
 const keyPoint=(key:string):LonLat|undefined=>{
  if(key===TRAINING)return
@@ -84,6 +85,8 @@ export function globe(){
  let request=0
  const cache=new Map<string,LandingPreview>()
  let previewTimer:number|undefined
+ const previews=previewRequests()
+ function cancelPreview(){if(previewTimer!==undefined){clearTimeout(previewTimer);previewTimer=undefined}previews.cancel()}
  function landingStatus(){
   const status=$('landingStatus'),v=chosenLanding
   const source={tag:'этажность OSM',height:'оценка по высоте',default:'этажность неизвестна',mixed:'смешанные сведения',snapshot:'этажи в снимке',model:'модель'}
@@ -103,9 +106,12 @@ export function globe(){
  }
  function queuePreview(key:string){if(previewTimer!==undefined)window.clearTimeout(previewTimer);previewTimer=window.setTimeout(()=>{previewTimer=undefined;if(pending===key)void preview(key)},220)}
  async function preview(key:string){
-  const seq=++request
+  if(!dialog.open||pending!==key)return
   const loaded=cache.get(key)
-  if(loaded){loadedPreview(loaded);return}
+  if(loaded){cancelPreview();loadedPreview(loaded);return}
+  const work=previews.begin(key)
+  if(!work)return
+  const seq=++request
   $('zoomDistrict').hidden=true
   if(identify(key)?.dynamic){
    recovery(false)
@@ -114,23 +120,22 @@ export function globe(){
   }
   $('mapHelp').textContent='Загружаем контуры и дороги…'
   try{
-   const res=await fetch('/region-preview?region='+encodeURIComponent(key))
+   const res=await fetch('/region-preview?region='+encodeURIComponent(key),{signal:work.signal})
    if(!res.ok){const body=await res.json().catch(()=>({}));throw Error(typeof body.error==='string'?body.error:'Предпросмотр недоступен.') }
    const data:LandingPreview=await res.json().catch(()=>{throw Error('Не удалось прочитать карту.')})
    if(data?.header?.id!==key||!Array.isArray(data.landings))throw Error('Ответ не соответствует выбранному району.')
-   cache.set(key,data);if(cache.size>3)cache.delete(cache.keys().next().value!)
-   if(seq===request&&pending===key)loadedPreview(data)
-  }catch(error){if(seq===request){
+   if(seq===request&&pending===key&&previews.current(work)&&!work.signal.aborted){cache.set(key,data);if(cache.size>3)cache.delete(cache.keys().next().value!);loadedPreview(data)}
+  }catch(error){if(seq===request&&pending===key&&previews.current(work)){
    $('zoomDistrict').hidden=false
    $('zoomDistrict').textContent='Повторить загрузку'
-   $('mapHelp').textContent=error instanceof Error?error.message:'Предпросмотр недоступен.'
+   $('mapHelp').textContent=work.timedOut?'Сервер слишком долго готовит район. Повторите загрузку или выберите готовый снимок.':error instanceof Error?error.message:'Предпросмотр недоступен.'
    if(identify(key)?.dynamic){
     accept.disabled=true;accept.textContent='Выбрать район →'
     $('details').textContent='Карта OSM недоступна. '+$('mapHelp').textContent
     $('details').textContent+='\nМожно открыть встроенный снимок OSM без внешнего запроса.'
     recovery(true)
    }
-  }}
+  }}finally{previews.finish(work)}
  }
  function display(key:string){
   if(key===TRAINING)return 'Зелёная лампа'
@@ -157,7 +162,7 @@ export function globe(){
   else $('pinlist').before(snapshots)
  }
  function clear(){
-  request++
+  request++;cancelPreview()
   $('zoomDistrict').textContent='Приблизить район до домов'
   recovery(false);accept.textContent='Выбрать район →'
   pending='';notice.textContent='';$('details').textContent=''
@@ -306,7 +311,7 @@ export function globe(){
   ;[lon,lat]=point;select(point,region===TRAINING?'':region,!!identify(region)?.dynamic)
  }
  $('synthetic').onclick=()=>select(point,identify(pending)?.mapped?locationKey(point[1],point[0])+'~'+terrain.value:'')
- $('backEarth').onclick=()=>{request++;if(previewTimer!==undefined)window.clearTimeout(previewTimer);setPreview()}
+ $('backEarth').onclick=()=>{request++;cancelPreview();setPreview()}
  $('retryDistrict').onclick=()=>{if(pending)void preview(pending)}
  $('zoomDistrict').onclick=()=>{if(previewTimer!==undefined)window.clearTimeout(previewTimer);if(pending)void preview(pending)}
  $('turnPreview').onclick=()=>{quarter=(quarter+1)%4;draw()}
@@ -384,7 +389,7 @@ export function globe(){
   draw()
  }
  dialog.onclose=()=>{
-  request++;if(previewTimer!==undefined)window.clearTimeout(previewTimer);cache.clear();overview=undefined
+  request++;cancelPreview();cache.clear();overview=undefined
   c.clearRect(0,0,600,600)
  }
  commit(region)

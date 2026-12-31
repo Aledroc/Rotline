@@ -6,12 +6,14 @@ import {gunzipSync} from 'node:zlib'
 import {Worker,isMainThread,workerData,parentPort} from 'node:worker_threads'
 import {locationKey} from '../earth.ts'
 import {trainingLayer} from './training.ts'
-import {identify,OSM,terrainNames,TRAINING} from './catalog.ts'
+import {identify,known,OSM,terrainNames,TRAINING} from './catalog.ts'
 import {attachView,firstView,type InitialView} from './sync.ts'
 import {unpack} from './pack.ts'
 import {syntheticLayer} from './terrain.ts'
 import {generate,generateLive} from './generate.ts'
 import {loadOsmLayer} from './osm-provider.ts'
+import {localOsmCentre} from './osm-cache-path.ts'
+import {districtLoads} from './district-loads.ts'
 import {createScene,type DistrictMap,type Scene} from './scene.ts'
 
 export function buildScene(key:string,verify=false){
@@ -35,10 +37,10 @@ export function buildScene(key:string,verify=false){
  return generate(layer,{name:terrainNames[terrain],id:key,kind:'synthetic',mode:'fill',lat,lon,
   source:'synthetic-v2',date:'',seed:key,terrain}).scene
 }
-export async function buildLiveScene(key:string){
+export async function buildLiveScene(key:string,localOnly=false){
  const spot=identify(key)
  if(!spot?.dynamic)return buildScene(key)
- const snapshot=await loadOsmLayer(spot)
+ const snapshot=await loadOsmLayer(spot,localOnly)
  const {lat,lon}=spot
  // Geographical geometry is OSM; game roles/interiors remain authored.
  const terrain=Math.abs(lat)>=66.5?'polar':snapshot.layer.features.length>30?'city':snapshot.layer.features.length>0?'rural':'forest'
@@ -49,7 +51,7 @@ export async function buildLiveScene(key:string){
 }
 if(!isMainThread&&workerData?.task==='prepareDistrict'){
  try{
- const scene=await buildLiveScene(workerData.key)
+ const scene=await buildLiveScene(workerData.key,workerData.localOnly===true)
  const floors:Interior[]=[]
  for(const s of scene.map.places){
   if(!s.plan)continue
@@ -61,16 +63,8 @@ if(!isMainThread&&workerData?.task==='prepareDistrict'){
  }catch(error){const e=error as Error&{code?:string};parentPort!.postMessage({error:{message:e.message,code:e.code}})}
 }
 
-const cache=new Map<string,Promise<Scene>>()
-let loading=0
-/** Expensive imports are isolated from the 20 Hz loop. Concurrent visitors share one map. */
-export function loadScene(key:string):Promise<Scene>{
- const existing=cache.get(key)
- if(existing)return existing
- if(loading>=2||!identify(key))return Promise.reject(Error('Регион временно недоступен'))
- loading++
- const task=new Promise<Scene>((resolve,reject)=>{
-  const worker=new Worker(new URL(import.meta.url.endsWith('.mjs')?'./loader.mjs':'./loader.ts',import.meta.url),{workerData:{task:'prepareDistrict',key}})
+const scheduledScene=districtLoads<Scene>((key,localOnly)=>new Promise<Scene>((resolve,reject)=>{
+  const worker=new Worker(new URL(import.meta.url.endsWith('.mjs')?'./loader.mjs':'./loader.ts',import.meta.url),{workerData:{task:'prepareDistrict',key,localOnly}})
   worker.once('message',({map,view,floors,error}:{map:DistrictMap,view:InitialView,floors:Interior[],error?:{message:string,code?:string}})=>{
    if(error){reject(Object.assign(new Error(error.message),{code:error.code}));return}
    try{
@@ -82,10 +76,13 @@ export function loadScene(key:string):Promise<Scene>{
    }catch(e){reject(e)}
   })
   worker.once('error',reject)
-  worker.once('exit',code=>{if(code)reject(Error('Сборка района прервана'))})
- }).finally(()=>{loading--})
- cache.set(key,task)
- task.catch(()=>{if(cache.get(key)===task)cache.delete(key)})
- if(cache.size>3)cache.delete(cache.keys().next().value!)
- return task
+  // Promise settles on message first. A clean exit without any message is a
+  // failed load too; leaving it unresolved would permanently consume a slot.
+  worker.once('exit',code=>reject(Error(code?'Сборка района прервана':'Сборка района завершилась без данных')))
+}))
+/** Expensive imports are isolated from the 20 Hz loop. Concurrent visitors share one map. */
+export function loadScene(key:string):Promise<Scene>{
+ const spot=identify(key)
+ if(!spot)return Promise.reject(Error('Неверный код района'))
+ return scheduledScene(key,()=>key===TRAINING||!!known(key)||!!spot.dynamic&&localOsmCentre(spot))
 }

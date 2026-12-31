@@ -5,14 +5,15 @@
 import {createHash,randomBytes} from 'node:crypto'
 import {gunzipSync} from 'node:zlib'
 import {readFile,mkdir,open,readdir,stat,link,unlink} from 'node:fs/promises'
-import {dirname,resolve,join} from 'node:path'
+import {dirname,join} from 'node:path'
 import {projector,unwrap,type Location} from './geo.ts'
 import {worldBounds,grow} from './spatial.ts'
 import {extractLayer,type Layer,type Node,type Way,type Relation,type Tags} from './osm.ts'
 import {fuelTag} from './fuel-sites.ts'
+import {osmCacheVersion as queryVersion,defaultOsmEndpoint as defaultEndpoint,osmSnapshotFile,bundledOsmCentre} from './osm-cache-path.ts'
 
 export const osmAttribution='© OpenStreetMap contributors',osmLicense='ODbL-1.0',osmCopyright='https://www.openstreetmap.org/copyright'
-const queryVersion='rotline-overpass-v1',margin=48,rawLimit=24*1024*1024,headLimit=4096,elementLimit=250000,refLimit=1500000,timeoutMs=25000
+const margin=48,rawLimit=24*1024*1024,headLimit=4096,elementLimit=250000,refLimit=1500000,timeoutMs=25000
 const maxActive=2,defaultCacheBytes=512*1024*1024,defaultCacheFiles=64
 export type OsmErrorCode='NOT_CONFIGURED'|'BUSY'|'HTTP'|'TIMEOUT'|'LIMIT'|'INVALID'|'CACHE'
 export class OsmProviderError extends Error{
@@ -27,7 +28,6 @@ type CacheHead={version:string,centre:Location,digest:string,date:string,bytes:n
 const err=(code:OsmErrorCode,message:string,status?:number)=>new OsmProviderError(code,message,status)
 const validCentre=(v:Location)=>v&&Number.isFinite(v.lat)&&Number.isFinite(v.lon)&&Math.abs(v.lat)<=90&&Math.abs(v.lon)<=180
 const roundDown=(x:number)=>Math.floor(x*1e7)/1e7,roundUp=(x:number)=>Math.ceil(x*1e7)/1e7
-const centreId=(v:Location)=>v.lat.toFixed(6)+','+v.lon.toFixed(6)
 function normalize(v:Location):Location{
  if(!validCentre(v))throw err('INVALID','Некорректная точка OSM (WGS84)')
  return {lat:Number(v.lat.toFixed(6)),lon:Number(v.lon.toFixed(6))}
@@ -120,9 +120,7 @@ export function parseOverpass(raw:string|Uint8Array):Parsed{
  return {all:{nodes,ways,relations:[...relations.values()]},date,elements:nodes.size+ways.size+relations.size,testFixture}
 }
 const sha=(raw:Uint8Array|string)=>createHash('sha256').update(raw).digest('hex')
-const cachePath=()=>resolve(process.env.ROTLINE_OSM_CACHE||join(dirname(resolve(process.env.SAVE||'world.json')),'.rotline-osm-cache'))
 const loopback=(u:URL)=>['localhost','127.0.0.1','[::1]'].includes(u.hostname)
-const defaultEndpoint='https://overpass.private.coffee/api/interpreter'
 function configuredEndpoint(){
  const configured=process.env.ROTLINE_OSM_ENDPOINT?.trim()??defaultEndpoint
  if(!configured||configured==='off')throw err('NOT_CONFIGURED','Провайдер OpenStreetMap не настроен на сервере')
@@ -196,18 +194,18 @@ async function publish(file:string,centre:Location,raw:Buffer,parsed:Parsed){
 const pending=new Map<string,Promise<OsmSnapshot>>()
 /** Reuse immutable raw bytes even with provider disabled/offline. Operator
  * config only; neither URL nor cache path may originate from a player. */
-export function loadOsmLayer(centre:Location):Promise<OsmSnapshot>{
+export function loadOsmLayer(centre:Location,localOnly=false):Promise<OsmSnapshot>{
  try{centre=normalize(centre)}catch(e){return Promise.reject(e)}
- const dir=cachePath(),file=join(dir,sha(queryVersion+'\0'+centreId(centre))+'.osm-snapshot'),old=pending.get(file)
+ const file=osmSnapshotFile(centre),dir=dirname(file),old=pending.get(file)
  if(old)return old;if(pending.size>=maxActive)return Promise.reject(err('BUSY','Подготовка других OSM-районов · повторите позже'))
  const task=(async()=>{const hit=await readCache(file,centre);if(hit)return hit
   // A pinned world always wins. Explicit custom providers retain their own data.
-  const endpoint=process.env.ROTLINE_OSM_ENDPOINT?.trim()
-  if(centre.lat===45.04&&centre.lon===38.98&&(endpoint===undefined||endpoint===defaultEndpoint||endpoint==='off')){
+  if(bundledOsmCentre(centre)){
    const packed=await readFile(new URL('../geo/krasnodar.json.gz',import.meta.url))
    if(sha(packed)!=='dcdb7b29c8017f914b3c952163613b910b0ac81cfc535a184885dedc87ea8595')throw err('INVALID','Повреждён снимок Краснодара')
    return snapshot(gunzipSync(packed,{maxOutputLength:rawLimit}),centre,false)
   }
+  if(localOnly)throw err('CACHE','Закреплённый снимок OSM больше не доступен. Повторите выбор района.')
   configuredEndpoint();await budget(dir);const raw=await download(centre),parsed=parseOverpass(raw)
   if(parsed.testFixture&&!loopback(configuredEndpoint()))throw err('INVALID','Тестовые данные допустимы только из локального mock-провайдера')
   // Validate conversion before committing the raw snapshot. If another worker
