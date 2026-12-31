@@ -354,6 +354,7 @@ export function canSleep(w:World,p:Hero){
  return p.hp>0&&!p.vital.drag&&(withinReach(w,p,bed(w),2.4)||!!usableBed(w,p))&&!p.body.some(b=>b.loss)&&p.food>5&&p.water>5&&
  !w.mobs.some(z=>dist(z,p)<10&&visible(w,z,p))&&!w.campaign.carrier
 }
+export function beginSleep(w:World,id:string){const p=w.players[id];if(!p||!canSleep(w,p))return false;p.wake=w.t+4*hour;return true}
 export function action(w:World,id:string,key:string,aim:Point,head=false,zone?:HitZone,random=Math.random,reloadChoice?:unknown,expectedContext?:unknown){
  const p=readyActor(w,id)
  // Recheck after the inventory's authoritative normalization, before a
@@ -378,7 +379,7 @@ export function action(w:World,id:string,key:string,aim:Point,head=false,zone?:H
  if(key!=='hit')return
  }
  if(key==='KeyL'){observe(w,id);return}
- if(key==='KeyT'&&canSleep(w,p)){p.wake=w.t+4*hour;return}
+ if(key==='KeyT'&&beginSleep(w,id))return
  function sound(type:string,pos:Point=p,radius?:number){emit(w,{x:pos.x,y:pos.y,type,t:w.t,level:p.level,radius})}
  if(key==='KeyE'){const a=interaction(w,id);if(a){a.run();if(!('intent' in a))sound('use')}}
  if(w.power&&withinReach(w,p,w.sites[0])){

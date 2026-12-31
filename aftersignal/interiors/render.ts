@@ -1,12 +1,12 @@
 import type {World} from '../sim.ts'
 import type {DistrictTools} from '../district-view.ts'
-import {distance,type XY} from '../worldgen/spatial.ts'
+import {distance,stream,type XY} from '../worldgen/spatial.ts'
 import {outlinePath} from '../worldgen/shape.ts'
 import {isOpen,pointOf,sceneOf,siteFor,traversable,type Plan,type Position} from '../worldgen/scene.ts'
 import {zoneAt} from './layout.ts'
 import {unproject,corners,width,depth} from './geometry.ts'
 import {palette,type Surface} from './presets.ts'
-import type {Fixture,Interior,Partition} from './model.ts'
+import type {Fixture,Interior,Partition,Zone} from './model.ts'
 
 const tones:Record<Surface,[string,string,string]>={
  home:['#aa8162','#513f34','#e4c59c'],public:['#aeab93','#4f5c50','#eadbb3'],
@@ -94,14 +94,27 @@ function model(w:World,v:Fixture,f:Interior,highlight:boolean,tools:DistrictTool
   }
   mark(.42,-.45,.58,-.2,.015,honey)
   rect(c,honey,[project(.26,-.23),project(.74,-.23),project(.5,-.05)])
- }else if(kind==='cot'||kind==='couch'){
+ }else if(kind==='cot'){
+  const medical=f.zones.find(z=>z.id===v.room)?.floor==='medical'
   for(const i of [0,.9])for(const j of [.05,.85])solid(i,j,i+.1,j+.09,0,.34,...metal)
-  solid(0,0,1,1,.28,high-.16,...metal)
+  solid(0,0,1,1,.28,Math.max(.34,high-.16),...metal)
   solid(0,0,1,1,high-.16,high,pale,'#b3bfa9','#80928b')
-  solid(.28,0,.97,1,high,high+.022,...cloth)
-  mark(.30,0,.34,1,high+.023,'#90b8a8')
+  solid(.28,.04,.97,.96,high,high+.022,medical?'#719c97':'#8c8269',medical?'#416b65':'#625c4e','#3f5b52')
+  for(let i=0;i<3;i++)mark(.34+i*.19,.06,.36+i*.19,.94,high+.023,medical?'#9ebcb0':'#b49d76')
   solid(.035,.12,.225,.88,high,high+.09,'#f4efd6','#b9bca6','#9b9f8a')
-  solid(0,0,.04,1,.25,high+.2,...metal)
+  solid(0,0,.035,1,.25,high+.2,...metal)
+  if(medical){
+   for(const y of [.04,.96]){line(c,'#72908c',k*.09,project(.32,y,high),project(.32,y,high+.24));line(c,'#72908c',k*.09,project(.92,y,high),project(.92,y,high+.24));line(c,'#b2c4b8',k*.09,project(.32,y,high+.23),project(.92,y,high+.23))}
+  }else solid(.96,0,1,1,.17,high+.14,...wood)
+ }else if(kind==='couch'){
+  const medical=f.zones.find(z=>z.id===v.room)?.floor==='medical'
+  const fabric:readonly [string,string,string]=medical?['#78948e','#4e6864','#364e4b'] as const:['#b8a286','#806849','#625448'] as const
+  for(const i of [.05,.9])for(const j of [.07,.85])solid(i,j,i+.07,j+.07,0,.21,...metal)
+  solid(0,0,1,1,.18,.44,...fabric)
+  for(let i=0;i<3;i++)solid(.075+i*.285,.07,.35+i*.285,.84,.44,.55,...fabric)
+  solid(.025,.83,.975,.98,.46,high,...fabric)
+  solid(.015,.03,.075,.92,.35,.68,...fabric);solid(.925,.03,.985,.92,.35,.68,...fabric)
+  for(let i=1;i<3;i++)line(c,'#40564e',k*.04,project(.075+i*.285,.84,.61),project(.075+i*.285,.84,high))
  }else if(kind==='chair'||kind==='bench'){
   for(const x of [.02,.87])solid(x,.13,x+.11,.86,0,.39,...metal)
   solid(0,0,1,1,.35,.47,...wood)
@@ -109,7 +122,13 @@ function model(w:World,v:Fixture,f:Interior,highlight:boolean,tools:DistrictTool
    solid(.04,.04,.96,.96,.46,.54,...cloth)
    solid(0,.84,1,1,.44,.96,...cloth)
   }
- }else if(kind==='sink'||kind==='shower'||kind==='dryer'){
+ }else if(kind==='shower'){
+  solid(0,0,1,1,0,.13,'#c7d0bc','#7c9a92','#54726d')
+  mark(.09,.09,.91,.91,.14,'#adc4ba');mark(.43,.43,.57,.57,.145,'#547773')
+  for(const x of [.02,.98]){line(c,'#536e6c',k*.075,project(x,.96,.13),project(x,.96,high));line(c,'#c5d3c7',k*.045,project(x,.96,high),project(x,.10,high))}
+  line(c,'#798f87',k*.065,project(.5,.96,.4),project(.5,.96,high-.1));line(c,'#abbeb3',k*.065,project(.5,.96,high-.1),project(.5,.58,high-.1));solid(.43,.52,.57,.68,high-.16,high-.1,...metal)
+  const sideX=rightShown?.98:.02;rect(c,'#8eaea85b',[project(sideX,.13,.13),project(sideX,.96,.13),project(sideX,.96,high),project(sideX,.13,high)],'#6a8a82',k*.035)
+ }else if(kind==='sink'||kind==='dryer'){
   solid(.04,.04,.96,.96,0,high*.8,...metal)
   solid(0,0,1,1,high*.78,high,'#d1d9c4','#9dbab3','#76928b')
   if(kind==='dryer'){
@@ -165,8 +184,18 @@ function model(w:World,v:Fixture,f:Interior,highlight:boolean,tools:DistrictTool
    mark(.19,.62,.49,.69,base+.04,'#735849')
    solid(.7,.42,.83,.68,base,base+.14,...metal)
   }
+ }else if(kind==='cold'||kind==='pharmacy'){
+  const medFridge=kind==='pharmacy'
+  solid(0,0,1,1,0,high,...metal);face(.05,.13,.95,high-.1,medFridge?'#537c7b':'#9aada3')
+  face(.06,high*.65,.94,high*.69,'#3b5755');face(.77,high*.31,.83,high*.58,pale);face(.77,high*.74,.83,high*.9,pale)
+  for(let i=0;i<3;i++)face(.15+i*.23,.08,.28+i*.23,.13,'#354e4a')
+  if(medFridge){face(.12,.25,.68,high*.59,'#36545a');for(let i=0;i<3;i++){const z=.34+i*.27;face(.14,z,.65,z+.04,'#8baea5');if(!empty)face(.17,z+.06,.37,z+.18,i%2?'#c9d6c1':'#cfa986')};face(.34,high*.73,.52,high*.89,'#dbe9c8');face(.26,high*.79,.61,high*.83,'#dbe9c8')}
+ }else if(kind==='basket'||kind==='pallet'||kind==='pack'){
+  if(kind==='pallet'){for(let i=0;i<3;i++)solid(.07+i*.31,.04,.19+i*.31,.96,0,.13,...wood);for(let i=0;i<4;i++)solid(.01,.04+i*.24,.99,.22+i*.24,.13,.20,...wood);if(!empty){solid(.1,.12,.49,.59,.20,high,...wood);solid(.53,.19,.91,.86,.20,high-.08,'#a7a48a','#726b52','#514b3c');mark(.25,.2,.34,.48,high+.001,pale)}}
+  else if(kind==='basket'){solid(0,0,1,1,0,.12,...wood);for(const x of [.0,.94])solid(x,0,x+.06,1,.12,high,...wood);for(const y of [0,.94])solid(.06,y,.94,y+.06,.12,high,...wood);for(let i=0;i<3;i++)face(.08,.14+i*.11,.92,.19+i*.11,'#ba9b6b');if(!empty){solid(.18,.22,.46,.74,.12,high-.10,'#b6b09b','#776e57','#5b5542');solid(.51,.28,.8,.69,.12,high-.14,...metal)}}
+  else{solid(.04,.04,.96,.96,0,high,...cloth);for(let i=0;i<2;i++)mark(.20+i*.52,.06,.27+i*.52,.94,high+.003,'#b8ab80');line(c,'#3d4c43',k*.055,project(.42,.05,high*.7),project(.61,.05,high*.7))}
  }else{
-  const open=state?.open||kind==='shelf'||kind==='parts'
+  const open=state?.open||kind==='shelf'||kind==='parts' 
   const steel=med||['locker','lockbox','fuse','cold'].includes(kind)
   if(steel)solid(0,0,1,1,0,high,...metal)
   else solid(0,0,1,1,0,high,...wood)
@@ -221,6 +250,29 @@ function model(w:World,v:Fixture,f:Interior,highlight:boolean,tools:DistrictTool
  c.restore()
 }
 
+type FloorMark={x:number,y:number,w:number,d:number,colour:string}
+const floorMarks=new WeakMap<Zone,FloorMark[]>()
+/** Low-contrast native floor marks stay clipped to the actual room. They
+ * never advertise a fake pickup, an extra collider or a fabricated room. */
+function roomMarks(z:Zone){
+ const prior=floorMarks.get(z);if(prior)return prior
+ const b=z.bounds,w=b.right-b.left,d=b.top-b.bottom,r=stream('rotline-room-detail','floor',z.id),marks:FloorMark[]=[]
+ const add=(x:number,y:number,w:number,d:number,colour:string)=>marks.push({x,y,w,d,colour})
+ if(w>2&&d>2){
+  if(z.floor==='home'&&['living','dining','bedroom','break','shelter'].includes(z.kind)){
+   const ww=Math.min(w*.37,2),dd=Math.min(d*.45,2.4),x=b.left+(w-ww)*.5,y=b.bottom+(d-dd)*.45
+   add(x,y,ww,dd,'#6d6f5570');add(x+.10,y+.10,ww-.20,dd-.20,'#b4a57b55');for(let n=0;n<3;n++)add(x+.14,y+.25+n*(dd-.5)/3,ww-.28,.05,'#685b4b55')
+  }else if(z.floor==='medical'){
+   add(b.left+.12,b.bottom+.12,w-.24,.12,'#cee5cc88');add(b.left+.12,b.top-.24,w-.24,.10,'#70968c77')
+  }else if(z.floor==='service'){
+   for(let n=0;n<Math.min(5,Math.floor(w));n++)add(b.left+.24+n*.28,b.bottom+.18,.17,.07,'#bfb18388')
+  }else if(z.floor==='office'||z.floor==='public'){
+   add(b.left+.12,b.bottom+.12,w-.24,.08,'#d7c6a755')
+  }
+  const amount=Math.min(9,Math.ceil(w*d/20));for(let n=0;n<amount;n++){const x=b.left+.25+r()*(w-.5),y=b.bottom+.25+r()*(d-.5),ww=.1+r()*.44,dd=.05+r()*.16;add(x,y,ww,dd,z.floor==='medical'||z.floor==='wet'?'#415d5740':'#3e48423b')}
+ }
+ floorMarks.set(z,marks);return marks
+}
 export function paintRooms(w:World,id:string,plan:Plan,f:Interior,tools:DistrictTools,wall:(p:Plan,e:Partition,cut:boolean)=>void){
  const {xy,k,c,queue,label}=tools,p=w.players[id],s=sceneOf(w)!
  const visible=(to:Position,skip='')=>traversable(s,w,p,to,'vision',skip)
@@ -258,6 +310,7 @@ export function paintRooms(w:World,id:string,plan:Plan,f:Interior,tools:District
    const step=z.floor==='wet'?.5:z.floor==='home'?.28:1
    for(let y=b.bottom;y<b.top;y+=step)line(c,dark+'4d',1,loc(b.left,y),loc(b.right,y))
    for(let x=b.left;x<b.right;x+=z.floor==='home'?2.9:step)line(c,dark+'4d',1,loc(x,b.bottom),loc(x,b.top))
+   for(const m of roomMarks(z))rect(c,m.colour,[loc(m.x,m.y),loc(m.x+m.w,m.y),loc(m.x+m.w,m.y+m.d),loc(m.x,m.y+m.d)])
    for(let i=0;i<4;i++)line(c,i%2?dark+'40':pale+'66',k*.15,poly[i],poly[(i+1)%4])
   }else{
    for(let i=0;i<4;i++)line(c,'#8ba69f29',1,poly[i],poly[(i+1)%4])

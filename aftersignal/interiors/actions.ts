@@ -3,7 +3,7 @@ import {armPain,freeHands} from '../survival/model.ts'
 import {emit} from '../sound/events.ts'
 import {electrical} from '../characters/work.ts'
 import {level} from '../characters/growth.ts'
-import type {World} from '../sim.ts'
+import {beginSleep,canSleep,type World} from '../sim.ts'
 import {choiceKey} from './context.ts'
 import {distance,byId} from '../worldgen/spatial.ts'
 import {axis,offset,nearest,leftNormal,lerp} from '../worldgen/shape.ts'
@@ -197,9 +197,9 @@ function fixtureOptions(w:World,id:string,f:Interior,v:Fixture){
  }
  if(def.action==='read'||v.story||v.binding==='main'){
   const text=v.story??(v.binding==='main'?'Основной пост · ':'')+f.program.story
-  list.push(pick('read','Прочитать · '+v.name,.25,()=>{
+  list.push(pick('read',(def.action==='read'?'Прочитать · ':'Осмотреть · ')+v.name,.25,()=>{
    change(w,v.id,{read:true});note(w,p,text,5)
-  },{hands:0,manual:!!v.binding||!!state.read}))
+  },{hands:0,manual:def.action!=='read'||!!v.binding||!!state.read}))
  }
  if(def.action==='water'){
   const amount=state.water??3000
@@ -237,10 +237,11 @@ function fixtureOptions(w:World,id:string,f:Interior,v:Fixture){
   list.push(pick('screen',state.open?'Раздвинуть ширму':'Сложить ширму',.5,
    ()=>change(w,v.id,{open:!state.open}),{noise:2,reason:state.open&&!clear?'Место занято':undefined}))
  }
+ if(def.action==='sleep')list.push(pick('sleep','Спать до 4 часов',0,()=>{beginSleep(w,id)},{hands:0,reason:canSleep(w,p)?undefined:'Сон недоступен · проверьте угрозы, раны, груз и припасы'}))
  if(def.action==='rest'||def.action==='sleep'){
   list.push(pick('rest','Передохнуть',2,()=>{
    p.energy=Math.min(100,p.energy+15);note(w,p,'Силы восстановлены · '+Math.ceil(p.energy))
-  },{hands:0,reason:p.energy>=100?'Силы полны':undefined}))
+  },{hands:0,manual:def.action==='sleep',reason:p.energy>=100?'Силы полны':undefined}))
  }
  if(v.binding&&v.binding!=='main'){
   const detail=v.binding==='bed'?'T · Спать до 4 часов':v.binding==='service'?
