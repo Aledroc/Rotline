@@ -199,3 +199,7 @@
 
 ## Q1.1 · original infected forms / actual visual QA
 [CI 52889523172](https://github.com/Aledroc/Rotline/actions/runs/52889523172), 44eccad1: 443/443, atlas six forms×8 directions (48), actual visible six forms, motion from pre-join fixture, camera turn. Body test actual two mouse actions left leg → crawling and injury45 persisted, privacy retains health/body state. First CI 52888967156 failed motion assertion after already approaching hero; corrected fixture and sharpened 2× render, bounded 256 entries. Default two profiles p95 draw9.2/5.3ms, opt-in pre-ACK motion, route and Wispbyte PASS. [Screenshots and atlas](https://github.com/Aledroc/Rotline/actions/runs/52889523172/artifacts/18299315204) reviewed. 120 visible render stress and death/corpse lifecycle still open; don't label full Q1.1 DONE.
+
+
+## Q1.2 · original layered van / actual cooperative drive
+[CI 52890192951](https://github.com/Aledroc/Rotline/actions/runs/52890192951), b2730b4b: 443/443, native 8×2 atlas, true 2 clients in Chromium: authoritative boarding and actual movement, observer same moved van, 4 camera angles, exit both; existing browser draw p95 11.9/6.2ms, route and Wispbyte packaged standalone PASS. [Atlas/screenshots](https://github.com/Aledroc/Rotline/actions/runs/52890192951/artifacts/18298978687) checked actual scale/style. No introduced vehicle classes or fake visual steering; fixed +X physical orientation retained, actual new transport physics and damage/passenger lifecycle still open. Not a complete Q1.2 card.

@@ -75,3 +75,5 @@ Accepted [CI 52889523172](https://github.com/Aledroc/Rotline/actions/runs/528895
 
 ### Q1.2 · Original van
 Reference [CDDA VEHICLES_JSON](https://github.com/CleverRaven/Cataclysm-DDA/blob/master/doc/JSON/VEHICLES_JSON.md) and vans_busses data; component idea only. [Kenney Car Kit (CC0) mirror](https://github.com/Papyszoo/CC0-Public-Domain-Models/blob/main/packs/kenney-car-kit/pack.json) assessed, incompatible toy-like style/perspective; no import. Existing exact carFits footprint and camera matrix reused; original native code-generated layered vehicle, 8×2 bounded atlas, no fake yaw or new physics. Actual game QA pending.
+
+Accepted [CI 52890192951](https://github.com/Aledroc/Rotline/actions/runs/52890192951): 443/443, 8×2 original atlas and 2 live Chromium profiles board/drive/observe/exit, route/Wispbyte. Actual game views inspected. No new dependency or imported vehicle artwork.
