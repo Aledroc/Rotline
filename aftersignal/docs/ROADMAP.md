@@ -80,6 +80,10 @@
 
 **CPU7 REJECTED locally:** exact early reject preserved detection state, but real paired armed 32/64 on cloud perception p95 12,97→14,14 /19,53→21,07ms and tick26,50→27,15 /40,82→41,84. No measured gain; candidate not committed. Keep verified CPU5 + CPU6.
 
+**CPU8 — VERIFIED exact stationary visibility:** source 0a09001a, CI52907647314, 475/475. Exact stationary body/player coordinates, floor/deck, scene/world and mutable geometry revision/map identity; 64-row bound, no change to progress/health/cone, moving and overflow paths unchanged. Real clustered32 perception17,38→15,52ms, simulation24,79→23,27, tick32,26→28,93; clustered64 perception29,03→22,67 (−21,9%), simulation36,40→31,55, tick53,26→41,57 (−21,9%), over50ms7→3, minFrames33→32. Scatter32 tick12,63→13,00,64 17,48→18,57, no gain there, 64 dense not yet stable. Exact opening/closing/movement/patch replacement, real Chromium/route/AOI/prediction/Wispbyte PASS. Native geometry invalidation documented in AGENTS. Next Q2.8a physical generator, Q0.4 multi-room cooperative scheduler candidate staged; Q2.9a and Q2.10a prepared by helper.
+
+Exploratory transport changes rejected locally: native ws level1 no context 32/64 tick26,67→30,79 /37,24→45,00, heap134,74→169,43 /191,01→231,25 MiB, no reliable wire/frames gain; level1+context 64 tick45,96 heap240,64, no advantage. Custom shared compressed prefix worsened 64-client frame delivery and client ACK backlog in 3-room same-process WS diagnostic; no new binary protocol accepted, native ws defaults preserved. Multi-room yielding separate candidate: 72 real socket clients /160 infected in 3 worlds. Repeated steady-state CPU tick p95 38,91→24,03 and 43,93→23,48; forest/rural client gaps improved ~12–20ms, 40 clients no improvement. Multi-client diagnostic ACK backlog is still ~seconds under heavy co-located test client CPU, not accepted as stable; no claim real Wispbyte capacity. Candidate must pass CI and actual game before any push to main.
+
 ### Q0.2a · Вместимость одного мира без фиксированного лимита 4 · DONE (допуск, масштабирование открыто)
 
 **Навыки:** performance-optimization, save-systems, game-ui-ux.

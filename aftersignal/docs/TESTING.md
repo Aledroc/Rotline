@@ -273,3 +273,8 @@ Combined CPU4/5 CI52894316002 cluster64 perception31.53→37.76, tick59.46→63.
 - `npm run build && npm test`: 474/474 CI52906868102, exact grant geometry and budget enforced.
 - Real 32/64 clustered/scattered transport A/B; unguarded prior candidate rejected. Adaptive cluster64 63,39→65,27ms, over17→15; scatter64 26,75→21,86, 1190 optional grants. No capacity guarantee.
 - Actual Chromium delayed120ms pre-ACK movement and opt-out, route/AOI/Wispbyte PASS.
+
+
+### CPU8: точный кэш видимости при стационарных телах
+- 475/475 source 0a09001a CI52907647314, actual exact door/movement/revision/map replacement, bounded rows. Clustered64 tick53,26→41,57, perception29,03→22,67, >50ms7→3; scatter64 17,48→18,57, no acceleration. Real route/Chromium/AOI/prediction/Wispbyte PASS.
+- Native ws compression level1/context and custom shared prefix local prototypes rejected; no code committed. Multi-room scheduler local prototype separate, needs CI.

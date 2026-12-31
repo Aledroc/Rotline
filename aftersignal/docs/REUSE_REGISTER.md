@@ -158,3 +158,6 @@ Accepted [CI 52905151870](https://github.com/Aledroc/Rotline/actions/runs/529051
 Existing exact ordinaryWalk kernel, local prediction and motion grant Q0.3c reused, no new library. Immutable scene geometry only cached; tile checks and complex modes still server-authoritative. Opt-out retained. Local real 32/64 pair and exact grant tests, CI actual A/B and default browser pending.
 
 Accepted [CI 52906868102](https://github.com/Aledroc/Rotline/actions/runs/52906868102): 474/474, real default and opt-out browser. Native performance.now budget, no dependency; unguarded default was rejected, adaptive keeps only optional grants under budget. Dense 64 still open.
+
+### CPU8 exact stationary ray memo
+Native immutable geometry membership, exact existing `visible()` and `geometryRevision` used; CDDA map.cpp/monmove.cpp local map and visibility, PZ client localization references already registered. No new dependency; preserving exact predicate is safer than importing another vision engine. [CI 52907647314](https://github.com/Aledroc/Rotline/actions/runs/52907647314) 475/475, dense64 perception −21,9%, actual door revision tests. Native ws compression alternatives were measured but rejected.
