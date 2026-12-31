@@ -12,6 +12,7 @@ import type {Thing} from '../inventory/model.ts'
 import {armPain,waterSupply} from './conditions.ts'
 import {movable,releaseDrag,revive} from './lifecycle.ts'
 import {clamp,freeHands,zones,type Procedure,type Treatment} from './model.ts'
+import {declineKey,patientInterrupted,patientPose} from './care-session.ts'
 
 export type CareChoice={key:string,op:Procedure,title:string,ms:number,reason?:string,item?:string}
 type Option=CareChoice & {subject?:string,rev?:number}
@@ -111,6 +112,29 @@ export function available(w:World,id:string,who=id,zone=1):Option[]{
 function cleanWater(stock:Thing[]){
  return stock.find(v=>v.fluid&&waterTypes.includes(v.fluid.type)&&v.fluid.quality>=80&&v.fluid.ml>=100)
 }
+/** Only the actual patient gets the right to refuse one current helper's
+ * treatment. Private health view: no item ids, inventory or remote details. */
+export function incomingAid(w:World,id:string){
+ const p=w.players[id],active=[]
+ if(!p)return active
+ for(const [helper,a] of Object.entries(w.players)){
+  const j=a.vital.job
+  if(helper===id||!a.online||!j||j.who!==id||j.victimLife!==p.vital.life||
+     (j.op!=='help'&&j.op!=='treat')||!canSee(w,a,p))continue
+  active.push({helper,call:a.profile.call,label:j.label,zone:j.zone!,start:j.start,until:j.until,
+   key:declineKey(id,helper,j)})
+ }
+ return active
+}
+function declineAid(w:World,id:string,key:string){
+ const selected=incomingAid(w,id).find(x=>x.key===key)
+ if(!selected)return false
+ const a=w.players[selected.helper]
+ delete a.vital.job;a.vital.revision++;w.settlement.changes++
+ notify(w,selected.helper,w.players[id].profile.call+' · отказ от помощи')
+ notify(w,id,'Помощь отклонена · предмет не потрачен')
+ return true
+}
 export function healthView(w:World,id:string,who?:string,index=-1){
  const p=w.players[id]
  const people=Object.keys(w.players).filter(k=>canSee(w,p,w.players[k]))
@@ -122,12 +146,13 @@ export function healthView(w:World,id:string,who?:string,index=-1){
  const medical=p.role==='medic'||level(p,'medicine')>=3
  const forecast=level(p,'medicine')>=3
  const journal=w.settlement.records.slice(-10).reverse().map(({call,reason,at,last,turn,read})=>({call,reason,at,last,turn,read:!!read}))
- return {people,who:target,zone,actions,water,medical,forecast,journal}
+ return {people,who:target,zone,actions,water,medical,forecast,journal,incoming:incomingAid(w,id)}
 }
 export type HealthView=ReturnType<typeof healthView>
 export function startAid(w:World,id:string,who:string,zone:number,key:string){
  const p=w.players[id]
  if(!p?.online||!Object.hasOwn(w.players,who)||typeof key!=='string')return false
+ if(who===id&&key.startsWith('decline:'))return declineAid(w,id,key)
  const b=p.vital
  if(b.job||p.job||p.packing||p.reloading||p.clearJam||p.cycleWeapon||p.singleLoad||p.longReload||p.magPrep||p.push||p.swing||p.wake||w.driver===id){notify(w,id,'BUSY');return false}
  const q=w.players[who]
@@ -137,8 +162,10 @@ export function startAid(w:World,id:string,who:string,zone:number,key:string){
  const v=instance?item(w.store!,instance):undefined
  const job:Treatment={op,label:title,who,zone,item:instance,rev,object:subject,from:v?.parent,
   start:w.t,until:w.t+Math.ceil(ms/50),origin:onFoot(p),hp:p.hp,revision:b.revision,
-  life:b.life,episode:q.body[zone].episode,downAt:q.vital.down?.at,victimLife:q.vital.life}
+  life:b.life,episode:q.body[zone].episode,downAt:q.vital.down?.at,victimLife:q.vital.life,
+  ...(who!==id?{patientPose:patientPose(q)}:{})}
  b.job=job
+ if(who!==id&&ms)notify(w,who,p.profile.call+' · оказывает помощь · H')
  if(!ms)advanceAid(w,id,false)
  return true
 }
@@ -204,10 +231,15 @@ export function advanceAid(w:World,id:string,moving:boolean){
  const p=w.players[id],b=p.vital,job=b.job
  if(!job)return
  const q=w.players[job.who!]
- if(!moving&&p.online&&p.hp>=job.hp-.01&&dist(p,job.origin)<=.12&&job.origin.level===p.level&&q&&canSee(w,p,q)){
+ const interrupted=q&&job.patientPose?patientInterrupted(job,q):''
+ if(!interrupted&&!moving&&p.online&&p.hp>=job.hp-.01&&dist(p,job.origin)<=.12&&job.origin.level===p.level&&q&&canSee(w,p,q)){
   if(w.t<job.until)return
   const error=complete(w,id,job)
   notify(w,id,error||job.label+' · готово')
- }else notify(w,id,'Помощь прервана')
+  if(error&&job.who!==id)notify(w,job.who!,'Помощь не завершена')
+ }else{
+  notify(w,id,interrupted||'Помощь прервана')
+  if(q&&job.who!==id)notify(w,job.who!,'Помощь прервана')
+ }
  delete b.job;b.revision++;w.settlement.changes++
 }

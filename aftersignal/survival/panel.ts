@@ -4,6 +4,7 @@ import {btn,fmt,get,selected,tag} from '../characters/ui.ts'
 import {modes,spreadModes,zones} from './model.ts'
 import {diagram,symbol} from './diagram.ts'
 import {localCare,memories,phase,readings,remaining,reserves} from './summary.ts'
+import {needWarning} from './care-session.ts'
 
 export function healthPanel(id:string,send:(packet:object)=>void,create:(fn:(code:string)=>void)=>void){
  const popup=get<HTMLDialogElement>('health'),pick=get<HTMLSelectElement>('bodyZone')
@@ -34,6 +35,7 @@ export function healthPanel(id:string,send:(packet:object)=>void,create:(fn:(cod
  const progress=tag('progress'),jobTitle=tag('strong')
  const cancel=btn('Прервать',()=>send({x:0,y:0,key:'Escape'}))
  get('currentCare').append(jobTitle,progress,cancel)
+ const incomingBox=tag('div');incomingBox.id='incomingCare';incomingBox.hidden=true;get('phase').after(incomingBox)
  let view:HealthView|undefined,past='',life=0,lastPaint=-1,sequence=0,desired=-1,patient=id
  const state=new Map<string,string>()
  function sendChoice(who:string,zone:number){
@@ -108,6 +110,22 @@ export function healthPanel(id:string,send:(packet:object)=>void,create:(fn:(cod
    if(!rows.length&&!dead)el.append(tag('p','Видимых травм нет.','sub'))
   })
   get('phase').replaceChildren(phase(w,p,own))
+  const incoming=v.incoming??[]
+  refresh('incomingCare',incoming,el=>{
+   el.hidden=!incoming.length;el.replaceChildren()
+   for(const action of incoming){
+    const card=tag('div','','warning local')
+    card.append(tag('strong',action.call+' · '+action.label),tag('p','Помощь вам · оставайтесь на месте','sub'))
+    const bar=tag('progress');bar.max=Math.max(1,action.until-action.start);bar.dataset.aid=action.key
+    bar.setAttribute('aria-label','Входящая помощь');card.append(bar)
+    card.append(btn('Отказаться от помощи',()=>send({type:'Aid',key:action.key,who:id,zone:action.zone})))
+    el.append(card)
+   }
+  })
+  for(const bar of incomingBox.querySelectorAll('progress')){
+   const action=incoming.find(x=>x.key===bar.dataset.aid)
+   if(action)bar.value=Math.max(0,Math.min(bar.max,w.t-action.start))
+  }
   const job=me.vital.job
   get('localCare').hidden=dead||!!b.down
   if(!dead&&!b.down)get('localCare').replaceChildren(localCare(p,i,w.t,v.medical,v.forecast))
@@ -167,10 +185,11 @@ export function healthPanel(id:string,send:(packet:object)=>void,create:(fn:(cod
   if(life&&life!==b.life&&shown())close()
   life=b.life;past=death
   const problem=p.body.some(z=>z.trauma||z.loss||z.complication)
-  injured.hidden=!(problem||death||b.down||b.syndrome)
+  const need=needWarning(p)
+  injured.hidden=!(problem||death||b.down||b.syndrome||need)
   if(!injured.hidden){
    hint.update(p.body)
-   const label=death?'Новый герой':b.down?'SOS · '+Math.ceil((b.down.until-w.t)/20)+' с':b.syndrome?'◎ Синдром':'Травма'
+   const label=death?'Новый герой':b.down?'SOS · '+Math.ceil((b.down.until-w.t)/20)+' с':b.syndrome?'◎ Синдром':problem?'Травма':need
    if(hudText.textContent!=='H · '+label)hudText.textContent='H · '+label
   }
   if(firstDeath){

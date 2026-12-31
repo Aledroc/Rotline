@@ -34,14 +34,41 @@ jobs:
         run: |
           npm run build
           if [[ "$GITHUB_EVENT_NAME" != push ]] || ! git log -1 --format=%s | grep -Fq '[browser retry]'; then npm test; fi
-      - name: Scenario 2 - actual agriculture and practice with two clients
+      - name: Scenario 2 - actual cooperative care and survivor needs with two clients
         if: success() || failure()
         run: |
           export WEBVIEW=$(node --input-type=module -e "import {chromium} from 'playwright'; console.log(chromium.executablePath())")
           test -x "$WEBVIEW"
           mkdir -p "${RUNNER_TEMP}/rotline-screens"
-          MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-garden.mjs
-      # Actual baseline route, browser, AOI, prediction and Wispbyte passed with identical runtime sources in 52902337210.
+          MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-care-session.mjs
+      - name: Scenario 3 - route and baseline Chromium regression
+        if: success() || failure()
+        run: |
+          if ! git log -1 --format=%s | grep -Fq '[browser retry]'; then npm run test:route; fi
+          export WEBVIEW=$(node --input-type=module -e "import {chromium} from 'playwright'; console.log(chromium.executablePath())")
+          test -x "$WEBVIEW"
+          mkdir -p "${RUNNER_TEMP}/rotline-screens"
+          MAP_OUT="${RUNNER_TEMP}/rotline-screens" npm run test:browser
+          MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-interest-browser.mjs
+          MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-prediction-visual.mjs
+          host_root=$(node tools/wispbyte.mjs | tail -1)
+          test -d "$host_root"
+          tar -cf "${RUNNER_TEMP}/rotline-host.tar" -C "$host_root" .
+          node tools/test-wispbyte.mjs "${RUNNER_TEMP}/rotline-host.tar"
+      - name: Materialize tracked source and installed public dependencies for local typecheck
+        if: success()
+        run: |
+          git -C .. archive --format=tar.gz --output="${RUNNER_TEMP}/rotline-src.tgz" HEAD aftersignal
+          tar --exclude=node_modules/.cache -czf "${RUNNER_TEMP}/rotline-node-modules.tgz" node_modules
+          du -h "${RUNNER_TEMP}"/rotline-{src,node-modules}.tgz
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: rotline-dev-cache
+          path: |
+            ${{ runner.temp }}/rotline-src.tgz
+            ${{ runner.temp }}/rotline-node-modules.tgz
+          retention-days: 1
       - uses: actions/upload-artifact@v4
         if: always()
         with:
