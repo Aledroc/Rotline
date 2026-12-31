@@ -14,7 +14,8 @@ import {reloadMenu} from './inventory/reload-menu.ts'
 import {drawDrop} from './inventory/sprites.ts'
 import {roomMenu} from './interiors/menu.ts'
 import {zoneAt} from './interiors/layout.ts'
-import {floorAt} from './worldgen/scene.ts'
+import {floorAt,traversable} from './worldgen/scene.ts'
+import {visualHistory,type VisualEntity,type VisualPoint} from './network/visual-history.ts'
 import {planMap,guideTo} from './interiors/map.ts'
 import {localNames} from './worldgen/scenario.ts'
 import {reloadLabel} from './reload.ts'
@@ -69,6 +70,46 @@ let conflictUntil=0,boundaryUntil=0
 let scene:Scene|undefined
 let conflictText=''
 let showMap=false,showFloor=false
+const visuals=visualHistory()
+let pictureAt=0,visualFrame=0,lastPaintAt=-Infinity,lastPaintCost=0
+let shownOrigin:Point|undefined
+let visibleCache=new WeakMap<object,boolean>()
+let routeFrame:{goal:ReturnType<typeof target>,names:ReturnType<typeof localNames>,f:ReturnType<typeof floorAt>,course:ReturnType<typeof guideTo>|undefined}|undefined
+function visualVisible(q:Point){
+ const value=visibleCache.get(q)
+ if(value!==undefined)return value
+ const result=visible(w,w.players[id],q);visibleCache.set(q,result);return result
+}
+function renderPoint(q:VisualPoint){return visuals.pose(q,pictureAt,q===w.players[id]&&aiming)}
+function resetPresentation(){
+ if(visualFrame)cancelAnimationFrame(visualFrame)
+ visualFrame=0;visuals.reset();routeFrame=undefined;shownOrigin=undefined;lastPaintAt=-Infinity
+ visibleCache=new WeakMap()
+}
+function captureVisual(){
+ const p=w.players[id],rad=Math.ceil((innerWidth+innerHeight*2)/zoom/4)+12
+ const items:VisualEntity[]=[];visibleCache=new WeakMap()
+ if(document.hidden||showMap){visuals.reset();return}
+ const nearby=(q:VisualPoint)=>dist(p,q)<rad&&(p.level??0)===(q.level??0)&&(p.track?.deck??0)===(q.track?.deck??0)
+ for(const [key,a] of Object.entries(w.players))if(key===id||a.online&&nearby(a)&&visualVisible(a)){
+  const car=w.driver===key
+  items.push({key:'p:'+key,entity:a,local:key===id,kind:car?'vehicle':a.carry?.cart?'cart':'walk',maxSpeed:car?12:6,
+   identity:[a.vital.life,!!a.vital.down,a.vital.deceased,a.online,w.driver===key].join('/'),motion:a.motion,allowExtra:!a.vital.down&&!a.vital.deceased&&!a.vital.drag})
+ }
+ for(const m of w.mobs){const key=m.uid??m.remains
+  if(key&&nearby(m)&&visualVisible(m))items.push({key:'z:'+key,entity:m,kind:'mob',maxSpeed:3.6,identity:[m.form,m.fallUntil!==undefined,!!m.grab].join('/'),allowExtra:!m.fallUntil&&!m.grab&&!m.strike})
+ }
+ const van=w.sites[1];if(van&&(w.driver===id||nearby(van)))items.push({key:'van',entity:van,kind:'vehicle',local:w.driver===id,maxSpeed:12,identity:w.driver})
+ // A door/topology change invalidates every interpolation segment in this view.
+ const doors=Object.entries(w.geo?.changes??{}).filter(([,v])=>v.open!==undefined||v.broken!==undefined).map(([k,v])=>[k,v.open??false,v.broken??false]).sort((a,b)=>String(a[0]).localeCompare(String(b[0])))
+ const topology=JSON.stringify([w.region,w.version,w.geo?.blocked??[],w.sites.map(s=>s.open),doors])
+ visuals.capture(items,performance.now(),topology,(a,b,spec,extra)=>{
+  // Van and raised road physics have no client-authoritative swept test;
+  // interpolate confirmed endpoints only, never extrapolate them.
+  if(!scene||!w.geo||spec.kind==='vehicle'||a.track||b.track)return !extra
+  return traversable(scene,w,a,b,spec.kind==='cart'?'cart':'walk')
+ })
+}
 const actions=roomMenu($('actions'),intent=>{
  if(ws?.readyState===1)ws.send(JSON.stringify({x:0,y:0,key:'RoomUse',intent}))
 })
@@ -108,7 +149,7 @@ $('enter').onclick=async()=>{
  volume.gain.value=0
  motor.connect(volume).connect(ac.destination)
  motor.start()
- controlSeq=0;lastControlPacket=undefined
+ controlSeq=0;lastControlPacket=undefined;resetPresentation()
  ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/play?region='+encodeURIComponent(selected())+'&id='+id+'&build='+roster.code()+rules.query()+'&control=2&snapshot=1')
  const socket=ws
  const snapshots=snapshotReader(()=>{if(socket.readyState===1)socket.send(JSON.stringify({type:'SnapshotRefresh'}))})
@@ -141,6 +182,7 @@ $('enter').onclick=async()=>{
   if(!scene){ws.send(JSON.stringify({type:'MapRefresh'}));return}
   bindScene(w,scene)
  }
+ captureVisual()
  $('start').style.display='none';$('hud').hidden=false
  const actor=w.players[id]
  if(welcomed!==actor.vital.life){roster.sync(actor.profile);welcomed=actor.vital.life;send()}
@@ -155,7 +197,7 @@ $('enter').onclick=async()=>{
  draw()
  }
  ws.onclose=e=>{
-  window.clearInterval(heartbeat);lastControlPacket=undefined
+  window.clearInterval(heartbeat);lastControlPacket=undefined;resetPresentation()
   health.reset();roster.reset();career.close();pack.reset();actions.close();reloadChoices.close();motor.stop();volume.disconnect();fx.close();$('start').style.display='flex'
   $('hud').hidden=true;$('osmCredit').hidden=true
   enter.disabled=false;enter.textContent='Войти в мир  →'
@@ -169,14 +211,15 @@ const matrix=new Matrix()
 function vector(x:number,y:number){return matrix.applyInverse({x,y})}
 function aimZone(){
  const p=w.players[id]
- let best=Infinity,match:{x:number,y:number,zone:HitZone,dx:number,dy:number,r:number}|undefined
+ let best=Infinity,match:{x:number,y:number,zone:HitZone,dx:number,dy:number,r:number,viewX:number,viewY:number}|undefined
  for(const m of w.mobs){
  const x=m.x-p.x,y=m.y-p.y
- const screen=matrix.apply({x,y})
+ const pose=renderPoint(m),origin=shownOrigin??p
+ const screen=matrix.apply({x:pose.x-origin.x,y:pose.y-origin.y})
  for(const part of aimParts(m,w.t)){
  const delta=Math.hypot(mouse.x-innerWidth/2-screen.x-part.x*zoom,mouse.y-innerHeight/2-screen.y-part.y*zoom)/(part.r*zoom)
- if(delta<best&&delta<1&&visible(w,p,m)){
- best=delta;match={x,y,zone:part.zone,dx:part.x,dy:part.y,r:part.r}
+ if(delta<best&&delta<1&&visualVisible(m)){
+ best=delta;match={x,y,zone:part.zone,dx:part.x,dy:part.y,r:part.r,viewX:pose.x,viewY:pose.y}
  }
  }
  }
@@ -208,7 +251,7 @@ function send(key=''){
  if(key)ws.send(JSON.stringify(packet));else sendControl(packet)
 }
 window.addEventListener('rotline-resist-mode',()=>send())
-window.addEventListener('resize',()=>send())
+window.addEventListener('resize',()=>{if(w&&!$('hud').hidden)draw();send()})
 onkeydown=e=>{
  if(e.repeat)return
  if(e.code==='F2'){e.preventDefault();textSize(!document.body.classList.contains('large'));return}
@@ -284,6 +327,7 @@ onkeydown=e=>{
  if(e.code==='Digit5'&&!w.sent){send('KeyH');return}
  if(e.code==='KeyQ')angle--
  if(e.code==='KeyX')angle++
+ if(e.code==='KeyQ'||e.code==='KeyX')draw()
  keys.add(e.code)
  if(['KeyP','KeyY','KeyN','Digit1','Digit2','Digit3','Digit4','Digit5','KeyT','KeyE','KeyF','KeyR','KeyG','KeyH','KeyV','KeyB','KeyL','Space'].includes(e.code)){send(e.code);if(e.code==='Space')send()}
  else send()
@@ -298,8 +342,8 @@ onkeyup=e=>{
 onblur=()=>{aiming=false;actions.close();reloadChoices.close();keys.clear();send()}
 document.addEventListener('visibilitychange',()=>{
  aiming=false;actions.close();reloadChoices.close();keys.clear();send()
- if(document.hidden)ac?.suspend()
- else ac?.resume()
+ if(document.hidden){resetPresentation();ac?.suspend()}
+ else {ac?.resume();if(w&&!$('hud').hidden){captureVisual();draw()}}
 })
 canvas.onmousemove=e=>{
  if(showMap&&!showFloor&&mapView.zoom>1&&e.buttons===1){
@@ -319,7 +363,8 @@ window.addEventListener('mouseup',e=>{if(e.button===2&&aiming){aiming=false;send
 canvas.onwheel=e=>{
  if(showMap&&showFloor)return
  if(showMap&&w?.geo)zoomMap(e.deltaY)
- else {zoom=Math.min(35,Math.max(11,zoom-Math.sign(e.deltaY)*2));send()}
+ else {zoom=Math.min(35,Math.max(11,zoom-Math.sign(e.deltaY)*2));if(w&&!$('hud').hidden)draw();send();return}
+ if(w&&!$('hud').hidden)draw()
 }
 function polygon(color:string,...points:number[][]){
  c.fillStyle=color;c.beginPath();for(const [x,y] of points)c.lineTo(x,y);c.closePath();c.fill()
@@ -343,23 +388,42 @@ function paintLabels(){
  c.restore()
 }
 const profile=new URLSearchParams(location.search).has('profile')
-function draw(){
- if(!profile){drawFrame();return}
- const start=performance.now()
- drawFrame()
- performance.measure('rotline.draw',{start})
- if(performance.getEntriesByName('rotline.draw').length>3000)performance.clearMeasures('rotline.draw')
+function schedulePresentation(){
+ if(visualFrame||document.hidden||showMap||$('hud').hidden||!visuals.active(performance.now()))return
+ visualFrame=requestAnimationFrame(now=>{
+  visualFrame=0
+  if(document.hidden||showMap||$('hud').hidden)return
+  // Prefer 60 Hz. A heavy Canvas frame never triggers a busy loop.
+  const budget=Math.max(16,Math.min(50,lastPaintCost*1.45))
+  if(now-lastPaintAt>=budget||!visuals.active(now))paintPresentation(false)
+  schedulePresentation()
+ })
 }
-function drawFrame(){
+function draw(){if(document.hidden)return;paintPresentation(true);schedulePresentation()}
+function paintPresentation(updateHud:boolean){
+ const start=performance.now();pictureAt=start
+ drawFrame(updateHud)
+ lastPaintAt=start;lastPaintCost=Math.max(0,performance.now()-start)
+ if(profile){
+  performance.measure('rotline.draw',{start})
+  const tag=updateHud?'rotline.snapshot':'rotline.visual'
+  performance.measure(tag,{start})
+  for(const name of ['rotline.draw',tag])if(performance.getEntriesByName(name).length>3000)performance.clearMeasures(name)
+ }
+}
+function drawFrame(updateHud:boolean){
  const p=w.players[id],W=innerWidth,H=innerHeight,k=zoom
  let muzzleBlocked=false
  if(canvas.width!==W||canvas.height!==H){canvas.width=W;canvas.height=H}
- $('hud').classList.toggle('mapOpen',showMap)
- $('osmCredit').hidden=!(showMap&&(scene?.map.header.kind==='osm'||regions[w.region]))
+ if(updateHud||!routeFrame){
+  $('hud').classList.toggle('mapOpen',showMap)
+  $('osmCredit').hidden=!(showMap&&(scene?.map.header.kind==='osm'||regions[w.region]))
+  actions.update(w,id)
+  const goal=target(w,id),names=localNames(w),f=floorAt(w,p),course=f?guideTo(w,id,f,goal.p):undefined
+  routeFrame={goal,names,f,course}
+ }
+ const {goal,names,f,course}=routeFrame!
  tags.length=0
- actions.update(w,id)
- const goal=target(w,id),names=localNames(w),f=floorAt(w,p)
- const course=f?guideTo(w,id,f,goal.p):undefined
  if(showMap&&scene){
   if(showFloor&&f)planMap(c,w,id,scene,f,course)
   else gameMap(c,w,scene,id,goal.i)
@@ -367,9 +431,12 @@ function drawFrame(){
  }
  const a=Math.PI*angle/2,cs=Math.cos(a),sn=Math.sin(a)
  matrix.set(k*(cs+sn),k*(cs-sn)/2,k*(cs-sn),-k*(cs+sn)/2,0,0)
+ const camera=renderPoint(p)
+ shownOrigin={x:camera.x,y:camera.y}
  function xy(x:number,y:number,h=0){
- const v=matrix.apply({x:x-p.x,y:y-p.y});return [W/2+v.x,H/2+v.y-h*k]
+ const v=matrix.apply({x:x-camera.x,y:y-camera.y});return [W/2+v.x,H/2+v.y-h*k]
  }
+ function actorXY(q:VisualPoint,h=0){const v=renderPoint(q);return xy(v.x,v.y,h)}
  function floor(x:number,y:number,b:number,d:number,color:string,h=0){
  polygon(color,xy(x-b,y-d,h),xy(x+b,y-d,h),xy(x+b,y+d,h),xy(x-b,y+d,h))
  }
@@ -388,7 +455,7 @@ function drawFrame(){
  const osm=regions[w.region]
  const blocksX=[913,965,1017,1069],blocksY=[906,934,962,990,1018]
  const objects:[number,()=>void][]=[]
- function queue(q:Point,f:()=>void){objects.push([xy(q.x,q.y)[1],f])}
+ function queue(q:Point,f:()=>void){objects.push([actorXY(q)[1],f])}
  if(scene)drawDistrict(w,scene,id,goal.i,{c,xy,k,rad,queue,box,label,glow,highlight:keys.has('AltLeft')})
  else for(let x=Math.floor(p.x)-rad;x<p.x+rad;x++)for(let y=Math.floor(p.y)-rad;y<p.y+rad;y++){
  const [u,v]=xy(x,y)
@@ -420,7 +487,7 @@ function drawFrame(){
  }
  w.sites.forEach((s,i)=>{
  if(dist(s,p)>rad+12)return
- const {x,y}=s
+ const {x,y}=i===1?renderPoint(s):s
  if(i===1){
  queue(s,()=>{
  floor(x,y,2.8,1.35,'#19222988')
@@ -533,9 +600,9 @@ function drawFrame(){
  }
  for(const b of [...w.dead,...Object.values(w.players).filter(a=>!a.online&&Object.values(a.bag).some(Boolean))]){if(visible(w,p,b))box(b.x,b.y,.4,.36,.6,'#c1a577','#765637','#927345')}
  function survivor(key:string){
-  const actor=w.players[key],self=key===id,m=actor.motion
+  const actor=w.players[key],self=key===id,pose=renderPoint(actor),m=pose.motion??actor.motion
   if(actor.vital.deceased)return
-  const [x,y]=xy(actor.x,actor.y)
+  const [x,y]=xy(pose.x,pose.y)
   const turn=cameraTurn(m.yaw,angle,turns.get(key))
   turns.set(key,turn)
   queue(actor,()=>{
@@ -559,7 +626,7 @@ function drawFrame(){
   })
  }
  function person(q:Point,color:string,enemy=false,form?:string,calling=false,fallUntil?:number,body?:Mob){
- const [x,y]=xy(q.x,q.y)
+ const [x,y]=actorXY(q)
  queue(q,()=>{
  c.save();c.translate(x,y);c.scale(k/20,k/20)
  oval(0,0,16,6,'#10191788')
@@ -586,11 +653,11 @@ function drawFrame(){
  if(q===p&&p.ammo){c.translate(0,-22);c.rotate(Math.atan2(mouse.y-H/2,mouse.x-W/2));c.translate(0,22);c.fillStyle='#172327';c.fillRect(9,-24,14,4)}
  c.restore()})
  }
- for(const z of w.mobs)if(dist(p,z)<rad&&visible(w,p,z))person(z,z.bashing||z.strike&&w.t-z.strike.start<12?'#ff9b42':z.form==='fresh'?'#bc6b52':z.form==='limping'?'#877a5c':z.form==='caller'?'#aa7865':'#a24e3d',true,z.form,!!z.callAt,z.fallUntil,z)
- for(const [key,a] of Object.entries(w.players))if(key!==id&&(a.online||a.vital.down)&&key!==w.driver&&visible(w,p,a))survivor(key)
+ for(const z of w.mobs)if(dist(p,z)<rad&&visualVisible(z))person(z,z.bashing||z.strike&&w.t-z.strike.start<12?'#ff9b42':z.form==='fresh'?'#bc6b52':z.form==='limping'?'#877a5c':z.form==='caller'?'#aa7865':'#a24e3d',true,z.form,!!z.callAt,z.fallUntil,z)
+ for(const [key,a] of Object.entries(w.players))if(key!==id&&(a.online||a.vital.down)&&key!==w.driver&&visualVisible(a))survivor(key)
  if(id!==w.driver&&p.online)survivor(id)
- for(const hero of Object.values(w.players))if(hero.online&&hero.carry?.cart&&visible(w,p,hero)){
-  const [x,y]=xy(hero.x,hero.y)
+ for(const hero of Object.values(w.players))if(hero.online&&hero.carry?.cart&&visualVisible(hero)){
+  const [x,y]=actorXY(hero)
   queue(hero,()=>drawDrop(c,x-k,y+2,'carry_12',k*2))
  }
  objects.sort((a,b)=>a[0]-b[0]).forEach(o=>o[1]())
@@ -624,7 +691,7 @@ function drawFrame(){
  }
  const hit=aimZone()
  if(hit){
- const [x,y]=xy(p.x+hit.x,p.y+hit.y)
+ const [x,y]=xy(hit.viewX,hit.viewY)
  const ax=x+hit.dx*zoom,ay=y+hit.dy*zoom
  c.save();c.beginPath();c.arc(ax,ay,zoom*hit.r,0,2*Math.PI);c.strokeStyle=hit.zone==='head'?'#ff785f':'#ffd879';c.lineWidth=2;c.stroke()
  c.fillStyle='#ffedc5';c.font='12px sans-serif';c.textAlign='left'
@@ -642,6 +709,7 @@ function drawFrame(){
  c.save();c.translate(W/2,H/2);c.rotate(theta);const len=Math.min(109,Math.max(zoom*1.8,Math.hypot(gx-W/2,gy-H/2)))
  polygon('#ffc065',[len,0],[len-19,-9],[len-14,0],[len-19,9]);c.restore()
  }
+ if(updateHud){
  const minutes=(1100+Math.floor(w.t/50))%1440
  const count=Object.values(w.players).filter(a=>a.online).length
  $('clock').textContent=[Math.floor(minutes/60),minutes%60].map(n=>String(n).padStart(2,'0')).join(':')+'   •   ♥ '+Math.ceil(p.hp)+'   •   '+(w.roomCapacity?count+'/'+w.roomCapacity:'Игроков: '+count)
@@ -738,6 +806,7 @@ function drawFrame(){
  const readyLabel=p.weaponDef==='ranged_09'?(p.chamber?'стрела готова':'нет стрелы'):p.weaponDef==='ranged_10'?(p.chamber?'болт готов':'нет болта'):'патронник '+(p.chamber?'заряжен':'пуст')
  const gun=p.weaponDef?title(p.weaponDef)+'  '+p.ammo+' / '+(p.weaponReserve??p.bag[p.weaponAmmo??'']??0)+' · '+readyLabel:''
  $('bag').textContent=bag? (jobs[p.profile.role].name+' · '+p.profile.call)+'  /  '+p.ammo+' в оружии\n'+stats+'\n'+injuries.join('\n')+(w.geo?'\nV  Глоток 100 мл   ·   B  Галеты\n\n':'\nV  Вода +20   ·   B  Галеты +15\n\n')+'↑ ↓ выбор · P передать рядом\n'+inventory().map((key,i)=>(choice===i?'▶ ':'')+title(key)+' × '+p.bag[key]).join('\n'):[p.energy<99||warnings.length?stats:'',...warnings,gun].filter(Boolean).join('\n')
+ }
  if(showMap){
  c.textAlign='center';c.fillStyle='#f9ecba';c.font='bold 17px Arial';c.fillText('M · Закрыть карту'+(osm?'     © OpenStreetMap contributors · ODbL':''),W/2,H-20)
  const scale=Math.min(W/320,(H-55)/180,4)
@@ -766,3 +835,4 @@ function drawFrame(){
  c.restore()
  }
 }
+

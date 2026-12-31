@@ -47,3 +47,7 @@ Q0.2 IO принят после 432/432, точного generation/WAL test и �
 CDDA creature_tracker/game.cpp как концепция локального поиска, RBush MIT и Yuka MIT оценены. Для exact union фиксированных 64м ячеек и ранжирования одного списка новый индекс не нужен: переиспользованы существующие worldgen/spatial.ts и geometry. Dedup identical center, active-only when warm not used, compute exact nearest once preserving stable tie order, skip held query before no-op move. Helper synthetic benchmark equal ordered sets/identities; server A/B and optional detailed profile pending. Не заимствовано чужое C++/арт.
 
 Accepted CI 52885893345: exact equality, synthetic ranking/interest gains, live p95 small change only, no false equivalence. Detailed profile identifies perception as dominant, not reserve ranking in this fixture.
+
+
+### Q0.3b · presentation interpolation
+Evaluated Colyseus linear interpolation/prediction docs; [Geckos Snapshot Interpolation BSD-3 @a171cefb](https://github.com/geckosio/snapshot-interpolation/tree/a171cefb626085bfff5241cbd60c8099bdd742bf), actual Vault/lerp/clock, and Pixi ticker. Adopted existing Rotline shape.lerp, spatial.clamp, scene.traversable and native requestAnimationFrame; full second Vault/schema would clone World and not model floor/door/track guards. Small adapter stores only pose history, not authoritative world. Local confirmed interpolation only; full prediction separate. 3 local tests by helper, waiting actual browser. No third-party code copied.

@@ -140,10 +140,14 @@ try{
  const destination=view.world.sites[0],dx=destination.x-start.x,dy=destination.y-start.y
  const probe=['d','w','a','s'].map((key,i)=>({key,advance:[dx+dy,dy-dx,-dx-dy,dx-dy][i]})).sort((a,b)=>b.advance-a.advance)[0].key
  const pulses=()=>view.controls.filter(p=>p.inputSeq>marker&&(p.x||p.y))
+ await a.bringToFront()
+ const beforeVisual=await a.evaluate(()=>performance.getEntriesByName('rotline.visual').length)
  await a.keyboard.down(probe)
  await a.waitForTimeout(350)
  await controlWait(()=>pulses().length>=3,'Удержание клавиши не отправило heartbeat')
  assert.ok(pulses().every((p,i,list)=>!i||list[i-1].inputSeq<p.inputSeq),'Номера управления не возрастают')
+ await a.waitForFunction(n=>performance.getEntriesByName('rotline.visual').length>n,beforeVisual,{timeout:3500})
+ console.log('Rotline intermediate visual paints during confirmed movement',await a.evaluate(()=>performance.getEntriesByName('rotline.visual').length-beforeVisual))
  const blurring=pulses().at(-1).inputSeq
  await a.evaluate(()=>window.dispatchEvent(new Event('blur')))
  const neutral=()=>view.controls.find(p=>p.inputSeq>blurring&&!p.x&&!p.y)
