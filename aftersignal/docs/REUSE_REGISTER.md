@@ -69,3 +69,5 @@ Accepted [CI 52888314392](https://github.com/Aledroc/Rotline/actions/runs/528883
 
 ### Q1.1 · Original infected appearance
 Design reference Project Zomboid visible silhouette and gait, CDDA monster form/state data, current Rotline characters/rig.ts and existing Canvas world palette. Reuse existing renderer, no copied PZ/CDDA artwork, no new engine/library, use installed @napi-rs/canvas only to render a 6×8 QA sheet. Source-generated original silhouettes, distinct form proportions and clothing; bounded sprite cache, visible hit-zone adjustment only, server authoritative. Actual Chromium shots, damage/crawl and privacy check; artist review pending.
+
+Accepted [CI 52889523172](https://github.com/Aledroc/Rotline/actions/runs/52889523172): 443/443 and original 2× crisp 48-view atlas; actual game forms, motion, camera, leg/crawl and privacy; Wispbyte PASS. No imported artwork; bounded 256×128² pixel cache. Partial card (corpse/render stress open).
