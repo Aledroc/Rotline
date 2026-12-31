@@ -1,3 +1,4 @@
+import {fieldHud,type FieldPanel} from './hud/field.ts'
 import {inVan,vanSeat,passengerSeat,vanCount,vanCapacity} from './worldgen/van-seats.ts'
 import {controlHelp} from './controls-help.ts'
 import {inputBindings} from './input/bindings.ts'
@@ -217,6 +218,21 @@ function openHealth(){
 }
 $('injuryHint').onclick=openHealth
 const help=controlHelp($('openControls'),$('controlsWindow') as HTMLDialogElement,$('closeControls'),$('controlGroups'),()=>{aiming=false;actions.close();reloadChoices.close();keys.clear();send()},bindings,()=>{coach.refresh();if(w&&!$('hud').hidden)draw()})
+// The clickable field belt and the remappable physical keys use the same
+// actual panel transitions, including neutral input and clearing aim.
+function openFieldPanel(panel:FieldPanel){
+ if(!w||$('hud').hidden||document.hidden||document.querySelector('dialog[open]')||pack.shown()||career.shown())return
+ if(panel==='health'){uiPlay('open',true);openHealth();draw();return}
+ if(w.players[id].vital.deceased)return
+ aiming=false;actions.close();reloadChoices.close();bag=false;keys.clear();send()
+ if(panel==='map'){showMap=!showMap;showFloor=false}
+ else {showFloor=showMap=false
+  if(panel==='journal')career.open(w.t)
+  else pack.open(w.players[id].hp)
+ }
+ uiPlay('open',true);draw()
+}
+const field=fieldHud($('fieldVitals'),$('fieldNav'),bindings,openFieldPanel)
 const recovery=new RecoveryPlan()
 const claimProfile=$('claimProfile') as HTMLButtonElement,profileProtection=$('profileProtection')
 let profileAccess:ProfileAccess|undefined
@@ -509,7 +525,7 @@ onkeydown=e=>{
  if(help.shown()){if(raw==='F2'){e.preventDefault();textSize(!document.body.classList.contains('large'))}return}
  // Native Enter/Space activate a focused HUD action button exactly once.
  // Tab inside this region is real keyboard navigation, not bag toggling.
- if((usePrompt.owns(e.target)||help.owns(e.target)||coach.owns(e.target)||e.target===$('leaveSession')||e.target===claimProfile||e.target===$('cancelReconnect')||e.target===$('ambienceStart')||e.target===$('ambienceHud'))&&['Enter','Space','Tab'].includes(raw)){
+ if((field.owns(e.target)||usePrompt.owns(e.target)||help.owns(e.target)||coach.owns(e.target)||e.target===$('leaveSession')||e.target===claimProfile||e.target===$('cancelReconnect')||e.target===$('ambienceStart')||e.target===$('ambienceHud'))&&['Enter','Space','Tab'].includes(raw)){
   if(e.repeat&&raw!=='Tab')e.preventDefault()
   return
  }
@@ -533,16 +549,14 @@ onkeydown=e=>{
  if(!code)return
  if(bindings.assigned(raw)&&!e.ctrlKey&&!e.altKey&&!e.metaKey)e.preventDefault()
  if(code==='KeyH'&&!e.altKey&&!e.ctrlKey&&!e.metaKey){
-  e.preventDefault();uiPlay('open',true);openHealth();draw();return
+  e.preventDefault();openFieldPanel('health');return
  }
  if(w.players[id].vital.deceased||e.ctrlKey||e.metaKey||e.altKey&&code!=='AltLeft')return
  if(code==='KeyJ'&&!e.altKey&&!e.ctrlKey&&!e.metaKey){
-  e.preventDefault();aiming=false;actions.close();reloadChoices.close();bag=false;showFloor=showMap=false;keys.clear();send()
-  uiPlay('open',true);career.open(w.t);draw();return
+  e.preventDefault();openFieldPanel('journal');return
  }
  if(code==='KeyI'&&!e.altKey&&!e.ctrlKey&&!e.metaKey){
-  e.preventDefault();aiming=false;actions.close();reloadChoices.close();bag=false;showFloor=showMap=false;keys.clear();send()
-  uiPlay('open',true);pack.open(w.players[id].hp);draw();return
+  e.preventDefault();openFieldPanel('kit');return
  }
  if(reloadChoices.input(raw)){e.preventDefault();return}
  if(actions.input(raw===bindings.physical('KeyE')?'KeyE':raw==='KeyE'?'':raw,e.shiftKey)){e.preventDefault();if(!actions.visible())draw();return}
@@ -584,7 +598,7 @@ onkeydown=e=>{
   actions.close();bag=false;showMap=showFloor=false
  }
  if(code==='KeyM'){
-  aiming=false;actions.close();reloadChoices.close();showMap=!showMap;showFloor=false;keys.clear();send();uiPlay('open',true);draw();return
+  openFieldPanel('map');return
  }
  if(showMap){
   if(!showFloor&&scene&&ws.readyState===1){
@@ -1012,7 +1026,8 @@ function drawFrame(updateHud:boolean){
  if(updateHud){
  const minutes=(1100+Math.floor(w.t/50))%1440
  const count=Object.values(w.players).filter(a=>a.online).length
- $('clockText').textContent=[Math.floor(minutes/60),minutes%60].map(n=>String(n).padStart(2,'0')).join(':')+'   •   ♥ '+Math.ceil(p.hp)+'   •   '+(w.roomCapacity?count+'/'+w.roomCapacity:'Игроков: '+count)
+ $('clockText').textContent=[Math.floor(minutes/60),minutes%60].map(n=>String(n).padStart(2,'0')).join(':')+'   •   '+(w.roomCapacity?count+'/'+w.roomCapacity:'Игроков: '+count)
+ field.update(p)
  $('task').innerHTML='<b>87,4 МГц　/　ЗЕЛЁНАЯ ЛАМПА</b>\n'+bindings.hints(goal.text)+'\n'+(w.sent?(w.spoiled?'«Партия нагрелась. Принимаю здесь».':'«Вижу вашу лампу. Уже иду».'):(names[goal.i]??"Дом")+' · '+Math.round(dist(p,goal.p))+' м')
  const home=p.level===0&&dist(p,w.sites[0])<=2.6
  const watts=loadWatts(w)
@@ -1108,7 +1123,7 @@ function drawFrame(updateHud:boolean){
  ].filter(Boolean)
  const readyLabel=p.weaponDef==='ranged_09'?(p.chamber?'стрела готова':'нет стрелы'):p.weaponDef==='ranged_10'?(p.chamber?'болт готов':'нет болта'):'патронник '+(p.chamber?'заряжен':'пуст')
  const gun=p.weaponDef?title(p.weaponDef)+'  '+p.ammo+' / '+(p.weaponReserve??p.bag[p.weaponAmmo??'']??0)+' · '+readyLabel:''
- $('bag').textContent=bag? (jobs[p.profile.role].name+' · '+p.profile.call)+'  /  '+p.ammo+' в оружии\n'+stats+'\n'+injuries.join('\n')+(w.geo?'\nV  Глоток 100 мл   ·   B  Галеты\n\n':'\nV  Вода +20   ·   B  Галеты +15\n\n')+'↑ ↓ выбор · P передать рядом\n'+inventory().map((key,i)=>(choice===i?'▶ ':'')+title(key)+' × '+p.bag[key]).join('\n'):[p.energy<99||warnings.length?stats:'',...warnings,gun].filter(Boolean).join('\n')
+ $('bag').textContent=bag? (jobs[p.profile.role].name+' · '+p.profile.call)+'  /  '+p.ammo+' в оружии\n'+stats+'\n'+injuries.join('\n')+(w.geo?'\nV  Глоток 100 мл   ·   B  Галеты\n\n':'\nV  Вода +20   ·   B  Галеты +15\n\n')+'↑ ↓ выбор · P передать рядом\n'+inventory().map((key,i)=>(choice===i?'▶ ':'')+title(key)+' × '+p.bag[key]).join('\n'):[...warnings,gun].filter(Boolean).join('\n')
  }
  if(showMap){
  c.textAlign='center';c.fillStyle='#f9ecba';c.font='bold 17px Arial';c.fillText(bindings.label('KeyM')+' · Закрыть карту'+(osm?'     © OpenStreetMap contributors · ODbL':''),W/2,H-20)
