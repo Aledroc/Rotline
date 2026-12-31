@@ -153,10 +153,13 @@ export function healthPanel(id:string,send:(packet:object)=>void,create:(fn:(cod
     el.append(tag('p',own?'Выберите раненую зону. Для помощи другому игроку подойдите ближе чем на 1,4 м.':'Для этой зоны подходящих средств нет.','sub'))
     return
    }
-   el.append(tag('div','ДЕЙСТВИЯ','caption'))
-   for(const action of v.actions){
+   const personal=v.actions.filter(action=>action.source!=='station'),station=v.actions.filter(action=>action.source==='station')
+   if(personal.length)el.append(tag('div','ДЕЙСТВИЯ','caption'))
+   for(const action of [...personal,...station]){
+    if(action===station[0])el.append(tag('div','ОБЩИЙ ЗАПАС ПЕРЕВЯЗОЧНОЙ','caption'))
     const b=btn(action.title,()=>send({type:'Aid',key:action.key,who:v.who,zone:i}),'careAction '+(action.reason?'unavailable':'available'))
     b.dataset.op=action.op
+    if(action.source){b.dataset.careSource=action.source;if(action.sourceLabel)b.append(tag('span','Из общего запаса · '+action.sourceLabel,'sub'))}
     if(action.reason){
      b.disabled=true;b.append(tag('span',keyHint(action.reason),'sub'))
     }else if(action.ms)b.append(tag('span',fmt(Math.ceil(action.ms/50)/20)+' с · оставайтесь на месте','sub'))

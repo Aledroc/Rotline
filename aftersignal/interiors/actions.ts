@@ -21,6 +21,7 @@ import {freeHands as clinicHands} from '../survival/model.ts'
 import {clinicKey,supplyKey,clinicCap,clinicSpeech,nearClinic,donateClinic,openClinic,type Supply} from '../community/clinic.ts'
 import {residentAt,residentKey,nearResident,talkResident} from '../community/resident.ts'
 import {bindWindowJob,finishWindowJob,reserveWindow,windowOp,windowReason,windowStrength,boltStrength} from './window-work.ts'
+import {medicalRoom,isMedicalStorage} from "../survival/medical-station.ts"
 import {stationStock,type FuelGrade} from '../worldgen/fuel-sites.ts'
 import {reachablePumps,fuelName,fuelLitres,vanPumpReason,refuelParkedVan} from '../inventory/fuel-station.ts'
 
@@ -211,6 +212,7 @@ function fixtureOptions(w:World,id:string,f:Interior,v:Fixture){
   if(state.empty||state.open)list.push(pick('shut',(state.open?'Закрыть':'Открыть')+' · '+v.name+(state.empty?' · пусто':''),
    .25,()=>fixtureLid(w,v,!state.open),{noise:2,manual:state.empty}))
  }
+ if(isMedicalStorage(v)&&medicalRoom(w,f,v.room))list.push(pick('medical-info','Помощь из общего запаса · H',0,()=>note(w,p,'I · откройте секцию; H · выберите пациента и рану. Расходники общие.',6),{hands:0,manual:true}))
  if(def.action==='read'||v.story||v.binding==='main'){
   const text=v.story??(v.binding==='main'?'Основной пост · ':'')+f.program.story
   list.push(pick('read',(def.action==='read'?'Прочитать · ':'Осмотреть · ')+v.name,.25,()=>{

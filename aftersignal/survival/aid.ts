@@ -15,8 +15,10 @@ import {movable,releaseDrag,revive} from './lifecycle.ts'
 import {clamp,freeHands,zones,type Procedure,type Treatment} from './model.ts'
 import {declineKey,patientInterrupted,patientPose} from './care-session.ts'
 import {clinicReady,clinicReach,nearClinic,consumeClinicVisit} from '../community/clinic.ts'
+import {medicalStation} from './medical-station.ts'
+import {syncFixtureStock} from '../inventory/fixture-stock.ts'
 
-export type CareChoice={key:string,op:Procedure,title:string,ms:number,reason?:string,item?:string}
+export type CareChoice={key:string,op:Procedure,title:string,ms:number,reason?:string,item?:string,source?:'station',sourceLabel?:string}
 type Option=CareChoice & {subject?:string,rev?:number}
 const canSee=(w:World,a:Hero,q:Hero)=>a===q||a.hp>0&&
  (q.online||q.vital.down)&&!q.vital.deceased&&dist(a,q)<=1.4&&visible(w,a,q,false)
@@ -45,10 +47,10 @@ export function available(w:World,id:string,who=id,zone=1):Option[]{
  const b=p.vital,fallen=q.vital.down,self=who===id,z=q.body[zone]
  const stock=owned(s,id).filter(v=>v.durability>0&&!line(s,v).some(k=>'sealed' in k&&k.sealed))
  const find=(d:string)=>stock.find(v=>v.definitionId===d)
- const add=(op:Procedure,title:string,ms:number,reason?:string,v?:Thing,subject?:string)=>{
+ const add=(op:Procedure,title:string,ms:number,reason?:string,v?:Thing,subject?:string,sourceLabel?:string)=>{
   const rev=v?.rev??(subject?s.roots[subject]?.rev:0)
   const key=[b.life,b.revision,who,q.vital.life,fallen?.at,zone,z.episode,op,v?.id,rev,subject].join('/')
-  options.push({key,op,title,ms,reason,item:v?.id,subject,rev})
+  options.push({key,op,title,ms,reason,item:v?.id,subject,rev,...(sourceLabel?{source:'station' as const,sourceLabel}:{})})
  }
  if(b.drag){if(self)add('drop','Оставить тело',0);return options}
  if(fallen){
@@ -73,10 +75,13 @@ export function available(w:World,id:string,who=id,zone=1):Option[]{
   if(b.pressure!==undefined)add('release','Освободить руку',0)
   else if(z.loss>=.5)add('pressure','Удерживать рану · потеря −70%',0,busy)
  }
- const treated=new Set<string>()
- for(const v of stock){
+ const station=medicalStation(w,p,q),treated=new Set<string>()
+ const personal=stock.map(item=>({item,root:undefined,fixture:undefined}))
+ for(const supply of [...personal,...(station?.stock??[])]){
+  const {item:v,root,fixture}=supply
+  const marker=(root?'station/':'personal/')+v.definitionId
   const d=definition(v.definitionId),a=d.action
-  if(treated.has(d.id)||!['med','clinic'].includes(d.tag))continue
+  if(treated.has(marker)||!['med','clinic'].includes(d.tag))continue
   if(a==='dress'||a==='compress'||a==='patch'||a==='wipe'){
    if(!z.loss&&!(z.bandaged&&(z.complication||z.bandageWet||z.kind==='burn')))continue
    if(z.loss>.18&&d.id!=='med_14'||z.loss>.03&&(a==='wipe'||a==='patch'))continue
@@ -87,8 +92,11 @@ export function available(w:World,id:string,who=id,zone=1):Option[]{
   else if(a==='fever'){if(!q.fever)continue}
   else if(a==='rehydrate'){if(q.water>=100)continue}
   else continue
-  treated.add(d.id)
-  add('treat',actionName(v)+' · '+d.name,duration(p,v),busy,v)
+  treated.add(marker)
+  add('treat',actionName(v)+' · '+d.name,Math.round(duration(p,v)*(root?.id?.startsWith('sec/') ? .85 : 1)),busy,v,root?.id,fixture?.name)
+ }
+ if(station&&!options.some(x=>x.source==='station')&&(z.loss||z.trauma||z.pain||z.complication)){
+  add('treat','Общий запас · '+station.room,0,station.missing,undefined,undefined,station.room)
  }
  if(z.loss&&!options.some(o=>o.op==='treat'&&o.item&&['dress','wipe','patch','compress'].includes(definition(s.items[o.item].definitionId).action)))
   add('treat','Остановить кровотечение',0,z.loss>.18?'Нужен перевязочный набор':'Нужен бинт'+(z.loss<=.03?' или салфетка':''))
@@ -147,7 +155,7 @@ export function healthView(w:World,id:string,who?:string,index=-1){
  const target=who&&people.includes(who)?who:id,q=w.players[target]
  const zone=Number.isInteger(index)&&q.body[index]?index:urgent(q)
  const list=available(w,id,target,zone)
- const actions=list.map(({key,op,title,ms,reason})=>({key,op,title,ms,reason}))
+ const actions=list.map(({key,op,title,ms,reason,source,sourceLabel})=>({key,op,title,ms,reason,source,sourceLabel}))
  const water=base(w,p)?waterSupply(w):undefined
  const medical=p.role==='medic'||level(p,'medicine')>=3
  const forecast=level(p,'medicine')>=3
@@ -202,8 +210,10 @@ function complete(w:World,id:string,r:Treatment){
    break
   }
   case 'treat':{
+   const source=r.object?s.roots[r.object]:undefined
    const error=care(w,id,v!,undefined,String(zone),who)
    if(error)return error
+   if(source?.object)syncFixtureStock(w,source.object)
    if(id!==who)notify(w,who,p.profile.call+' · '+zones[zone]+' · помощь оказана')
    break
   }
