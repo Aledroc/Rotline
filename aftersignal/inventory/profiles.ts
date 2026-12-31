@@ -42,18 +42,39 @@ export const profiles={
  cleaning:table(.76,1,3,choice(75,'wash'),choice(15,'wear'),choice(10,'home_02','home_03')),
  domestic:table(.74,1,3,choice(40,'home'),choice(15,'wash'),choice(15,...personal),choice(15,'wear'),choice(15,'kitchen')),
  neutral:table(.55,1,2,choice(50,'wash_08','home_16','home_13'),choice(25,'paper_02','paper_03'),choice(25,'snack','drink_01')),
- access:table(.65,1,1,choice(35,'pocket_01'),choice(25,'pocket_03'),choice(40,...paper))
+ access:table(.65,1,1,choice(35,'pocket_01'),choice(25,'pocket_03'),choice(40,...paper)),
+ // New role-specific stock tables. Keep the original chapter-06 examples
+ // and inventory-1 seed stream intact; these only resolve unsearched fixtures.
+ shop_counter:table(.76,1,2,choice(55,'paper_02','paper_03','paper_04','paper_06','pocket_10'),choice(30,'pocket_05','pocket_06','pocket_08'),choice(15,'power_01','power_02','wash_07')),
+ pharmacy_counter:table(.84,1,3,choice(40,'med_01','med_02','med_03','med_05','med_10'),choice(45,'paper_02','paper_06','pocket_10'),choice(15,'wash_07','power_01')),
+ dispatch_counter:table(.8,1,3,choice(65,'paper_01','paper_02','paper_06','pocket_10','pocket_13'),choice(20,'pocket_05','pocket_06'),choice(15,'power_01','utility_03')),
+ provisions_bulk:table(.82,2,4,choice(35,'pantry'),choice(25,'cans'),choice(20,'drink'),choice(20,'home_05','carry_10')),
+ hardware_bulk:table(.8,1,4,choice(40,'build'),choice(25,'salvage'),choice(15,'tools'),choice(20,'home_05','carry_09','carry_10')),
+ warehouse_bulk:table(.79,2,4,choice(35,'build'),choice(25,'salvage'),choice(20,'home_05','carry_09','carry_10'),choice(20,'tools','home_02','home_03','home_04')),
+ postal_parcel:table(.78,1,3,choice(45,'carry_06','carry_04','carry_10','home_05'),choice(25,'paper_06','pocket_10','paper_02','paper_04'),choice(20,'wear'),choice(10,'wash_01','snack_06'))
 }
 export type Profile=keyof typeof profiles
 const types:Partial<Record<FixtureKind,Profile>>={
  trolley:'treatment_cart',duty:'duty_desk',pharmacy:'cold_store',tray:'sterile',medicine:'infirmary',
  maintenance:'service',parts:'garage_shelf',nightstand:'patient',pantry:'pantry',cold:'fridge',lockbox:'secure_locker',
  table:'table',workbench:'technical',desk:'papers',locker:'wardrobe',wardrobe:'wardrobe',files:'papers',hooks:'access',
- till:'pantry',roll:'cleaning',pack:'luggage',pallet:'warehouse',rescue:'camping',dryer:'cleaning',basket:'domestic'
+ till:'shop_counter',roll:'cleaning',pack:'luggage',pallet:'warehouse',rescue:'camping',dryer:'cleaning',basket:'domestic'
 }
 export function profileOf(f:Interior,v:Fixture):Profile{
  const use=f.program.kind,room=f.zones.find(z=>z.id===v.room)?.kind
  if(use==='unknown'||use==='abandoned')return 'neutral'
+ if(v.kind==='till'){
+  if(use==='pharmacy'||room==='dispensing')return 'pharmacy_counter'
+  if(use==='post_office'||use==='station'||room==='mail'||room==='ticket')return 'dispatch_counter'
+  if(['supermarket','convenience','shop','hardware','fuel','restaurant'].includes(use)||room==='groceries'||room==='counter')return 'shop_counter'
+  return 'papers'
+ }
+ if(['shelf','basket','pallet','parts','pack'].includes(v.kind)){
+  if((use==='supermarket'||use==='convenience')&&['loading','warehouse'].includes(room??''))return 'provisions_bulk'
+  if(use==='warehouse'&&['loading','warehouse'].includes(room??''))return 'warehouse_bulk'
+  if(use==='hardware'&&['loading','parts','stock','tools'].includes(room??''))return 'hardware_bulk'
+  if(use==='post_office'&&['mail','sorting','warehouse'].includes(room??''))return 'postal_parcel'
+ }
  if(v.kind==='locker'&&['police','fire_station','hospital'].includes(use))return 'staff'
  if(v.kind==='parts'&&room==='barn')return 'garden'
  if(v.kind==='pallet'&&['garage','car_repair'].includes(use))return 'garage_bulk'
@@ -108,7 +129,9 @@ export function draw(seed:string,key:string,profile:Profile,ctx:StockContext={})
    if(gun&&(id.startsWith('ranged_')||id.startsWith('ammo_')))id=matchingAmmo[definition(gun).number-1]
    if(!matches(id,ctx))continue
    const d=definition(id),pack=fuelTypes.includes(d.id)?definition(id==='garage_08'?'garage_07':'camp_07'):d
-   const count=d.tag==='ammo'&&d.number<=7?3+Math.floor(rand()*9):1
+   const bulk=profile==='provisions_bulk'&&['pantry','cans','snack'].includes(d.tag)||
+    ['hardware_bulk','warehouse_bulk'].includes(profile)&&['build','salvage'].includes(d.tag)
+   const count=d.tag==='ammo'&&d.number<=7?3+Math.floor(rand()*9):bulk&&d.stack>1?Math.min(d.stack,2+Math.floor(rand()*5)):1
    const grams=pack.massG*count+(pack===d?0:d.massG)
    if(grams>mass||pack.volumeMl*count>volume||pack.lengthMm>(ctx.maxLength??5000))continue
    slot={id,count,damage:ctx.history==='accident'&&ctx.areaHit&&rand()<.55?15+Math.floor(rand()*61):0}

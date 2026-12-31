@@ -9,7 +9,7 @@ import {distance,byId} from '../worldgen/spatial.ts'
 import {axis,offset,nearest,leftNormal,lerp} from '../worldgen/shape.ts'
 import {change,doorwayFree,floorAt,isOpen,localWalls,planAt,pointOf,sceneOf,setOpen,traversable,type Piece,type Position} from '../worldgen/scene.ts'
 import {floorOf} from './layout.ts'
-import {quickTake,activateHistory,fixtureLid} from './supplies.ts'
+import {quickTake,activateHistory,fixtureLid,sections} from './supplies.ts'
 import {readyActor} from '../inventory/state.ts'
 import {remove,carrying,wear} from '../inventory/actors.ts'
 import {palette} from './presets.ts'
@@ -159,8 +159,14 @@ function fixtureOptions(w:World,id:string,f:Interior,v:Fixture){
   return list
  }
  if(!v.binding&&((def.action==='store'||def.action==='work')||v.grants)){
-  if(!state.empty)list.push(pick('take','Обыскать · '+v.name,v.kind==='lockbox'?2.4:1.2,
-   ()=>quickTake(w,id,f,v),{noise:v.kind==='locker'?5:2}))
+  if(!state.empty){
+   const slots=sections(v),index=Number.isSafeInteger(state.stockSection)&&state.stockSection!>=0&&state.stockSection!<slots.length?state.stockSection!:0
+   // Keep the accepted first-E timing. A deeper section gets its actual
+   // search duration, not a cheap repeated surface click.
+   const label='Обыскать · '+v.name+(index?' · '+slots[index].name:'')
+   list.push(pick('take',label,index?slots[index].ms/1000:v.kind==='lockbox'?2.4:1.2,
+    ()=>quickTake(w,id,f,v,index),{noise:v.kind==='locker'?5:2}))
+  }
   if(state.empty||state.open)list.push(pick('shut',(state.open?'Закрыть':'Открыть')+' · '+v.name+(state.empty?' · пусто':''),
    .25,()=>fixtureLid(w,v,!state.open),{noise:2,manual:state.empty}))
  }

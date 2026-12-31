@@ -3,6 +3,7 @@ import {practice,level,talent} from '../characters/growth.ts'
 import {logistical} from '../characters/work.ts'
 import {freshness} from './climate.ts'
 import {caravan} from './market.ts'
+import {syncAllFixtureStock} from './fixture-stock.ts'
 import {definition} from './catalog.ts'
 import type {World} from '../sim.ts'
 import type {Ledger,Root,Thing} from './model.ts'
@@ -74,6 +75,9 @@ export function readyActor(w:World,id:string){
 export function restoreInventory(w:World){
  if(w.store)verify(w.store)
  const s=initialize(w)
+ // Repair old first-section-only empty flags using already saved roots.
+ // Do not touch items, tables or ownership during this compatibility pass.
+ syncAllFixtureStock(w)
  for(const v of Object.values(s.items))syncCells(s,v)
  for(const p of Object.values(w.players)){delete p.packing}
  for(const b of Object.values(s.roots)){

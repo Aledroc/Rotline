@@ -121,3 +121,7 @@ Accepted [CI 52899720761](https://github.com/Aledroc/Rotline/actions/runs/528997
 CDDA creature_tracker/local indexed data principle; existing authoritative ledger personalRoots/inside/owned reused unchanged for non-projection users. Group read-only roots in existing insertion order once per synchronous frame only after repeated armed queries, no new cache invalidation/state. Exact byte equality and armed live A/B pending.
 
 Accepted [CI 52900318438](https://github.com/Aledroc/Rotline/actions/runs/52900318438): exact serialized output and ledger identity, pure common projection −78%; live 32 tick improves, 64 frame p99 improves but full tick worsens in one measured sample. Narrow reuse accepted, no whole-server performance or capacity claim.
+
+
+### Q2.3a physical freight and stock sections
+[CDDA 74a0eb1d ITEM_SPAWN.md](https://github.com/CleverRaven/Cataclysm-DDA/blob/74a0eb1dd613b602df297abce03901c023e20e56/doc/JSON/ITEM_SPAWN.md), item_group.cpp, mail.json, cash_register.json, collections_trades.json (CC BY-SA conceptual reference only). rot.js BSD3 / Alea MIT [rng.ts at 46782e24](https://github.com/ondras/rot.js/blob/46782e248c2db9d379a5e4f13bb8323f18dff04b/src/rng.ts), existing stream/draw/ledger and actual finite cargo retained. PZ official location-based contents design. No copied source/assets; no new dependencies. Candidate pure 2/2; actual server/browser pending.

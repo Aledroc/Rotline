@@ -8,6 +8,7 @@ import {visible,type World} from '../sim.ts'
 import {distance} from '../worldgen/spatial.ts'
 import {nearbyFixtures} from '../interiors/actions.ts'
 import {searchable,sections,materialize,vehicleStore} from '../interiors/supplies.ts'
+import {syncFixtureStock,syncAllFixtureStock} from './fixture-stock.ts'
 import {change,floorAt,type Position} from '../worldgen/scene.ts'
 import {children,inside,bin,line,move,touch,issue,mass,used,volume} from './ledger.ts'
 import {setLid} from './climate.ts'
@@ -120,7 +121,7 @@ export function search(w:World,id:string,intent:Request){
  if(!target)return 'NOT_FOUND'
  target.opened=true
  for(const b of bins)setLid(w,b,true)
- change(w,v.id,{open:true,empty:!bins[0]?.contents.length&&bins[0]?.opened||false})
+ syncFixtureStock(w,v.id,true)
  return ''
 }
 export function reachableBin(w:World,id:string,key:string){
@@ -137,11 +138,7 @@ export function approachMs(w:World,id:string,b:Root|Thing){
 }
 export function refreshStorage(w:World){
  const s=w.store!
- for(const b of Object.values(s.roots)){
-  if(!b.object||b.unavailable||!b.opened||!w.geo||s.searched[b.object]?.[0]!==b.id)continue
-  const state=w.geo.changes[b.object]
-  if(state&&!!state.empty!==!b.contents.length)change(w,b.object,{empty:!b.contents.length})
- }
+ syncAllFixtureStock(w)
  for(const body of w.dead.slice()){
   if(body.root&&!body.down&&!body.converted&&!body.carrier&&!s.roots[body.root].contents.length){
    delete s.roots[body.root];w.dead.splice(w.dead.indexOf(body),1)

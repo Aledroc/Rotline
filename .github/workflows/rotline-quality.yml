@@ -34,17 +34,13 @@ jobs:
         run: |
           npm run build
           if [[ "$GITHUB_EVENT_NAME" != push ]] || ! git log -1 --format=%s | grep -Fq '[browser retry]'; then npm test; fi
-      - name: Scenario 2 - armed real server projection A/B
+      - name: Scenario 2 - physical inventory competition and deep search in real Chromium
         if: success() || failure()
         run: |
-          set -o pipefail
-          node tools/profile-owner-roots.mjs
-          baseline="${RUNNER_TEMP}/rotline-before"
-          git worktree add --detach "$baseline" HEAD^
-          ln -s "$PWD/node_modules" "$baseline/aftersignal/node_modules"
-          cp tools/profile-live-server.mjs "$baseline/aftersignal/tools/profile-live-server.mjs"
-          (cd "$baseline/aftersignal" && ROTLINE_PROFILE_ARMED=1 ROTLINE_PROFILE_DELTA=1 ROTLINE_PROFILE_SIM=1 ROTLINE_PROFILE_AOI_TEST=1 ROTLINE_PROFILE_COUNTS=32,64 node tools/profile-live-server.mjs) | tee "${RUNNER_TEMP}/rotline-profile-armed-before.log"
-          ROTLINE_PROFILE_ARMED=1 ROTLINE_PROFILE_DELTA=1 ROTLINE_PROFILE_SIM=1 ROTLINE_PROFILE_AOI_TEST=1 ROTLINE_PROFILE_COUNTS=32,64 node tools/profile-live-server.mjs | tee "${RUNNER_TEMP}/rotline-profile-armed-after.log"
+          export WEBVIEW=$(node --input-type=module -e "import {chromium} from 'playwright'; console.log(chromium.executablePath())")
+          test -x "$WEBVIEW"
+          mkdir -p "${RUNNER_TEMP}/rotline-screens"
+          MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-freight.mjs
       - name: Scenario 3 - route and baseline Chromium regression
         if: success() || failure()
         run: |
