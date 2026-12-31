@@ -3,10 +3,10 @@ import type {PrimaryTicket} from './context.ts'
 /** One small existing HUD region. Keep actual buttons mounted while a
  * prompt updates so keyboard/pointer focus is not lost every snapshot. */
 export function contextPrompt(node:HTMLElement,submit:(ticket:PrimaryTicket)=>void,open:()=>void,cancel:()=>void,keyLabel=()=> 'E',hint=(s:string)=>s){
- let value:PrimaryTicket|undefined,mode=''
- const primary=document.createElement('button'),more=document.createElement('button'),stop=document.createElement('button')
- for(const button of [primary,more,stop])button.type='button'
- primary.className='context-primary';more.className='context-more';stop.className='context-stop'
+ let value:PrimaryTicket|undefined,quickAction:(()=>void)|undefined,mode=''
+ const primary=document.createElement('button'),more=document.createElement('button'),stop=document.createElement('button'),quick=document.createElement('button')
+ for(const button of [primary,more,stop,quick])button.type='button'
+ primary.className='context-primary';more.className='context-more';stop.className='context-stop';quick.className='context-primary context-quick';quick.setAttribute('aria-haspopup','menu');quick.setAttribute('aria-controls','quickWheel');quick.onclick=()=>quickAction?.()
  more.setAttribute('aria-haspopup','menu');more.setAttribute('aria-controls','actions')
  more.setAttribute('aria-label','Выбрать действие рядом без удержания '+keyLabel())
  primary.onclick=()=>{if(value&&!value.reason)submit(value)}
@@ -21,7 +21,7 @@ export function contextPrompt(node:HTMLElement,submit:(ticket:PrimaryTicket)=>vo
   if(mode!==next||!node.firstChild&&children.length){node.replaceChildren(...children);mode=next}
  }
  function clear(){
-  value=undefined;mode='';node.classList.remove('busy','context-blocked')
+  value=undefined;quickAction=undefined;mode='';node.classList.remove('busy','context-blocked')
   node.style.removeProperty('--done')
   if(node.firstChild)node.replaceChildren()
  }
@@ -30,7 +30,7 @@ export function contextPrompt(node:HTMLElement,submit:(ticket:PrimaryTicket)=>vo
   owns(target:EventTarget|null){return target instanceof Node&&node.contains(target)},
   context(ticket:PrimaryTicket|undefined,count:number,menuOpen:boolean){
    if(menuOpen||!ticket&&!count){clear();return}
-   value=ticket
+   value=ticket;quickAction=undefined
    node.classList.remove('busy');node.classList.toggle('context-blocked',!!ticket?.reason)
    node.style.removeProperty('--done')
    setMode('context',[row,detail])
@@ -47,14 +47,19 @@ export function contextPrompt(node:HTMLElement,submit:(ticket:PrimaryTicket)=>vo
    text(detail,hint(info))
    detail.hidden=!info
   },
+  shortcut(label:string,openMenu:()=>void){
+   value=undefined;quickAction=openMenu
+   node.classList.remove('busy','context-blocked');node.style.removeProperty('--done')
+   setMode('quick',[quick]);text(quick,hint(label));quick.setAttribute('aria-label',hint(label))
+  },
   message(textValue:string){
-   value=undefined
+   value=undefined;quickAction=undefined
    if(!textValue){clear();return}
    node.classList.remove('busy','context-blocked');node.style.removeProperty('--done')
    setMode('message',[message]);text(message,hint(textValue))
   },
   busy(label:string,remaining:number,progress:number){
-   value=undefined
+   value=undefined;quickAction=undefined
    node.classList.add('busy');node.classList.remove('context-blocked')
    node.style.setProperty('--done',Math.max(0,Math.min(100,progress*100))+'%')
    setMode('busy',[message,stop])

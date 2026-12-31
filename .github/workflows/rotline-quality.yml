@@ -36,15 +36,14 @@ jobs:
           if ! probe; then npx playwright install-deps chromium; probe; fi
       - name: Scenario 1 - build
         run: npm run build
-      - name: Scenario 2 - actual sockets unique fleet 4 16 32 64, real weather and two fires
-        run: |
-          ROTLINE_PROFILE_DELTA=1 ROTLINE_PROFILE_ARMED=1 ROTLINE_PROFILE_MOTION=1 ROTLINE_PROFILE_SIM=1 ROTLINE_PROFILE_VEHICLES=12 ROTLINE_PROFILE_COUNTS=4,16,32,64 node tools/profile-live-server.mjs | tee "${RUNNER_TEMP}/rotline-profile-fleet.log"
-      - name: Scenario 3 - actual Chromium four profiles, unique fleet, infected rain and fires
+      - name: Scenario 2 - focused existing cargo access and physical foley semantics
+        run: node --test tests/road-cargo.test.ts tests/van-cargo.test.ts
+      - name: Scenario 3 - actual Chromium clickable V rear hint, same existing cargo, compact viewport
         run: |
           export WEBVIEW=$(node --input-type=module -e "import {chromium} from 'playwright'; console.log(chromium.executablePath())")
           test -x "$WEBVIEW"
           mkdir -p "${RUNNER_TEMP}/rotline-screens"
-          NODE_ENV=production MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-fleet-stress-browser.mjs | tee "${RUNNER_TEMP}/rotline-profile-fleet-browser.log"
+          NODE_ENV=production MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-road-cargo-hint-browser.mjs
       - name: Preserve tracked development source for recovery
         run: git -C .. archive --format=zip --output="${RUNNER_TEMP}/rotline-source.zip" HEAD aftersignal AGENTS.md .agents/skills
       - uses: actions/upload-artifact@v4

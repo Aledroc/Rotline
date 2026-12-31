@@ -42,11 +42,11 @@ export function initializeRoadCargo(w:World,legacy=false){
 export function openRoadCargo(w:World,v:RoadVehicle){
  if(v.cargoOpen)return
  v.cargoOpen=true;v.revision++
- emit(w,{x:v.x,y:v.y,level:v.level,type:'use',action:'open',t:w.t})
+ if(roadPrototype(v.kind).cargo.bedEnd===undefined)emit(w,{x:v.x,y:v.y,level:v.level,type:'use',action:'open',t:w.t})
 }
 export function closeRoadCargo(w:World,v:RoadVehicle){
  const b=w.store?.roots[roadCargoKey(v)]
  if(!b?.open)return
  setLid(w,b,false);delete v.cargoOpen;v.revision++
- emit(w,{x:v.x,y:v.y,level:v.level,type:'use',action:'close',t:w.t})
+ if(roadPrototype(v.kind).cargo.bedEnd===undefined)emit(w,{x:v.x,y:v.y,level:v.level,type:'use',action:'close',t:w.t})
 }

@@ -1,3 +1,4 @@
+import {roadCargoPoint} from './inventory/road-cargo.ts'
 import {roadSeat,roadCount,roadRunning,roadVehicleLabel,roadBounds,roadPrototype,roadSeats,roadSeatCount,sameDeck} from './worldgen/road-vehicle-state.ts'
 import {nearRoadVehicle} from './worldgen/road-control.ts'
 import {bedAt} from './inventory/bedding-shape.ts'
@@ -1348,6 +1349,7 @@ function drawFrame(updateHud:boolean){
   usePrompt.busy(label,(busy.until-w.t)/20,(w.t-busy.start)/Math.max(1,busy.until-busy.start))
  }else if(p.vital.drag)usePrompt.message('E · Оставить тело')
  else if(Object.values(w.players).some(a=>a.vital.down&&dist(a,p)<=1.4&&visible(w,p,a,false)))usePrompt.message('H  Спасти напарника')
+ else if(road&&near.primary?.reason&&!actions.visible()&&roadCargoPoint(w,id,road))usePrompt.shortcut(bindings.label('KeyV')+' · '+roadPrototype(road.kind).cargo.label+' · быстрые действия',openQuickWheel)
  else usePrompt.context(near.primary,near.options.length,actions.visible())
  const stats='Бодрость '+Math.ceil(p.alertness)+'   Силы '+Math.ceil(p.energy)+'   Вода '+Math.ceil(p.water)+'   Сытость '+Math.ceil(p.food)
  const warnings=[

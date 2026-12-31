@@ -80,4 +80,4 @@ const roomPhases:Record<string,string>={
  'van-inspect':'Осмотр пусковых узлов','van-measure':'Замер пусковой цепи','van-cooling':'Осмотр охлаждения','van-window-inspect':'Осмотр стекла','van-window-toggle':'Перемещение стекла','van-window-smash':'Разбить стекло двери','van-window-replace':'Замена стекла','van-body':'Осмотр кузова','van-brakes':'Осмотр тормозов','van-oil':'Осмотр смазки','van-trunk-close':'Закрытие багажника',
  wash:'Умывание',light:'Свет',listen:'Радио','stove-start':'Подготовка печи','stove-stop':'Остановка печи',chill:'Холодильник',screen:'Ширма',rest:'Отдых',inspect:'Осмотр'
 }
-export const roomPhase=(op:string)=>roomPhases[op]??'Действие'
+export const roomPhase=(op:string)=>op.startsWith('road-cargo-close:')?'Грузовой отсек':roomPhases[op]??'Действие'
