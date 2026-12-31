@@ -97,3 +97,71 @@ body.stockOpen #osmCredit{left:50%;transform:translateX(-50%);bottom:8px;max-wid
  #kit .info{top:auto;height:49%}
 }
 @media(prefers-reduced-motion:reduce){#kit button{transition:none}}
+/* Rotline field pack: original atlas icons as visual cards, physical pockets
+   divided by stamped brass tabs. Existing item IDs, layout order and actions
+   are kept. Readable details remain a separate practical workbench. */
+#kit{--edge:#536a59;--ink:#e9e1c7;--muted:#bac6b2;--accent:#d8b77c;--signal:#b4c9a5;--gap:12px;--width:clamp(310px,29vw,440px);font:14px/1.35 Arial,sans-serif;background:linear-gradient(90deg,#172b2080,transparent 34%,transparent 66%,#172b2080)}
+#kit .rail{top:var(--gap);bottom:auto;height:min(580px,calc(100vh - 2*var(--gap)));padding:12px;gap:8px;border:1px solid #ac9669;border-top:3px solid #ac9669;background:#162b23f5;box-shadow:inset 0 0 0 2px #344c3a,3px 3px #16291d88}
+#kit .info{border-top-color:#91ad8e}
+#kit header{padding-bottom:7px;border-bottom:1px solid #536b58}
+#kit h2{font:700 19px/1.1 Arial;color:#efdfba}
+#kit h3{color:#efdfba;font-size:1.3em}
+#kit #kitClose{background:#31483a;color:#eadbbb;border-color:#899271}
+#kit nav{gap:4px}
+#kit nav button{background:#2b4336;border:1px solid #667b61;border-bottom:2px solid #667b61;padding:7px 3px;font-weight:600;color:#d9dec5}
+#kit nav button[aria-pressed=true]{background:#454d36;border-bottom-color:#e3be7d;border-color:#ad9665;color:#f0cf96;box-shadow:inset 0 1px #aa9d72}
+#kit .filters input,#kit .filters select{background:#22392f;border-color:#687a61;color:#e9e1c7;padding:6px 8px}
+#kit .filters input::placeholder{color:#9dad9a}
+#kit #kitWeight{font:600 12px/1.25 monospace;letter-spacing:.01em}
+#kitMeter::-webkit-meter-bar{background:#394e3d}
+#kitMeter::-webkit-meter-optimum-value{background:#a3bc94}
+#kit #kitList,#kit .indent{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-content:start;gap:6px}
+#kit #kitList>*:not(.line),#kit .indent>*:not(.line){grid-column:1/-1}
+#kit .sectionHead{padding:5px 6px 4px;margin:4px 0 0;border-bottom:1px dashed #77836b;
+ color:#d6bf8c;font:bold 12px/1.2 Arial;letter-spacing:.025em;text-transform:uppercase;align-items:center}
+#kit .sectionHead>div{font:600 11px/1.2 monospace;color:#b8c9aa}
+#kit .hint{font-size:.88em;margin:.28em 0}
+#kit .line{min-height:93px;display:grid;grid-template-columns:1fr;grid-template-rows:42px minmax(24px,auto) auto;justify-items:center;align-items:center;gap:3px;
+ border:1px solid #576d57;padding:5px 5px 4px;background:linear-gradient(150deg,#344c3b,#23392d);box-shadow:inset 0 1px #677a5c;color:#e6e1c9;overflow:hidden;text-align:center}
+#kit .line .sprite{width:42px;height:42px;align-self:center}
+#kit .line .label{width:100%;font:600 12px/1.18 Arial;min-height:1.15em;overflow-wrap:anywhere;text-align:center}
+#kit .line .label small{font:400 10px/1.15 Arial;color:#b6c9af;margin-top:2px}
+#kit .line .amount{font:600 10px/1.15 monospace;color:#d0bd98;width:100%;text-align:right}
+#kit .line:hover{background:#40533d;border-color:#bda574}
+#kit .line.selected,#kit .line.selected:hover{background:linear-gradient(145deg,#4c5038,#343e30);border:2px solid #dfbb7c;padding:4px 4px 3px;box-shadow:inset 0 0 0 1px #a78a60}
+#kit .indent{background:#20382e;margin:0;padding:4px;border-left:2px solid #7b9479}
+#kit .recipe-card{grid-template-columns:1fr;grid-template-rows:auto auto;align-content:center;min-height:85px;justify-items:start;text-align:left;padding:8px}
+#kit .recipe-card .label{font-size:13px;text-align:left}
+#kit .recipe-card .label small{font-size:11px;margin-top:4px;color:#b8c5ab}
+#kit .recipe-card>small{font:600 11px/1.1 Arial;color:#c7b18b;background:#293a30;border:1px solid #666b54;padding:3px 5px;text-align:left}
+#kit .recipe-card[data-ready=true]>small{color:#c6d9b2;border-color:#809878}
+#kit .recipe-card.selected{padding:7px}
+#kit .subject{padding:8px;background:#2d4335;border:1px solid #6a7e60;border-left:3px solid #aa9871;align-items:center}
+#kit .subject .sprite{background:#20392e;width:4.5em;height:4.5em;border:1px solid #6d8066}
+#kit .stats{display:grid;gap:3px;padding:8px 7px;margin:8px 0;background:#1e342b;border:1px solid #526b55}
+#kit .stats .row{font-size:12px;line-height:1.4}
+#kit .stats .row strong{color:#e4dcc1}
+#kit .full,#kit .bind button{background:#2d4436;border-color:#657b60;padding:7px 9px;color:#e0e2c9;font-size:13px;margin:3px 0}
+#kit .full.secondary{color:#bfd1ad}
+#kit button.primary:not(:disabled){background:#d8b77c;border-color:#e5c997;color:#2b3125;box-shadow:inset 0 1px #f0d59b}
+#kit button.primary:disabled,#kit button.secondary:disabled{background:#25382e;border-color:#415747;color:#a4b0a1}
+#kit button.danger{color:#e9a992;border-color:#926e5b}
+#kit .bind select{background:#263c31;border-color:#667a62}
+#kitFeedback{color:#c8d6b4;font-size:12px}
+#kit .hotkeys{font:11px/1.3 Arial;position:static;transform:none;background:transparent;width:auto;max-width:none;color:#a8bc9c;border-top:1px solid #536b58;padding:4px 0 0;text-align:left}
+body.large #kit{font-size:18px;--width:clamp(350px,32vw,470px)}
+body.large #kit .line .label{font-size:15px}
+body.large #kit .line .label small,body.large #kit .line .amount{font-size:12px}
+body.large #kit .recipe-card>small{font-size:13px}
+body.large #kit .stats .row,body.large #kit .full,body.large #kit .bind button{font-size:15px}
+@media(max-width:980px){#kit,body.large #kit{--width:45vw;--gap:8px}#kit .rail{height:min(560px,calc(100vh - 2*var(--gap)))}#kit .hotkeys{display:block}}
+@media(max-width:680px){#kit .rail{width:calc(100% - 2*var(--gap));height:46%;right:var(--gap)}#kit .info{top:auto;bottom:var(--gap);height:49%}#kit .hotkeys{display:none}#kit #kitList{grid-template-columns:repeat(3,minmax(0,1fr))}}
+#kit .subject .sprite{background-color:#20392e;background-size:2000% 2000%;background-repeat:no-repeat}
+#kit .recipe-card{grid-template-columns:32px 1fr;grid-template-rows:auto auto;align-items:center;min-height:89px}
+#kit .recipe-card .sprite{width:32px;height:32px;grid-column:1;grid-row:1}
+#kit .recipe-card .label{grid-column:2;grid-row:1}
+#kit .recipe-card>small{grid-column:1/-1;grid-row:2}
+#kit .recipe-card{min-height:100px;align-content:start;overflow:visible;grid-template-rows:auto auto}
+body.large #kit .recipe-card{min-height:114px;align-content:start;overflow:visible}
+body.large #kit nav button{font-size:14px;white-space:nowrap;overflow-wrap:normal;padding:7px 3px}
+body.large #kit .hotkeys{font-size:11px}

@@ -35,8 +35,9 @@ const grams=(n:number)=>n>=1000?comma(n/1000,n%100?2:1)+' кг':Math.round(n)+' 
 const litres=(n:number)=>n>=1000?comma(n/1000)+' л':Math.round(n)+' мл'
 const seconds=(ms:number)=>comma(ms/1000,ms%100?2:1)+' с'
 const ref=({id,rev}:Revision)=>({id,rev})
-function sprite(v:Thing){
- const e=node('i','','sprite'),index=cells.get(v.meal==='stew'?'kitchen_06':v.definitionId)!
+function sprite(v:Thing){return spriteId(v.meal==='stew'?'kitchen_06':v.definitionId)}
+function spriteId(id:string){
+ const e=node('i','','sprite'),index=cells.get(id)!
  e.style.backgroundImage='url("/sheets/icon.png")'
  e.style.backgroundPosition=(index%20)/19*100+'% '+Math.floor(index/20)/19*100+'%'
  e.setAttribute('aria-hidden','true')
@@ -157,7 +158,7 @@ export function inventoryPanel(send:(packet:object)=>void,toggleCode=()=> 'KeyI'
  function paint(){
   if(!current||!shown())return
   const y=list.scrollTop,previous=focus
-  list.replaceChildren();order=[]
+  list.replaceChildren();list.dataset.page=String(page);order=[]
   buttons.forEach((v,i)=>v.setAttribute('aria-pressed',String(page===i)))
   const {carry:c}=current
   const title=$('kitWeight')
@@ -172,9 +173,9 @@ export function inventoryPanel(send:(packet:object)=>void,toggleCode=()=> 'KeyI'
     const r=recipes[id]
     if(query&&!matches(r.name+' '+r.purpose))continue
     const preview=recipePreview(stock,id,c.hands,craftTarget,current.craftHeat)
-    const row=button('',()=>choose(id),'line');row.dataset.id=id;order.push(id)
+    const row=button('',()=>choose(id),'line recipe-card');row.dataset.id=id;row.dataset.ready=String(!!preview.plan);order.push(id)
     const label=node('div',r.name,'label');label.append(node('small',r.purpose))
-    row.append(label,node('small',preview.plan?'Готово к работе':r.target&&preview.targets.length?'Выбрать цель':r.heat&&!current.craftHeat?'Нужно тепло':'Нужны материалы'))
+    row.append(spriteId(id==='stew'?'kitchen_06':r.result),label,node('small',preview.plan?'Готово к работе':r.target&&preview.targets.length?'Выбрать цель':r.heat&&!current.craftHeat?'Нужно тепло':'Нужны материалы'))
     list.append(row)
    }
    if(!order.length)list.append(node('div','Рецепты не найдены','hint'))
@@ -425,11 +426,21 @@ export function inventoryPanel(send:(packet:object)=>void,toggleCode=()=> 'KeyI'
   if(e.code===toggleCode()){close();return true}
   if(e.code==='KeyQ'||e.code==='KeyX'){change(page+(e.code==='KeyQ'?-1:1));return true}
   if(e.code==='Slash'){find.focus();return true}
-  if(e.code==='ArrowUp'||e.code==='ArrowDown'){
+  if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code)){
    if(order.length){
+    const currentRow=list.querySelector<HTMLElement>('[data-id="'+CSS.escape(focus)+'"]'),origin=currentRow?.getBoundingClientRect()
+    const dx=e.code==='ArrowLeft'?-1:e.code==='ArrowRight'?1:0,dy=e.code==='ArrowUp'?-1:e.code==='ArrowDown'?1:0
+    let targetId='',best=Infinity
+    if(origin)for(const row of list.querySelectorAll<HTMLElement>('[data-id]')){
+     if(row===currentRow)continue
+     const r=row.getBoundingClientRect(),x=r.x+r.width/2-origin.x-origin.width/2,y=r.y+r.height/2-origin.y-origin.height/2
+     const forward=x*dx+y*dy,side=Math.abs(x*dy-y*dx)
+     if(forward>8&&side<Math.max(90,origin.width*.75)&&forward+side*3<best){best=forward+side*3;targetId=row.dataset.id!}
+    }
     const i=order.indexOf(focus)
-    choose(order[(i+(e.code==='ArrowUp'?-1:1)+order.length)%order.length])
-    list.querySelector<HTMLElement>('[data-id="'+focus+'"]')?.scrollIntoView({block:'nearest'})
+    choose(targetId||order[(i+((dx||dy)<0?-1:1)+order.length)%order.length])
+    const next=list.querySelector<HTMLElement>('[data-id="'+CSS.escape(focus)+'"]')
+    next?.focus({preventScroll:true});next?.scrollIntoView({block:'nearest'})
    }
    return true
   }
