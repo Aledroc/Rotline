@@ -13,17 +13,20 @@ import {fuelTag} from './fuel-sites.ts'
 import {osmCacheVersion as queryVersion,defaultOsmEndpoint as defaultEndpoint,osmSnapshotFile,bundledOsmCentre} from './osm-cache-path.ts'
 
 export const osmAttribution='© OpenStreetMap contributors',osmLicense='ODbL-1.0',osmCopyright='https://www.openstreetmap.org/copyright'
-const margin=48,rawLimit=24*1024*1024,headLimit=4096,elementLimit=250000,refLimit=1500000,timeoutMs=25000
+const margin=48,rawLimit=24*1024*1024,headLimit=4096,elementLimit=250000,refLimit=1500000,downloadMs=57000,transferLimit=2*rawLimit,maxPosts=7,maxSplitDepth=2
 const maxActive=2,defaultCacheBytes=512*1024*1024,defaultCacheFiles=64
 export type OsmErrorCode='NOT_CONFIGURED'|'BUSY'|'HTTP'|'TIMEOUT'|'LIMIT'|'INVALID'|'CACHE'
 export class OsmProviderError extends Error{
  code:OsmErrorCode;status?:number
  constructor(code:OsmErrorCode,message:string,status?:number){super(message);this.name='OsmProviderError';this.code=code;this.status=status}
 }
-export type OsmSnapshot={layer:Layer,digest:string,date:string,source:'openstreetmap'|'fixture',attribution:string,license:string,licenseUrl:string,cached:boolean,elements:number,testFixture?:true,imported?:OsmImportReceipt}
+export type OsmSnapshot={layer:Layer,digest:string,date:string,source:'openstreetmap'|'fixture',attribution:string,license:string,licenseUrl:string,cached:boolean,elements:number,testFixture?:true,imported?:OsmImportReceipt,partition?:OsmPartitionReceipt}
 type Bounds=[south:number,west:number,north:number,east:number]
 type All={nodes:Map<number,Node>,ways:Map<number,Way>,relations:Relation[]}
-type Parsed={all:All,date:string,elements:number,testFixture:boolean}
+type Parsed={all:All,date:string,elements:number,testFixture:boolean,partition?:unknown}
+export type OsmPartitionReceipt={sourceUrl:string,earliest:string,latest:string,tiles:{bounds:Bounds,date:string,sha256:string,elements:number}[]}
+// An internal permission to reduce the same query, never to change providers.
+class SplitOsmError extends OsmProviderError{}
 export type OsmImportReceipt={sourceUrl:string,sourceSha256:string,format:'overpass-json'|'osm-pbf',coverage:Bounds[]}
 type CacheHead={version:string,centre:Location,digest:string,date:string,bytes:number,attribution:string,license:string,imported?:OsmImportReceipt}
 const err=(code:OsmErrorCode,message:string,status?:number)=>new OsmProviderError(code,message,status)
@@ -64,16 +67,17 @@ const areaKeys=['building','building:part','natural','water','waterway','landuse
 // Query only geometry/roles used by the existing extractor. Recurse through
 // returned member paths AND referenced nodes; no cropped geometry, centre
 // approximations or contributor/user metadata request.
-export function osmQuery(centre:Location){
+export function osmQuery(centre:Location){return queryBounds(osmBounds(centre),15,134217728)}
+function queryBounds(boxes:Bounds[],seconds:number,maxsize:number){
  const rows:string[]=[]
- for(const bounds of osmBounds(centre)){
+ for(const bounds of boxes){
   const box='('+bounds.map(x=>x.toFixed(7)).join(',')+')'
   for(const key of ['highway',...new Set(areaKeys)])rows.push('way["'+key+'"]'+box+';')
   for(const key of ['entrance',...functionKeys])rows.push('node["'+key+'"]'+box+';')
   rows.push('relation["type"="building"]'+box+';')
   for(const key of new Set(areaKeys))rows.push('relation["type"="multipolygon"]["'+key+'"]'+box+';')
  }
- return '[out:json][timeout:20][maxsize:134217728];\n(\n'+rows.join('\n')+'\n);\n(._;>>;);\nout body qt;'
+ return '[out:json][timeout:'+seconds+'][maxsize:'+maxsize+'];\n(\n'+rows.join('\n')+'\n);\n(._;>>;);\nout body qt;'
 }
 const keepKeys=new Set([...areaKeys,'type','entrance','level','building:min_level','building:levels','building:levels:underground','roof:height','min_height','height','highway','motor_vehicle','motorcar','access','foot','tunnel','bridge','layer','width','surface','oneway','junction','maxheight','area','disused','abandoned','demolished','construction'])
 const integerId=(x:unknown):x is number=>Number.isSafeInteger(x)&&Number(x)>0
@@ -87,10 +91,14 @@ const same=(a:unknown,b:unknown)=>JSON.stringify(a)===JSON.stringify(b)
 /** Lossless geometry/reference conversion in the existing OSM extractor
  * shape; ignore unnecessary names/contact tags, preserve exact native ids.
  * Truncated Overpass output is an error, never claimed to be a complete city. */
-export function parseOverpass(raw:string|Uint8Array):Parsed{
+export function parseOverpass(raw:string|Uint8Array):Parsed{return parsePayload(decodeOverpass(raw))}
+function decodeOverpass(raw:string|Uint8Array):unknown{
  const bytes=typeof raw==='string'?Buffer.byteLength(raw):raw.byteLength
  if(bytes>rawLimit)throw err('LIMIT','Ответ OSM превышает 24 МиБ')
  let value:unknown;try{value=JSON.parse(typeof raw==='string'?raw:Buffer.from(raw).toString('utf8'))}catch{throw err('INVALID','Провайдер OSM вернул неверный JSON')}
+ return value
+}
+function parsePayload(value:unknown):Parsed{
  if(!record(value)||value.remark||!record(value.osm3s)||typeof value.osm3s.timestamp_osm_base!=='string'||!Number.isFinite(Date.parse(value.osm3s.timestamp_osm_base))||!Array.isArray(value.elements))throw err('INVALID','OSM snapshot неполный или без даты источника')
  if(value.elements.length>elementLimit)throw err('LIMIT','Слишком много элементов OSM в районе')
  const testFixture=value.generator==='ROTLINE_TEST_FIXTURE'
@@ -118,7 +126,7 @@ export function parseOverpass(raw:string|Uint8Array):Parsed{
  }
  for(const w of ways.values())if(w.refs.some(id=>!nodes.has(id)))throw err('INVALID','Неполный OSM snapshot: отсутствует узел пути')
  for(const r of relations.values())if(r.members.some(m=>!(m.type==='node'?nodes:m.type==='way'?ways:relations).has(m.id)))throw err('INVALID','Неполный OSM snapshot: отсутствует член отношения')
- return {all:{nodes,ways,relations:[...relations.values()]},date,elements:nodes.size+ways.size+relations.size,testFixture}
+ return {all:{nodes,ways,relations:[...relations.values()]},date,elements:nodes.size+ways.size+relations.size,testFixture,partition:value.rotline_partition}
 }
 const sha=(raw:Uint8Array|string)=>createHash('sha256').update(raw).digest('hex')
 const loopback=(u:URL)=>['localhost','127.0.0.1','[::1]'].includes(u.hostname)
@@ -141,9 +149,41 @@ function checkedImport(value:unknown,centre:Location):OsmImportReceipt{
  if(!osmBounds(centre).every(([s,w,n,e])=>coverage.some(([a,b,c,d])=>a<=s&&b<=w&&c>=n&&d>=e)))throw err('INVALID','Вырезка OSM не покрывает весь запрошенный район с полями')
  return {sourceUrl:source.href,sourceSha256:value.sourceSha256,format:value.format as OsmImportReceipt['format'],coverage}
 }
+/** All planned query rectangles must form the original exact, non-overlapping
+ * union in integer 1e-7-degree units. This also handles the two date-line boxes. */
+const units=(x:number)=>BigInt(Math.round(x*1e7))
+const area=([s,w,n,e]:Bounds)=>(units(n)-units(s))*(units(e)-units(w))
+const contains=([s,w,n,e]:Bounds,[a,b,c,d]:Bounds)=>a>=s&&b>=w&&c<=n&&d<=e
+function splitBox(boxes:Bounds[]):Bounds[][]{
+ if(boxes.length===2)return boxes.map(b=>[b])
+ const [s,w,n,e]=boxes[0],lat=(s+n)/2,lon=(w+e)/2,splitLon=(e-w)*Math.cos(lat*Math.PI/180)>=n-s
+ const mid=Math.round((splitLon?lon:lat)*1e7)/1e7
+ if(splitLon&&mid>w&&mid<e)return [[[s,w,n,mid]],[[s,mid,n,e]]]
+ if(!splitLon&&mid>s&&mid<n)return [[[s,w,mid,e]],[[mid,w,n,e]]]
+ return []
+}
+function checkedPartition(value:unknown,centre:Location,date:string):OsmPartitionReceipt{
+ if(!record(value)||typeof value.sourceUrl!=='string'||value.sourceUrl.length>512||!Array.isArray(value.tiles)||value.tiles.length<2||value.tiles.length>2**maxSplitDepth)throw err('INVALID','Неверный манифест частей OSM')
+ let url:URL;try{url=new URL(value.sourceUrl)}catch{throw err('INVALID','Неверный адрес частей OSM')}
+ if(!(url.protocol==='https:'||url.protocol==='http:'&&loopback(url))||url.username||url.password||url.search||url.hash||!url.pathname.endsWith('/interpreter'))throw err('INVALID','Недопустимый источник частей OSM')
+ const targets=osmBounds(centre),tiles:OsmPartitionReceipt['tiles']=value.tiles.map(t=>{
+  if(!record(t)||!Array.isArray(t.bounds)||t.bounds.length!==4||!t.bounds.every(x=>typeof x==='number'&&Number.isFinite(x)&&Math.abs(x-Math.round(x*1e7)/1e7)<1e-11)||typeof t.date!=='string'||!Number.isFinite(Date.parse(t.date))||typeof t.sha256!=='string'||!(/^[a-f0-9]{64}$/).test(t.sha256)||!Number.isSafeInteger(t.elements)||Number(t.elements)<0||Number(t.elements)>elementLimit)throw err('INVALID','Некорректная часть OSM')
+  const b=t.bounds as Bounds
+  if(b[0]>=b[2]||b[1]>=b[3]||!targets.some(target=>contains(target,b)))throw err('INVALID','Часть OSM вне запрошенной области')
+  return {bounds:b,date:new Date(Date.parse(t.date)).toISOString(),sha256:t.sha256,elements:Number(t.elements)}
+ })
+ for(let i=0;i<tiles.length;i++)for(let j=0;j<i;j++){
+  const a=tiles[i].bounds,b=tiles[j].bounds
+  if(Math.max(a[0],b[0])<Math.min(a[2],b[2])&&Math.max(a[1],b[1])<Math.min(a[3],b[3]))throw err('INVALID','Части OSM перекрываются')
+ }
+ for(const b of targets)if(tiles.filter(t=>contains(b,t.bounds)).reduce((sum,t)=>sum+area(t.bounds),0n)!==area(b))throw err('INVALID','Части OSM не покрывают весь запрошенный район')
+ const dates=tiles.map(t=>t.date).sort(),earliest=dates[0],latest=dates.at(-1)!
+ if(value.earliest!==earliest||value.latest!==latest||date!==earliest)throw err('INVALID','Дата составного снимка OSM не совпадает')
+ return {sourceUrl:url.href,earliest,latest,tiles}
+}
 function snapshot(raw:Buffer,centre:Location,cached:boolean,parsed=parseOverpass(raw)):OsmSnapshot{
- const digest=sha(raw)
- return {layer:extractLayer(parsed.all,centre),digest,date:parsed.date,source:parsed.testFixture?'fixture':'openstreetmap',attribution:parsed.testFixture?'Тестовые искусственные данные, не OSM':osmAttribution,license:parsed.testFixture?'TEST_ONLY':osmLicense,licenseUrl:parsed.testFixture?'':osmCopyright,cached,elements:parsed.elements,...(parsed.testFixture?{testFixture:true as const}:{})}
+ const digest=sha(raw),partition=parsed.partition===undefined?undefined:checkedPartition(parsed.partition,centre,parsed.date)
+ return {layer:extractLayer(parsed.all,centre),digest,date:parsed.date,source:parsed.testFixture?'fixture':'openstreetmap',attribution:parsed.testFixture?'Тестовые искусственные данные, не OSM':osmAttribution,license:parsed.testFixture?'TEST_ONLY':osmLicense,licenseUrl:parsed.testFixture?'':osmCopyright,cached,elements:parsed.elements,...(parsed.testFixture?{testFixture:true as const}:{}),...(partition?{partition}:{})}
 }
 async function readCache(file:string,centre:Location):Promise<OsmSnapshot|undefined>{
  let handle;try{handle=await open(file,'r')}catch(e){if(codeOf(e)==='ENOENT')return;throw err('CACHE','Невозможно открыть локальный OSM-кэш')}
@@ -174,25 +214,91 @@ async function budget(dir:string){
   if(bytes+maxActive*(rawLimit+headLimit)>maxBytes)throw err('CACHE','OSM-кэш заполнен · требуется дополнительное хранилище')
  }catch(e){if(e instanceof OsmProviderError)throw e;throw err('CACHE','Недоступна папка локального OSM-кэша')}
 }
-async function download(centre:Location){
- const endpoint=configuredEndpoint(),control=new AbortController(),timer=setTimeout(()=>control.abort(),timeoutMs);timer.unref?.()
- try{
-  const request=()=>fetch(endpoint,{method:'POST',redirect:'error',signal:control.signal,headers:{'Content-Type':'application/x-www-form-urlencoded;charset=UTF-8','Accept':'application/json','User-Agent':'Rotline-OSM/1.0 (https://github.com/Aledroc/Rotline; OpenStreetMap attribution)'},body:new URLSearchParams({data:osmQuery(centre)})})
-  let response=await request()
-  // One transient gateway retry shares the original deadline. Do not retry
-  // rate limits, explicit denials or a provider's Retry-After instruction.
-  if([502,503,504].includes(response.status)&&!response.headers.has('retry-after')){
-   await response.body?.cancel()
-   await new Promise(resolve=>setTimeout(resolve,1500))
-   response=await request()
+/** Keep the successful single response byte-for-byte; only a genuine
+ * resource/timeout failure permits smaller requests to the SAME endpoint.
+ * One sequential worker, bounded transfer, deadline and request count. */
+async function download(centre:Location):Promise<{raw:Buffer,parsed:Parsed}>{
+ const endpoint=configuredEndpoint(),deadline=performance.now()+downloadMs
+ let posts=0,totalBytes=0,gatewayRetried=false
+ const left=()=>deadline-performance.now(),timeout=()=>err('TIMEOUT','Не удалось получить весь район OSM за 57 секунд. Попробуйте позже.')
+ async function request(boxes:Bounds[],depth:number){
+  // Initial / half / quarter reservations shrink alongside the bbox. Keep
+  // HTTP wait slightly longer than declared server execution time.
+  const budget=Math.floor(Math.min(left(),[18000,12000,8000][depth]))
+  if(posts>=maxPosts)throw err('LIMIT','Не удалось получить весь район OSM в пределах 7 запросов. Попробуйте позже.')
+  if(budget<2500)throw timeout()
+  const seconds=Math.min([15,9,5][depth],Math.max(1,Math.floor((budget-2000)/1000))),maxsize=134217728/2**depth
+  const control=new AbortController(),timer=setTimeout(()=>control.abort(),budget);timer.unref?.()
+  let retryAfter=false
+  try{
+   const send=()=>{
+    if(posts>=maxPosts)throw err('LIMIT','Не удалось получить весь район OSM в пределах 7 запросов. Попробуйте позже.')
+    if(left()<1||control.signal.aborted)throw timeout()
+    posts++
+    return fetch(endpoint,{method:'POST',redirect:'error',signal:control.signal,headers:{'Content-Type':'application/x-www-form-urlencoded;charset=UTF-8','Accept':'application/json','User-Agent':'Rotline-OSM/1.0 (https://github.com/Aledroc/Rotline; OpenStreetMap attribution)'},body:new URLSearchParams({data:queryBounds(boxes,seconds,maxsize)})})
+   }
+   let response=await send()
+   // Preserve the single transient 502/503 retry, but neither a 504 full-area
+   // repeat nor any Retry-After, denial or quota retry. Same initial deadline.
+   if([502,503].includes(response.status)&&!response.headers.has('retry-after')&&!gatewayRetried&&posts<maxPosts){
+    gatewayRetried=true;await response.body?.cancel();await new Promise(resolve=>setTimeout(resolve,1000));response=await send()
+   }
+   retryAfter=response.headers.has('retry-after')
+   if(!response.ok){await response.body?.cancel();const message='Провайдер OSM отказал (HTTP '+response.status+')';if(response.status===504&&!retryAfter)throw new SplitOsmError('HTTP',message,response.status);throw err('HTTP',message,response.status)}
+   const declared=Number(response.headers.get('content-length')??0);if(declared>rawLimit||totalBytes+declared>transferLimit){await response.body?.cancel();throw err('LIMIT','Ответ OSM превышает допустимый объём')}
+   const reader=response.body?.getReader();if(!reader)throw err('INVALID','Пустой ответ провайдера OSM')
+   const parts:Buffer[]=[];let bytes=0
+   try{while(true){const r=await reader.read();if(r.done)break;bytes+=r.value.byteLength;totalBytes+=r.value.byteLength;if(bytes>rawLimit||totalBytes>transferLimit){await reader.cancel();throw err('LIMIT','Ответ OSM превышает допустимый объём')}parts.push(Buffer.from(r.value))}}finally{reader.releaseLock()}
+   const raw=Buffer.concat(parts,bytes),value=decodeOverpass(raw)
+   // Overpass can return HTTP200 plus a partial JSON runtime timeout.
+   // Discard the whole partial payload; only the specific timeout may split.
+   if(record(value)&&typeof value.remark==='string'&&/\bruntime error:\s*query timed out\b/i.test(value.remark)&&!retryAfter)throw new SplitOsmError('TIMEOUT','Провайдер OSM прервал слишком долгий запрос')
+   const parsed=parsePayload(value)
+   if(parsed.partition!==undefined)throw err('INVALID','Провайдер вернул вложенный составной снимок OSM')
+   if(parsed.testFixture&&!loopback(endpoint))throw err('INVALID','Тестовые данные допустимы только из локального mock-провайдера')
+   return {raw,value,parsed}
+  }catch(e){if(e instanceof OsmProviderError)throw e;if(control.signal.aborted){if(retryAfter||left()<2500)throw timeout();throw new SplitOsmError('TIMEOUT','Провайдер OSM не успел завершить запрос')}throw err('HTTP','Не удалось соединиться с настроенным провайдером OSM')}finally{clearTimeout(timer)}
+ }
+ const original=osmBounds(centre)
+ try{const full=await request(original,0);return {raw:full.raw,parsed:full.parsed}}catch(e){if(!(e instanceof SplitOsmError))throw e}
+ const elements=new Map<string,Record<string,unknown>>(),tiles:OsmPartitionReceipt['tiles']=[]
+ let fixture:boolean|undefined,refs=0
+ async function collect(boxes:Bounds[],depth:number):Promise<void>{
+  let page:Awaited<ReturnType<typeof request>>
+  try{page=await request(boxes,depth)}catch(e){
+   if(!(e instanceof SplitOsmError)||depth>=maxSplitDepth)throw e
+   const children=splitBox(boxes);if(children.length!==2)throw e
+   for(const child of children){if(left()<2500)throw timeout();await collect(child,depth+1)}return
   }
-  if(!response.ok){await response.body?.cancel();throw err('HTTP','Провайдер OSM отказал (HTTP '+response.status+')',response.status)}
-  const declared=Number(response.headers.get('content-length')??0);if(declared>rawLimit){await response.body?.cancel();throw err('LIMIT','Ответ OSM превышает 24 МиБ')}
-  const reader=response.body?.getReader();if(!reader)throw err('INVALID','Пустой ответ провайдера OSM')
-  const parts:Buffer[]=[];let bytes=0
-  try{while(true){const r=await reader.read();if(r.done)break;bytes+=r.value.byteLength;if(bytes>rawLimit){await reader.cancel();throw err('LIMIT','Ответ OSM превышает 24 МиБ')}parts.push(Buffer.from(r.value))}}finally{reader.releaseLock()}
-  return Buffer.concat(parts,bytes)
- }catch(e){if(e instanceof OsmProviderError)throw e;if(control.signal.aborted)throw err('TIMEOUT','Провайдер OSM не ответил за 25 секунд');throw err('HTTP','Не удалось соединиться с настроенным провайдером OSM')}finally{clearTimeout(timer)}
+  if(fixture!==undefined&&fixture!==page.parsed.testFixture)throw err('INVALID','Нельзя смешивать тестовую и реальную геометрию OSM')
+  fixture=page.parsed.testFixture
+  if(boxes.length!==1||!record(page.value)||!Array.isArray(page.value.elements))throw err('INVALID','Некорректная часть OSM')
+  tiles.push({bounds:boxes[0],date:page.parsed.date,sha256:sha(page.raw),elements:page.parsed.elements})
+  // Existing parser has already proved reference closure within each leaf.
+  // Preserve all supplied tags, not only game tags; duplicates must be fully
+  // equal (key order ignored, way/member order and coordinates exact).
+  for(const item of page.value.elements){
+   if(!record(item))throw err('INVALID','Некорректный элемент части OSM')
+   if(item.tags!==undefined&&(!record(item.tags)||!Object.values(item.tags).every(v=>typeof v==='string')))throw err('INVALID','Некорректные теги части OSM')
+   const orderedTags=Object.fromEntries(Object.entries(record(item.tags)?item.tags:{}).sort(([a],[b])=>a<b?-1:a>b?1:0))
+   const value:Record<string,unknown>={type:item.type,id:item.id,...(item.type==='node'?{lat:item.lat,lon:item.lon}:item.type==='way'?{nodes:item.nodes}:{members:(item.members as Record<string,unknown>[]).map(m=>({type:m.type,ref:m.ref,role:m.role}))}),tags:orderedTags}
+   const key=String(item.type)+':'+String(item.id),old=elements.get(key)
+   if(old){if(!same(old,value))throw err('INVALID','Противоречивые данные OSM в соседних частях района');continue}
+   elements.set(key,value);refs+=item.type==='way'?(item.nodes as unknown[]).length:item.type==='relation'?(item.members as unknown[]).length:0
+   if(elements.size>elementLimit||refs>refLimit)throw err('LIMIT','Слишком много объектов или ссылок OSM в районе')
+  }
+ }
+ const children=splitBox(original);if(children.length!==2)throw err('TIMEOUT','Не удалось разделить запрошенный район OSM')
+ for(const child of children){if(left()<2500)throw timeout();await collect(child,1)}
+ const dates=tiles.map(t=>t.date).sort(),earliest=dates[0],latest=dates.at(-1)!,partition:OsmPartitionReceipt={sourceUrl:endpoint.href,earliest,latest,tiles}
+ checkedPartition(partition,centre,earliest)
+ // Canonical source order independent of the order in each Overpass response;
+ // all leaf hashes, bounds and dates are covered by the pinned merged hash.
+ const order:Record<string,number>={node:0,way:1,relation:2},merged=[...elements.values()].sort((a,b)=>order[String(a.type)]-order[String(b.type)]||Number(a.id)-Number(b.id))
+ const raw=Buffer.from(JSON.stringify({version:0.6,generator:fixture?'ROTLINE_TEST_FIXTURE':'Rotline partitioned Overpass',osm3s:{timestamp_osm_base:earliest,copyright:fixture?'ARTIFICIAL OSM-format test data; NOT authentic geography':osmAttribution},rotline_partition:partition,elements:merged}))
+ const parsed=parseOverpass(raw) // enforce global size, element, ref and closure limits
+ if(left()<1)throw timeout()
+ return {raw,parsed}
 }
 async function publish(file:string,centre:Location,raw:Buffer,parsed:Parsed,imported?:OsmImportReceipt){
  const tmp=file+'.tmp-'+randomBytes(12).toString('hex'),header:CacheHead={version:queryVersion,centre,digest:sha(raw),date:parsed.date,bytes:raw.length,attribution:parsed.testFixture?'Тестовые искусственные данные, не OSM':osmAttribution,license:parsed.testFixture?'TEST_ONLY':osmLicense,...(imported?{imported}:{})}
@@ -220,7 +326,7 @@ export function loadOsmLayer(centre:Location,localOnly=false):Promise<OsmSnapsho
    return snapshot(gunzipSync(packed,{maxOutputLength:rawLimit}),centre,false)
   }
   if(localOnly)throw err('CACHE','Закреплённый снимок OSM больше не доступен. Повторите выбор района.')
-  configuredEndpoint();await budget(dir);const raw=await download(centre),parsed=parseOverpass(raw)
+  configuredEndpoint();await budget(dir);const {raw,parsed}=await download(centre)
   if(parsed.testFixture&&!loopback(configuredEndpoint()))throw err('INVALID','Тестовые данные допустимы только из локального mock-провайдера')
   // Validate conversion before committing the raw snapshot. If another worker
   // wins the atomic publish, serve its pinned bytes, not different geometry.
