@@ -119,3 +119,5 @@ Accepted [CI 52899720761](https://github.com/Aledroc/Rotline/actions/runs/528997
 
 ### CPU6 owner inventory projection
 CDDA creature_tracker/local indexed data principle; existing authoritative ledger personalRoots/inside/owned reused unchanged for non-projection users. Group read-only roots in existing insertion order once per synchronous frame only after repeated armed queries, no new cache invalidation/state. Exact byte equality and armed live A/B pending.
+
+Accepted [CI 52900318438](https://github.com/Aledroc/Rotline/actions/runs/52900318438): exact serialized output and ledger identity, pure common projection −78%; live 32 tick improves, 64 frame p99 improves but full tick worsens in one measured sample. Narrow reuse accepted, no whole-server performance or capacity claim.

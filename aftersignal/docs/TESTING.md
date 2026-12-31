@@ -231,3 +231,9 @@ Combined CPU4/5 CI52894316002 cluster64 perception31.53→37.76, tick59.46→63.
 - `npm run build && npm test`: 457/457, actual training geometry, sweep/curvature/reverse, restart and shortest confirmed yaw. CI 52899720761.
 - `MAP_OUT=... node tools/test-van-authority.mjs` and `test-vehicle-visual.mjs`: два реальных клиента, остановка от геометрии, а не от стриминга, повторно удержанный ввод, E безопасно, обратный ход, обрыв, reconnect/restart, 4 угла камеры. Реальный стоп от контрольной точки 0,010м. CI 52899720761.
 - Main route, baseline Chromium, AOI, prediction and Wispbyte in 52899002357; rechecked baseline browser/prediction after insight fix in 52899720761. 8,4/6,1ms render p95. No full vehicle fleet/server test claim.
+
+
+### CPU6: корни инвентаря в общей read-only проекции
+- 458/458 CI 52900318438, `owner-frame.test.ts` exact common frame and ledger unchanged, reassignment/insert.
+- `node tools/profile-owner-roots.mjs`, 64 profiles/1073 roots, median10,05→2,21ms, pure projection only. Paired actual `ROTLINE_PROFILE_ARMED=1` 32/64 full tick 41,02/51,41→30,21/56,94ms; 64 frame p99 4,63→3,99, minFrames32→35, 6 over-budget both. No claim stable full 64.
+- Two-client Chromium route, AOI, prediction and Wispbyte PASS. Render p95 14,2/7,2ms.

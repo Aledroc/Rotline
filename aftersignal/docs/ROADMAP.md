@@ -76,6 +76,8 @@
 
 **CPU5 VERIFIED (CI 52894801866):** exact 24m broad phase only for dispersed players; same ordered progress/HP/dense fallback. 449/449. 64 scattered perception2,51→0,70ms (−72,1%), simulation7,22→5,73, full tick22,86→17,14; 32 perception1,73→0,55, tick11,96→10,26. Cluster simulation essentially unchanged due dense fallback, 64 dense target still open. CPU4 local interior grid rejected after measured cluster regression; no source in main.
 
+**CPU6 VERIFIED (CI 52900318438):** 458/458. Shared root projection 64 armed /1073 roots median10,05→2,21мс (−78%, synthetic); actual 32 tick41,02→30,21, frame p99 2,58→2,38, min97→98; actual64 frame p99 4,63→3,99, min32→35, но tick51,41→56,94, over6→6. Exact snapshot/roster, no global stable64 claim.
+
 ### Q0.2a · Вместимость одного мира без фиксированного лимита 4 · DONE (допуск, масштабирование открыто)
 
 **Навыки:** performance-optimization, save-systems, game-ui-ux.
