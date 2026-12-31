@@ -24,7 +24,8 @@ import {bindWindowJob,finishWindowJob,reserveWindow,windowOp,windowReason,window
 import {kitchenStove,stoveTicks,stoveReason,stoveStatus,reserveStove,bindStoveJob,finishStove,extinguishStove} from '../inventory/stove.ts'
 import {ordinaryFridge,mountColdPower,switchColdPower,removeColdPower} from '../inventory/refrigerator.ts'
 import {medicalRoom,isMedicalStorage} from "../survival/medical-station.ts"
-import {nearVanHull} from '../worldgen/van-resources.ts'
+import {canReachVehicleBay,closeVehicleBay} from '../inventory/van-cargo.ts'
+import {nearVanHull,nearVanRear} from '../worldgen/van-resources.ts'
 import {inspectVanStartingGear,inspectVanCooling,inspectVanOil,inspectVanBrakes} from '../inventory/van-workshop.ts'
 import {visible} from '../sim.ts'
 import {stationStock,type FuelGrade} from '../worldgen/fuel-sites.ts'
@@ -334,6 +335,10 @@ export function roomOptions(w:World,id:string){
  const list=f?nearbyFixtures(w,p).flatMap(v=>fixtureOptions(w,id,f,v)):[]
  list.push(...clinicOptions(w,id))
  const van=w.sites[1]
+ if(!w.driver&&nearVanRear(w,p)&&visible(w,p,van,false)&&(w.store?w.store.roots['van/trunk']?.open:w.vehicleStatus?.cargoOpen)){
+  const cargo=choice(w,p,{id:'workshop/van-cargo'},'Фургон · задние двери',van)
+  list.push(cargo('van-trunk-close','Закрыть багажник',.5,()=>{if(canReachVehicleBay(w,id,'van/trunk'))closeVehicleBay(w,'van/trunk')},{manual:true}))
+ }
  if(!w.driver&&nearVanHull(w,p)&&visible(w,p,van,false)){
   const check=choice(w,p,{id:'workshop/van-start'},'Фургон · под капотом',van)
   list.push(check('van-inspect','Осмотреть пусковые узлы',3,()=>inspectVanStartingGear(w,id,false),{manual:true,tool:'Без инструмента · примерное состояние'}))

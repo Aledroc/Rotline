@@ -200,6 +200,13 @@ const vanWorkshop=vanWorkshopPanel(packet=>{if(ws?.readyState===1)ws.send(JSON.s
  if(!option)return false
  submitRoomIntent(exactIntentOf(option));return true
 })
+function openVanCargo(){
+ if(!w||contextBusy(w.players[id])||$('hud').hidden||document.hidden||pack.shown())return
+ aiming=false;actions.close();reloadChoices.close();bag=false;showMap=showFloor=false;keys.clear();send()
+ if(vanWorkshop.shown())vanWorkshop.close(true)
+ if(health.shown()||career.shown())return
+ pack.open(w.players[id].hp,2);uiPlay('open',true);draw()
+}
 function openVanWorkshop(){
  if(!w||!canOpenVanWorkshop(w,id)||contextBusy(w.players[id])||$('hud').hidden||document.hidden)return
  if(vanWorkshop.shown())return
@@ -218,7 +225,7 @@ const quickWheel=vehicleWheel(snapshot=>{
  if(action.kind==='room'){submitRoomIntent(action.intent);return}
  if(action.kind==='item'){if(!pack.quick(action.type,action.from,action.fields))contextFeedback('Действие уже выполняется');return}
  if(action.kind==='hood'){openVanWorkshop();return}
- if(action.kind==='cargo'){pack.open(w.players[id].hp,2);return}
+ if(action.kind==='cargo'){openVanCargo();return}
 })
 function openQuickWheel(){
  const p=w?.players[id]
@@ -598,6 +605,7 @@ function submitContext(ticket:PrimaryTicket){
   else contextFeedback(ticket.reason)
   return
  }
+ if(ticket.context===contextId('van-cargo',w.sites[1].id)){openVanCargo();return}
  if(ticket.context===contextId('van-hood',w.sites[1].id)){openVanWorkshop();return}
  if(ticket.intent){submitRoomIntent(ticket.intent);return}
  send('KeyE',ticket)
@@ -938,7 +946,7 @@ function drawFrame(updateHud:boolean){
  if(i===1){
  queue(s,()=>{
  const [vx,vy]=xy(x,y)
- paintVehicle(c,vx,vy,k,angle,{powered:w.fixed,yaw:vehiclePose?.motion?.yaw??s.yaw??0})
+ paintVehicle(c,vx,vy,k,angle,{powered:w.fixed,yaw:vehiclePose?.motion?.yaw??s.yaw??0,cargoOpen:w.vehicleStatus?.cargoOpen})
  const [u,v]=xy(x,y,2.7),speed=s.speed??0
  const occupancy=w.geo?' · '+vanCount(w)+'/'+vanCapacity:''
  const vanLabel=w.fixed?(w.geo&&inVan(w,id)?(passengerSeat(w,id)!==undefined?'Пассажир':'Фургон')+' · '+(speed<-.1?'R ':'')+Math.round(Math.abs(speed)*3.6)+' км/ч'+occupancy:'Фургон'+occupancy):'Фургон • 0 В'

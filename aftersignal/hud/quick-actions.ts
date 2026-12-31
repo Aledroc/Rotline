@@ -62,8 +62,9 @@ export function quickOptions(w:World,id:string,view:InventoryView|undefined,hood
   const stationOption:QuickOption=atPump?{id:'station',icon:'pump',label:'Заправка АЗС',detail:atPump.tool??atPump.label,reason:atPump.reason,action:!atPump.reason?{kind:'room',intent:exactIntentOf(atPump)}:undefined}:
    unavailable('Заправка АЗС','pump','station',seated?'Сначала выйдите':'Подгоните фургон к колонке')
   const hood:QuickOption={id:'hood',icon:'hood',label:'Капот',detail:'Осмотр и обслуживание узлов',reason:seated?'Сначала выйдите':!parked?'Остановите фургон и выйдите':!hoodNear?'Подойдите к передней части фургона':!visible(w,p,van,false)?'Нет доступа к капоту':undefined,action:{kind:'hood'}}
-  const cargo=!!view&&(view.roots.some(r=>r.kind==='vehicle'&&!r.unavailable)||view.contacts.some(c=>c.id.startsWith('van/')&&!c.reason))
-  const trunk:QuickOption={id:'cargo',icon:'cargo',label:'Багажник',detail:'Физические грузовые отделения',reason:seated?'Сначала выйдите':!parked?'Остановите фургон и выйдите':notRead??(!cargo?'Подойдите к грузовому отсеку':undefined),action:{kind:'cargo'}}
+  const cargoAt=(key:string)=>!!view&&(view.roots.some(r=>r.kind==='vehicle'&&r.id===key&&!r.unavailable)||view.contacts.some(c=>c.id===key&&!c.reason))
+  const cargo=cargoAt('van/trunk'),glove=cargoAt('van/glove')
+  const trunk:QuickOption={id:'cargo',icon:'cargo',label:!cargo&&glove?'Бардачок':'Багажник',detail:cargo?'Задние двери · 540 л':glove?'Передняя боковая дверь':'Физические грузовые отделения',reason:seated?'Сначала выйдите':!parked?'Остановите фургон и выйдите':notRead??(!cargo&&!glove?'Подойдите к задним дверям или бардачку':undefined),action:{kind:'cargo'}}
   return {title:'ФУРГОН',subtitle:tank!==undefined?'Бензин '+fuelLitres(tank)+' / 55 л':'Транспорт рядом',options:[seatOption,hood,fuel,stationOption,fill,trunk]}
  }
  return {title:'БЫСТРЫЕ ДЕЙСТВИЯ',subtitle:'Личные вещи и местные ресурсы',options:[

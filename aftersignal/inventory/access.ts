@@ -1,3 +1,4 @@
+import {canReachVehicleBay,cargoOpenCue} from './van-cargo.ts'
 import {vehicleWorkshopView} from './van-workshop-view.ts'
 import {cookingHeat} from './care.ts'
 import {armPain} from '../survival/conditions.ts'
@@ -42,7 +43,7 @@ export function adjacent(w:World,id:string){
  for(const b of Object.values(s.roots)){
   if(b.unavailable||b.owner)continue
   if(b.kind==='market'&&inReach(w,id,w.sites[2])){roots.push(b);continue}
-  if(b.kind==='vehicle'&&inReach(w,id,w.sites[1])){
+  if(b.kind==='vehicle'&&canReachVehicleBay(w,id,b.id)){
    if(b.opened&&b.open)roots.push(b)
    else contacts.push({id:b.id,rev:b.rev,label:b.label,ms:b.opened?250:b.searchMs!})
   }else if((b.kind==='ground'||b.kind==='remains')&&b.where&&b.contents.length&&inReach(w,id,b.where))roots.push(b)
@@ -88,8 +89,11 @@ export function search(w:World,id:string,intent:Request){
  const s=w.store!,p=w.players[id],{from:r}=intent,vehicle=s.roots[r.id]
  if(vehicle?.kind==='vehicle'){
   if(vehicle.rev!==r.rev)return 'STALE_CONTAINER'
-  if(!inReach(w,id,w.sites[1])||intent.type!=='Search')return 'NO_ACCESS'
-  vehicleStore(w,vehicle);return ''
+  if(!canReachVehicleBay(w,id,vehicle.id)||intent.type!=='Search')return 'NO_ACCESS'
+  const was=vehicle.open
+  vehicleStore(w,vehicle)
+  if(w.geo&&vehicle.id==='van/trunk'&&!was)cargoOpenCue(w)
+  return ''
  }
  const v=nearbyFixtures(w,p).find(a=>a.id===r.id),f=floorAt(w,p)
  const state=w.geo?.changes[r.id]??{}

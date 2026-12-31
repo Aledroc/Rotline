@@ -7,14 +7,14 @@ import {electricalStalled,electricalStatus,type BatteryFailure} from './van-elec
 import {weakestWheelCondition} from './van-wheels.ts'
 import {touch} from '../inventory/ledger.ts'
 import {coolingStatus,vanHeatLocked,heatSpeedFactor} from './van-cooling.ts'
-export type VanStatus={fuelMl:number,oilMl:number,engineCondition?:number,oilFault?:OilFailure,oilLocked?:true,oilLeak?:true,lowOilPressure?:true,coolantMl:number,service:number,tyre?:number,brakeCondition?:number,starterFault?:true,batteryFault?:BatteryFailure,electricalLocked?:true,generatorFault?:true,charging?:true,engineTempC?:number,heatLocked?:true,coolantLeak?:true,low:boolean,lowFluids:boolean}
+export type VanStatus={fuelMl:number,oilMl:number,engineCondition?:number,oilFault?:OilFailure,oilLocked?:true,oilLeak?:true,lowOilPressure?:true,coolantMl:number,service:number,tyre?:number,brakeCondition?:number,cargoOpen?:true,starterFault?:true,batteryFault?:BatteryFailure,electricalLocked?:true,generatorFault?:true,charging?:true,engineTempC?:number,heatLocked?:true,coolantLeak?:true,low:boolean,lowFluids:boolean}
 
 /** Coarse shared vehicle inspection data, not ledger identities. Ceil fuel
  * display so the last fraction of a liter never masquerades as an empty tank. */
 export function vanStatus(w:World):VanStatus|undefined{
  const s=w.store;if(!w.geo||!s)return
  const tyre=weakestWheelCondition(s)
- return {...coolingStatus(w),...electricalStatus(w),...oilStatus(w),...brakeStatus(w),...(starterFailed(w)?{starterFault:true as const}:{}),fuelMl:Math.ceil(s.van.fuel/100)*100,oilMl:Math.ceil(s.van.oil/100)*100,coolantMl:Math.ceil(s.van.coolant/100)*100,service:Math.ceil(s.van.service),tyre:tyre===undefined?undefined:Math.floor(tyre),low:s.van.fuel<=500,lowFluids:s.van.oil<300||s.van.coolant<500}
+ return {...coolingStatus(w),...electricalStatus(w),...oilStatus(w),...brakeStatus(w),...(s.roots["van/trunk"]?.opened&&s.roots["van/trunk"].open?{cargoOpen:true as const}:{}),...(starterFailed(w)?{starterFault:true as const}:{}),fuelMl:Math.ceil(s.van.fuel/100)*100,oilMl:Math.ceil(s.van.oil/100)*100,coolantMl:Math.ceil(s.van.coolant/100)*100,service:Math.ceil(s.van.service),tyre:tyre===undefined?undefined:Math.floor(tyre),low:s.van.fuel<=500,lowFluids:s.van.oil<300||s.van.coolant<500}
 }
 export function nearVanHull(w:World,p:Position,reach=.85){const v=w.sites[1];if((p.level??0)!==(v.level??0)||(p.track?.deck??0)!==(v.track?.deck??0))return false;const yaw=normalizeYaw(v.yaw),dx=p.x-v.x,dy=p.y-v.y;const forward=Math.abs(dx*Math.cos(yaw)+dy*Math.sin(yaw)),side=Math.abs(-dx*Math.sin(yaw)+dy*Math.cos(yaw));return Math.hypot(Math.max(0,forward-vanPhysics.halfLength),Math.max(0,side-vanPhysics.halfWidth))<=reach}
 /** Nose-only reach. The native art and physics both use local +X as front. */
@@ -23,6 +23,20 @@ export function nearVanHood(w:World,p:Position){
  if(!w.geo||w.driver||!nearVanHull(w,p))return false
  const yaw=normalizeYaw(van.yaw),dx=p.x-van.x,dy=p.y-van.y
  return dx*Math.cos(yaw)+dy*Math.sin(yaw)>=vanPhysics.halfLength*.72
+}
+/** Rear doors and passenger-side cabin have disjoint reach. Work with the
+ * current oriented 4.8m hull, not the old centre-radius placeholder. */
+export function nearVanRear(w:World,p:Position){
+ const van=w.sites[1]
+ if(!w.geo||w.driver||Math.abs(van.speed??0)>.05||!nearVanHull(w,p))return false
+ const yaw=normalizeYaw(van.yaw)
+ return (p.x-van.x)*Math.cos(yaw)+(p.y-van.y)*Math.sin(yaw)<=-vanPhysics.halfLength+.12
+}
+export function nearVanGlove(w:World,p:Position){
+ const van=w.sites[1]
+ if(!w.geo||w.driver||Math.abs(van.speed??0)>.05||!nearVanHull(w,p))return false
+ const yaw=normalizeYaw(van.yaw),dx=p.x-van.x,dy=p.y-van.y,forward=dx*Math.cos(yaw)+dy*Math.sin(yaw),side=Math.abs(-dx*Math.sin(yaw)+dy*Math.cos(yaw))
+ return forward>=-.35&&forward<=1.55&&side>=vanPhysics.halfWidth*.80
 }
 export function starterFailed(w:World){
  if(!w.geo)return false

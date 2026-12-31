@@ -63,7 +63,7 @@ import {bindScene,carFits,onMap,change,doorwayFree,isOpen,nearbyDoor,planAt,scen
  type GeoState,type GeoSite,type Scene,type Position,type Landmark} from './worldgen/scene.ts'
 import type {Track} from './worldgen/transport.ts'
 import {moveInScene,movementTarget,movementHz,ordinaryWalk} from './worldgen/locomotion.ts'
-import {nearVanHull,nearVanHood,vanHasFuel,starterFailed,type VanStatus} from './worldgen/van-resources.ts'
+import {nearVanHull,nearVanHood,nearVanRear,vanHasFuel,starterFailed,type VanStatus} from './worldgen/van-resources.ts'
 import {advanceVanOil,oilFailure,oilStalled} from './worldgen/van-oil.ts'
 import {advanceVanElectrical,batteryFailure,electricalStalled} from './worldgen/van-electrical.ts'
 import {advanceVanCooling,vanHeatLocked} from './worldgen/van-cooling.ts'
@@ -352,6 +352,9 @@ export function interaction(w:World,id:string,options?:Option[]):(PrimaryTicket 
  if(w.geo?.interiors){
   const pump=(options??pumpOptions(w,id)).find(v=>v.subject.startsWith('fuel/')&&v.op==='fuel-inspect')
   if(pump)return roomPrompt(w,id,pump)
+ }
+ if(w.geo&&p.online&&nearVanRear(w,p)&&visible(w,p,van,false)){
+ return {context:contextId('van-cargo',van.id),label:'Багажник · грузовой отсек',run:()=>{}}
  }
  if(w.geo&&p.online&&nearVanHood(w,p)&&visible(w,p,van,false)){
  return {context:contextId('van-hood',van.id),label:'Осмотреть капот · состояние машины',run:()=>{}}

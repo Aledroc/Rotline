@@ -6,7 +6,7 @@ type V=[number,number,number]
 type S=[number,number]
 type Facet={pts:V[],normal:V,color:string,edge:string,weight:number,group:number,closed:boolean}
 type Surface=CanvasRenderingContext2D|OffscreenCanvasRenderingContext2D
-export type VehicleVisualState={powered:boolean,yaw?:number}
+export type VehicleVisualState={powered:boolean,yaw?:number,cargoOpen?:boolean}
 export const vanBounds={halfLength:2.4,halfWidth:1.04,height:2.08} as const
 const ink='#263336',rubber='#242b2b',glass='#334f54'
 const faceA='#8c9a8b',faceB='#697972',roof='#c6c6b3',trim='#4d5e59'
@@ -16,7 +16,7 @@ const add=(list:Facet[],pts:V[],normal:V,color:string,group=1,edge=ink,weight=.0
 const line=(list:Facet[],pts:V[],normal:V,color=ink,weight=.026,group=3)=>add(list,pts,normal,'',group,color,weight,false)
 const atop:V=[0,0,1],front:V=[1,0,0],back:V=[-1,0,0]
 const f3=(x:number,y:number,z:number):V=>[x,y,z]
-function model(powered:boolean):Facet[]{
+function model(powered:boolean,cargoOpen=false):Facet[]{
  const M:Facet[]=[],P=(p:V[],n:V,col:string,g=1,e=ink,w=.045)=>add(M,p,n,col,g,e,w)
  // Closed chassis with separate rubber tyres and bumper/valance. Front/rear
  // taper inside the same authoritative collision rectangle.
@@ -90,17 +90,36 @@ function model(powered:boolean):Facet[]{
  cp(-2.345,[[-.99,.53],[.99,.53],[.99,1.87],[.85,1.98],[-.85,1.98],[-.99,1.87]],back,faceB)
  for(const side of [-1,1]){
   const u=(n:number)=>n*side
-  cp(-2.356,[[u(.035),.74],[u(.84),.74],[u(.84),1.83],[u(.035),1.9]],back,'#8a9789',2,ink,.032)
-  cp(-2.364,[[u(.21),1.21],[u(.71),1.21],[u(.71),1.69],[u(.21),1.69]],back,glass,3,ink,.035)
-  cp(-2.366,[[u(.28),1.64],[u(.65),1.64],[u(.65),1.46],[u(.39),1.46]],back,'#57787a',4,'',0)
+  if(!cargoOpen){
+   cp(-2.356,[[u(.035),.74],[u(.84),.74],[u(.84),1.83],[u(.035),1.9]],back,'#8a9789',2,ink,.032)
+   cp(-2.364,[[u(.21),1.21],[u(.71),1.21],[u(.71),1.69],[u(.21),1.69]],back,glass,3,ink,.035)
+   cp(-2.366,[[u(.28),1.64],[u(.65),1.64],[u(.65),1.46],[u(.39),1.46]],back,'#57787a',4,'',0)
+  }else{
+   // Dark cargo aperture stays within the existing rear frame. Parked split
+   // doors pivot outward around their own vertical outer hinges.
+   const d=side*.84,c=.21,si=Math.sqrt(1-c*c),normal:V=[-c,side*si,0],inward:V=[c,-side*si,0]
+   const flap=(yz:number[][],n:V,color:string,g=3)=>P(yz.map(([y,z])=>[-2.356-(.84-y)*si,d+(y-.84)*side*c,z]),n,color,g,ink,.031)
+   flap([[.035,.74],[.84,.74],[.84,1.83],[.035,1.9]],normal,'#8a9789')
+   flap([[.035,.74],[.84,.74],[.84,1.83],[.035,1.9]],inward,'#687b70')
+   flap([[.21,1.21],[.71,1.21],[.71,1.69],[.21,1.69]],normal,glass,4)
+   flap([[.21,1.21],[.71,1.21],[.71,1.69],[.21,1.69]],inward,'#3d5250',4)
+   flap([[.10,.96],[.31,.96],[.31,1.03],[.10,1.03]],normal,trim,4)
+   flap([[.10,.96],[.31,.96],[.31,1.03],[.10,1.03]],inward,'#a3ad9a',4)
+  }
   cp(-2.371,[[u(.86),.80],[u(.97),.80],[u(.97),1.11],[u(.86),1.11]],back,'#8d4a3e',3,ink,.026)
   cp(-2.374,[[u(.86),.96],[u(.97),.96],[u(.97),1.09],[u(.86),1.09]],back,'#ba7455',4,'',0)
-  cl(-2.38,[[u(.10),1.04],[u(.22),1.04]],back,'#354642',.046)
+  if(!cargoOpen)cl(-2.38,[[u(.10),1.04],[u(.22),1.04]],back,'#354642',.046)
  }
  cp(-2.389,[[-.99,.47],[-.87,.39],[.87,.39],[.99,.47],[.95,.60],[-.95,.60]],back,trim,2,ink,.046)
  cp(-2.398,[[-.22,.79],[.22,.79],[.22,.87],[-.22,.87]],back,'#b8b69f',3,ink,.024)
  cl(-2.4,[[-.125,.82],[.14,.82]],back,'#676b61',.025)
- cl(-2.4,[[0,.70],[0,1.94]],back,'#4c625a',.028)
+ if(!cargoOpen)cl(-2.4,[[0,.70],[0,1.94]],back,'#4c625a',.028)
+ else {
+  cp(-2.352,[[-.83,.76],[.83,.76],[.83,1.83],[-.83,1.83]],back,'#293932',2,ink,.032)
+  cp(-2.354,[[-.77,.77],[.77,.77],[.57,.91],[-.57,.91]],back,'#6b796b',2,ink,.022)
+  for(const y of [-.52,-.26,0,.26,.52])cl(-2.355,[[y,.78],[y*.8,.90]],back,'#9ba591',.016)
+  cp(-2.353,[[-.68,1.13],[-.61,1.13],[-.61,1.69],[-.68,1.69]],back,'#53685b',2,ink,.018)
+ }
  // Sloped bonnet, flat roof and gently bevelled roof-line.
  P([[-2.15,-.83,2.079],[.73,-.83,2.079],[.98,-.70,1.95],[.98,.70,1.95],[.73,.83,2.079],[-2.15,.83,2.079]],atop,roof,1)
  for(const side of [-1,1]){
@@ -120,8 +139,8 @@ function model(powered:boolean):Facet[]{
  P([[1.77,-.73,1.21],[2.12,-.68,1.14],[2.16,.68,1.13],[1.77,.73,1.21]],[.16,0,1],'#b4bba9',2,'#85958b',.028)
  return M
 }
-const models=[model(false),model(true)]
-const width=336,height=304,ox=width/2,oy=200,density=40
+const models=[model(false),model(true),model(false,true),model(true,true)]
+const width=336,openWidth=384,height=304,oy=200,density=40
 const sprites=new Map<string,HTMLCanvasElement|OffscreenCanvas>()
 // Same approved component model, including its original eight canonical
 // directions; intermediate angles are rasterised lazily, never ghost-blended.
@@ -146,14 +165,15 @@ function renderView(g:Surface,facets:Facet[],view:number){
   if(f.weight>0&&f.edge){g.strokeStyle=f.edge;g.lineWidth=f.weight;g.stroke()}
  }
 }
-function sprite(view:number,powered:boolean){
- const key=view+':'+Number(powered),stored=sprites.get(key)
+function sprite(view:number,powered:boolean,cargoOpen:boolean){
+ const key=view+':'+Number(powered)+':'+Number(cargoOpen),stored=sprites.get(key)
  if(stored){sprites.delete(key);sprites.set(key,stored);return stored}
- const b=typeof OffscreenCanvas!=='undefined'?new OffscreenCanvas(width,height):Object.assign(document.createElement('canvas'),{width,height})
+ const w=cargoOpen?openWidth:width
+ const b=typeof OffscreenCanvas!=='undefined'?new OffscreenCanvas(w,height):Object.assign(document.createElement('canvas'),{width:w,height})
  const g=b.getContext('2d') as Surface|null
  if(!g)return
- g.translate(ox,oy);g.scale(density,density)
- renderView(g,models[+powered],view)
+ g.translate(w/2,oy);g.scale(density,density)
+ renderView(g,models[(cargoOpen?2:0)+Number(powered)],view)
  if(sprites.size>=cacheMax)sprites.delete(sprites.keys().next().value!)
  sprites.set(key,b)
  return b
@@ -162,7 +182,7 @@ function sprite(view:number,powered:boolean){
  * interpolation; legacy/initial vans without yaw retain the approved +X. */
 export function paintVehicle(c:CanvasRenderingContext2D,x:number,y:number,zoom:number,camera:number,visual:VehicleVisualState){
  const view=turnIndex(visual.yaw??0,camera)
- const b=sprite(view,visual.powered)
+ const b=sprite(view,visual.powered,!!visual.cargoOpen)
  if(!b)return
  const off=zoom/density,a=view*tau/viewCount,s=Math.sin(a),v=Math.cos(a)
  const ground=(x:number,y:number):S=>[zoom*((v+s)*x+(v-s)*y),zoom*((v-s)*x-(v+s)*y)*.5]
@@ -172,6 +192,6 @@ export function paintVehicle(c:CanvasRenderingContext2D,x:number,y:number,zoom:n
   const [x,y]=ground(p[0],p[1]);if(i)c.lineTo(x,y);else c.moveTo(x,y)
  }
  c.closePath();c.fill()
- c.drawImage(b,-ox*off,-oy*off,width*off,height*off);c.restore()
+ c.drawImage(b,-b.width/2*off,-oy*off,b.width*off,height*off);c.restore()
 }
 

@@ -313,3 +313,6 @@ PZ [Max Damage](https://projectzomboid.com/blog/news/2017/10/max-damage/), CDDA 
 
 ### Q2.7 actual day/night ambience
 [WHATWG Canvas compositing](https://html.spec.whatwg.org/multipage/canvas.html) and [PZ Glowing Onez](https://projectzomboid.com/blog/news/2024/05/glowing-onez/) design reference. Reuses authoritative tick, existing battery-backed p.light, cached floor and spatial index, no external code. Skills game-visuals, performance-optimization; server visibility untouched.
+
+### Q2.2 rear cargo
+[PZ 37 n’ Next](https://projectzomboid.com/blog/news/2017/04/37-n-next/) and [Thursdoid Quickie](https://projectzomboid.com/blog/news/2017/10/thursdoid-quickie/); CDDA [vehicle parts](https://github.com/CleverRaven/Cataclysm-DDA/blob/master/data/json/vehicleparts/vehicle_parts.json) and item handling principles. Native ledger roots, oriented hull, inventory and authored vehicle model extended. No copied source or assets. Skills physics-tuning/survival-crafting/save-systems/game-ui-ux.
