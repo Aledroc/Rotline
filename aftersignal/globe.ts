@@ -71,9 +71,10 @@ export function globe(){
  }
  function setPreview(view?:LandingPreview){
   overview=view
+  canvas.tabIndex=view?.landings.length?0:-1
   $('previewButtons').hidden=!view
   $('zoomDistrict').hidden=!!view||!pending
-  $('mapHelp').textContent=view?'Колесо — масштаб до дома, перетаскивание — перемещение. Нажмите на здание с доступным входом или его маркер.':help;
+  $('mapHelp').textContent=view?'Колесо — масштаб до дома, перетаскивание — перемещение. На карте ← → выбирают здание, Home возвращает обычный старт.':help;
   $('landingStatus').hidden=!view
   const link=$('osmSourceLink') as HTMLAnchorElement;link.hidden=!view||view.header.kind!=='osm'||!!view.header.testFixture
   if(view&&view.header.kind==='osm'&&!view.header.testFixture)link.href='https://www.openstreetmap.org/#map=15/'+view.header.lat+'/'+view.header.lon
@@ -94,7 +95,11 @@ export function globe(){
    $('details').textContent=[h.testFixture?'ТЕСТОВАЯ карта, не география города':'Снимок OSM '+h.date+' · реальная геометрия','Контуров '+h.count+' · назначения известны у '+h.coverage+'%','Интерьеры, население и игровой сценарий смоделированы.'].join('\n')
    accept.disabled=false;accept.textContent='Выбрать район →';$('queue').hidden=true
   }
-  const previous=readLanding(localStorage,pending);chosenLanding=data.landings.find(v=>v.id===previous?.id);centre=chosenLanding?{...chosenLanding.near}:{x:1024,y:1024};if(chosenLanding)zoom=16;setPreview(data);landingStatus()
+  const previous=readLanding(localStorage,pending)
+  chosenLanding=data.landings.find(v=>v.id===previous?.id)
+  centre=chosenLanding?{...chosenLanding.near}:{x:1024,y:1024}
+  zoom=chosenLanding?16:1
+  setPreview(data);landingStatus()
  }
  function queuePreview(key:string){if(previewTimer!==undefined)window.clearTimeout(previewTimer);previewTimer=window.setTimeout(()=>{previewTimer=undefined;if(pending===key)void preview(key)},220)}
  async function preview(key:string){
@@ -315,6 +320,20 @@ export function globe(){
   if(!e.repeat)find()
  }
  $('find').onclick=find
+ canvas.setAttribute('aria-describedby','mapHelp landingStatus')
+ canvas.onkeydown=e=>{
+  if(!overview||e.altKey||e.ctrlKey||e.metaKey)return
+  const list=overview.landings
+  if(!list.length||!['ArrowLeft','ArrowRight','Home'].includes(e.key))return
+  e.preventDefault()
+  const step=e.key==='ArrowRight'?1:-1
+  const index=chosenLanding?list.indexOf(chosenLanding):step===1?-1:0
+  chosenLanding=e.key==='Home'?undefined:list[(index+step+list.length)%list.length]
+  centre=chosenLanding?{...chosenLanding.near}:{x:1024,y:1024}
+  zoom=chosenLanding?16:1
+  landingStatus()
+  draw()
+ }
  let drag:number[]=[]
  canvas.onpointerdown=e=>{
   if(overview){canvas.setPointerCapture(e.pointerId);drag=[e.clientX,e.clientY,centre.x,centre.y];return}

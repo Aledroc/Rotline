@@ -62,6 +62,14 @@ try{
   await p.setViewportSize({width:1280,height:720});await p.keyboard.press('F2')
   assert.equal(data.header.kind,'osm');assert.equal(data.header.testFixture,true);assert.ok(data.landings.length);assert.ok(data.landings.some(v=>v.label==='Больница'&&v.levels===2&&v.levelSource==='tag'),'explicit 2-storey hospital fixture')
   await p.locator('#previewButtons').waitFor();assert.match(await p.locator('#details').textContent(),/ТЕСТОВАЯ/)
+  const map=p.locator('#planet'),status=p.locator('#landingStatus')
+  await map.press('ArrowLeft')
+  assert.ok((await status.innerText()).includes('Точка высадки · '+data.landings.at(-1).label))
+  await map.press('ArrowRight')
+  assert.ok((await status.innerText()).includes('Точка высадки · '+data.landings[0].label))
+  await a.shot('osm-keyboard')
+  await map.press('Home')
+  assert.match(await status.innerText(),/обычной точки/)
   const viable=data.landings.map(row=>{const ring=data.footprints[row.index][0];const pt={x:ring.reduce((a,b)=>a+b[0],0)/ring.length,y:ring.reduce((a,b)=>a+b[1],0)/ring.length};return {row,pt}}).filter(x=>inShape(x.pt,data.footprints[x.row.index])).sort((a,b)=>distance(a.pt,{x:1024,y:1024})-distance(b.pt,{x:1024,y:1024}))
   assert.ok(viable.length);const {row,pt}=viable[0]
   const rect=await p.locator('#planet').boundingBox(),x=rect.x+(300+(pt.x-1024)*600/2048)*rect.width/600,y=rect.y+(300-(pt.y-1024)*600/2048)*rect.height/600
