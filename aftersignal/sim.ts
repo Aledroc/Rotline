@@ -319,8 +319,10 @@ export function interaction(w:World,id:string,options?:Option[]):(PrimaryTicket 
     setOpen(w,entry,!open)
    }}
   }
-  const plan=w.geo.interiors?undefined:extraChest(w,p)
-  if(plan)return {context:contextId('search-plan',plan.id,w.geo.changes[plan.id]?.rev??0),label:'Обыскать • '+roleName(plan.uses[0]?.kind),run:()=>{
+  // The shared plan cache uses the same access point and revision as lootRequest.
+  // In a furnished interior the immediate room action takes precedence.
+  const plan=extraChest(w,p)
+  if(plan&&(!w.geo.interiors||!defaultRoomOption(w,id,options)))return {context:contextId('search-plan',plan.id,w.geo.changes[plan.id]?.rev??0),label:'Обыскать • '+roleName(plan.uses[0]?.kind),run:()=>{
    if(w.geo!.changes[plan.id]?.empty)return
    change(w,plan.id,{empty:true})
    readyActor(w,id)

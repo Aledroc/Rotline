@@ -74,8 +74,19 @@ export function joinFacade(plan:Plan,f:Interior){
    for(const p of [w.a,w.b])if(distance2(p,e.a,e.b)<=margin**2){const a=dot(delta(p,e.a),u),wide=halfPier/Math.max(.20,Math.abs(cross(axis(w.a,w.b),u)));ranges.push(overlap(0,len,a-wide,a+wide))}
   }
   const cuts=merged(ranges);if(!cuts.length){effective.push(e);continue}
+  // A perpendicular partition near the centre of a 1.52 m opening
+  // needs a 40 cm post. Keep two real panes when both clear 45 cm.
+  // Leave oblique, edge and compound junctions on the wider support.
+  let minimum=minPane
+  if(cuts.length===1){
+   const [a,b]=cuts[0],mid=(a+b)/2
+   if(Math.abs(b-a-2*halfPier)<eps&&Math.min(mid,len-mid)>=.65){
+    cuts[0]=[mid-.20,mid+.20]
+    minimum=.45
+   }
+  }
   // Eliminate sub-window slivers rather than imply an impossible climb opening.
-  if(cuts[0][0]<minPane)cuts[0][0]=0;if(len-cuts.at(-1)![1]<minPane)cuts.at(-1)![1]=len
+  if(cuts[0][0]<minimum)cuts[0][0]=0;if(len-cuts.at(-1)![1]<minimum)cuts.at(-1)![1]=len
   for(let i=1;i<cuts.length;i++)if(cuts[i][0]-cuts[i-1][1]<minPane){cuts[i-1][1]=cuts[i][1];cuts.splice(i--,1)}
   let at=0,n=0
   const pane=(a:number,b:number)=>{if(b-a>eps)effective.push({...e,a:lerp(e.a,e.b,a/len),b:lerp(e.a,e.b,b/len)})}

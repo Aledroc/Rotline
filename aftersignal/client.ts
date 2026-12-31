@@ -407,6 +407,8 @@ $('enter').onclick=async()=>{
  const url=(location.protocol==='https:'?'wss://':'ws://')+location.host+'/play?region='+encodeURIComponent(region)+'&id='+id+'&build='+roster.code()+rules.query()+'&control=2&snapshot=1'+(flowEnabled?'&flow=1':'')+(predictionEnabled?'&motion=1':'')+(interestEnabled?'&aoi=1':'')+(corpseEnabled?'&corpses=1':'')+(proof?'&auth=1':'')+(party.active()?'&party=1':'')+(landing?'&landing='+encodeURIComponent(landing.id):'')
  connectSession(url,region,epoch,proof)
 }
+// Do not accept clicks until module initialization has installed the handler.
+$('enter').removeAttribute('disabled')
 function connectSession(url:string,region:string,epoch:number,proof?:string){
  if(!recovery.active(epoch))return
  profileAccess=undefined;claimProfile.hidden=true
