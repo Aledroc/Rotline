@@ -284,3 +284,9 @@ Project Zomboid household survival and CDDA item/crafting conceptual references.
 
 ### Q2.2 cooling and Q2.8 household stove
 [CDDA pinned source](https://github.com/CleverRaven/Cataclysm-DDA/tree/74a0eb1dd613b602df297abce03901c023e20e56), vehicle parts/flags FIRE_CONTAINER/USABLE_FIRE as conceptual references (CC BY-SA license; no code or art copied), [PZ developer blog](https://projectzomboid.com/blog/news/2017/10/max-damage/) and community watch 2016/04. Rotline native item IDs, finite fuels, persistence, exact actions, existing preparation/cooking rules reused.
+
+### Q2.2 hood and Q2.11 stall sound
+[PZ Max Damage](https://projectzomboid.com/blog/news/2017/10/max-damage/), [CDDA veh_interact.cpp pinned](https://github.com/CleverRaven/Cataclysm-DDA/blob/74a0eb1dd613b602df297abce03901c023e20e56/src/veh_interact.cpp). Native own CSS/SVG and vehicle renderer, existing private inventory and physical component operations; not copied. Native Rotline non-musical motor-stall Foley derived from authoritative client status, no network addition.
+
+### Q2.12 contextual V circle
+[Official PZ Vehicles Tech Test](https://projectzomboid.com/blog/news/2017/05/vehicles-tech-test/), [Max Damage](https://projectzomboid.com/blog/news/2017/10/max-damage/), [RadialMenu API](https://projectzomboid.com/modding/zombie/ui/RadialMenu.html); [MIT radial-menu](https://github.com/beaucollins/radial-menu) reviewed, no dependency copied/imported because Rotline exact item/room revisions and native SVG wedge focus needed. Reuse-first current items, RoomUse, original physical fuel service and control bindings. Skills game-ui-ux/input-systems/create-game-assets.

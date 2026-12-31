@@ -12,6 +12,8 @@ import {guns} from '../inventory/loadout.ts'
 import {fillMagazine} from '../inventory/magazine.ts'
 import {issue,verify,fluid} from '../inventory/ledger.ts'
 import {quote} from '../inventory/market.ts'
+import {deployBed} from '../inventory/bedding.ts'
+import {tentPlacement} from '../inventory/tent.ts'
 import {generatorPlacement,installGenerator} from '../inventory/generator.ts'
 import {distance} from '../worldgen/spatial.ts'
 import {waterAt,planAt} from '../worldgen/scene.ts'
@@ -45,6 +47,12 @@ function exercise(d:ReturnType<typeof definition>){
  const at=(i:number)=>{p.x=w.sites[i].x;p.y=w.sites[i].y}
  const atGenerator=()=>{const base=w.sites[0].outside!;for(let y=-4;y<=4;y++)for(let x=-4;x<=4;x++){const q={x:base.x+x,y:base.y+y,level:0};if(!clear(w,q)||planAt(scene,q)||waterAt(scene,q))continue;const place=generatorPlacement(w,q);if(place&&distance(q,place)<=1.4){Object.assign(p,q);return}}assert.fail('actual outdoor generator placement')}
  // Physical storage now requires genuinely clear ground or a free room wall.
+ if(d.id==='camp_01'){Object.assign(p,{x:900,y:908,level:0});assert.ok(tentPlacement(w,'me'))}
+ if(d.id==='camp_14'||d.id==='home_02'){
+  Object.assign(p,{x:900,y:908,level:0})
+  other=make('camp_02');refresh(w,'me');assert.equal(deployBed(w,'me',other),'')
+  option='bed-add'
+ }
  if(d.id==='home_05'||d.id==='home_06'){Object.assign(p,{x:894,y:918.5,level:0});if(d.id==='home_06')make('tools_02')}
  if(a==='cook')make('kitchen_01')
  if(['season','cookTool','bake'].includes(a))other=make(a==='bake'?'pantry_05':'fresh_02')
