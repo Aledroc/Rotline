@@ -281,3 +281,6 @@ Project Zomboid household survival and CDDA item/crafting conceptual references.
 
 ### Q2.2 vehicle starter diagnostics
 [PZ Max Damage](https://projectzomboid.com/blog/news/2017/10/max-damage/), [CDDA veh_interact.cpp pinned](https://github.com/CleverRaven/Cataclysm-DDA/blob/74a0eb1dd613b602df297abce03901c023e20e56/src/veh_interact.cpp). Conceptual references only. Reused native ledger exact components, authority, contextual E, timed actions and persistence; no external code or art copied.
+
+### Q2.2 cooling and Q2.8 household stove
+[CDDA pinned source](https://github.com/CleverRaven/Cataclysm-DDA/tree/74a0eb1dd613b602df297abce03901c023e20e56), vehicle parts/flags FIRE_CONTAINER/USABLE_FIRE as conceptual references (CC BY-SA license; no code or art copied), [PZ developer blog](https://projectzomboid.com/blog/news/2017/10/max-damage/) and community watch 2016/04. Rotline native item IDs, finite fuels, persistence, exact actions, existing preparation/cooking rules reused.
