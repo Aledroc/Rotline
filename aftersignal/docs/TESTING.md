@@ -187,3 +187,7 @@
 
 ## Q0.3b · confirmed interpolation / 60Hz presentation
 [CI 52887172800](https://github.com/Aledroc/Rotline/actions/runs/52887172800), fff81cc5: 438/438, 3 pose/history tests, cooperative route/restart (2974), Chromium 161 two profiles: 9 intermediate visual paints during held input, heartbeat/blur neutral ACK and stationary confirmed position, draw p95 8,1/3,9ms, Wispbyte isolated ZIP startup and WS PASS. First CI 52886758791 build+438 and route passed, browser verification had test-only beforeVisual closure ReferenceError; corrected evaluate argument. This is confirmed presentation, not input prediction. No claim of Wispbyte host performance or full responsiveness.
+
+
+## Q0.3c · opt-in bounded local walking prediction
+[CI 52887762357](https://github.com/Aledroc/Rotline/actions/runs/52887762357), 0c8dc0c5: 441/441, exact shared old/new movement kernel, private motion grant isolation and removal, ACK/duplicate heartbeat checks. Actual Chromium 161 two profiles with 120ms delayed outbound control: rendered (1025.001527,962.001527) while authoritative (1025,962), ack11 seq15, then server movement and neutral release+450ms stationary; no grant on default profile. Cooperative route/recovery PASS (2975), draw p95 8.6/5.9ms, Wispbyte packaged standalone PASS. Narrow opt-in prediction only, not full reconciliation or human responsiveness measure. All complex modes remain confirmed/server-authoritative. No performance claim beyond measurements.

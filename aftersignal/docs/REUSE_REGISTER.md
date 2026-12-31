@@ -57,3 +57,5 @@ Accepted [CI 52887172800](https://github.com/Aledroc/Rotline/actions/runs/528871
 
 ### Q0.3c · bounded local prediction
 Evaluated Colyseus server input/reconciliation/determinism, Geckos snapshot interpolation BSD-3, Yuka MIT. Reused Rotline exact movement kernel (same nextSurface/traversable/carFits/canAdvance), shared cfg Hz/speed without new engine. Held-state ACK is not a fixed-step command count, duplicate heartbeat adds no movement. Optional grant for ordinary ground walking outdoors when actually valid, bounds 100ms/1.2m, private grant separate from public RFC6902, no trust in browser. Actual delayed-control Chromium evidence required before acceptance; default confirmed renderer remains and ROTLINE_LOCAL_PREDICTION=0 disables grants. No third-party implementation copied.
+
+Accepted [CI 52887762357](https://github.com/Aledroc/Rotline/actions/runs/52887762357): 441/441, actual delayed packet render before ACK and confirmed release, unchanged legacy/default recipient, route and packaged Wispbyte PASS; remain opt-in for now.
