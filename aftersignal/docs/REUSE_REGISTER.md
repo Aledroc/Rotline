@@ -161,3 +161,6 @@ Accepted [CI 52906868102](https://github.com/Aledroc/Rotline/actions/runs/529068
 
 ### CPU8 exact stationary ray memo
 Native immutable geometry membership, exact existing `visible()` and `geometryRevision` used; CDDA map.cpp/monmove.cpp local map and visibility, PZ client localization references already registered. No new dependency; preserving exact predicate is safer than importing another vision engine. [CI 52907647314](https://github.com/Aledroc/Rotline/actions/runs/52907647314) 475/475, dense64 perception −21,9%, actual door revision tests. Native ws compression alternatives were measured but rejected.
+
+### Q2.8a physical generator
+CDDA [power_network.cpp at 74a0eb1d](https://github.com/CleverRaven/Cataclysm-DDA/blob/74a0eb1dd613b602df297abce03901c023e20e56/src/power_network.cpp) (CC BY-SA conceptual reference, original fictional energy model); Luanti Technic LGPL design, Project Zomboid generator survival UX. Existing energy reserve, native item ledger, service/placement/geometry and context choices reused; no new dependencies. [CI52908820326](https://github.com/Aledroc/Rotline/actions/runs/52908820326) 478/478, real two-profile installed item and shared stock/restart.

@@ -276,6 +276,8 @@ Exploratory transport changes rejected locally: native ws level1 no context 32/6
 
 **Следующий блок:** Q2.9.
 
+**Q2.8a — VERIFIED:** source 554d9aee + test-only d1557b32, CI52908820326 478/478 incl all382 catalog uses. Actual two Chromium profiles: one real physical power_15 installed outdoors, 1L transferred from existing container, stopped generator can refill, running refill rejected, same installation/fuel/condition and charging after restart, stop lets reserve discharge, actual service consumes grease and repairs condition; ledger verified, no duplicated item. Existing fridge/radio/lamps draw from reserve, finite gameplay fuel and weather wear, no extra packets. Previous source CI52908317581 runtime/browser/route/AOI/prediction/Wispbyte passed; catalog old indoor and fake installed prerequisites corrected via real legal position and installation, no runtime changes. These are fictional game quantities, not instructions for real machines. Visual installed generator still item-sized; native projected machine art staged for Q2.11 polish. Other shelter/crafting/workshop loops remain PARTIAL. Next Q2.9a clinic, Q2.10a recovery; Q0.4 multi-room scheduler and Q2.6b flora prepared.
+
 ### Q2.9 · NPC, события и сюжетные последствия (GDD-01/11) · PARTIAL
 
 **Навыки:** game-ai, survival-crafting, level-design, game-docs.

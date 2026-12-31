@@ -278,3 +278,8 @@ Combined CPU4/5 CI52894316002 cluster64 perception31.53→37.76, tick59.46→63.
 ### CPU8: точный кэш видимости при стационарных телах
 - 475/475 source 0a09001a CI52907647314, actual exact door/movement/revision/map replacement, bounded rows. Clustered64 tick53,26→41,57, perception29,03→22,67, >50ms7→3; scatter64 17,48→18,57, no acceleration. Real route/Chromium/AOI/prediction/Wispbyte PASS.
 - Native ws compression level1/context and custom shared prefix local prototypes rejected; no code committed. Multi-room scheduler local prototype separate, needs CI.
+
+
+### Q2.8a: физическая электрика и запас топлива
+- CI52908820326: 478/478 including 382 actual catalog actions; generator district/energy tests verify finite fuel and actual preserved ledger.
+- `MAP_OUT=... node tools/test-generator.mjs`: 2 actual Chromium clients, installation/refill/charge, active-refill refusal, restart/stop/maintenance. Real screenshots; source runtime also passed CI52908317581. Route/browser/AOI/prediction/Wispbyte PASS.
