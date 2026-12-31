@@ -19,7 +19,7 @@ function value(row:WorkshopRow){
  return row.kind==='fluid'?litres(row.value)+' / '+litres(row.maximum!):row.value+'%'
 }
 const markers=[
- ['auto_01','АКБ',36,27],['auto_04','СТ',63,36],['auto_05','РД',50,15],
+ ['auto_01','АКБ',36,27],['auto_04','СТ',63,36],['auto_05','РД',50,15],['auto_03','РМ',28,11],
  ['wheel-fl','ПЛ',8,28],['wheel-fr','ПП',92,32],['wheel-rl','ЗЛ',8,75],['wheel-rr','ЗП',92,75],['garage_08','Б',50,79],['garage_10','М',25,46],['garage_11','ОЖ',76,22]
 ] as const
 /** A technical plan matching the native 4.8×2.08 m van proportions; one
@@ -127,10 +127,10 @@ export function vanWorkshopPanel(send:(packet:object)=>void,quick:Quick,diagnose
   const items=mine(s),wrench=items.some(x=>x.definitionId==='tools_04'&&x.durability>0),jack=items.some(x=>x.definitionId==='garage_01'&&x.durability>0),wheelKey=items.some(x=>['tools_04','garage_02'].includes(x.definitionId)&&x.durability>0),meter=items.some(x=>x.definitionId==='tools_16'&&x.durability>0)
   const buttons:HTMLButtonElement[]=[]
   if(row.key==='auto_01'||row.key==='auto_04'){
-   if(row.key==='auto_01'){const block=items.find(v=>v.definitionId==='garage_12'&&v.durability>0);if(block){const recharge=button('Подзарядить от пускового блока',()=>use(block),'vehicle-action');recharge.disabled=busy||!!pending;buttons.push(recharge)}}
+   if(row.key==='auto_01'){const block=items.find(v=>v.definitionId==='garage_12'&&v.durability>0&&v.charge>=1);if(block){const recharge=button('Подзарядить от пускового блока · '+Math.floor(block.charge)+' заряд(а)',()=>use(block),'vehicle-action');recharge.disabled=busy||!!pending||row.canBoost===false;buttons.push(recharge)}}
    buttons.push(action('Осмотреть пуск · 3 с','van-inspect'),action('Замер мультиметром · 6 с','van-measure',!meter))
   }else if(row.key==='auto_05'||row.key==='garage_11')buttons.push(action('Осмотреть охлаждение · 3 с','van-cooling'))
-  const candidates=items.filter(v=>row.kind==='wheel'?v.definitionId===row.definitionId&&v.durability>0:row.kind==='part'?v.definitionId===row.key&&v.durability>0&&(row.key!=='auto_01'||v.charge>=15):v.fluid?.type===row.key&&v.fluid.ml>0)
+  const candidates=items.filter(v=>row.kind==='wheel'?v.definitionId===row.definitionId&&v.durability>0:row.kind==='part'?v.definitionId===row.key&&v.durability>0&&(row.key!=='auto_01'||v.charge>=15&&v.durability>=10):v.fluid?.type===row.key&&v.fluid.ml>0)
   const thermal=(row.key==='auto_05'||row.key==='garage_11')&&s.workshop!.temperature>=95
   for(const v of candidates){
    const label=row.kind!=='fluid'?'Установить '+Math.floor(v.durability)+'% · '+((s.sizes[v.id]?.useMs??900)/1000).toFixed(1).replace('.',',')+' с':

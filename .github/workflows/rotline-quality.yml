@@ -29,17 +29,21 @@ jobs:
           cache: npm
           cache-dependency-path: aftersignal/package-lock.json
       - run: npm ci
-      - run: npx playwright install --with-deps chromium
+      - name: Prepare real Chromium (install OS dependencies only if needed)
+        run: |
+          npx playwright install chromium
+          probe() { node --input-type=module -e "import {chromium} from 'playwright'; const b=await chromium.launch({executablePath:chromium.executablePath(),headless:true,args:['--no-sandbox']}); await b.close()"; }
+          if ! probe; then npx playwright install-deps chromium; probe; fi
       - name: Scenario 1 - build
         run: npm run build
       - name: Scenario 2 - focused check
-        run: node --test tests/infected-outfits.test.ts tests/infected-corpses.test.ts
+        run: node --test tests/van-electrical.test.ts tests/van-wheels.test.ts tests/quick-wheel.test.ts tests/foley-coverage.test.ts tests/catalog.test.ts
       - name: Scenario 3 - actual Chromium
         run: |
           export WEBVIEW=$(node --input-type=module -e "import {chromium} from 'playwright'; console.log(chromium.executablePath())")
           test -x "$WEBVIEW"
           mkdir -p "${RUNNER_TEMP}/rotline-screens"
-          NODE_ENV=production MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-infected-outfits-browser.mjs
+          NODE_ENV=production MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-van-electrical-browser.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:

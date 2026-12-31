@@ -5,6 +5,7 @@ import {carFits,onMap,sceneOf,traversable,type Position,type Scene} from './scen
 import {nextSurface,streetsOf,type Track} from './transport.ts'
 import {canAdvance,type RegionStream} from './sync.ts'
 import {vanHasFuel,vanSpeedLimit,nearVanHull,starterFailed,wearStarter} from './van-resources.ts'
+import {batteryFailure,electricalStalled,drawStartup,clearElectricalStall} from './van-electrical.ts'
 import {flushWheelWear} from './van-wheels.ts'
 import {vanHeatLocked} from './van-cooling.ts'
 import {freePassengerSeat,inVan,passengerSeat} from './van-seats.ts'
@@ -35,14 +36,15 @@ function surface(scene:Scene,w:World,from:VanPose,next:VanPose,tiles?:RegionStre
 export function driveVan(w:World,id:string,d:Point,tiles:RegionStream|undefined,maxSpeed:number,hz:number){
  const scene=sceneOf(w),van=w.sites[1],p=w.players[id]
  if(!p||w.driver!==id)return
- if(!scene||!vanHasFuel(w)||vanHeatLocked(w)){parkVan(w);return}
+ if(!scene||!vanHasFuel(w)||vanHeatLocked(w)||electricalStalled(w)){parkVan(w);return}
  const next=advanceVan(van,d,(from,to)=>surface(scene,w,from,to,tiles),vanSpeedLimit(w,maxSpeed),hz)
  Object.assign(van,next);Object.assign(p,position(next));syncVanPassengers(w)
 }
 export function boardVan(w:World,id:string){
  const p=w.players[id]
- if(!p||w.driver||inVan(w,id)||!w.fixed||!vanHasFuel(w)||starterFailed(w)||vanHeatLocked(w))return false
- parkVan(w);wearStarter(w);w.driver=id
+ if(!p||w.driver||inVan(w,id)||(w.geo?!!batteryFailure(w):!w.fixed)||!vanHasFuel(w)||starterFailed(w)||vanHeatLocked(w)||electricalStalled(w))return false
+ if(!drawStartup(w))return false
+ parkVan(w);wearStarter(w);w.driver=id;w.fixed=true
  Object.assign(p,position(w.sites[1]))
  return true
 }
@@ -101,6 +103,6 @@ export function leaveVan(w:World,id:string,forced=false){
  if(!forced&&(!p||!point))return false
  if(p&&w.geo)Object.assign(p,point??position(w.sites[1]))
  if(seat!==undefined)w.vanPassengers![seat-1]=''
- else w.driver=''
+ else {w.driver='';clearElectricalStall(w)}
  return true
 }

@@ -40,6 +40,8 @@ test('engine audio follows authoritative heat lock even with driver still seated
  assert.equal(engineRunning(w),true);assert.equal(engineTransition(false,w),'motorStart')
  w.vehicleStatus.heatLocked=true
  assert.equal(engineRunning(w),false);assert.equal(engineTransition(true,w),'motorStall');assert.equal(engineTransition(false,w),undefined)
- delete w.vehicleStatus.heatLocked;w.driver=''
+ delete w.vehicleStatus.heatLocked;w.vehicleStatus.electricalLocked=true
+ assert.equal(engineRunning(w),false);assert.equal(engineTransition(true,w),'motorStall')
+ delete w.vehicleStatus.electricalLocked;w.driver=''
  assert.equal(engineTransition(true,w),'motorStop')
 })

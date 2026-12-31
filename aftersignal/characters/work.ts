@@ -16,7 +16,7 @@ const topics:Record<string,Skill>={
 }
 export function duration(p:Partial<Character>,v:Thing){
  const {action}=definition(v.definitionId),skill=topics[action]
- const base=['auto_14','auto_15','auto_16'].includes(v.definitionId)?12000:v.definitionId==='garage_06'?8000:v.definitionId==='auto_05'?14000:v.definitionId==='auto_04'?16000:v.definitionId==='tools_16'?6000:action==='mend'?7000:actionMs(v)
+ const base=v.definitionId==='auto_01'?8000:v.definitionId==='auto_03'?10000:v.definitionId==='garage_12'?2500:['auto_14','auto_15','auto_16'].includes(v.definitionId)?12000:v.definitionId==='garage_06'?8000:v.definitionId==='auto_05'?14000:v.definitionId==='auto_04'?16000:v.definitionId==='tools_16'?6000:action==='mend'?7000:actionMs(v)
  if(!skill||v.cooked)return base
  return workTime(p,skill,base)*(action==='stabilize'&&level(p,'medicine')>=7?.8:1)
 }

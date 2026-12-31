@@ -9,7 +9,7 @@ const scene=buildScene('training'),world=district('training',scene),id=randomUUI
 const p=world.players[id]=spawnHero(world,'mechanic'),q=world.players[other]=spawnHero(world,'medic')
 readyActor(world,id);readyActor(world,other)
 world.mobs=[]
-world.fixed=true
+world.fixed=true;world.store.items[world.store.equipment.auto_01].charge=80
 const van=world.sites[1]
 let found=false
 search:for(let y=962;y<983;y++)for(let x=998;x<1028;x++){

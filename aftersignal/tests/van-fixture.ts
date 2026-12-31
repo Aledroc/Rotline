@@ -9,7 +9,7 @@ import {advanceVan,type VanPose} from '../worldgen/van-dynamics.ts'
 import {vanExitPoint} from '../worldgen/van-control.ts'
 export function vanFixture(w:World,scene:Scene,id:string,other:string){
  const van=w.sites[1],p=w.players[id],q=w.players[other]
- w.fixed=true;w.mobs=[]
+ w.fixed=true;w.mobs=[];if(w.store)w.store.items[w.store.equipment.auto_01].charge=80
  const startCandidates:{x:number,y:number,level:number}[]=[]
  for(let y=961;y<984;y+=1.5)for(let x=998;x<1028;x+=1.5)startCandidates.push({x,y,level:0})
  // Include the actual starting parking and nearby open pavement.

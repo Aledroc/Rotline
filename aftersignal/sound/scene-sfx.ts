@@ -51,10 +51,10 @@ export function infectedFoley(play:Play){
  return {update,reset:()=>{tracks.clear();last=-Infinity},tracked:()=>tracks.size}
 }
 /** Authoritative public vehicle state, including a seated driver after a stall. */
-export const engineRunning=(w:World)=>!!w.driver&&w.fixed&&(w.vehicleStatus?.fuelMl??1)>0&&!w.vehicleStatus?.heatLocked
+export const engineRunning=(w:World)=>!!w.driver&&w.fixed&&(w.vehicleStatus?.fuelMl??1)>0&&!w.vehicleStatus?.heatLocked&&!w.vehicleStatus?.electricalLocked
 export function engineTransition(prior:boolean|undefined,w:World){
  const running=engineRunning(w)
- return prior===undefined||prior===running?undefined:running?'motorStart':w.vehicleStatus?.heatLocked?'motorStall':'motorStop'
+ return prior===undefined||prior===running?undefined:running?'motorStart':(w.vehicleStatus?.heatLocked||w.vehicleStatus?.electricalLocked)?'motorStall':'motorStop'
 }
 export function sceneSfx(ac:AudioContext,play:Play){
  let engine:AudioBufferSourceNode|undefined,gain:GainNode|undefined,filter:BiquadFilterNode|undefined,pan:StereoPannerNode|undefined,buffer:AudioBuffer|undefined

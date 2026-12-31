@@ -1,6 +1,7 @@
 import type {World} from '../sim.ts'
 import type {Thing} from './model.ts'
 import {owned,wear,notify} from './actors.ts'
+import {batteryFailure,beltCondition} from '../worldgen/van-electrical.ts'
 import {coolingTemperature,radiatorLeakRate} from '../worldgen/van-cooling.ts'
 
 const band=(value:number)=>value<15?'критический (<15%)':value<40?'низкий (15–39%)':value<75?'средний (40–74%)':'в норме (75–100%)'
@@ -16,7 +17,7 @@ export function inspectVanStartingGear(w:World,id:string,precise:boolean,used?:T
  }
  const fmt=(v:number)=>precise?Math.floor(Math.max(0,Math.min(100,v)))+'%':band(v)
  const summary='АКБ: заряд '+(battery?fmt(battery.charge):'нет')+' · Стартер: ресурс '+(starter?fmt(starter.durability):'нет')
- const symptom=!starter||starter.durability<15?'Стартер требует замены.':!battery||battery.charge<15?'Зарядите или замените АКБ.':'Пусковые узлы исправны.'
+ const symptom=!starter||starter.durability<15?'Стартер требует замены.':batteryFailure(w)==='broken'?'Замените разрушенную АКБ.':batteryFailure(w)?'Зарядите или замените АКБ.':beltCondition(w)<15?'Ремень изношен · зарядки не будет.':'Пусковые узлы исправны.'
  notify(w,id,summary+'. '+symptom,9)
  const prefix=precise?'Замер фургона: ':'Осмотр фургона: '
  p.notes=[...(p.notes??[]).filter(x=>!x.startsWith(prefix)),prefix+summary+'. '+symptom].slice(-30)

@@ -7,6 +7,7 @@ import {drain,refill,useUnit,drink} from './care.ts'
 import {nearVanHull} from '../worldgen/van-resources.ts'
 import {coolingTemperature} from '../worldgen/van-cooling.ts'
 import {installGenerator,fuelGenerator} from './generator.ts'
+import {boostBattery} from '../worldgen/van-electrical.ts'
 import {wheelService} from './van-wheel-service.ts'
 import {inspectVanStartingGear} from './van-workshop.ts'
 import {install} from './state.ts'
@@ -145,6 +146,7 @@ export function garage(w:World,id:string,v:Thing,option?:string):string|undefine
    return install(w,id,v)
   }
   case 'boost':
+   if(w.geo)return boostBattery(w,id,v)
    if(battery.charge>=99)return 'NO_NEED'
    if(!w.fixed&&battery.durability)practice(w,id,{skill:'mechanics',op:'service',object:battery.id,source:'Восстановлен запуск',kind:'expert'})
    battery.charge=Math.min(100,battery.charge+(talent(w.players[id],'mechanics',6)?36:24))

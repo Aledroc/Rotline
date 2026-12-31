@@ -13,7 +13,7 @@ export function quickWheelFixture(ids:string[]){
  const scene=buildScene('osm-47.141,9.521~map'),world=district(scene.map.header.id,scene),s=world.store!,station=scene.map.fuelStations![0]!
  assert.ok(station)
  for(const [i,id] of ids.entries()){world.players[id]=spawnHero(world,i?'medic':'mechanic',i);readyActor(world,id)}
- world.mobs=[];world.fixed=true;s.van.fuel=10000
+ world.mobs=[];world.fixed=true;s.van.fuel=10000;const battery=s.items[s.equipment.auto_01];battery.durability=75;battery.charge=50;touch(s,battery)
  change(world,station.id,{fuel:{petrol:8000}})
  Object.assign(world.sites[1],station.park,{speed:0,level:0})
  const hull=orientedBox(station.park,{x:Math.cos(station.park.yaw),y:Math.sin(station.park.yaw)},2.4,1.04),pool=[]

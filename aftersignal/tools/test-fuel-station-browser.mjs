@@ -13,7 +13,7 @@ const region='osm-47.141,9.521~map',scene=buildScene(region),world=district(regi
 const station=scene.map.fuelStations[0];assert.ok(station&&scene.map.fuelStations.length===3)
 for(const [i,id] of ids.entries()){world.players[id]=spawnHero(world,i?'medic':'mechanic',i);readyActor(world,id)}
 const can=grant(world,ids[0],'garage_07'),s=world.store
-world.mobs=[];world.fixed=true;world.store.van.fuel=10000;change(world,station.id,{fuel:{petrol:8000}})
+world.mobs=[];world.fixed=true;world.store.items[world.store.equipment.auto_01].charge=80;world.store.van.fuel=10000;change(world,station.id,{fuel:{petrol:8000}})
 Object.assign(world.sites[1],station.park,{speed:0,level:0})
 const body=orientedBox(station.park,{x:Math.cos(station.park.yaw),y:Math.sin(station.park.yaw)},2.4,1.04)
 const pool=[];for(let i=0;i<16;i++){const q={x:station.x+Math.cos(i*Math.PI/8)*1.06,y:station.y+Math.sin(i*Math.PI/8)*1.06,level:0};if(!inShape(q,body)&&traversable(scene,world,q,q,'walk')&&traversable(scene,world,q,station,'hand')&&traversable(scene,world,q,station.park,'hand'))pool.push(q)}
