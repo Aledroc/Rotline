@@ -4,7 +4,7 @@ import {buildScene} from '../worldgen/loader.ts'
 import {floorOf,zoneAt} from '../interiors/layout.ts'
 import {nearbyFixtures} from '../interiors/actions.ts'
 import {materialize} from '../interiors/supplies.ts'
-import {readyActor} from '../inventory/state.ts'
+import {initialize,readyActor} from '../inventory/state.ts'
 import {grant,updateCarry} from '../inventory/actors.ts'
 import {rootOf} from '../inventory/ledger.ts'
 import {wound} from '../survival/trauma.ts'
@@ -20,7 +20,7 @@ export function medicalFixture(ids:string[]){
  const [helper,patient]=ids
  world.mobs=[]
  world.players[helper]=spawnHero(world,'medic',0);world.players[patient]=spawnHero(world,'mechanic',1)
- readyActor(world,helper);readyActor(world,patient)
+ initialize(world,"medical-station-shared-0");readyActor(world,helper);readyActor(world,patient)
  Object.assign(world.players[helper],fixture.stand)
  assert.ok(nearbyFixtures(world,world.players[helper]).includes(fixture))
  for(let i=0;i<16;i++){

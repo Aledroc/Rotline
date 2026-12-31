@@ -210,7 +210,7 @@ body.large #keys{max-height:none;padding:0}body.large #openControls{font-size:1.
 <dialog id="health" class="personUI" aria-labelledby="healthHeading">
  <header><h2 id="healthHeading">Здоровье</h2><span id="healthTitle"></span>
  <button id="healthClose" class="dismiss" aria-label="Закрыть здоровье">×</button></header>
- <nav id="patients" aria-label="Кому помочь"></nav>
+ <div class="healthNav"><nav id="patients" aria-label="Кому помочь"></nav><div id="healthTabs" aria-label="Раздел здоровья"><button id="healthWounds" aria-pressed="true">Травмы</button><button id="healthStats" aria-pressed="false">Самочувствие</button></div></div>
  <main id="careMain">
   <div id="bodyColumn">
    <div id="bodyVitals"></div><div id="bodyArt"></div>

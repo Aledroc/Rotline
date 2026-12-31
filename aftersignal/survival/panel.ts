@@ -1,7 +1,7 @@
 import type {World} from '../sim.ts'
 import type {HealthView} from './aid.ts'
 import {btn,fmt,get,selected,tag} from '../characters/ui.ts'
-import {modes,spreadModes,zones} from './model.ts'
+import {zones} from './model.ts'
 import {diagram,symbol} from './diagram.ts'
 import {localCare,memories,phase,readings,remaining,reserves} from './summary.ts'
 import {needWarning} from './care-session.ts'
@@ -39,6 +39,15 @@ export function healthPanel(id:string,send:(packet:object)=>void,create:(fn:(cod
  get('bodyArt').after(legend)
  injured.append(hint.svg,hudText)
  const shown=()=>popup.open
+ let healthTab:'wounds'|'stats'='wounds'
+ function showTab(tab:'wounds'|'stats'){
+  healthTab=tab;popup.dataset.healthTab=tab
+  selected(get('healthWounds'),tab==='wounds');selected(get('healthStats'),tab==='stats')
+  get('procedures').hidden=tab==='stats';get('conditionColumn').hidden=tab==='wounds'
+ }
+ get('healthWounds').onclick=()=>showTab('wounds')
+ get('healthStats').onclick=()=>showTab('stats')
+
  const progress=tag('progress'),jobTitle=tag('strong')
  const cancel=btn('Прервать',()=>send({x:0,y:0,key:'Escape'}))
  get('currentCare').append(jobTitle,progress,cancel)
@@ -55,7 +64,7 @@ export function healthPanel(id:string,send:(packet:object)=>void,create:(fn:(cod
  }
  function open(){
   if(shown())return
-  display()
+  display();showTab('wounds')
   get('healthReturn').textContent=toggleLabel()+' вернуться · Q / X сменить зону · время идёт'
   state.clear();view=undefined;lastPaint=-1
   get('patients').replaceChildren();get('careActions').replaceChildren()
@@ -92,7 +101,7 @@ export function healthPanel(id:string,send:(packet:object)=>void,create:(fn:(cod
    state.set(k,next);run(get(k))
   }
   const link=v.people.filter(k=>w.players[k])
-  get('healthTitle').textContent=p.profile.name+' · '+modes[w.rules.mode]+' · передача '+spreadModes[w.rules.spread].toLowerCase()
+  get('healthTitle').textContent=p.profile.name
   refresh('patients',[v.who,link.map(k=>[k,w.players[k].profile.call,!!w.players[k].vital.down])],el=>{
    el.replaceChildren(...link.map(key=>{
     const q=w.players[key]
@@ -121,6 +130,7 @@ export function healthPanel(id:string,send:(packet:object)=>void,create:(fn:(cod
   })
   get('phase').replaceChildren(phase(w,p,own))
   const incoming=v.incoming??[]
+  if(incoming.length&&healthTab==='stats'&&state.get('incomingCare')!==JSON.stringify(incoming))showTab('wounds')
   refresh('incomingCare',incoming,el=>{
    el.hidden=!incoming.length;el.replaceChildren()
    for(const action of incoming){

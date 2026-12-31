@@ -171,3 +171,49 @@ body.large #health header span{font-size:.85em}
 @media(max-width:600px){#careMain{grid-template-columns:minmax(0,1fr);grid-template-rows:auto}#conditionColumn{grid-column:auto}#conditionList{grid-template-columns:repeat(2,minmax(0,1fr))}#health #bodyColumn{border-right:0}#bodyArt .bodyFigure{height:215px}}
 body.large #health{font-size:clamp(17px,2.2vw,25px)}body.large #careMain>div{padding:.6em}body.large #conditionList{grid-template-columns:1fr}
 @media(max-width:880px){body.large #health{font-size:18px}body.large #careMain{grid-template-columns:1fr}body.large #conditionList{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* Compact field health window, with the world visible and no full-screen card grid. */
+#health.personUI{position:fixed;inset:54px auto auto 58px;margin:0;width:min(516px,calc(100vw - 72px));height:min(474px,calc(100vh - 90px));max-width:calc(100vw - 72px);max-height:calc(100vh - 90px);font-size:13px;border-top:2px solid #ac9669;box-shadow:0 4px 18px #08130f88}
+#health.personUI::backdrop{background:#06110c16;backdrop-filter:none}
+#health.personUI header{padding:5px 9px;gap:7px;min-height:36px}
+#health.personUI header h2{font-size:1.13em;white-space:nowrap}
+#health.personUI header span{display:block;font-size:.87em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-left:7px}
+#health.personUI .dismiss{width:28px;min-height:26px;padding:0}
+#health.personUI .healthNav{flex:none;display:flex;align-items:center;background:#162b23;border-bottom:1px solid #56654d;min-height:32px}
+#health.personUI #patients{flex:1;background:transparent;border:none;min-width:0;padding:3px 6px;gap:3px}
+#health.personUI #patients button,#healthTabs button{padding:3px 7px;font-size:.82em;min-height:25px;text-align:center}
+#healthTabs{display:flex;gap:3px;flex:none;padding:3px 6px;border-left:1px solid #56654d}
+#health.personUI #careMain{display:grid;grid-template-columns:156px minmax(0,1fr);grid-template-rows:minmax(0,1fr);overflow:hidden;align-items:stretch;flex:1;min-height:0}
+#health.personUI #careMain[hidden]{display:none}
+#health.personUI #careMain>div{padding:7px;overflow:auto;min-height:0}
+#health.personUI #bodyColumn{grid-column:1;text-align:left;border-right:1px solid #56654d}
+#health.personUI #procedures,#health.personUI #conditionColumn{grid-column:2;grid-row:1;border:0;min-width:0}
+#health.personUI #bodyVitals{padding:5px 6px;margin:0 0 4px}
+#health.personUI .healthVitalHead{margin:3px 0 4px}
+#health.personUI #bodyArt{padding:5px 3px;margin:4px 0}
+#health.personUI #bodyArt .bodyFigure{height:clamp(118px,25vh,178px);width:auto}
+#health.personUI #bodyArt::before,#health.personUI #bodyArt::after{font-size:8px;top:5px}
+#health.personUI #bodyArt::before{left:5px}#health.personUI #bodyArt::after{right:5px}
+#health.personUI .healthLegend{font-size:.7em;gap:2px;margin:3px 0 5px}
+#health.personUI .legendItem b{width:13px;height:13px;font-size:10px}
+#health.personUI #bodyZone{min-height:27px;padding:4px;font-size:.85em}
+#health.personUI #injuredZones button{min-height:24px;padding:3px 4px}
+#health.personUI #localCare .woundDetails{padding:7px}
+#health.personUI #localCare .woundDetails>h3{font-size:1.12em}
+#health.personUI .diagnosticMetrics{gap:4px;margin:6px 0 3px}
+#health.personUI .diagnosticMetric{padding:5px;gap:3px}
+#health.personUI .diagnosticMetric strong{font-size:1.25em}
+#health.personUI #careActions:not(:empty){padding-top:5px;margin-top:7px}
+#health.personUI #careActions .careAction{padding:5px 7px;min-height:30px;margin:4px 0 0}
+#health.personUI .warning,#health.personUI #currentCare{padding:5px 7px;margin-bottom:5px}
+#health.personUI #conditionList:not(:empty){display:block;padding:0}
+#health.personUI #conditionList .reading{display:grid;grid-template-columns:1fr max-content;gap:2px;padding:5px 7px;margin:0 0 3px;border:1px solid #53664d}
+#health.personUI #conditionList .reading strong{font-size:.9em}
+#health.personUI #conditionList .reading p{font-size:.74em;margin:1px 0}
+#health.personUI #conditionList .reading i{height:3px;margin:1px 0}
+#health.personUI .bar{padding:4px 7px;gap:4px;flex-wrap:wrap}
+#health.personUI .bar>div{flex:1 0 100%;font-size:.76em}
+#health.personUI .bar button{padding:3px 6px;min-height:23px;font-size:.77em}
+body.large #health.personUI{font-size:16px;width:min(650px,calc(100vw - 72px));height:min(530px,calc(100vh - 90px))}
+body.large #health.personUI #careMain{grid-template-columns:174px minmax(0,1fr)}
+@media(max-width:600px){#health.personUI{left:47px;top:48px;width:calc(100vw - 52px);height:min(500px,calc(100vh - 78px));max-width:calc(100vw - 52px)}#health.personUI #careMain,body.large #health.personUI #careMain{grid-template-columns:minmax(112px,34%) minmax(0,1fr)}#healthTabs{padding:3px}#healthTabs button{padding:3px 4px}}
