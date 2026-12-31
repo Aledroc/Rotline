@@ -6,7 +6,7 @@ import {floorOf} from '../interiors/layout.ts'
 import {catalog,definition,fuelTypes} from '../inventory/catalog.ts'
 import {advanceInventory,beginInventory,ref} from '../inventory/commands.ts'
 import {verbs} from '../inventory/verbs.ts'
-import {personal,refresh} from '../inventory/actors.ts'
+import {personal,refresh,grant} from '../inventory/actors.ts'
 import {initialize} from '../inventory/state.ts'
 import {guns} from '../inventory/loadout.ts'
 import {fillMagazine} from '../inventory/magazine.ts'
@@ -18,6 +18,8 @@ import {generatorPlacement,installGenerator} from '../inventory/generator.ts'
 import {distance} from '../worldgen/spatial.ts'
 import {waterAt,planAt} from '../worldgen/scene.ts'
 import type {Request,Thing} from '../inventory/model.ts'
+import {cartFixture} from './cart-service-fixture.ts'
+import {bin,touch} from '../inventory/ledger.ts'
 
 const scene=buildScene('training'),island=buildScene('51.5,-0.13~island')
 const plan=(i:number)=>scene.plans.get(scene.map.places[i].plan!)!
@@ -34,6 +36,19 @@ function state(w:World){
 }
 function exercise(d:ReturnType<typeof definition>){
  const a=d.action
+ // A physical repair part is a component of the real timed Craft action,
+ // not a generic direct click on the item. Exercise its proper prerequisite.
+ if(d.id==='cartpart_01'){
+  const {world:w,s,p,cart,fasteners}=cartFixture(['me','peer'])
+  const wheel=grant(w,'me',d.id);wheel.durability=82;touch(s,wheel);refresh(w,'me')
+  const before=state(w),request:Request={type:'Craft',v:1,option:'cartRepair',itemId:cart.id,itemRev:cart.rev,from:ref(bin(s,cart.parent)!),commandId:'one',inputSeq:1}
+  const error=beginInventory(w,'me',request);if(error)return error.message
+  if(!p.packing)return 'Нет действия'
+  w.t=p.packing.until;const receipt=advanceInventory(w,'me',false)
+  if(receipt?.code!=='OK')return receipt?.message??'Нет подтверждения'
+  assert.equal(cart.durability,82);assert.equal(s.items[wheel.id],undefined);assert.equal(s.items[fasteners.id],undefined);verify(s)
+  return before===state(w)?'Нет эффекта':''
+ }
  const w=a==='fish'?district(island.map.header.id,island):district('training',scene)
  const p=w.players.me=spawnHero(w,'mechanic')
  w.mobs=[]
@@ -145,7 +160,7 @@ function exercise(d:ReturnType<typeof definition>){
  verify(s)
  return ''
 }
-test('Все 382 определения · предписанное действие с допустимыми условиями меняет состояние через серверную очередь',()=>{
+test('Все определения каталога · предписанное действие с допустимыми условиями меняет состояние через серверную очередь',()=>{
  const bad:string[]=[]
  const used=new Set<string>()
  for(const d of catalog.values()){
