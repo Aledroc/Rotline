@@ -404,3 +404,6 @@ Next Q2.6b flora, Q2.8c window reinforcement, broad SFX; final foundation checkp
 
 
 **Q2.3 ration sharing — VERIFIED:** source 7168853b, CI52929863143 build/focused/Chromium PASS. Real jar retains ID, 720 ml capacity, and exact contents mass; two portions from real food, another player consumes final share, empty original jar remains. Filled-container mutation and salvage blocked while holding solid ration; visual recipe and portion state native.
+
+
+**Q2.8f shared deployable shelter — VERIFIED:** source e11516c3, CI52930174299 build/focused/Chromium PASS. Physical 3.2kg tent with exact ID, shelter from natural rain only under actual roof, no magic +18 heat, shared roof and two-profile sleep/wake, occupied fold blocked, persisted and reclaimed original item.
