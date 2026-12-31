@@ -49,6 +49,7 @@ import {paintInstalledGenerator} from './inventory/generator-art.ts'
 import {generatorPublic} from './inventory/generator-state.ts'
 import {paintRoadVehicle,paintVehicle,vanBounds} from './worldgen/vehicle-art.ts'
 import {frontDepthPoint,clipVehicleBehindExteriors} from './district-cut.ts'
+import type {ExteriorLayer} from './district-stack.ts'
 import {paintFuelPump} from './worldgen/fuel-art.ts'
 import {nearbyFuelStations,stationStock} from './worldgen/fuel-sites.ts'
 import {fuelLitres,reachablePumps} from './inventory/fuel-station.ts'
@@ -923,7 +924,7 @@ function drawFrame(updateHud:boolean){
  const blocksX=[913,965,1017,1069],blocksY=[906,934,962,990,1018]
  const objects:[number,()=>void][]=[]
  function queue(q:Point,f:()=>void){objects.push([actorXY(q)[1],f])}
- const groundDrops:typeof w.drops=[],mountedShelves=new Map<string,typeof w.drops>(),vehicleOccluders:Plan[]=[]
+ const groundDrops:typeof w.drops=[],mountedShelves=new Map<string,typeof w.drops>(),vehicleOccluders:ExteriorLayer[]=[]
  for(const drop of w.drops??[]){
   const wall=drop.storage?.wall
   if(!wall)groundDrops.push(drop)

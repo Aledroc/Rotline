@@ -36,14 +36,14 @@ jobs:
           if ! probe; then npx playwright install-deps chromium; probe; fi
       - name: Scenario 1 - build
         run: npm run build
-      - name: Scenario 2 - focused real OSM household connectivity and version-pinned historical layouts
-        run: node --test tests/interior-residential.test.ts tests/interior-furnishing.test.ts
-      - name: Scenario 3 - actual Chromium native traversal of previously inaccessible OSM floors
+      - name: Scenario 2 - actual exterior floor stack and cutaway geometry
+        run: node --test tests/exterior-stack.test.ts tests/camera-cut.test.ts
+      - name: Scenario 3 - actual Chromium one/four/six floor native exterior and hospital stair cutaway
         run: |
           export WEBVIEW=$(node --input-type=module -e "import {chromium} from 'playwright'; console.log(chromium.executablePath())")
           test -x "$WEBVIEW"
           mkdir -p "${RUNNER_TEMP}/rotline-screens"
-          NODE_ENV=production MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-interior-residential-v5-browser.mjs
+          NODE_ENV=production MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-exterior-stack-browser.mjs
       - name: Preserve tracked development source for recovery
         run: git -C .. archive --format=zip --output="${RUNNER_TEMP}/rotline-source.zip" HEAD aftersignal AGENTS.md .agents/skills
       - uses: actions/upload-artifact@v4

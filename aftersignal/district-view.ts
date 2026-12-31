@@ -2,6 +2,7 @@ import {paintRooms} from './interiors/render.ts'
 import {wallFinish} from "./interiors/finishes.ts"
 import {wallCutHeight,wallRenderStrips,overlapsOccupiedProjection,projectionBounds,occupiedSilhouetteOverlap,frontDepthPoint} from './district-cut.ts'
 import {floorOf,layoutMap} from './interiors/layout.ts'
+import {exteriorFamilies,exteriorHeight,exteriorLayer,stackQuery,storeyHeight,type ExteriorLayer} from './district-stack.ts'
 import {localNames} from './worldgen/scenario.ts'
 import {ready,type World} from './sim.ts'
 import {around,byId,distance,type XY} from './worldgen/spatial.ts'
@@ -16,7 +17,7 @@ import {appendShadow,canopyShadow,groundSun,shadowOffset,sweptShadow} from './wo
 import {weatherSampler} from './survival/weather.ts'
 
 export type DistrictTools={
- highlight?:boolean,mountedShelves?:ReadonlyMap<string,GroundItem[]>,vehicleOccluders?:Plan[],
+ highlight?:boolean,mountedShelves?:ReadonlyMap<string,GroundItem[]>,vehicleOccluders?:ExteriorLayer[],
  c:CanvasRenderingContext2D,k:number,rad:number,
  xy:(x:number,y:number,h?:number)=>number[],queue:(pos:XY,paint:()=>void)=>void,
  box:(x:number,y:number,w:number,d:number,h:number,top:string,l:string,r:string)=>void,
@@ -45,25 +46,41 @@ export function drawDistrict(w:World,scene:Scene,id:string,goal:number,tools:Dis
  const M=[x1-x0,y1-y0,x2-x0,y2-y0,x0,y0] as const
  const pos=(p:XY,h=0)=>xy(p.x,p.y,h)
  const depth=(q:XY)=>pos(q)[1]
- // Adjacent 3D silhouettes may overlap despite disjoint world footprints.
- // Keep complete exterior artwork; fade only genuine screen occluders. A
- // single deferred pass puts a ghost of the whole house over the active floor
- // (before furniture, walls and actors), rather than cutting away its roof.
+ // The streamed scene contains the full imported building family. Scope the
+ // cut to the occupied floor, otherwise paint its actual stacked exterior.
+ const signs={x:Math.sign(M[1]),y:Math.sign(M[3])}
+ const maxHeight=Math.max(0,exteriorHeight(scene)-level*storeyHeight)
+ const families=exteriorFamilies(scene,stackQuery(area,maxHeight,signs))
+ const active=new Set(plans.map(p=>p.id))
+ const visibleStacks=families.flatMap(family=>{
+  const visible=family.plans.filter(p=>{
+   if(family.id===home?.building&&p.level!==level)return false
+   if(p===home)return true
+   const base=(p.level-level)*storeyHeight,b=projectionBounds(p.shape,xy,base+storeyHeight,base)
+   return b.right>=-k*2&&b.left<=W+k*2&&b.bottom>=-k*2&&b.top<=H+k*3
+  }).map(p=>exteriorLayer(scene,family,p,level))
+  // Preserve the existing far-to-near ground silhouette depth. One group
+  // can't interleave a neighboring family's roof between its storeys.
+  const ground=family.plans.filter(p=>p.level===Math.max(family.minimum,Math.min(level,family.frontier)))
+  const front=ground.map(p=>frontDepthPoint(p.shape,xy)).sort((a,b)=>depth(b)-depth(a))[0]
+  return visible.length&&front?[{family,visible,front}]:[]
+ }).sort((a,b)=>depth(a.front)-depth(b.front))
  const homeScreen=home?projectionBounds(home.shape,xy,0):undefined
- const occlusionKey=[Math.sign(M[1]),Math.sign(M[3]),k].join('/')
+ const occlusionKey=[Math.sign(M[1]),Math.sign(M[3]),k,level].join('/')
  const silhouettes=home?(silhouetteCache.get(home)??new WeakMap<Plan,Map<string,boolean>>()):undefined
  if(home&&silhouettes&&!silhouetteCache.has(home))silhouetteCache.set(home,silhouettes)
- const overlap=(p:Plan)=>{
-  if(!home||!homeScreen||!silhouettes||!overlapsOccupiedProjection(p.shape,xy,homeScreen))return false
+ const overlaps=(layer:ExteriorLayer)=>{
+  const p=layer.plan
+  if(!home||!homeScreen||!silhouettes||!overlapsOccupiedProjection(p.shape,xy,homeScreen,layer.base,layer.top))return false
   const byAngle=silhouettes.get(p)??new Map<string,boolean>()
   let result=byAngle.get(occlusionKey)
-  if(result===undefined){result=occupiedSilhouetteOverlap(p.shape,home.shape,xy);byAngle.set(occlusionKey,result);if(byAngle.size>48)byAngle.delete(byAngle.keys().next().value!);silhouettes.set(p,byAngle)}
+  if(result===undefined){result=occupiedSilhouetteOverlap(p.shape,home.shape,xy,layer.base,layer.top);byAngle.set(occlusionKey,result);if(byAngle.size>48)byAngle.delete(byAngle.keys().next().value!);silhouettes.set(p,byAngle)}
   return result
  }
- const occluding=new Set(home?plans.filter(p=>p!==home&&overlap(p)).map(p=>p.id):[])
+ const occluding=new Set(visibleStacks.filter(stack=>stack.family.id!==home?.building&&stack.visible.some(overlaps)).map(s=>s.family.id))
  const fadedExteriors:(()=>void)[]=[]
  function fadeOccupied(p:Plan,paint:()=>void){
-  if(!occluding.has(p.id)){paint();return}
+  if(!occluding.has(p.building)){paint();return}
   c.save();c.globalAlpha*=.28;paint();c.restore()
  }
 
@@ -135,7 +152,15 @@ export function drawDistrict(w:World,scene:Scene,id:string,goal:number,tools:Dis
   // fixed ellipse, detached footprint, or repeated darkening at intersections.
   if(level===0&&sun.alpha>.005){
    c.save();c.beginPath()
-   for(const p of plans)appendShadow(c,sweptShadow(p.shape,shadowOffset(sun,3.1)),xy)
+   const reach=exteriorHeight(scene),sunShift=shadowOffset(sun,reach)
+   const shadowArea={left:area.left-Math.max(0,sunShift.x),right:area.right-Math.min(0,sunShift.x),bottom:area.bottom-Math.max(0,sunShift.y),top:area.top-Math.min(0,sunShift.y)}
+   for(const family of exteriorFamilies(scene,shadowArea))for(const p of family.plans){
+    const offset=shadowOffset(sun,p.level*storeyHeight),shifted=p.level?p.shape.map(r=>r.map(([x,y])=>[x+offset.x,y+offset.y] as [number,number])):p.shape
+    // Broad culling avoids casting unseen tower slabs onto this cached image.
+    const b=projectionBounds(shifted,xy,0),d=shadowOffset(sun,storeyHeight),[sx,sy]=xy(d.x,d.y),[ox,oy]=xy(0,0)
+    if(b.right+Math.max(0,sx-ox)<-pad||b.left+Math.min(0,sx-ox)>W+pad||b.bottom+Math.max(0,sy-oy)<-pad||b.top+Math.min(0,sy-oy)>H+pad)continue
+    appendShadow(c,sweptShadow(shifted,d),xy)
+   }
    for(const f of flora.items)if(isCanopy(f)){
     const [u,v]=pos(f),extent=k*10*f.scale
     if(u< -margin-extent||u>W+margin+extent||v< -margin-extent||v>H+margin+extent)continue
@@ -170,12 +195,16 @@ export function drawDistrict(w:World,scene:Scene,id:string,goal:number,tools:Dis
   if(visible.length>240)visible.sort((a,b)=>a.f.rank-b.f.rank).length=240
   for(const {f,p:[u,v]} of visible)queue(f,()=>{const playerScreen=pos(player),hidden=v>=playerScreen[1]&&v-playerScreen[1]<4.6*k&&Math.abs(u-playerScreen[0])<2.1*k,nearVan=distance(f,w.sites[1])<2.9;paintCanopy(c,f,k,u,v,nearVan?.23:hidden?.42:1,snow)})
  }
- function paving(p:Plan,h:number,roof:boolean){
+ function paving(p:Plan,h:number,roof:boolean,shape:Shape=p.shape){
   const tone=roof?(snow?'#b1bdbc':roofs[p.colour]):p.kind==='garage'?'#686f6c':'#918d79'
-  polygon(p.shape,h,tone,roof?'#273a3b':'#303e3a',roof?k*.22:1.6)
+  polygon(shape,h,tone,roof?'#273a3b':'#303e3a',roof?k*.22:1.6)
   if(roof){
+   // Only the exposed difference is roof/terrace; detail uses the original
+   // class and material and is clipped to the actual surviving top surface.
+   if(shape!==p.shape){c.save();outlinePath(c,shape,(x,y)=>xy(x,y,h));c.clip('evenodd')}
    paintRoofDetail(c,p,xy,k,h)
-   outlinePath(c,p.shape,(x,y)=>xy(x,y,h))
+   if(shape!==p.shape)c.restore()
+   outlinePath(c,shape,(x,y)=>xy(x,y,h))
    c.strokeStyle='#b9bca962';c.lineWidth=k*.08;c.stroke()
    return
   }
@@ -190,7 +219,9 @@ export function drawDistrict(w:World,scene:Scene,id:string,goal:number,tools:Dis
   for(let y=Math.floor(dy);y<=v;y+=m)line(xy(dx,y,h),xy(u,y,h),'#534d404c')
   c.restore()
  }
- function wall(p:Plan,s:Piece,cut:boolean,paintMounted=true){
+ function wall(p:Plan,s:Piece,cut:boolean,paintMounted=true,base=0){
+  const layerXY=base?(x:number,y:number,h=0)=>xy(x,y,h+base):xy
+  const pos=(p:XY,h=0)=>layerXY(p.x,p.y,h)
   const q=pointOf(s),{a,b}=s
   const [u,v]=pos(a),[x,y]=pos(b)
   if(Math.max(x,u)<-10||Math.min(x,u)>W+10||Math.min(v,y)>H+4*k||Math.max(v,y)<-6)return
@@ -217,7 +248,7 @@ export function drawDistrict(w:World,scene:Scene,id:string,goal:number,tools:Dis
   }else{
    quad(0,h,colour)
    quad(0,Math.min(.27,h),shade?'#43504d':'#5a6157')
-   if(!s.interior&&!finish)paintFacadeDetail(c,p,a,b,h,xy,k)
+   if(!s.interior&&!finish)paintFacadeDetail(c,p,a,b,h,layerXY,k)
    if(finish&&h>.3){
     quad(.27,Math.min(.96,h),shade?finish.lowerShade:finish.lower)
     if(h>.96)quad(.92,Math.min(.99,h),finish.trim)
@@ -351,40 +382,50 @@ export function drawDistrict(w:World,scene:Scene,id:string,goal:number,tools:Dis
    if(tools.highlight){const [u,v]=pos(shelf,1.3);label(u,v,'Полка','#99e4c4')}
   })
  }
- const ranked=plans.map(p=>({p,front:frontDepthPoint(p.shape,xy)})).sort((a,b)=>depth(a.front)-depth(b.front))
- for(const {p,front} of ranked){
-  const index=w.sites.findIndex(s=>s.plan===p.id)
-  const isHere=p===home
-  const close=p.walls.some(e=>distance2(player,e.a,e.b)<1.9**2)
-  // Nearby exterior is not an entered room. Keep its real roof; the
-  // existing foreground-occluder fade still reveals a hidden actor.
-  const cut=isHere||!w.geo?.interiors&&close
-  const floor=w.geo?.interiors?(cut?floorOf(scene,p):layoutMap(scene).results.get(p.id)?.floor):undefined
-  const parts=(floor?.facade??p.walls).slice().sort((a,b)=>depth(pointOf(a))-depth(pointOf(b)))
-  if(cut){
+ for(const stack of visibleStacks){
+  const {family,visible}=stack
+  const primary=visible.find(v=>v.plan.level===level)?.plan??visible[0].plan
+  const cutLayers=visible.filter(({plan:p})=>p===home||!w.geo?.interiors&&active.has(p.id)&&p.walls.some(e=>distance2(player,e.a,e.b)<1.9**2))
+  const cutSet=new Set(cutLayers.map(v=>v.plan.id))
+  for(const {plan:p} of cutLayers){
+   const index=w.sites.findIndex(s=>s.plan===p.id),isHere=p===home
+   const floor=w.geo?.interiors?floorOf(scene,p):undefined
+   const parts=(floor?.facade??p.walls).slice().sort((a,b)=>depth(pointOf(a))-depth(pointOf(b)))
    for(const s of parts)queueWall(p,s)
    if(isHere&&w.geo?.interiors){
     if(floor)paintRooms(w,id,p,floor,tools,queueWall)
     else if(w.geo.legacyHalls?.includes(p.id))fixtures(p,index)
    }else if(!w.geo?.interiors&&(isHere||p.access&&distance(p.access,player)<3))fixtures(p,index)
-  }else{
-   // A narrow street may put the hero behind a foreground roof. Reveal the silhouette.
-   const obscures=inShape({x:player.x+Math.sign(M[1])*3.1,y:player.y+Math.sign(M[3])*3.1},p.shape)
-   const paint=()=>{for(const s of parts)wall(p,s,false);paving(p,3.1,true)}
-   if(occluding.has(p.id))fadedExteriors.push(()=>fadeOccupied(p,paint))
+  }
+  const outside=visible.filter(layer=>!cutSet.has(layer.plan.id))
+  if(outside.length){
+   // The original single-storey reveal remains exact; tall structures may
+   // obscure the actor from any real floor slab, not just ground+3.1m.
+   const obscures=outside.some(({plan:p,base,top})=>{
+    const covers=(h:number)=>inShape({x:player.x+signs.x*h,y:player.y+signs.y*h},p.shape)
+    return covers(top)||(family.plans.length>1&&(covers(base)||covers((top+base)/2)))
+   })
+   const paint=()=>{
+    for(const layer of outside){
+     const {plan:p,base,top,roofs}=layer
+     const floor=w.geo?.interiors?layoutMap(scene).results.get(p.id)?.floor:undefined
+     const parts=(floor?.facade??p.walls).slice().sort((a,b)=>depth(pointOf(a))-depth(pointOf(b)))
+     for(const s of parts)wall(p,s,false,true,base)
+     for(const shape of roofs)paving(p,top,true,shape)
+    }
+   }
+   if(occluding.has(family.id))fadedExteriors.push(()=>fadeOccupied(primary,paint))
    else{
-    const van=w.sites[1],b=p.bounds
-    // A roof's 3.1m height plus the car hull projects at most a few
-    // metres across the ground. Ignore distant footprints before mask work.
-    if(!obscures&&b.left<van.x+12&&b.right>van.x-12&&b.bottom<van.y+12&&b.top>van.y-12)tools.vehicleOccluders?.push(p)
+    if(!obscures)tools.vehicleOccluders?.push(...outside)
     c.save();if(obscures)c.globalAlpha=.48;paint();c.restore()
    }
   }
-  if(!isHere&&(index>=0||close)){
+  const p=primary,index=w.sites.findIndex(s=>s.plan===p.id),close=p.level===level&&p.walls.some(e=>distance2(player,e.a,e.b)<1.9**2)
+  if(p!==home&&(index>=0||close)){
    let name=index>=0?localNames(w)[index]:roleName(p.uses[0]?.kind??p.kind)
    if(index===3||p.uses.some(u=>u.kind==='police'))name+=' · '+(p.area>=180?'районный':'малый')
    const spot=p.approach??p.anchor
-   const [u,v]=pos(spot,4.7)
+   const [u,v]=pos(spot,4.7+Math.max(0,family.frontier-level)*storeyHeight)
    if(u>0&&u<W&&v>0&&v<H)label(u,v,name+(index===0&&w.power?' • 220 В':''),index===goal?'#ffbf6a':'#edecd6')
   }
  }

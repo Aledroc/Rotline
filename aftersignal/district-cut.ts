@@ -1,6 +1,7 @@
 import {axis,leftNormal,offset,inShape,inRing,lerp,edges,turn,clearance,xy as pairPoint,type Pair,type Shape} from './worldgen/shape.ts'
 import type {XY} from './worldgen/spatial.ts'
 import type {Plan,Piece} from './worldgen/scene.ts'
+import type {ExteriorLayer} from './district-stack.ts'
 /** A cutaway is a property of a whole supporting wall line, not of its
  * individual window/door/solid fragments. Closing or breaking a window cannot
  * change the cut plane. Exterior foreground sides are determined by the true
@@ -37,26 +38,26 @@ export function wallRenderStrips(wall:Piece):readonly Piece[]{
 // Broad phase only: the precise occupied mask uses the actual rings+holes.
 type Project=(x:number,y:number,h?:number)=>number[]
 type ScreenBounds={left:number,right:number,top:number,bottom:number}
-export function projectionBounds(shape:Shape,project:Project,height:number):ScreenBounds{
+export function projectionBounds(shape:Shape,project:Project,height:number,base=0):ScreenBounds{
  let left=Infinity,right=-Infinity,top=Infinity,bottom=-Infinity
- for(const [x,y] of shape[0])for(const h of height?[0,height]:[0]){
+ for(const [x,y] of shape[0])for(const h of height!==base?[base,height]:[base]){
   const [u,v]=project(x,y,h)
   left=Math.min(left,u);right=Math.max(right,u);top=Math.min(top,v);bottom=Math.max(bottom,v)
  }
  return {left,right,top,bottom}
 }
-export function overlapsOccupiedProjection(shape:Shape,project:Project,occupied:ScreenBounds){
- const b=projectionBounds(shape,project,3.1)
+export function overlapsOccupiedProjection(shape:Shape,project:Project,occupied:ScreenBounds,base=0,top=3.1){
+ const b=projectionBounds(shape,project,top,base)
  return b.left<occupied.right&&b.right>occupied.left&&b.top<occupied.bottom&&b.bottom>occupied.top
 }
 
 // A broad phase box alone clips many harmless neighbors. Detect genuine
 // screen-space intersection between the occupied floor and the roof or
 // swept facade, respecting holes and ignoring edge-only contact.
-export function occupiedSilhouetteOverlap(shape:Shape,occupied:Shape,project:Project){
+export function occupiedSilhouetteOverlap(shape:Shape,occupied:Shape,project:Project,base=0,top=3.1){
  const mask=occupied.map(r=>r.map(([x,y])=>project(x,y,0) as Pair))
- const roof=shape.map(r=>r.map(([x,y])=>project(x,y,3.1) as Pair))
- const ground=shape.map(r=>r.map(([x,y])=>project(x,y,0) as Pair))
+ const roof=shape.map(r=>r.map(([x,y])=>project(x,y,top) as Pair))
+ const ground=shape.map(r=>r.map(([x,y])=>project(x,y,base) as Pair))
  const crosses=(a:XY,b:XY,c:XY,d:XY)=>turn(a,b,c)*turn(a,b,d)<-1e-5&&turn(c,d,a)*turn(c,d,b)<-1e-5
  const maskEdges=edges(mask)
  const overlap=(a:Shape)=>a[0].some(v=>clearance(pairPoint(v),mask)>.25)||mask[0].some(v=>clearance(pairPoint(v),a)>.25)||
@@ -94,8 +95,8 @@ export function nearDepthRing(ring:Pair[],threshold:number):Pair[]{
  * actual ground depth. A whole-building sort key is incorrect at the sides
  * of large or L-shaped footprints. Clip only nearby intersecting silhouettes,
  * never alter collision, ownership or hidden-room state. */
-export function clipVehicleBehindExteriors(c:CanvasRenderingContext2D,plans:readonly Plan[],project:Project,vehicle:{x:number,y:number,frontDepth:number},k:number){
- const {width:W,height:H}=c.canvas,roofHeight=3.1,extent=k*5
+export function clipVehicleBehindExteriors(c:CanvasRenderingContext2D,plans:readonly (Plan|ExteriorLayer)[],project:Project,vehicle:{x:number,y:number,frontDepth:number},k:number){
+ const {width:W,height:H}=c.canvas,extent=k*5
  const aabb={left:vehicle.x-extent,right:vehicle.x+extent,top:vehicle.y-4*k,bottom:vehicle.y+2*k}
  let masks=0,hidesBody=false
  const cut=(rings:Pair[][])=>{
@@ -111,18 +112,18 @@ export function clipVehicleBehindExteriors(c:CanvasRenderingContext2D,plans:read
   }
   c.clip('evenodd');masks++
  }
- for(const p of plans){
-  const b=projectionBounds(p.shape,project,roofHeight)
-  if(b.right<=aabb.left||b.left>=aabb.right||b.bottom<=aabb.top||b.top>=aabb.bottom||b.bottom<=vehicle.frontDepth)continue
-  const roof=p.shape.map(r=>nearDepthRing(r.map(([x,y])=>project(x,y,roofHeight) as Pair),vehicle.frontDepth-roofHeight*k))
-  cut(roof)
+ for(const layer of plans){
+  const p='plan' in layer?layer.plan:layer,base='plan' in layer?layer.base:0,top='plan' in layer?layer.top:3.1,roofs='plan' in layer?layer.roofs:[p.shape]
+  const b=projectionBounds(p.shape,project,top,base)
+  if(b.right<=aabb.left||b.left>=aabb.right||b.bottom<=aabb.top||b.top>=aabb.bottom||b.bottom+base*k<=vehicle.frontDepth)continue
+  for(const shape of roofs)cut(shape.map(r=>nearDepthRing(r.map(([x,y])=>project(x,y,top) as Pair),vehicle.frontDepth-top*k)))
   for(const ring of p.shape)for(let i=0;i<ring.length;i++){
    const a=ring[i],z=ring[(i+1)%ring.length],u=project(a[0],a[1]) as Pair,v=project(z[0],z[1]) as Pair
    if(Math.max(u[1],v[1])<=vehicle.frontDepth||Math.max(u[0],v[0])<aabb.left||Math.min(u[0],v[0])>aabb.right)continue
    let first:Pair=u,last:Pair=v
    if(u[1]<=vehicle.frontDepth){const t=(vehicle.frontDepth-u[1])/(v[1]-u[1]);first=[u[0]+(v[0]-u[0])*t,vehicle.frontDepth]}
    if(v[1]<=vehicle.frontDepth){const t=(vehicle.frontDepth-v[1])/(u[1]-v[1]);last=[v[0]+(u[0]-v[0])*t,vehicle.frontDepth]}
-   cut([[first,last,[last[0],last[1]-roofHeight*k],[first[0],first[1]-roofHeight*k]]])
+   cut([[[first[0],first[1]-base*k],[last[0],last[1]-base*k],[last[0],last[1]-top*k],[first[0],first[1]-top*k]]])
   }
  }
  return {masks,hidesBody}
