@@ -143,3 +143,6 @@ Accepted [CI 52903832490](https://github.com/Aledroc/Rotline/actions/runs/529038
 
 ### Q2.6a role-based exteriors and accurate approaches
 CDDA [MAPGEN.md at 74a0eb1d](https://github.com/CleverRaven/Cataclysm-DDA/blob/74a0eb1dd613b602df297abce03901c023e20e56/doc/JSON/MAPGEN.md), map.cpp/mapgen.cpp CC BY-SA design. PZ official design overview; Leaflet BSD2 v1.9.4 Canvas.js even-odd polygon filling (d15112c9), native existing Plan and Canvas projection reused with original art; no imported mapping renderer. Local strict TypeScript and three actual geometry tests PASS; paired real game renderer A/B and actual camera frames pending.
+
+Accepted [CI 52904527346](https://github.com/Aledroc/Rotline/actions/runs/52904527346): 470/470, actual native three building views and paired draw cost +0.6–1.4ms p95, real routes unchanged, no server work/extra dependency. Visual details only, full rich world remains open.
+CPU7 exact early detection rejection investigated locally; no measurable win, source not published. Existing algorithm retained.
