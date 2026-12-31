@@ -181,3 +181,7 @@ Existing MIT [fast-json-patch 3.1.1](https://github.com/Starcounter-Jack/JSON-Pa
 
 ### Q2.11a ambience
 [CDDA sounds.cpp pinned](https://github.com/CleverRaven/Cataclysm-DDA/blob/74a0eb1dd613b602df297abce03901c023e20e56/src/sounds.cpp) `sfx::do_ambient` CC BY-SA conceptual separation of weather/indoor/outdoor channels; [PZ developer Noiseworks](https://projectzomboid.com/blog/news/2021/05/bohemian-rhapzedy/) design reference. Existing WebAudio foley, weatherSampler and geometry reused; native AudioBufferSource, BiquadFilter, AudioParam ramps. Original noise textures, no copied sound/music or code, no dependency. Real local analyser two profiles.
+
+
+### Q2.9b workshop resident
+CDDA [npc.cpp](https://github.com/CleverRaven/Cataclysm-DDA/blob/74a0eb1dd613b602df297abce03901c023e20e56/src/npc.cpp), NPC activities conceptual reference CC BY-SA; PZ [The Zuckerverse](https://projectzomboid.com/blog/news/2022/03/the-zuckerverse/) historical design reference only. [Yuka 10591304 MIT](https://github.com/Mugen87/yuka/tree/10591304811222d6856020d5de129b39ef43b58d) considered, not added because existing interiorPath/pass/traversable/setOpen already exact. Native rig, original art and bounded schedule. No new dependency.
