@@ -2,7 +2,7 @@ import type {World} from '../sim.ts'
 import {roomOptions,exactIntentOf,type Intent,type Option} from './actions.ts'
 import {TapHold,choiceKey,chooseAt,emptySelection,exactChoice,reconcileSelection,selectedIndex,type PrimaryTicket,type Preferred} from './context.ts'
 
-export function roomMenu(node:HTMLElement,submit:(command:Intent)=>void){
+export function roomMenu(node:HTMLElement,submit:(command:Intent)=>void,keyHint=(s:string)=>s){
  let items:Option[]=[],selection=emptySelection(),last='',preferred:Preferred|undefined
  let returnFocus:HTMLElement|undefined,menu:HTMLElement|undefined,feedback:HTMLElement|undefined
  const gesture=new TapHold<PrimaryTicket|undefined>({
@@ -41,7 +41,7 @@ export function roomMenu(node:HTMLElement,submit:(command:Intent)=>void){
   // The key comes from the actual row, not its position in a rebuilt list.
   const option=exactChoice(items,key)
   if(!option){
-   if(feedback&&!selection.stale)feedback.textContent=items.find(v=>choiceKey(v)===key)?.reason??'Выберите доступное действие.'
+   if(feedback&&!selection.stale)feedback.textContent=keyHint(items.find(v=>choiceKey(v)===key)?.reason??'Выберите доступное действие.')
    return
   }
   const intent=exactIntentOf(option)
@@ -82,14 +82,14 @@ export function roomMenu(node:HTMLElement,submit:(command:Intent)=>void){
    button.type='button';button.dataset.choice=key
    button.setAttribute('role','menuitem')
    button.setAttribute('aria-disabled',String(!!a.reason))
-   button.textContent=a.label+(a.label.includes(a.object)||a.object==='Дверь'?'':' · '+a.object)
+   button.textContent=keyHint(a.label)+(a.label.includes(a.object)||a.object==='Дверь'?'':' · '+a.object)
    const details=document.createElement('span')
    const time=a.seconds?String(a.seconds).replace('.',',')+' с':'сразу'
    const hands=a.hands===0?'без рук':a.hands===1?'1 рука':'2 руки'
    details.textContent=[time,hands,a.noise?'шум '+a.noise+' м':'тихо',a.tool].filter(Boolean).join(' · ')
    button.append(details)
    if(a.reason){
-    const reason=document.createElement('small');reason.textContent=a.reason;button.append(reason)
+    const reason=document.createElement('small');reason.textContent=keyHint(a.reason);button.append(reason)
    }
    button.onclick=()=>{
     // Clicking an updated row is a NEW explicit choice; a stale detached

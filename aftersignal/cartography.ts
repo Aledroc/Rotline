@@ -80,7 +80,7 @@ export function zoomMap(amount:number){
  mapView.zoom=Math.max(1,Math.min(8,mapView.zoom*Math.exp(-amount*.002)))
  if(mapView.zoom===1)mapView.x=mapView.y=0
 }
-export function gameMap(c:Context,w:World,scene:Scene,player:string,goal:number){
+export function gameMap(c:Context,w:World,scene:Scene,player:string,goal:number,mapKey='M'){
  const W=c.canvas.width,H=c.canvas.height,p=w.players[player]
  const font=document.body.classList.contains('large')?22:16
  const side=Math.min(340,Math.floor(W*.3)),margin=22
@@ -171,6 +171,6 @@ export function gameMap(c:Context,w:World,scene:Scene,player:string,goal:number)
  }
  line('1–5   Пешком   /   Shift + 1–5   Фургон',H-121)
  line('Колесо   Масштаб ×'+mapView.zoom.toFixed(1),H-84)
- line(floorAt(w,p)?'Tab   План этажа   /   M   Закрыть':'M   Закрыть карту',H-46,'#ffc475')
+ line(floorAt(w,p)?'Tab   План этажа   /   '+mapKey+'   Закрыть':mapKey+'   Закрыть карту',H-46,'#ffc475')
  c.restore()
 }

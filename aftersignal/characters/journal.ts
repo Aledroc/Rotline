@@ -1,7 +1,7 @@
 import {skills,skillKeys,traits,type Skill} from './catalog.ts'
 import {choices,cost,day,type Track,type Sheet} from './growth.ts'
 import {btn,fmt,get,selected,tag} from './ui.ts'
-export function journal(send:(packet:object)=>void){
+export function journal(send:(packet:object)=>void,toggleCode=()=> 'KeyJ'){
  const el=get<HTMLDialogElement>('career'),list=get('skillList'),detail=get('specialization'),log=get('experience')
  let skill:Skill='mechanics',sheet:Sheet|undefined,tick=0
  const shown=()=>el.open
@@ -11,7 +11,7 @@ export function journal(send:(packet:object)=>void){
  el.onclose=()=>send({type:'Journal',open:false})
  el.onkeydown=e=>{
   if(e.ctrlKey||e.altKey||e.metaKey)return
-  if(e.code==='KeyJ'){close();e.preventDefault();return}
+  if(e.code===toggleCode()){close();e.preventDefault();e.stopPropagation();return}
   if(!['ArrowUp','ArrowDown','KeyX','KeyQ'].includes(e.code)||!sheet)return
   e.preventDefault()
   const direction=e.code==='ArrowUp'||e.code==='KeyQ'?-1:1

@@ -1,17 +1,18 @@
 /** Optional training-only UI. It never submits game actions, changes a
  * mission, pauses time, or reads unconfirmed client-side prediction. */
 import type {World} from '../sim.ts'
+import type {InputBindings} from '../input/bindings.ts'
 import type {InventoryView,Receipt,Request} from '../inventory/model.ts'
 import {localWalls,isOpen,traversable,type Scene} from '../worldgen/scene.ts'
 import {intersects} from '../worldgen/shape.ts'
 import {trainingProgress,lootRequestProof,lootReceiptProof,type LootProof,type WalkEvidence,type Lesson} from './progress.ts'
-const copy:Record<Lesson,string>={
- walk:'W A S D · пройдите несколько метров. Shift — бег.',
- door:'Подойдите к двери. E открывает её; пройдите через проём.',
- loot:'I → Рядом. Осмотрите контейнер или поднимите вещь с земли.',
- health:'H · проверьте состояние тела, раны и потребности.',
- journal:'J · взгляните на навыки. Мир сохраняется при выходе.'
-}
+const copy=(keys:InputBindings):Record<Lesson,string>=>({
+ walk:keys.movementLabel()+' · пройдите несколько метров. '+keys.label('ShiftLeft')+' — бег.',
+ door:'Подойдите к двери. '+keys.label('KeyE')+' открывает её; пройдите через проём.',
+ loot:keys.label('KeyI')+' → Рядом. Осмотрите контейнер или поднимите вещь с земли.',
+ health:keys.label('KeyH')+' · проверьте состояние тела, раны и потребности.',
+ journal:keys.label('KeyJ')+' · взгляните на навыки. Мир сохраняется при выходе.'
+})
 function crossing(scene:Scene,w:World,a:WalkEvidence,b:WalkEvidence){
  // A real walking segment across an open exterior or internal door/arch.
  // No mark on a window jump, teleport, stair or a teammate's door action.
@@ -19,7 +20,7 @@ function crossing(scene:Scene,w:World,a:WalkEvidence,b:WalkEvidence){
  const reach=Math.hypot(b.x-a.x,b.y-a.y)+.4
  return localWalls(w,a,reach).some(e=>(e.kind==='door'||e.kind==='arch')&&isOpen(w,e,scene)&&intersects(a,b,e.a,e.b))
 }
-export function trainingCoach(profile:string,hud:HTMLElement,kit:HTMLElement,onChoice:()=>void){
+export function trainingCoach(profile:string,hud:HTMLElement,kit:HTMLElement,onChoice:()=>void,bindings:InputBindings){
  const model=trainingProgress(profile,localStorage)
  const box=document.createElement('aside');box.id='trainingCoach';box.hidden=true
  box.setAttribute('aria-label','Учебный маршрут')
@@ -46,13 +47,13 @@ export function trainingCoach(profile:string,hud:HTMLElement,kit:HTMLElement,onC
  let pending:LootProof|undefined,view:InventoryView|undefined,stamp='',canLearn=false
  function paint(){
   const state=model.state(),current=model.current(),count=model.count()
-  const key=[model.connected(),state.done,state.skipped].join(':')
+  const key=[model.connected(),state.done,state.skipped,bindings.revision()].join(':')
   if(key===stamp)return
   stamp=key;box.hidden=!model.connected()
   box.dataset.lesson=current??'complete';box.dataset.count=String(count)
   box.dataset.mode=state.skipped?'skipped':current?'active':'complete'
   title.textContent=state.skipped?'Обучение · '+count+'/5':current?'Первый выход · '+(count+1)+'/5':'Обучение пройдено'
-  text.textContent=state.skipped?'':current?copy[current]:'Следуйте цели «Зелёная лампа».'
+  text.textContent=state.skipped?'':current?copy(bindings)[current]:'Следуйте цели «Зелёная лампа».'
   text.hidden=state.skipped
   skip.hidden=!current||state.skipped;resume.hidden=!state.skipped;repeat.hidden=!!current&&!state.skipped
   hint.hidden=!model.active()||current!=='loot'
@@ -71,7 +72,7 @@ export function trainingCoach(profile:string,hud:HTMLElement,kit:HTMLElement,onC
  }
  function disconnect(){model.connection(false);pending=undefined;view=undefined;canLearn=false;paint()}
  return {
-  observe,disconnect,
+  observe,disconnect,refresh:paint,
   inventory(v:InventoryView,shown:boolean){view=shown&&model.active()?v:undefined},
   request(packet:object){if(canLearn&&model.active())pending=lootRequestProof(view,packet as Partial<Request>,profile)??pending},
   receipt(r:Receipt){

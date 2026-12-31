@@ -2,13 +2,13 @@ import type {PrimaryTicket} from './context.ts'
 
 /** One small existing HUD region. Keep actual buttons mounted while a
  * prompt updates so keyboard/pointer focus is not lost every snapshot. */
-export function contextPrompt(node:HTMLElement,submit:(ticket:PrimaryTicket)=>void,open:()=>void,cancel:()=>void){
+export function contextPrompt(node:HTMLElement,submit:(ticket:PrimaryTicket)=>void,open:()=>void,cancel:()=>void,keyLabel=()=> 'E',hint=(s:string)=>s){
  let value:PrimaryTicket|undefined,mode=''
  const primary=document.createElement('button'),more=document.createElement('button'),stop=document.createElement('button')
  for(const button of [primary,more,stop])button.type='button'
  primary.className='context-primary';more.className='context-more';stop.className='context-stop'
  more.setAttribute('aria-haspopup','menu');more.setAttribute('aria-controls','actions')
- more.setAttribute('aria-label','Выбрать действие рядом без удержания E')
+ more.setAttribute('aria-label','Выбрать действие рядом без удержания '+keyLabel())
  primary.onclick=()=>{if(value&&!value.reason)submit(value)}
  more.onclick=open
  stop.textContent='Esc · Прервать';stop.onclick=cancel
@@ -38,19 +38,20 @@ export function contextPrompt(node:HTMLElement,submit:(ticket:PrimaryTicket)=>vo
    more.hidden=!count
    primary.disabled=!!ticket?.reason
    primary.setAttribute('aria-disabled',String(!!ticket?.reason))
-   text(primary,ticket?'E · '+(ticket.detail??ticket.label):'')
-   text(more,count>0?(ticket?'Список ('+count+')':'Действия рядом ('+count+')')+' · E удержать':'')
+   more.setAttribute('aria-label','Выбрать действие рядом без удержания '+keyLabel())
+   text(primary,ticket?keyLabel()+' · '+hint(ticket.detail??ticket.label):'')
+   text(more,count>0?(ticket?'Список ('+count+')':'Действия рядом ('+count+')')+' · '+keyLabel()+' удержать':'')
    const info=ticket?.reason??(ticket?.seconds!==undefined?
     [ticket.seconds?String(ticket.seconds).replace('.',',')+' с':'сразу',ticket.noise?'шум '+ticket.noise+' м':'тихо',
      ticket.hands===2?'2 руки':ticket.hands===1?'1 рука':'без рук'].filter(Boolean).join(' · '):'')
-   text(detail,info)
+   text(detail,hint(info))
    detail.hidden=!info
   },
   message(textValue:string){
    value=undefined
    if(!textValue){clear();return}
    node.classList.remove('busy','context-blocked');node.style.removeProperty('--done')
-   setMode('message',[message]);text(message,textValue)
+   setMode('message',[message]);text(message,hint(textValue))
   },
   busy(label:string,remaining:number,progress:number){
    value=undefined

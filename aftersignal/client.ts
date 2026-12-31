@@ -1,4 +1,5 @@
 import {controlHelp} from './controls-help.ts'
+import {inputBindings} from './input/bindings.ts'
 import {trainingCoach} from './tutorial/coach.ts'
 import {newId} from './uuid.ts'
 import {snapshotReader} from './network/snapshots.ts'
@@ -81,6 +82,7 @@ textSize(localStorage.getItem('large')==='true')
 $('scale').onclick=()=>textSize(!document.body.classList.contains('large'))
 const slot=new URLSearchParams(location.search).get('player')
 const id=slot?(localStorage['after-'+slot]??=newId()):(sessionStorage.player??=newId())
+const bindings=inputBindings(id,localStorage)
 const skySample=weatherSampler(),precipitation=makePrecipitation()
 let w:World&{roomCapacity?:number,inputAck?:number,motionGrant?:MotionGrant},ws:WebSocket,ac:AudioContext,angle=0,bag=false,zoom=21
 let mouse={x:0,y:0},aiming=false,lastAimSent=0
@@ -161,18 +163,18 @@ function captureVisual(){
  })
  if(predictionEnabled)predictor.accept({point:p,tick:w.t,ack:w.inputAck,serial:motionSerial,life:p.vital.life,topology},w.motionGrant,capturedAt)
 }
-const actions=roomMenu($('actions'),submitRoomIntent)
-const usePrompt=contextPrompt($('use'),submitContext,openContextMenu,()=>send('Escape'))
-const coach=trainingCoach(id,$('hud'),$('kit'),()=>{aiming=false;keys.clear();send()})
-const pack=inventoryPanel(packet=>{if(ws?.readyState===1){coach.request(packet);ws.send(JSON.stringify(packet))}})
+const actions=roomMenu($('actions'),submitRoomIntent,bindings.hints)
+const usePrompt=contextPrompt($('use'),submitContext,openContextMenu,()=>send('Escape'),()=>bindings.label('KeyE'),bindings.hints)
+const coach=trainingCoach(id,$('hud'),$('kit'),()=>{aiming=false;keys.clear();send()},bindings)
+const pack=inventoryPanel(packet=>{if(ws?.readyState===1){coach.request(packet);ws.send(JSON.stringify(packet))}},()=>bindings.physical('KeyI'),bindings.hints)
 const reloadChoices=reloadMenu($('reloadChoices'),()=>{if(ws?.readyState===1)ws.send(JSON.stringify({type:'ReloadOptions'}))},source=>{if(ws?.readyState===1)ws.send(JSON.stringify({x:0,y:0,key:'KeyR',reloadSource:source}))})
 const keys=new Set<string>(),turns=new Map<string,number>()
 const roster=editor(id,()=>selected(),()=>{
  ac??=new AudioContext();ac.resume();return ac
 })
-const career=journal(packet=>{if(ws?.readyState===1)ws.send(JSON.stringify(packet))})
+const career=journal(packet=>{if(ws?.readyState===1)ws.send(JSON.stringify(packet))},()=>bindings.physical('KeyJ'))
 const rules=gameRules(()=>selected())
-const health=healthPanel(id,packet=>{if(ws?.readyState===1)ws.send(JSON.stringify(packet))},roster.successor)
+const health=healthPanel(id,packet=>{if(ws?.readyState===1)ws.send(JSON.stringify(packet))},roster.successor,()=>bindings.physical('KeyH'),()=>bindings.label('KeyH'),bindings.hints)
 let activeAtmosphere:ReturnType<typeof ambientAudio>|undefined
 const ambience=ambienceMenu(prefs=>activeAtmosphere?.settings(prefs))
 function toggleAmbience(){
@@ -191,7 +193,7 @@ function openHealth(){
  health.open()
 }
 $('injuryHint').onclick=openHealth
-const help=controlHelp($('openControls'),$('controlsWindow') as HTMLDialogElement,$('closeControls'),$('controlGroups'),()=>{aiming=false;actions.close();reloadChoices.close();keys.clear();send()})
+const help=controlHelp($('openControls'),$('controlsWindow') as HTMLDialogElement,$('closeControls'),$('controlGroups'),()=>{aiming=false;actions.close();reloadChoices.close();keys.clear();send()},bindings,()=>{coach.refresh();if(w&&!$('hud').hidden)draw()})
 const recovery=new RecoveryPlan()
 let retryTimer:number|undefined,finishSession:((code:number,refreshRules?:boolean)=>void)|undefined,pageLeaving=false
 function lockSessionMenu(locked:boolean){
@@ -437,19 +439,25 @@ function send(key='',ticket?:PrimaryTicket){
 window.addEventListener('rotline-resist-mode',()=>send())
 window.addEventListener('resize',()=>{if(w&&!$('hud').hidden)draw();send()})
 onkeydown=e=>{
- if(e.code==='F1'){e.preventDefault();if(!e.repeat&&w&&!$('hud').hidden&&!ambience.shown())help.toggle();return}
- if(help.shown()){if(e.code==='F2'){e.preventDefault();textSize(!document.body.classList.contains('large'))}return}
+ const raw=e.code,code=bindings.canonical(raw)
+ if(e.defaultPrevented)return
+ if(raw==='F1'){e.preventDefault();if(!e.repeat&&w&&!$('hud').hidden&&!ambience.shown())help.toggle();return}
+ if(help.shown()){if(raw==='F2'){e.preventDefault();textSize(!document.body.classList.contains('large'))}return}
  // Native Enter/Space activate a focused HUD action button exactly once.
  // Tab inside this region is real keyboard navigation, not bag toggling.
- if((usePrompt.owns(e.target)||help.owns(e.target)||coach.owns(e.target)||e.target===$('leaveSession')||e.target===$('cancelReconnect')||e.target===$('ambienceStart')||e.target===$('ambienceHud'))&&['Enter','Space','Tab'].includes(e.code)){
-  if(e.repeat&&e.code!=='Tab')e.preventDefault()
+ if((usePrompt.owns(e.target)||help.owns(e.target)||coach.owns(e.target)||e.target===$('leaveSession')||e.target===$('cancelReconnect')||e.target===$('ambienceStart')||e.target===$('ambienceHud'))&&['Enter','Space','Tab'].includes(raw)){
+  if(e.repeat&&raw!=='Tab')e.preventDefault()
   return
  }
  if(e.repeat)return
- if(e.code==='F4'&&!e.altKey&&!e.ctrlKey&&!e.metaKey){e.preventDefault();toggleAmbience();return}
- if(ambience.shown()){if(e.code==='Escape'){e.preventDefault();ambience.close()}return}
- if(e.code==='F2'){e.preventDefault();textSize(!document.body.classList.contains('large'));return}
- if(!w||$('hud').hidden||document.hidden||career.shown())return
+ if(raw==='F4'&&!e.altKey&&!e.ctrlKey&&!e.metaKey){e.preventDefault();toggleAmbience();return}
+ if(ambience.shown()){if(raw==='Escape'){e.preventDefault();ambience.close()}return}
+ if(raw==='F2'){e.preventDefault();textSize(!document.body.classList.contains('large'));return}
+ if(!w||$('hud').hidden||document.hidden)return
+ if(career.shown()){
+  if(raw===bindings.physical('KeyJ')&&!e.ctrlKey&&!e.altKey&&!e.metaKey){e.preventDefault();career.close()}
+  return
+ }
  if(health.shown()){
   if(health.key(e))e.preventDefault()
   return
@@ -458,22 +466,24 @@ onkeydown=e=>{
   if(pack.key(e))e.preventDefault()
   return
  }
- if(e.code==='KeyH'&&!e.altKey&&!e.ctrlKey&&!e.metaKey){
+ if(!code)return
+ if(bindings.assigned(raw)&&!e.ctrlKey&&!e.altKey&&!e.metaKey)e.preventDefault()
+ if(code==='KeyH'&&!e.altKey&&!e.ctrlKey&&!e.metaKey){
   e.preventDefault();openHealth();draw();return
  }
- if(w.players[id].vital.deceased||e.ctrlKey||e.metaKey||e.altKey&&e.code!=='AltLeft')return
- if(e.code==='KeyJ'&&!e.altKey&&!e.ctrlKey&&!e.metaKey){
+ if(w.players[id].vital.deceased||e.ctrlKey||e.metaKey||e.altKey&&code!=='AltLeft')return
+ if(code==='KeyJ'&&!e.altKey&&!e.ctrlKey&&!e.metaKey){
   e.preventDefault();aiming=false;actions.close();reloadChoices.close();bag=false;showFloor=showMap=false;keys.clear();send()
   career.open(w.t);draw();return
  }
- if(e.code==='KeyI'&&!e.altKey&&!e.ctrlKey&&!e.metaKey){
+ if(code==='KeyI'&&!e.altKey&&!e.ctrlKey&&!e.metaKey){
   e.preventDefault();aiming=false;actions.close();reloadChoices.close();bag=false;showFloor=showMap=false;keys.clear();send()
   pack.open(w.players[id].hp);draw();return
  }
- if(reloadChoices.input(e.code)){e.preventDefault();return}
- if(actions.input(e.code,e.shiftKey)){e.preventDefault();if(!actions.visible())draw();return}
- if(e.code==='AltLeft'||e.code==='Space'){e.preventDefault()}
- if(e.code==='Tab'){
+ if(reloadChoices.input(raw)){e.preventDefault();return}
+ if(actions.input(raw===bindings.physical('KeyE')?'KeyE':raw==='KeyE'?'':raw,e.shiftKey)){e.preventDefault();if(!actions.visible())draw();return}
+ if(code==='AltLeft'||code==='Space'){e.preventDefault()}
+ if(code==='Tab'){
   e.preventDefault()
   if(showMap){
    if(floorAt(w,w.players[id]))showFloor=!showFloor
@@ -482,10 +492,10 @@ onkeydown=e=>{
   }
   bag=!bag
  }
- if(e.code==='KeyR'&&!showMap){
+ if(code==='KeyR'&&!showMap){
   e.preventDefault();actions.close();reloadChoices.begin(()=>{aiming=false;actions.close();keys.clear();send();bag=false});return
  }
- if(e.code==='KeyE'&&!showMap){
+ if(code==='KeyE'&&!showMap){
   e.preventDefault();reloadChoices.close()
   const actor=w.players[id],context=readContext()
   if(context.allowed){
@@ -497,52 +507,53 @@ onkeydown=e=>{
   }else if(context.primary)submitContext(context.primary)
   return
  }
- if(bag&&['ArrowUp','ArrowDown'].includes(e.code)){
+ if(bag&&['ArrowUp','ArrowDown'].includes(raw)){
  e.preventDefault()
  const size=inventory().length||1
- choice=(choice+(e.code==='ArrowUp'?-1:1)+size)%size
+ choice=(choice+(raw==='ArrowUp'?-1:1)+size)%size
  return
  }
- if(e.code==='KeyP'&&!bag)return
- if(e.code==='Escape'){
+ if(code==='KeyP'&&!bag)return
+ if(code==='Escape'){
   if(aiming){aiming=false;send()}
   if(w.players[id].job||w.players[id].packing||w.players[id].vital.job||w.players[id].vital.drag||w.players[id].weaponLoad||w.players[id].weaponCycle==='cycling'||w.players[id].weaponFault==='clearing')send('Escape')
   actions.close();bag=false;showMap=showFloor=false
  }
- if(e.code==='KeyM'){
+ if(code==='KeyM'){
   aiming=false;actions.close();reloadChoices.close();showMap=!showMap;showFloor=false;keys.clear();send();draw();return
  }
  if(showMap){
   if(!showFloor&&scene&&ws.readyState===1){
    const dirs=mapView.directions
-   const target=Number(e.code.slice(5))-1
+   const target=Number(raw.slice(5))-1
    const request=(target:number,mode:string,avoid?:string)=>ws.send(JSON.stringify({type:'Route',target,mode,avoid}))
-   if(/^Digit[1-5]$/.test(e.code))request(target,e.shiftKey?'car':'foot')
-   if(e.code==='KeyR'&&dirs?.path){
+   if(/^Digit[1-5]$/.test(raw))request(target,e.shiftKey?'car':'foot')
+   if(raw==='KeyR'&&dirs?.path){
     const road=dirs.path.lanes[Math.floor(dirs.path.lanes.length/2)]
     request(dirs.target,dirs.mode,road)
    }
-   if(e.code==='Backspace')mapView.directions=undefined
+   if(raw==='Backspace')mapView.directions=undefined
   }
   return
  }
- if(e.code==='Digit5'&&!w.sent){send('KeyH');return}
- if(e.code==='KeyQ')angle--
- if(e.code==='KeyX')angle++
- if(e.code==='KeyQ'||e.code==='KeyX')draw()
- if(actions.pending()&&['KeyP','KeyY','KeyN','Digit1','Digit2','Digit3','Digit4','Digit5','KeyT','KeyF','KeyG','KeyH','KeyV','KeyB','KeyL','Space'].includes(e.code))actions.cancelPending()
- keys.add(e.code)
- if(['KeyP','KeyY','KeyN','Digit1','Digit2','Digit3','Digit4','Digit5','KeyT','KeyE','KeyF','KeyR','KeyG','KeyH','KeyV','KeyB','KeyL','Space'].includes(e.code)){send(e.code);if(e.code==='Space')send()}
+ if(code==='Digit5'&&!w.sent){send('KeyH');return}
+ if(code==='KeyQ')angle--
+ if(code==='KeyX')angle++
+ if(code==='KeyQ'||code==='KeyX')draw()
+ if(actions.pending()&&['KeyP','KeyY','KeyN','Digit1','Digit2','Digit3','Digit4','Digit5','KeyT','KeyF','KeyG','KeyH','KeyV','KeyB','KeyL','Space'].includes(code))actions.cancelPending()
+ keys.add(code)
+ if(['KeyP','KeyY','KeyN','Digit1','Digit2','Digit3','Digit4','Digit5','KeyT','KeyE','KeyF','KeyR','KeyG','KeyH','KeyV','KeyB','KeyL','Space'].includes(code)){send(code);if(code==='Space')send()}
  else send()
 }
 onkeyup=e=>{
- keys.delete(e.code)
+ const code=bindings.canonical(e.code)
+ if(code)keys.delete(code)
  if(help.shown()||pack.shown()||career.shown()||health.shown()||ambience.shown())return
- if(e.code==='KeyE'){
+ if(code==='KeyE'){
   const tap=actions.release()
   if(tap?.value)submitContext(tap.value)
  }
- if(e.code==='KeyR'&&reloadChoices.release())send('KeyR')
+ if(code==='KeyR'&&reloadChoices.release())send('KeyR')
  send()
 }
 onblur=()=>{predictor.suspend(performance.now());aiming=false;actions.close();reloadChoices.close();keys.clear();send()}
@@ -638,8 +649,8 @@ function drawFrame(updateHud:boolean){
  const {goal,names,f,course}=routeFrame!
  tags.length=0
  if(showMap&&scene){
-  if(showFloor&&f)planMap(c,w,id,scene,f,course)
-  else gameMap(c,w,scene,id,goal.i)
+  if(showFloor&&f)planMap(c,w,id,scene,f,course,bindings.label('KeyM'))
+  else gameMap(c,w,scene,id,goal.i,bindings.label('KeyM'))
   return
  }
  const a=Math.PI*angle/2,cs=Math.cos(a),sn=Math.sin(a)
@@ -798,7 +809,7 @@ function drawFrame(updateHud:boolean){
  for(const drop of w.drops??[])if(visible(w,p,drop))queue(drop,()=>{
   const [x,y]=xy(drop.x,drop.y)
   drawDrop(c,x,y,drop.definitionId,drop.cart?k*2:k*1.35)
-  if(keys.has('AltLeft'))label(x,y-k*1.6,title(drop.definitionId)+' · I','#99e4c4')
+  if(keys.has('AltLeft'))label(x,y-k*1.6,title(drop.definitionId)+' · '+bindings.label('KeyI'),'#99e4c4')
  })
  const installedGenerator=generatorPublic(w)
  if(installedGenerator&&dist(p,installedGenerator.where)<rad&&visible(w,p,installedGenerator.where))queue(installedGenerator.where,()=>{
@@ -940,7 +951,7 @@ function drawFrame(updateHud:boolean){
  const minutes=(1100+Math.floor(w.t/50))%1440
  const count=Object.values(w.players).filter(a=>a.online).length
  $('clockText').textContent=[Math.floor(minutes/60),minutes%60].map(n=>String(n).padStart(2,'0')).join(':')+'   •   ♥ '+Math.ceil(p.hp)+'   •   '+(w.roomCapacity?count+'/'+w.roomCapacity:'Игроков: '+count)
- $('task').innerHTML='<b>87,4 МГц　/　ЗЕЛЁНАЯ ЛАМПА</b>\n'+goal.text+'\n'+(w.sent?(w.spoiled?'«Партия нагрелась. Принимаю здесь».':'«Вижу вашу лампу. Уже иду».'):(names[goal.i]??"Дом")+' · '+Math.round(dist(p,goal.p))+' м')
+ $('task').innerHTML='<b>87,4 МГц　/　ЗЕЛЁНАЯ ЛАМПА</b>\n'+bindings.hints(goal.text)+'\n'+(w.sent?(w.spoiled?'«Партия нагрелась. Принимаю здесь».':'«Вижу вашу лампу. Уже иду».'):(names[goal.i]??"Дом")+' · '+Math.round(dist(p,goal.p))+' м')
  const home=p.level===0&&dist(p,w.sites[0])<=2.6
  const watts=loadWatts(w)
  const injuries=p.body.map((z,i)=>z.trauma?zones[i]+' · '+z.wound+' · '+Math.ceil(z.trauma)+(z.bandaged?' · бинт':z.loss?' · −'+z.loss+'/с':''):'').filter(Boolean)
@@ -983,7 +994,7 @@ function drawFrame(updateHud:boolean){
  else if(!p.level&&dist(p,bed(w))<=2.4)status.push(canSleep(w,p)?'T · Сон до 4 часов':'Сон недоступен · проверьте угрозы, раны, груз и припасы')
  if(w.sent){
  const run=w.campaign
- $('task').textContent=(w.region.endsWith('~island')?'ДОСТАВКА К ПРИЧАЛУ · ':'ПЕРВЫЙ КОНВОЙ · ')+(run.won?'ДОСТАВЛЕНО':serviceNames(w).join(' / '))+'\n'+goal.text
+ $('task').textContent=(w.region.endsWith('~island')?'ДОСТАВКА К ПРИЧАЛУ · ':'ПЕРВЫЙ КОНВОЙ · ')+(run.won?'ДОСТАВЛЕНО':serviceNames(w).join(' / '))+'\n'+bindings.hints(goal.text)
  if(!run.antenna)status.push(w.spoiled?'Врач остаётся в больнице':'Врач в пути')
  else if(!run.won)status.push('Ответ мастерской · припасы '+run.supplies+'/3 · '+Math.round(dist(p,goal.p))+' м')
  if(run.carrier&&run.deadline)status.push('До срыва рейса '+Math.ceil((run.deadline-w.t)/50)+' игровых мин')
@@ -1016,7 +1027,7 @@ function drawFrame(updateHud:boolean){
  if(p.carry?.support)status.push('Поддерживающая рука · '+title(p.carry.support))
  if(p.carry?.cart)status.push('Тележка · проход от 0,9 м')
  if(p.notice&&p.notice.until>w.t)status.push(p.notice.text)
- if(status.length)$('task').append((f?'':'\n')+status.join('\n'))
+ if(status.length)$('task').append((f?'':'\n')+bindings.hints(status.join('\n')))
  const near=nearContext??readContext(),busy=p.job??p.packing??p.vital.job
  if(p.vital.down)usePrompt.message('H  Помощь · WASD ползти · осталось '+Math.max(0,Math.ceil((p.vital.down.until-w.t)/20))+' с')
  else if(p.vital.deceased)usePrompt.message('H  Создать нового героя')
@@ -1038,7 +1049,7 @@ function drawFrame(updateHud:boolean){
  $('bag').textContent=bag? (jobs[p.profile.role].name+' · '+p.profile.call)+'  /  '+p.ammo+' в оружии\n'+stats+'\n'+injuries.join('\n')+(w.geo?'\nV  Глоток 100 мл   ·   B  Галеты\n\n':'\nV  Вода +20   ·   B  Галеты +15\n\n')+'↑ ↓ выбор · P передать рядом\n'+inventory().map((key,i)=>(choice===i?'▶ ':'')+title(key)+' × '+p.bag[key]).join('\n'):[p.energy<99||warnings.length?stats:'',...warnings,gun].filter(Boolean).join('\n')
  }
  if(showMap){
- c.textAlign='center';c.fillStyle='#f9ecba';c.font='bold 17px Arial';c.fillText('M · Закрыть карту'+(osm?'     © OpenStreetMap contributors · ODbL':''),W/2,H-20)
+ c.textAlign='center';c.fillStyle='#f9ecba';c.font='bold 17px Arial';c.fillText(bindings.label('KeyM')+' · Закрыть карту'+(osm?'     © OpenStreetMap contributors · ODbL':''),W/2,H-20)
  const scale=Math.min(W/320,(H-55)/180,4)
  c.save();c.translate(W/2,H/2);c.scale(scale,scale)
  c.fillStyle='#0a1a1df5';c.fillRect(-145,-83,290,166)

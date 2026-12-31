@@ -52,7 +52,7 @@ export function guideTo(w:World,id:string,f:Interior,goal:Position):Course|undef
  return course
 }
 
-export function planMap(c:CanvasRenderingContext2D,w:World,id:string,scene:Scene,f:Interior,course?:Course){
+export function planMap(c:CanvasRenderingContext2D,w:World,id:string,scene:Scene,f:Interior,course?:Course,mapKey='M'){
  const W=c.canvas.width,H=c.canvas.height,p=w.players[id],plan=scene.plans.get(f.id)!
  const b=f.outline.bounds,ctr=centre(b),large=document.body.classList.contains('large'),size=large?22:16
  const left=34,top=108,wide=W-2*left,tall=H-top-85
@@ -74,7 +74,7 @@ export function planMap(c:CanvasRenderingContext2D,w:World,id:string,scene:Scene
  text(left,40,roleName(f.program.kind)+'    /    Этаж '+(f.level+1),size*1.35,'#f3edcd',W*.57)
  text(left,78,'Сейчас   ·   '+zone.label+(f.simplified?'    /    Открытая планировка':''),size,'#8bdcc5',W*.55)
  text(W-left,40,'ПЛАН ЭТАЖА     /     '+Math.round(width(b))+' × '+Math.round(depth(b))+' м',size*.84,'#94b6ae',W*.41,'right')
- text(W-left,78,'Tab   Карта района      M   Закрыть',size,'#ffcb87',W*.41,'right')
+ text(W-left,78,'Tab   Карта района      '+mapKey+'   Закрыть',size,'#ffcb87',W*.41,'right')
  c.save()
  c.beginPath();c.rect(left,top,wide,tall);c.clip()
  c.lineCap='round'

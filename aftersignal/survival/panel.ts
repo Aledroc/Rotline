@@ -6,7 +6,7 @@ import {diagram,symbol} from './diagram.ts'
 import {localCare,memories,phase,readings,remaining,reserves} from './summary.ts'
 import {needWarning} from './care-session.ts'
 
-export function healthPanel(id:string,send:(packet:object)=>void,create:(fn:(code:string)=>void)=>void){
+export function healthPanel(id:string,send:(packet:object)=>void,create:(fn:(code:string)=>void)=>void,toggleCode=()=> 'KeyH',toggleLabel=()=> 'H',keyHint=(s:string)=>s){
  const popup=get<HTMLDialogElement>('health'),pick=get<HTMLSelectElement>('bodyZone')
  const injured=get('injuryHint'),mild=get('gore'),automatic=get('autoResist')
  const hint=diagram(),art=diagram(i=>select(view!.who,i))
@@ -49,6 +49,7 @@ export function healthPanel(id:string,send:(packet:object)=>void,create:(fn:(cod
  function open(){
   if(shown())return
   display()
+  get('healthReturn').textContent=toggleLabel()+' вернуться · Q / X сменить зону · время идёт'
   state.clear();view=undefined;lastPaint=-1
   get('patients').replaceChildren();get('careActions').replaceChildren()
   get('careMain').hidden=true
@@ -65,7 +66,7 @@ export function healthPanel(id:string,send:(packet:object)=>void,create:(fn:(cod
  popup.oncancel=event=>{event.preventDefault();close()}
  function key(e:KeyboardEvent){
   if(!shown()||get<HTMLDialogElement>('creator').open||e.altKey||e.ctrlKey||e.metaKey)return false
-  if(e.code==='KeyH'||e.code==='Escape'){close();return true}
+  if(e.code===toggleCode()||e.code==='Escape'){close();return true}
   if((e.code==='KeyQ'||e.code==='KeyX')&&view){
    select(patient,((desired>=0?desired:view.zone)+(e.code==='KeyQ'?-1:1)+zones.length)%zones.length)
    return true
@@ -148,7 +149,7 @@ export function healthPanel(id:string,send:(packet:object)=>void,create:(fn:(cod
     const b=btn(action.title,()=>send({type:'Aid',key:action.key,who:v.who,zone:i}))
     b.dataset.op=action.op
     if(action.reason){
-     b.disabled=true;b.append(tag('span',action.reason,'sub'))
+     b.disabled=true;b.append(tag('span',keyHint(action.reason),'sub'))
     }else if(action.ms)b.append(tag('span',fmt(Math.ceil(action.ms/50)/20)+' с · оставайтесь на месте','sub'))
     el.append(b)
    }
@@ -160,7 +161,7 @@ export function healthPanel(id:string,send:(packet:object)=>void,create:(fn:(cod
    progress.value=w.t-job.start
    progress.setAttribute('aria-label',job.label)
   }
-  const feedback=me.notice&&w.t<me.notice.until?me.notice.text:''
+  const feedback=me.notice&&w.t<me.notice.until?keyHint(me.notice.text):''
   if(get('careResponse').textContent!==feedback)get('careResponse').textContent=feedback
   refresh('reserves',[v.water,w.settlement.debt],el=>el.replaceChildren(reserves(w,v)))
   const stats=readings(p).map(([label,num,bad,note])=>({label,num:Math.ceil(num),bad,note}))
@@ -190,7 +191,7 @@ export function healthPanel(id:string,send:(packet:object)=>void,create:(fn:(cod
   if(!injured.hidden){
    hint.update(p.body)
    const label=death?'Новый герой':b.down?'SOS · '+Math.ceil((b.down.until-w.t)/20)+' с':b.syndrome?'◎ Синдром':problem?'Травма':need
-   if(hudText.textContent!=='H · '+label)hudText.textContent='H · '+label
+   if(hudText.textContent!==toggleLabel()+' · '+label)hudText.textContent=toggleLabel()+' · '+label
   }
   if(firstDeath){
    if(shown())close()

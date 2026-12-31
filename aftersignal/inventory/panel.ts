@@ -50,7 +50,7 @@ function remaining(v:Thing){
  const life=lifeOf(v)
  return life?Math.max(0,life-(v.fluid?.warm??v.warm)/tickHour):Infinity
 }
-export function inventoryPanel(send:(packet:object)=>void){
+export function inventoryPanel(send:(packet:object)=>void,toggleCode=()=> 'KeyI',hint=(s:string)=>s){
  const el=$('kit'),list=$('kitList'),detail=$('kitDetail'),feedback=$('kitFeedback'),work=$('kitWork')
  const find=$<HTMLInputElement>('kitSearch'),sort=$<HTMLSelectElement>('kitOrder')
  const buttons=Array.from(el.querySelectorAll<HTMLButtonElement>('[data-rail]'))
@@ -60,7 +60,7 @@ export function inventoryPanel(send:(packet:object)=>void){
  const weight=(v:Thing)=>current!.sizes[v.id].massG
  const shown=()=>!el.hidden
  function message(text:string,error=false){
-  feedback.textContent=text;feedback.classList.toggle('error',error)
+  feedback.textContent=hint(text);feedback.classList.toggle('error',error)
  }
  function submit(type:Operation,from:Revision,fields:Partial<Request>={}){
   if(queue||current?.work){message('Идёт действие · Esc прервать',true);return}
@@ -105,7 +105,7 @@ export function inventoryPanel(send:(packet:object)=>void){
   const target=node('div')
   for(const b of current!.contacts){
    const label=b.label+(b.ms?' · '+seconds(b.ms):'')
-   if(b.reason){target.append(node('div',label+' · '+b.reason,'hint'));continue}
+   if(b.reason){target.append(node('div',label+' · '+hint(b.reason),'hint'));continue}
    const sure='dismantle/'+b.id
    const control=button(b.break?(confirm===sure?'Подтвердить разбор · содержимое на пол':label):'Осмотреть · '+label,()=>{
     if(b.break&&confirm!==sure){confirm=sure;paint();return}
@@ -244,7 +244,7 @@ export function inventoryPanel(send:(packet:object)=>void){
    attr('Разница объёма',(d.volumeMl*v.count-definition(reference.definitionId).volumeMl*reference.count)+' мл')
   }
   detail.append(stats)
-  for(const tip of state.sizes[v.id].info??[])detail.append(node('div',tip,'hint'))
+  for(const tip of state.sizes[v.id].info??[])detail.append(node('div',hint(tip),'hint'))
   const exchange=(label:string)=>{
    if(!trade)return
    const entry=state.roots.find(b=>b.kind==='market')!
@@ -337,7 +337,7 @@ export function inventoryPanel(send:(packet:object)=>void){
     act('Salvage')
    },'full danger'))
   }
-  for(const text of state.alerts.slice(-2))detail.append(node('div',text,'hint'))
+  for(const text of state.alerts.slice(-2))detail.append(node('div',hint(text),'hint'))
   detail.scrollTop=y
  }
  for(const [i,b] of buttons.entries())b.onclick=()=>change(i)
@@ -352,7 +352,7 @@ export function inventoryPanel(send:(packet:object)=>void){
   }
   const target=document.activeElement
   if(target?.tagName==='INPUT'||target?.tagName==='SELECT')return false
-  if(e.code==='KeyI'){close();return true}
+  if(e.code===toggleCode()){close();return true}
   if(e.code==='KeyQ'||e.code==='KeyX'){change(page+(e.code==='KeyQ'?-1:1));return true}
   if(e.code==='Slash'){find.focus();return true}
   if(e.code==='ArrowUp'||e.code==='ArrowDown'){
