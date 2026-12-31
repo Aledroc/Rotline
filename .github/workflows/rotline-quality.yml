@@ -56,6 +56,18 @@ jobs:
           test -d "$host_root"
           tar -cf "${RUNNER_TEMP}/rotline-host.tar" -C "$host_root" .
           node tools/test-wispbyte.mjs "${RUNNER_TEMP}/rotline-host.tar"
+      - name: Package verified Playwright browser for local regression work
+        if: always()
+        run: |
+          tar -czf "${RUNNER_TEMP}/rotline-chromium-headless.tgz" -C "$HOME/.cache/ms-playwright" chromium_headless_shell-1260
+          sha256sum "${RUNNER_TEMP}/rotline-chromium-headless.tgz"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: rotline-chromium-dev-cache
+          path: ${{ runner.temp }}/rotline-chromium-headless.tgz
+          compression-level: 0
+          retention-days: 1
       - uses: actions/upload-artifact@v4
         if: always()
         with:

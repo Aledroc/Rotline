@@ -37,8 +37,8 @@ await playtest({world,port:5277,production:true},async({open,read,restart})=>{
  await restart()
  try{await a.wait(()=>aSockets>0&&a.frames>frames[0],'automatic return in same document',25000)}catch(error){console.log('RECOVERY_DIAG',JSON.stringify({aSockets,bSockets,frames:[a.frames,b.frames],initial:frames,browser:await a.page.evaluate(()=>({origin:performance.timeOrigin,info:document.getElementById('info')?.textContent}))}));throw error}
  await b.wait(()=>bSockets>0&&b.frames>frames[1],'second automatic return',25000)
- await a.page.locator('#hud').waitFor({state:'visible'})
- await b.page.locator('#hud').waitFor({state:'visible'})
+ await a.page.locator('#clock').waitFor({state:'visible'})
+ await b.page.locator('#clock').waitFor({state:'visible'})
  assert.equal(await a.page.evaluate(()=>performance.timeOrigin),origin)
  assert.equal(a.world.geo.changes[entry].rev,revision)
  assert.ok(a.world.geo.changes[entry].open)
@@ -74,7 +74,7 @@ await playtest({world,port:5277,production:true},async({open,read,restart})=>{
  })
  const cancelled=aSockets
  await b.wait(()=>b.frames>beforeB&&bSockets>beforeBConnections,'other profile recovers after explicit cancel',25000)
- await b.page.locator('#hud').waitFor({state:'visible'})
+ await b.page.locator('#clock').waitFor({state:'visible'})
  await a.page.waitForTimeout(1800)
  assert.equal(aSockets,cancelled)
  assert.ok(await a.page.locator('#start').isVisible())
