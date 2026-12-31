@@ -3,7 +3,7 @@ import {byId,distance,between,touches,grow,type Bounds,type XY} from '../worldge
 import {offset} from '../worldgen/shape.ts'
 import {chooseProgram} from './presets.ts'
 import {openProgram} from './open-program.ts'
-import {LEGACY_INTERIOR_VERSION,INTERIOR_VERSION} from './model.ts'
+import {LEGACY_INTERIOR_VERSION,openInteriorVersion} from './model.ts'
 import {axes,box,boxHit,centre,depth,directions,enclosed,grid,local,mid,perimeter,rectangle,shelf,width,unproject} from './geometry.ts'
 import type {Binding,Design,Shaft,SiteContext} from './model.ts'
 
@@ -74,7 +74,7 @@ export function designsFor(plans:Plan[],ctx:SiteContext){
  let frame=axes(base)
  // v2 rear service bands are perpendicular to the real entrance normal.
  // Rotate the common building frame once, not individual stair landings.
- if(version===INTERIOR_VERSION&&openProgram(programFor(base))){
+ if(openInteriorVersion(version)&&openProgram(programFor(base))){
   const turned={origin:frame.origin,right:{x:-frame.up.x,y:-frame.up.y},up:frame.right}
   const bounds=perimeter(turned,base).bounds
   frame={...turned,origin:unproject(turned,{x:bounds.left,y:bounds.bottom})}

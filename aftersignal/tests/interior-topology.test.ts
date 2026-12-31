@@ -9,9 +9,9 @@ import {restore} from '../persistence.ts'
 import {sceneWithInteriors,sceneOf} from '../worldgen/scene.ts'
 import {segmentDistance2} from '../worldgen/shape.ts'
 import {decodeTiles,encodeTiles,nextTiles,receiveTiles,streamState} from '../worldgen/sync.ts'
-import {INTERIOR_VERSION,LEGACY_INTERIOR_VERSION} from '../interiors/model.ts'
+import {OPEN_INTERIOR_VERSION,LEGACY_INTERIOR_VERSION} from '../interiors/model.ts'
 
-const key=OSM[0].map.id,scene=buildScene(key),legacy=sceneWithInteriors(scene,LEGACY_INTERIOR_VERSION)
+const key=OSM[0].map.id,scene=sceneWithInteriors(buildScene(key),OPEN_INTERIOR_VERSION),legacy=sceneWithInteriors(scene,LEGACY_INTERIOR_VERSION)
 const id=(way:string)=>'osm/'+way+'@0/0/0'
 const sample=[
  ['way/1056616220','living',3,'cd3326bdf75962a236ea4eec8a020950f407da84a90b9ef53c7a0c8a2ca36213'],
@@ -25,7 +25,7 @@ const sample=[
 ] as const
 const hash=(x:unknown)=>createHash('sha256').update(JSON.stringify(x)).digest('hex')
 test('OSM interiors v2: designated halls, physical room/fixture reachability, unchanged v1 and distinct streamed/restored geometry',()=>{
- assert.equal(scene.interiorVersion,INTERIOR_VERSION);assert.equal(legacy.interiorVersion,1)
+ assert.equal(scene.interiorVersion,OPEN_INTERIOR_VERSION);assert.equal(legacy.interiorVersion,1)
  assert.equal(buildScene(TRAINING).interiorVersion,1)
  assert.equal(district(TRAINING,buildScene(TRAINING)).geo!.interiors,1)
  for(const [way,kind,minRooms,digest] of sample){

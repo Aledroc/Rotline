@@ -4,13 +4,13 @@ import {OSM} from '../worldgen/catalog.ts'
 import {buildScene} from '../worldgen/loader.ts'
 import {district,spawnHero,clear} from '../sim.ts'
 import {floorOf,zoneAt} from '../interiors/layout.ts'
-import {planAt} from '../worldgen/scene.ts'
+import {planAt,sceneWithInteriors} from '../worldgen/scene.ts'
 import {readyActor} from '../inventory/state.ts'
 import {playtest} from './playtest.mjs'
 // Deliberately identical entrance locations to the previous floor topology's
 // real-world captures, on the prepared and attributed OSM Vaduz district.
 const samples=[['house',1056616220,1819.7871,180.4494,'living'],['shop',1057614986,1080.6736,1008.7869,'groceries'],['garage',1410009171,403.5146,1665.1503,'garage'],['laundry',364643864,1042.5123,1007.1905,'wash']]
-const scene=buildScene(OSM[0].map.id),world=district(scene.map.header.id,scene);world.mobs=[]
+const scene=sceneWithInteriors(buildScene(OSM[0].map.id),2),world=district(scene.map.header.id,scene);world.mobs=[]
 assert.equal(world.geo.interiors,2)
 const actors=samples.map(([name,way,x,y,kind],i)=>{
  const plan=scene.plans.get('osm/way/'+way+'@0/0/0'),f=floorOf(scene,plan),id=randomUUID(),p=world.players[id]=spawnHero(world,'mechanic',i)

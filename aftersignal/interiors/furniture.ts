@@ -4,6 +4,8 @@ import {box,boxInside,centre,depth,directions,enclosed,grid,inBox,local,mid,rect
 import {equipment,modules,palette,recipes,type FixtureKind,type RoomKind} from './presets.ts'
 import {reserved} from './design.ts'
 import {openProgram} from './open-program.ts'
+import {INTERIOR_VERSION} from './model.ts'
+import {roomEquipmentV3} from './room-kits.ts'
 import type {Binding,Design,Fixture,Interior,Zone} from './model.ts'
 
 function free(f:Interior,b:Bounds,approach:Bounds,wallPadding=.05){
@@ -216,7 +218,138 @@ function openIsland(d:Design,f:Interior,hall:Zone,kind:FixtureKind,slot:string,s
   if(object)return object
  }
 }
+/** V3: bounded meaningful groups inside the existing residual hall. Use the
+ * same fixture/approach/goal commit as every other room. No new loot resources
+ * or objects from visual decoration. A failed group rolls back as a unit. */
+function fitNear(d:Design,f:Interior,hall:Zone,kind:FixtureKind,slot:string,at:XY,preferred:number,spread=2){
+ const area=hall.openKind==='groceries'?hall.bounds:f.openBounds??hall.bounds,spec=palette[kind]
+ const attempt=(c:XY)=>{
+ for(let i=0;i<4;i++){
+  const front=directions[(preferred+i)%4],bounds=rectangle(c,front.x?spec.depth:spec.width,front.x?spec.width:spec.depth),{approach}=shelf(bounds,front)
+  if(!boxInside(bounds,area,.06)||!boxInside(approach,area,.06)||reserved(d,bounds,.06)||f.zones.slice(1).some(z=>touches(z.bounds,bounds,.08)||touches(z.bounds,approach,.05)))continue
+  const object=place(f,hall,kind,bounds,front,slot);if(object)return object
+ }
+ }
+ for(const radius of [0,.65,1.3,1.95].filter(r=>r<=spread))for(let side=0;side<(radius?8:1);side++){
+  const theta=side*Math.PI/4,c={x:grid(at.x+Math.cos(theta)*radius),y:grid(at.y+Math.sin(theta)*radius)}
+  const object=attempt(c);if(object)return object
+ }
+ // Imported concave retail shells may have no floor at a preferred inset.
+ // Try a bounded grid of alternatives nearest to it, over real residual hall.
+ if(hall.openKind==='groceries'){
+  const candidates:XY[]=[];for(const y of [.18,.32,.46,.60,.74,.87])for(const x of [.18,.32,.46,.60,.74,.87])candidates.push({x:grid(area.left+width(area)*x),y:grid(area.bottom+depth(area)*y)})
+  candidates.sort((a,b)=>distance(a,at)-distance(b,at));for(const c of candidates){const object=attempt(c);if(object)return object}
+ }
+}
+function fitRow(d:Design,f:Interior,hall:Zone,kind:FixtureKind,count:number,slot:string,at:XY){
+ const area=hall.openKind==='groceries'?hall.bounds:f.openBounds??hall.bounds,spec=palette[kind],step=spec.width+.36
+ const centres=[at,{x:at.x+1.35,y:at.y},{x:at.x-1.35,y:at.y},{x:at.x,y:at.y+1.4},{x:at.x,y:at.y-1.4},centre(area)]
+ for(const c of centres)for(const front of [directions[2],directions[3],directions[0],directions[1]]){
+  const countBefore=f.fixtures.length,goalsBefore=f.goals.length,objects:Fixture[]=[]
+  for(let j=0;j<count;j++){
+   const t=(j-(count-1)/2)*step,m={x:grid(c.x+(front.y?t:0)),y:grid(c.y+(front.x?t:0))}
+   const b=rectangle(m,front.x?spec.depth:spec.width,front.x?spec.width:spec.depth),{approach}=shelf(b,front)
+   if(!boxInside(b,area,.12)||!boxInside(approach,area,.05)||reserved(d,b,.08)||f.zones.slice(1).some(z=>touches(z.bounds,b,.12)||touches(z.bounds,approach,.05)))break
+   const object=place(f,hall,kind,b,front,slot+'/'+j);if(!object)break;objects.push(object)
+  }
+  if(objects.length===count)return objects
+  f.fixtures.length=countBefore;f.goals.length=goalsBefore
+ }
+}
+function furnishSemanticHall(d:Design,f:Interior,hall:Zone){
+ const kind=hall.openKind!,b=kind==='groceries'?hall.bounds:f.openBounds??hall.bounds,roomArea=kind==='groceries'?d.plan.area-f.zones.slice(1).reduce((n,z)=>n+width(z.bounds)*depth(z.bounds),0):width(b)*depth(b)
+ const random=stream(d.seed,'semantic-hall-v3',hall.id),flip=random()>.5,anchor=(x:number,y:number)=>({x:b.left+width(b)*(flip?1-x:x),y:b.bottom+depth(b)*y})
+ let made=0,slot=0
+ const has=(object:FixtureKind)=>f.fixtures.some(v=>v.room===hall.id&&v.binding&&v.kind===object)
+ const one=(object:FixtureKind,at?:XY,preferred=0,semantic?:Fixture['semantic'])=>{
+  if(has(object)){made++;return}
+  const id='semantic/'+slot++,v=(at&&fitNear(d,f,hall,object,id,at,preferred))||decorate(d,f,hall,object,id,preferred)
+  if(v){
+   made++
+   if(kind==='wash'&&['table','basket','pallet'].includes(object)){v.semantic='linen';v.name=object==='table'?'Стол для белья':object==='basket'?'Корзина для белья':'Запас белья'}
+   if(kind==='groceries'&&object==='table'){v.semantic='display';v.name=d.program.kind==='hardware'?'Выкладка инструмента':'Торговая выкладка'}
+   if(kind==='groceries'&&object==='pallet'){v.semantic='reserve';v.name='Товарный запас'}
+   if(semantic){v.semantic=semantic;v.name=semantic==='produce-display'?'Витрина овощей и фруктов':semantic==='cold-display'?'Холодильная витрина':semantic==='service-counter'?'Прилавок обслуживания':v.name}
+  }
+  return v
+ }
+ const row=(object:FixtureKind,count:number,at:XY)=>{
+  let objects=count>1?fitRow(d,f,hall,object,count,'semantic/row/'+slot++,at):undefined
+  if(!objects&&count>2)objects=fitRow(d,f,hall,object,2,'semantic/row/'+slot++,at)
+  if(!objects){const v=one(object,at,2);return v?[v]:undefined}
+  made+=objects.length;return objects
+ }
+ const beside=(v:Fixture|undefined,x:number,y:number,backup:XY)=>v?{x:centre(v.bounds).x+x,y:centre(v.bounds).y+y}:backup
+ const compact=f.attempt>=3||roomArea<25
+ switch(kind){
+ case 'wash': {
+  // Laundry work grouped on one side: a short bank, sorting counter,
+  // basin and baskets; the other side is reception/waiting. No room-wide
+  // scattered array. The existing story/utility and tenant bindings stay.
+  const machines=row('dryer',compact?1:roomArea>=75?3:2,anchor(.24,.56)),near=machines?.[0]
+  const sorting=one('table',beside(near,2.0,1.5,anchor(.40,.58)),2)
+  one('sink',beside(near,-1.45,1.5,anchor(.18,.65)),2);one('basket',beside(sorting,.9,0,anchor(.42,.65)),2)
+  if(!compact){const bench=one('bench',anchor(.78,.25),0);one('till',anchor(.75,.45),0);one('roll',anchor(.76,.72),2);if(roomArea>75){one('table',anchor(.52,.73),2);one('pallet',anchor(.20,.77),2);one('notice',beside(bench,1.1,.3,anchor(.84,.33)),0)}}
+  for(const critical of ['fuse','cold','radio','light'] as FixtureKind[])if(!f.fixtures.some(v=>v.kind===critical))one(critical,undefined,2)
+  break
+ }
+ case 'groceries': {
+  const hardware=d.program.kind==='hardware',stock=hardware?'parts':'shelf'
+  const register=one('till',anchor(.23,.14),2)
+  const first=row(stock,compact?1:2,anchor(.59,.37))
+  if(!compact){
+   if(roomArea>=75)row(stock,2,anchor(.38,.62))
+   one(hardware?'workbench':'cold',anchor(.14,.78),0,hardware?undefined:'cold-display')
+   one('basket',anchor(.28,.48),2)
+   if(roomArea>58){
+    one('table',anchor(.28,.43),2,hardware?undefined:'produce-display')
+    one('pallet',anchor(.77,.76),0);one('notice',anchor(.23,.35),0)
+   }
+   // Large full-function shop: differentiated storage, fresh produce,
+   // packaged display, refrigerated goods, a separate service counter.
+   // A few purposeful islands, not more than four generic shelving units.
+   if(roomArea>=125){
+    one('table',anchor(.46,.77),0)
+    one(hardware?'parts':'cold',anchor(.20,.83),0,hardware?undefined:'cold-display')
+    one('till',anchor(.29,.74),2,'service-counter')
+    one('chair',beside(register,0,1.05,anchor(.24,.22)),0)
+    one('bench',anchor(.15,.26),0)
+   }
+   if(roomArea>=250){one('table',anchor(.58,.50),1);one('pack',anchor(.69,.86),0)}
+  }
+  break
+ }
+ case 'living': {
+  const sofa=one('couch',anchor(.43,.54),2),table=one('table',beside(sofa,.3,-1.65,anchor(.43,.40)),0)
+  one('chair',beside(table,-1.1,0,anchor(.25,.42)),1)
+  if(!compact){one('chair',beside(table,1.1,0,anchor(.65,.42)),3);one(flip?'shelf':'radio',anchor(.78,.70),2);one('board',undefined,2)}
+  break
+ }
+ case 'counter':one('till',anchor(.3,.2),2);one('parts',anchor(.72,.58),0);if(!compact){one('cold',anchor(.8,.75),2);one('board',undefined,1)}break
+ case 'garage':case 'workshop': {
+  const work=one('workbench',anchor(.24,.64),2)
+  one('parts',beside(work,1.6,0,anchor(.43,.64)),2)
+  if(!compact){one('maintenance',beside(work,1.2,-1.6,anchor(.38,.4)),0);one('locker',anchor(.14,.28),1);one('light',undefined,2)}
+  break
+ }
+ case 'warehouse':case 'barn': {
+  row('pallet',compact?1:2,anchor(.35,.58));one('shelf',anchor(.74,.72),0);one('basket',anchor(.23,.25),2);if(!compact)one('log',undefined,0);break
+ }
+ case 'reception': {
+  one('till',anchor(.28,.55),2);one('bench',anchor(.76,.35),0);one('notice',undefined,1);if(!compact)one('chair',anchor(.74,.58),0);break
+ }
+ case 'office': {
+  const desk=one('desk',anchor(.34,.52),2);one('chair',beside(desk,0,-1.05,anchor(.34,.38)),0);one('files',anchor(.8,.67),1);if(!compact){one('desk',anchor(.72,.4),2);one('chair',anchor(.72,.2),0);one('board',undefined,1)}break
+ }
+ case 'dining': {
+  const table=one('table',anchor(.45,.5),2);one('chair',beside(table,-1.15,0,anchor(.26,.5)),1);one('chair',beside(table,1.15,0,anchor(.66,.5)),3);if(!compact){one('bench',anchor(.76,.7),0);one('till',anchor(.2,.2),2)}break
+ }
+ default:for(const object of roomEquipmentV3(hall.id,kind,roomArea,windowIn(d,hall),[],d.seed).slice(0,compact?2:4))one(object,undefined,2)
+ }
+ if(!made&&!f.fixtures.some(v=>v.room===hall.id&&v.kind!=='steps')&&!decorate(d,f,hall,'basket','semantic/fallback',0))return 'Нет функции общего зала'
+}
 function furnishOpen(d:Design,f:Interior,hall:Zone){
+ if(d.interiorVersion===INTERIOR_VERSION)return furnishSemanticHall(d,f,hall)
  const spec=openProgram(d.program),kind=hall.openKind
  if(!kind||!spec)return
  const area=d.plan.area-f.zones.slice(1).reduce((n,z)=>n+width(z.bounds)*depth(z.bounds),0)
@@ -249,7 +382,7 @@ export function furnish(d:Design,f:Interior){
   const bounds=z.bounds,area=(width(bounds)-.2)*(depth(bounds)-.2)
   const neighbors=roomList.filter(t=>z!==t&&touches(t.bounds,z.bounds,.1)).map(t=>t.kind as RoomKind)
   const kind=z.kind as RoomKind
-  const kit=equipment(z.id,kind,area,windowIn(d,z),neighbors,d.seed)
+  const kit=(d.interiorVersion===INTERIOR_VERSION?roomEquipmentV3:equipment)(z.id,kind,area,windowIn(d,z),neighbors,d.seed)
   if(z.open&&kind==='kitchen')kit.sort((a,b)=>Number(b==='table')-Number(a==='table'))
   let made=0
   for(const [i,name] of kit.entries()){

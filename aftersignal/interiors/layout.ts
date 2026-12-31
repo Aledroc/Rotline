@@ -7,7 +7,7 @@ import {joinFacade} from './junctions.ts'
 import {attachEquipment,furnish} from './furniture.ts'
 import {centre,local,mid,inBox,world} from './geometry.ts'
 import {disconnected,logicalAccess,pass} from './navigation.ts'
-import {INTERIOR_VERSION,LEGACY_INTERIOR_VERSION} from './model.ts'
+import {INTERIOR_VERSION,OPEN_INTERIOR_VERSION,LEGACY_INTERIOR_VERSION} from './model.ts'
 import {openProgram} from './open-program.ts'
 import type {Design,Interior,SiteContext,Trace,Zone} from './model.ts'
 
@@ -97,8 +97,8 @@ export function prepareBuilding(plans:Plan[],ctx:SiteContext):Result[]{
  // A previous playable stair stack must not be lost because its new
  // rear-wing layout fails on this irregular footprint. Try legacy as a
  // whole stack so individual storeys never mix incompatible stair frames.
- if(ctx.interiorVersion===INTERIOR_VERSION&&!ctx.training&&designs.some(d=>openProgram(d.program))&&results.some(r=>r.plan.usable&&!r.floor)){
-  const legacy=prepareBuilding(plans,{...ctx,interiorVersion:LEGACY_INTERIOR_VERSION})
+ if((ctx.interiorVersion===INTERIOR_VERSION||ctx.interiorVersion===OPEN_INTERIOR_VERSION&&designs.some(d=>openProgram(d.program)))&&!ctx.training&&results.some(r=>r.plan.usable&&!r.floor)){
+  const legacy=prepareBuilding(plans,{...ctx,interiorVersion:ctx.interiorVersion===INTERIOR_VERSION?OPEN_INTERIOR_VERSION:LEGACY_INTERIOR_VERSION})
   const present=new Set(results.filter(r=>r.floor).map(r=>r.plan.id))
   if(legacy.some(r=>r.floor&&!present.has(r.plan.id))){for(const r of legacy)if(r.floor)r.floor.legacyFallback=true;return legacy}
  }
@@ -138,7 +138,7 @@ export function inspectLayout(scene:Scene,p:Plan){
    // Version 1 receipts are still exact only for v2 families whose geometry
    // never uses any open program or reoriented shaft. The changed families
    // must be generated and validated, never reuse old attempt assumptions.
-   const unchanged=scene.interiorVersion===INTERIOR_VERSION&&plans.every(q=>!openProgram(state.designs.get(q.id)!.program))
+   const unchanged=scene.interiorVersion===OPEN_INTERIOR_VERSION&&plans.every(q=>!openProgram(state.designs.get(q.id)!.program))
    if(plans.every(q=>q.layout!.version===scene.interiorVersion||unchanged&&q.layout!.version===LEGACY_INTERIOR_VERSION)){
     const d=state.designs.get(p.id)!,result=trial(d,p.layout.attempt)
     if(!result.error){const value={plan:p,errors:result.f.errors,floor:result.f};state.results.set(p.id,value);return value}

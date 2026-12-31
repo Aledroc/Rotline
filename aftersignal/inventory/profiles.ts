@@ -45,6 +45,7 @@ export const profiles={
  access:table(.65,1,1,choice(35,'pocket_01'),choice(25,'pocket_03'),choice(40,...paper)),
  // New role-specific stock tables. Keep the original chapter-06 examples
  // and inventory-1 seed stream intact; these only resolve unsearched fixtures.
+ produce_display:table(.85,1,4,choice(65,'fresh'),choice(20,'snack','pantry'),choice(15,'drink')),
  shop_counter:table(.76,1,2,choice(55,'paper_02','paper_03','paper_04','paper_06','pocket_10'),choice(30,'pocket_05','pocket_06','pocket_08'),choice(15,'power_01','power_02','wash_07')),
  pharmacy_counter:table(.84,1,3,choice(40,'med_01','med_02','med_03','med_05','med_10'),choice(45,'paper_02','paper_06','pocket_10'),choice(15,'wash_07','power_01')),
  dispatch_counter:table(.8,1,3,choice(65,'paper_01','paper_02','paper_06','pocket_10','pocket_13'),choice(20,'pocket_05','pocket_06'),choice(15,'power_01','utility_03')),
@@ -63,6 +64,10 @@ const types:Partial<Record<FixtureKind,Profile>>={
 export function profileOf(f:Interior,v:Fixture):Profile{
  const use=f.program.kind,zone=f.zones.find(z=>z.id===v.room),room=zone?.openKind??zone?.kind
  if(use==='unknown'||use==='abandoned')return 'neutral'
+ // These explicit semantic variants exist only on new v3 fixture IDs.
+ if(v.semantic==='linen')return 'cleaning'
+ if(v.semantic==='produce-display')return 'produce_display'
+ if(v.semantic==='display'||v.semantic==='reserve')return use==='hardware'?'hardware_bulk':v.semantic==='reserve'?'provisions_bulk':'pantry'
  if(v.kind==='till'){
   if(use==='pharmacy'||room==='dispensing')return 'pharmacy_counter'
   if(use==='post_office'||use==='station'||room==='mail'||room==='ticket')return 'dispatch_counter'

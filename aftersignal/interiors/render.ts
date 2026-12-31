@@ -5,15 +5,12 @@ import {outlinePath} from '../worldgen/shape.ts'
 import {isOpen,pointOf,sceneOf,siteFor,traversable,type Plan,type Position} from '../worldgen/scene.ts'
 import {zoneAt} from './layout.ts'
 import {unproject,corners,width,depth} from './geometry.ts'
-import {palette,type Surface} from './presets.ts'
+import {palette} from './presets.ts'
+import {centre} from './geometry.ts'
+import {roomFinish,type Finish} from './finishes.ts'
 import {kitchenStove,stoveTicks} from '../inventory/stove.ts'
 import type {Fixture,Interior,Partition,Zone} from './model.ts'
 
-const tones:Record<Surface,[string,string,string]>={
- home:['#aa8162','#513f34','#e4c59c'],public:['#aeab93','#4f5c50','#eadbb3'],
- medical:['#98b5ad','#40605e','#c3ddd0'],service:['#788583','#303e42','#96b4ae'],
- wet:['#8cacae','#344f55','#cce3d3'],office:['#948d78','#3f4741','#cbcaac'],garden:['#8b9675','#3e4938','#ced7af']
-}
 function rect(c:CanvasRenderingContext2D,shade:string,points:number[][],stroke?:string,weight=1){
  c.beginPath()
  for(const [x,y] of points)c.lineTo(x,y)
@@ -196,6 +193,22 @@ function model(w:World,v:Fixture,f:Interior,highlight:boolean,tools:DistrictTool
   }else if(med&&!empty){
    mark(.08,.13,.92,.84,base+.02,'#dce4d5')
    mark(.39,.15,.61,.8,base+.025,red);mark(.21,.35,.79,.60,base+.03,red)
+  }else if(v.semantic==='linen'&&kind==='table'&&!empty){
+   for(const [a,d,hue] of [[.12,.12,'#c7c9b5'],[.58,.18,'#90aaa1'],[.22,.58,'#adad90']] as const){
+    for(let j=0;j<3;j++)solid(a,d,a+.25,d+.27,base+j*.035,base+(j+1)*.035,hue,'#748c83','#627b71')
+   }
+  }else if(v.semantic==='produce-display'&&kind==='table'&&!empty){
+   for(const [a,d,hue] of [[.075,.08,'#a5a36a'],[.55,.08,'#be8861'],[.075,.58,'#94a57b'],[.55,.58,'#baaa75']] as const){
+    solid(a,d,a+.34,d+.32,base,base+.05,...wood)
+    for(let i=0;i<3;i++)for(let j=0;j<2;j++){const x=a+.035+i*.09,y=d+.035+j*.13;solid(x,y,x+.075,y+.10,base+.05,base+.125,hue,'#7f805c','#5d7257')}
+   }
+  }else if(v.semantic==='display'&&kind==='table'&&!empty){
+   for(const [a,d,hue] of [[.08,.10,'#b69868'],[.53,.08,'#819993'],[.12,.58,'#c4b687']] as const){
+    solid(a,d,a+.32,d+.32,base,base+.12,hue,'#827559','#645b49');mark(a+.035,d+.04,a+.285,d+.09,base+.121,'#e2d3ac')
+   }
+  }else if(v.semantic==='service-counter'&&kind==='till'&&!empty){
+   for(const a of [.08,.44,.72])solid(a,.18,a+.19,.76,base,base+.16,'#baa37c','#8c7958','#665945')
+   face(.12,base+.06,.28,base+.12,'#e2d8ae')
   }else if(!empty){
    mark(.14,.14,.58,.82,base+.02,'#e1cd9b')
    mark(.19,.62,.49,.69,base+.04,'#735849')
@@ -206,6 +219,10 @@ function model(w:World,v:Fixture,f:Interior,highlight:boolean,tools:DistrictTool
   solid(0,0,1,1,0,high,...metal);face(.05,.13,.95,high-.1,medFridge?'#537c7b':'#9aada3')
   face(.06,high*.65,.94,high*.69,'#3b5755');face(.77,high*.31,.83,high*.58,pale);face(.77,high*.74,.83,high*.9,pale)
   for(let i=0;i<3;i++)face(.15+i*.23,.08,.28+i*.23,.13,'#354e4a')
+  if(v.semantic==='cold-display'){
+   face(.08,.19,.92,high-.17,'#35585d');for(let i=0;i<3;i++){const z=.30+i*.42;face(.10,z,.90,z+.04,'#92b9b0');if(!empty)for(let j=0;j<3;j++)face(.15+j*.22,z+.08,.29+j*.22,z+.23,['#c9c6a2','#a6b198','#d5a273'][(i+j)%3])}
+   face(.47,.19,.53,high-.17,'#a5c5ba');face(.87,.67,.92,.91,'#d1d9c4')
+  }
   if(!medFridge&&state?.coldPower){
    const power=state.coldPower
    solid(.08,.10,.67,.76,high,high+.24,'#a18e64','#6d674b','#4a5146')
@@ -283,7 +300,7 @@ function roomMarks(z:Zone,region=z.bounds){
  const b=region,w=b.right-b.left,d=b.top-b.bottom,r=stream('rotline-room-detail','floor',z.id),marks:FloorMark[]=[]
  const add=(x:number,y:number,w:number,d:number,colour:string)=>marks.push({x,y,w,d,colour})
  if(w>2&&d>2){
-  if(z.floor==='home'&&['living','dining','bedroom','break','shelter'].includes(z.openKind??z.kind)){
+  if(z.kind!=='hall'&&z.floor==='home'&&['living','dining','bedroom','break','shelter'].includes(z.openKind??z.kind)){
    const ww=Math.min(w*.37,2),dd=Math.min(d*.45,2.4),x=b.left+(w-ww)*.5,y=b.bottom+(d-dd)*.45
    add(x,y,ww,dd,'#6d6f5570');add(x+.10,y+.10,ww-.20,dd-.20,'#b4a57b55');for(let n=0;n<3;n++)add(x+.14,y+.25+n*(dd-.5)/3,ww-.28,.05,'#685b4b55')
   }else if(z.floor==='medical'){
@@ -296,6 +313,51 @@ function roomMarks(z:Zone,region=z.bounds){
   const amount=Math.min(9,Math.ceil(w*d/20));for(let n=0;n<amount;n++){const x=b.left+.25+r()*(w-.5),y=b.bottom+.25+r()*(d-.5),ww=.1+r()*.44,dd=.05+r()*.16;add(x,y,ww,dd,z.floor==='medical'||z.floor==='wet'?'#415d5740':'#3e48423b')}
  }
  floorMarks.set(z,marks);return marks
+}
+const activityMemo=new WeakMap<Interior,FloorMark[]>()
+function activityMarks(f:Interior,hall:Zone){
+ const prior=activityMemo.get(f);if(prior)return prior
+ const marks:FloorMark[]=[],objects=f.fixtures.filter(v=>v.room===hall.id),area=hall.openKind==='groceries'?hall.bounds:f.openBounds??hall.bounds
+ const group=(members:Fixture[],color:string,trim:string,pad:number,cap=4.5)=>{
+  if(!members.length)return
+  const l=Math.min(...members.map(v=>v.bounds.left)),r=Math.max(...members.map(v=>v.bounds.right)),bottom=Math.min(...members.map(v=>v.bounds.bottom)),top=Math.max(...members.map(v=>v.bounds.top))
+  const x=Math.max(area.left+.05,l-pad),y=Math.max(area.bottom+.05,bottom-pad),w=Math.min(cap,area.right-x-.05,r+pad-x),d=Math.min(cap,area.top-y-.05,top+pad-y)
+  if(w<.48||d<.48)return
+  marks.push({x,y,w,d,colour:color},{x:x+.07,y:y+.07,w:w-.14,d:d-.14,colour:trim})
+ }
+ if(hall.openKind==='living'){
+  const sofa=objects.find(v=>v.kind==='couch'),table=objects.find(v=>v.kind==='table')
+  if(sofa&&table&&distance(centre(sofa.bounds),centre(table.bounds))<3.5)group([sofa,table],'#63715b9c','#b8ab7959',.35)
+ }else if(hall.openKind==='wash'){
+  group(objects.filter(v=>v.kind==='dryer'),'#476e7248','#b2c6bb32',.48,5.5)
+  for(const v of objects.filter(v=>v.semantic==='linen'&&v.kind==='table'))group([v],'#5e7a7250','#a4b8a12c',.48)
+ }else if(hall.openKind==='groceries'){
+  for(const v of objects.filter(v=>v.kind==='till'||v.semantic==='display'||v.semantic==='produce-display'))group([v],'#82734a55','#ddd2ae31',.60)
+  const shelves=objects.filter(v=>v.kind==='shelf');if(shelves.length>1)group(shelves,'#67776a4d','#c9c8ab22',.35,6)
+ }else if(hall.openKind==='garage'||hall.openKind==='workshop')for(const v of objects.filter(v=>v.kind==='workbench'))group([v],'#c0a7606d','#465d5540',.42)
+ activityMemo.set(f,marks);return marks
+}
+/** Finish-specific seams and staggered native boards. Bounded line counts
+ * even in oversized imported buildings. A finish is cached per real zone. */
+function floorSeams(c:CanvasRenderingContext2D,f:Finish,b:Zone['bounds'],loc:(x:number,y:number)=>number[]){
+ const wide=b.right-b.left,deep=b.top-b.bottom,step=Math.max(f.step,deep/85),cross=Math.max(f.pattern==='plank'?2.4:f.step,wide/85)
+ const colour=f.seam+(f.pattern==='concrete'?'40':'58')
+ for(let y=b.bottom;y<b.top;y+=step)line(c,colour,1,loc(b.left,y),loc(b.right,y))
+ if(f.pattern==='plank'){
+  // Finite staggered board joints, not a full grid crossing every plank.
+  let count=0
+  for(let row=0,y=b.bottom;y<b.top&&count<80;row++,y+=step){
+   const start=b.left+cross*(row%3)/3
+   for(let x=start;x<b.right&&count<80;x+=cross){line(c,colour,1,loc(x,y),loc(x,Math.min(y+step,b.top)));count++}
+  }
+ }else for(let x=b.left;x<b.right;x+=cross)line(c,colour,1,loc(x,b.bottom),loc(x,b.top))
+ if(f.pattern==='tile'&&wide>2&&deep>2){
+  const cap=Math.min(6,Math.floor(wide/cross),Math.floor(deep/step))
+  for(let i=0;i<cap;i++){
+   const x=b.left+cross*(i+1),y=b.bottom+step*((i*3+1)%cap)
+   if(x+cross<b.right&&y+step<b.top)rect(c,f.pale+'14',[loc(x,y),loc(x+cross,y),loc(x+cross,y+step),loc(x,y+step)])
+  }
+ }
 }
 export function paintRooms(w:World,id:string,plan:Plan,f:Interior,tools:DistrictTools,queueWall:(p:Plan,e:Partition)=>void){
  const {xy,k,c,queue,label}=tools,p=w.players[id],s=sceneOf(w)!
@@ -321,12 +383,11 @@ export function paintRooms(w:World,id:string,plan:Plan,f:Interior,tools:District
  }else if(hall.openKind){
   // Common floor is a real room surface throughout the residual shell.
   // Private rooms paint over it below; no fake yellow corridor stripes.
-  const [base,dark,pale]=tones[hall.floor],b=hall.bounds,wide=b.right-b.left,deep=b.top-b.bottom
-  outlinePath(c,plan.shape,xy);c.fillStyle=base;c.fill('evenodd')
-  const step=Math.max(hall.floor==='home'?.28:hall.floor==='wet'?.5:1,deep/140),cross=Math.max(hall.floor==='home'?2.9:step,wide/140)
-  for(let y=b.bottom;y<b.top;y+=step)line(c,dark+'4d',1,loc(b.left,y),loc(b.right,y))
-  for(let x=b.left;x<b.right;x+=cross)line(c,dark+'4d',1,loc(x,b.bottom),loc(x,b.top))
+  const finish=roomFinish(hall),b=hall.bounds
+  outlinePath(c,plan.shape,xy);c.fillStyle=finish.floor;c.fill('evenodd')
+  floorSeams(c,finish,b,loc)
   for(const m of roomMarks(hall,f.openBounds??hall.bounds))rect(c,m.colour,[loc(m.x,m.y),loc(m.x+m.w,m.y),loc(m.x+m.w,m.y+m.d),loc(m.x,m.y+m.d)])
+  for(const m of activityMarks(f,hall))rect(c,m.colour,[loc(m.x,m.y),loc(m.x+m.w,m.y),loc(m.x+m.w,m.y+m.d),loc(m.x,m.y+m.d)])
  }
  const spine=f.spine
  if(spine&&shown.has(f.zones[0].id)&&f.program.passage>1.3){
@@ -336,15 +397,13 @@ export function paintRooms(w:World,id:string,plan:Plan,f:Interior,tools:District
   }
  }
  for(const z of other){
-  const [base,dark,pale]=tones[z.floor],b=z.bounds,seen=shown.has(z.id)||z.open&&shown.has(f.zones[0].id)
+  const finish=roomFinish(z),{floor:base,seam:dark,pale}=finish,b=z.bounds,seen=shown.has(z.id)||z.open&&shown.has(f.zones[0].id)
   c.save()
   const poly=corners(b).map(v=>loc(v.x,v.y))
   rect(c,seen?base:'#243538',poly,'#1c3238',1)
   c.clip()
   if(seen){
-   const step=z.floor==='wet'?.5:z.floor==='home'?.28:1
-   for(let y=b.bottom;y<b.top;y+=step)line(c,dark+'4d',1,loc(b.left,y),loc(b.right,y))
-   for(let x=b.left;x<b.right;x+=z.floor==='home'?2.9:step)line(c,dark+'4d',1,loc(x,b.bottom),loc(x,b.top))
+   floorSeams(c,finish,b,loc)
    for(const m of roomMarks(z))rect(c,m.colour,[loc(m.x,m.y),loc(m.x+m.w,m.y),loc(m.x+m.w,m.y+m.d),loc(m.x,m.y+m.d)])
    for(let i=0;i<4;i++)line(c,i%2?dark+'40':pale+'66',k*.15,poly[i],poly[(i+1)%4])
   }else{

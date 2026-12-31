@@ -343,3 +343,5 @@ Q2.12 — PZ Max Damage and Test Track linked above: inspection UI mental model,
 Q2.12 window layout: platform Web API pointer capture/localStorage, first-party docs above, native authored DOM/CSS, no third-party assets. Skills game-ui-ux, input-systems, save-systems.
 
 Q2.2 vehicle keys: PZ Build39, Spiffospaced, CDDA JSON flags referenced above. Reuse existing key/ledger/audio, no third-party code or art. Skills save-systems/survival-crafting.
+
+Q2.6 furnishing v3: CDDA MAPGEN/intermediate guide, PZ Taylorsville refs above. Conceptual room-role and clustering only, existing native placement/renderer/stock. No code or asset import. Skills procedural-gen, game-visuals, save-systems.

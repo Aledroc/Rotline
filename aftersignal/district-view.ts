@@ -1,4 +1,5 @@
 import {paintRooms} from './interiors/render.ts'
+import {wallFinish} from "./interiors/finishes.ts"
 import {wallCutHeight,wallRenderStrips,overlapsOccupiedProjection,projectionBounds,occupiedSilhouetteOverlap,frontDepthPoint} from './district-cut.ts'
 import {floorOf,layoutMap} from './interiors/layout.ts'
 import {localNames} from './worldgen/scenario.ts'
@@ -194,7 +195,9 @@ export function drawDistrict(w:World,scene:Scene,id:string,goal:number,tools:Dis
   const [u,v]=pos(a),[x,y]=pos(b)
   if(Math.max(x,u)<-10||Math.min(x,u)>W+10||Math.min(v,y)>H+4*k||Math.max(v,y)<-6)return
   const shade=(x-u)*(v-y)>0
-  const colour=s.interior?(shade?'#677878':'#a0a997'):shade?'#6a736b':fronts[p.colour]
+  const interior=cut&&p===home&&(s.kind==='inside'||s.kind==='wall')&&w.geo?.interiors?floorOf(scene,p):undefined
+  const finish=interior?wallFinish(interior,p,s):undefined
+  const colour=finish?(shade?finish.shade:finish.wall):s.interior?(shade?'#677878':'#a0a997'):shade?'#6a736b':fronts[p.colour]
   const isDoor=s.kind==='door',isWindow=s.kind==='window'||s.kind==='glass',boards=windowBoardHealth(w,s),open=!boards&&isOpen(w,s)
   // One common cut plane for the entire supporting wall, including panes.
   const h=wallCutHeight(p,s,player,depth,cut)
@@ -214,8 +217,18 @@ export function drawDistrict(w:World,scene:Scene,id:string,goal:number,tools:Dis
   }else{
    quad(0,h,colour)
    quad(0,Math.min(.27,h),shade?'#43504d':'#5a6157')
-   if(!s.interior)paintFacadeDetail(c,p,a,b,h,xy,k)
-   if(s.interior&&s.kind==='inside'&&h>1){
+   if(!s.interior&&!finish)paintFacadeDetail(c,p,a,b,h,xy,k)
+   if(finish&&h>.3){
+    quad(.27,Math.min(.96,h),shade?finish.lowerShade:finish.lower)
+    if(h>.96)quad(.92,Math.min(.99,h),finish.trim)
+    const n=Math.min(12,Math.max(1,Math.floor(distance(a,b)/(finish.wallPattern==='paper'?.32:finish.wallPattern==='tile'?.48:.78))))
+    if(finish.wallPattern==='paper'&&h>1){
+     for(let i=0;i<n;i+=2)quad(1,h,(shade?finish.lowerShade:finish.lower)+'42',lerp(a,b,i/n),lerp(a,b,Math.min(1,(i+.46)/n)))
+    }else if(finish.wallPattern==='tile'){
+     for(const z of [.53,.77,1.21,1.47,1.73,1.99,2.25])if(z<h)line(pos(a,z),pos(b,z),finish.shade+'52',k*.022)
+     for(let i=1;i<n;i++){const point=lerp(a,b,i/n);line(pos(point,.28),pos(point,Math.min(h,2.45)),finish.shade+'4d',k*.022)}
+    }else if(finish.wallPattern==='panel')for(let i=1;i<n;i++){const point=lerp(a,b,i/n);line(pos(point,.28),pos(point,Math.min(h,.92)),finish.shade+'66',k*.035)}
+   }else if(s.interior&&s.kind==='inside'&&h>1){
     quad(.28,.92,shade?'#4b6263':'#627f7b')
     quad(.92,.99,'#d7c99f')
    }
