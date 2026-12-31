@@ -1,10 +1,11 @@
-import {distance,stream,touches,type Bounds,type XY} from '../worldgen/spatial.ts'
+import {between,distance,stream,touches,type Bounds,type XY} from '../worldgen/spatial.ts'
 import {offset} from '../worldgen/shape.ts'
-import {box,boxInside,centre,depth,directions,enclosed,grid,inBox,local,mid,rectangle,shelf,width,world} from './geometry.ts'
+import {box,boxHit,boxInside,centre,depth,directions,enclosed,grid,inBox,local,mid,rectangle,shelf,width,world} from './geometry.ts'
 import {equipment,modules,palette,recipes,type FixtureKind,type RoomKind} from './presets.ts'
 import {reserved} from './design.ts'
 import {openProgram} from './open-program.ts'
-import {INTERIOR_VERSION} from './model.ts'
+import {INTERIOR_VERSION,semanticInteriorVersion} from './model.ts'
+import {pass} from './navigation.ts'
 import {roomEquipmentV3} from './room-kits.ts'
 import type {Binding,Design,Fixture,Interior,Zone} from './model.ts'
 
@@ -54,6 +55,16 @@ function patientStory(f:Interior,z:Zone){
 function place(f:Interior,z:Zone,kind:FixtureKind,b:Bounds,front:XY,slot:string,binding?:Binding){
  const {face,stand,approach}=shelf(b,front)
  if(!free(f,b,approach))return
+ const hallRoutes=(z.kind==='hall'||z.open)?f.hallRoutes:undefined
+ let connection:XY|undefined
+ if(hallRoutes?.length){
+  if(hallRoutes.some(({a,b:end})=>boxHit(a,end,between(a,end),b,.36)))return
+  // Check that a new stand can actually reach the existing common-space
+  // walk route, and reserve that connection against subsequent furniture.
+  const options=hallRoutes.flatMap(r=>[r.a,r.b]).sort((a,b)=>distance(a,stand)-distance(b,stand))
+  connection=options.find(q=>pass(f,stand,q)&&!boxHit(stand,q,between(stand,q),b,.32))
+  if(!connection)return
+ }
  const id=binding==='main'?f.id:z.id+'/'+slot
  const point=(p:XY)=>world(f.frame,p,f.level)
  const v:Fixture={id,owner:f.id,room:z.id,kind,level:f.level,name:palette[kind].name,bounds:b,
@@ -71,6 +82,7 @@ function place(f:Interior,z:Zone,kind:FixtureKind,b:Bounds,front:XY,slot:string,
   v.role='patient'
  }
  f.fixtures.push(v)
+ if(connection&&hallRoutes)hallRoutes.push({a:stand,b:connection})
  f.goals.push({id,local:stand,type:kind==='steps'?'landing':'furniture',cart:
   binding==='service'||binding==='case'||f.reference&&['trolley','cot','couch','pharmacy','maintenance'].includes(kind)})
  return v
@@ -236,7 +248,7 @@ function fitNear(d:Design,f:Interior,hall:Zone,kind:FixtureKind,slot:string,at:X
  }
  // Imported concave retail shells may have no floor at a preferred inset.
  // Try a bounded grid of alternatives nearest to it, over real residual hall.
- if(hall.openKind==='groceries'){
+ if(hall.openKind==='groceries'||d.interiorVersion===INTERIOR_VERSION&&hall.openKind==='living'){
   const candidates:XY[]=[];for(const y of [.18,.32,.46,.60,.74,.87])for(const x of [.18,.32,.46,.60,.74,.87])candidates.push({x:grid(area.left+width(area)*x),y:grid(area.bottom+depth(area)*y)})
   candidates.sort((a,b)=>distance(a,at)-distance(b,at));for(const c of candidates){const object=attempt(c);if(object)return object}
  }
@@ -257,7 +269,7 @@ function fitRow(d:Design,f:Interior,hall:Zone,kind:FixtureKind,count:number,slot
  }
 }
 function furnishSemanticHall(d:Design,f:Interior,hall:Zone){
- const kind=hall.openKind!,b=kind==='groceries'?hall.bounds:f.openBounds??hall.bounds,roomArea=kind==='groceries'?d.plan.area-f.zones.slice(1).reduce((n,z)=>n+width(z.bounds)*depth(z.bounds),0):width(b)*depth(b)
+ const kind=hall.openKind!,b=kind==='groceries'?hall.bounds:f.openBounds??hall.bounds,roomArea=kind==='groceries'||d.interiorVersion===INTERIOR_VERSION&&kind==='living'?d.plan.area-f.zones.slice(1).reduce((n,z)=>n+width(z.bounds)*depth(z.bounds),0):width(b)*depth(b)
  const random=stream(d.seed,'semantic-hall-v3',hall.id),flip=random()>.5,anchor=(x:number,y:number)=>({x:b.left+width(b)*(flip?1-x:x),y:b.bottom+depth(b)*y})
  let made=0,slot=0
  const has=(object:FixtureKind)=>f.fixtures.some(v=>v.room===hall.id&&v.binding&&v.kind===object)
@@ -320,6 +332,10 @@ function furnishSemanticHall(d:Design,f:Interior,hall:Zone){
   break
  }
  case 'living': {
+  if(d.interiorVersion===INTERIOR_VERSION&&f.zones.some(z=>z.kind==='living')){
+   one('bench',undefined,2);one('hooks',undefined,1);one('board',undefined,0)
+   break
+  }
   const sofa=one('couch',anchor(.43,.54),2),table=one('table',beside(sofa,.3,-1.65,anchor(.43,.40)),0)
   one('chair',beside(table,-1.1,0,anchor(.25,.42)),1)
   if(!compact){one('chair',beside(table,1.1,0,anchor(.65,.42)),3);one(flip?'shelf':'radio',anchor(.78,.70),2);one('board',undefined,2)}
@@ -349,7 +365,7 @@ function furnishSemanticHall(d:Design,f:Interior,hall:Zone){
  if(!made&&!f.fixtures.some(v=>v.room===hall.id&&v.kind!=='steps')&&!decorate(d,f,hall,'basket','semantic/fallback',0))return 'Нет функции общего зала'
 }
 function furnishOpen(d:Design,f:Interior,hall:Zone){
- if(d.interiorVersion===INTERIOR_VERSION)return furnishSemanticHall(d,f,hall)
+ if(semanticInteriorVersion(d.interiorVersion))return furnishSemanticHall(d,f,hall)
  const spec=openProgram(d.program),kind=hall.openKind
  if(!kind||!spec)return
  const area=d.plan.area-f.zones.slice(1).reduce((n,z)=>n+width(z.bounds)*depth(z.bounds),0)
@@ -382,14 +398,14 @@ export function furnish(d:Design,f:Interior){
   const bounds=z.bounds,area=(width(bounds)-.2)*(depth(bounds)-.2)
   const neighbors=roomList.filter(t=>z!==t&&touches(t.bounds,z.bounds,.1)).map(t=>t.kind as RoomKind)
   const kind=z.kind as RoomKind
-  const kit=(d.interiorVersion===INTERIOR_VERSION?roomEquipmentV3:equipment)(z.id,kind,area,windowIn(d,z),neighbors,d.seed)
+  const kit=d.interiorVersion===INTERIOR_VERSION&&hall.openKind==='living'&&kind==='living'?['couch','table','chair','chair','shelf'] as FixtureKind[]:(semanticInteriorVersion(d.interiorVersion)?roomEquipmentV3:equipment)(z.id,kind,area,windowIn(d,z),neighbors,d.seed)
   if(z.open&&kind==='kitchen')kit.sort((a,b)=>Number(b==='table')-Number(a==='table'))
   let made=0
   for(const [i,name] of kit.entries()){
    if((name==='pharmacy'||name==='maintenance')&&f.fixtures.some(v=>v.room===z.id&&v.kind===name&&v.binding)){
     made++;continue
    }
-   if(f.attempt>=3&&made>=(f.attempt>=6?1:3)&&name!=='cot')continue
+   if(f.attempt>=3&&made>=(f.attempt>=6?1:3)&&name!=='cot'&&!(d.interiorVersion===INTERIOR_VERSION&&hall.openKind==='living'&&['bedroom','kitchen','bath','dining','study','living'].includes(kind)))continue
    const start=Math.floor(stream(d.seed,'fitting',z.id,i)()*4)
    const obj=decorate(d,f,z,name,'slot/'+i,(start+f.attempt)%4)
    if(obj)made++

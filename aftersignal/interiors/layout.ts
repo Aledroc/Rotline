@@ -7,7 +7,7 @@ import {joinFacade} from './junctions.ts'
 import {attachEquipment,furnish} from './furniture.ts'
 import {centre,local,mid,inBox,world} from './geometry.ts'
 import {disconnected,logicalAccess,pass} from './navigation.ts'
-import {INTERIOR_VERSION,OPEN_INTERIOR_VERSION,LEGACY_INTERIOR_VERSION} from './model.ts'
+import {INTERIOR_VERSION,SEMANTIC_INTERIOR_VERSION,OPEN_INTERIOR_VERSION,LEGACY_INTERIOR_VERSION} from './model.ts'
 import {openProgram} from './open-program.ts'
 import type {Design,Interior,SiteContext,Trace,Zone} from './model.ts'
 
@@ -44,11 +44,20 @@ export function trial(d:Design,attempt:number,errors:Trace[]=[]){
  if(equipment)return fail(equipment)
  const rooms=divide(d,f,attempt),hall=f.zones[0]
  const open=hall.openKind&&openProgram(d.program)
+ const v4=d.interiorVersion===INTERIOR_VERSION&&open&&open.style==='domestic'
+ if(v4&&d.plan.area>=62&&(!rooms.some(r=>r.kind==='bedroom')||!rooms.some(r=>r.kind==='kitchen')||!rooms.some(r=>r.kind==='bath')))return fail('Не помещаются основные жилые комнаты')
  if(!rooms.length&&attempt<8&&(!open||open.rooms.length&&d.plan.area>=32&&attempt<5))return fail('Нет места для комнат')
  if(open&&open.style==='domestic'&&d.plan.area>=62&&rooms.length<2&&attempt<3)return fail('Мало жилых комнат')
  partition(d,f,rooms)
  const furniture=furnish(d,f)
  if(furniture)return fail(furniture)
+ if(v4){
+  const required={bedroom:'cot',kitchen:'table',bath:'sink',study:'desk',dining:'table',living:'table'}
+  for(const z of f.zones.slice(1)){
+   const object=required[z.kind as keyof typeof required]
+   if(object&&!f.fixtures.some(v=>v.room===z.id&&v.kind===object))return fail('Не помещается основная мебель комнаты',z.id)
+  }
+ }
  if(open&&d.program.uses.length&&f.unplaced.length)return fail('Не размещён арендатор')
  if(open){
   const b=d.outline.bounds,relative=[{x:centre(b).x,y:b.bottom+(b.top-b.bottom)*.3},...f.goals.filter(g=>g.type==='entry'||g.type==='landing').map(g=>g.local),...f.fixtures.filter(v=>v.room===hall.id).map(v=>local(f.frame,v.stand))]
@@ -97,10 +106,10 @@ export function prepareBuilding(plans:Plan[],ctx:SiteContext):Result[]{
  // A previous playable stair stack must not be lost because its new
  // rear-wing layout fails on this irregular footprint. Try legacy as a
  // whole stack so individual storeys never mix incompatible stair frames.
- if((ctx.interiorVersion===INTERIOR_VERSION||ctx.interiorVersion===OPEN_INTERIOR_VERSION&&designs.some(d=>openProgram(d.program)))&&!ctx.training&&results.some(r=>r.plan.usable&&!r.floor)){
-  const legacy=prepareBuilding(plans,{...ctx,interiorVersion:ctx.interiorVersion===INTERIOR_VERSION?OPEN_INTERIOR_VERSION:LEGACY_INTERIOR_VERSION})
+ if((ctx.interiorVersion===INTERIOR_VERSION||ctx.interiorVersion===SEMANTIC_INTERIOR_VERSION||ctx.interiorVersion===OPEN_INTERIOR_VERSION&&designs.some(d=>openProgram(d.program)))&&!ctx.training&&results.some(r=>r.plan.usable&&(!r.floor||ctx.interiorVersion===INTERIOR_VERSION&&r.floor.simplified&&designs.some(d=>d.plan.id===r.plan.id&&openProgram(d.program)?.style==='domestic')))){
+  const legacy=prepareBuilding(plans,{...ctx,interiorVersion:ctx.interiorVersion===INTERIOR_VERSION?SEMANTIC_INTERIOR_VERSION:ctx.interiorVersion===SEMANTIC_INTERIOR_VERSION?OPEN_INTERIOR_VERSION:LEGACY_INTERIOR_VERSION})
   const present=new Set(results.filter(r=>r.floor).map(r=>r.plan.id))
-  if(legacy.some(r=>r.floor&&!present.has(r.plan.id))){for(const r of legacy)if(r.floor)r.floor.legacyFallback=true;return legacy}
+  if(legacy.some(r=>r.floor&&(!present.has(r.plan.id)||ctx.interiorVersion===INTERIOR_VERSION&&results.some(v=>v.plan.id===r.plan.id&&v.floor?.simplified)&&!r.floor.simplified))){for(const r of legacy)if(r.floor)r.floor.legacyFallback=true;return legacy}
  }
  return results
 }

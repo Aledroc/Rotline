@@ -11,7 +11,7 @@ import {district,spawnHero,clear,dist} from '../sim.ts'
 import {sceneWithInteriors,sceneOf} from '../worldgen/scene.ts'
 import {restore} from '../persistence.ts'
 import {decodeTiles,encodeTiles,nextTiles,receiveTiles,streamState} from '../worldgen/sync.ts'
-import {INTERIOR_VERSION,OPEN_INTERIOR_VERSION} from '../interiors/model.ts'
+import {INTERIOR_VERSION,SEMANTIC_INTERIOR_VERSION,OPEN_INTERIOR_VERSION} from '../interiors/model.ts'
 import {segmentDistance2} from '../worldgen/shape.ts'
 
 const oldHashes:Record<string,string>={
@@ -29,8 +29,8 @@ const oldHashes:Record<string,string>={
  'relation/14710393':'9580edc61b9f256808727481fa5379ecf21633481e028803fef02c01241f5967'}
 const digest=(v:unknown)=>createHash('sha256').update(JSON.stringify(v)).digest('hex')
 test('Functional interior v3: coherent furnishing and room materials, bound counts, exact existing v2 saves and tile reproduction',()=>{
- const key=OSM[0].map.id,scene=buildScene(key),v2=sceneWithInteriors(scene,OPEN_INTERIOR_VERSION)
- assert.equal(scene.interiorVersion,INTERIOR_VERSION);assert.equal(buildScene(TRAINING).interiorVersion,1)
+ const key=OSM[0].map.id,base=buildScene(key),scene=sceneWithInteriors(base,SEMANTIC_INTERIOR_VERSION),v2=sceneWithInteriors(scene,OPEN_INTERIOR_VERSION)
+ assert.equal(base.interiorVersion,INTERIOR_VERSION);assert.equal(scene.interiorVersion,SEMANTIC_INTERIOR_VERSION);assert.equal(buildScene(TRAINING).interiorVersion,1)
  const plans=Object.keys(oldHashes).map(id=>scene.plans.get('osm/'+id+'@0/0/0')!)
  const finishes=new Set<string>()
  for(const [i,p] of plans.entries()){

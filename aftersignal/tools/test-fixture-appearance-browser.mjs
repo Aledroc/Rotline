@@ -2,12 +2,14 @@ import assert from 'node:assert/strict'
 import {randomUUID} from 'node:crypto'
 import {OSM} from '../worldgen/catalog.ts'
 import {buildScene} from '../worldgen/loader.ts'
+import {sceneWithInteriors} from '../worldgen/scene.ts'
+import {SEMANTIC_INTERIOR_VERSION} from '../interiors/model.ts'
 import {district,spawnHero,clear} from '../sim.ts'
 import {floorOf,zoneAt} from '../interiors/layout.ts'
 import {furnitureLook} from '../interiors/fixture-look.ts'
 import {readyActor} from '../inventory/state.ts'
 import {playtest} from './playtest.mjs'
-const scene=buildScene(OSM[0].map.id),world=district(scene.map.header.id,scene);world.mobs=[];assert.equal(world.geo.interiors,3)
+const scene=sceneWithInteriors(buildScene(OSM[0].map.id),SEMANTIC_INTERIOR_VERSION),world=district(scene.map.header.id,scene);world.mobs=[];assert.equal(world.geo.interiors,3)
 const floor=n=>floorOf(scene,scene.plans.get('osm/way/'+n+'@0/0/0'))
 const home=floor(1056616220),big=floor(1209337485),laundry=floor(364643864),shop=floor(1057614986)
 const pick=(f,kind,role)=>f.fixtures.find(v=>v.kind===kind&&(f.zones.find(z=>z.id===v.room)?.openKind??f.zones.find(z=>z.id===v.room)?.kind)===role)

@@ -5,7 +5,8 @@ import {box,boxInside,centre,depth,enclosed,grid,inward,below,local,mid,width,wo
 import type {Design,Interior,Partition,Zone} from './model.ts'
 import {modules,type RoomKind} from './presets.ts'
 import {openProgram,type OpenProgram} from './open-program.ts'
-import {openInteriorVersion} from './model.ts'
+import {INTERIOR_VERSION,openInteriorVersion} from './model.ts'
+import {residentialRooms} from './residential.ts'
 
 export type Bay={bounds:Bounds,side:number,door:number,kind?:RoomKind,extra?:number,ref?:string,open?:true}
 const point=(x:number,y:number)=>({x,y})
@@ -230,7 +231,10 @@ export function divide(d:Design,f:Interior,attempt:number):Bay[]{
   return hospital(d.plan.level>0)
  }
  const open=openInteriorVersion(d.interiorVersion)&&openProgram(p)
- if(open)return divideOpen(d,f,attempt,open)
+ if(open){
+  if(d.interiorVersion===INTERIOR_VERSION&&open.style==='domestic')return residentialRooms(d,f,attempt,open)
+  return divideOpen(d,f,attempt,open)
+ }
  if(attempt===8||width(b)<3||depth(b)<4.8){
   f.unplaced.push(...p.uses.map(u=>u.ref))
   return []

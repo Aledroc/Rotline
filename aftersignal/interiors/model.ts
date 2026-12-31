@@ -5,10 +5,12 @@ import type {FixtureKind,Program,RoomKind,Surface} from './presets.ts'
 
 export const LEGACY_INTERIOR_VERSION=1
 export const OPEN_INTERIOR_VERSION=2
-export const INTERIOR_VERSION=3
-export type InteriorVersion=1|2|3
-export const validInteriorVersion=(value:unknown):value is InteriorVersion=>value===LEGACY_INTERIOR_VERSION||value===OPEN_INTERIOR_VERSION||value===INTERIOR_VERSION
-export const openInteriorVersion=(value:InteriorVersion|undefined)=>value===OPEN_INTERIOR_VERSION||value===INTERIOR_VERSION
+export const SEMANTIC_INTERIOR_VERSION=3
+export const INTERIOR_VERSION=4
+export type InteriorVersion=1|2|3|4
+export const validInteriorVersion=(value:unknown):value is InteriorVersion=>value===LEGACY_INTERIOR_VERSION||value===OPEN_INTERIOR_VERSION||value===SEMANTIC_INTERIOR_VERSION||value===INTERIOR_VERSION
+export const openInteriorVersion=(value:InteriorVersion|undefined)=>value===OPEN_INTERIOR_VERSION||value===SEMANTIC_INTERIOR_VERSION||value===INTERIOR_VERSION
+export const semanticInteriorVersion=(value:InteriorVersion|undefined)=>value===SEMANTIC_INTERIOR_VERSION||value===INTERIOR_VERSION
 export const internalWall=.10,externalWall=.18
 /** All rectangle bounds are local to the same building axes. Exterior shells stay in world metres. */
 export type Frame={origin:XY,right:XY,up:XY}
@@ -36,7 +38,7 @@ export type Interior={
  id:string,level:number,frame:Frame,outline:Perimeter,program:Program,
  zones:Zone[],walls:Partition[],facade?:Piece[],fixtures:Fixture[],goals:Goal[],errors:Trace[],
  unplaced:string[],simplified:boolean,attempt:number,shaftIds:string[],
- reference:boolean,spine?:Bounds,openBounds?:Bounds,primary?:string,access?:Position,legacyFallback?:boolean
+ reference:boolean,spine?:Bounds,openBounds?:Bounds,hallRoutes?:{a:XY,b:XY}[],primary?:string,access?:Position,legacyFallback?:boolean
 }
 export type Design={
  plan:Plan,frame:Frame,outline:Perimeter,program:Program,seed:string,

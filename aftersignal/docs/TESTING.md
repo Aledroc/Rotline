@@ -1,5 +1,7 @@
 # Воспроизводимая проверка
 
+Q2.6 residential v4 · локально `node --test tests/interior-residential.test.ts` PASS: 11 точных планов из geo/city.json.gz, 33 неизменных полных SHA v1–3, геометрия/функциональные комнаты/окна/реальные двухэтажные лестницы. CI: 1) npm run build; 2) node --test tests/interior-residential.test.ts tests/interior-topology.test.ts tests/interior-furnishing.test.ts; 3) MAP_OUT=… node tools/test-interior-residential-browser.mjs. Третья группа проверяет живого героя в открытой гостиной и открытие спальни/проход клавиатурой, сохраняет два снимка. Ожидается CI; не трактовать локальную геометрию как проверенный Chromium.
+
 Chromium 161, три входа с ROTLINE_OSM_ENDPOINT=off и пустым кешем. node tools/test-osm-live.mjs --krasnodar, затем дважды с --shortcut и выбором стрелкой. 3861 контур, 0 добавленных, 3314 доступных зданий. Сборка прошла.
 
 Сборка и node tools/test-osm-live.mjs --forest прошли в Chromium 161 с реальным снимком от 24.12.2026. --krasnodar вернул HTTP 504, это отдельная точка.

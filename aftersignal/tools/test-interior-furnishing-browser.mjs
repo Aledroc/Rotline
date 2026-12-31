@@ -2,13 +2,15 @@ import assert from 'node:assert/strict'
 import {randomUUID} from 'node:crypto'
 import {OSM} from '../worldgen/catalog.ts'
 import {buildScene} from '../worldgen/loader.ts'
+import {sceneWithInteriors} from '../worldgen/scene.ts'
+import {SEMANTIC_INTERIOR_VERSION} from '../interiors/model.ts'
 import {district,spawnHero,clear} from '../sim.ts'
 import {floorOf,zoneAt} from '../interiors/layout.ts'
 import {roomFinish} from '../interiors/finishes.ts'
 import {planAt} from '../worldgen/scene.ts'
 import {readyActor} from '../inventory/state.ts'
 import {playtest} from './playtest.mjs'
-const scene=buildScene(OSM[0].map.id),world=district(scene.map.header.id,scene);world.mobs=[];assert.equal(world.geo.interiors,3)
+const scene=sceneWithInteriors(buildScene(OSM[0].map.id),SEMANTIC_INTERIOR_VERSION),world=district(scene.map.header.id,scene);world.mobs=[];assert.equal(world.geo.interiors,3)
 const house=scene.plans.get('osm/way/1056616220@0/0/0'),home=floorOf(scene,house),kitchen=home.zones.find(z=>z.kind==='kitchen'),stove=home.fixtures.find(v=>v.room===kitchen.id&&v.kind==='table')
 const laundry=scene.plans.get('osm/way/364643864@0/0/0'),wash=floorOf(scene,laundry)
 const garage=scene.plans.get('osm/way/399332644@0/0/0'),repair=floorOf(scene,garage),bench=repair.fixtures.find(v=>v.room===repair.zones[0].id&&v.kind==='workbench')
