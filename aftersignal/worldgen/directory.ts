@@ -33,8 +33,8 @@ export function directory(base:string){
     if(builtin.has(code)||data.points[code]===key)return respond(200,{code})
     if(data.points[code]||Object.keys(data.points).length>=4096)return respond(409)
     next.points={...data.points,[code]:key}
-   }else if(operation==='queue'&&!spot.mapped){
-    const place=key.split('~')[0]
+   }else if(operation==='queue'&&(!spot.mapped||spot.dynamic)){
+    const place=key.split('~')[0].replace(/^osm-/,'')
     if(data.queue.includes(place))return respond(200,{queued:true})
     if(data.queue.length>=4096)return respond(409)
     next.queue=[...data.queue,place]

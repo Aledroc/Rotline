@@ -82,7 +82,11 @@ const server=createServer(async (req,res)=>{
    const scene=await loadScene(key)
    res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'private, max-age=3600'})
    res.end(JSON.stringify(landingPreview(scene)))
-  }catch(error){console.error('Не загружена обзорная карта',error);res.writeHead(503).end()}
+  }catch(error){
+   const e=error as Error&{code?:string}
+   if(!identify(key)?.dynamic)console.error('Не загружена обзорная карта',error)
+   res.writeHead(503,{'Content-Type':'application/json','Cache-Control':'no-store'}).end(JSON.stringify({error:identify(key)?.dynamic?e.message:'Не удалось загрузить карту'}))
+  }
   return
  }
  if(production){serve(req,res,url.pathname);return}

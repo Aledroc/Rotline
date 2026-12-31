@@ -346,3 +346,7 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 Рисунки предметов под assets/svg/items созданы для Rotline в tools/draw-items.mjs. К каждому id привязаны исходники icon и floor, их SHA-256 в assets.json. Растровые атласы собираются локально через @napi-rs/canvas. Игровых рисунков из сторонних проектов в комплекте нет.
 
 Исходники героя в assets/svg/hero созданы для Rotline. Формы в characters/shapes.ts, компоновка, цвета, привязки и движения в characters/rig.ts, сборщик tools/actor-art.mjs. Восемь направлений и лист частей зарегистрированы в assets.json. Варианты голоса в characters/portrait.ts и звуковые импульсы в sound/contact.ts получены программным синтезом Web Audio, версия мира 12. Записей исполнителей и семплов сторонних библиотек в них нет.
+
+### Районы OSM по запросу
+
+При настроенном разрешённом Overpass-провайдере новые географические участки извлекаются из OpenStreetMap для текущего 2 × 2 км района; сохраняются неизменяемые локальные снимки исходных данных с метаданными и SHA-256. © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). При распространении производной геобазы вместе с сервером необходимо предоставить её и исходный закреплённый снимок на тех же условиях. Игровая генерация и программный код остаются отдельными. Файл `tests/fixtures/osm-provider-krasnodar.json` — специально искусственная тестовая геометрия, не карта Краснодара и не OSM-данные.

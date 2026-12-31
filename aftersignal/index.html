@@ -69,7 +69,7 @@ button:focus-visible{outline:3px solid #ffc06d}
 #earth #real button{width:auto;flex:1}
 #earth select{width:100%;background:#172a2c;border:1px solid #68817b;color:#eff4df;font:inherit}
 #earth .visual{position:sticky;top:0;align-self:start;display:flex;flex-direction:column;align-items:center;gap:5px}
-#earth #planet,body.large #earth #planet{width:min(100%,60vh,600px);height:auto}
+#earth #planet,body.large #earth #planet{width:min(100%,56vh,600px);height:auto}
 #earth a,#osmCredit{color:#8fddc3}
 #earth .field button{flex:1}
 #earth #find{flex:none}
@@ -250,7 +250,7 @@ body.large #keys{max-height:none;padding:0}body.large #openControls{font-size:1.
 <div class="visual"><canvas id="planet" width="600" height="600" aria-label="Глобус и предварительная карта района"></canvas>
 <button id="zoomDistrict" hidden>Приблизить район до домов</button>
 <div class="field" id="previewButtons" hidden><button id="backEarth">К глобусу</button><button id="turnPreview">Повернуть ↻</button></div>
-<p id="landingStatus" hidden role="status"></p>
+<p id="landingStatus" hidden role="status"></p><a id="osmSourceLink" hidden target="_blank" rel="noopener">Открыть исходную карту OSM</a>
 <p id="mapHelp">Вращайте глобус мышью. Колесо меняет масштаб.<br>Выберите точку на суше или найдите её по названию.</p>
 <p>Берега и города · Natural Earth<br>Дороги и здания · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors · ODbL</a></p></div>
 <section><small>ПЕРЕД ВЫХОДОМ　/　КАРТА МИРА</small><h2 id="earthTitle">Где начать вылазку?</h2>

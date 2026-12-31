@@ -75,14 +75,21 @@ export function globe(){
   $('zoomDistrict').hidden=!!view||!pending
   $('mapHelp').textContent=view?'Колесо — масштаб до дома, перетаскивание — перемещение. Нажмите на здание с доступным входом или его маркер.':help;
   $('landingStatus').hidden=!view
+  const link=$('osmSourceLink') as HTMLAnchorElement;link.hidden=!view||view.header.kind!=='osm'||!!view.header.testFixture
+  if(view&&view.header.kind==='osm'&&!view.header.testFixture)link.href='https://www.openstreetmap.org/#map=15/'+view.header.lat+'/'+view.header.lon
   canvas.style.cursor=view?'crosshair':'grab'
   draw()
  }
  let request=0
  const cache=new Map<string,LandingPreview>()
  let previewTimer:number|undefined
- function landingStatus(){const status=$('landingStatus');status.textContent=chosenLanding?'Точка высадки · '+chosenLanding.label+' · '+(overview?.header.kind==='osm'?'Снимок OSM':'Игровая модель'):'Выберите здание или войдите с обычной точки.'}
+ function landingStatus(){const status=$('landingStatus');status.textContent=chosenLanding?'Точка высадки · '+chosenLanding.label+' · '+(overview?.header.testFixture?'ТЕСТОВАЯ карта':overview?.header.kind==='osm'?'Снимок OSM':'Игровая модель'):'Выберите здание или войдите с обычной точки.'}
  function loadedPreview(data:LandingPreview){
+  if(data.header.kind==='osm'&&identify(pending)?.dynamic){
+   const h=data.header
+   $('details').textContent=[h.testFixture?'ТЕСТОВАЯ карта, не география города':'Снимок OSM '+h.date+' · реальная геометрия','Контуров '+h.count+' · назначения известны у '+h.coverage+'%','Интерьеры, население и игровой сценарий смоделированы.'].join('\n')
+   accept.disabled=false;$('queue').hidden=true
+  }
   const previous=readLanding(localStorage,pending);chosenLanding=data.landings.find(v=>v.id===previous?.id);centre=chosenLanding?{...chosenLanding.near}:{x:1024,y:1024};if(chosenLanding)zoom=16;setPreview(data);landingStatus()
  }
  function queuePreview(key:string){if(previewTimer!==undefined)window.clearTimeout(previewTimer);previewTimer=window.setTimeout(()=>{previewTimer=undefined;if(pending===key)void preview(key)},220)}
@@ -93,11 +100,14 @@ export function globe(){
   $('mapHelp').textContent='Загружаем контуры и дороги…'
   try{
    const res=await fetch('/region-preview?region='+encodeURIComponent(key))
-   if(!res.ok)throw Error()
+   if(!res.ok){const body=await res.json().catch(()=>({}));throw Error(typeof body.error==='string'?body.error:'Предпросмотр недоступен.') }
    const data:LandingPreview=await res.json()
    cache.set(key,data);if(cache.size>3)cache.delete(cache.keys().next().value!)
    if(seq===request&&pending===key)loadedPreview(data)
-  }catch{if(seq===request)$('mapHelp').textContent='Предпросмотр недоступен. Выберите точку ещё раз.'}
+  }catch(error){if(seq===request){
+   $('mapHelp').textContent=error instanceof Error?error.message:'Предпросмотр недоступен.'
+   if(identify(key)?.dynamic){accept.disabled=true;$('details').textContent='Реальные данные сейчас недоступны. Повторите запрос или явно выберите игровую модель.'}
+  }}
  }
  function display(key:string){
   if(key===TRAINING)return 'Зелёная лампа'
@@ -142,21 +152,21 @@ export function globe(){
   }
   const exact=OSM.find(r=>r.map.seed==='osm-'+coords)
   const intentSpot=identify(intent)
-  const mapped=exact&&(!intentSpot||intentSpot.mapped)
+  const mapped=!intentSpot||intentSpot.mapped
   if(!intent||!intentSpot){
    mode.value='map'
    terrain.value=Math.abs(q[1])>=66.5?'polar':citiesList.some(p=>geoDistance(p.point,q)<.0018)?'city':'rural'
-  }else if(intentSpot.mapped)mode.value=known(intent)!.mode
+  }else if(intentSpot.mapped)mode.value=known(intent)?.mode??'map'
   else terrain.value=intentSpot.terrain
-  pending=mapped?exact![mode.value==='fill'?'fill':'map'].id:coords+'~'+terrain.value
-  const header=known(pending)
+  pending=mapped?(exact?exact[mode.value==='fill'?'fill':'map'].id:'osm-'+coords+'~map'):coords+'~'+terrain.value
+  const header=known(pending),dynamic=!!identify(pending)?.dynamic
   const town=citiesList.find(p=>geoDistance(p.point,q)<.00015)
   const country=town?.country||countries.features.find(f=>geoContains(f,q))?.properties?.name
   $('place').textContent=[header?.name||town?.name||coords,country].filter(Boolean).join(' · ')
-  mode.hidden=!mapped;terrain.hidden=!!mapped
-  $('synthetic').hidden=!exact;$('queue').hidden=!!exact
-  $('synthetic').textContent=mapped?'Создать отдельную модель':'Вернуться к снимку OSM'
-  $('pointTools').hidden=accept.disabled=false
+  mode.hidden=!mapped||!exact;terrain.hidden=mapped
+  $('synthetic').hidden=false;$('queue').hidden=!!exact
+  $('synthetic').textContent=mapped?'Отдельная игровая модель':'Вернуться к реальной карте OSM'
+  $('pointTools').hidden=false;accept.disabled=dynamic
   if(header){
    $('details').textContent=[
     'Снимок '+header.date+' · '+terrainNames[header.terrain]+' · дороги OSM',
@@ -164,13 +174,13 @@ export function globe(){
     header.modeled?'Смоделировано ещё '+header.modeled+' зданий.':'Пустые участки сохранены.',
     (header.medical?'':'Медпункт вымышлен. ')+'Входы и обстановка игровые.'
    ].join('\n')
-   if(showDistrict)queuePreview(pending)
+  }else if(dynamic){
+   $('details').textContent='Реальная карта OpenStreetMap · район 2 × 2 км. Загрузка по запросу. Вход после готовности карты.'
   }else{
    const remote=['island','forest','polar'].includes(terrain.value)
-   $('details').textContent=(exact?'Отдельная предварительная версия.':'Снимок OSM ещё не подготовлен.')+
-    (remote?'\nПолевой старт без уличной сети.':'\nДома и дороги смоделированы.')+' Новая карта получит отдельное сохранение.'
-   if(showDistrict)queuePreview(pending)
+   $('details').textContent='Отдельная игровая модель.'+(remote?'\nПолевой старт без уличной сети.':'\nДома и дороги смоделированы.')+' Новое сохранение.'
   }
+  if(showDistrict)queuePreview(pending)
   $('zoomDistrict').hidden=false;pinList();draw()
  }
  function focus(q:LonLat,key=''){
@@ -190,7 +200,7 @@ export function globe(){
   $('choose').textContent=key?'◎  '+display(key)+'  ·  Сменить район':'◎  Выбрать место на Земле'
   const landing=readLanding(localStorage,key);if(landing)$('choose').textContent+=' · '+landing.label
   const h=known(key)
-  $('info').textContent=(h?'Снимок '+h.date+' · здания '+h.count:key===TRAINING?'Учебный район · два этажа':key?identify(key)?'Предварительная модель':'Архивный район':'Учебный район')+' · Совместный мир'
+  $('info').textContent=(h?'Снимок '+h.date+' · здания '+h.count:key===TRAINING?'Учебный район · два этажа':key?identify(key)?.dynamic?'Реальный район OSM':identify(key)?'Предварительная модель':'Архивный район':'Учебный район')+' · Совместный мир'
   if(dialog.open)dialog.close()
  }
  async function publish(operation:'store'|'queue'){
@@ -252,7 +262,7 @@ export function globe(){
   point=keyPoint(region)??point
   ;[lon,lat]=point;select(point,region===TRAINING?'':region,false)
  }
- $('synthetic').onclick=()=>select(point,known(pending)?locationKey(lat,lon)+'~city':'')
+ $('synthetic').onclick=()=>select(point,identify(pending)?.mapped?locationKey(point[1],point[0])+'~'+terrain.value:'')
  $('backEarth').onclick=()=>{request++;if(previewTimer!==undefined)window.clearTimeout(previewTimer);setPreview()}
  $('zoomDistrict').onclick=()=>{if(pending)void preview(pending)}
  $('turnPreview').onclick=()=>{quarter=(quarter+1)%4;draw()}
