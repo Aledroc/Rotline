@@ -4,7 +4,8 @@ import {OSM} from '../worldgen/catalog.ts'
 import {buildScene} from '../worldgen/loader.ts'
 import {district,spawnHero,clear} from '../sim.ts'
 import {floorOf,zoneAt} from '../interiors/layout.ts'
-import {world as project} from '../interiors/geometry.ts'
+import {local,world as project,mid} from '../interiors/geometry.ts'
+import {pass} from '../interiors/navigation.ts'
 import {roomOptions} from '../interiors/actions.ts'
 import {readyActor} from '../inventory/state.ts'
 import {playtest} from './playtest.mjs'
@@ -30,19 +31,29 @@ for(const z of bedrooms){
 assert.ok(bedroom&&inside&&door,'one real private door with unobstructed approach')
 const start={x:b.x,y:b.y}
 const dirs=[{keys:['a'],x:-1,y:-1},{keys:['d'],x:1,y:1},{keys:['w'],x:-1,y:1},{keys:['s'],x:1,y:-1},{keys:['a','s'],x:1,y:-3},{keys:['d','w'],x:-1,y:3},{keys:['d','s'],x:3,y:-1},{keys:['a','w'],x:-3,y:1}]
+// Walk through the actual generated aperture with real keyboard input.
+// The narrow jamb is only 90cm wide; a long diagonal pulse can hit it even
+// though the straight route is valid. Align on the threshold before crossing.
 async function steer(v,target,near=.16){
  await v.page.bringToFront();const k=v.page.keyboard;await k.down('c')
  try{
-  for(let i=0;i<55;i++){
+  for(let i=0;i<80;i++){
    const x=target.x-v.me.x,y=target.y-v.me.y,d=Math.hypot(x,y)
    if(d<near)return
-   const score=q=>(q.x*x+q.y*y)/Math.hypot(q.x,q.y),next=dirs.reduce((a,b)=>score(a)>score(b)?a:b)
+   const score=q=>(q.x*x+q.y*y)/Math.hypot(q.x,q.y)
+   const start=local(big.frame,v.me)
+   const ranked=dirs.slice().sort((a,b)=>score(b)-score(a))
+   const next=ranked.find(q=>{
+    const len=Math.hypot(q.x,q.y),end=local(big.frame,{x:v.me.x+q.x/len*.10,y:v.me.y+q.y/len*.10})
+    return pass(big,start,end)
+   })??ranked[0]
+   const tick=v.world.t
    for(const key of next.keys)await k.down(key)
-   await v.page.waitForTimeout(d>.6?130:65)
-   for(const key of next.keys.slice().reverse())await k.up(key)
+   try{await v.page.waitForTimeout(60);await v.wait((_,w)=>w.t>tick,'one actual walking tick',1200)}
+   finally{for(const key of next.keys.slice().reverse())await k.up(key)}
    await v.page.waitForTimeout(70)
   }
-  assert.fail('failed to walk through actual bedroom door')
+  assert.fail('failed to walk through actual bedroom door '+JSON.stringify({initial:start,actual:{x:v.me.x,y:v.me.y},target,inside,door:{a:door.a,b:door.b,open:v.world.geo.changes[door.id]?.open},zone:zoneAt(big,v.me)?.id,menuVisible:await v.page.locator('#actions').isVisible(),focus:await v.page.evaluate(()=>document.activeElement?.tagName)}))
  }finally{await k.up('c')}
 }
 await playtest({world,port:5387,production:true,viewport:{width:1366,height:768}},async({open})=>{
@@ -58,7 +69,11 @@ await playtest({world,port:5387,production:true,viewport:{width:1366,height:768}
  const actions=await y.hold(),choice=actions.filter({hasText:'Открыть дверь'})
  await choice.first().click()
  await y.wait((_,w)=>w.geo.changes[door.id]?.open,'actual private door opens')
- await steer(y,inside)
+ await y.page.keyboard.press('Escape')
+ await y.page.locator('#actions').waitFor({state:'hidden'})
+ await y.page.evaluate(()=>document.activeElement instanceof HTMLElement&&document.activeElement.blur())
+ await steer(y,mid(door),.10)
+ await steer(y,inside,.24)
  assert.equal(zoneAt(big,y.me).id,bedroom.id)
  await y.page.mouse.move(680,384);for(let i=0;i<7;i++)await y.page.mouse.wheel(0,-100)
  await y.page.waitForTimeout(200);await y.shot('residential-v4-mansion-entered')
