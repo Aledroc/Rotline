@@ -998,10 +998,7 @@ function drawFrame(updateHud:boolean){
  c.restore()
  }
  if(p.light)glow(W/2,H/2,210,'#ffdf9255')
- for(const e of w.events){
- if((e.level??0)!==p.level)continue
- const [x,y]=xy(e.x,e.y);c.strokeStyle=e.type==='hurt'?'#ff5949':'#ffcf89';c.beginPath();c.ellipse(x,y,10+(w.t-e.t)*7,5+(w.t-e.t)*3.5,0,0,7);c.stroke()
- }
+ // World sounds are audible and simulated, never drawn as expanding debug rings.
  const waypoint=course?.path[1]??course?.end??goal.p
  const [gx,gy]=xy(waypoint.x,waypoint.y),theta=Math.atan2(gy-H/2,gx-W/2)
  if(!w.campaign.won&&dist(p,goal.p)>1.3&&(!course?.stairs||dist(p,course.end)>.95)){
