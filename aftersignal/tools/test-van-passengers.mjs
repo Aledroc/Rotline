@@ -36,7 +36,8 @@ await playtest({world,port:5385,production:true},async({open,read,restart})=>{
  await a.page.keyboard.up('d');await b.wait((_,w)=>Math.abs(w.sites[1].speed)<.05,'stop')
  await c.page.bringToFront();await c.page.keyboard.press('e');await c.wait((p,w)=>!inVan(w,ids[2]),'rear exit')
  assert.equal(vanDoorSeat(c.world,c.me),2)
- await choose(b,'Заднее');await b.wait((p,w)=>passengerSeat(w,ids[1])===2,'front to rear by Z');await b.shot('04-rear-switched')
+ await b.page.bringToFront();await b.page.keyboard.press('i');await b.page.locator('#kit .holdings').waitFor();await b.page.mouse.move(640,525)
+ await choose(b,'Заднее');assert.ok(await b.page.locator('#kit .holdings').isVisible());await b.wait((p,w)=>passengerSeat(w,ids[1])===2,'front to rear by Z');await b.shot('04-rear-switched')
  // Driver uses now free front-right seat. Rear passenger can take driver role.
  await choose(a,'Переднее правое');await a.wait((p,w)=>!w.driver&&vanSeat(w,ids[0])===1,'driver frees controls')
  await choose(b,'Водительское');await b.wait((p,w)=>w.driver===ids[1]&&vanSeat(w,ids[1])===0,'passenger now drives')
