@@ -1,4 +1,5 @@
 import type {World} from '../sim.ts'
+import {vanLocked} from './van-lock.ts'
 import {visible} from '../sim.ts'
 import {nearVanHood} from '../worldgen/van-resources.ts'
 import {frontBody,frontServicePrice} from '../worldgen/van-body.ts'
@@ -11,7 +12,7 @@ import {practice} from '../characters/growth.ts'
 /** Only the front shell is restored; no radiator, engine or free material. */
 export function serviceVanFront(w:World,id:string,metal:Thing){
  const s=w.store,p=w.players[id],van=w.sites[1],price=frontServicePrice
- if(!s||!w.geo||!p?.online||p.hp<=0||p.vital.down||p.vital.deceased||w.driver||Math.abs(van.speed??0)>.05||!nearVanHood(w,p)||!visible(w,p,van,false))return 'NO_ACCESS'
+ if(!s||!w.geo||vanLocked(w)||!p?.online||p.hp<=0||p.vital.down||p.vital.deceased||w.driver||Math.abs(van.speed??0)>.05||!nearVanHood(w,p)||!visible(w,p,van,false))return 'NO_ACCESS'
  if(metal.definitionId!=='salvage_11'||rootOf(s,metal).owner!==id||metal.durability<=0)return 'INCOMPATIBLE'
  if(p.carry.hands>=2)return 'NEED_HANDS'
  if(coolingTemperature(w)>=95)return 'Мотор горячий · дайте ему остыть'

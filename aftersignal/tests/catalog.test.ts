@@ -132,7 +132,7 @@ function exercise(d:ReturnType<typeof definition>){
   if(d.accepts)v.charge=100
  }
  if(a==='unlock'){
-  if(d.id==='pocket_02'){at(1);v.keyOwner='van'}
+  if(d.id==='pocket_02'){const van=w.sites[1];van.yaw=0;Object.assign(p,{x:van.x+.65,y:van.y+1.45,level:van.level??0});v.keyOwner='van';s.van.locked=true;s.van.lockGeneration=1}
   else{Object.assign(p,cabinet.stand);v.keyOwner=cabinet.key}
  }
  if(a==='barter'){

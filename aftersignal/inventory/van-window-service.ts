@@ -1,4 +1,5 @@
 import type {World} from '../sim.ts'
+import {vanLocked} from './van-lock.ts'
 import {visible} from '../sim.ts'
 import {nearVanWindow,vanWindowPart,vanWindowPoint,vanWindowLabel,vanWindowRead,windowChanged,type VanWindowSide} from '../worldgen/van-windows.ts'
 import type {Thing} from './model.ts'
@@ -18,7 +19,7 @@ export function inspectVanWindow(w:World,id:string,side:VanWindowSide){
 }
 export function serviceVanWindow(w:World,id:string,v:Thing,option?:string){
  const s=w.store!,p=w.players[id],side=reachableVanWindow(w,id)
- if(!side||p.carry.hands>=2||rootOf(s,v).owner!==id)return 'NO_ACCESS'
+ if(vanLocked(w)||!side||p.carry.hands>=2||rootOf(s,v).owner!==id)return 'NO_ACCESS'
  if(v.definitionId!=='auto_20'||v.count!==1||v.durability<=0)return 'INCOMPATIBLE'
  if(option!==undefined&&option!=='glass:'+side+':'+vanWindowRead(w,side).generation)return 'STALE_CONTAINER'
  const current=vanWindowPart(s,side)

@@ -24,6 +24,7 @@ import {bindWindowJob,finishWindowJob,reserveWindow,windowOp,windowReason,window
 import {kitchenStove,stoveTicks,stoveReason,stoveStatus,reserveStove,bindStoveJob,finishStove,extinguishStove} from '../inventory/stove.ts'
 import {ordinaryFridge,mountColdPower,switchColdPower,removeColdPower} from '../inventory/refrigerator.ts'
 import {medicalRoom,isMedicalStorage} from "../survival/medical-station.ts"
+import {vanLocked,vanLockReach,lockGeneration,projectedVanKey,setVanLock} from '../inventory/van-lock.ts'
 import {reachableVanWindow,inspectVanWindow,replaceSelectedVanWindow} from '../inventory/van-window-service.ts'
 import {vanWindowRead,vanWindowLabel,vanWindowPoint,damageVanWindow,toggleVanWindow} from '../worldgen/van-windows.ts'
 import {canReachVehicleBay,closeVehicleBay} from '../inventory/van-cargo.ts'
@@ -336,21 +337,26 @@ export function roomOptions(w:World,id:string){
  const f=floorAt(w,p)
  const list=f?nearbyFixtures(w,p).flatMap(v=>fixtureOptions(w,id,f,v)):[]
  list.push(...clinicOptions(w,id))
- const van=w.sites[1],pane=reachableVanWindow(w,id)
+ const van=w.sites[1],pane=reachableVanWindow(w,id),locked=vanLocked(w),reach=vanLockReach(w,id)
+ if(reach){
+  const generation=lockGeneration(w),pick=choice(w,p,{id:'workshop/van-lock/'+generation},'Замки фургона',pane?vanWindowPoint(w,pane):van)
+  list.push(pick(locked?'van-unlock':'van-lock',locked?'Отпереть фургон ключом':'Запереть фургон ключом',.6,()=>setVanLock(w,id,locked?'unlock':'lock',generation),{manual:true,tool:'Ключ этого фургона',reason:projectedVanKey(w,id)?undefined:'Нужен ключ фургона'}))
+  if(locked&&pane&&vanWindowRead(w,pane).open)list.push(pick('van-unlock-breach','Открыть дверь через повреждённое / открытое стекло',1.2,()=>setVanLock(w,id,'breach',generation),{manual:true}))
+ }
  if(pane){
   const row=vanWindowRead(w,pane),label=vanWindowLabel[pane],point=vanWindowPoint(w,pane),pick=choice(w,p,{id:'workshop/van-glass/'+pane+'/'+row.generation},label,point)
   list.push(pick('van-window-inspect',label+' · '+row.condition+'%',1,()=>inspectVanWindow(w,id,pane),{manual:true,hands:0}))
   if(row.condition>0){
-   list.push(pick('van-window-toggle',row.open?'Закрыть стекло':'Открыть стекло',.5,()=>toggleVanWindow(w,pane),{manual:true}))
+   list.push(pick('van-window-toggle',row.open?'Закрыть стекло':'Открыть стекло',.5,()=>toggleVanWindow(w,pane),{manual:true,reason:locked?'Фургон заперт':undefined}))
    if(!row.open)list.push(pick('van-window-smash','Разбить стекло',.6,()=>damageVanWindow(w,pane,100),{manual:true,hands:2,noise:26}))
   }
-  list.push(pick('van-window-replace','Заменить стекло',12,()=>replaceSelectedVanWindow(w,id,pane,row.generation),{manual:true,hands:1,tool:'Стекло двери · отвёртка · гаечный ключ',reason:p.bag.auto_20&&p.bag.tools_02&&p.bag.tools_04?undefined:'Нужны стекло, отвёртка и ключ'}))
+  list.push(pick('van-window-replace','Заменить стекло',12,()=>replaceSelectedVanWindow(w,id,pane,row.generation),{manual:true,hands:1,tool:'Стекло двери · отвёртка · гаечный ключ',reason:locked?'Фургон заперт':p.bag.auto_20&&p.bag.tools_02&&p.bag.tools_04?undefined:'Нужны стекло, отвёртка и ключ'}))
  }
  if(!w.driver&&nearVanRear(w,p)&&visible(w,p,van,false)&&(w.store?w.store.roots['van/trunk']?.open:w.vehicleStatus?.cargoOpen)){
   const cargo=choice(w,p,{id:'workshop/van-cargo'},'Фургон · задние двери',van)
   list.push(cargo('van-trunk-close','Закрыть багажник',.5,()=>{if(canReachVehicleBay(w,id,'van/trunk'))closeVehicleBay(w,'van/trunk')},{manual:true}))
  }
- if(!w.driver&&nearVanHull(w,p)&&visible(w,p,van,false)){
+ if(!locked&&!w.driver&&nearVanHull(w,p)&&visible(w,p,van,false)){
   const check=choice(w,p,{id:'workshop/van-start'},'Фургон · под капотом',van)
   list.push(check('van-inspect','Осмотреть пусковые узлы',3,()=>inspectVanStartingGear(w,id,false),{manual:true,tool:'Без инструмента · примерное состояние'}))
   list.push(check('van-measure','Измерить пусковую цепь',6,()=>inspectVanStartingGear(w,id,true),{manual:true,tool:'Мультиметр · точное измерение',reason:p.bag.tools_16?undefined:'Нужен мультиметр'}))

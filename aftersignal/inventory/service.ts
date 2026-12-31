@@ -4,6 +4,7 @@ import {definition,fuelTypes} from './catalog.ts'
 import {consume,issue,move,touch} from './ledger.ts'
 import {carrying,ground,owned,wear,reservedWeapon} from './actors.ts'
 import {drain,refill,useUnit,drink} from './care.ts'
+import {vanLocked,lockGeneration,setVanLock} from './van-lock.ts'
 import {nearVanHull} from '../worldgen/van-resources.ts'
 import {coolingTemperature} from '../worldgen/van-cooling.ts'
 import {installGenerator,fuelGenerator} from './generator.ts'
@@ -71,6 +72,7 @@ export function work(w:World,id:string,v:Thing,other?:Thing):string|undefined{
  }
  if(a==='measure'||a==='diagnose'){
   if(v.definitionId==='tools_16'&&!other&&at(w,id,1)&&w.geo){
+   if(vanLocked(w))return 'Фургон заперт'
    if(w.driver)return 'Нужен остановленный фургон рядом'
    return inspectVanStartingGear(w,id,true,v)
   }
@@ -82,6 +84,7 @@ export function work(w:World,id:string,v:Thing,other?:Thing):string|undefined{
  }
  if(a==='unlock'){
   if(v.definitionId==='pocket_02'){
+   if(w.geo)return setVanLock(w,id,'unlock',lockGeneration(w),v)
    if(!at(w,id,1)||v.keyOwner!=='van')return 'Нужен фургон этого ключа'
    const b=s.roots['van/glove']
    b.open=true;touch(s,b)
@@ -140,6 +143,7 @@ export function garage(w:World,id:string,v:Thing,option?:string):string|undefine
   return ''
  }
  if(!at(w,id,1)||w.driver)return 'Нужен остановленный фургон рядом'
+ if(w.geo&&vanLocked(w)&&!(v.fluid?.type==='garage_08'||d.id==='auto_11'||d.tag==='auto'&&d.number>=14&&d.number<=16||d.id==='garage_06'||d.action==='tow'))return 'Фургон заперт · откройте капот из доступного салона'
  if(w.geo&&d.id==='auto_20')return serviceVanWindow(w,id,v,option)
  if(w.geo&&d.id==='auto_11')return brakeService(w,id,v,option)
  if(w.geo&&(d.tag==='auto'&&d.number>=14&&d.number<=16||d.id==='garage_06')){

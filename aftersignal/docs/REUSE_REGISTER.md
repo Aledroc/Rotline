@@ -341,3 +341,5 @@ PZ [Max Damage](https://projectzomboid.com/blog/news/2017/10/max-damage/), CDDA 
 Q2.12 — PZ Max Damage and Test Track linked above: inspection UI mental model, original interface and existing real vehicle component data, no imported assets or implementation. Skills game-ui-ux, create-game-assets.
 
 Q2.12 window layout: platform Web API pointer capture/localStorage, first-party docs above, native authored DOM/CSS, no third-party assets. Skills game-ui-ux, input-systems, save-systems.
+
+Q2.2 vehicle keys: PZ Build39, Spiffospaced, CDDA JSON flags referenced above. Reuse existing key/ledger/audio, no third-party code or art. Skills save-systems/survival-crafting.

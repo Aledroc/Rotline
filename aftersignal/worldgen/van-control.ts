@@ -9,6 +9,7 @@ import {oilFailure,oilStalled,clearOilStall} from './van-oil.ts'
 import {batteryFailure,electricalStalled,drawStartup,clearElectricalStall} from './van-electrical.ts'
 import {impactVanFront} from './van-body.ts'
 import {brakeFactor,flushBrakeWear,wearBrakes} from './van-brakes.ts'
+import {vanLocked} from '../inventory/van-lock.ts'
 import {closeVehicleCargo} from '../inventory/van-cargo.ts'
 import {flushWheelWear} from './van-wheels.ts'
 import {vanHeatLocked} from './van-cooling.ts'
@@ -49,7 +50,7 @@ export function driveVan(w:World,id:string,d:Point,tiles:RegionStream|undefined,
 }
 export function boardVan(w:World,id:string){
  const p=w.players[id]
- if(!p||w.driver||inVan(w,id)||(w.geo?!!batteryFailure(w):!w.fixed)||!vanHasFuel(w)||starterFailed(w)||vanHeatLocked(w)||electricalStalled(w)||oilFailure(w)||oilStalled(w))return false
+ if(!p||w.driver||vanLocked(w)||inVan(w,id)||(w.geo?!!batteryFailure(w):!w.fixed)||!vanHasFuel(w)||starterFailed(w)||vanHeatLocked(w)||electricalStalled(w)||oilFailure(w)||oilStalled(w))return false
  if(!drawStartup(w))return false
  parkVan(w);closeVehicleCargo(w);wearStarter(w);w.driver=id;w.fixed=true
  Object.assign(p,position(w.sites[1]))

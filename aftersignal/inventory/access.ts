@@ -1,4 +1,5 @@
-import {canReachVehicleBay,cargoOpenCue} from './van-cargo.ts'
+import {vanLocked} from './van-lock.ts'
+import {canReachVehicleBay,vehicleBayApproach,cargoOpenCue} from './van-cargo.ts'
 import {vehicleWorkshopView} from './van-workshop-view.ts'
 import {cookingHeat} from './care.ts'
 import {armPain} from '../survival/conditions.ts'
@@ -43,7 +44,8 @@ export function adjacent(w:World,id:string){
  for(const b of Object.values(s.roots)){
   if(b.unavailable||b.owner)continue
   if(b.kind==='market'&&inReach(w,id,w.sites[2])){roots.push(b);continue}
-  if(b.kind==='vehicle'&&canReachVehicleBay(w,id,b.id)){
+  if(b.kind==='vehicle'&&vehicleBayApproach(w,id,b.id)){
+   if(vanLocked(w)){contacts.push({id:b.id,rev:b.rev,label:b.label,ms:0,reason:'Фургон заперт · нужен ключ'});continue}
    if(b.opened&&b.open)roots.push(b)
    else contacts.push({id:b.id,rev:b.rev,label:b.label,ms:b.opened?250:b.searchMs!})
   }else if((b.kind==='ground'||b.kind==='remains')&&b.where&&b.contents.length&&inReach(w,id,b.where))roots.push(b)

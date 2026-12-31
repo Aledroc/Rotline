@@ -1,5 +1,6 @@
 import type {World} from '../sim.ts'
 import type {Ledger} from '../inventory/model.ts'
+import {vanLocked} from '../inventory/van-lock.ts'
 import {issue,children,touch} from '../inventory/ledger.ts'
 import {normalizeYaw,vanPhysics} from './van-dynamics.ts'
 import {vanSeat} from './van-seats.ts'
@@ -65,7 +66,7 @@ export function damageVanWindow(w:World,side:VanWindowSide,amount:number){
  return true
 }
 export function toggleVanWindow(w:World,side:VanWindowSide){
- const s=w.store;if(!s||!vanWindowPart(s,side)?.durability||!s.van.windowOpen)return false
+ const s=w.store;if(!s||vanLocked(w)||!vanWindowPart(s,side)?.durability||!s.van.windowOpen)return false
  const value=s.van.windowOpen[side]=!s.van.windowOpen[side]
  windowChanged(s,side)
  emit(w,{...vanWindowPoint(w,side),t:w.t,type:'use',action:value?'window-open':'window-close'})

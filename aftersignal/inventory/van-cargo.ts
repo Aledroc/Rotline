@@ -1,4 +1,5 @@
 import type {World} from '../sim.ts'
+import {vanLocked} from './van-lock.ts'
 import {visible} from '../sim.ts'
 import {nearVanRear,nearVanGlove} from '../worldgen/van-resources.ts'
 import {inVan} from '../worldgen/van-seats.ts'
@@ -7,7 +8,7 @@ import {setLid} from './climate.ts'
 
 /** Geographic access is reevaluated both at projection and at transaction
  * start/completion. No root contents or revisions are sent beyond reach. */
-export function canReachVehicleBay(w:World,id:string,key:string){
+export function vehicleBayApproach(w:World,id:string,key:string){
  const p=w.players[id],van=w.sites[1]
  if(!p?.online||p.hp<=0||p.vital.down||p.vital.deceased)return false
  if(!w.geo)return Math.hypot(p.x-van.x,p.y-van.y)<=1.4&&visible(w,p,van,false)
@@ -15,6 +16,7 @@ export function canReachVehicleBay(w:World,id:string,key:string){
  const reachable=key==='van/trunk'?nearVanRear(w,p):key==='van/glove'?nearVanGlove(w,p):false
  return reachable&&visible(w,p,van,false)
 }
+export function canReachVehicleBay(w:World,id:string,key:string){return !vanLocked(w)&&vehicleBayApproach(w,id,key)}
 export function cargoOpenCue(w:World){
  const van=w.sites[1];emit(w,{x:van.x,y:van.y,level:van.level,type:'use',action:'open',t:w.t})
 }

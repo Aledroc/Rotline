@@ -1,3 +1,4 @@
+import {validVanLock} from './van-lock.ts'
 import {validVanWindows} from '../worldgen/van-windows.ts'
 import {validFrontBody} from '../worldgen/van-body.ts'
 import {validBrakeState} from '../worldgen/van-brakes.ts'
@@ -275,6 +276,7 @@ export function verify(s:Ledger){
  if(!validOilState(s))throw Error('Некорректное состояние двигателя')
  if(!validBrakeState(s))throw Error('Некорректное состояние тормозов')
  if(!validFrontBody(s))throw Error('Некорректное состояние кузова')
+ if(!validVanLock(s))throw Error('Некорректное состояние замка фургона')
  if(!validVanWindows(s))throw Error('Некорректное состояние стёкол')
  for(const [id,mount] of Object.entries(s.refrigerators??{})){
   const root=mount&&s.roots[mount.root],block=root&&s.items[root.contents[0]]

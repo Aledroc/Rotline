@@ -1,4 +1,5 @@
 import type {World} from '../sim.ts'
+import {vanLocked} from './van-lock.ts'
 import {visible} from '../sim.ts'
 import {nearVanHull} from '../worldgen/van-resources.ts'
 import {engineHealth,oilFilter,engineServicePrice} from '../worldgen/van-oil.ts'
@@ -12,7 +13,7 @@ import {practice} from '../characters/growth.ts'
  * adds a local operation on a specific parked machine, with no free healing. */
 export function serviceVanEngine(w:World,id:string,gasket:Thing){
  const s=w.store,p=w.players[id],van=w.sites[1],price=engineServicePrice
- if(!s||!w.geo||!p?.online||p.hp<=0||w.driver||!nearVanHull(w,p)||!visible(w,p,van,false))return 'NO_ACCESS'
+ if(!s||!w.geo||vanLocked(w)||!p?.online||p.hp<=0||w.driver||!nearVanHull(w,p)||!visible(w,p,van,false))return 'NO_ACCESS'
  if(gasket.definitionId!=='salvage_14'||rootOf(s,gasket).owner!==id||gasket.durability<=0)return 'INCOMPATIBLE'
  if(p.carry.hands>=2)return 'NEED_HANDS'
  if(coolingTemperature(w)>=95)return 'Мотор горячий · дайте ему остыть'

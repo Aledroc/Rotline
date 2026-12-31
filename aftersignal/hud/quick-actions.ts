@@ -3,6 +3,7 @@
  * and the same existing protocol/room revisions as the full panels. */
 import {quickVehicleInteraction,visible,type World} from '../sim.ts'
 import {inVan} from '../worldgen/van-seats.ts'
+import {vanLocked} from '../inventory/van-lock.ts'
 import {nearVanHull} from '../worldgen/van-resources.ts'
 import {distance} from '../worldgen/spatial.ts'
 import {pumpOptions,exactIntentOf,type Intent} from '../interiors/actions.ts'
@@ -51,8 +52,9 @@ export function quickOptions(w:World,id:string,view:InventoryView|undefined,hood
  const fill:QuickOption={id:'fill-can',icon:'pump',label:'Наполнить тару',detail:emptyCan?definition(emptyCan.v.definitionId).name+' · бензин из колонки':'До 5 л за действие',action:emptyCan&&pump?item(emptyCan,'Refill','station-petrol'):undefined,
   reason:seated?'Сначала выйдите':!pump?'Подойдите к колонке':!station?'Колонка пуста':notRead??(!emptyCan?'Нужна подходящая канистра с местом':held(emptyCan))}
  if(near){
+  const locked=vanLocked(w)
   const seat=quickVehicleInteraction(w,id)
-  const seatOption:QuickOption=seat?{id:'seat',icon:seated?'exit':'seat',label:seated?'Выйти':seat.label.startsWith('Установить батарею')?'Батарея':w.driver?'Пассажир':'За руль',detail:seat.label,reason:seat.reason,action:!seat.reason?{kind:'vehicle',ticket:{context:seat.context,label:seat.label}}:undefined}:unavailable('За руль','seat','seat','Подойдите к свободной стороне')
+  const seatOption:QuickOption=seat?{id:'seat',icon:seated?'exit':'seat',label:seated?'Выйти':locked?(seat.reason?'Заперт':'Отпереть'):seat.label.startsWith('Установить батарею')?'Батарея':w.driver?'Пассажир':'За руль',detail:seat.label,reason:seat.reason,action:!seat.reason?{kind:'vehicle',ticket:{context:seat.context,label:seat.label}}:undefined}:unavailable('За руль','seat','seat','Подойдите к свободной стороне')
   const walkReach=w.geo?nearVanHull(w,p):distance(p,van)<=1.4
   const common=seated?'Сначала выйдите':!parked?'Остановите фургон и выйдите':!walkReach||!visible(w,p,van,false)?'Подойдите вплотную к фургону':undefined
   const fuel=qualified({id:'refuel',icon:'can',label:'Из канистры',detail:fuelCan?definition(fuelCan.v.definitionId).name+' · '+fuelLitres(fuelCan.v.fluid!.ml)+' · до 1 л за действие':'Заправить из личной тары',action:fuelCan?item(fuelCan):undefined},
@@ -61,11 +63,11 @@ export function quickOptions(w:World,id:string,view:InventoryView|undefined,hood
   const atPump=pumpChoices.find(o=>!o.reason)??pumpChoices[0]
   const stationOption:QuickOption=atPump?{id:'station',icon:'pump',label:'Заправка АЗС',detail:atPump.tool??atPump.label,reason:atPump.reason,action:!atPump.reason?{kind:'room',intent:exactIntentOf(atPump)}:undefined}:
    unavailable('Заправка АЗС','pump','station',seated?'Сначала выйдите':'Подгоните фургон к колонке')
-  const hood:QuickOption={id:'hood',icon:'hood',label:'Капот',detail:'Осмотр и обслуживание узлов',reason:seated?'Сначала выйдите':!parked?'Остановите фургон и выйдите':!hoodNear?'Подойдите к передней части фургона':!visible(w,p,van,false)?'Нет доступа к капоту':undefined,action:{kind:'hood'}}
+  const hood:QuickOption={id:'hood',icon:'hood',label:'Капот',detail:'Осмотр и обслуживание узлов',reason:seated?'Сначала выйдите':!parked?'Остановите фургон и выйдите':locked?'Фургон заперт':!hoodNear?'Подойдите к передней части фургона':!visible(w,p,van,false)?'Нет доступа к капоту':undefined,action:{kind:'hood'}}
   const cargoAt=(key:string)=>!!view&&(view.roots.some(r=>r.kind==='vehicle'&&r.id===key&&!r.unavailable)||view.contacts.some(c=>c.id===key&&!c.reason))
   const cargo=cargoAt('van/trunk'),glove=cargoAt('van/glove')
-  const trunk:QuickOption={id:'cargo',icon:'cargo',label:!cargo&&glove?'Бардачок':'Багажник',detail:cargo?'Задние двери · 540 л':glove?'Передняя боковая дверь':'Физические грузовые отделения',reason:seated?'Сначала выйдите':!parked?'Остановите фургон и выйдите':notRead??(!cargo&&!glove?'Подойдите к задним дверям или бардачку':undefined),action:{kind:'cargo'}}
-  return {title:'ФУРГОН',subtitle:tank!==undefined?'Бензин '+fuelLitres(tank)+' / 55 л':'Транспорт рядом',options:[seatOption,hood,fuel,stationOption,fill,trunk]}
+  const trunk:QuickOption={id:'cargo',icon:'cargo',label:!cargo&&glove?'Бардачок':'Багажник',detail:cargo?'Задние двери · 540 л':glove?'Передняя боковая дверь':'Физические грузовые отделения',reason:seated?'Сначала выйдите':!parked?'Остановите фургон и выйдите':locked?'Фургон заперт':notRead??(!cargo&&!glove?'Подойдите к задним дверям или бардачку':undefined),action:{kind:'cargo'}}
+  return {title:'ФУРГОН',subtitle:locked?'Фургон заперт':tank!==undefined?'Бензин '+fuelLitres(tank)+' / 55 л':'Транспорт рядом',options:[seatOption,hood,fuel,stationOption,fill,trunk]}
  }
  return {title:'БЫСТРЫЕ ДЕЙСТВИЯ',subtitle:'Личные вещи и местные ресурсы',options:[
   qualified({id:'drink',icon:'water',label:'Выпить',detail:water?definition(water.v.definitionId).name+' · '+fuelLitres(water.v.fluid!.ml)+' чистой воды':'100 мл из своей ёмкости',action:water?item(water):undefined},p.water>=100?'Жажды нет':notRead??(!water?'Нет доступной чистой воды':held(water))),

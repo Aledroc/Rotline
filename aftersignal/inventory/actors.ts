@@ -6,6 +6,7 @@ import type {Ledger,Root,RootKind,Thing} from './model.ts'
 import {definition,catalog,fuelTypes} from './catalog.ts'
 import {addRoot,children,inside,issue,load,move,personalRoots,pickupHands,rootOf,fluid,consume,touch,item} from './ledger.ts'
 import type {Position} from '../worldgen/scene.ts'
+import {physicalVanKey} from './van-lock.ts'
 import {reason} from './reasons.ts'
 
 export type Hero=World['players'][string]
@@ -61,6 +62,7 @@ function counts(s:Ledger,roots:Root[],old:Record<string,number>){
   if(k==='drink_01'&&(!v.fluid||v.fluid.type!==k||v.fluid.ml<500||v.fluid.quality<80))continue
   result[k]=(result[k]??0)+v.count
   if(v.keyOwner&&['pocket_01','pocket_03','pocket_04'].includes(k))access.push(v.keyOwner)
+  if(k==='pocket_02'&&root.owner&&physicalVanKey(s,root.owner,v))access.push('van')
  }
  return {bag:result,accessKeys:access}
 }
