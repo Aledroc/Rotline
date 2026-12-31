@@ -233,3 +233,7 @@ Existing native WebAudio audio context, one-shot buffer/gain lifecycle, actual r
 
 ### Q2.11f camera cutaway
 Existing projection math, true facade shell/segments and native isometric renderer; supporting-line cut applies consistently to windows/doors/piers and internal partitions, no new renderer dependency or geometry change. Actual four camera directions.
+
+
+### Q2.2c passenger seats
+CDDA vehicle attachment/seat and PZ shared vehicle role concept; existing exact oriented van hull, movement/authority, safe exit, existing dirty critical checkpoint and native public state reused. No new dependency. Actual two profiles plus whole foundation crash/restart confirmed parked position after narrow fix.
