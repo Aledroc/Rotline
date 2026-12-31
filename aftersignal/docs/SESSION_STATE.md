@@ -1,7 +1,7 @@
 # Состояние сессии · 31.12.2026 — новая программа качества
 
 ## Актуальный указатель для продолжения
-Последние подтверждённые поставки: Q2.7a (473/473, источник ff276dde), Q2.6a original exteriors, Q2.5a care, Q2.4a agriculture, Q2.3a physical loot, CPU6 и прежние P0/Q1. Проверять актуальный Git head: main принимает только подтверждённые механики, gdd/worldgen — CI. Продолжить P0 Q0.3d (отзывчивость) и Q2.8a; остальные незавершённые карточки остаются PARTIAL. Исторические записи ниже не отменяют актуальный ROADMAP и этот указатель.
+Последние подтверждённые поставки: Q2.7a (473/473, источник ff276dde), Q2.6a original exteriors, Q2.5a care, Q2.4a agriculture, Q2.3a physical loot, CPU6 и прежние P0/Q1. Проверять актуальный Git head: main принимает только подтверждённые механики, gdd/worldgen — CI. Продолжить CPU8 (точная видимость) и Q2.8a; остальные незавершённые карточки остаются PARTIAL. Исторические записи ниже не отменяют актуальный ROADMAP и этот указатель.
 
 **Рабочая ветка:** gdd/worldgen; исходный проверенный head перед изменениями 8311b2ad4274f46edd5c4dac1f6f8d24be946941. Владелец изменил политику: push каждой готовой механики в main, существующая gdd/worldgen служит интеграции и CI; сохранить Wispbyte из e082cd44. Последний запрос владельца: основной референс Zomboid, открытый CDDA для возможностей и архитектуры, низкая серверная нагрузка и современное управление прежде остального; улучшать все системы, не ждать новой просьбы; один помощник кодирует вместе с главным; по возможности максимум три содержательных сценария.
 
@@ -233,3 +233,6 @@ R снаряжает выбранный пустой C24/L20 по одному �
 1. Продолжать GDD-08: расчёт попаданий, разброс, оружие и перезарядка. Отмечать неполные требования в матрице и проверять сетевую игру.
 2. Доработку звука GDD-07 оставить на паузе. При возвращении проверить одноэтажные проходы, нагрузочные пики и стресс-сцену; незавершённый stash требует исправления и проверки.
 3. Сверять ветку и результаты коллеги до каждой публикации.
+
+
+**Q0.3d — VERIFIED adaptive default:** source e9de7b81, CI52906868102, 474/474, actual Chromium ordinary outdoor visual movement before delayed 120ms outbound ACK (ack16/seq19), confirmed stop, explicit opt-out. Guard only optional grant: room start <24ms, deadline28ms, >=40ms room work triggers 200ms backoff, no simulation/input cuts. Prior unguarded candidate rejected (dense64 tick57,83→68,81, >50ms12→35). Adaptive paired live: cluster32 tick45,65→35,01, frames82→89; cluster64 63,39→65,27, over17→15, frames25→24; scatter32 14,71→16,96 with2643 grants, scatter64 26,75→21,86 with1190 grants, frames16→21. Mixed small costs/gains, no stable64 claim; default is narrow and optional, `?prediction=0`/server env off retains confirmed-only. Route, actual baseline Chromium, AOI, Wispbyte passed. Next CPU8 exact stationary visibility, Q2.8a generator and Q2.9a clinic local combined tsc+6 focused tests ready. Q0.2/Q0.3 remain IN PROGRESS.

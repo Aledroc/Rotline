@@ -104,6 +104,8 @@
 
 **Приёмка/цифры:** Реальные клавиши down/up/blur, 150мс искусственная задержка и reconnect; нет залипания и повторной команды, лог ACK/коррекций; p95 render 20/33мс по GDD, серверный бюджет не ухудшается.
 
+**Q0.3d — VERIFIED adaptive default:** source e9de7b81, CI52906868102, 474/474, actual Chromium ordinary outdoor visual movement before delayed 120ms outbound ACK (ack16/seq19), confirmed stop, explicit opt-out. Guard only optional grant: room start <24ms, deadline28ms, >=40ms room work triggers 200ms backoff, no simulation/input cuts. Prior unguarded candidate rejected (dense64 tick57,83→68,81, >50ms12→35). Adaptive paired live: cluster32 tick45,65→35,01, frames82→89; cluster64 63,39→65,27, over17→15, frames25→24; scatter32 14,71→16,96 with2643 grants, scatter64 26,75→21,86 with1190 grants, frames16→21. Mixed small costs/gains, no stable64 claim; default is narrow and optional, `?prediction=0`/server env off retains confirmed-only. Route, actual baseline Chromium, AOI, Wispbyte passed. Next CPU8 exact stationary visibility, Q2.8a generator and Q2.9a clinic local combined tsc+6 focused tests ready. Q0.2/Q0.3 remain IN PROGRESS.
+
 **Следующий блок:** Q0.4.
 
 ### Q0.4 · Масштабирование симуляции и пределы · TODO

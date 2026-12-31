@@ -156,3 +156,5 @@ Accepted [CI 52905151870](https://github.com/Aledroc/Rotline/actions/runs/529051
 
 ### Q0.3d guarded responsive control default
 Existing exact ordinaryWalk kernel, local prediction and motion grant Q0.3c reused, no new library. Immutable scene geometry only cached; tile checks and complex modes still server-authoritative. Opt-out retained. Local real 32/64 pair and exact grant tests, CI actual A/B and default browser pending.
+
+Accepted [CI 52906868102](https://github.com/Aledroc/Rotline/actions/runs/52906868102): 474/474, real default and opt-out browser. Native performance.now budget, no dependency; unguarded default was rejected, adaptive keeps only optional grants under budget. Dense 64 still open.

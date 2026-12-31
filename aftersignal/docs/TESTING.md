@@ -267,3 +267,9 @@ Combined CPU4/5 CI52894316002 cluster64 perception31.53→37.76, tick59.46→63.
 - `npm run build && npm test`: 473/473 CI52905151870, local strict tsc plus 13 focused weather/survival tests. Exact dry/rain legacy overrides preserved.
 - `MAP_OUT=... node tools/test-weather-front.mjs`: 2 actual Chromium profiles, same front and temperature, real wetness/shelter, saved restart, real camera frames. Paired exterior p95 1,7→1,7, shelter2,5→2,7ms, no FPS claim.
 - Full route, browser, AOI, prediction and Wispbyte PASS, general p95 8,6/7,7ms. No full Q2.7 claim.
+
+
+### Q0.3d: адаптивное отзывчивое управление
+- `npm run build && npm test`: 474/474 CI52906868102, exact grant geometry and budget enforced.
+- Real 32/64 clustered/scattered transport A/B; unguarded prior candidate rejected. Adaptive cluster64 63,39→65,27ms, over17→15; scatter64 26,75→21,86, 1190 optional grants. No capacity guarantee.
+- Actual Chromium delayed120ms pre-ACK movement and opt-out, route/AOI/Wispbyte PASS.
