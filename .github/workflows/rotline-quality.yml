@@ -21,6 +21,8 @@ jobs:
         shell: bash
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
@@ -32,12 +34,15 @@ jobs:
         run: |
           npm run build
           npm test
-      - name: Scenario 2 - same-runner full vs delta, 4/32/64 clients
+      - name: Scenario 2 - same-runner ordinary checkpoint A/B, 4/64 clients
         if: success() || failure()
         run: |
           set -o pipefail
-          ROTLINE_PROFILE_COUNTS=4,32,64 ROTLINE_PROFILE_DELTA=0 node tools/profile-live-server.mjs | tee "${RUNNER_TEMP}/rotline-profile-before.log"
-          ROTLINE_PROFILE_COUNTS=4,32,64 ROTLINE_PROFILE_DELTA=1 node tools/profile-live-server.mjs | tee "${RUNNER_TEMP}/rotline-profile.log"
+          baseline="${RUNNER_TEMP}/rotline-before"
+          git worktree add --detach "$baseline" f86f12489b21e9e6d597ce916f10f3589a387c93
+          ln -s "$PWD/node_modules" "$baseline/aftersignal/node_modules"
+          (cd "$baseline/aftersignal" && ROTLINE_PROFILE_COUNTS=4,64 ROTLINE_PROFILE_DELTA=1 node tools/profile-live-server.mjs) | tee "${RUNNER_TEMP}/rotline-profile-before.log"
+          ROTLINE_PROFILE_COUNTS=4,64 ROTLINE_PROFILE_DELTA=1 node tools/profile-live-server.mjs | tee "${RUNNER_TEMP}/rotline-profile.log"
       - name: Scenario 3 - cooperative route and Chromium
         if: success() || failure()
         run: |

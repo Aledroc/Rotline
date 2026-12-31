@@ -35,3 +35,7 @@
 Первый интеграционный CI не прошёл: вывод типов JavaScript библиотеки и gap-heavy 64 peers без compact frames. Кандидат изменён: Bounded room history/alternate shared baseline; сам vendored MIT код неизменён, корректность alternate base добавлена в тест.
 
 Принято: CI 52884241680 PASS, настоящий compressed wire 4 −85,3%, 32 −51,1%; 64 p95 64,42→36,72, 3106/3170 patch frames, resync0. Вендор MIT сохранён и включён в dist licenses. Строгий предел 64 всё ещё требует CPU/IO, не считать норматив выполненным.
+
+
+### Q0.2 · ordinary checkpoint
+Изучен [npm/write-file-atomic@0ab5cbc5](https://github.com/npm/write-file-atomic/tree/0ab5cbc593e865317bb2cc587cefb5eed49367b5) (ISC), lib/index.js: уникальный temp и последовательная очередь; выбран текущий Node fs/promises (flush:true) вместо новой зависимости, поскольку критический sync/WAL нужен отдельный и нельзя допустить stale rename. Малый generation barrier и coalescing; не копировали библиотеку. Тест реального temp file с задержанным writer, critical sync, WAL preservation; кандидат.

@@ -30,6 +30,7 @@ import {traversable} from './worldgen/scene.ts'
 import {advancePopulationClock} from './infected/population.ts'
 import {createTickProfiler} from './profiling/tick.ts'
 import {roomSnapshots} from './network/snapshots.ts'
+import {periodicCheckpoints} from './persistence/checkpoints.ts'
 const profiler=createTickProfiler()
 // 0/omitted means no fixed admission cap. A host may impose a measured capacity.
 const roomCapacity=Number(process.env.ROTLINE_ROOM_LIMIT??0)
@@ -111,6 +112,10 @@ function spawn(role:string,profile?:Profile){
  return undefined
 }
 const inputs=new Map<string,Input>()
+const checkpoints=periodicCheckpoints(file,{
+ completed:ms=>profiler?.sample('checkpointAsync',ms),
+ failed:error=>console.error('Не записана периодическая копия мира',error)
+})
 function commit(path:string){
  const started=profiler?performance.now():0
  const data=JSON.stringify(w)
@@ -121,6 +126,7 @@ function commit(path:string){
  if(profiler)profiler.sample('write',performance.now()-writing)
 }
 function save(){
+ checkpoints.invalidate()
  commit(file)
  if(existsSync(journal))unlinkSync(journal)
 }
@@ -311,10 +317,18 @@ function step(){
  stepRoom(w,inputs)
  if(profiler)profiler.sample('simulation',performance.now()-simulationStart)
  if(hadProjectiles||life!==w.settlement.changes||hasWork.some(p=>!p.job&&!p.packing&&!p.vital.job)||version!==w.store!.rev)dirty=true
- if(dirty||Math.floor(prev/20)!==Math.floor(w.t/20)){
+ if(dirty){
   const saveStart=profiler?performance.now():0
   save();dirty=false
   if(profiler)profiler.sample('checkpoint',performance.now()-saveStart)
+ }else if(Math.floor(prev/20)!==Math.floor(w.t/20)){
+  // Ordinary progress snapshot may flush off the event loop; WAL and critical
+  // changes still synchronously commit above. Never remove WAL asynchronously.
+  const snapshotStart=profiler?performance.now():0
+  const data=JSON.stringify(w)
+  if(profiler)profiler.sample('serialize',performance.now()-snapshotStart)
+  checkpoints.schedule(data)
+  if(profiler)profiler.sample('checkpoint',performance.now()-snapshotStart)
  }
  const commonStart=profiler?performance.now():0
  const msg=commonFrame(w)
