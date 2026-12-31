@@ -6,10 +6,10 @@ import {playtest} from './playtest.mjs'
 const scene=buildScene('training'),world=district('training',scene),ids=[randomUUID(),randomUUID()];world.mobs=[]
 for(const [i,id] of ids.entries()){const p=world.players[id]=spawnHero(world,'mechanic',i);const q={x:1025+i*2,y:962,level:0};assert.ok(clear(world,q));Object.assign(p,q)}
 await playtest({world,port:5290},async({open})=>{
- const a=await open('flow-a',ids[0],{beforeGoto:async page=>page.addInitScript(()=>{
+ const a=await open('flow-a',ids[0],{query:'&flow=1',beforeGoto:async page=>page.addInitScript(()=>{
   const send=WebSocket.prototype.send;globalThis.holdFrameAck=false
   WebSocket.prototype.send=function(data){if(globalThis.holdFrameAck&&typeof data==='string'){try{const packet=JSON.parse(data);if(Object.hasOwn(packet,'frameAck')){delete packet.frameAck;data=JSON.stringify(packet)}}catch{}}return send.call(this,data)}
- })}),b=await open('flow-b',ids[1],{query:'&flow=0'})
+ })}),b=await open('flow-b',ids[1],{})
  await a.page.bringToFront();await a.page.waitForTimeout(300)
  await a.page.evaluate(()=>{globalThis.holdFrameAck=true});await a.page.waitForTimeout(350)
  const frozen=a.frames,other=b.frames,start={x:a.me.x,y:a.me.y};await a.page.keyboard.down('d');await a.page.waitForTimeout(300);await a.page.keyboard.up('d');await a.page.waitForTimeout(150)

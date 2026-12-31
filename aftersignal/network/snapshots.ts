@@ -35,13 +35,14 @@ export function roomSnapshots(){
  const history=new Map<number,{value:JsonObject,bytes:number}>()
  const maxHistory=12,maxBytes=2*1024*1024,maxAlternates=4,maxPatchBytes=512*1024,maxChain=8
  const patchHistory=new Map<number,{to:number,json:string,bytes:number}>()
- let patchBytes=0
+ let patchBytes=0,chainRequested=true
  const chainEnabled=typeof process==='undefined'||process.env.ROTLINE_PATCH_CHAIN!=='0'
  let previousTick:number|undefined,lastKeyframe=-Infinity,historyBytes=0
  function reset(){history.clear();historyBytes=0;patchHistory.clear();patchBytes=0;previousTick=undefined;lastKeyframe=-Infinity}
- function remember(from:number,to:number,json:string){if(!chainEnabled)return;const bytes=json.length*2;if(bytes>maxPatchBytes)return;patchHistory.set(from,{to,json,bytes});patchBytes+=bytes;while(patchHistory.size>maxHistory||patchBytes>maxPatchBytes){const key=patchHistory.keys().next().value!;patchBytes-=patchHistory.get(key)!.bytes;patchHistory.delete(key)}}
- function chained(from:number,to:number){if(!chainEnabled)return;const parts:string[]=[];let cursor=from;for(let i=0;i<maxChain&&cursor<to;i++){const p=patchHistory.get(cursor);if(!p||p.to<=cursor||p.to>to)return;const body=p.json.slice(1,-1);if(body)parts.push(body);cursor=p.to}if(cursor===to)return '['+parts.join(',')+']'}
- function capture(commonPrefix:string,tick:number,enabled:boolean,interestEnabled=false){
+ function remember(from:number,to:number,json:string){if(!chainEnabled||!chainRequested)return;const bytes=json.length*2;if(bytes>maxPatchBytes)return;patchHistory.set(from,{to,json,bytes});patchBytes+=bytes;while(patchHistory.size>maxHistory||patchBytes>maxPatchBytes){const key=patchHistory.keys().next().value!;patchBytes-=patchHistory.get(key)!.bytes;patchHistory.delete(key)}}
+ function chained(from:number,to:number){if(!chainEnabled||!chainRequested)return;const parts:string[]=[];let cursor=from;for(let i=0;i<maxChain&&cursor<to;i++){const p=patchHistory.get(cursor);if(!p||p.to<=cursor||p.to>to)return;const body=p.json.slice(1,-1);if(body)parts.push(body);cursor=p.to}if(cursor===to)return '['+parts.join(',')+']'}
+ function capture(commonPrefix:string,tick:number,enabled:boolean,interestEnabled=false,requestChain=true){
+  chainRequested=requestChain;if(!requestChain&&patchHistory.size){patchHistory.clear();patchBytes=0}
   if(!enabled){reset();return undefined}
   const current=JSON.parse(commonPrefix+'}') as JsonObject
   const full=commonPrefix+',"snapshotV1":1,"snapshotTick":'+tick
@@ -59,7 +60,7 @@ export function roomSnapshots(){
    // Consecutive RFC6902 operations compose exactly, including array edits.
    // Reuse already serialised primary patches rather than re-diffing a large
    // public world for every staggered receiver. Chain remains bounded.
-   const rawChain=base!==previousTick?chained(base,tick):undefined
+   const rawChain=base!==previousTick&&chainAlternatives<8?chained(base,tick):undefined
    const chainOps=rawChain?compactReplacementRuns(JSON.parse(rawChain)):undefined
    const chain=chainOps?JSON.stringify(chainOps):undefined
    const start='{"snapshotV1":1,"snapshotTick":'+tick+',"snapshotBase":'+base+',"snapshotPatch":'
@@ -69,7 +70,7 @@ export function roomSnapshots(){
     if(operationsByBase&&chainOps)operationsByBase.set(base,chainOps)
     return result
    }
-   if(!source||alternatives>=maxAlternates)return undefined
+   if(!source||alternatives>=maxAlternates){byBase.set(base,undefined);return undefined}
    alternatives++;stats.comparisons++
    const operations=compare(source.value,current,false),json=JSON.stringify(operations)
    const prefix=start+json,result=prefix.length<full.length*.80?prefix:undefined

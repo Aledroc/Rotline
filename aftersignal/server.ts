@@ -145,7 +145,7 @@ function save(){
 let dirty=false
 let lastWall=performance.now()
 const clients=new Map<import('ws').WebSocket,string>()
-const flowClients=new WeakMap<import('ws').WebSocket,FrameFlow>()
+const flowClients=new Map<import('ws').WebSocket,FrameFlow>()
 const compactClients=new WeakSet<import('ws').WebSocket>()
 const interestClients=new Set<import('ws').WebSocket>()
 const interestSent=new WeakMap<import('ws').WebSocket,string>()
@@ -335,7 +335,7 @@ function join(ws:import('ws').WebSocket,req:import('node:http').IncomingMessage)
   return
  }
  })
- ws.once('close',()=>{if(clients.get(ws)!==id)return;interestClients.delete(ws);interestSent.delete(ws);if(interestClients.size<2)interests.reset();if(motionClients.delete(ws))motionClientCount--;stopInventory(w,id);disconnect(w,id);clients.delete(ws);inputs.delete(id);p.online=false;p.aiming=false;p.wake=0;delete p.job;delete p.push;w.offers=w.offers.filter(o=>o.from!==id&&o.to!==id);dropCargo(w,id);if(w.driver===id)w.driver='';save();if(!clients.size)rooms.delete(key)})
+ ws.once('close',()=>{if(clients.get(ws)!==id)return;flowClients.delete(ws);interestClients.delete(ws);interestSent.delete(ws);if(interestClients.size<2)interests.reset();if(motionClients.delete(ws))motionClientCount--;stopInventory(w,id);disconnect(w,id);clients.delete(ws);inputs.delete(id);p.online=false;p.aiming=false;p.wake=0;delete p.job;delete p.push;w.offers=w.offers.filter(o=>o.from!==id&&o.to!==id);dropCargo(w,id);if(w.driver===id)w.driver='';save();if(!clients.size)rooms.delete(key)})
 }
 function step(){
  if(!inputs.size)return
@@ -379,7 +379,7 @@ function step(){
  const msg=commonFrame(w)
  let compactEnabled=false
  for(const ws of clients.keys())if(compactClients.has(ws)){compactEnabled=true;break}
- const snapshot=snapshots.capture(msg,w.t,compactEnabled,interestClients.size>1)
+ const snapshot=snapshots.capture(msg,w.t,compactEnabled,interestClients.size>1,flowClients.size>0)
  // Only negotiated, ready clients participate. Use the already-authoritative
  // player position and existing conservative viewport radius; never trust a
  // requested list of IDs. A large/unknown viewport or group overflow stays global.
