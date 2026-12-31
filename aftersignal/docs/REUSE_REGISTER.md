@@ -51,3 +51,5 @@ Accepted CI 52885893345: exact equality, synthetic ranking/interest gains, live 
 
 ### Q0.3b · presentation interpolation
 Evaluated Colyseus linear interpolation/prediction docs; [Geckos Snapshot Interpolation BSD-3 @a171cefb](https://github.com/geckosio/snapshot-interpolation/tree/a171cefb626085bfff5241cbd60c8099bdd742bf), actual Vault/lerp/clock, and Pixi ticker. Adopted existing Rotline shape.lerp, spatial.clamp, scene.traversable and native requestAnimationFrame; full second Vault/schema would clone World and not model floor/door/track guards. Small adapter stores only pose history, not authoritative world. Local confirmed interpolation only; full prediction separate. 3 local tests by helper, waiting actual browser. No third-party code copied.
+
+Accepted [CI 52887172800](https://github.com/Aledroc/Rotline/actions/runs/52887172800): 438/438, actual 9 intermediate Chromium frames, controls + route + Wispbyte PASS. Exact geometry guards and bounded cache retained.
