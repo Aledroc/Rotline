@@ -6,6 +6,7 @@ import {pickBonus,staffInfo} from './characters/growth.ts'
 import {limited,type Profile} from './characters/catalog.ts'
 import {commonFrame,worldFrame} from './inventory/public.ts'
 import {localMotionGrant} from './network/local-motion-grant.ts'
+import {predictionBackoff,predictionDeadline} from './network/prediction-budget.ts'
 import {parkVan} from './worldgen/van-control.ts'
 import {vanVelocity} from './worldgen/van-dynamics.ts'
 import {isHitZone} from './infected/body.ts'
@@ -147,7 +148,7 @@ const interests=roomInterests()
 const motionClients=new WeakSet<import('ws').WebSocket>()
 const corpseClients=new WeakMap<import('ws').WebSocket,{projection:ReturnType<typeof corpseProjection>,radius:number}>()
 const noGraspTargets=new Set<string>()
-let motionClientCount=0
+let motionClientCount=0,predictionBackoffUntil=0
 const snapshotSent=new WeakMap<import('ws').WebSocket,number>()
 const snapshots=roomSnapshots()
 // Номера команд относятся только к текущему соединению и никогда не попадают в мир.
@@ -388,8 +389,9 @@ function step(){
  }
  if(profiler)profiler.sample('frame',performance.now()-commonStart)
  const networkStart=profiler?performance.now():0
- const graspTargets=motionClientCount?new Set<string>():noGraspTargets
- if(motionClientCount)for(const m of w.mobs)if(m.grasp)graspTargets.add(m.grasp.target)
+ const deadline=motionClientCount?predictionDeadline(now,performance.now(),predictionBackoffUntil):undefined
+ const graspTargets=deadline!==undefined?new Set<string>():noGraspTargets
+ if(deadline!==undefined)for(const m of w.mobs)if(m.grasp)graspTargets.add(m.grasp.target)
  for(const [ws,id] of clients){
   if(ws.readyState!==1||ws.bufferedAmount>=65536)continue
   const input=inputs.get(id)!
@@ -436,13 +438,15 @@ function step(){
     else interestSent.delete(ws)
    }else prefix=delta.compactFor(tick)??delta.full
   }
-  const ack=applied.get(ws),motion=motionClients.has(ws)&&performance.now()-(heartbeatAt.get(ws)??-Infinity)<250?localMotionGrant(w,id,input,ack,graspTargets):undefined
+  const ack=applied.get(ws),grantAt=deadline!==undefined&&motionClients.has(ws)?performance.now():Infinity
+  const motion=deadline!==undefined&&grantAt<deadline&&grantAt-(heartbeatAt.get(ws)??-Infinity)<250?localMotionGrant(w,id,input,ack,graspTargets):undefined
   const frame=worldFrame(w,id,prefix,ack,roomCapacity,motion)
   if(profiler){profiler.sample('frame',performance.now()-frameStart);profiler.wire(Buffer.byteLength(frame))}
   ws.send(frame)
   if(delta)snapshotSent.set(ws,w.t)
  }
  if(profiler)profiler.sample('network',performance.now()-networkStart)
+ if(motionClientCount)predictionBackoffUntil=predictionBackoff(now,performance.now(),predictionBackoffUntil)
 
 }
 return {join,step,rules:w.rules,load:()=>({clients:clients.size,mobs:w.mobs.length})}
