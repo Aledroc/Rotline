@@ -283,3 +283,8 @@ Combined CPU4/5 CI52894316002 cluster64 perception31.53→37.76, tick59.46→63.
 ### Q2.8a: физическая электрика и запас топлива
 - CI52908820326: 478/478 including 382 actual catalog actions; generator district/energy tests verify finite fuel and actual preserved ledger.
 - `MAP_OUT=... node tools/test-generator.mjs`: 2 actual Chromium clients, installation/refill/charge, active-refill refusal, restart/stop/maintenance. Real screenshots; source runtime also passed CI52908317581. Route/browser/AOI/prediction/Wispbyte PASS.
+
+
+### Q2.9a: конечные физические припасы и служба Лампы
+- CI52909385382: 480/480, actual lost-cot relocation, two independent deliveries, one opening/visit and finite ledger restart, existing unspoiled/legacy branch.
+- `MAP_OUT=... node tools/test-clinic.mjs`: 2 actual Chromium profiles, visible clinician, physical E supplies, real H visit, exhaustion/restore/resupply; route/browser/AOI/prediction/Wispbyte PASS.

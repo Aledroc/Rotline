@@ -290,6 +290,8 @@ Exploratory transport changes rejected locally: native ws level1 no context 32/6
 
 **Следующий блок:** Q2.10.
 
+**Q2.9a — VERIFIED:** source 488134e9 CI52909385382 480/480. Actual two Chromium profiles after spoiled cold shipment and signal: reachable visible native clinician «Лампа», true physical shared water/dressing deliveries, opening once, one finite H visit consumes one physical set, depleted state prevents duplicate use, restart and resupply. Existing unspoiled/legacy branch preserved, relocation if one/all real cots destroyed uses reachable pharmacy post without duplicating root. Actual client UI and native sprite, one persistent bounded service state; no full resident AI, no new packet, no changed medical values. Route, baseline Chromium/AOI/prediction/Wispbyte PASS. Helper Q2.9b autonomous resident underway; Q2.10a actual WebSocket recovery next and local 3 groups ready, Q2.11 ambience, Q0.4 scheduler, Q2.6b flora and Q2.12 compact controls staged.
+
 ### Q2.10 · Сессии, сеть и устойчивость (GDD-13) · PARTIAL
 
 **Навыки:** save-systems, performance-optimization, input-systems.
