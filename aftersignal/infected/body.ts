@@ -2,6 +2,7 @@ import type {Mob,World} from '../sim.ts'
 import {clearGrasp} from './grapple.ts'
 import {emit} from '../sound/events.ts'
 import {identifyMob} from '../characters/defence.ts'
+import {appearanceOf,isAppearanceForm} from './appearance.ts'
 
 export const hitZones=['head','torso','leftArm','rightArm','leftLeg','rightLeg'] as const
 export type HitZone=typeof hitZones[number]
@@ -35,6 +36,9 @@ export function falling(w:World,m:Mob){
  if(m.fallUntil===undefined)return false
  if(w.t<m.fallUntil)return true
  delete m.fallUntil
+ // Posture/AI changes, not the person's body/clothing identity. Legacy
+ // crawlers already in this form retain their existing look without repair.
+ if(m.form!=='crawling'&&!isAppearanceForm(m.appearanceForm))m.appearanceForm=appearanceOf(m)
  m.form='crawling'
  return false
 }

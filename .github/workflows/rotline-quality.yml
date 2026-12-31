@@ -36,30 +36,14 @@ jobs:
           if ! probe; then npx playwright install-deps chromium; probe; fi
       - name: Scenario 1 - build
         run: npm run build
-      - name: Scenario 2 - focused physical hold epoch
-        run: node --test tests/held-repeat.test.ts
-      - name: Scenario 3 - actual Chromium paired regression
+      - name: Scenario 2 - focused appearance / dormancy / corpse
+        run: node --test tests/infected-appearance.test.ts
+      - name: Scenario 3 - actual Chromium infected appearance continuity
         run: |
           export WEBVIEW=$(node --input-type=module -e "import {chromium} from 'playwright'; console.log(chromium.executablePath())")
           test -x "$WEBVIEW"
           mkdir -p "${RUNNER_TEMP}/rotline-screens"
-          BASELINE_SHA=b35a12dcade49ebb0a047d42efe5f96f85a236b8
-          BASELINE_DIR="${RUNNER_TEMP}/rotline-repeat-baseline"
-          git -C "$GITHUB_WORKSPACE" cat-file -e "${BASELINE_SHA}^{commit}" || git -C "$GITHUB_WORKSPACE" fetch --no-tags --depth=1 origin "$BASELINE_SHA"
-          git -C "$GITHUB_WORKSPACE" worktree add --detach "$BASELINE_DIR" "$BASELINE_SHA"
-          test "$(git -C "$BASELINE_DIR" rev-parse HEAD)" = "$BASELINE_SHA"
-          cmp "$BASELINE_DIR/aftersignal/package-lock.json" "$GITHUB_WORKSPACE/aftersignal/package-lock.json"
-          ln -s "$GITHUB_WORKSPACE/aftersignal/node_modules" "$BASELINE_DIR/aftersignal/node_modules"
-          cp tools/test-session-recovery.mjs "$BASELINE_DIR/aftersignal/tools/"
-          (cd "$BASELINE_DIR/aftersignal" && npm run build)
-          set +e
-          (cd "$BASELINE_DIR/aftersignal" && NODE_ENV=production node tools/test-session-recovery.mjs) >"${RUNNER_TEMP}/rotline-profile-repeat-before.log" 2>&1
-          status=$?
-          set -e
-          cat "${RUNNER_TEMP}/rotline-profile-repeat-before.log"
-          test "$status" -ne 0
-          grep -F 'native repeat after reconnect must not replay movement without a fresh press' "${RUNNER_TEMP}/rotline-profile-repeat-before.log"
-          NODE_ENV=production MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-session-recovery.mjs
+          NODE_ENV=production MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-infected-appearance.mjs
       - name: Preserve tracked development source for recovery
         run: git -C .. archive --format=zip --output="${RUNNER_TEMP}/rotline-source.zip" HEAD aftersignal AGENTS.md .agents/skills
       - uses: actions/upload-artifact@v4

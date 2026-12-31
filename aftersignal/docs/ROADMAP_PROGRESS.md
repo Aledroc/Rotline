@@ -1,14 +1,14 @@
 # Прогресс ROADMAP — 31.12.2026
-Источник: ROADMAP.md, QUALITY_PLAN.md, SESSION_STATE.md; актуальная проверенная база main b35a12d, CI 53032886345. DONE — вся карточка принята; PARTIAL — приняты только названные части; DEFERRED — ранее отложено владельцем, остаётся незакрытым. Новое распоряжение: пройти список с Q0 по порядку, не переделывать принятые пункты; выбирать первый фактически незакрытый результат, обновлять эту таблицу и SESSION_STATE после каждого CI и fast-forward main.
+Источник: ROADMAP.md, QUALITY_PLAN.md, SESSION_STATE.md; актуальная проверенная база main c6a4543, CI 53033935425. DONE — вся карточка принята; PARTIAL — приняты только названные части; DEFERRED — ранее отложено владельцем, остаётся незакрытым. Новое распоряжение: пройти список с Q0 по порядку, не переделывать принятые пункты; выбирать первый фактически незакрытый результат, обновлять эту таблицу и SESSION_STATE после каждого CI и fast-forward main.
 
 | Карточка | Статус | Подтверждено | Осталось |
 |---|---|---|---|
 | Q0.1 | DONE | baseline 20 Hz, измерения, живой сервер | — |
 | Q0.2 | PARTIAL | RFC6902 deltas, AOI, CPU-кеши, baseline 4/32/64 CI53030247997, CPU9 exact CI53031121777; moving/flow 32/64 AB/BA verified CI53032886345 (opt-in ACK p95 64 3.5–3.7s→0.58–0.59s, frame gaps worse) | CPU10 rejected CI53032281766; adaptive flow deferred; плотная нагрузка p95 ≤35ms, стабильная delivery, повторный реальный Wispbyte/12 авто |
 | Q0.2a | DONE (допуск) | нет жесткого лимита 4, сценарии 4/16/32/64 | масштабирование отдельно Q0.4 |
-| Q0.3 | PARTIAL / IN PROGRESS | удержание клавиш, watchdog, интерполяция, guarded default Q0.3d, actual 150ms prediction CI53032886345 | native repeat after hard reconnect/focus candidate, prove no replay and soft UI recovery in actual Chromium; full modes not predicted |
-| Q0.4 | TODO / DEFERRED | отдельные замеры уже есть | полная сцена 120 заражённых, 12 машин, дождь/огонь, 4/16/32/64 |
-| Q1.1 | PARTIAL | 6 форм×8 направлений, травмы, трупы | все переходы и визуальное качество в живой игре |
+| Q0.3 | PARTIAL | удержание клавиш, watchdog, интерполяция, guarded default Q0.3d, actual 150ms prediction CI53032886345; trusted repeat after reconnect/focus regression fixed CI53033935425, soft UI hold preserved | prediction/reconciliation остальных режимов, target-device budget |
+| Q0.4 | PARTIAL / BLOCKED | реальные one-van socket/multi-room diagnostic, CI metrics | полный GDD 12 независимо симулируемых машин ещё невозможен до Q1.2/Q2.2; затем 120 заражённых, дождь/огонь, 4/16/32/64 |
+| Q1.1 | PARTIAL / IN PROGRESS | 6 форм×8 направлений, травмы, трупы | persistent native appearance after limb injury→crawl→corpse (candidate); все переходы и визуальное качество в живой игре |
 | Q1.2 | PARTIAL | оригинальный фургон, повороты, пассажиры | остальные транспортные типы и состояния |
 | Q1.3 | PARTIAL | контекстное управление и прерывание, камера | полный игровой маршрут управления/взаимодействий |
 | Q2.1 | PARTIAL | слух, двери, исследование звука, разведение толпы | путь и уровни под нагрузкой |

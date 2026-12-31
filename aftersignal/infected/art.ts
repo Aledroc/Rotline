@@ -4,6 +4,7 @@
 import type {Mob} from '../sim.ts'
 import type {HitZone} from './body.ts'
 import type {Form} from './forms.ts'
+import {appearanceOf} from './appearance.ts'
 import type {CorpseVisual} from './corpses.ts'
 
 type Pair=[number,number]
@@ -35,7 +36,7 @@ export function originOutfit(origin?:Mob['origin']):Outfit{
  }
 }
 function kit(m:Mob,seed:number):Shape{
- const form=m.form&&Object.hasOwn(style,m.form)?m.form:'ordinary',scar=seed%2
+ const form=appearanceOf(m),scar=seed%2
  const outfit=originOutfit(m.origin),key=form+':'+outfit+':'+scar
  let s=kits.get(key)
  if(!s){const [coat,edge,pants,detail,build]=style[form];s={form,outfit,coat,edge,pants,detail,build,scar}

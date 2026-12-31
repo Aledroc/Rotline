@@ -5,7 +5,8 @@ import type {Ledger,Root} from '../inventory/model.ts'
 import type {Position} from '../worldgen/scene.ts'
 import type {Form} from './forms.ts'
 import type {Origin} from './origin.ts'
-export type CorpseLook={uid:string,at:number,yaw:number,form?:Form,origin?:Origin,arms?:[number,number],legs?:[number,number]}
+import {isAppearanceForm} from './appearance.ts'
+export type CorpseLook={uid:string,at:number,yaw:number,form?:Form,appearanceForm?:Form,origin?:Origin,arms?:[number,number],legs?:[number,number]}
 export type CorpseVisual=CorpseLook&Position
 export const corpseLimit=120
 const forms=new Set(['ordinary','fresh','limping','heavy','crawling','caller'])
@@ -25,6 +26,7 @@ function read(root:Root):CorpseVisual|undefined{
  return {uid:look.uid,at:look.at,yaw:look.yaw,x:where.x,y:where.y,level:where.level??0,
   ...(where.track?{track:{...where.track}}:{}),
   ...(look.form&&forms.has(look.form)?{form:look.form}:{}),
+  ...(isAppearanceForm(look.appearanceForm)?{appearanceForm:look.appearanceForm}:{}),
   ...(look.origin&&origins.has(look.origin)?{origin:look.origin}:{}),
   ...(limbs(look.arms)?{arms:limbs(look.arms)}:{}),...(limbs(look.legs)?{legs:limbs(look.legs)}:{})}
 }
@@ -79,7 +81,7 @@ export function recordCorpse(store:Ledger,root:Root,m:Mob,t:number){
  if(m.hp>0||!Number.isFinite(m.hp)||!Number.isSafeInteger(t)||t<0||!m.uid||root.id!=='infected/'+m.uid||root.kind!=='remains'||root.unavailable||root.infectedCorpse)return
  const yaw=Number.isFinite(m.sight?.yaw)?m.sight!.yaw:(hash(m.uid)%8)*Math.PI/4
  const arms=limbs(m.arms),legs=limbs(m.legs)
- root.infectedCorpse={uid:m.uid,at:t,yaw,...(m.form?{form:m.form}:{}),...(m.origin?{origin:m.origin}:{}),...(arms?{arms}:{}),...(legs?{legs}:{})}
+ root.infectedCorpse={uid:m.uid,at:t,yaw,...(m.form?{form:m.form}:{}),...(isAppearanceForm(m.appearanceForm)?{appearanceForm:m.appearanceForm}:{}),...(m.origin?{origin:m.origin}:{}),...(arms?{arms}:{}),...(legs?{legs}:{})}
  indexes.get(store)?.insert(root)
 }
 const distance=(a:Position,b:Position)=>(a.x-b.x)**2+(a.y-b.y)**2
