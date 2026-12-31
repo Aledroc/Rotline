@@ -8,7 +8,7 @@ import {newCues} from './sound/events.ts'
 import {contacts} from './sound/contact.ts'
 import {editor} from './characters/editor.ts'
 import {journal} from './characters/journal.ts'
-import {jobs} from './characters/catalog.ts'
+import {jobs,defaultLook} from './characters/catalog.ts'
 import {cameraTurn,paintPerson} from './characters/rig.ts'
 import {inventoryPanel} from './inventory/panel.ts'
 import {reloadMenu} from './inventory/reload-menu.ts'
@@ -91,6 +91,8 @@ const predictor=localPrediction()
 let motionSerial=0
 let pictureAt=0,visualFrame=0,lastPaintAt=-Infinity,lastPaintCost=0
 let shownOrigin:Point|undefined
+const clinicLook={...defaultLook,build:0,face:1,hair:3,beard:0,skin:3,hairColor:5,topColor:5,pantsColor:4}
+const clinicClothes={coat:'clinic_10',shirt:'wear_02',pants:'wear_12',feet:'guard_12'}
 let visibleCache=new WeakMap<object,boolean>()
 let routeFrame:{goal:ReturnType<typeof target>,names:ReturnType<typeof localNames>,f:ReturnType<typeof floorAt>,course:ReturnType<typeof guideTo>|undefined}|undefined
 function visualVisible(q:Point){
@@ -744,6 +746,19 @@ function drawFrame(updateHud:boolean){
    if(actor.vital.down)label(x,y-k*1.45,'SOS · '+Math.ceil((actor.vital.down.until-w.t)/20)+' с','#ffc59f')
    else if(!self||keys.has('AltLeft'))label(x,y-k*2.35,actor.profile.call,self?'#ffcc7c':'#a0ebd4')
    c.restore()
+  })
+ }
+ const clinic=w.campaign.clinic
+ if(clinic&&!w.geo?.changes[clinic.cot]?.broken&&dist(p,clinic.where)<rad&&visualVisible(clinic.where)){
+  const [x,y]=xy(clinic.where.x,clinic.where.y)
+  queue(clinic.where,()=>{
+   oval(x,y,k*.7,k*.28,'#10191788')
+   paintPerson(c,x,y,k*1.225*1.75,clinicLook,clinicClothes,{turn:cameraTurn(clinic.yaw,angle),time:w.t*.05,step:0,walk:0,crouch:0})
+   if(dist(p,clinic.where)<4||keys.has('AltLeft')){
+    const ready=clinic.openedAt!==undefined&&clinic.water&&clinic.dressing
+    label(x,y-k*2.35,'Лампа · '+(ready?'приём':'ждёт припасы'),ready?'#b9e3be':'#e2cb94')
+    label(x,y-k*1.9,'Вода '+clinic.water+' · бинты '+clinic.dressing,'#d3d9cd')
+   }
   })
  }
  for(const z of w.mobs)if(dist(p,z)<rad&&visualVisible(z)){

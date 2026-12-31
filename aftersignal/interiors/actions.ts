@@ -16,6 +16,8 @@ import {nearGenerator,switchGenerator,maintainGenerator,removeGenerator} from '.
 import {remove,carrying,wear} from '../inventory/actors.ts'
 import {palette} from './presets.ts'
 import type {Fixture,Interior} from './model.ts'
+import {freeHands as clinicHands} from '../survival/model.ts'
+import {clinicKey,supplyKey,clinicCap,clinicSpeech,nearClinic,donateClinic,openClinic,type Supply} from '../community/clinic.ts'
 
 type Character=World['players'][string]
 export type Intent={subject:string,op:string,rev:number,choice?:string}
@@ -138,6 +140,25 @@ function availableLink(w:World,p:Character,v:Fixture,other:string){
  return exit.stand
 }
 
+/** The visible doctor has truthful dialogue and separate concurrent supply
+ * submissions. Native timed E/hold actions preserve cancellation and revision. */
+function clinicOptions(w:World,id:string):Option[]{
+ const c=w.campaign.clinic,p=w.players[id],list:Option[]=[]
+ if(!c||!nearClinic(w,id))return list
+ const pick=choice(w,p,{id:clinicKey},'Фельдшер Лампа',c.where)
+ list.push(pick('clinic-talk','Поговорить с Лампой',0,()=>note(w,p,clinicSpeech(w),8),{hands:0}))
+ const add=(kind:Supply,label:string,definition:string,tool:string)=>{
+  const submit=choice(w,p,{id:supplyKey(kind)},'Припасы Лампы',c.where)
+  const reason=c[kind]>=clinicCap?'Запас уже полон':!clinicHands(p)?'Освободите руку':!p.bag[definition]?'Нужен предмет: '+tool:undefined
+  list.push(submit('clinic-'+kind,label+' · '+c[kind]+'/'+clinicCap,1.5,()=>{const error=donateClinic(w,id,kind);if(error)note(w,p,error)},{manual:true,reason,tool}))
+ }
+ add('water','Передать воду','drink_01','Вода 500 мл')
+ add('dressing','Передать бинт','med_01','Бинт')
+ if(c.openedAt===undefined)list.push(pick('clinic-open','Открыть перевязочную',3,()=>{const error=openClinic(w,id);if(error)note(w,p,error)},{
+  hands:0,manual:true,reason:!c.water||!c.dressing?'Сначала передайте воду и бинт':undefined
+ }))
+ return list
+}
 function fixtureOptions(w:World,id:string,f:Interior,v:Fixture){
  const p=w.players[id],list:Option[]=[]
  const state=w.geo!.changes[v.id]??{}
@@ -250,6 +271,7 @@ export function roomOptions(w:World,id:string){
  if(!p||!w.geo?.interiors||w.driver===id||p.track||!p.online)return []
  const f=floorAt(w,p)
  const list=f?nearbyFixtures(w,p).flatMap(v=>fixtureOptions(w,id,f,v)):[]
+ list.push(...clinicOptions(w,id))
  for(const wall of localWalls(w,p))list.push(...portalOptions(w,id,wall))
  list.push(...generatorOptions(w,id))
  for(const v of list)if(v.hands===2&&!v.reason){

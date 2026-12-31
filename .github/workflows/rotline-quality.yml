@@ -34,13 +34,13 @@ jobs:
         run: |
           npm run build
           if [[ "$GITHUB_EVENT_NAME" != push ]] || ! git log -1 --format=%s | grep -Fq '[browser retry]'; then npm test; fi
-      - name: Scenario 2 - actual shared generator, energy and restart
+      - name: Scenario 2 - actual shared clinic, finite supplies and restart
         if: success() || failure()
         run: |
           export WEBVIEW=$(node --input-type=module -e "import {chromium} from 'playwright'; console.log(chromium.executablePath())")
           test -x "$WEBVIEW"
           mkdir -p "${RUNNER_TEMP}/rotline-screens"
-          MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-generator.mjs
+          MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-clinic.mjs
       - name: Scenario 3 - route and baseline Chromium regression
         if: success() || failure()
         run: |

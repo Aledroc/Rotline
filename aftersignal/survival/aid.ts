@@ -13,6 +13,7 @@ import {armPain,waterSupply} from './conditions.ts'
 import {movable,releaseDrag,revive} from './lifecycle.ts'
 import {clamp,freeHands,zones,type Procedure,type Treatment} from './model.ts'
 import {declineKey,patientInterrupted,patientPose} from './care-session.ts'
+import {clinicReady,clinicReach,nearClinic,consumeClinicVisit} from '../community/clinic.ts'
 
 export type CareChoice={key:string,op:Procedure,title:string,ms:number,reason?:string,item?:string}
 type Option=CareChoice & {subject?:string,rev?:number}
@@ -20,6 +21,7 @@ const canSee=(w:World,a:Hero,q:Hero)=>a===q||a.hp>0&&
  (q.online||q.vital.down)&&!q.vital.deceased&&dist(a,q)<=1.4&&visible(w,a,q,false)
 const base=(w:World,p:Hero)=>dist(p,w.sites[0])<2&&visible(w,p,w.sites[0],false)
 export function atClinic(w:World,p:Hero){
+ if(w.campaign.clinic)return clinicReady(w)&&clinicReach(w,p)
  return [w.sites[4],caseSpot(w)].some(a=>dist(a,p)<=1.4&&visible(w,p,a,false))||
   w.sent&&!w.spoiled&&base(w,p)
 }
@@ -90,7 +92,9 @@ export function available(w:World,id:string,who=id,zone=1):Option[]{
   add('treat','Остановить кровотечение',0,z.loss>.18?'Нужен перевязочный набор':'Нужен бинт'+(z.loss<=.03?' или салфетка':''))
  if(!self)return options
  if(b.syndrome&&w.t>=b.syndrome.symptoms&&!b.syndrome.strict){
-  add('clinic','Обратиться в клинику',6000,atClinic(w,p)?undefined:'Подойдите к медпункту или аптечному блоку')
+  add('clinic','Обратиться в клинику',6000,atClinic(w,p)?undefined:w.campaign.clinic?
+   nearClinic(w,id)?'Перевязочная не готова · E: припасы':'Подойдите к фельдшеру Лампе':
+   'Подойдите к медпункту или аптечному блоку')
   const ration=find('pantry_07')
   const dispatch=find('signal_01')||base(w,p)&&w.radio&&w.charge
   const radio=stock.find(v=>v.definitionId==='signal_02'&&v.charge>=2)
@@ -216,6 +220,7 @@ function complete(w:World,id:string,r:Treatment){
   }
   case 'settle':useUnit(s,v!);w.settlement.debt--;break
   case 'medic':case 'clinic':
+   if(r.op==='clinic'&&w.campaign.clinic){const error=consumeClinicVisit(w,id);if(error)return error}
    if(r.op==='medic'){
     if(r.object&&!discharge(w,id,s.items[r.object],2))return 'NO_CHARGE'
     useUnit(s,v!)
