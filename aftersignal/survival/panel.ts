@@ -9,7 +9,7 @@ import {needWarning} from './care-session.ts'
 export function healthPanel(id:string,send:(packet:object)=>void,create:(fn:(code:string)=>void)=>void,toggleCode=()=> 'KeyH',toggleLabel=()=> 'H',keyHint=(s:string)=>s){
  const popup=get<HTMLDialogElement>('health'),pick=get<HTMLSelectElement>('bodyZone')
  const injured=get('injuryHint'),mild=get('gore'),automatic=get('autoResist')
- const hint=diagram(),art=diagram(i=>select(view!.who,i))
+ const hint=diagram(),art=diagram(i=>select(patient,i))
  const hudText=tag('span')
  const privacy=()=>localStorage.getItem('lessBlood')==='true'
  function display(){
@@ -30,6 +30,13 @@ export function healthPanel(id:string,send:(packet:object)=>void,create:(fn:(cod
   option.value=String(i);pick.append(option)
  }
  get('bodyArt').append(art.svg)
+ const vitals=get('bodyVitals'),vitalTitle=tag('strong'),vitalValue=tag('span'),vitalMeter=tag('div','','healthMeter')
+ vitalMeter.setAttribute('role','meter');vitalMeter.setAttribute('aria-label','Жизнь');vitalMeter.setAttribute('aria-valuemin','0');vitalMeter.setAttribute('aria-valuemax','100')
+ const vitalHeader=tag('div','','healthVitalHead');vitalHeader.append(vitalTitle,vitalValue);vitalMeter.append(tag('i'))
+ vitals.replaceChildren(tag('div','ОБЩЕЕ СОСТОЯНИЕ','caption'),vitalHeader,vitalMeter)
+ const legend=tag('div','','healthLegend')
+ for(const [glyph,label,cls] of [['!','Кровь','bleed'],['◆','Осложнение','complication'],['＋','Повязка','wrapped'],['·','Травма','injured']]){const item=tag('span','','legendItem '+cls);item.append(tag('b',glyph),tag('span',label));legend.append(item)}
+ get('bodyArt').after(legend)
  injured.append(hint.svg,hudText)
  const shown=()=>popup.open
  const progress=tag('progress'),jobTitle=tag('strong')
@@ -73,7 +80,7 @@ export function healthPanel(id:string,send:(packet:object)=>void,create:(fn:(cod
   }
   return false
  }
- pick.onchange=()=>{if(view)select(view.who,Number(pick.value))}
+ pick.onchange=()=>{if(view)select(patient,Number(pick.value))}
  function render(w:World,v:HealthView){
   const me=w.players[id],p=w.players[v.who]
   if(!p||!me)return
@@ -95,7 +102,9 @@ export function healthPanel(id:string,send:(packet:object)=>void,create:(fn:(cod
     return button
    }))
   })
-  get('bodyVitals').textContent=dead?'Погибший герой':b.down?'Критическое состояние':'Жизнь '+Math.ceil(p.hp)+' / 100'
+  const hp=Math.max(0,Math.min(100,Math.ceil(p.hp)))
+  vitalTitle.textContent=dead?'Погибший герой':b.down?'Критическое состояние':'Жизнь'
+  vitalValue.textContent=hp+' / 100';vitalMeter.style.setProperty('--health',hp+'%');vitalMeter.setAttribute('aria-valuenow',String(hp));vitals.classList.toggle('critical',dead||!!b.down||hp<25)
   art.update(p.body,i)
   pick.value=String(i)
   pick.hidden=dead
@@ -146,7 +155,7 @@ export function healthPanel(id:string,send:(packet:object)=>void,create:(fn:(cod
    }
    el.append(tag('div','ДЕЙСТВИЯ','caption'))
    for(const action of v.actions){
-    const b=btn(action.title,()=>send({type:'Aid',key:action.key,who:v.who,zone:i}))
+    const b=btn(action.title,()=>send({type:'Aid',key:action.key,who:v.who,zone:i}),'careAction '+(action.reason?'unavailable':'available'))
     b.dataset.op=action.op
     if(action.reason){
      b.disabled=true;b.append(tag('span',keyHint(action.reason),'sub'))
@@ -168,11 +177,12 @@ export function healthPanel(id:string,send:(packet:object)=>void,create:(fn:(cod
   refresh('conditionList',[stats,dead],el=>{
    el.replaceChildren()
    if(dead)return
-   el.append(tag('div','САМОЧУВСТВИЕ','caption'))
+   el.append(tag('div','САМОЧУВСТВИЕ','caption healthConditionHeading'))
    for(const {label,num,bad,note} of stats){
     const row=tag('div','','reading'+((bad?num>60:num<25)?' urgent':''))
     const bar=tag('i')
     bar.style.setProperty('--value',num+'%')
+    bar.setAttribute('role','meter');bar.setAttribute('aria-label',label);bar.setAttribute('aria-valuemin','0');bar.setAttribute('aria-valuemax','100');bar.setAttribute('aria-valuenow',String(num))
     row.append(tag('strong',label),tag('span',String(num)),bar,tag('p',note,'sub'))
     el.append(row)
    }

@@ -23,7 +23,8 @@ await playtest({world,port:5267},async({open,read,restart})=>{
   await v.page.keyboard.press('h')
   await v.page.locator('#health[open] #bodyZone').waitFor()
  }
- await b.page.locator('#injuryHint').filter({hasText:'Жажда'}).waitFor()
+ await b.page.locator('[data-moodle=water]').waitFor()
+ assert.equal(await b.page.locator('#injuryHint').isVisible(),false)
  await b.shot('need-warning-no-wound')
  await panel(a);await panel(b)
  await b.page.locator('[data-patient="'+ids[0]+'"]').click()

@@ -32,7 +32,14 @@ export function localCare(p:Hero,i:number,t:number,medical:boolean,forecast:bool
  info.append(tag('div','УЧАСТОК '+String(i+1).padStart(2,'0')+' / 12','caption'),tag('h3',zones[i]))
  const status=z.wound||((z.trauma||z.pain)?'Повреждение':'В норме')
  info.append(tag('p',status,z.loss?'urgent':''))
- info.append(tag('p',[stat('Травма',z.trauma),stat('Боль',z.pain),stat('Функция',z.function)+'%'].join(' · '),'sub'))
+ const chart=tag('div','','diagnosticMetrics')
+ for(const [label,value,bad] of [['Травма',z.trauma,true],['Боль',z.pain,true],['Функция',z.function,false]] as const){
+  const n=Math.ceil(Math.max(0,Math.min(100,value))),urgent=bad?n>=45:n<=55
+  const cell=tag('div','','diagnosticMetric'+(urgent?' severe':'')),bar=tag('i')
+  bar.style.setProperty('--metric',n+'%');bar.setAttribute('role','meter');bar.setAttribute('aria-label',label);bar.setAttribute('aria-valuemin','0');bar.setAttribute('aria-valuemax','100');bar.setAttribute('aria-valuenow',String(n))
+  cell.append(tag('span',label),tag('strong',String(n)+(label==='Функция'?'%':'')),bar);chart.append(cell)
+ }
+ info.append(chart)
  const alert=(text:string,cls='')=>info.append(tag('p',text,'warning '+cls))
  if(z.loss){
   alert('!  Кровотечение'+(medical?'  −'+fmt(bleeding(p,i),3)+' ед./с':'')+

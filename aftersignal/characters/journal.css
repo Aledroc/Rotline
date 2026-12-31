@@ -1,0 +1,104 @@
+/* ROTLINE • Field-development ledger. Original warm brass/green enamel/paper
+   style. Only presentation; buttons keep the real specialization protocol. */
+#career{--paper:#e9e1c7;--brass:#ac9669;--green:#bdd3ad;--amber:#e0bd83;--edge:#596747;--faint:#c0c9ad;--dark:#14271e;
+ width:min(1200px,96vw);height:min(756px,94vh);background:#162b23;color:var(--paper);border:1px solid #767052;border-top:4px solid var(--brass);font-size:15px;overflow:hidden}
+#career header,#career .bar{background:#1b3327;border-color:#606c4e;padding:11px 16px;gap:.8em}
+#career header h2{font-size:1.46em;letter-spacing:.01em}
+#career header span{color:#d9c89f;font-size:.9em;line-height:1.3}
+#career #careerHint{font-size:.86em;line-height:1.3;color:#c6c9a6}
+#career .dismiss{width:37px;min-height:37px;padding:0;background:#13291e;border:1px solid #737857;flex:none}
+#career .bar .primary{background:#c8ae78;color:#192a20;border-color:#dac48d;padding:.5em .9em;min-height:36px;font-size:.9em}
+#career .bar .primary:hover{background:#e1c894}
+#career .caption{color:#c8b27c;font-size:.78em;letter-spacing:.095em;line-height:1.24}
+#career .sub{color:#c3c9ad;font-size:.83em;line-height:1.31;margin:.25em 0 0}
+#career main{grid-template-columns:minmax(200px,26%) minmax(410px,48%) minmax(235px,26%);min-height:0}
+#career main>div{padding:12px 14px;min-width:0;scrollbar-color:#94835d #14291e;overflow-wrap:anywhere}
+#career #skillList{border-right:1px solid #5d6b4c;background:#182e23;padding:9px 11px}
+#career .skillGroup{margin:.65em .2em .34em;color:#c6b47f;text-transform:uppercase;font:bold .77em/1.3 monospace;letter-spacing:.08em}
+#career .skillGroup:first-child{margin-top:.1em}
+#career #skillList button.skillRow{width:100%;min-height:43px;display:grid;gap:.27em;padding:.44em .52em;margin:0 0 4px;background:#20392a;border:1px solid #4a6148;border-left:3px solid #566c4c;text-align:left;color:#e7dec0}
+#career #skillList button.skillRow:hover{border-color:#baa575;background:#2c4431}
+#career #skillList button.skillRow[aria-pressed=true]{border-color:#cbb480;border-left-color:#e0c28a;background:#4a4931;color:#f5e5b5}
+#career .skillRowHead{display:flex;align-items:baseline;justify-content:space-between;gap:5px;min-width:0}
+#career .skillRowHead strong{font-size:.88em;flex:1;line-height:1.16;min-width:0}
+#career .skillRowHead span{color:#cdb787;font:bold .84em/1.1 monospace;flex:none;white-space:nowrap;margin:0}
+#career .skillRowHead .skillReady{color:#e2cb91;font-size:.7em}
+#career .levelStrip{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:2px;width:100%;height:7px}
+#career .levelStrip span{display:grid;place-items:center;min-width:0;color:#b5bea0;background:#2f4433;border:1px solid #4d6145;margin:0}
+#career .levelStrip span.complete{background:#8ca36d;border-color:#9bb780;color:#1e3325}
+#career .levelStrip span.current{background:#cfb77e;border-color:#dac591;color:#253926}
+#career #skillList .skillRow progress{display:block;width:100%;height:3px;accent-color:#b4c28e;appearance:none}
+#career progress{width:100%;height:7px;display:block;border:0;background:#36472f;accent-color:#b1c58c;appearance:none}
+#career progress::-webkit-progress-bar{background:#34452f}#career progress::-webkit-progress-value{background:#b1c58c}
+#career #specialization{padding:12px 14px;background:#172e23}
+#career .skillProfile{background:#203d2c;border:1px solid #77805a;border-top:3px solid #ac9669;padding:12px;margin-bottom:.85em}
+#career .skillHeader{display:flex;gap:.7em;justify-content:space-between;align-items:center}
+#career .skillHeader>div:first-child{min-width:0}
+#career .skillHeader h3{font-size:1.54em;color:#f0e2ba;line-height:1.08;margin:.28em 0}
+#career .levelBadge{display:grid;place-items:center;flex:none;min-width:62px;padding:.45em .64em;background:#e9e1c7;color:#24372b;border:1px solid #bba575}
+#career .levelBadge strong{font:700 1.98em/1 monospace;letter-spacing:-.055em}
+#career .levelBadge span{font:bold .62em/1.15 monospace;letter-spacing:.08em;margin-top:.3em;color:#5c674f}
+#career .levelStrip.numbered{height:24px;margin:.85em 0 .55em;gap:3px}
+#career .levelStrip.numbered span{font:bold .75em monospace;letter-spacing:0}
+#career .levelStrip.numbered span.milestone{border-bottom:3px solid #c3a46b}
+#career .skillXP{display:flex;justify-content:space-between;font-size:.78em;gap:.3em;color:#c4cdb0;margin-bottom:.35em}
+#career .skillXP strong{color:#e3cf99}
+#career button.jumpBranch{display:block;width:100%;min-height:31px;margin-top:.58em;padding:.4em .55em;background:#4b4a31;border-color:#c6ac76;color:#f0ddad;font-size:.8em;text-align:center}
+#career button.jumpBranch:hover{background:#695b3b;border-color:#e6c991}
+#career .mentorNote{color:#c2d1af;font-size:.82em;background:#243f2f;border-left:3px solid #91aa7a;padding:.55em .6em;margin-bottom:.7em}
+#career .passiveMilestones{display:grid;grid-template-columns:1fr 1fr;gap:.52em;margin:.5em 0 .9em}
+#career .milestoneCard{display:flex;gap:.5em;align-items:flex-start;border:1px solid #5c6a49;background:#20372a;padding:.53em;min-width:0}
+#career .milestoneCard.met{border-color:#9aab79;background:#304b33}
+#career .milestoneStamp{display:grid;place-items:center;align-content:start;flex:none;width:49px;border:1px solid #798164;padding:.36em .1em;color:#c8b47f}
+#career .milestoneStamp strong{font:bold 1.15em monospace;line-height:1}
+#career .milestoneStamp span{font-size:.64em;margin:.2em 0 0;color:#c4c8a8;white-space:nowrap}
+#career .milestoneCard p{font-size:.79em;line-height:1.27;color:#e1dbc0;min-width:0}
+#career .branchHeading{margin:.85em 0 .52em}
+#career .branchTree{position:relative;padding-left:8px;display:grid;gap:8px}
+#career .branchTree::before{content:'';position:absolute;left:22px;top:8px;bottom:20px;border-left:1px solid #77865d;pointer-events:none}
+#career .branchTier{z-index:0;position:relative;padding:8px 8px 9px;background:#192f23;border:1px solid #516147;min-width:0}
+#career .branchTier.chosenTier{border-color:#7c8b5e}#career .branchTier.readyTier{border-color:#c6ac76;background:#2b3f2b}
+#career .branchHeader{display:flex;align-items:center;gap:7px;line-height:1.15;font-size:.83em;color:#d9d8ba}
+#career .branchHeader .tierNumber{position:relative;flex:none;background:#293f2e;border:1px solid #728058;color:#dbc790;font:bold .93em/1 monospace;padding:.45em .36em;margin:0}
+#career .chosenTier .tierNumber{background:#8fa274;color:#1e3827}#career .readyTier .tierNumber{background:#d3b981;color:#253624}
+#career .tierStatus{margin-left:auto;font-size:.72em;color:#b6c19f;white-space:nowrap}
+#career .readyTier .tierStatus{color:#f3d9a0}
+#career .branchSplit{position:relative;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;padding-top:10px;margin-top:5px}
+#career .branchSplit::before{content:'';position:absolute;top:2px;left:25%;right:25%;height:7px;border:1px solid #7b855d;border-bottom:0;pointer-events:none}
+#career .branchCard{display:flex;flex-direction:column;align-items:flex-start;gap:.32em;text-align:left;min-width:0;padding:.55em .62em;background:#20382a;border:1px solid #5f704c;white-space:normal;overflow-wrap:anywhere;color:#dfd8b9}
+#career .branchCard strong,#career .branchCard h3{font-size:.94em;line-height:1.2;color:inherit;margin:0}
+#career .branchCard .sub{font-size:.75em;line-height:1.3;margin:0;color:#bcc5a7}
+#career .branchCard .branchStatus{font:bold .68em/1.2 monospace;letter-spacing:.04em;color:#c1bd99;margin:0}
+#career .branchCard.chosenBranch{border-color:#9fbe82;background:#355136;color:#e8e9b9}
+#career .chosenBranch .branchStatus{color:#c8dda6}
+#career .branchCard.excludedBranch,#career .branchCard.lockedBranch{background:#172c21;border-color:#4a5b43;color:#abb89d}
+#career .branchCard.excludedBranch .sub,#career .branchCard.lockedBranch .sub{color:#a7b29a}
+#career #specialization button.perk.readyBranch{display:flex;margin:0;width:100%;border:1px solid #c9b079;background:#4b4a31;color:#f1e0b4;min-height:70px}
+#career #specialization button.perk.readyBranch:hover{background:#625a38;border-color:#eed49a;color:#fff2cc}
+#career .branchHelp{margin:.35em 0 0;font-size:.76em;color:#dec78f}
+#career :focus-visible{outline:2px solid #e8cd90;outline-offset:1px}
+#career #experience{background:#192f23;border-left:1px solid #5c6b4d}
+#career .mentorCard{background:#e9e1c7;color:#2c432e;padding:.68em .7em;border:1px solid #b7a271}
+#career .mentorCard .caption{color:#6e7250}#career .mentorCard h3{color:#253e2c;font-size:1.12em;margin:.23em 0 .3em}
+#career .mentorCard p.sub{color:#475f47;font-size:.78em}
+#career .lessonSlots{display:grid;grid-template-columns:repeat(3,1fr);gap:.28em;margin:.5em 0}
+#career .lessonSlots span{display:grid;place-items:center;padding:.28em;background:#879c72;color:#21372a;font:bold .9em monospace;border:1px solid #5e7450;margin:0}
+#career .lessonSlots span.spent{background:#ddd4b3;color:#8c8968;border-color:#aea684}
+#career .journalTraits{padding:.72em .4em .45em;border-bottom:1px solid #52684d}
+#career .practiceHeading{margin:.85em 0 .38em}
+#career #experience .recent{position:relative;margin:.25em 0 .3em .28em;padding:.4em .3em .42em .75em;border:0;border-left:1px solid #7f8c5e;background:transparent}
+#career #experience .recent::before{content:'';position:absolute;left:-3px;top:11px;width:5px;height:5px;background:#cbb67f;border:1px solid #192f23}
+#career .practiceHead{display:flex;justify-content:space-between;gap:.4em;font-size:.84em;line-height:1.2}
+#career .practiceHead strong{color:#e4d6ad;min-width:0}
+#career .practiceXP{color:#b6cc95;font:bold .84em monospace;white-space:nowrap;margin:0}
+#career .practiceDate{font:.7em/1.3 monospace;color:#a7b89b;margin-top:.32em}
+@media(max-width:1080px){#career main{grid-template-columns:minmax(175px,25%) minmax(295px,48%) minmax(190px,27%)}#career main>div{padding:10px}#career .branchCard{padding:.48em}.practiceHead{font-size:.79em}}
+@media(max-width:880px){
+ #career{height:min(720px,96vh);font-size:14px}#career header,#career .bar{padding:8px 10px;gap:8px}#career #careerHint{font-size:.78em}
+ #career main{display:grid;grid-template-columns:minmax(170px,31%) minmax(0,1fr);grid-template-rows:max-content max-content;grid-auto-rows:max-content;align-content:start;align-items:start;overflow:auto}
+ #career main>div{overflow:visible;min-height:auto;padding:10px}#career #skillList{max-height:calc(96vh - 116px);position:sticky;top:0;overflow:auto;align-self:start}
+ #career #experience{grid-column:1/-1;border-left:0;border-top:1px solid #5c6b4d}#career .branchSplit{gap:6px}
+}
+@media(max-width:580px){#career main{grid-template-columns:1fr}#career #skillList{position:relative;max-height:180px;top:auto;border-bottom:1px solid #5c6b4d;border-right:0}#career #experience{grid-column:auto}#career .branchCard{padding:.5em}#career .levelBadge{min-width:48px}}
+body.large #career{font-size:clamp(17px,2vw,24px)}body.large #career .skillRow progress{display:block}body.large #career .passiveMilestones{grid-template-columns:1fr}
+@media(max-width:880px){body.large #career{font-size:18px}body.large #career main{grid-template-columns:1fr}body.large #career #skillList{position:relative;max-height:210px}body.large #career #experience{grid-column:auto}}
