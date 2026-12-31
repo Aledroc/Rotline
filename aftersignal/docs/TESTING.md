@@ -294,3 +294,8 @@ Combined CPU4/5 CI52894316002 cluster64 perception31.53→37.76, tick59.46→63.
 - 482/482 CI52911411107, 2/2 pure lease/recovery and actual server test `tools/test-socket-lease.mjs` 1110ms accelerated, default 2.5/7.5s, healthy legacy peer, stale input neutral, duplicate protection and exact saved profile.
 - `MAP_OUT=... node tools/test-session-recovery.mjs`: 2 actual Chromium profiles on built static production bundle, actual restart, same document, exact inventory/door, no held replay, manual exit/cancel. Local official pinned Chrome161 verified and real test PASS, then CI PASS. Previous false negative zero-size #hud and Vite reloading diagnostic corrected, runtime offline cancel avoids redundant rules request.
 - Full route, browser, AOI, prediction and Wispbyte PASS. No authentication or Wispbyte live latency claim.
+
+
+### Q0.4a: диагностика нескольких миров; эксперимент планировщика отклонён
+- CI52911906515 original yield A/B 484/484 but real 3-room tick32,50→52,12, over1→8, inputToFrame54,4→59,64; no runtime source accepted.
+- CI52912590953 final 482/482, same 72 real sockets in 3 worlds/160 infected, steady tick41,41, input arrival→frame56,47ms p95, queue p99 31993 bytes, test client ACK p95 of seconds. Existing synchronous scheduler kept, opt-in profiling only. Baseline route/Chromium/AOI/prediction/Wispbyte PASS.

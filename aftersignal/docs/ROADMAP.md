@@ -124,6 +124,8 @@ Exploratory transport changes rejected locally: native ws level1 no context 32/6
 
 **Следующий блок:** Q1.1.
 
+**Q0.4a diagnostic VERIFIED; cooperative scheduler REJECTED:** source 8bae2746 CI52912590953 482/482. Representative 3 actual worlds /72 WebSocket clients/160 infected, new opt-in profiler `inputToFrame` (arrival→queued authoritative frame ms) and `socketQueuedBytes` (bytes). CI steady tick p95 41,41ms, over1/100, server input→frame p95 56,47ms, socket queue p95 0/p99 31993/max202013 bytes; co-located single-process test-client ACK p95 7030/6306/5608ms and min58/60/60 frames, not a Wispbyte or individual browser RTT. Major downstream delivery/presentation backlog despite much shorter server-side ACK. Cooperative room yield CI52911906515 rejected: same-runner tick32,50→52,12, >50ms1→8, server ACK54,40→59,64, queued bytes p95 0→74324; local earlier pairs improved but variation/CI adverse. Runtime restored original synchronous scheduling, only diagnostic optional metrics and test fixture kept, all route/Chromium/AOI/prediction/Wispbyte checks passed. Next application-level bounded snapshot flow candidate local real A/B: cluster64 frames43→48, tick39,77→36,04, wire32974→28254; 72-client multiworld co-located observed ACK 5083,77→478,03ms (−90,6%) with server tick26,77→27,17, frame gaps increased 109→139ms, no stable capacity claim. Actual Chromium default/opt-out flow and 120ms prediction test pass locally; CI pending. Q0.2/Q0.4 remain open.
+
 ### Q1.1 · Заражённые: оригинальный визуал и движения · PARTIAL
 
 **Навыки:** create-game-assets, game-visuals, pixijs-rendering, game-ai.

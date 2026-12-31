@@ -170,3 +170,6 @@ CDDA [mission.cpp](https://github.com/CleverRaven/Cataclysm-DDA/blob/74a0eb1dd61
 
 ### Q2.10a authoritative reconnect
 Existing [ws 8.23.4 heartbeat README pinned ad13b491](https://github.com/websockets/ws/blob/ad13b491cb21315e96a720087003322b59da0ccd/README.md#how-to-detect-and-close-broken-connections), MIT; actual native Ping/Pong/terminate reused, no new dependency, no application packet. MDN native WebSocket close behavior, CDDA savegame.cpp pinned74a0eb1d and PZ server-side saves conceptual. Existing close/save/sequence/SnapshotReader and UI reset reused. [CI52911411107](https://github.com/Aledroc/Rotline/actions/runs/52911411107) 482/482, same-document production Chromium and actual half-open lease.
+
+### Q0.4a multi-room diagnosis
+Native Node perf_hooks, ws bufferedAmount and existing profiling; [Node event loop](https://nodejs.org/learn/asynchronous-work/dont-block-the-event-loop) native cooperative yielding evaluated, measured and rejected (CI52911906515). [CI52912590953](https://github.com/Aledroc/Rotline/actions/runs/52912590953) 482/482 with profiling-only diagnostics, no dependency or scheduler change. MDN WebSocket no application backpressure motivates next bounded flow control, not a new unverified library.
