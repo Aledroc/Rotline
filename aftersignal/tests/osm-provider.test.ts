@@ -42,7 +42,7 @@ test('offline Overpass-shaped fixture: bounded bbox, reference closure, unchange
 
 test('HTTP504 subdivision: complete bounded leaves, exact refs/tags and pinned provenance; denied or incomplete leaves fail closed',async()=>{
  const dir=await mkdtemp(join(tmpdir(),'rotline-split-osm-')),prior={...process.env}
- const data=JSON.parse(fixture.toString()),rootBox=osmBounds(centre)[0],expected=parseOverpass(fixture),calls:{boxes:number[][],seconds:number,maxsize:number}[]=[]
+ const data=JSON.parse(fixture.toString()),rootBox=osmBounds(centre)[0],calls:{boxes:number[][],seconds:number,maxsize:number}[]=[]
  let mode='deep',leaves=0,active=0,peak=0,seen=new Map<string,any>(),leafBytes:Buffer[]=[]
  const provider=createServer(async(req,res)=>{
   active++;peak=Math.max(active,peak)
@@ -76,6 +76,7 @@ test('HTTP504 subdivision: complete bounded leaves, exact refs/tags and pinned p
  const reset=(n:string)=>{mode=n;calls.length=0;leaves=0;seen=new Map();leafBytes=[]}
  try{
   process.env.ROTLINE_OSM_CACHE=dir;const endpoint='http://127.0.0.1:'+String((provider.address() as AddressInfo).port)+'/api/interpreter';process.env.ROTLINE_OSM_ENDPOINT=endpoint;process.env.ROTLINE_OSM_TEST_FIXTURE='1'
+  const expected=parseOverpass(fixture)
   // Ordinary initial 504, then both halves 504 and exactly four quarter leaves.
   const [a,b]=await Promise.all([loadOsmLayer(centre),loadOsmLayer(centre)])
   assert.equal(calls.length,7);assert.equal(leaves,4);assert.equal(peak,1);assert.deepEqual(calls.map(c=>c.maxsize),[134217728,67108864,33554432,33554432,67108864,33554432,33554432]);assert.deepEqual(calls.map(c=>c.seconds),[15,9,5,5,9,5,5]);assert.deepEqual(calls[0].boxes,[rootBox]);assert.equal(a.digest,b.digest);assert.equal(a.elements,expected.elements);assert.equal(a.testFixture,true);assert.ok(a.partition);assert.equal(a.partition!.earliest,'2000-01-01T00:00:01.000Z');assert.equal(a.partition!.latest,'2000-01-01T00:00:04.000Z');assert.equal(a.date,a.partition!.earliest);assert.equal(a.partition!.sourceUrl,endpoint)
