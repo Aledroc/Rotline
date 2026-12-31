@@ -15,8 +15,10 @@ import {closeVehicleCargo} from '../inventory/van-cargo.ts'
 import {flushWheelWear} from './van-wheels.ts'
 import {vanHeatLocked} from './van-cooling.ts'
 import {vanDoorSeat,vanSeatDoorOffset} from './van-seat-door.ts'
-import {inVan,passengerSeat,vanSeat,vanSeatLabel,seatOccupant,seatRevision,seatChanged,type VanSeat} from './van-seats.ts'
+import {inAnyVehicle,inVan,passengerSeat,vanSeat,vanSeatLabel,seatOccupant,seatRevision,seatChanged,type VanSeat} from './van-seats.ts'
 import {advanceVan,normalizeYaw,vanFitsLane,vanPhysics,type VanPose,type VanSurface} from './van-dynamics.ts'
+import {roadHullContains} from './road-vehicle-state.ts'
+import {roadBlocksVan} from './road-control.ts'
 const radius=Math.hypot(vanPhysics.halfLength,vanPhysics.halfWidth)+.09
 const position=(p:Position)=>({x:p.x,y:p.y,level:p.level??0,track:p.track?{...p.track}:undefined})
 export function parkVan(w:World){
@@ -38,6 +40,7 @@ function surface(scene:Scene,w:World,from:VanPose,next:VanPose,tiles?:RegionStre
  if(track===null)return
  if(track){if(!onMap(scene,next,radius)||!railFits(scene,next,track))return}
  else {const blocked=carObstruction(scene,next,{x:Math.cos(next.yaw),y:Math.sin(next.yaw)});if(blocked){if(blocked==='solid')solid?.(next.speed);return}}
+ if(roadBlocksVan(w,{...next,track})){solid?.(next.speed);return}
  return {level:from.level??0,track}
 }
 export function driveVan(w:World,id:string,d:Point,tiles:RegionStream|undefined,maxSpeed:number,hz:number){
@@ -59,7 +62,7 @@ function takeDriver(w:World,id:string){
 }
 export function boardVan(w:World,id:string){
  const p=w.players[id],van=w.sites[1]
- if(!p||!p.online||p.hp<=0||p.vital.down||p.vital.deceased||w.driver||vanLocked(w)||inVan(w,id)||p.carry.cart)return false
+ if(!p||!p.online||p.hp<=0||p.vital.down||p.vital.deceased||w.driver||vanLocked(w)||inAnyVehicle(w,id)||p.carry.cart)return false
  if(w.geo&&(Math.abs(van.speed??0)>.05||vanDoorSeat(w,p)!==0||!visible(w,p,van,false)))return false
  if(!takeDriver(w,id))return false
  seatChanged(w);return true
@@ -68,7 +71,7 @@ export function boardVan(w:World,id:string){
  * passenger door. A driver need not already be present. */
 export function passengerReason(w:World,id:string,target?:1|2){
  const p=w.players[id],van=w.sites[1],seat=p&&vanDoorSeat(w,p)
- if(!w.geo||!p?.online||p.hp<=0||p.vital.down||p.vital.deceased||inVan(w,id)||!nearVanHull(w,p,1.1)||!visible(w,p,van,false))return 'Подойдите к фургону'
+ if(!w.geo||!p?.online||p.hp<=0||p.vital.down||p.vital.deceased||inAnyVehicle(w,id)||!nearVanHull(w,p,1.1)||!visible(w,p,van,false))return 'Подойдите к фургону'
  if(vanLocked(w))return 'Фургон заперт'
  if(Math.abs(van.speed??0)>.05)return 'Дождитесь остановки фургона'
  if(p.carry.cart)return 'Сначала оставьте тележку'
@@ -113,7 +116,7 @@ function syncVanPassengers(w:World){
 }
 function occupied(w:World,id:string,q:Position){
  const touches=(b:Position)=>(b.level??0)===(q.level??0)&&(b.track?.deck??0)===(q.track?.deck??0)&&Math.hypot(b.x-q.x,b.y-q.y)<.7
- return Object.entries(w.players).some(([key,p])=>key!==id&&p.online&&!p.vital.deceased&&!inVan(w,key)&&touches(p))||w.mobs.some(touches)
+ return Object.entries(w.players).some(([key,p])=>key!==id&&p.online&&!p.vital.deceased&&!inAnyVehicle(w,key)&&touches(p))||w.mobs.some(touches)
 }
 export function vanExitPoint(w:World,id:string):Position|undefined{
  const van=w.sites[1],scene=sceneOf(w)
@@ -129,7 +132,7 @@ export function vanExitPoint(w:World,id:string):Position|undefined{
   const track=nextSurface(scene,w,van,point,false)
   if(track===null||(track?.deck??0)!==(van.track?.deck??0))continue
   point.track=track
-  if(onMap(scene,point,.41)&&traversable(scene,w,van,point,'walk')&&!occupied(w,id,point))return point
+  if(onMap(scene,point,.41)&&traversable(scene,w,van,point,'walk')&&!occupied(w,id,point)&&!(w.roadVehicles??[]).some(v=>roadHullContains(v,point)))return point
  }
 }
 /** Requested exit never crosses an obstacle or places the operator in

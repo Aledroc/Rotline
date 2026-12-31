@@ -1,3 +1,4 @@
+import type {RoadVehicleWorld} from './road-vehicle-state.ts'
 import {floorOf} from '../interiors/layout.ts'
 import {INTERIOR_VERSION,LEGACY_INTERIOR_VERSION,validInteriorVersion,type InteriorVersion} from '../interiors/model.ts'
 import {obstructed} from '../interiors/navigation.ts'
@@ -39,7 +40,7 @@ export type GeoState={
  version:number,id:string,seed:string,source:string,changes:Record<string,Patch>,blocked:string[],interiors?:number,legacyHalls?:string[]
 }
 export type GeoSite=Landmark & {id:string,open:boolean,empty:boolean,yaw?:number,speed?:number}
-export type GeoWorld={geo?:GeoState,sites:GeoSite[]}
+export type GeoWorld={geo?:GeoState,sites:GeoSite[]}&RoadVehicleWorld
 type Segment=Piece & {bounds:Bounds}
 type RoadWithBounds=Road & {bounds:Bounds}
 export type Scene={

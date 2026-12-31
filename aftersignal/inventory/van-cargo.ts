@@ -2,7 +2,7 @@ import type {World} from '../sim.ts'
 import {vanLocked} from './van-lock.ts'
 import {visible} from '../sim.ts'
 import {nearVanRear,nearVanGlove} from '../worldgen/van-resources.ts'
-import {inVan} from '../worldgen/van-seats.ts'
+import {inAnyVehicle} from '../worldgen/van-seats.ts'
 import {emit} from '../sound/events.ts'
 import {setLid} from './climate.ts'
 
@@ -12,7 +12,7 @@ export function vehicleBayApproach(w:World,id:string,key:string){
  const p=w.players[id],van=w.sites[1]
  if(!p?.online||p.hp<=0||p.vital.down||p.vital.deceased)return false
  if(!w.geo)return Math.hypot(p.x-van.x,p.y-van.y)<=1.4&&visible(w,p,van,false)
- if(inVan(w,id))return false
+ if(inAnyVehicle(w,id))return false
  const reachable=key==='van/trunk'?nearVanRear(w,p):key==='van/glove'?nearVanGlove(w,p):false
  return reachable&&visible(w,p,van,false)
 }

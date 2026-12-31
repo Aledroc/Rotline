@@ -1,4 +1,4 @@
-import {inVan} from '../worldgen/van-seats.ts'
+import {inAnyVehicle} from '../worldgen/van-seats.ts'
 import {caseSpot,dist,visible,type World} from '../sim.ts'
 import {emit} from '../sound/events.ts'
 import {duration} from '../characters/work.ts'
@@ -43,7 +43,7 @@ export function urgent(p:Hero){
 export function available(w:World,id:string,who=id,zone=1):Option[]{
  const p=w.players[id],q=w.players[who],options:Option[]=[],s=w.store!
  if(!p?.online||p.vital.deceased||!q||!canSee(w,p,q)||!Number.isInteger(zone)||!q.body[zone])return options
- if(inVan(w,id)||inVan(w,who))return options
+ if(inAnyVehicle(w,id)||inAnyVehicle(w,who))return options
  const b=p.vital,fallen=q.vital.down,self=who===id,z=q.body[zone]
  const stock=owned(s,id).filter(v=>v.durability>0&&!line(s,v).some(k=>'sealed' in k&&k.sealed))
  const find=(d:string)=>stock.find(v=>v.definitionId===d)
@@ -168,7 +168,7 @@ export function startAid(w:World,id:string,who:string,zone:number,key:string){
  if(!p?.online||!Object.hasOwn(w.players,who)||typeof key!=='string')return false
  if(who===id&&key.startsWith('decline:'))return declineAid(w,id,key)
  const b=p.vital
- if(b.job||p.job||p.packing||p.reloading||p.clearJam||p.cycleWeapon||p.singleLoad||p.longReload||p.magPrep||p.push||p.swing||p.wake||inVan(w,id)||inVan(w,who)){notify(w,id,'BUSY');return false}
+ if(b.job||p.job||p.packing||p.reloading||p.clearJam||p.cycleWeapon||p.singleLoad||p.longReload||p.magPrep||p.push||p.swing||p.wake||inAnyVehicle(w,id)||inAnyVehicle(w,who)){notify(w,id,'BUSY');return false}
  const q=w.players[who]
  const choice=available(w,id,who,zone).find(o=>o.key===key)
  if(!choice||choice.reason){notify(w,id,choice?.reason??'Условия помощи изменились');return false}

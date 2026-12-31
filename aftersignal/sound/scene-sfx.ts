@@ -1,3 +1,4 @@
+import {roadRunning,roadSeat} from '../worldgen/road-vehicle-state.ts'
 import {dist,visible,type World,type Mob} from '../sim.ts'
 import {inVan} from '../worldgen/van-seats.ts'
 import {stereo,type Cue} from './events.ts'
@@ -58,7 +59,7 @@ export function engineTransition(prior:boolean|undefined,w:World){
 }
 export function sceneSfx(ac:AudioContext,play:Play){
  let engine:AudioBufferSourceNode|undefined,gain:GainNode|undefined,filter:BiquadFilterNode|undefined,pan:StereoPannerNode|undefined,buffer:AudioBuffer|undefined
- let prior:boolean|undefined,serial=0,previous=-Infinity,quietAt=0,closed=false
+ let prior:boolean|undefined,priorId:string|undefined,serial=0,previous=-Infinity,quietAt=0,closed=false
  const infected=infectedFoley(play)
  function stop(){if(!engine)return;try{engine.stop()}catch{}engine.disconnect();gain?.disconnect();pan?.disconnect();filter?.disconnect();engine=gain=filter=pan=undefined;quietAt=0}
  function start(){
@@ -69,17 +70,23 @@ export function sceneSfx(ac:AudioContext,play:Play){
  }
  function update(w:World,id:string,angle:number,now:number,hidden=false){
   if(closed)return
-  if(hidden||ac.state!=='running'){stop();infected.reset();prior=undefined;return}
+  if(hidden||ac.state!=='running'){stop();infected.reset();prior=undefined;priorId=undefined;return}
   if(now-previous<100)return;previous=now
-  const p=w.players[id],van=w.sites[1],running=engineRunning(w)
+  const p=w.players[id],own=roadSeat(w,id)?.vehicle,original=w.sites[1]
+  // One bounded motor source, prioritizing the current cabin and then the
+  // nearest actually running car on the same deck. No extra loop per car.
+  const other=(w.roadVehicles??[]).filter(v=>roadRunning(v)&&sameFloor(p,v)&&dist(p,v)<30).sort((a,b)=>near2(p,a)-near2(p,b))[0]
+  const road=own??(!inVan(w,id)&&other&&(!engineRunning(w)||!sameFloor(p,original)||near2(p,other)<near2(p,original))?other:undefined)
+  const van=road??original,running=road?roadRunning(road):engineRunning(w),vehicleId=road?.id??'van'
   const distance=dist(p,van),same=sameFloor(p,van),audible=same&&distance<30
-  const cue=engineTransition(prior,w)
+  const cue=priorId!==vehicleId?(priorId!==undefined&&running?'motorStart':undefined):road?(prior===undefined||prior===running?undefined:running?'motorStart':road.fuelMl&&road.condition?'motorStop':'motorStall'):engineTransition(prior,w)
+
   if(cue&&audible)play(w,id,angle,{x:van.x,y:van.y,level:van.level,track:van.track,t:w.t,seq:++serial,type:cue,radius:30})
-  prior=running
+  prior=running;priorId=vehicleId
   if(!audible||!running){
    if(engine){if(!quietAt){quietAt=now;gain!.gain.setTargetAtTime(0,ac.currentTime,.028)}else if(now-quietAt>180)stop()}
   }else{
-   quietAt=0;start();const seated=inVan(w,id),clear=seated||visible(w,p,van,false),speed=Math.abs(van.speed??0),at=ac.currentTime
+   quietAt=0;start();const seated=road?own===road:inVan(w,id),clear=seated||visible(w,p,van,false),speed=Math.abs(van.speed??0),at=ac.currentTime
    const level=(seated?.21:clear?.16:.055)*(1-distance/30)/(1+distance*.09)
    gain!.gain.setTargetAtTime(level,at,.09);filter!.frequency.setTargetAtTime(seated?620:clear?1600:390,at,.11)
    engine!.playbackRate.setTargetAtTime(.72+Math.min(1.02,speed*.08),at,.10);pan!.pan.setTargetAtTime(seated?0:stereo(van.x-p.x,van.y-p.y,angle),at,.10)

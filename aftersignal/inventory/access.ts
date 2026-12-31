@@ -1,3 +1,4 @@
+import {roadSeat} from '../worldgen/road-vehicle-state.ts'
 import {vanLocked} from './van-lock.ts'
 import {canReachVehicleBay,vehicleBayApproach,cargoOpenCue} from './van-cargo.ts'
 import {vehicleWorkshopView} from './van-workshop-view.ts'
@@ -19,9 +20,10 @@ import {setLid} from './climate.ts'
 import {ground,pockets,wear,carrying,rollDrops} from './actors.ts'
 import type {InventoryView,Request,Root,Thing} from './model.ts'
 
-export const inReach=(w:World,id:string,to:Position)=>distance(w.players[id],to)<=1.4&&visible(w,w.players[id],to,false)
+export const inReach=(w:World,id:string,to:Position)=>!roadSeat(w,id)&&distance(w.players[id],to)<=1.4&&visible(w,w.players[id],to,false)
 export function adjacent(w:World,id:string){
  const p=w.players[id],s=w.store!,roots:Root[]=[],contacts:InventoryView['contacts']=[]
+ if(roadSeat(w,id))return {roots,contacts}
  const near=nearbyFixtures(w,p)
  for(const v of near.filter(searchable)){
   const state=w.geo!.changes[v.id]??{},rev=state.rev??0

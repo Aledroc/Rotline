@@ -1,3 +1,5 @@
+import {roadSeat,roadCount,roadRunning,sedanBounds,sameDeck} from './worldgen/road-vehicle-state.ts'
+import {nearRoadVehicle} from './worldgen/road-control.ts'
 import {bedAt} from './inventory/bedding-shape.ts'
 import {paintBedding,paintBedSleeper} from './inventory/bedding-art.ts'
 import {partyPanel} from './hud/party.ts'
@@ -7,7 +9,7 @@ import {fieldHud,type FieldPanel} from './hud/field.ts'
 import {vehicleWheel} from './hud/vehicle-wheel.ts'
 import {quickOptions} from './hud/quick-actions.ts'
 import {nearVanHood} from './worldgen/van-resources.ts'
-import {inVan,vanSeat,passengerSeat,vanCount,vanCapacity,vanSeatShort,seatOccupant,type VanSeat} from './worldgen/van-seats.ts'
+import {inAnyVehicle,inVan,vanSeat,passengerSeat,vanCount,vanCapacity,vanSeatShort,seatOccupant,type VanSeat} from './worldgen/van-seats.ts'
 import {controlHelp} from './controls-help.ts'
 import {inputBindings} from './input/bindings.ts'
 import {heldRepeatEpoch} from './input/held-repeat.ts'
@@ -44,7 +46,7 @@ import {paintTent} from './inventory/tent-art.ts'
 import {tentAt,underTent,type TentPose} from './inventory/tent-shape.ts'
 import {paintInstalledGenerator} from './inventory/generator-art.ts'
 import {generatorPublic} from './inventory/generator-state.ts'
-import {paintVehicle,vanBounds} from './worldgen/vehicle-art.ts'
+import {paintSedan,paintVehicle,vanBounds} from './worldgen/vehicle-art.ts'
 import {frontDepthPoint,clipVehicleBehindExteriors} from './district-cut.ts'
 import {paintFuelPump} from './worldgen/fuel-art.ts'
 import {nearbyFuelStations,stationStock} from './worldgen/fuel-sites.ts'
@@ -145,7 +147,7 @@ function visualVisible(q:Point){
  const result=visible(w,w.players[id],q);visibleCache.set(q,result);return result
 }
 function canPredictLocal(){
- return predictionEnabled&&!!w&&!inVan(w,id)&&!!scene?.warm&&!document.hidden&&!aiming&&!bag&&!showMap&&
+ return predictionEnabled&&!!w&&!inAnyVehicle(w,id)&&!!scene?.warm&&!document.hidden&&!aiming&&!bag&&!showMap&&
    !actions.visible()&&!reloadChoices.visible()&&!quickWheel.shown()&&!vanWorkshop.shown()&&!pack.interactionActive()&&!health.shown()&&!career.shown()
 }
 function renderPoint(q:VisualPoint){
@@ -169,9 +171,9 @@ function captureVisual(){
  if(document.hidden||showMap){visuals.reset();predictor.invalidate();return}
  const nearby=(q:VisualPoint)=>dist(p,q)<rad&&(p.level??0)===(q.level??0)&&(p.track?.deck??0)===(q.track?.deck??0)
  for(const [key,a] of Object.entries(w.players))if(key===id||a.online&&nearby(a)&&visualVisible(a)){
-  const car=inVan(w,key)
+  const car=inAnyVehicle(w,key),road=roadSeat(w,key)
   items.push({key:'p:'+key,entity:a,local:key===id,kind:car?'vehicle':a.carry?.cart?'cart':'walk',maxSpeed:car?12:6,
-   identity:[a.vital.life,!!a.vital.down,a.vital.deceased,a.online,vanSeat(w,key)].join('/'),motion:a.motion,allowExtra:!car&&!a.vital.down&&!a.vital.deceased&&!a.vital.drag})
+   identity:[a.vital.life,!!a.vital.down,a.vital.deceased,a.online,road?road.vehicle.id+'/'+road.seat:vanSeat(w,key)].join('/'),motion:a.motion,allowExtra:!car&&!a.vital.down&&!a.vital.deceased&&!a.vital.drag})
  }
  for(const m of w.mobs){const key=m.uid??m.remains
   if(key&&nearby(m)&&visualVisible(m))items.push({key:'z:'+key,entity:m,kind:'mob',maxSpeed:3.6,identity:[m.form,m.fallUntil!==undefined,!!m.grab].join('/'),allowExtra:!m.fallUntil&&!m.grab&&!m.strike})
@@ -181,6 +183,7 @@ function captureVisual(){
   kind:'walk',maxSpeed:residentSpeed,identity:resident.home,motion:resident.motion,allowExtra:false})
  const van=w.sites[1];if(van&&(inVan(w,id)||nearby(van)))items.push({key:'van',entity:van,kind:'vehicle',local:w.driver===id,maxSpeed:12,identity:w.driver,
   motion:{yaw:van.yaw??0,step:0,pace:Math.abs(van.speed??0),crouch:0}})
+ for(const v of w.roadVehicles??[])if(roadSeat(w,id)?.vehicle===v||nearby(v))items.push({key:v.id,entity:v,kind:'vehicle',local:v.driver===id,maxSpeed:12,identity:v.driver,motion:{yaw:v.yaw,step:0,pace:Math.abs(v.speed),crouch:0}})
  // A door/topology change invalidates every interpolation segment in this view.
  const doors=Object.entries(w.geo?.changes??{}).filter(([,v])=>v.open!==undefined||v.broken!==undefined||v.windowBoards!==undefined).map(([k,v])=>[k,v.open??false,v.broken??false,!!v.windowBoards]).sort((a,b)=>String(a[0]).localeCompare(String(b[0])))
  const topology=JSON.stringify([w.region,w.version,w.geo?.blocked??[],w.sites.map(s=>s.open),doors])
@@ -574,7 +577,7 @@ function readContext(){
  const p=w.players[id]
  const present=!!(p?.online&&p.hp>0&&!p.vital.down&&!p.vital.deceased&&!contextBusy(p)&&
   !w.mobs.some(z=>z.grab?.target===id)&&!quickWheel.shown()&&!showMap&&!document.hidden&&!vanWorkshop.shown()&&!pack.fieldBlocked()&&!health.shown()&&!career.shown())
- const allowed=present&&!!w.geo?.interiors&&(inVan(w,id)||!p.track)
+ const allowed=present&&!!w.geo?.interiors&&(inAnyVehicle(w,id)||!p.track)
  // The same nearby list is reused for HUD primary/alternatives and open
  // menu. Do not separately recompute it for each row or render frame.
  const options=allowed?fieldRoomOptions(roomOptions(w,id)):[]
@@ -677,7 +680,7 @@ onkeydown=e=>{
  }
  if(code==='KeyV'&&!e.ctrlKey&&!e.altKey&&!e.metaKey&&!showMap&&!(document.activeElement instanceof HTMLElement&&['INPUT','SELECT','TEXTAREA'].includes(document.activeElement.tagName))){e.preventDefault();openQuickWheel();return}
  if(pack.shown()){
-  if(!pack.contextShown()&&code&&heldMovement.has(code)&&!(code==='KeyZ'&&inVan(w,id))&&!e.ctrlKey&&!e.altKey&&!e.metaKey&&!(document.activeElement instanceof HTMLElement&&['INPUT','SELECT','TEXTAREA'].includes(document.activeElement.tagName))&&!raw.startsWith('Arrow')){e.preventDefault();heldRepeats.fresh(raw,code);keys.add(code);send();return}
+  if(!pack.contextShown()&&code&&heldMovement.has(code)&&!(code==='KeyZ'&&inAnyVehicle(w,id))&&!e.ctrlKey&&!e.altKey&&!e.metaKey&&!(document.activeElement instanceof HTMLElement&&['INPUT','SELECT','TEXTAREA'].includes(document.activeElement.tagName))&&!raw.startsWith('Arrow')){e.preventDefault();heldRepeats.fresh(raw,code);keys.add(code);send();return}
   if(pack.fieldBlocked()||raw==='Escape'&&!actions.visible()&&!reloadChoices.visible()||code==='KeyI'){if(pack.key(e)){uiPlay('tap',true);e.preventDefault()}return}
  }
  if(!code)return
@@ -694,7 +697,7 @@ onkeydown=e=>{
  }
  if(reloadChoices.input(raw)){e.preventDefault();return}
  if(actions.input(raw===bindings.physical('KeyE')?'KeyE':raw==='KeyE'?'':raw,e.shiftKey)){e.preventDefault();if(!actions.visible())draw();return}
- if(code==='KeyZ'&&!showMap&&inVan(w,id)){e.preventDefault();openContextMenu();return}
+ if(code==='KeyZ'&&!showMap&&inAnyVehicle(w,id)){e.preventDefault();openContextMenu();return}
  if(code==='AltLeft'||code==='Space'){e.preventDefault()}
  if(code==='Tab'){
   e.preventDefault()
@@ -954,6 +957,19 @@ function drawFrame(updateHud:boolean){
  const b=w.campaign.cargo
  box(b.x,b.y,.65,.42,.7,'#ffd267','#9a532b','#d58d49')
  }
+ for(const v of w.roadVehicles??[]){
+ if(dist(v,p)>rad+12||!sameDeck(v,p))continue
+ const pose=renderPoint(v),{x,y}=pose,yaw=pose.motion?.yaw??v.yaw
+ const front=frontDepthPoint(orientedBox({x,y},{x:Math.cos(yaw),y:Math.sin(yaw)},sedanBounds.halfLength,sedanBounds.halfWidth),xy)
+ queue(front,()=>{
+  const [vx,vy]=xy(x,y);c.save()
+  const clipped=clipVehicleBehindExteriors(c,vehicleOccluders,xy,{x:vx,y:vy,frontDepth:xy(front.x,front.y)[1]},k)
+  const occupants=Object.fromEntries([v.driver,v.passenger].flatMap((key,seat)=>{const a=w.players[key];return a?.online&&!a.vital.deceased?[[seat,{look:a.profile.look,clothing:a.clothing}]]:[]}))
+  paintSedan(c,vx,vy,k,angle,{yaw,powered:roadRunning(v),condition:v.condition,occupants});c.restore()
+  const own=roadSeat(w,id)?.vehicle===v,[u,z]=xy(x,y,2.1)
+  if((!clipped.hidesBody||own)&& (own||dist(p,v)<8||keys.has('AltLeft')))label(u,z,(own?(v.driver===id?'Водитель':'Пассажир')+' · '+Math.round(Math.abs(v.speed)*3.6)+' км/ч':'Седан')+' · '+roadCount(v)+'/2','#ffc373')
+ })
+ }
  w.sites.forEach((s,i)=>{
  if(dist(s,p)>rad+12)return
  const vehiclePose=i===1?renderPoint(s):undefined,{x,y}=vehiclePose??s
@@ -1158,8 +1174,8 @@ function drawFrame(updateHud:boolean){
   const [x,y]=actorXY(z)
   queue(z,()=>infectedArt.paint(c,z,x,y,k,w.t,angle,health.privacy()))
  }
- for(const [key,a] of Object.entries(w.players))if(key!==id&&(a.online||a.vital.down)&&!inVan(w,key)&&visualVisible(a))survivor(key)
- if(!inVan(w,id)&&p.online)survivor(id)
+ for(const [key,a] of Object.entries(w.players))if(key!==id&&(a.online||a.vital.down)&&!inAnyVehicle(w,key)&&visualVisible(a))survivor(key)
+ if(!inAnyVehicle(w,id)&&p.online)survivor(id)
  for(const hero of Object.values(w.players))if(hero.online&&hero.carry?.cart&&visualVisible(hero)){
   const [x,y]=actorXY(hero)
   queue(hero,()=>drawDrop(c,x-k,y+2,'carry_12',k*2))
@@ -1167,7 +1183,7 @@ function drawFrame(updateHud:boolean){
  objects.sort((a,b)=>a[0]-b[0]).forEach(o=>o[1]())
  const sky=skySample(w.t,w.region,w.geo?.seed)
  if(scene&&w.geo&&sky.precip>=.045)precipitation.paint(c,scene,w.geo.seed,camera,q=>underRoofDrop(scene!,q),
-  !!planAt(scene,p)||inVan(w,id)||!!(p.track&&p.track.deck<0)||!!p.level&&!p.track,sky,w.t,xy,k,q=>!!tentAt(w,q))
+  !!planAt(scene,p)||inAnyVehicle(w,id)||!!(p.track&&p.track.deck<0)||!!p.level&&!p.track,sky,w.t,xy,k,q=>!!tentAt(w,q))
  // Tint the rendered world, not the HUD or labels. A real portable light
  // relieves darkness only in the currently visible indoor space; the existing
  // geometry/visibility authority is unchanged.
@@ -1252,6 +1268,7 @@ function drawFrame(updateHud:boolean){
  const injuries=p.body.map((z,i)=>z.trauma?zones[i]+' · '+z.wound+' · '+Math.ceil(z.trauma)+(z.bandaged?' · бинт':z.loss?' · −'+z.loss+'/с':''):'').filter(Boolean)
  const loss=lossRate(p)
  const status=[]
+ const road=nearRoadVehicle(w,id);if(road)status.push('Седан · '+(road.fuelMl/1000).toFixed(1)+' л · '+Math.round(Math.abs(road.speed)*3.6)+' км/ч · состояние '+road.condition+'%')
  if(w.vehicleStatus&&(inVan(w,id)||dist(p,w.sites[1])<3.2&&visible(w,p,w.sites[1]))){const van=w.vehicleStatus;status.push((inVan(w,id)?vanSeatShort[vanSeat(w,id)!]+' · '+bindings.label('KeyZ')+' места · ':'Фургон · ')+(van.fuelMl/1000).toFixed(1)+' л'+(van.low?' · низкий запас':'')+' · '+Math.round(Math.abs(w.sites[1].speed??0)*3.6)+' км/ч');if(van.tyre!==undefined&&van.tyre<35)status.push('Изношенные шины · '+van.tyre+'%');if(van.windows&&(van.windows.left.open||van.windows.right.open))status.push('Стёкла · '+[van.windows.left.open?(van.windows.left.condition===0?'левое разбито':'левое открыто'):'',van.windows.right.open?(van.windows.right.condition===0?'правое разбито':'правое открыто'):''].filter(Boolean).join(' · '));if(van.frontBody!==undefined&&van.frontBody<95)status.push('Повреждён кузов · '+van.frontBody+'%');if(van.brakeCondition!==undefined&&van.brakeCondition<65)status.push('Износ тормозов · '+van.brakeCondition+'%');if(van.oilLocked)status.push('Мотор заглох · проверьте смазку');else if(van.lowOilPressure)status.push('Низкое давление масла'+(van.oilLeak?' · течь':''));else if(van.oilLeak)status.push('Течь масла');if(van.electricalLocked)status.push('Двигатель заглох · пропала зарядка');else if(van.batteryFault)status.push(van.batteryFault==='charge'?'АКБ · низкий заряд'+(van.charging?' · заряжается':''):van.batteryFault==='broken'?'АКБ разрушена':'Нет АКБ');else if(van.generatorFault&&inVan(w,id))status.push('Ремень повреждён · нет зарядки');if(van.lowFluids&&!van.heatLocked&&!van.coolantLeak&&!van.lowOilPressure&&!van.oilLocked)status.push('Мало жидкостей · тяга ограничена');if(van.engineTempC!==undefined&&(inVan(w,id)||van.heatLocked||van.coolantLeak||van.engineTempC>=100))status.push('Мотор ~'+van.engineTempC+' °C'+(van.heatLocked?' · ЗАГЛОХ':van.engineTempC>=100?' · перегрев':'')+(van.coolantLeak?' · течь':'')+(van.heatLocked||van.coolantLeak?' · ОЖ '+(van.coolantMl/1000).toFixed(1)+' л':''))}
  if(w.geo&&(sky.precip>=.045||sky.tempC<6||sky.tempC>=30)){
   const air=(sky.tempC>=0?'+':'')+Math.round(sky.tempC)+' °C'

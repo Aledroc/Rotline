@@ -7,7 +7,7 @@ import {distance} from '../worldgen/spatial.ts'
 import type {Fixture,Interior} from '../interiors/model.ts'
 import {zoneAt} from '../interiors/layout.ts'
 import {nearbyFixtures} from '../interiors/actions.ts'
-import {inVan} from '../worldgen/van-seats.ts'
+import {inAnyVehicle} from '../worldgen/van-seats.ts'
 import {freeHands,awake} from '../survival/model.ts'
 import {owned,notify,refresh,rollDrops,wear} from './actors.ts'
 import {children,consume,item,line,rootOf,isItem} from './ledger.ts'
@@ -36,7 +36,7 @@ export function stoveHeat(w:World,p:Position,cooking=false){
 }
 function atStove(w:World,id:string,fixture:string){
  const p=w.players[id],f=p&&floorAt(w,p)
- if(!p?.online||!awake(p)||inVan(w,id)||!f)return
+ if(!p?.online||!awake(p)||inAnyVehicle(w,id)||!f)return
  const v=nearbyFixtures(w,p).find(v=>v.id===fixture&&kitchenStove(f,v)&&zoneAt(f,p).id===v.room)
  return v
 }

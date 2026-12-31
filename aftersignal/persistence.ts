@@ -1,3 +1,4 @@
+import {restoreRoadVehicles} from './worldgen/road-control.ts'
 import {type VanPassengers} from './worldgen/van-seats.ts'
 import {validateLives,disconnect} from './survival/lifecycle.ts'
 import {leaveVan,parkVan} from './worldgen/van-control.ts'
@@ -178,6 +179,7 @@ dropCargo(w,w.campaign.carrier)
 // raised lane gets its own bearing); a
 // crash/reconnect never resumes velocity or keeps a disconnected driver.
 w.vanSeatRevision=Number.isSafeInteger(w.vanSeatRevision)&&w.vanSeatRevision>=0?w.vanSeatRevision:0
+restoreRoadVehicles(w,scene)
 parkVan(w)
 if(w.driver)leaveVan(w,w.driver,true)
 w.driver=''

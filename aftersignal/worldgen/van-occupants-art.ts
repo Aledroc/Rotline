@@ -38,3 +38,22 @@ export function paintVanOccupants(c:CanvasRenderingContext2D,zoom:number,viewAng
  if(Math.abs(vy)>.20&&Math.abs(vy)>=-vx*.75)bust(2,sideRear(side),.86)
  else if(vx<-.20&&!cargoOpen)bust(2,back(side),.86)
 }
+
+/** Separate lower sedan glazing; reuse the native rig and clip to the
+ * actual, sloped windshield/side glass. No standing avatar on a car roof. */
+export function paintSedanOccupants(c:CanvasRenderingContext2D,zoom:number,viewAngle:number,yaw:number,camera:number,occupants:VanOccupants){
+ const s=Math.sin(viewAngle),v=Math.cos(viewAngle),vx=v-s,vy=-(v+s),side=vy>0?1:-1
+ const project=([x,y,z]:V):S=>[zoom*((v+s)*x+(v-s)*y),zoom*((vx*x+vy*y)*.5-z)]
+ const turn=cameraTurn(yaw,camera)
+ const sideGlass=(sign:number)=>[[.03,.96],[.01,1.34],[.49,1.34],[.64,1.29],[.98,.96]].map(([x,z])=>[x,sign*(.884-(z-.86)*.245),z] as V)
+ const windshield=(sign:number)=>[[.90,.12*sign,1.29],[.90,.58*sign,1.29],[1.17,.66*sign,.98],[1.17,.12*sign,.98]] as V[]
+ function bust(seat:0|1,poly:V[]){
+  const actor=occupants[seat];if(!actor)return
+  const pts=poly.map(project),cent=pts.reduce((p,q)=>[p[0]+q[0]/pts.length,p[1]+q[1]/pts.length] as S,[0,0] as S),h=zoom*1.35
+  c.save();c.beginPath();pts.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.closePath();c.clip();c.globalAlpha=.88
+  paintPerson(c,cent[0],cent[1]+h*.82,h,actor.look,{...actor.clothing,back:''},{turn,time:0,step:0,walk:0,crouch:0})
+  c.globalAlpha=1;c.fillStyle='#365d6038';c.fillRect(cent[0]-zoom,cent[1]-zoom,zoom*2,zoom*2);c.restore()
+ }
+ if(vx>.27){bust(0,windshield(1));bust(1,windshield(-1))}
+ else if(Math.abs(vy)>.18)bust(side===1?0:1,sideGlass(side))
+}

@@ -1,3 +1,5 @@
+import {nearRoadHull,roadSeat} from '../worldgen/road-vehicle-state.ts'
+import {roadPumpReason,refuelParkedRoad} from '../inventory/fuel-station.ts'
 import {inVan,seatOccupant,seatRevision,vanSeatLabel,type VanSeat} from '../worldgen/van-seats.ts'
 import {switchVanSeat,switchVanSeatReason} from '../worldgen/van-control.ts'
 import {wound} from '../survival/trauma.ts'
@@ -329,12 +331,16 @@ export function pumpOptions(w:World,id:string):Option[]{
   if(s.kinds.petrol)list.push(pick('refuel','Заправить фургон · до 5 л',3,()=>{const error=refuelParkedVan(w,id,s);if(error)note(w,p,error)},{
    tool:'Бензин · '+fuelLitres(stationStock(w,s,'petrol'))+' осталось',noise:2,manual:true,reason:vanPumpReason(w,id,s)||undefined
   }))
+  if(s.kinds.petrol)for(const v of w.roadVehicles??[])if(nearRoadHull(v,s,1.9))list.push(pick('road-refuel:'+v.id,'Заправить седан · до 5 л',3,()=>{const error=refuelParkedRoad(w,id,s,v);if(error)note(w,p,error)},
+   {tool:'Бензин · '+fuelLitres(stationStock(w,s,'petrol'))+' осталось',noise:2,manual:true,reason:roadPumpReason(w,id,s,v)||undefined}))
+
  }
  return list
 }
 export function roomOptions(w:World,id:string){
  const p=w.players[id]
  if(!p||!w.geo?.interiors||!p.online)return []
+ if(roadSeat(w,id))return []
  if(inVan(w,id)){
   const generation=seatRevision(w),van=w.sites[1],pick=choice(w,p,{id:'vehicle/seats/'+generation},'Места фургона',van)
   return ([0,1,2] as VanSeat[]).map(seat=>{const occupant=seatOccupant(w,seat),name=occupant?w.players[occupant]?.profile.call??'Занято':'Свободно'

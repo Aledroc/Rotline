@@ -1,5 +1,6 @@
 import {emit} from '../sound/events.ts'
 import type {World} from '../sim.ts'
+import {roadSeat} from '../worldgen/road-vehicle-state.ts'
 import {burnVanFuel} from '../worldgen/van-resources.ts'
 import {accumulateWheelWear} from '../worldgen/van-wheels.ts'
 import {parkVan} from '../worldgen/van-control.ts'
@@ -13,6 +14,7 @@ export function trackProgress(w:World,id:string,x:number,y:number,car:boolean,sp
  const dx=p.x-x,dy=p.y-y,meters=Math.hypot(dx,dy)
  if(car){
   b.vehicle+=meters
+  if(roadSeat(w,id)){m.pace=0;m.crouch=0;return}
   const s=w.store
   if(s&&meters){
    const load=p.carry.massG>p.carry.comfortG?level(p,'driving')>=7?1.1:1.4:1

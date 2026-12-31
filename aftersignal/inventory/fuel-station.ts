@@ -1,8 +1,9 @@
+import {nearRoadHull,sedanTank,type RoadVehicle} from '../worldgen/road-vehicle-state.ts'
 import {allowsLiquid,definition} from './catalog.ts'
 import {freeHands,awake} from '../survival/model.ts'
 import {fluid,isItem,limits,line,load,rootOf,item,touch} from './ledger.ts'
 import {limit} from './actors.ts'
-import {inVan} from '../worldgen/van-seats.ts'
+import {inAnyVehicle} from '../worldgen/van-seats.ts'
 import {nearVanHull,vanStatus} from '../worldgen/van-resources.ts'
 import {change,sceneOf,traversable,type Position} from '../worldgen/scene.ts'
 import {nearbyFuelStations,stationStock,type FuelGrade,type FuelStation} from '../worldgen/fuel-sites.ts'
@@ -14,7 +15,7 @@ export const fuelLitres=(ml:number)=>(ml/1000).toLocaleString('ru-RU',{maximumFr
 export function stationGrade(option?:string):FuelGrade|undefined{return option==='station-petrol'?'petrol':option==='station-diesel'?'diesel':undefined}
 export function reachablePumps(w:World,id:string){
  const scene=sceneOf(w),p=w.players[id]
- if(!scene||!p?.online||!awake(p)||inVan(w,id)||p.track||p.level)return []
+ if(!scene||!p?.online||!awake(p)||inAnyVehicle(w,id)||p.track||p.level)return []
  return nearbyFuelStations(scene,p).filter(s=>traversable(scene,w,p,s,'hand'))
 }
 function spend(w:World,s:FuelStation,grade:FuelGrade,ml:number){
@@ -67,5 +68,26 @@ export function refuelParkedVan(w:World,id:string,s:FuelStation){
  spend(w,s,'petrol',amount);ledger.van.fuel+=amount
  // Trigger the existing critical save and invalidate inventory views.
  const root=ledger.roots['van/installed'];if(root)touch(ledger,root);else ledger.rev++
+ return ''
+}
+
+/** Real pump stock, independent car tank; timed room intent revalidates the
+ * pump, actor, vehicle identity, access and parked state at completion. */
+export function roadPumpReason(w:World,id:string,s:FuelStation,v:RoadVehicle){
+ const p=w.players[id],scene=sceneOf(w)
+ if(!scene||!p||!s.kinds.petrol||!w.roadVehicles?.includes(v))return 'Нужен бензин'
+ if(!stationStock(w,s,'petrol'))return 'Колонка пуста'
+ if(!freeHands(p)||inAnyVehicle(w,id))return 'Выйдите и освободите руку'
+ if(v.driver||Math.abs(v.speed)>.05)return 'Остановите седан и выйдите'
+ if(!nearRoadHull(v,s,1.9)||!nearRoadHull(v,p,2.2)||!traversable(scene,w,p,v,'hand')||!traversable(scene,w,s,v,'hand'))return 'Подгоните седан к колонке'
+ if(v.fuelMl>=sedanTank)return 'Бак заполнен'
+ return ''
+}
+export function refuelParkedRoad(w:World,id:string,s:FuelStation,v:RoadVehicle){
+ if(!w.store||!reachablePumps(w,id).includes(s))return 'Колонка недоступна'
+ const reason=roadPumpReason(w,id,s,v);if(reason)return reason
+ const amount=Math.min(stationStock(w,s,'petrol'),sedanTank-v.fuelMl,5000)
+ if(!amount)return 'NO_VOLUME'
+ spend(w,s,'petrol',amount);v.fuelMl+=amount;v.revision++;w.store.rev++
  return ''
 }

@@ -6,7 +6,7 @@ import type {Track} from './transport.ts'
 import type {XY} from './spatial.ts'
 export const vanPhysics={halfLength:2.4,halfWidth:1.04,maxReverse:5,accel:8,brake:20,idleBrake:24,minTurnRadius:2.6,maxYawRate:2.1,sweep:.12} as const
 const tau=2*Math.PI
-const corner=Math.hypot(vanPhysics.halfLength,vanPhysics.halfWidth)
+type VehiclePhysics={ [K in keyof typeof vanPhysics]:number }
 const clamp=(v:number,lo:number,hi:number)=>Math.max(lo,Math.min(hi,v))
 export const normalizeYaw=(value:unknown)=>typeof value==='number'&&Number.isFinite(value)?((value+Math.PI)%tau+tau)%tau-Math.PI:0
 const approach=(value:number,target:number,delta:number)=>value+clamp(target-value,-delta,delta)
@@ -18,20 +18,21 @@ export type VanSurface={level:number,track?:Track}
 export type VanGuard=(from:VanPose,to:VanPose)=>VanSurface|undefined
 /** Lateral support of the oriented footprint on an existing lane strip.
  * Longitudinal ends/deck transitions remain owned by nextSurface. */
-export function vanFitsLane(p:VanPose,lane:{a:XY,b:XY,width:number}){
+export function vanFitsLane(p:VanPose,lane:{a:XY,b:XY,width:number},physics:VehiclePhysics=vanPhysics){
  const dx=lane.b.x-lane.a.x,dy=lane.b.y-lane.a.y,l=Math.hypot(dx,dy)
  if(!l)return false
  const nx=-dy/l,ny=dx/l,forward=Math.cos(p.yaw)*nx+Math.sin(p.yaw)*ny,
   side=-Math.sin(p.yaw)*nx+Math.cos(p.yaw)*ny
  const lateral=Math.abs((p.x-lane.a.x)*nx+(p.y-lane.a.y)*ny)
- return lateral+vanPhysics.halfLength*Math.abs(forward)+vanPhysics.halfWidth*Math.abs(side)<=lane.width/2+1e-7
+ return lateral+physics.halfLength*Math.abs(forward)+physics.halfWidth*Math.abs(side)<=lane.width/2+1e-7
 }
 export function vanVelocity(v:VanMotion):XY{
  const yaw=normalizeYaw(v.yaw),speed=Number.isFinite(v.speed)?v.speed!:0
  return {x:Math.cos(yaw)*speed,y:Math.sin(yaw)*speed}
 }
-export function advanceVan(state:Position&VanMotion,input:XY,guard:VanGuard,maxSpeed=12,hz=20,brakeFactor=1,onBraking?:(energy:number)=>void):VanPose{
- const dt=1/hz,maxReverse=Math.min(vanPhysics.maxReverse,maxSpeed*.45)
+export function advanceVan(state:Position&VanMotion,input:XY,guard:VanGuard,maxSpeed=12,hz=20,brakeFactor=1,onBraking?:(energy:number)=>void,physics:VehiclePhysics=vanPhysics):VanPose{
+ const corner=Math.hypot(physics.halfLength,physics.halfWidth)
+ const dt=1/hz,maxReverse=Math.min(physics.maxReverse,maxSpeed*.45)
  let current:VanPose={x:state.x,y:state.y,level:state.level??0,track:state.track,
   yaw:normalizeYaw(state.yaw),speed:clamp(Number.isFinite(state.speed)?state.speed!:0,-maxReverse,maxSpeed)}
  const hasInput=Number.isFinite(input.x)&&Number.isFinite(input.y)&&Math.hypot(input.x,input.y)>1e-8
@@ -49,20 +50,20 @@ export function advanceVan(state:Position&VanMotion,input:XY,guard:VanGuard,maxS
  if(changingGear)target=0
  const braking=!hasInput||changingGear||Math.abs(target)<Math.abs(current.speed)
  const grip=clamp(Number.isFinite(brakeFactor)?brakeFactor:1,.28,1)
- const acceleration=braking?(!hasInput?vanPhysics.idleBrake:vanPhysics.brake)*grip:vanPhysics.accel
+ const acceleration=braking?(!hasInput?physics.idleBrake:physics.brake)*grip:physics.accel
  const previous=current.speed
  let speed=approach(current.speed,target,acceleration*dt)
  if(Math.abs(speed)<1e-7)speed=0
  const metres=(current.speed+speed)*dt*.5
  // Stationary cars cannot rotate in place; the turn radius couples yaw to
  // actual travel, even when backing up. Steering never changes lateral speed.
- const limit=Math.min(vanPhysics.maxYawRate*dt,Math.abs(metres)/vanPhysics.minTurnRadius)
+ const limit=Math.min(physics.maxYawRate*dt,Math.abs(metres)/physics.minTurnRadius)
  const delta=hasInput&&!changingGear?clamp(turn,-limit,limit):0
  if(Math.abs(metres)<1e-8&&Math.abs(delta)<1e-8)return {...current,speed}
  // The existing wall clearance is .09m. Bound the maximum travel of any
  // hull corner to .12m per sampled pose (<= .06m from one neighbouring
  // endpoint); stop at the last verified position on any geometry/tile block.
- const count=Math.max(1,Math.ceil((Math.abs(metres)+corner*Math.abs(delta))/vanPhysics.sweep))
+ const count=Math.max(1,Math.ceil((Math.abs(metres)+corner*Math.abs(delta))/physics.sweep))
  for(let i=0;i<count;i++){
   const half=current.yaw+delta/(2*count),step=metres/count
   const next:VanPose={...current,x:current.x+Math.cos(half)*step,y:current.y+Math.sin(half)*step,

@@ -9,10 +9,10 @@
 | Q0.3 | PARTIAL | удержание клавиш, watchdog, интерполяция, guarded default Q0.3d, actual 150ms prediction CI53032886345; trusted repeat after reconnect/focus regression fixed CI53033935425, soft UI hold preserved | prediction/reconciliation остальных режимов, target-device budget |
 | Q0.4 | PARTIAL / BLOCKED | реальные one-van socket/multi-room diagnostic, CI metrics | полный GDD 12 независимо симулируемых машин ещё невозможен до Q1.2/Q2.2; затем 120 заражённых, дождь/огонь, 4/16/32/64 |
 | Q1.1 | PARTIAL | 6 форм×8 направлений, травмы, трупы; native identity injury→crawl→corpse/restart CI53034702051; 120-live moving render/pixel exact pool CI53035708881 (p95 21.6→16.1/22.8→16.0ms) | остальные переходы/legacy full visual acceptance |
-| Q1.2 | PARTIAL / IN PROGRESS | оригинальный фургон, повороты, пассажиры | actual individual tyre visual bands (candidate), остальные транспортные типы и состояния |
+| Q1.2 | PARTIAL / IN PROGRESS | оригинальный фургон, повороты, пассажиры, 4 visual tyre bands verified CI53036440278 | четыре шины verified CI53036440278, sedan per-ID candidate pending CI; прочие типы/состояния |
 | Q1.3 | PARTIAL | контекстное управление и прерывание, камера | полный игровой маршрут управления/взаимодействий |
 | Q2.1 | PARTIAL | слух, двери, исследование звука, разведение толпы | путь и уровни под нагрузкой |
-| Q2.2 | PARTIAL | детали ван, ключ, топливо, ремонт, V, капот, места | все типы транспорта/мастерские, 12 машин |
+| Q2.2 | PARTIAL | детали ван, ключ, топливо, ремонт, V, капот, места | candidate independent sedan seats/body/tank/finite station; другие детали и мастерские, 12 машин |
 | Q2.3 | PARTIAL | реальные конечные контейнеры, лут, тележка | остальная экономика/предметы |
 | Q2.4 | PARTIAL | агрономия, навыки и наставник | остальные навыки/профессии и эффекты |
 | Q2.5 | PARTIAL | лечение, тепловой стресс | недельный цикл потребностей, полный охват травм |

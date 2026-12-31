@@ -1,8 +1,10 @@
+import {roadDriver,roadSeat} from './worldgen/road-vehicle-state.ts'
+import {parkRoad} from './worldgen/road-control.ts'
 import {replaceSave} from './replace-save.ts'
 import {Parties} from './network/party.ts'
 import {partySpawn} from './network/party-spawn.ts'
 import {landingAnchor,landingPreview} from './worldgen/landing.ts'
-import {inVan,passengerSeat} from './worldgen/van-seats.ts'
+import {inAnyVehicle,inVan,passengerSeat} from './worldgen/van-seats.ts'
 import {defaultRules,parseRules,type Rules} from './survival/model.ts'
 import {healthView,startAid} from './survival/aid.ts'
 import {disconnect,successor} from './survival/lifecycle.ts'
@@ -332,7 +334,7 @@ function join(ws:import('ws').WebSocket,req:import('node:http').IncomingMessage,
  }
  if(!key){
   if(heartbeat){heartbeatAt.set(ws,performance.now());flowClients.get(ws)?.acknowledge(message.frameAck)}
-  p.aiming=passengerSeat(w,id)===undefined&&message.aiming===true
+  p.aiming=passengerSeat(w,id)===undefined&&!roadSeat(w,id)&&message.aiming===true
   if(p.aiming&&Number.isFinite(message.aimX)&&Number.isFinite(message.aimY)&&Math.abs(message.aimX)+Math.abs(message.aimY)<=10000&&(message.aimX||message.aimY))p.aimYaw=Math.atan2(message.aimY,message.aimX)
  }
  if((!key||!heartbeat)&&typeof message.viewRadius==='number'&&Number.isFinite(message.viewRadius)){
@@ -393,6 +395,7 @@ function step(){
  // A final parked vehicle pose/fuel is a durable gameplay boundary. Capture
  // before watchdog parking and flush only the transition, never driving ticks.
  const wasRolling=!!w.geo&&Math.abs(w.sites[1].speed??0)>0
+ const rollingRoad=w.roadVehicles?.filter(v=>Math.abs(v.speed)>0)
  const now=performance.now()
  for(const [ws,id] of clients){
   const at=heartbeatAt.get(ws)
@@ -401,6 +404,7 @@ function step(){
   if(!d)continue
   d.x=d.y=0;d.run=d.slow=d.quiet=d.resist=false
   if(w.driver===id)parkVan(w)
+  const road=roadDriver(w,id);if(road)parkRoad(road)
   w.players[id].aiming=false
  }
  advancePopulationClock(w,now-lastWall)
@@ -411,7 +415,7 @@ function step(){
  const simulationStart=profiler?performance.now():0
  const detail=profiler&&profileSim?makeSimDetail():undefined
  stepRoom(w,inputs,detail)
- if(wasRolling&&!w.sites[1].speed)dirty=true
+ if(wasRolling&&!w.sites[1].speed||rollingRoad?.some(v=>!v.speed))dirty=true
  if(profiler){
   profiler.sample('simulation',performance.now()-simulationStart)
   if(detail)for(const name of simStages)profiler.sample(`sim.${name}`,detail[name])
@@ -463,8 +467,8 @@ function step(){
   if(access){ws.send(JSON.stringify({profileAccess:access}));profileAccess.delete(ws)}
   const input=inputs.get(id)!
   if(scene&&input.tiles){
-   const p=w.players[id],len=Math.hypot(input.x,input.y)||1,driving=inVan(w,id)
-   const velocity=driving?vanVelocity(w.sites[1]):undefined,rolling=velocity&&Math.hypot(velocity.x,velocity.y)>.05
+   const p=w.players[id],len=Math.hypot(input.x,input.y)||1,driving=inAnyVehicle(w,id)
+   const velocity=driving?vanVelocity(roadSeat(w,id)?.vehicle??w.sites[1]):undefined,rolling=velocity&&Math.hypot(velocity.x,velocity.y)>.05
    const packet=tilesMessage(scene,input.tiles,{x:p.x,y:p.y,driving,vx:rolling?velocity!.x:12*input.x/len,vy:rolling?velocity!.y:12*input.y/len})
    if(packet)ws.send(packet)
    if(input.tiles.warning)ws.send(JSON.stringify({boundary:true}))

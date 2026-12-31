@@ -1,3 +1,4 @@
+import {inAnyVehicle} from '../worldgen/van-seats.ts'
 import {level,practice} from '../characters/growth.ts'
 import {identifyMob} from '../characters/defence.ts'
 import {held} from '../infected/grapple.ts'
@@ -19,7 +20,7 @@ export type Swing={start:number,windup:number,duration:number,angle:number,weapo
 
 export function startSwing(w:World,id:string,tool:Thing,aim:Point,zone:HitZone='torso'){
  const p=w.players[id],spec=meleeSpecs[definition(tool.definitionId).number-1]
- if(!spec||p.swing||p.cool||p.hp<=0||w.driver===id||held(w,id))return false
+ if(!spec||p.swing||p.cool||p.hp<=0||inAnyVehicle(w,id)||held(w,id))return false
  if(tool.durability<=0){notify(w,id,'Оружие сломано');return false}
  if(p.energy<spec.energy){notify(w,id,'Недостаточно сил для замаха');return false}
  const angle=aim.x||aim.y?Math.atan2(aim.y,aim.x):p.motion.yaw
@@ -37,7 +38,7 @@ export function advanceSwing(w:World,id:string){
  if(!swing||!s)return
  const tool=s.items[swing.weapon],spec=tool&&meleeSpecs[definition(tool.definitionId).number-1]
  if(!tool||!spec||tool.parent!==personal(s,id,'hands').id||p.hp<=0||p.hp<swing.hp||p.wake||
-  p.level!==swing.level||(p.track?.deck??0)!==swing.deck||w.driver===id||held(w,id)){
+  p.level!==swing.level||(p.track?.deck??0)!==swing.deck||inAnyVehicle(w,id)||held(w,id)){
   delete p.swing;return
  }
  const elapsed=w.t-swing.start

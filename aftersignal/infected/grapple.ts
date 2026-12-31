@@ -1,4 +1,4 @@
-import {inVan} from '../worldgen/van-seats.ts'
+import {inAnyVehicle} from '../worldgen/van-seats.ts'
 import {level} from '../characters/growth.ts'
 import {identifyMob} from '../characters/defence.ts'
 import {emit} from '../sound/events.ts'
@@ -28,7 +28,7 @@ export function advanceGrasp(w:World,m:Mob,inputs:Map<string,Input>){
  const g=m.grasp
  if(!g)return false
  const p=w.players[g.target],d=inputs.get(g.target)
- if(m.hp<=0||!p||!p.online||!d||p.hp<=0||p.vital.life!==g.life||inVan(w,g.target)||
+ if(m.hp<=0||!p||!p.online||!d||p.hp<=0||p.vital.life!==g.life||inAnyVehicle(w,g.target)||
   m.arms?.every(damage=>damage>=45)||g.arm!==undefined&&(m.arms?.[g.arm]??0)>=45||dist(m,p)>1.25||!visible(w,m,p,false)){
   clearGrasp(w,m);return false
  }

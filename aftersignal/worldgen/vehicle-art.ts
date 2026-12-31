@@ -2,7 +2,7 @@
  * Coordinates are metres, local +X toward nose, +Z above ground.
  * Van extents match worldgen/scene.ts carFits(2.4,1.04).
  * No external geometry, brands or server state. */
-import {paintVanOccupants,type VanOccupants} from './van-occupants-art.ts'
+import {paintSedanOccupants,paintVanOccupants,type VanOccupants} from './van-occupants-art.ts'
 import {vanWindowLook,type VanWindowsRead} from './van-windows.ts'
 import type {VanWheelLooks,WheelLook} from './van-wheels.ts'
 type V=[number,number,number]
@@ -266,3 +266,92 @@ export function paintVehicle(c:CanvasRenderingContext2D,x:number,y:number,zoom:n
  c.restore()
 }
 
+
+/** Original three-box civilian sedan. The short bonnet, stepped boot,
+ * low roof, distinct glass slopes and round wheels are a different native
+ * physical model, not the van with a colour filter. All extents in metres. */
+function sedanModel(powered:boolean,damage:number):Facet[]{
+ const M:Facet[]=[],P=(p:V[],n:V,col:string,g=1,e=ink,w=.038)=>add(M,p,n,col,g,e,w)
+ const body='#987562',upper='#b29a82',shade='#755d50',belt='#554c45',metal='#8b8b7b',win='#456367'
+ for(const side of [-1,1]){
+  const n:V=[0,side,0],py=(xz:number[][],width:number):V[]=>xz.map(([x,z])=>[x,width*side,z] as V)
+  const p=(xz:number[][],width:number,col:string,g=1,e=ink,w=.038)=>P(py(xz,width),n,col,g,e,w)
+  const l=(xz:number[][],width:number,col=ink,w=.023,g=3)=>line(M,py(xz,width),n,col,w,g)
+  for(const a of [-1.34,1.35]){
+   const ring=(r:number,y:number):V[]=>Array.from({length:16},(_,i)=>[a+r*Math.cos(i*tau/16),side*y,.36+r*Math.sin(i*tau/16)] as V)
+   const inner=ring(.334,.76),outer=ring(.34,.916)
+   for(let i=0;i<16;i++){const j=(i+1)%16,t=(i+.5)*tau/16;P([inner[i],inner[j],outer[j],outer[i]],[Math.cos(t),side*.16,Math.sin(t)],i%2?'#353b38':'#303733',0,rubber,.015)}
+   P(outer,n,rubber,0,ink,.035);P(ring(.215,.92),n,metal,0,'#2c3634',.038);P(ring(.145,.921),n,'#4e5854',0,'#acac95',.025);P(ring(.061,.922),n,'#9b9d8e',0,ink,.023)
+   for(let i=0;i<5;i++){const t=i*tau/5;line(M,[[a+.092*Math.cos(t),side*.923,.36+.092*Math.sin(t)],[a+.156*Math.cos(t),side*.923,.36+.156*Math.sin(t)]],n,'#c1beaa',.025,0)}
+  }
+  // Wheel arch cuts expose tyre silhouettes; the low rocker and door stamp
+  // have the same outline vocabulary used by the utility van.
+  const arch=(x:number)=>Array.from({length:9},(_,i)=>[x+.40*Math.cos(Math.PI-i*Math.PI/8),.36+.40*Math.sin(Math.PI-i*Math.PI/8)])
+  const skirt=[[-2.15,.42],[-1.78,.32],...arch(-1.34),[-.94,.27],[.95,.27],...arch(1.35),[1.79,.32],[2.12,.42],[2.16,.63],[2.06,.83],[-2.08,.87],[-2.15,.69]]
+  p(skirt,.888,body);p([[-.92,.30],[.92,.30],[.92,.42],[-.92,.42]],.894,shade,2,ink,.027)
+  p([[-2.09,.75],[2.05,.75],[2.02,.82],[-2.08,.86]],.895,belt,3,'',0)
+  // B-pillars, separate side windows, bright lip and horizontal door seams.
+  const cabin=(xz:number[][],col:string,g=1,e=ink,w=.038)=>P(xz.map(([x,z])=>[x,side*(.884-(z-.86)*.245),z] as V),[0,side,.245],col,g,e,w)
+  cabin([[-1.39,.86],[-.92,1.38],[-.70,1.46],[.55,1.46],[.82,1.37],[1.30,.86]],upper)
+  cabin([[-1.23,.90],[-.82,1.35],[-.68,1.39],[-.16,1.39],[-.14,.90]],win,2)
+  cabin([[-.07,.90],[-.10,1.39],[.53,1.39],[.72,1.33],[1.15,.90]],win,2)
+  cabin([[-1.12,.94],[-.77,1.32],[-.65,1.35],[-.21,1.35],[-.20,.94]],'#597779',3,'',0)
+  cabin([[.00,.94],[-.02,1.35],[.50,1.35],[.65,1.29],[1.00,.94]],'#597779',3,'',0)
+  cabin([[.10,1.30],[.42,1.31],[.59,1.25],[.69,1.15],[.44,1.21]],'#8da4a0',4,'',0)
+  cabin([[-.99,1.08],[-.77,1.31],[-.66,1.33],[-.35,1.33],[-.59,1.23]],'#78918c',4,'',0)
+  l([[-.12,.85],[-.12,.43],[-1.00,.43],[-1.09,.57]],.90,belt,.029)
+  l([[1.18,.85],[.95,.43],[-.10,.43]],.90,belt,.029)
+  p([[-.37,.68],[-.15,.68],[-.14,.73],[-.36,.73]],.905,metal,3,ink,.018)
+  p([[.66,.68],[.87,.68],[.88,.73],[.67,.73]],.905,metal,3,ink,.018)
+  l([[-2.04,.64],[-1.77,.63]],.91,'#b67c61',.033);l([[1.77,.68],[2.04,.65]],.91,'#d1ae77',.033)
+  for(const a of [-1.34,1.35])l(arch(a),.90,'#ba9c83',.035)
+  p([[.91,1.05],[1.10,1.03],[1.11,1.13],[.94,1.14]],.92,'#354644',4,ink,.022)
+  if(damage){p([[1.67,.67],[1.98,.60],[2.11,.48],[1.90,.52],[1.73,.46]],.906,shade,3,ink,.021);l([[1.67,.69],[1.89,.59],[2.08,.53]],.91,'#c9ab91',.03);if(damage===2)l([[1.69,.55],[1.82,.47],[2.05,.47]],.911,'#d0b095',.032)}
+ }
+ const cp=(x:number,yz:number[][],n:V,col:string,g=1,e=ink,w=.036)=>P(yz.map(([y,z])=>[x,y,z]),n,col,g,e,w)
+ const cl=(x:number,yz:number[][],n:V,col=ink,w=.023)=>line(M,yz.map(([y,z])=>[x,y,z]),n,col,w)
+ cp(2.15,[[-.87,.43],[.87,.43],[.86,.75],[.69,.83],[-.69,.83],[-.86,.75]],front,body)
+ cp(2.19,[[-.88,.40],[.88,.40],[.86,.51],[-.86,.51]],front,'#646b61',3,ink,.042)
+ cp(2.193,[[-.44,.57],[.44,.57],[.43,.76],[-.43,.76]],front,'#344542',2,ink,.027)
+ for(let i=0;i<3;i++)cl(2.197,[[-.40,.60+i*.061],[.40,.60+i*.061]],front,'#8e9b90',.024)
+ for(const side of [-1,1]){const a=.49*side,b=.79*side;cp(2.196,[[a,.59],[b,.59],[b,.76],[a,.765]],front,powered?'#f4df9b':'#b9bdab',3,'#4b5048',.028);cl(2.198,[[a,.70],[b,.695]],front,powered?'#fff2c6':'#8e9688',.024)}
+ cp(2.198,[[-.20,.445],[.20,.445],[.20,.51],[-.20,.51]],front,'#c0bb9d',4,ink,.021)
+ cp(-2.15,[[-.87,.41],[.87,.41],[.86,.75],[.69,.855],[-.69,.855],[-.86,.75]],back,shade)
+ cp(-2.19,[[-.87,.40],[.87,.40],[.86,.50],[-.86,.50]],back,'#646b61',3,ink,.042)
+ for(const side of [-1,1])cp(-2.195,[[.47*side,.59],[.80*side,.59],[.80*side,.76],[.47*side,.76]],back,'#9a4f3e',3,ink,.027)
+ cp(-2.197,[[-.21,.59],[.21,.59],[.21,.69],[-.21,.69]],back,'#b9b69f',3,ink,.023)
+ P([[-2.08,-.78,.86],[-1.38,-.86,.88],[-1.38,.86,.88],[-2.08,.78,.86]],[-.04,0,1],upper)
+ P([[1.29,-.86,.87],[2.07,-.76,.83],[2.07,.76,.83],[1.29,.86,.87]],[.05,0,1],upper)
+ line(M,[[1.39,-.66,.875],[1.99,-.61,.84],[1.99,.61,.84],[1.39,.66,.875]],[.05,0,1],'#7d6e5f',.027,3)
+ P([[-.92,-.72,1.38],[-.70,-.73,1.46],[.55,-.73,1.46],[.82,-.72,1.37],[.82,.72,1.37],[.55,.73,1.46],[-.70,.73,1.46],[-.92,.72,1.38]],atop,'#c2af93')
+ P([[.82,-.72,1.37],[1.29,-.86,.87],[1.29,.86,.87],[.82,.72,1.37]],[1,0,1],upper)
+ P([[.86,-.65,1.325],[1.23,-.76,.94],[1.23,.76,.94],[.86,.65,1.325]],[1,0,1],glass,2,ink,.037)
+ P([[.90,-.59,1.29],[1.17,-.67,.98],[1.17,.67,.98],[.90,.59,1.29]],[1,0,1],'#638180',3,'',0)
+ line(M,[[1.18,-.60,.98],[.99,-.21,1.20]],[1,0,1],'#324441',.028,4)
+ line(M,[[1.18,.17,.98],[.98,.56,1.20]],[1,0,1],'#324441',.028,4)
+ P([[-.92,-.72,1.38],[-1.39,-.87,.88],[-1.39,.87,.88],[-.92,.72,1.38]],[-1,0,1],upper)
+ P([[-.97,-.65,1.332],[-1.31,-.76,.965],[-1.31,.76,.965],[-.97,.65,1.332]],[-1,0,1],win,2,ink,.036)
+ P([[-1.01,-.59,1.286],[-1.25,-.68,1.01],[-1.25,.68,1.01],[-1.01,.59,1.286]],[-1,0,1],'#607c7b',3,'',0)
+ if(damage){P([[1.65,-.50,.864],[1.96,-.24,.845],[2.02,-.04,.846],[1.77,-.15,.867]],[.05,0,1],shade,3,'#6b6255',.022);line(M,[[1.63,-.50,.87],[1.84,-.30,.855],[2.01,-.06,.85]],[.05,0,1],'#d2ba9c',.025,4)}
+ return M
+}
+const sedanSprites=new Map<string,OffscreenCanvas|HTMLCanvasElement>(),sedanModels=new Map<string,Facet[]>()
+export function paintSedan(c:CanvasRenderingContext2D,x:number,y:number,zoom:number,camera:number,visual:{yaw:number,powered:boolean,condition:number,occupants?:VanOccupants}){
+ const view=turnIndex(visual.yaw,camera),damage=visual.condition<45?2:visual.condition<75?1:0,modelKey=Number(visual.powered)+':'+damage,key=view+':'+modelKey
+ let b=sedanSprites.get(key)
+ if(b){sedanSprites.delete(key);sedanSprites.set(key,b)}
+ else {
+  const bitmap=typeof OffscreenCanvas!=='undefined'?new OffscreenCanvas(width,height):Object.assign(document.createElement('canvas'),{width,height}),g=bitmap.getContext('2d') as Surface|null
+  if(!g)return
+  let model=sedanModels.get(modelKey);if(!model){model=sedanModel(visual.powered,damage);sedanModels.set(modelKey,model)}
+  g.translate(width/2,oy);g.scale(density,density);renderView(g,model,view)
+  if(sedanSprites.size>=32)sedanSprites.delete(sedanSprites.keys().next().value!);sedanSprites.set(key,bitmap);b=bitmap
+ }
+ const off=zoom/density,a=view*tau/viewCount,s=Math.sin(a),v=Math.cos(a)
+ const ground=(x:number,y:number):S=>[zoom*((v+s)*x+(v-s)*y),zoom*((v-s)*x-(v+s)*y)*.5]
+ c.save();c.translate(x,y);c.fillStyle='#19272570';c.beginPath()
+ for(const [i,p] of ([[-2.15,-.90],[2.15,-.90],[2.15,.90],[-2.15,.90]] as S[]).entries()){const [x,y]=ground(p[0],p[1]);if(i)c.lineTo(x,y);else c.moveTo(x,y)}
+ c.closePath();c.fill();c.drawImage(b,-b.width/2*off,-oy*off,b.width*off,height*off)
+ if(visual.occupants)paintSedanOccupants(c,zoom,a,visual.yaw,camera,visual.occupants)
+ c.restore()
+}

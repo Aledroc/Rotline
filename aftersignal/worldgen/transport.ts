@@ -29,9 +29,9 @@ const goingIn=(lane:Lane,from:XY,to:XY,end:'a'|'b')=>{
  * Select the physical deck only at a connected end. A point under the middle
  * of a viaduct stays at ground level. null indicates a rail or closed junction.
  */
-export function nextSurface(scene:Scene,w:GeoWorld,from:Position,to:XY,vehicle=false):Track|null|undefined{
+export function nextSurface(scene:Scene,w:GeoWorld,from:Position,to:XY,vehicle=false,halfWidth=1.04):Track|null|undefined{
  if((from.level??0)!==0)return
- const pad=vehicle?1.04:.32
+ const pad=vehicle?halfWidth:.32
  if(!from.track&&!scene.roads.query(around(from,8)).some(l=>l.level||l.link||l.tunnel||l.bridge))return
  const graph=streetsOf(scene)
  const policy:Travel={mode:vehicle?'car':'foot',closed:new Set(w.geo?.blocked)}

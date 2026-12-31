@@ -7,6 +7,7 @@ import {groundStep} from './surface-sfx.ts'
  * Unrecognised item actions still have cloth/handling rather than silence. */
 export function texture(e:Cue):FoleyKind{
  const action=e.action
+ if(action?.startsWith('road-refuel:'))return 'fuel'
  if(e.type==='push'||e.type==='grasp')return 'hit'
  if(e.type==='bash')return 'bash'
  if(e.type==='fall')return 'fall'

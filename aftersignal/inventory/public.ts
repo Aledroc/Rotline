@@ -13,7 +13,7 @@ import type {Root} from './model.ts'
 /** One shared frame, then per-client visibility, acknowledgments and private ledgers. */
 export function commonFrame(w:World,groupOwnerRoots=true){
  // Capability digests are authoritative persistence only, never included in either legacy or compact frames.
- const {store,drops,players,offers,traces,insights,settlement,dead,events,noise,mobs,population,projectiles,profileProofs,...state}=w
+ const {store,drops,players,offers,traces,insights,settlement,dead,events,noise,mobs,population,projectiles,profileProofs,roadVehicles,...state}=w
  const entries=Object.entries(players)
  // This projection is read-only and synchronous. Group the existing roots
  // once, preserving insertion order, instead of scanning every corpse and
@@ -55,7 +55,7 @@ export function commonFrame(w:World,groupOwnerRoots=true){
    packing:packing?{label:packing.label,start:packing.start,until:packing.until}:undefined}]
  }))
  const trades=offers.map(({instance,itemRev,...proposal})=>proposal)
- return JSON.stringify({...state,vehicleStatus:vanStatus(w),mobs:mobs.map(({heard,heardSeq,sight,lootRoot,populationGroup,populationSlot,remoteGoal,remoteConsumed,rushReady,callReady,doorAttack,grasp,...mob})=>({...mob,...(doorAttack?{bashing:true}:{}),...(grasp?{grab:{target:grasp.target,locked:grasp.lockedAt!==undefined}}:{})})),noise:{x:0,y:0,end:0},settlement:{debt:settlement.debt},dead:dead.filter(b=>!b.down&&!b.converted),players:roster,offers:trades}).slice(0,-1)
+ return JSON.stringify({...state,...(roadVehicles?{roadVehicles:roadVehicles.map(({fuelRemainder,...v})=>v)}:{}),vehicleStatus:vanStatus(w),mobs:mobs.map(({heard,heardSeq,sight,lootRoot,populationGroup,populationSlot,remoteGoal,remoteConsumed,rushReady,callReady,doorAttack,grasp,...mob})=>({...mob,...(doorAttack?{bashing:true}:{}),...(grasp?{grab:{target:grasp.target,locked:grasp.lockedAt!==undefined}}:{})})),noise:{x:0,y:0,end:0},settlement:{debt:settlement.debt},dead:dead.filter(b=>!b.down&&!b.converted),players:roster,offers:trades}).slice(0,-1)
 }
 export function worldFrame(w:World,id:string,base=commonFrame(w),ack?:number,roomCapacity?:number,motion?:MotionGrant){
  const actor=w.players[id]

@@ -1,3 +1,4 @@
+import {roadHullContains} from './road-vehicle-state.ts'
 /** Shared fixed-step positional kernel. The server calls this for all
  * geospatial movement; the presentation client only on disposable plain-foot
  * copies with a separately certified local tile region. No gameplay state. */
@@ -21,6 +22,7 @@ export function moveInScene(scene:Scene,w:GeoWorld,p:Position,d:XY,speed:number,
   const next={x,y,level:p.level}
   const track=nextSurface(scene,w,p,next,car)
   if(track===null)return false
+  if(!car&&w.roadVehicles?.some(v=>roadHullContains(v,{...next,track},cart?.55:.32)&&(!roadHullContains(v,p,cart?.55:.32)||Math.hypot(next.x-v.x,next.y-v.y)<=Math.hypot(p.x-v.x,p.y-v.y))))return false
   if(track){if(!onMap(scene,next,car?2.7:.41))return false}
   else if(car?!carFits(scene,next,{x:1,y:0}):!traversable(scene,w,p.track?next:p,next,cart?'cart':'walk'))return false
   p.track=track;p.x=x;p.y=y;return true

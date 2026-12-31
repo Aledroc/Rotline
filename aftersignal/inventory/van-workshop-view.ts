@@ -3,7 +3,7 @@ import {vanLocked} from './van-lock.ts'
 import {visible} from '../sim.ts'
 import {nearVanHood} from '../worldgen/van-resources.ts'
 import {coolingTemperature,vanHeatLocked,radiatorLeakRate} from '../worldgen/van-cooling.ts'
-import {inVan} from '../worldgen/van-seats.ts'
+import {inAnyVehicle} from '../worldgen/van-seats.ts'
 import {vanWindowRead,vanWindowLabel,vanWindowSides} from '../worldgen/van-windows.ts'
 import {frontBody,bodySpeedFactor} from '../worldgen/van-body.ts'
 import {brakeCondition,brakeFactor,brakeOption} from '../worldgen/van-brakes.ts'
@@ -17,7 +17,7 @@ export type VanWorkshopView={rows:WorkshopRow[],temperature:number,blocked:boole
  * installed root. Physical parts remain inaccessible to arbitrary transfers. */
 export function canOpenVanWorkshop(w:World,id:string){
  const p=w.players[id]
- return !!(w.geo&&p?.online&&p.hp>0&&!p.vital.down&&!p.vital.deceased&&!inVan(w,id)&&!vanLocked(w)&&nearVanHood(w,p)&&visible(w,p,w.sites[1],false))
+ return !!(w.geo&&p?.online&&p.hp>0&&!p.vital.down&&!p.vital.deceased&&!inAnyVehicle(w,id)&&!vanLocked(w)&&nearVanHood(w,p)&&visible(w,p,w.sites[1],false))
 }
 const clamp=(v:number)=>Math.max(0,Math.min(100,Math.floor(v)))
 export function vehicleWorkshopView(w:World,id:string):VanWorkshopView|undefined{
