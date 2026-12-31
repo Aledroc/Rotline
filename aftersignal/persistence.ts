@@ -9,6 +9,7 @@ import {weapon} from './reload.ts'
 import {campaign,dropCargo} from './campaign.ts'
 import {prepareResident} from './community/resident.ts'
 import {cfg,body,needs,checkLots,type World} from './sim.ts'
+import {validateProfileProofs} from './network/profile-auth.ts'
 import {INTERIOR_VERSION} from './interiors/model.ts'
 import {world} from './interiors/geometry.ts'
 import {distance} from './worldgen/spatial.ts'
@@ -156,6 +157,7 @@ function fitExisting(w:World,scene:Scene,actor:Position){
 
 export function restore(raw:World,key:string,scene?:Scene){
 const w=migrate(raw)
+validateProfileProofs(w.profileProofs)
 w.projectiles??=[]
 if(!parseRules(w.rules?.mode,w.rules?.spread)||!w.settlement)throw Error('Повреждены правила сохранения')
 if((w.region??'')!==key||!!scene!==!!w.geo)throw Error('Сохранение относится к другому плану')

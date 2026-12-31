@@ -4,6 +4,7 @@ import {trainingCoach} from './tutorial/coach.ts'
 import {newId} from './uuid.ts'
 import {snapshotReader} from './network/snapshots.ts'
 import {RecoveryPlan,ReceiveWatch} from './network/recovery.ts'
+import {deviceProof,safeProofTransport,type ProfileAccess} from './network/profile-proof.ts'
 import type {CorpseVisual} from './infected/corpses.ts'
 import {gameRules} from './survival/rules.ts'
 import {healthPanel} from './survival/panel.ts'
@@ -195,6 +196,27 @@ function openHealth(){
 $('injuryHint').onclick=openHealth
 const help=controlHelp($('openControls'),$('controlsWindow') as HTMLDialogElement,$('closeControls'),$('controlGroups'),()=>{aiming=false;actions.close();reloadChoices.close();keys.clear();send()},bindings,()=>{coach.refresh();if(w&&!$('hud').hidden)draw()})
 const recovery=new RecoveryPlan()
+const claimProfile=$('claimProfile') as HTMLButtonElement,profileProtection=$('profileProtection')
+let profileAccess:ProfileAccess|undefined
+function showProfileAccess(access?:ProfileAccess,warning?:string){
+ profileAccess=access
+ profileProtection.hidden=false
+ profileProtection.textContent=warning??(access?.state==='protected'?
+  'Профиль района защищён ключом этого браузера. Не удаляйте локальные данные.':
+  'Старый профиль без защиты. Публичный UUID сам по себе не подтверждает владельца.')
+ $('leaveSession').title='Выйти в главное меню · '+(access?.state==='protected'?'профиль защищён':'старый режим доступа')
+ claimProfile.hidden=!(access?.state==='legacy'&&access.mayClaim)
+ claimProfile.disabled=false;claimProfile.textContent='Защитить старый профиль'
+}
+claimProfile.onclick=()=>{
+ if(!profileAccess?.mayClaim||ws?.readyState!==1||$('hud').hidden)return
+ // There was no prior authentication of this UUID. This is intentionally a
+ // separate, host-enabled action; the server cannot prove the old owner.
+ aiming=false;keys.clear();actions.close();reloadChoices.close();send()
+ if(!window.confirm('Старый UUID был публичным: владение прежним героем не доказано. Привязка закроет вход без ключа этого браузера; потеря локальных данных лишит доступа. Привязать только если вы уверены в владельце?'))return
+ claimProfile.disabled=true;claimProfile.textContent='Сохраняем ключ…'
+ ws.send(JSON.stringify({type:'ProfileClaim',confirm:true}))
+}
 let retryTimer:number|undefined,finishSession:((code:number,refreshRules?:boolean)=>void)|undefined,pageLeaving=false
 function lockSessionMenu(locked:boolean){
  for(const id of ['choose','customize','survivalRules','mechanic','medic'])$(id).toggleAttribute('inert',locked)
@@ -202,11 +224,11 @@ function lockSessionMenu(locked:boolean){
 function showSessionMenu(code:number,refreshRules=code===1000||code===4005||code===4001){
  const enter=$('enter') as HTMLButtonElement
  enter.disabled=false;enter.textContent='Войти в мир  →'
- $('cancelReconnect').hidden=true;lockSessionMenu(false)
+ $('cancelReconnect').hidden=true;lockSessionMenu(false);claimProfile.hidden=true
  $('start').style.display='flex';$('hud').hidden=true;$('osmCredit').hidden=true;$('injuryHint').hidden=true
  $('info').textContent=code===1000?'Сеанс завершён. Можно войти снова.':code===4005?'Проверьте условия мира. Их уже задал другой игрок.':code===4004?'Проверьте профессию и код сборки.':code===4006?'Нет безопасной свободной точки появления. Попробуйте позже.':code===4001?'Герой уже в игре или достигнут предел сервера. Попробуйте позже.':
   code===4002?'Район не найден. Проверьте точку на суше.':
-  code===4003?'Не удалось загрузить сохранение или снимок. Попробуйте позже.':'Связь потеряна. Войдите снова.'
+  code===4003?'Не удалось загрузить сохранение или снимок. Попробуйте позже.':code===4007?'Ключ профиля района отсутствует или неверен. Используйте исходный браузер и HTTPS (или localhost); UUID не даёт доступ.':'Связь потеряна. Войдите снова.'
  if(refreshRules&&!pageLeaving&&!document.hidden)void rules.refresh()
 }
 function cancelSession(){
@@ -234,14 +256,21 @@ $('enter').onclick=async()=>{
   $('info').textContent='Условия недоступны. Проверьте район и соединение.'
   return
  }
+ const secure=safeProofTransport(location.protocol,location.hostname)
+ const proof=secure?deviceProof(id,localStorage,bytes=>crypto.getRandomValues(bytes)):undefined
+ if(secure&&!proof){enter.disabled=false;enter.textContent='Войти в мир  →';$('info').textContent='Локальный ключ профиля повреждён или не сохраняется. Восстановите данные исходного браузера; новый ключ поверх старого не создан.';return}
+ if(!secure&&location.protocol==='http:'&&!window.confirm('HTTP без шифрования: ключ не будет передан, доступ только в старом режиме. Для защиты нового профиля откройте HTTPS. Продолжить без защиты?')){enter.disabled=false;enter.textContent='Войти в мир  →';return}
+ profileAccess=undefined;claimProfile.hidden=true;profileProtection.hidden=true
+ if(!secure)showProfileAccess(undefined,'HTTP без шифрования: ключ не передаётся, только старый режим доступа.')
  const region=selected(),epoch=recovery.begin()
  // Capture the exact world/profile once. A retry never changes region, role or
  // permissions and never resends an old action/receipt/held input.
- const url=(location.protocol==='https:'?'wss://':'ws://')+location.host+'/play?region='+encodeURIComponent(region)+'&id='+id+'&build='+roster.code()+rules.query()+'&control=2&snapshot=1'+(flowEnabled?'&flow=1':'')+(predictionEnabled?'&motion=1':'')+(interestEnabled?'&aoi=1':'')+(corpseEnabled?'&corpses=1':'')
- connectSession(url,region,epoch)
+ const url=(location.protocol==='https:'?'wss://':'ws://')+location.host+'/play?region='+encodeURIComponent(region)+'&id='+id+'&build='+roster.code()+rules.query()+'&control=2&snapshot=1'+(flowEnabled?'&flow=1':'')+(predictionEnabled?'&motion=1':'')+(interestEnabled?'&aoi=1':'')+(corpseEnabled?'&corpses=1':'')+(proof?'&auth=1':'')
+ connectSession(url,region,epoch,proof)
 }
-function connectSession(url:string,region:string,epoch:number){
+function connectSession(url:string,region:string,epoch:number,proof?:string){
  if(!recovery.active(epoch))return
+ profileAccess=undefined;claimProfile.hidden=true
  const enter=$('enter') as HTMLButtonElement
  enter.disabled=true;enter.textContent=recovery.established(epoch)?'Восстанавливаем связь…':'Входим в мир…'
  $('cancelReconnect').textContent=recovery.established(epoch)?'Отменить повторный вход':'Отменить вход'
@@ -261,6 +290,7 @@ function connectSession(url:string,region:string,epoch:number){
  controlSeq=0;lastControlPacket=undefined;corpseVisuals=[];resetPresentation();predictor.reset();motionSerial=0
  ws=new WebSocket(url)
  const socket=ws,watch=new ReceiveWatch(performance.now())
+ if(proof)socket.onopen=()=>{if(!finished&&ws===socket&&recovery.active(epoch))socket.send(JSON.stringify({type:'ProfileProof',token:proof}))}
  const snapshots=snapshotReader(()=>{if(!finished&&socket.readyState===1)socket.send(JSON.stringify({type:'SnapshotRefresh'}))})
  const heartbeat=window.setInterval(()=>{
   if(finished||ws!==socket)return
@@ -276,6 +306,7 @@ function connectSession(url:string,region:string,epoch:number){
   if(ws!==socket)return
   ambience.close()
   finishSession=undefined
+  claimProfile.hidden=true
   coach.disconnect()
   // Existing queued/held actions and prediction never cross transports. The
   // server's close path decides whether a previously sent action committed.
@@ -290,7 +321,7 @@ function connectSession(url:string,region:string,epoch:number){
   $('info').textContent='Связь потеряна · повторный вход '+retry.attempt+'/'+retry.total+'. Состояние придёт с сервера.'
   retryTimer=window.setTimeout(()=>{
    retryTimer=undefined
-   if(recovery.active(epoch))connectSession(url,region,epoch)
+   if(recovery.active(epoch))connectSession(url,region,epoch,proof)
   },retry.delay)
  }
  finishSession=finish
@@ -298,6 +329,11 @@ function connectSession(url:string,region:string,epoch:number){
  if(finished||ws!==socket||!recovery.active(epoch))return
  watch.received(performance.now())
  const packet=JSON.parse(e.data)
+ if(packet.profileAccess){
+  const access=packet.profileAccess as ProfileAccess
+  if((access.state==='protected'||access.state==='legacy')&&typeof access.mayClaim==='boolean')showProfileAccess(access)
+  return
+ }
  if(Array.isArray(packet.corpseVisuals)){corpseVisuals=packet.corpseVisuals;return}
  if(packet.health){health.receive(packet.health,packet.viewSeq);coach.panel('health',health.shown());return}
  if(packet.sheet){career.receive(packet.sheet);coach.panel('journal',career.shown());return}
@@ -327,7 +363,10 @@ function connectSession(url:string,region:string,epoch:number){
  }
  captureVisual()
  if(flowEnabled&&document.hidden&&(hiddenFrameAck<0||w.t-hiddenFrameAck>=2)){hiddenFrameAck=w.t;socket.send(JSON.stringify({type:'FrameAck',frameAck:w.t}))}
- if(!welcomed){recovery.confirm(epoch);$('cancelReconnect').hidden=true;lockSessionMenu(false)}
+ if(!welcomed){
+  if(proof&&!profileAccess)showProfileAccess(undefined,'Сервер не подтвердил защиту профиля: возможен старый протокол.')
+  recovery.confirm(epoch);$('cancelReconnect').hidden=true;lockSessionMenu(false)
+ }
  $('start').style.display='none';$('hud').hidden=false
  const actor=w.players[id]
  coach.observe(w,scene)
@@ -445,7 +484,7 @@ onkeydown=e=>{
  if(help.shown()){if(raw==='F2'){e.preventDefault();textSize(!document.body.classList.contains('large'))}return}
  // Native Enter/Space activate a focused HUD action button exactly once.
  // Tab inside this region is real keyboard navigation, not bag toggling.
- if((usePrompt.owns(e.target)||help.owns(e.target)||coach.owns(e.target)||e.target===$('leaveSession')||e.target===$('cancelReconnect')||e.target===$('ambienceStart')||e.target===$('ambienceHud'))&&['Enter','Space','Tab'].includes(raw)){
+ if((usePrompt.owns(e.target)||help.owns(e.target)||coach.owns(e.target)||e.target===$('leaveSession')||e.target===claimProfile||e.target===$('cancelReconnect')||e.target===$('ambienceStart')||e.target===$('ambienceHud'))&&['Enter','Space','Tab'].includes(raw)){
   if(e.repeat&&raw!=='Tab')e.preventDefault()
   return
  }

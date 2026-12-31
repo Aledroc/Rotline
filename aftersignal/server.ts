@@ -40,10 +40,14 @@ import {roomSnapshots} from './network/snapshots.ts'
 import {interestGroups,roomInterests,selectInterest,type InterestViewer} from './network/interest.ts'
 import {periodicCheckpoints} from './persistence/checkpoints.ts'
 import {installSocketLeases,leaseOptions,defaultLease} from './network/socket-lease.ts'
+import {profileDecision,receiveProfileProof,rejectProof} from './network/profile-auth.ts'
+import type {ProfileAccess} from './network/profile-proof.ts'
 const profiler=createTickProfiler()
 const profileSim=process.env.ROTLINE_PROFILE_SIM==='1'
 // 0/omitted means no fixed admission cap. A host may impose a measured capacity.
 const roomCapacity=Number(process.env.ROTLINE_ROOM_LIMIT??0)
+// Legacy UUID knowledge is not ownership. Explicit claiming is OFF by default.
+const allowLegacyProfileClaim=process.env.ROTLINE_ALLOW_LEGACY_PROFILE_CLAIM==='1'
 if(!Number.isSafeInteger(roomCapacity)||roomCapacity<0)throw Error('ROTLINE_ROOM_LIMIT must be a non-negative integer')
 const production=process.env.NODE_ENV==='production'
 const app=production||process.env.SIM_ONLY?undefined:await (await import('vite')).createServer({server:{fs:{deny:['**/*.osm.pbf','**/*world.json*','**/.env*','**/.git/**']},middlewareMode:true,hmr:false,ws:{port:Number(process.env.PORT||5173)+10000,host:'127.0.0.1'}},appType:'spa'})
@@ -145,6 +149,7 @@ function save(){
 let dirty=false
 let lastWall=performance.now()
 const clients=new Map<import('ws').WebSocket,string>()
+const profileAccess=new WeakMap<import('ws').WebSocket,ProfileAccess>()
 const flowClients=new Map<import('ws').WebSocket,FrameFlow>()
 const compactClients=new WeakSet<import('ws').WebSocket>()
 const interestClients=new Set<import('ws').WebSocket>()
@@ -161,9 +166,12 @@ const applied=new WeakMap<import('ws').WebSocket,number>()
 const ackAt=profiler?new WeakMap<import('ws').WebSocket,number>():undefined,ackSent=profiler?new WeakMap<import('ws').WebSocket,number>():undefined
 const heartbeatAt=new WeakMap<import('ws').WebSocket,number>()
 const screens=new WeakMap<import('ws').WebSocket,{open:boolean,rev:number,seq:number,waiting:Set<string>,journal:boolean,edition:number,health:boolean,who:string,zone:number,nextHealth:number,viewSeq:number}>()
-function join(ws:import('ws').WebSocket,req:import('node:http').IncomingMessage){
+function join(ws:import('ws').WebSocket,req:import('node:http').IncomingMessage,proofHash?:string){
  const url=new URL(req.url!,'http://localhost'),id=url.searchParams.get('id')||''
- if(!/^[a-f0-9-]{36}$/.test(id)||inputs.has(id)||(roomCapacity>0&&inputs.size>=roomCapacity)){ws.close(4001);return}
+ if(!/^[a-f0-9-]{36}$/.test(id)){ws.close(4001);return}
+ const access=profileDecision(!!w.players[id],w.profileProofs?.[id],proofHash)
+ if(access==='reject'){rejectProof(ws);return}
+ if(inputs.has(id)||(roomCapacity>0&&inputs.size>=roomCapacity)){ws.close(4001);return}
  if(url.searchParams.has('mode')&&(url.searchParams.get('mode')!==w.rules.mode||url.searchParams.get('spread')!==w.rules.spread)){
   ws.close(4005,'Rules changed');return
  }
@@ -175,6 +183,11 @@ function join(ws:import('ws').WebSocket,req:import('node:http').IncomingMessage)
   if(!created){ws.close(4006,'No safe spawn');return}
   p=w.players[id]=created
  }
+ // New modern actors bind only once. The existing dirty=true critical save
+ // precedes commonFrame in step(), so the new digest and actor are durably
+ // committed together before any public roster or protected access receipt.
+ if(access==='register')(w.profileProofs??={})[id]=proofHash!
+ if(proofHash)profileAccess.set(ws,{state:access==='legacy'?'legacy':'protected',mayClaim:access==='legacy'&&allowLegacyProfileClaim})
  readyActor(w,id)
  clients.set(ws,id)
  if(url.searchParams.get('snapshot')==='1'&&process.env.ROTLINE_SNAPSHOT_DELTA!=='0'){
@@ -198,6 +211,14 @@ function join(ws:import('ws').WebSocket,req:import('node:http').IncomingMessage)
  try{
  const message=JSON.parse(raw.toString())
  if(!message||typeof message!=='object')return
+ if(message.type==='ProfileClaim'){
+  // Legacy claims are opt-in and not proof of previous ownership.
+  if(proofHash&&allowLegacyProfileClaim&&message.confirm===true&&w.profileProofs?.[id]===undefined){
+   (w.profileProofs??={})[id]=proofHash;dirty=true
+   profileAccess.set(ws,{state:'protected',mayClaim:false})
+  }
+  return
+ }
  if(message.type==='FrameAck'){flowClients.get(ws)?.acknowledge(message.frameAck);return}
  if(message.type==='SnapshotRefresh'){if(compactClients.has(ws)){snapshotSent.delete(ws);interestSent.delete(ws);flowClients.get(ws)?.refresh()}corpseClients.get(ws)?.projection.reset();return}
  const {x,y,run,slow,key,loot,head,item,serial,door}=message
@@ -404,6 +425,8 @@ function step(){
  for(const [ws,id] of clients){
   if(profiler&&ws.readyState===1)profiler.sample('socketQueuedBytes',ws.bufferedAmount)
   if(ws.readyState!==1||ws.bufferedAmount>=65536)continue
+  const access=profileAccess.get(ws)
+  if(access){ws.send(JSON.stringify({profileAccess:access}));profileAccess.delete(ws)}
   const input=inputs.get(id)!
   if(scene&&input.tiles){
    const p=w.players[id],len=Math.hypot(input.x,input.y)||1,driving=w.driver===id
@@ -477,10 +500,12 @@ sockets.on('connection',async(ws,req)=>{
  try{
  if(!rooms.has(key)&&!existsSync(files(key).latest)&&(!/^[a-f0-9-]{36}$/.test(url.searchParams.get('id')??'')||
     code!==null&&!decodeProfile(code,limited(key)))){ws.close(code!==null?4004:4001);return}
+  const proof=await receiveProfileProof(ws,url.searchParams.get('auth'))
+  if(proof===null||ws.readyState!==1)return
   const scene=spot&&!rooms.has(key)?await loadScene(key):undefined
   if(ws.readyState!==1)return
   if(!rooms.has(key))rooms.set(key,room(key,scene,rules))
-  rooms.get(key)!.join(ws,req)
+  rooms.get(key)!.join(ws,req,proof)
  }catch(error){
   console.error('Ошибка загрузки мира',error)
   ws.close(4003,'Region unavailable')

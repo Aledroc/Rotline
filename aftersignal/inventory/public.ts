@@ -12,7 +12,8 @@ import type {Root} from './model.ts'
 
 /** One shared frame, then per-client visibility, acknowledgments and private ledgers. */
 export function commonFrame(w:World,groupOwnerRoots=true){
- const {store,drops,players,offers,traces,insights,settlement,dead,events,noise,mobs,population,projectiles,...state}=w
+ // Capability digests are authoritative persistence only, never included in either legacy or compact frames.
+ const {store,drops,players,offers,traces,insights,settlement,dead,events,noise,mobs,population,projectiles,profileProofs,...state}=w
  const entries=Object.entries(players)
  // This projection is read-only and synchronous. Group the existing roots
  // once, preserving insertion order, instead of scanning every corpse and

@@ -141,6 +141,8 @@ body.large #keys{font-size:1.31rem;padding:10px 24px}
 #controlGroups dt{font:bold .9em monospace;color:#a6d9c7;overflow-wrap:anywhere}#controlGroups dd{margin:0;overflow-wrap:anywhere}
 body.large #keys{max-height:none;padding:0}body.large #openControls{font-size:1.1rem}body.large #controlGroups{grid-template-columns:1fr}body.large #controlGroups dl{font-size:1.16rem}
 @media(max-width:600px){#controlGroups{grid-template-columns:1fr}#keys{left:8px;bottom:8px}}
+#profileProtection{font:13px/1.35 Arial,sans-serif;color:#afd9c3;margin:8px 0 0}#profileProtection[hidden],#claimProfile[hidden]{display:none!important}
+#clock #claimProfile{font:600 12px Arial,sans-serif;padding:7px;letter-spacing:normal;color:#e5c998;margin-left:5px}
 </style>
 <canvas></canvas><div id="start"><section><button id="scale" aria-label="Масштаб текста">Аа 100%</button>
 <small>▮▮▮ &nbsp; 87,4 МГц &nbsp; / &nbsp; СИГНАЛ ОБНАРУЖЕН</small>
@@ -155,9 +157,9 @@ body.large #keys{max-height:none;padding:0}body.large #openControls{font-size:1.
 <button id="ambienceStart" type="button" aria-haspopup="dialog">Звук окружения</button>
 <button id="enter">Войти в мир &nbsp; →</button>
 <button id="cancelReconnect" hidden>Отменить повторный вход</button>
-<p id="info">Учебный район · Тестовая геометрия · Совместный мир</p></section>
+<p id="info">Учебный район · Тестовая геометрия · Совместный мир</p><p id="profileProtection" role="status" hidden></p></section>
 <footer><button id="sources">Авторы и источники</button>18:20 &nbsp; // &nbsp; ДЕНЬ 01</footer></div>
-<div id="hud" hidden><aside id="task"></aside><aside id="clock"><span id="clockText"></span><button id="leaveSession" type="button" aria-label="Выйти в главное меню" title="Выйти в главное меню">Меню</button></aside><aside id="keys"><button id="openControls" type="button" aria-haspopup="dialog" aria-controls="controlsWindow" aria-expanded="false"><kbd>F1</kbd> Управление</button><button id="ambienceHud" type="button" aria-label="Громкость звука окружения" aria-haspopup="dialog">F4 · звук</button></aside><aside id="use" aria-label="Действие рядом"></aside><aside id="bag"></aside><aside id="actions" aria-label="Действия рядом" hidden></aside><aside id="reloadChoices" aria-label="Источник перезарядки" hidden></aside></div>
+<div id="hud" hidden><aside id="task"></aside><aside id="clock"><span id="clockText"></span><button id="leaveSession" type="button" aria-label="Выйти в главное меню" title="Выйти в главное меню">Меню</button><button id="claimProfile" type="button" hidden>Защитить старый профиль</button></aside><aside id="keys"><button id="openControls" type="button" aria-haspopup="dialog" aria-controls="controlsWindow" aria-expanded="false"><kbd>F1</kbd> Управление</button><button id="ambienceHud" type="button" aria-label="Громкость звука окружения" aria-haspopup="dialog">F4 · звук</button></aside><aside id="use" aria-label="Действие рядом"></aside><aside id="bag"></aside><aside id="actions" aria-label="Действия рядом" hidden></aside><aside id="reloadChoices" aria-label="Источник перезарядки" hidden></aside></div>
 <dialog id="controlsWindow" class="personUI" aria-labelledby="controlsHeading"><header><h2 id="controlsHeading">Управление</h2><button id="closeControls" type="button" class="dismiss" aria-label="Закрыть управление">×</button></header><p class="controlNote">Мир продолжает жить. При открытии справки движение прекращается.</p><div id="controlGroups"></div></dialog>
 <button id="injuryHint" hidden type="button" aria-label="Открыть здоровье"></button>
 <dialog id="ambienceWindow" class="personUI" aria-labelledby="ambienceHeading">
