@@ -3,7 +3,6 @@ import {activeMoodles,type Readings} from './moodles.ts'
 import type {InputBindings,BindingAction} from '../input/bindings.ts'
 export type FieldPanel='kit'|'health'|'journal'|'map'
 const panels:Record<FieldPanel,BindingAction>={kit:'KeyI',health:'KeyH',journal:'KeyJ',map:'KeyM'}
-export function reserveState(value:number,limit:number){return value<=limit?'low':value<=Math.max(45,limit+15)?'warn':'good'}
 export function fieldHud(root:HTMLElement,nav:HTMLElement,bindings:InputBindings,open:(panel:FieldPanel)=>void){
  const buttons=Array.from(nav.querySelectorAll<HTMLButtonElement>('[data-field-panel]'))
  for(const button of buttons){const panel=button.dataset.fieldPanel as FieldPanel;button.prepend(fieldIcon(panel));button.onclick=()=>open(panel)}
@@ -17,8 +16,9 @@ export function fieldHud(root:HTMLElement,nav:HTMLElement,bindings:InputBindings
   const next=activeMoodles(readings),sig=next.map(v=>[v.key,v.level,v.value,v.detail]).join('|')
   if(signature===sig)return
   signature=sig
-  const keys=new Set(next.map(v=>v.key))
-  for(const [key,m] of moodles)if(!keys.has(key as never)){m.button.remove();moodles.delete(key)}
+  root.dataset.dense=String(next.length>6)
+  const keys=new Set<string>(next.map(v=>v.key))
+  for(const [key,m] of moodles)if(!keys.has(key)){m.button.remove();moodles.delete(key)}
   for(const [index,v] of next.entries()){
    let m=moodles.get(v.key)
    if(!m){

@@ -109,3 +109,5 @@ body.large #trainingCoach{max-height:min(122px,21vh)}
 body.large #hud .moodle-tip{font-size:15px}
 body.large #hud .moodle{width:48px;height:48px}
 body.large #hud #moodleStack #injuryHint{width:48px;height:48px}
+#hud #fieldVitals[data-dense=true]{display:grid;grid-template-rows:repeat(6,auto);grid-auto-flow:column;direction:rtl;align-items:start}
+#hud #fieldVitals[data-dense=true]>.moodle{direction:ltr}

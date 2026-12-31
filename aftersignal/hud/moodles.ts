@@ -1,6 +1,6 @@
 import type {FieldIcon} from './icons.ts'
 export type Moodle={key:FieldIcon;level:1|2|3;label:string;detail:string;value:number}
-export type Readings={hp:number;energy:number;water:number;food:number;alertness:number;winded?:boolean;bag?:Record<string,number>;vital?:{cold:number;wet:number};carry?:{massG:number;comfortG:number}}
+export type Readings={hp:number;energy:number;water:number;food:number;alertness:number;winded?:boolean;panic?:number;morale?:number;cleanliness?:number;body?:{pain:number}[];bag?:Record<string,number>;vital?:{cold:number;wet:number};carry?:{massG:number;comfortG:number}}
 const severity=(v:number,warn:number,bad:number,critical:number):1|2|3|0=>v<=critical?3:v<=bad?2:v<=warn?1:0
 /** Presentation only: real authoritative needs are interpreted as situational
  * moodles. Zero-level badges do not occupy the screen. */
@@ -18,6 +18,14 @@ export function activeMoodles(p:Readings):Moodle[]{
   add('cold',severity(100-p.vital.cold,39,20,10),'Холод','Найдите укрытие и тёплую одежду.',p.vital.cold)
   add('wet',severity(100-p.vital.wet,39,20,0),'Промокание','Укройтесь от дождя и высохните.',p.vital.wet)
  }
+ const pain=Math.max(0,...(p.body??[]).map(z=>z.pain))
+ add('pain',severity(100-pain,85,55,20),'Боль','Проверьте раны и доступный уход.',pain)
+ const panic=p.panic??0
+ add('panic',severity(100-panic,70,39,15),'Паника',panic>60?'Прицел дрожит. Отойдите в укрытие.':'В безопасности паника снижается.',panic)
+ const morale=p.morale??60
+ add('morale',severity(morale,35,25,10),'Упадок духа',morale<25?'Снижен опыт за сложную работу. Поешьте вместе.':'Совместный горячий ужин улучшает мораль.',morale)
+ const dirt=p.cleanliness??0
+ add('dirt',severity(100-dirt,79,49,15),'Грязь','Раны чаще воспаляются. Нужны мыло и вода.',dirt)
  const c=p.carry
  if(c&&c.comfortG>0&&c.massG>c.comfortG){
   const ratio=c.massG/c.comfortG

@@ -8,4 +8,5 @@ test('Moodles show only real active needs, sort severity and disappear after rec
  assert.deepEqual(rows.map(v=>[v.key,v.level]),[['water',3],['food',2],['cold',2],['energy',1]])
  assert.match(rows[0].detail,/V/)
  assert.equal(activeMoodles({...good,carry:{massG:25000,comfortG:16000}})[0].level,3)
+ assert.deepEqual(activeMoodles({...good,panic:70,morale:20,cleanliness:54,body:[{pain:50}]}).map(v=>v.key),['pain','panic','morale','dirt'])
 })
