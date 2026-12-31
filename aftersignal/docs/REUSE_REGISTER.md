@@ -71,3 +71,7 @@ Accepted [CI 52888314392](https://github.com/Aledroc/Rotline/actions/runs/528883
 Design reference Project Zomboid visible silhouette and gait, CDDA monster form/state data, current Rotline characters/rig.ts and existing Canvas world palette. Reuse existing renderer, no copied PZ/CDDA artwork, no new engine/library, use installed @napi-rs/canvas only to render a 6×8 QA sheet. Source-generated original silhouettes, distinct form proportions and clothing; bounded sprite cache, visible hit-zone adjustment only, server authoritative. Actual Chromium shots, damage/crawl and privacy check; artist review pending.
 
 Accepted [CI 52889523172](https://github.com/Aledroc/Rotline/actions/runs/52889523172): 443/443 and original 2× crisp 48-view atlas; actual game forms, motion, camera, leg/crawl and privacy; Wispbyte PASS. No imported artwork; bounded 256×128² pixel cache. Partial card (corpse/render stress open).
+
+
+### Q1.2 · Original van
+Reference [CDDA VEHICLES_JSON](https://github.com/CleverRaven/Cataclysm-DDA/blob/master/doc/JSON/VEHICLES_JSON.md) and vans_busses data; component idea only. [Kenney Car Kit (CC0) mirror](https://github.com/Papyszoo/CC0-Public-Domain-Models/blob/main/packs/kenney-car-kit/pack.json) assessed, incompatible toy-like style/perspective; no import. Existing exact carFits footprint and camera matrix reused; original native code-generated layered vehicle, 8×2 bounded atlas, no fake yaw or new physics. Actual game QA pending.

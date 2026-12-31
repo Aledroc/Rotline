@@ -12,6 +12,7 @@ import {cameraTurn,paintPerson} from './characters/rig.ts'
 import {inventoryPanel} from './inventory/panel.ts'
 import {reloadMenu} from './inventory/reload-menu.ts'
 import {drawDrop} from './inventory/sprites.ts'
+import {paintVehicle} from './worldgen/vehicle-art.ts'
 import {roomMenu} from './interiors/menu.ts'
 import {zoneAt} from './interiors/layout.ts'
 import {floorAt,traversable} from './worldgen/scene.ts'
@@ -522,13 +523,9 @@ function drawFrame(updateHud:boolean){
  const {x,y}=i===1?renderPoint(s):s
  if(i===1){
  queue(s,()=>{
- floor(x,y,2.8,1.35,'#19222988')
- for(const dx of [-1.6,1.6])for(const dy of [-1,1])box(x+dx,y+dy,.39,.2,.72,'#161d1e','#10171a','#212426')
- box(x,y,2.4,1.04,1.13,'#c7c7ae','#636f6e','#878f84')
- box(x-.4,y,1.95,1,1.93,'#b4baa6','#394c50','#556769')
- box(x-1,y,1.33,1.02,2,'#c8cab8','#7d8981','#a5aa97')
+ const [vx,vy]=xy(x,y)
+ paintVehicle(c,vx,vy,k,angle,{powered:w.fixed})
  const [u,v]=xy(x,y,2.7);label(u,v,w.fixed?'Фургон':'Фургон • 0 В','#ffc373')
- if(w.fixed)for(const d of [-.78,.78]){const [l,m]=xy(x+2.42,y+d,.8);glow(l,m,48,'#ffde8a');oval(l,m,4,3,'#fffada')}
  });return}
  if(scene)return
  const near=inside(p,s)||dist(p,door(s))<5||dist(p,s)<10

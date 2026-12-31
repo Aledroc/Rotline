@@ -1,0 +1,174 @@
+/** Rotline Q1.2 — original, component-based civilian utility van.
+ * Coordinates are metres, local +X toward nose, +Z above ground.
+ * Van extents match worldgen/scene.ts carFits(2.4,1.04).
+ * No external geometry, brands or server state. */
+type V=[number,number,number]
+type S=[number,number]
+type Facet={pts:V[],normal:V,color:string,edge:string,weight:number,group:number,closed:boolean}
+type Surface=CanvasRenderingContext2D|OffscreenCanvasRenderingContext2D
+export type VehicleVisualState={powered:boolean,yaw?:number}
+export const vanBounds={halfLength:2.4,halfWidth:1.04,height:2.08} as const
+const ink='#263336',rubber='#242b2b',glass='#334f54'
+const faceA='#8c9a8b',faceB='#697972',roof='#c6c6b3',trim='#4d5e59'
+const tau=2*Math.PI
+const facet=(pts:V[],normal:V,color:string,group=1,edge=ink,weight=.045,closed=true):Facet=>({pts,normal,color,group,edge,weight,closed})
+const add=(list:Facet[],pts:V[],normal:V,color:string,group=1,edge=ink,weight=.045,closed=true)=>list.push(facet(pts,normal,color,group,edge,weight,closed))
+const line=(list:Facet[],pts:V[],normal:V,color=ink,weight=.026,group=3)=>add(list,pts,normal,'',group,color,weight,false)
+const atop:V=[0,0,1],front:V=[1,0,0],back:V=[-1,0,0]
+const f3=(x:number,y:number,z:number):V=>[x,y,z]
+function model(powered:boolean):Facet[]{
+ const M:Facet[]=[],P=(p:V[],n:V,col:string,g=1,e=ink,w=.045)=>add(M,p,n,col,g,e,w)
+ // Closed chassis with separate rubber tyres and bumper/valance. Front/rear
+ // taper inside the same authoritative collision rectangle.
+ for(const side of [-1,1]){
+  const n:V=[0,side,0],py=(xz:number[][],width:number):V[]=>xz.map(([x,z])=>[x,width*side,z] as V)
+  const p=(xz:number[][],width:number,col:string,g=1,e=ink,w=.04)=>P(py(xz,width),n,col,g,e,w)
+  const l=(xz:number[][],width:number,col=ink,w=.023)=>line(M,py(xz,width),n,col,w)
+  for(const a of [-1.47,1.43]){
+   const rings=[.79,.925,1.03],radius=.425
+   const tire=(r:number,y:number,offset=0):V[]=>Array.from({length:16},(_,i)=>[a+r*Math.cos(i*tau/16+offset),y*side,.447+r*Math.sin(i*tau/16+offset)] as V)
+   const inner=tire(radius*.95,rings[0]),thread=tire(radius,rings[1]),outer=tire(radius*.95,rings[2])
+   for(let i=0;i<16;i++){
+    const j=(i+1)%16,theta=(i+.5)*tau/16,n2:V=[Math.cos(theta),side*.16,Math.sin(theta)]
+    P([inner[i],inner[j],thread[j],thread[i]],n2,i%2?'#384040':'#343c3e',0,rubber,.015)
+    P([thread[i],thread[j],outer[j],outer[i]],n2,i%2?'#2d3634':'#313938',0,rubber,.016)
+   }
+   P(outer,n,rubber,0,ink,.035)
+   P(tire(radius*.60,rings[2]+.004),n,'#666f6d',0,'#1d292b',.05)
+   P(tire(radius*.37,rings[2]+.005),n,'#354346',0,'#77817a',.023)
+   P(tire(radius*.12,rings[2]+.006),n,'#8e9282',0,ink,.019)
+   for(let i=0;i<6;i++){const t=i*tau/6;line(M,[[a+.125*Math.cos(t),side*1.037,.447+.125*Math.sin(t)],[a+.217*Math.cos(t),side*1.037,.447+.217*Math.sin(t)]],n,'#99a49a',.036,0)}
+  }
+  // Body cut-outs around both tyres: actual arch rather than a square on top.
+  const skirt=[[-2.35,.51],[-2.07,.35],[-1.95,.35],[-1.92,.58],[-1.82,.77],[-1.65,.88],[-1.45,.91],[-1.23,.86],[-1.07,.73],[-.99,.53],[-.98,.33],[.92,.33],[.93,.55],[1.04,.76],[1.21,.88],[1.44,.91],[1.65,.86],[1.83,.71],[1.89,.52],[1.9,.35],[2.25,.42],[2.36,.63],[2.34,1.05],[1.83,1.15],[-2.34,1.15]]
+  p(skirt,1.002,faceA,1)
+  p([[-2.35,.55],[-2.08,.42],[-1.96,.42],[-1.95,.59],[-2.08,.68],[-2.35,.72]],1.008,trim,2,ink,.024)
+  p([[-.95,.35],[.90,.35],[.89,.53],[-.94,.53]],1.008,trim,2,ink,.026)
+  p([[1.92,.39],[2.24,.44],[2.34,.66],[1.92,.64]],1.008,trim,2,ink,.024)
+  const upper=[[-2.34,1.15],[-2.29,1.88],[-2.11,2], [.69,2],[1.06,1.91],[1.61,1.26],[1.83,1.15]]
+  p(upper,.998,faceA)
+  // Recesses in cargo doors, separate cabin windows, darker inside frames.
+  p([[-2.16,1.25],[-2.13,1.79],[-1.93,1.87],[-.39,1.87],[-.33,1.25]],1.001,faceB,2,ink,.028)
+  p([[-2.08,1.31],[-2.03,1.78],[-1.92,1.81],[-.45,1.81],[-.39,1.32]],1.005,'#87958a',3,'#a4aa98',.023)
+  p([[.04,1.27],[.02,1.90],[.66,1.91],[.91,1.80],[1.39,1.25]],1.004,glass,2,ink,.045)
+  p([[.09,1.32],[.09,1.85],[.57,1.86],[.8,1.76],[1.24,1.32]],1.006,'#4e6d70',3,'#466164',.018)
+  p([[.12,1.80],[.22,1.85],[.72,1.82],[.80,1.75],[.79,1.48]],1.008,'#79918c',4,'',0)
+  p([[.60,1.33],[.92,1.33],[.85,1.46],[.67,1.48]],1.009,'#273b3e',4,'',0)
+  l([[.47,1.84],[.47,1.33]],1.010,'#2c4246',.022)
+  l([[-.14,1.94],[-.14,.55]],1.013,'#465b57',.033)
+  l([[1.61,1.26],[1.67,.88]],1.013,'#536260',.033)
+  l([[-.30,1.91],[-.24,.57],[-2.10,.57],[-2.15,1.09]],1.013,'#4b5c55',.028)
+  l([[-2.15,1.10],[-.31,1.10]],1.013,'#a3ada0',.02)
+  l([[-.20,1.10],[1.71,1.10]],1.013,'#b1b8a4',.025)
+  p([[-.10,1.03],[.22,1.03],[.23,1.11],[-.10,1.11]],1.019,'#45514e',3,ink,.018)
+  p([[-.69,1.04],[-.38,1.04],[-.36,1.1],[-.67,1.1]],1.019,'#475854',3,ink,.016)
+  // Belt trim and dirt on lower panels, deliberately muted in a storm-lit world.
+  p([[-.95,.61],[.92,.61],[.90,.72],[-.96,.70]],1.01,'#68796e',2,'',0)
+  p([[-2.32,1.0],[-2.16,1.04],[-2.16,.83],[-2.30,.78]],1.014,'#744941',4,'#463c39',.022)
+  p([[2.04,.85],[2.19,.85],[2.19,.92],[2.04,.92]],1.014,'#c89e61',3,'#4d524a',.02)
+  // Door mirrors stay within physical width; the darker underside provides depth.
+  p([[1.08,1.42],[1.28,1.39],[1.27,1.51],[1.08,1.52]],1.037,'#263b3b',4,ink,.022)
+  l([[1.09,1.43],[.99,1.38]],1.035,'#263b3b',.035)
+  // Wheel arch highlights, placed above the rubber face.
+  for(const a of [-1.47,1.43]){ const edge=Array.from({length:10},(_,i)=>f3(a+.48*Math.cos(Math.PI*i/9),side*1.013,.44+.48*Math.sin(Math.PI*i/9)));line(M,edge,n,'#bdc1ac',.042,3)}
+ }
+ // True front sheet-metal stamping and two separate rear doors.
+ const cp=(x:number,yz:number[][],n:V,col:string,g=1,e=ink,w=.039)=>P(yz.map(([y,z])=>[x,y,z]),n,col,g,e,w)
+ const cl=(x:number,yz:number[][],n:V,col=ink,w=.023)=>line(M,yz.map(([y,z])=>[x,y,z]),n,col,w)
+ cp(2.35,[[-1,.63],[-.91,.51],[.91,.51],[1,.63],[.94,1.04],[.80,1.13],[-.80,1.13],[-.94,1.04]],front,faceA)
+ cp(2.385,[[-.85,.45],[.85,.45],[.98,.60],[.88,.70],[-.88,.70],[-.98,.60]],front,trim,2,ink,.048)
+ cp(2.391,[[-.53,.80],[.53,.80],[.54,1.025],[-.54,1.025]],front,'#354644',2,ink,.032)
+ for(let i=0;i<3;i++)cl(2.395,[[-.49,.846+i*.062],[.49,.846+i*.062]],front,'#7c8e87',.025)
+ cp(2.399,[[-.22,.665],[.22,.665],[.22,.743],[-.22,.743]],front,'#b3b0a1',3,ink,.023)
+ cl(2.4,[[-.14,.704],[.14,.704]],front,'#696c62',.023)
+ for(const side of [-1,1]){
+  const lamp=[.60,.91].map(y=>y*side).sort((a,b)=>a-b)
+  cp(2.391,[[lamp[0],.79],[lamp[1],.79],[lamp[1],1.008],[lamp[0],1.021]],front,powered?'#f8e6ab':'#b0b4a1',3,'#414943',.032)
+  cl(2.397,[[lamp[0]+.035,.85],[lamp[1]-.035,.85]],front,powered?'#fff5cd':'#7b8b83',.035)
+  cl(2.399,[[lamp[0]+.027,.968],[lamp[1]-.027,.963]],front,powered?'#fff5da':'#ced0b9',.026)
+ }
+ cp(-2.345,[[-.99,.53],[.99,.53],[.99,1.87],[.85,1.98],[-.85,1.98],[-.99,1.87]],back,faceB)
+ for(const side of [-1,1]){
+  const u=(n:number)=>n*side
+  cp(-2.356,[[u(.035),.74],[u(.84),.74],[u(.84),1.83],[u(.035),1.9]],back,'#8a9789',2,ink,.032)
+  cp(-2.364,[[u(.21),1.21],[u(.71),1.21],[u(.71),1.69],[u(.21),1.69]],back,glass,3,ink,.035)
+  cp(-2.366,[[u(.28),1.64],[u(.65),1.64],[u(.65),1.46],[u(.39),1.46]],back,'#57787a',4,'',0)
+  cp(-2.371,[[u(.86),.80],[u(.97),.80],[u(.97),1.11],[u(.86),1.11]],back,'#8d4a3e',3,ink,.026)
+  cp(-2.374,[[u(.86),.96],[u(.97),.96],[u(.97),1.09],[u(.86),1.09]],back,'#ba7455',4,'',0)
+  cl(-2.38,[[u(.10),1.04],[u(.22),1.04]],back,'#354642',.046)
+ }
+ cp(-2.389,[[-.99,.47],[-.87,.39],[.87,.39],[.99,.47],[.95,.60],[-.95,.60]],back,trim,2,ink,.046)
+ cp(-2.398,[[-.22,.79],[.22,.79],[.22,.87],[-.22,.87]],back,'#b8b69f',3,ink,.024)
+ cl(-2.4,[[-.125,.82],[.14,.82]],back,'#676b61',.025)
+ cl(-2.4,[[0,.70],[0,1.94]],back,'#4c625a',.028)
+ // Sloped bonnet, flat roof and gently bevelled roof-line.
+ P([[-2.15,-.83,2.079],[.73,-.83,2.079],[.98,-.70,1.95],[.98,.70,1.95],[.73,.83,2.079],[-2.15,.83,2.079]],atop,roof,1)
+ for(const side of [-1,1]){
+  const n:V=[0,.6*side,1]
+  P([[-2.29,.998*side,1.88],[.69,.998*side,2],[1.06,.998*side,1.91],[.98,.70*side,1.95],[.73,.83*side,2.079],[-2.15,.83*side,2.079]],n,'#b8bdab',1,ink,.039)
+  line(M,[[-2.14,.70*side,2.08],[.64,.70*side,2.08]],atop,'#a8b09f',.034)
+  line(M,[[-1.96,.45*side,2.08],[.51,.45*side,2.08]],atop,'#b1b8a8',.027)
+ }
+ P([[-2.345,-.86,1.98],[-2.345,.86,1.98],[-2.15,.83,2.079],[-2.15,-.83,2.079]],[-.38,0,1],'#a2af9e',1)
+ P([[.98,-.70,1.95],[1.06,-.998,1.91],[1.70,-.93,1.22],[1.70,.93,1.22],[1.06,.998,1.91],[.98,.70,1.95]],[1,0,1],'#8ba299',1,ink,.045)
+ P([[1.12,-.84,1.852],[1.12,.84,1.852],[1.63,.83,1.315],[1.63,-.83,1.315]],[1,0,1],glass,2,ink,.049)
+ P([[1.16,-.77,1.82],[1.16,.77,1.82],[1.58,.27,1.375],[1.58,-.63,1.375]],[1,0,1],'#517375',3,'#425f60',.023)
+ P([[1.18,-.67,1.802],[1.18,.69,1.802],[1.24,.61,1.74],[1.24,-.58,1.74]],[1,0,1],'#7a9391',4,'',0)
+ P([[1.56,-.68,1.38],[1.60,-.68,1.345],[1.60,.69,1.345],[1.56,.69,1.38]],[1,0,1],'#253b3c',4,'',0)
+ for(const y of [-.40,.40])line(M,[[1.61,y+.21,1.34],[1.45,y-.12,1.51]],[1,0,1],'#293b3c',.030,4)
+ P([[1.70,-.93,1.22],[2.12,-.86,1.12],[2.32,-.78,1.07],[2.32,.78,1.07],[2.12,.86,1.12],[1.70,.93,1.22]],[.16,0,1],'#bbc0ad',1)
+ P([[1.77,-.73,1.21],[2.12,-.68,1.14],[2.16,.68,1.13],[1.77,.73,1.21]],[.16,0,1],'#b4bba9',2,'#85958b',.028)
+ return M
+}
+const models=[model(false),model(true)]
+const width=336,height=304,ox=width/2,oy=200,density=40
+const sprites=new Map<string,HTMLCanvasElement|OffscreenCanvas>()
+const turnIndex=(yaw:number,cam:number)=>((Math.round(yaw*4/Math.PI+cam*2)%8)+8)%8
+function renderView(g:Surface,facets:Facet[],view:number){
+ const a=view*Math.PI/4,s=Math.sin(a),c=Math.cos(a)
+ const vx=c-s,vy=-(s+c)
+ const screen=(p:V):S=>[(c+s)*p[0]+(c-s)*p[1],(vx*p[0]+vy*p[1])*.5-p[2]]
+ const depth=(p:V)=>p[0]*vx+p[1]*vy+p[2]
+ const faces=facets.flatMap(f=>{
+  const [nx,ny,nz]=f.normal
+  return nx*vx+ny*vy+nz>.015?[{f,d:f.pts.reduce((a,p)=>a+depth(p),0)/f.pts.length}]:[]
+ }).sort((a,b)=>a.f.group-b.f.group||a.d-b.d)
+ g.lineJoin='round';g.lineCap='round'
+ for(const {f} of faces){
+  g.beginPath()
+  for(let i=0;i<f.pts.length;i++){
+   const [x,y]=screen(f.pts[i]);if(i===0)g.moveTo(x,y);else g.lineTo(x,y)
+  }
+  if(f.closed){g.closePath();g.fillStyle=f.color;g.fill()}
+  if(f.weight>0&&f.edge){g.strokeStyle=f.edge;g.lineWidth=f.weight;g.stroke()}
+ }
+}
+function sprite(view:number,powered:boolean){
+ const key=view+':'+Number(powered),stored=sprites.get(key)
+ if(stored)return stored
+ const b=typeof OffscreenCanvas!=='undefined'?new OffscreenCanvas(width,height):Object.assign(document.createElement('canvas'),{width,height})
+ const g=b.getContext('2d') as Surface|null
+ if(!g)return
+ g.translate(ox,oy);g.scale(density,density)
+ renderView(g,models[+powered],view)
+ sprites.set(key,b)
+ return b
+}
+/** The current van is fixed along world +X because current server collision
+ * also uses +X. Do not feed movement direction as yaw. Future true vehicle
+ * orientation may be supplied by an authoritative vehicle snapshot. */
+export function paintVehicle(c:CanvasRenderingContext2D,x:number,y:number,zoom:number,camera:number,visual:VehicleVisualState){
+ const view=turnIndex(visual.yaw??0,camera)
+ const b=sprite(view,visual.powered)
+ if(!b)return
+ const off=zoom/density,a=view*Math.PI/4,s=Math.sin(a),v=Math.cos(a)
+ const ground=(x:number,y:number):S=>[zoom*((v+s)*x+(v-s)*y),zoom*((v-s)*x-(v+s)*y)*.5]
+ c.save();c.translate(x,y)
+ c.fillStyle='#19272570';c.beginPath()
+ for(const [i,p] of ([[-2.38,-1.03],[2.38,-1.03],[2.38,1.03],[-2.38,1.03]] as S[]).entries()){
+  const [x,y]=ground(p[0],p[1]);if(i)c.lineTo(x,y);else c.moveTo(x,y)
+ }
+ c.closePath();c.fill()
+ c.drawImage(b,-ox*off,-oy*off,width*off,height*off);c.restore()
+}
+
