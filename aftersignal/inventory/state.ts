@@ -37,7 +37,7 @@ function initialSupplies(w:World,s:Ledger){
  const battery=issue(s,van,'auto_01')
  if(!w.fixed){battery.charge=3;battery.durability=37}
  s.equipment.auto_01=battery.id
- if(w.geo){ensureVanPart(s,'auto_03');ensureVanPart(s,'auto_04');ensureVanPart(s,'auto_05');ensureVanPart(s,'auto_08');ensureVanPart(s,'auto_11');s.van.engineCondition??=100;initializeWheels(s)}
+ if(w.geo){ensureVanPart(s,'auto_03');ensureVanPart(s,'auto_04');ensureVanPart(s,'auto_05');ensureVanPart(s,'auto_08');ensureVanPart(s,'auto_11');s.van.engineCondition??=100;s.van.frontBody??=100;initializeWheels(s)}
  addRoot(s,'van/glove','vehicle','Бардачок',{capacityMl:7000,lengthMm:400,searchMs:600})
  const trunk=addRoot(s,'van/trunk','vehicle','Багажник',{capacityMl:540000,lengthMm:1900,maxLoadG:500000,searchMs:2400})
  if(w.geo){issue(s,trunk,'garage_01');issue(s,trunk,'garage_02')}
@@ -87,7 +87,7 @@ export function restoreInventory(w:World){
  if(w.store)verify(w.store)
  const s=initialize(w)
  if(w.geo&&!w.driver){delete s.van.electricalLocked;delete s.van.oilLocked}
- if(w.geo){ensureVanPart(s,'auto_03');ensureVanPart(s,'auto_04');ensureVanPart(s,'auto_05');ensureVanPart(s,'auto_08');ensureVanPart(s,'auto_11');s.van.engineCondition??=100;initializeWheels(s)}
+ if(w.geo){ensureVanPart(s,'auto_03');ensureVanPart(s,'auto_04');ensureVanPart(s,'auto_05');ensureVanPart(s,'auto_08');ensureVanPart(s,'auto_11');s.van.engineCondition??=100;s.van.frontBody??=100;initializeWheels(s)}
  // Repair old first-section-only empty flags using already saved roots.
  // Do not touch items, tables or ownership during this compatibility pass.
  syncAllFixtureStock(w)

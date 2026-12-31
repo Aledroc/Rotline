@@ -1,12 +1,13 @@
 /** Authoritative van adapter for geographic districts. The archived flat
  * district keeps its old movement/reach behaviour for saved routes. */
 import type {World,Point} from '../sim.ts'
-import {carFits,onMap,sceneOf,traversable,type Position,type Scene} from './scene.ts'
+import {carObstruction,onMap,sceneOf,traversable,type Position,type Scene} from './scene.ts'
 import {nextSurface,streetsOf,type Track} from './transport.ts'
 import {canAdvance,type RegionStream} from './sync.ts'
 import {vanHasFuel,vanSpeedLimit,nearVanHull,starterFailed,wearStarter} from './van-resources.ts'
 import {oilFailure,oilStalled,clearOilStall} from './van-oil.ts'
 import {batteryFailure,electricalStalled,drawStartup,clearElectricalStall} from './van-electrical.ts'
+import {impactVanFront} from './van-body.ts'
 import {brakeFactor,flushBrakeWear,wearBrakes} from './van-brakes.ts'
 import {closeVehicleCargo} from '../inventory/van-cargo.ts'
 import {flushWheelWear} from './van-wheels.ts'
@@ -28,20 +29,23 @@ function railFits(scene:Scene,p:VanPose,track:Track){
  if(!lane)return false
  return vanFitsLane(p,lane)
 }
-function surface(scene:Scene,w:World,from:VanPose,next:VanPose,tiles?:RegionStream):VanSurface|undefined{
+function surface(scene:Scene,w:World,from:VanPose,next:VanPose,tiles?:RegionStream,solid?:(speed:number)=>void):VanSurface|undefined{
  if(tiles&&!canAdvance(tiles,next,radius))return
  const track=nextSurface(scene,w,from,next,true)
  if(track===null)return
  if(track){if(!onMap(scene,next,radius)||!railFits(scene,next,track))return}
- else if(!carFits(scene,{x:next.x,y:next.y},{x:Math.cos(next.yaw),y:Math.sin(next.yaw)}))return
+ else {const blocked=carObstruction(scene,next,{x:Math.cos(next.yaw),y:Math.sin(next.yaw)});if(blocked){if(blocked==='solid')solid?.(next.speed);return}}
  return {level:from.level??0,track}
 }
 export function driveVan(w:World,id:string,d:Point,tiles:RegionStream|undefined,maxSpeed:number,hz:number){
  const scene=sceneOf(w),van=w.sites[1],p=w.players[id]
  if(!p||w.driver!==id)return
  if(!scene||!vanHasFuel(w)||vanHeatLocked(w)||electricalStalled(w)||oilStalled(w)){parkVan(w);return}
- const next=advanceVan(van,d,(from,to)=>surface(scene,w,from,to,tiles),vanSpeedLimit(w,maxSpeed),hz,brakeFactor(w),w.geo&&w.store?energy=>wearBrakes(w.store!,energy):undefined)
+ let impact=0
+ const collided=(speed:number)=>{impact=speed}
+ const next=advanceVan(van,d,(from,to)=>surface(scene,w,from,to,tiles,collided),vanSpeedLimit(w,maxSpeed),hz,brakeFactor(w),w.geo&&w.store?energy=>wearBrakes(w.store!,energy):undefined)
  Object.assign(van,next);Object.assign(p,position(next));syncVanPassengers(w)
+ if(impact>=3)impactVanFront(w,impact)
 }
 export function boardVan(w:World,id:string){
  const p=w.players[id]

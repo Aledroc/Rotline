@@ -174,17 +174,22 @@ export function traversable(scene:Scene,w:GeoWorld,a:Position,b:Position,kind:Pa
  }))return false
  return true
 }
-export function carFits(scene:Scene,p:XY,direction:XY,halfLength=2.4,halfWidth=1.04){
+/** Same geometry and tolerance as carFits. Only a verified solid obstacle
+ * counts as a collision; terrain/map constraints are not physical impacts. */
+export function carObstruction(scene:Scene,p:XY,direction:XY,halfLength=2.4,halfWidth=1.04):'solid'|'terrain'|undefined{
  const hull=orientedBox(p,direction,halfLength,halfWidth)
  const box=around(p,Math.hypot(halfLength,halfWidth)+.09)
- if(planAt(scene,p)||hull[0].some(([x,y])=>!onMap(scene,{x,y},.09)||waterAt(scene,{x,y},.09)))return false
+ if(hull[0].some(([x,y])=>!onMap(scene,{x,y},.09)||waterAt(scene,{x,y},.09)))return 'terrain'
+ if(planAt(scene,p))return 'solid'
  const sides=edges(hull)
- if(scene.fuel.some(box,p=>inShape(p,hull)||sides.some(side=>distance2(p,side.a,side.b)<.27**2)))return false
+ if(scene.fuel.some(box,p=>inShape(p,hull)||sides.some(side=>distance2(p,side.a,side.b)<.27**2)))return 'solid'
  for(const s of scene.walls.query(box)){
   if(s.level!==0)continue
-  if(inShape(s.a,hull)||sides.some(e=>segmentDistance2(e.a,e.b,s.a,s.b)<.09**2))return false
+  if(inShape(s.a,hull)||sides.some(e=>segmentDistance2(e.a,e.b,s.a,s.b)<.09**2))return 'solid'
  }
- return true
+}
+export function carFits(scene:Scene,p:XY,direction:XY,halfLength=2.4,halfWidth=1.04){
+ return carObstruction(scene,p,direction,halfLength,halfWidth)===undefined
 }
 
 export function floorAt(w:GeoWorld,p:Position){

@@ -1,3 +1,4 @@
+import {validFrontBody} from '../worldgen/van-body.ts'
 import {validBrakeState} from '../worldgen/van-brakes.ts'
 import {validOilState} from '../worldgen/van-oil.ts'
 import {validInstalledWheels} from '../worldgen/van-wheels.ts'
@@ -272,6 +273,7 @@ export function verify(s:Ledger){
  if(!validInstalledWheels(s))throw Error('Некорректные установленные колёса')
  if(!validOilState(s))throw Error('Некорректное состояние двигателя')
  if(!validBrakeState(s))throw Error('Некорректное состояние тормозов')
+ if(!validFrontBody(s))throw Error('Некорректное состояние кузова')
  for(const [id,mount] of Object.entries(s.refrigerators??{})){
   const root=mount&&s.roots[mount.root],block=root&&s.items[root.contents[0]]
   if(!root||root.id!=='cold-power/'+id||root.kind!=='installed'||root.object!==id||root.owner||

@@ -6,7 +6,7 @@ type V=[number,number,number]
 type S=[number,number]
 type Facet={pts:V[],normal:V,color:string,edge:string,weight:number,group:number,closed:boolean}
 type Surface=CanvasRenderingContext2D|OffscreenCanvasRenderingContext2D
-export type VehicleVisualState={powered:boolean,yaw?:number,cargoOpen?:boolean}
+export type VehicleVisualState={powered:boolean,yaw?:number,cargoOpen?:boolean,frontBody?:number}
 export const vanBounds={halfLength:2.4,halfWidth:1.04,height:2.08} as const
 const ink='#263336',rubber='#242b2b',glass='#334f54'
 const faceA='#8c9a8b',faceB='#697972',roof='#c6c6b3',trim='#4d5e59'
@@ -16,14 +16,14 @@ const add=(list:Facet[],pts:V[],normal:V,color:string,group=1,edge=ink,weight=.0
 const line=(list:Facet[],pts:V[],normal:V,color=ink,weight=.026,group=3)=>add(list,pts,normal,'',group,color,weight,false)
 const atop:V=[0,0,1],front:V=[1,0,0],back:V=[-1,0,0]
 const f3=(x:number,y:number,z:number):V=>[x,y,z]
-function model(powered:boolean,cargoOpen=false):Facet[]{
+function model(powered:boolean,cargoOpen=false,damage=0):Facet[]{
  const M:Facet[]=[],P=(p:V[],n:V,col:string,g=1,e=ink,w=.045)=>add(M,p,n,col,g,e,w)
  // Closed chassis with separate rubber tyres and bumper/valance. Front/rear
  // taper inside the same authoritative collision rectangle.
  for(const side of [-1,1]){
   const n:V=[0,side,0],py=(xz:number[][],width:number):V[]=>xz.map(([x,z])=>[x,width*side,z] as V)
   const p=(xz:number[][],width:number,col:string,g=1,e=ink,w=.04)=>P(py(xz,width),n,col,g,e,w)
-  const l=(xz:number[][],width:number,col=ink,w=.023)=>line(M,py(xz,width),n,col,w)
+  const l=(xz:number[][],width:number,col=ink,w=.023,g=3)=>line(M,py(xz,width),n,col,w,g)
   for(const a of [-1.47,1.43]){
    const rings=[.79,.925,1.03],radius=.425
    const tire=(r:number,y:number,offset=0):V[]=>Array.from({length:16},(_,i)=>[a+r*Math.cos(i*tau/16+offset),y*side,.447+r*Math.sin(i*tau/16+offset)] as V)
@@ -69,6 +69,11 @@ function model(powered:boolean,cargoOpen=false):Facet[]{
   // Door mirrors stay within physical width; the darker underside provides depth.
   p([[1.08,1.42],[1.28,1.39],[1.27,1.51],[1.08,1.52]],1.037,'#263b3b',4,ink,.022)
   l([[1.09,1.43],[.99,1.38]],1.035,'#263b3b',.035)
+  if(damage){
+   p([[1.81,1.02],[2.22,.97],[2.32,.79],[2.16,.86],[1.98,.80]],1.018,'#65776d',3,'#4f625a',.025)
+   l([[1.84,.95],[2.00,.91],[2.13,.82],[2.27,.86]],1.020,'#c4c1a7',.028,4)
+   if(damage===2){p([[1.89,.70],[2.22,.81],[2.34,.65],[2.16,.56],[1.98,.64]],1.021,'#4c5b55',4,'#394b46',.032);l([[1.94,.69],[2.13,.63],[2.29,.67]],1.023,'#b0b9a4',.021,4)}
+  }
   // Wheel arch highlights, placed above the rubber face.
   for(const a of [-1.47,1.43]){ const edge=Array.from({length:10},(_,i)=>f3(a+.48*Math.cos(Math.PI*i/9),side*1.013,.44+.48*Math.sin(Math.PI*i/9)));line(M,edge,n,'#bdc1ac',.042,3)}
  }
@@ -137,9 +142,21 @@ function model(powered:boolean,cargoOpen=false):Facet[]{
  for(const y of [-.40,.40])line(M,[[1.61,y+.21,1.34],[1.45,y-.12,1.51]],[1,0,1],'#293b3c',.030,4)
  P([[1.70,-.93,1.22],[2.12,-.86,1.12],[2.32,-.78,1.07],[2.32,.78,1.07],[2.12,.86,1.12],[1.70,.93,1.22]],[.16,0,1],'#bbc0ad',1)
  P([[1.77,-.73,1.21],[2.12,-.68,1.14],[2.16,.68,1.13],[1.77,.73,1.21]],[.16,0,1],'#b4bba9',2,'#85958b',.028)
+ if(damage){
+  const n:V=[.16,0,1]
+  P([[1.94,-.58,1.19],[2.12,-.46,1.15],[2.25,-.13,1.13],[2.05,-.24,1.16]],n,'#87968a',3,'#677c70',.025)
+  line(M,[[1.92,-.59,1.195],[2.04,-.33,1.175],[2.20,-.17,1.14]],n,'#c4c5ae',.023,4)
+  cp(2.397,[[-.40,.71],[-.12,.79],[.25,.73],[.12,.65]],front,'#68756a',3,'#465953',.027)
+  if(damage===2){
+   P([[1.83,.13,1.21],[2.13,.05,1.16],[2.29,.49,1.10],[2.12,.67,1.15]],n,'#677c71',3,'#52685e',.030)
+   line(M,[[1.83,.15,1.215],[2.05,.32,1.18],[2.28,.49,1.11]],n,'#c9c6ab',.029,4)
+   cp(2.399,[[-.43,.59],[.47,.65],[.42,.54],[-.28,.50]],front,'#4a5b53',4,'#313f3c',.032)
+  }
+ }
  return M
 }
 const models=[model(false),model(true),model(false,true),model(true,true)]
+const damagedModels=new Map<number,Facet[]>()
 const width=336,openWidth=384,height=304,oy=200,density=40
 const sprites=new Map<string,HTMLCanvasElement|OffscreenCanvas>()
 // Same approved component model, including its original eight canonical
@@ -165,15 +182,18 @@ function renderView(g:Surface,facets:Facet[],view:number){
   if(f.weight>0&&f.edge){g.strokeStyle=f.edge;g.lineWidth=f.weight;g.stroke()}
  }
 }
-function sprite(view:number,powered:boolean,cargoOpen:boolean){
- const key=view+':'+Number(powered)+':'+Number(cargoOpen),stored=sprites.get(key)
+function sprite(view:number,powered:boolean,cargoOpen:boolean,damage:number){
+ const key=view+':'+Number(powered)+':'+Number(cargoOpen)+':'+damage,stored=sprites.get(key)
  if(stored){sprites.delete(key);sprites.set(key,stored);return stored}
  const w=cargoOpen?openWidth:width
  const b=typeof OffscreenCanvas!=='undefined'?new OffscreenCanvas(w,height):Object.assign(document.createElement('canvas'),{width:w,height})
  const g=b.getContext('2d') as Surface|null
  if(!g)return
  g.translate(w/2,oy);g.scale(density,density)
- renderView(g,models[(cargoOpen?2:0)+Number(powered)],view)
+ const index=(cargoOpen?2:0)+Number(powered),variant=index+4*damage
+ let geometry=damage?damagedModels.get(variant):models[index]
+ if(!geometry){geometry=model(powered,cargoOpen,damage);damagedModels.set(variant,geometry)}
+ renderView(g,geometry,view)
  if(sprites.size>=cacheMax)sprites.delete(sprites.keys().next().value!)
  sprites.set(key,b)
  return b
@@ -182,7 +202,8 @@ function sprite(view:number,powered:boolean,cargoOpen:boolean){
  * interpolation; legacy/initial vans without yaw retain the approved +X. */
 export function paintVehicle(c:CanvasRenderingContext2D,x:number,y:number,zoom:number,camera:number,visual:VehicleVisualState){
  const view=turnIndex(visual.yaw??0,camera)
- const b=sprite(view,visual.powered,!!visual.cargoOpen)
+ const condition=visual.frontBody??100,damage=condition<80?2:condition<95?1:0
+ const b=sprite(view,visual.powered,!!visual.cargoOpen,damage)
  if(!b)return
  const off=zoom/density,a=view*tau/viewCount,s=Math.sin(a),v=Math.cos(a)
  const ground=(x:number,y:number):S=>[zoom*((v+s)*x+(v-s)*y),zoom*((v-s)*x-(v+s)*y)*.5]

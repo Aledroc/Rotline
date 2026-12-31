@@ -26,7 +26,7 @@ import {ordinaryFridge,mountColdPower,switchColdPower,removeColdPower} from '../
 import {medicalRoom,isMedicalStorage} from "../survival/medical-station.ts"
 import {canReachVehicleBay,closeVehicleBay} from '../inventory/van-cargo.ts'
 import {nearVanHull,nearVanRear} from '../worldgen/van-resources.ts'
-import {inspectVanStartingGear,inspectVanCooling,inspectVanOil,inspectVanBrakes} from '../inventory/van-workshop.ts'
+import {inspectVanStartingGear,inspectVanCooling,inspectVanOil,inspectVanBrakes,inspectVanBody} from '../inventory/van-workshop.ts'
 import {visible} from '../sim.ts'
 import {stationStock,type FuelGrade} from '../worldgen/fuel-sites.ts'
 import {reachablePumps,fuelName,fuelLitres,vanPumpReason,refuelParkedVan} from '../inventory/fuel-station.ts'
@@ -344,6 +344,7 @@ export function roomOptions(w:World,id:string){
   list.push(check('van-inspect','Осмотреть пусковые узлы',3,()=>inspectVanStartingGear(w,id,false),{manual:true,tool:'Без инструмента · примерное состояние'}))
   list.push(check('van-measure','Измерить пусковую цепь',6,()=>inspectVanStartingGear(w,id,true),{manual:true,tool:'Мультиметр · точное измерение',reason:p.bag.tools_16?undefined:'Нужен мультиметр'}))
   list.push(check('van-cooling','Осмотреть систему охлаждения',3,()=>inspectVanCooling(w,id),{manual:true,tool:'Радиатор · запас ОЖ · следы течи'}))
+  list.push(check('van-body','Осмотреть переднюю часть кузова',3,()=>inspectVanBody(w,id),{manual:true,tool:'Передняя панель · радиатор'}))
   list.push(check('van-brakes','Осмотреть тормоза',3,()=>inspectVanBrakes(w,id),{manual:true,tool:'Колодки · тормозное усилие'}))
   list.push(check('van-oil','Осмотреть систему смазки',3,()=>inspectVanOil(w,id),{manual:true,tool:'Ресурс мотора · масло · фильтр'}))
  }

@@ -316,3 +316,6 @@ PZ [Max Damage](https://projectzomboid.com/blog/news/2017/10/max-damage/), CDDA 
 
 ### Q2.2 rear cargo
 [PZ 37 n’ Next](https://projectzomboid.com/blog/news/2017/04/37-n-next/) and [Thursdoid Quickie](https://projectzomboid.com/blog/news/2017/10/thursdoid-quickie/); CDDA [vehicle parts](https://github.com/CleverRaven/Cataclysm-DDA/blob/master/data/json/vehicleparts/vehicle_parts.json) and item handling principles. Native ledger roots, oriented hull, inventory and authored vehicle model extended. No copied source or assets. Skills physics-tuning/survival-crafting/save-systems/game-ui-ux.
+
+### Q2.2 front body damage
+[PZ Max Damage](https://projectzomboid.com/blog/news/2017/10/max-damage/), [PZ BaseVehicle crash API](https://projectzomboid.com/modding41/zombie/vehicles/BaseVehicle.html), CDDA [vehicle_move.cpp](https://github.com/CleverRaven/Cataclysm-DDA/blob/master/src/vehicle_move.cpp) and [veh_interact.cpp](https://github.com/CleverRaven/Cataclysm-DDA/blob/master/src/veh_interact.cpp). Native swept guard, ledger, art, resources and tools reused. Original game model, no real-world automotive guidance.

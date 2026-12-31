@@ -1,6 +1,7 @@
 import type {World} from '../sim.ts'
 import type {Thing} from './model.ts'
 import {owned,wear,notify} from './actors.ts'
+import {frontBody,bodySpeedFactor} from '../worldgen/van-body.ts'
 import {brakeCondition,brakeFactor} from '../worldgen/van-brakes.ts'
 import {engineHealth,oilFilter,oilLeakRate,oilPressure} from '../worldgen/van-oil.ts'
 import {batteryFailure,beltCondition} from '../worldgen/van-electrical.ts'
@@ -52,4 +53,12 @@ export function inspectVanBrakes(w:World,id:string){
  const hint=brakeFactor(w)<1?' Увеличен тормозной путь.':' Тормоза в норме.'
  notify(w,id,summary+hint,9)
  const prefix='Осмотр тормозов: ';p.notes=[...(p.notes??[]).filter(x=>!x.startsWith(prefix)),prefix+summary+hint].slice(-30)
+}
+
+export function inspectVanBody(w:World,id:string){
+ const s=w.store,p=w.players[id];if(!s||!p)return
+ const rad=s.items[s.equipment.auto_05]
+ const summary='Передняя часть '+Math.floor(frontBody(w))+'% · предел скорости '+Math.round(bodySpeedFactor(w)*100)+'% · радиатор '+(rad?Math.floor(rad.durability)+'%':'неизвестно')+'.'
+ notify(w,id,summary,9)
+ const prefix='Осмотр кузова: ';p.notes=[...(p.notes??[]).filter(x=>!x.startsWith(prefix)),prefix+summary].slice(-30)
 }
