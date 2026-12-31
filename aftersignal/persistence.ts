@@ -1,4 +1,5 @@
 import {validateLives,disconnect} from './survival/lifecycle.ts'
+import {leaveVan,parkVan} from './worldgen/van-control.ts'
 import {validatePopulation} from './infected/population.ts'
 import {vital,settlement,defaultRules,parseRules} from './survival/model.ts'
 import {functionOf} from './survival/trauma.ts'
@@ -164,6 +165,11 @@ if(scene){
 }
 for(const p of Object.values(w.players)){checkCharacter(p,p.role);p.motion.pace=0;p.aiming=false;p.recoil??=0;p.weaponYaw??=p.motion.yaw;p.aimYaw=p.weaponYaw;p.online=false;p.wake=0;delete p.job;delete p.push;delete p.clearJam;delete p.cycleWeapon;delete p.singleLoad;delete p.longReload;delete p.magPrep;delete p.swing;p.alertness??=100}
 dropCargo(w,w.campaign.carrier)
+// Historic ground vans had no vehicle orientation. Preserve +X (a saved
+// raised lane gets its own bearing); a
+// crash/reconnect never resumes velocity or keeps a disconnected driver.
+parkVan(w)
+if(w.driver)leaveVan(w,w.driver,true)
 w.driver=''
 w.lamps??=false
 w.region??=''

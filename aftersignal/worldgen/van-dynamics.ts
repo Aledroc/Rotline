@@ -1,0 +1,73 @@
+/** Q2.2a directional arcade vehicle dynamics, fixed server tick.
+ * No wheel/tire simulation, no lateral slide, no gameplay/client authority.
+ * The caller validates every small swept pose against the existing world. */
+import type {Position} from './scene.ts'
+import type {Track} from './transport.ts'
+import type {XY} from './spatial.ts'
+export const vanPhysics={halfLength:2.4,halfWidth:1.04,maxReverse:5,accel:8,brake:20,idleBrake:24,minTurnRadius:2.6,maxYawRate:2.1,sweep:.12} as const
+const tau=2*Math.PI
+const corner=Math.hypot(vanPhysics.halfLength,vanPhysics.halfWidth)
+const clamp=(v:number,lo:number,hi:number)=>Math.max(lo,Math.min(hi,v))
+export const normalizeYaw=(value:unknown)=>typeof value==='number'&&Number.isFinite(value)?((value+Math.PI)%tau+tau)%tau-Math.PI:0
+const approach=(value:number,target:number,delta:number)=>value+clamp(target-value,-delta,delta)
+export type VanMotion={yaw?:number,speed?:number}
+export type VanPose=Position&{yaw:number,speed:number}
+export type VanSurface={level:number,track?:Track}
+/** Return only the validated deck. The kernel itself owns x/y/yaw and will
+ * never accept a position supplied by a callback. */
+export type VanGuard=(from:VanPose,to:VanPose)=>VanSurface|undefined
+/** Lateral support of the oriented footprint on an existing lane strip.
+ * Longitudinal ends/deck transitions remain owned by nextSurface. */
+export function vanFitsLane(p:VanPose,lane:{a:XY,b:XY,width:number}){
+ const dx=lane.b.x-lane.a.x,dy=lane.b.y-lane.a.y,l=Math.hypot(dx,dy)
+ if(!l)return false
+ const nx=-dy/l,ny=dx/l,forward=Math.cos(p.yaw)*nx+Math.sin(p.yaw)*ny,
+  side=-Math.sin(p.yaw)*nx+Math.cos(p.yaw)*ny
+ const lateral=Math.abs((p.x-lane.a.x)*nx+(p.y-lane.a.y)*ny)
+ return lateral+vanPhysics.halfLength*Math.abs(forward)+vanPhysics.halfWidth*Math.abs(side)<=lane.width/2+1e-7
+}
+export function vanVelocity(v:VanMotion):XY{
+ const yaw=normalizeYaw(v.yaw),speed=Number.isFinite(v.speed)?v.speed!:0
+ return {x:Math.cos(yaw)*speed,y:Math.sin(yaw)*speed}
+}
+export function advanceVan(state:Position&VanMotion,input:XY,guard:VanGuard,maxSpeed=12,hz=20):VanPose{
+ const dt=1/hz,maxReverse=Math.min(vanPhysics.maxReverse,maxSpeed*.45)
+ let current:VanPose={x:state.x,y:state.y,level:state.level??0,track:state.track,
+  yaw:normalizeYaw(state.yaw),speed:clamp(Number.isFinite(state.speed)?state.speed!:0,-maxReverse,maxSpeed)}
+ const hasInput=Number.isFinite(input.x)&&Number.isFinite(input.y)&&Math.hypot(input.x,input.y)>1e-8
+ let turn=0,target=0
+ if(hasInput){
+  const bearing=Math.atan2(input.y,input.x),error=normalizeYaw(bearing-current.yaw)
+  const reverse=Math.abs(error)>Math.PI*.60
+  turn=normalizeYaw(bearing+(reverse?Math.PI:0)-current.yaw)
+  // Slow into a strong turn instead of strafing. Holding the reverse
+  // direction brakes to zero first, then backs up with a lower limit.
+  const alignment=.35+.65*Math.max(0,Math.cos(turn))
+  target=(reverse?-maxReverse:maxSpeed)*alignment
+ }
+ const changingGear=current.speed*target<0
+ if(changingGear)target=0
+ const acceleration=!hasInput?vanPhysics.idleBrake:
+  changingGear||Math.abs(target)<Math.abs(current.speed)?vanPhysics.brake:vanPhysics.accel
+ let speed=approach(current.speed,target,acceleration*dt)
+ if(Math.abs(speed)<1e-7)speed=0
+ const metres=(current.speed+speed)*dt*.5
+ // Stationary cars cannot rotate in place; the turn radius couples yaw to
+ // actual travel, even when backing up. Steering never changes lateral speed.
+ const limit=Math.min(vanPhysics.maxYawRate*dt,Math.abs(metres)/vanPhysics.minTurnRadius)
+ const delta=hasInput&&!changingGear?clamp(turn,-limit,limit):0
+ if(Math.abs(metres)<1e-8&&Math.abs(delta)<1e-8)return {...current,speed}
+ // The existing wall clearance is .09m. Bound the maximum travel of any
+ // hull corner to .12m per sampled pose (<= .06m from one neighbouring
+ // endpoint); stop at the last verified position on any geometry/tile block.
+ const count=Math.max(1,Math.ceil((Math.abs(metres)+corner*Math.abs(delta))/vanPhysics.sweep))
+ for(let i=0;i<count;i++){
+  const half=current.yaw+delta/(2*count),step=metres/count
+  const next:VanPose={...current,x:current.x+Math.cos(half)*step,y:current.y+Math.sin(half)*step,
+   yaw:normalizeYaw(current.yaw+delta/count),speed}
+  const surface=guard(current,next)
+  if(!surface)return {...current,speed:0}
+  current={...next,level:surface.level,track:surface.track}
+ }
+ return current
+}

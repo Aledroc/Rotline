@@ -6,6 +6,8 @@ import {pickBonus,staffInfo} from './characters/growth.ts'
 import {limited,type Profile} from './characters/catalog.ts'
 import {commonFrame,worldFrame} from './inventory/public.ts'
 import {localMotionGrant} from './network/local-motion-grant.ts'
+import {parkVan} from './worldgen/van-control.ts'
+import {vanVelocity} from './worldgen/van-dynamics.ts'
 import {isHitZone} from './infected/body.ts'
 import {corpseProjection} from './infected/corpses.ts'
 import {beginInventory,byCommand,stopInventory,validRequest} from './inventory/commands.ts'
@@ -334,6 +336,7 @@ function step(){
   const d=inputs.get(id)
   if(!d)continue
   d.x=d.y=0;d.run=d.slow=d.quiet=d.resist=false
+  if(w.driver===id)parkVan(w)
   w.players[id].aiming=false
  }
  advancePopulationClock(w,now-lastWall)
@@ -391,8 +394,9 @@ function step(){
   if(ws.readyState!==1||ws.bufferedAmount>=65536)continue
   const input=inputs.get(id)!
   if(scene&&input.tiles){
-   const p=w.players[id],len=Math.hypot(input.x,input.y)||1
-   const packet=tilesMessage(scene,input.tiles,{x:p.x,y:p.y,driving:w.driver===id,vx:12*input.x/len,vy:12*input.y/len})
+   const p=w.players[id],len=Math.hypot(input.x,input.y)||1,driving=w.driver===id
+   const velocity=driving?vanVelocity(w.sites[1]):undefined,rolling=velocity&&Math.hypot(velocity.x,velocity.y)>.05
+   const packet=tilesMessage(scene,input.tiles,{x:p.x,y:p.y,driving,vx:rolling?velocity!.x:12*input.x/len,vy:rolling?velocity!.y:12*input.y/len})
    if(packet)ws.send(packet)
    if(input.tiles.warning)ws.send(JSON.stringify({boundary:true}))
   }

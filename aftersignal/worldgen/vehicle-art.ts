@@ -123,9 +123,12 @@ function model(powered:boolean):Facet[]{
 const models=[model(false),model(true)]
 const width=336,height=304,ox=width/2,oy=200,density=40
 const sprites=new Map<string,HTMLCanvasElement|OffscreenCanvas>()
-const turnIndex=(yaw:number,cam:number)=>((Math.round(yaw*4/Math.PI+cam*2)%8)+8)%8
+// Same approved component model, including its original eight canonical
+// directions; intermediate angles are rasterised lazily, never ghost-blended.
+const viewCount=32,cacheMax=32
+const turnIndex=(yaw:number,cam:number)=>((Math.round(yaw*viewCount/tau+cam*viewCount/4)%viewCount)+viewCount)%viewCount
 function renderView(g:Surface,facets:Facet[],view:number){
- const a=view*Math.PI/4,s=Math.sin(a),c=Math.cos(a)
+ const a=view*tau/viewCount,s=Math.sin(a),c=Math.cos(a)
  const vx=c-s,vy=-(s+c)
  const screen=(p:V):S=>[(c+s)*p[0]+(c-s)*p[1],(vx*p[0]+vy*p[1])*.5-p[2]]
  const depth=(p:V)=>p[0]*vx+p[1]*vy+p[2]
@@ -145,23 +148,23 @@ function renderView(g:Surface,facets:Facet[],view:number){
 }
 function sprite(view:number,powered:boolean){
  const key=view+':'+Number(powered),stored=sprites.get(key)
- if(stored)return stored
+ if(stored){sprites.delete(key);sprites.set(key,stored);return stored}
  const b=typeof OffscreenCanvas!=='undefined'?new OffscreenCanvas(width,height):Object.assign(document.createElement('canvas'),{width,height})
  const g=b.getContext('2d') as Surface|null
  if(!g)return
  g.translate(ox,oy);g.scale(density,density)
  renderView(g,models[+powered],view)
+ if(sprites.size>=cacheMax)sprites.delete(sprites.keys().next().value!)
  sprites.set(key,b)
  return b
 }
-/** The current van is fixed along world +X because current server collision
- * also uses +X. Do not feed movement direction as yaw. Future true vehicle
- * orientation may be supplied by an authoritative vehicle snapshot. */
+/** Yaw comes from confirmed vehicle state and shortest-arc presentation
+ * interpolation; legacy/initial vans without yaw retain the approved +X. */
 export function paintVehicle(c:CanvasRenderingContext2D,x:number,y:number,zoom:number,camera:number,visual:VehicleVisualState){
  const view=turnIndex(visual.yaw??0,camera)
  const b=sprite(view,visual.powered)
  if(!b)return
- const off=zoom/density,a=view*Math.PI/4,s=Math.sin(a),v=Math.cos(a)
+ const off=zoom/density,a=view*tau/viewCount,s=Math.sin(a),v=Math.cos(a)
  const ground=(x:number,y:number):S=>[zoom*((v+s)*x+(v-s)*y),zoom*((v-s)*x-(v+s)*y)*.5]
  c.save();c.translate(x,y)
  c.fillStyle='#19272570';c.beginPath()

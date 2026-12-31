@@ -56,6 +56,7 @@ import {bindScene,carFits,onMap,change,doorwayFree,isOpen,nearbyDoor,planAt,scen
  type GeoState,type GeoSite,type Scene,type Position,type Landmark} from './worldgen/scene.ts'
 import type {Track} from './worldgen/transport.ts'
 import {moveInScene,movementTarget,movementHz,ordinaryWalk} from './worldgen/locomotion.ts'
+import {boardVan,driveVan,leaveVan,parkVan,vanExitPoint} from './worldgen/van-control.ts'
 import {roleName} from './worldgen/roles.ts'
 import {stream} from './worldgen/spatial.ts'
 import type {RegionStream} from './worldgen/sync.ts'
@@ -82,7 +83,7 @@ export type Mob=Position & {
 export function fresh(){
  return {rules:defaultRules(''),settlement:settlement(),blood:undefined as (Position & {at:number})[]|undefined,fires:undefined as Position[]|undefined,nextMob:0,traces:[] as Trace[],insights:undefined as Insight|undefined,lost:{} as Record<string,Position>,store:undefined as Ledger|undefined,drops:[] as GroundItem[],exchange:0,offers:[] as {from:string,to:string,item:string,instance?:string,itemRev?:number,until:number,serial:number}[],campaign:campaign(),region:"",version:cfg.version,t:0,players:{} as Record<string,ReturnType<typeof hero>>,driver:'',fixed:false,power:false,sent:false,caseTaken:false,stored:false,spoiled:false,cold:18000,charge:0,fridge:false,lamps:false,radio:false,
  geo:undefined as GeoState|undefined,population:undefined as Population|undefined,projectiles:[] as Projectile[],
- sites:data.sites.map((s):GeoSite=>({x:s.xM,y:s.yM,id:s.id,open:false,empty:false})),
+ sites:data.sites.map((s,i):GeoSite=>({x:s.xM,y:s.yM,id:s.id,open:false,empty:false,...(i===1?{yaw:0,speed:0}:{})})),
  dead:[] as Remains[],
  noise:{x:0,y:0,end:0} as Position & {end:number},eventSerial:0,events:[] as Cue[],
  mobs:[[957,937],[981,951],[1006,959],[1020,964],[1078,992],[1094,985],[1100,993]].map(([x,y]):Mob=>({x,y,hp:100,cool:0}))}
@@ -234,7 +235,8 @@ export function interaction(w:World,id:string,options?:Option[]):(PrimaryTicket 
  if(p.hp<=0||p.vital.drag)return
  if(p.packing)return {context:contextId('cancel-inventory',p.packing.start,p.packing.label),label:'Прервать действие',run:()=>stopInventory(w,id)}
  if(p.job)return {context:contextId('cancel-room',p.job.subject,p.job.op,p.job.start,p.job.rev),label:'Прервать действие',run:()=>cancelRoomJob(w,p)}
- if(w.driver===id)return {context:contextId('exit-vehicle',van.id),label:'Выйти',run:()=>{w.driver=''}}
+ if(w.driver===id){const exit=vanExitPoint(w,id)
+  return {context:contextId('exit-vehicle',van.id,!!exit),label:exit?'Выйти':'Нет места для выхода',reason:exit?undefined:'Сначала остановитесь там, где есть свободный проход',run:()=>leaveVan(w,id)}}
  const departed=Object.entries(w.players).find(([,a])=>!a.online&&Object.values(a.bag).some(Boolean)&&dist(a,p)<2&&visible(w,p,a,false))
  if(departed)return {context:contextId('recover-offline',departed[0]),label:'Забрать вещи ушедшего героя',run:()=>{
   readyActor(w,id)
@@ -303,7 +305,7 @@ export function interaction(w:World,id:string,options?:Option[]):(PrimaryTicket 
  const repair=p.bag.auto_01&&p.bag.tools_04
  return {context:contextId('van',van.id,w.fixed,!!repair),label:w.fixed?'Сесть за руль':repair?'Установить батарею':'Нужна батарея из мастерской',
   reason:!w.fixed&&!repair?'Нужна батарея из мастерской':undefined,run:()=>{
- if(w.fixed){w.driver=id;Object.assign(p,{x:van.x,y:van.y})}
+ if(w.fixed)boardVan(w,id)
  else if(repair){readyActor(w,id);installSource(w,id,'auto_01')}
  }}}
  if(w.geo?.interiors)return roomPrompt(w,id,defaultRoomOption(w,id,options))
@@ -714,7 +716,9 @@ export function tick(w:World,inputs:Map<string,Input>,detail?:SimDetail){
  const playerMoveStart=detail?performance.now():0
  // move() itself immediately returns for zero input; do not scan the mob
  // list for a possible locked grasp unless movement can actually occur.
- if((d.x||d.y)&&!held(w,id))move(w,p,d,car?cfg.drive:speed*(injured?.75:1)*(leg>=45&&(p.support??0)<=w.t?.65:1)*(p.food<25&&p.bag.power_05?.9:1),car,d.tiles,p.carry.cart)
+ if(car&&w.geo){
+  if(d.x||d.y||w.sites[1].speed){if(held(w,id))parkVan(w);else driveVan(w,id,d,d.tiles,cfg.drive,cfg.hz)}
+ }else if((d.x||d.y)&&!held(w,id))move(w,p,d,car?cfg.drive:speed*(injured?.75:1)*(leg>=45&&(p.support??0)<=w.t?.65:1)*(p.food<25&&p.bag.power_05?.9:1),car,d.tiles,p.carry.cart)
  const moving=!car&&(p.x!==x||p.y!==y)
  trackProgress(w,id,x,y,car,sprint,d.slow)
  if(detail)detail.playerMove+=performance.now()-playerMoveStart
@@ -743,7 +747,7 @@ export function tick(w:World,inputs:Map<string,Input>,detail?:SimDetail){
   if(b)attach(w,b,p)
   else delete p.vital.drag
  }
- if(car)Object.assign(w.sites[1],{x:p.x,y:p.y,track:p.track})
+ if(car&&!w.geo)Object.assign(w.sites[1],{x:p.x,y:p.y,track:p.track})
  }
  if(detail)detail.players+=performance.now()-playerStart
  const mobStart=detail?performance.now():0

@@ -126,7 +126,8 @@ function captureVisual(){
  for(const m of w.mobs){const key=m.uid??m.remains
   if(key&&nearby(m)&&visualVisible(m))items.push({key:'z:'+key,entity:m,kind:'mob',maxSpeed:3.6,identity:[m.form,m.fallUntil!==undefined,!!m.grab].join('/'),allowExtra:!m.fallUntil&&!m.grab&&!m.strike})
  }
- const van=w.sites[1];if(van&&(w.driver===id||nearby(van)))items.push({key:'van',entity:van,kind:'vehicle',local:w.driver===id,maxSpeed:12,identity:w.driver})
+ const van=w.sites[1];if(van&&(w.driver===id||nearby(van)))items.push({key:'van',entity:van,kind:'vehicle',local:w.driver===id,maxSpeed:12,identity:w.driver,
+  motion:{yaw:van.yaw??0,step:0,pace:Math.abs(van.speed??0),crouch:0}})
  // A door/topology change invalidates every interpolation segment in this view.
  const doors=Object.entries(w.geo?.changes??{}).filter(([,v])=>v.open!==undefined||v.broken!==undefined).map(([k,v])=>[k,v.open??false,v.broken??false]).sort((a,b)=>String(a[0]).localeCompare(String(b[0])))
  const topology=JSON.stringify([w.region,w.version,w.geo?.blocked??[],w.sites.map(s=>s.open),doors])
@@ -591,12 +592,14 @@ function drawFrame(updateHud:boolean){
  }
  w.sites.forEach((s,i)=>{
  if(dist(s,p)>rad+12)return
- const {x,y}=i===1?renderPoint(s):s
+ const vehiclePose=i===1?renderPoint(s):undefined,{x,y}=vehiclePose??s
  if(i===1){
  queue(s,()=>{
  const [vx,vy]=xy(x,y)
- paintVehicle(c,vx,vy,k,angle,{powered:w.fixed})
- const [u,v]=xy(x,y,2.7);label(u,v,w.fixed?'Фургон':'Фургон • 0 В','#ffc373')
+ paintVehicle(c,vx,vy,k,angle,{powered:w.fixed,yaw:vehiclePose?.motion?.yaw??s.yaw??0})
+ const [u,v]=xy(x,y,2.7),speed=s.speed??0
+ const vanLabel=w.fixed?(w.geo&&w.driver===id?'Фургон · '+(speed<-.1?'R ':'')+Math.round(Math.abs(speed)*3.6)+' км/ч':'Фургон'):'Фургон • 0 В'
+ label(u,v,vanLabel,'#ffc373')
  });return}
  if(scene)return
  const near=inside(p,s)||dist(p,door(s))<5||dist(p,s)<10
