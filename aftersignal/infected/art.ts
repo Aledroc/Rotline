@@ -224,7 +224,8 @@ function offsets(p:Pose,j:Joint){
 }
 const zones:HitZone[]=['head','torso','leftArm','rightArm','leftLeg','rightLeg']
 type Tile={image:HTMLCanvasElement|OffscreenCanvas,j:Joint}
-export function infectedRenderer(){
+export function infectedRenderer(reuseActiveTiles=true,diagnose=false){
+ let activeMisses=0,activeCreates=0,activeReuses=0,activePaints=0
  let tracks=new Map<string,Motion>(),current=new WeakMap<Mob,Motion>(),prevTick=-1
  const frames=new Map<string,Tile>(),remainsFrames=new Map<string,Tile>()
  const remainMax=128,collapseTicks=8
@@ -262,12 +263,24 @@ export function infectedRenderer(){
   const sh=p.shape,key=[sh.form,sh.outfit,sh.coat,sh.scar,p.dir,p.phase,p.gait,p.ground,p.reach,+p.call,+p.attack,p.wound,+(p.private&&p.wound>0)].join('|')
   let b=frames.get(key)
   if(b){return b}
-  const image=typeof OffscreenCanvas!=='undefined'?new OffscreenCanvas(cell*density,cell*density):Object.assign(document.createElement('canvas'),{width:cell*density,height:cell*density}),g=image.getContext('2d') as Surface|null
+  if(diagnose)activeMisses++
+  const oldest=frames.size>=cacheMax?frames.keys().next().value:undefined
+  const evicted=oldest!==undefined&&reuseActiveTiles?frames.get(oldest):undefined
+  const reusableContext=evicted?.image.getContext('2d') as (Surface&{reset?:()=>void})|null|undefined
+  // Only recycle an evicted active bitmap when the browser supports a
+  // complete Canvas 2D reset (pixels, transform, alpha, composite, clip,
+  // state stack and styles). The original allocation path is the fallback.
+  // Cache identity, FIFO order, drawing code and corpse tiles are unchanged.
+  const reuse=!!(evicted&&typeof reusableContext?.reset==='function')
+  const image=reuse?evicted!.image:typeof OffscreenCanvas!=='undefined'?new OffscreenCanvas(cell*density,cell*density):Object.assign(document.createElement('canvas'),{width:cell*density,height:cell*density})
+  const g=reuse?reusableContext!:image.getContext('2d') as Surface|null
   const j=joints(p)
   if(!g)return
+  if(reuse){reusableContext!.reset!();if(diagnose)activeReuses++}
+  else if(diagnose)activeCreates++
   g.scale(density,density);g.translate(pivotX,pivotY);g.lineJoin='round';g.lineCap='round';inkBody(g,p,j)
   b={image,j}
-  if(frames.size>=cacheMax)frames.delete(frames.keys().next().value!)
+  if(oldest!==undefined)frames.delete(oldest)
   frames.set(key,b);return b
  }
  function paintPose(c:CanvasRenderingContext2D,p:Pose,x:number,y:number,k:number){
@@ -284,7 +297,7 @@ export function infectedRenderer(){
   c.restore()
  }
  function paint(c:CanvasRenderingContext2D,m:Mob,x:number,y:number,k:number,t:number,camera:number,privacy:boolean){
-  const p=get(m,t,camera,privacy);if(p)paintPose(c,p,x,y,k)
+  const p=get(m,t,camera,privacy);if(p){if(diagnose)activePaints++;paintPose(c,p,x,y,k)}
  }
  /** Original coat/head/limb geometry, projected along the ground plane with
   * a centred pivot. Independent cache prevents corpses evicting active gait art. */
@@ -318,6 +331,7 @@ export function infectedRenderer(){
   const size=cell*k/20
   c.drawImage(tile.image,x-size/2,y-size/2,size,size)
  }
+ function activeStats(){return {cached:frames.size,capacity:cacheMax,misses:activeMisses,created:activeCreates,reused:activeReuses,painted:activePaints}}
  function corpseStats(){return {cached:remainsFrames.size,created:remainsBuilds,collapsing:falls.size}}
  /** Match visible anatomy, especially a prone body or a north-facing left
   * arm. The server still owns damage and reach; offsets are only UI metres. */
@@ -326,7 +340,7 @@ export function infectedRenderer(){
   const j=joints(p),points=offsets(p,j),r=[.38,.42,.23,.23,.21,.21],size=Math.max(.7,1-p.ground/8)
   return zones.map((zone,i)=>({zone,x:points[i][0]/20,y:points[i][1]/20,r:r[i]*size}))
  }
- return {observe,observeCorpses,paint,paintCorpse,parts,reset,corpseStats}
+ return {observe,observeCorpses,paint,paintCorpse,parts,reset,corpseStats,activeStats}
 }
 
 

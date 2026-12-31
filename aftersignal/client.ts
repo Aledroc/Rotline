@@ -122,7 +122,8 @@ let scene:Scene|undefined
 let conflictText=''
 let showMap=false,showFloor=false
 const visuals=visualHistory()
-const infectedArt=infectedRenderer()
+const presentationProfile=new URLSearchParams(location.search)
+const infectedArt=infectedRenderer(!presentationProfile.has('profile')||presentationProfile.get('tilePool')!=='0',presentationProfile.has('profile'))
 let corpseVisuals:CorpseVisual[]=[]
 const corpseEnabled=new URLSearchParams(location.search).get('corpses')!=='0'
 const flowEnabled=new URLSearchParams(location.search).get('flow')==='1'
@@ -818,7 +819,7 @@ function paintLabels(){
  }
  c.restore()
 }
-const profile=new URLSearchParams(location.search).has('profile')
+const profile=presentationProfile.has('profile')
 function presentationActive(now:number){return visuals.active(now)||canPredictLocal()&&predictor.active(now)}
 function schedulePresentation(force=false){
  if(visualFrame||document.hidden||showMap||$('hud').hidden||!force&&!presentationActive(performance.now()))return
@@ -834,12 +835,16 @@ function schedulePresentation(force=false){
 function draw(){if(document.hidden)return;paintPresentation(true);schedulePresentation()}
 function paintPresentation(updateHud:boolean){
  const start=performance.now();pictureAt=start
+ const paintedBefore=profile?infectedArt.activeStats().painted:0
  drawFrame(updateHud)
  lastPaintAt=start;lastPaintCost=Math.max(0,performance.now()-start)
  if(profile){
   performance.measure('rotline.draw',{start})
   const tag=updateHud?'rotline.snapshot':'rotline.visual'
   performance.measure(tag,{start})
+  const infected=infectedArt.activeStats()
+  performance.mark('rotline.infectedTiles',{detail:{...infected,drawn:infected.painted-paintedBefore}})
+  if(performance.getEntriesByName('rotline.infectedTiles').length>3000)performance.clearMarks('rotline.infectedTiles')
   const p=w.players[id]
   if(predictionEnabled&&w.motionGrant&&shownOrigin&&Math.hypot(shownOrigin.x-p.x,shownOrigin.y-p.y)>.001){
    performance.mark('rotline.predicted',{detail:{x:shownOrigin.x,y:shownOrigin.y,authoritativeX:p.x,authoritativeY:p.y,ack:w.inputAck,seq:controlSeq}})
