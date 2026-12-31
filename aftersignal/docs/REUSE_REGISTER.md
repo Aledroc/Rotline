@@ -310,3 +310,6 @@ Existing Rotline food, heat, recipe and ledger reused; original game values, no 
 
 ### Q2.2 physical brakes
 PZ [Max Damage](https://projectzomboid.com/blog/news/2017/10/max-damage/), CDDA [vehicle_move.cpp](https://github.com/CleverRaven/Cataclysm-DDA/blob/945e2d7ff9d6b1b961910c018f346a1ccaf99d0e/src/vehicle_move.cpp) and [veh_interact.cpp](https://github.com/CleverRaven/Cataclysm-DDA/blob/945e2d7ff9d6b1b961910c018f346a1ccaf99d0e/src/veh_interact.cpp) concept of actual deceleration and physical parts. Native swept motion, ledger and timed UseItem retained; fictional gameplay, no external code copied.
+
+### Q2.7 actual day/night ambience
+[WHATWG Canvas compositing](https://html.spec.whatwg.org/multipage/canvas.html) and [PZ Glowing Onez](https://projectzomboid.com/blog/news/2024/05/glowing-onez/) design reference. Reuses authoritative tick, existing battery-backed p.light, cached floor and spatial index, no external code. Skills game-visuals, performance-optimization; server visibility untouched.

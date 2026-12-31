@@ -69,6 +69,9 @@ import {drawDistrict} from './district-view.ts'
 import {objectiveDefault} from './hud/objective.ts'
 import {weatherSampler} from './survival/weather.ts'
 import {makePrecipitation,underRoofDrop} from './worldgen/weather-render.ts'
+import {makeAmbientLight} from './worldgen/daylight.ts'
+import {outlinePath} from './worldgen/shape.ts'
+import {corners,world as interiorWorld} from './interiors/geometry.ts'
 import {infectedRenderer} from './infected/art.ts'
 import {shotClear} from './combat/raycast.ts'
 import type {HitZone} from './infected/body.ts'
@@ -107,7 +110,7 @@ $('scale').onclick=()=>textSize(!document.body.classList.contains('large'))
 const slot=new URLSearchParams(location.search).get('player')
 const id=slot?(localStorage['after-'+slot]??=newId()):(sessionStorage.player??=newId())
 const bindings=inputBindings(id,localStorage)
-const skySample=weatherSampler(),precipitation=makePrecipitation()
+const skySample=weatherSampler(),precipitation=makePrecipitation(),paintAmbient=makeAmbientLight()
 let w:World&{roomCapacity?:number,inputAck?:number,motionGrant?:MotionGrant},ws:WebSocket,ac:AudioContext,angle=0,bag=false,zoom=21
 let mouse={x:0,y:0},aiming=false,lastAimSent=0
 let controlSeq=0,lastControlPacket:object|undefined
@@ -1134,6 +1137,30 @@ function drawFrame(updateHud:boolean){
  const sky=skySample(w.t,w.region,w.geo?.seed)
  if(scene&&w.geo&&sky.precip>=.045)precipitation.paint(c,scene,w.geo.seed,camera,q=>underRoofDrop(scene!,q),
   !!planAt(scene,p)||inVan(w,id)||!!(p.track&&p.track.deck<0)||!!p.level&&!p.track,sky,w.t,xy,k,q=>!!tentAt(w,q))
+ // Tint the rendered world, not the HUD or labels. A real portable light
+ // relieves darkness only in the currently visible indoor space; the existing
+ // geometry/visibility authority is unchanged.
+ const occupiedPlan=scene?planAt(scene,p):undefined
+ const clipOccupied=occupiedPlan&&(f?((g:CanvasRenderingContext2D)=>{
+  const z=zoneAt(f,p)
+  outlinePath(g,occupiedPlan.shape,xy)
+  const add=(bounds:typeof z.bounds)=>{const pts=corners(bounds).map(q=>interiorWorld(f.frame,q,f.level));pts.forEach((v,i)=>{const [sx,sy]=xy(v.x,v.y);if(i)g.lineTo(sx,sy);else g.moveTo(sx,sy)});g.closePath()}
+  if(z.kind==='hall'){for(const room of f.zones.slice(1))add(room.bounds);g.clip('evenodd')}
+  else {g.clip('evenodd');g.beginPath();add(z.bounds);g.clip()}
+ }):((g:CanvasRenderingContext2D)=>{outlinePath(g,occupiedPlan.shape,xy);g.clip('evenodd')}))
+ const clipOutdoor=!occupiedPlan&&scene&&p.light?((g:CanvasRenderingContext2D)=>{
+  // Outside, keep the illuminated ground outside closed building footprints.
+  // The wall facing the player can still be lit at its base. No hidden room
+  // is revealed by the visual effect.
+  g.beginPath();g.rect(0,0,W,H)
+  for(const plan of scene!.index.query({left:p.x-12,bottom:p.y-12,right:p.x+12,top:p.y+12})){
+   if(plan.level!==p.level)continue
+   for(const ring of plan.shape){ring.forEach(([x,y],i)=>{const [sx,sy]=xy(x,y);if(i)g.lineTo(sx,sy);else g.moveTo(sx,sy)});g.closePath()}
+  }
+  g.clip('evenodd')
+ }):undefined
+ paintAmbient(c,w.t,sky.precip,p.light?{x:W/2,y:H/2,radius:k*8,clip:clipOccupied||clipOutdoor||undefined}:undefined,
+  occupiedPlan&&occupiedPlan.id===w.sites[0].plan&&w.lamps&&w.charge>0?{clip:g=>{outlinePath(g,occupiedPlan.shape,xy);g.clip('evenodd')}}:undefined)
  paintLabels()
  for(const shot of w.projectiles??[]){
   if((shot.level??0)!==p.level||dist(p,shot)>45||!visible(w,p,shot))continue
@@ -1171,7 +1198,6 @@ function drawFrame(updateHud:boolean){
  c.fillText(hit.zone==='head'?'Голова':hit.zone==='torso'?'Торс':hit.zone.endsWith('Arm')?'Рука':'Нога',ax+zoom*hit.r+4,ay)
  c.restore()
  }
- if(p.light)glow(W/2,H/2,210,'#ffdf9255')
  // World sounds are audible and simulated, never drawn as expanding debug rings.
  const waypoint=course?.path[1]??course?.end??goal.p
  const [gx,gy]=xy(waypoint.x,waypoint.y),theta=Math.atan2(gy-H/2,gx-W/2)
