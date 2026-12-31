@@ -2,14 +2,14 @@ import type {World} from '../sim.ts'
 import {repaired} from '../characters/work.ts'
 import {practice,workTime} from '../characters/growth.ts'
 import {consume,inside,item,rootOf,touch} from './ledger.ts'
-import {grant} from './actors.ts'
+import {grant,rollDrops,wear} from './actors.ts'
+import {cookingHeat,drain,nourishment} from './care.ts'
+import {freshness} from './climate.ts'
 import type {Request,Root} from './model.ts'
 import {recipeId,recipePreview,recipes,recipeStock,type CraftPart,type CraftPlan} from './recipes.ts'
 
-/** Scope: personal materials only. Public nearby stock is displayed but has to
- * be acquired using the existing ownership / revision transaction first.
- * The busy inventory job locks personal transfer; exact item identities and
- * revisions are captured, and all checks precede the single completion phase. */
+/** Personal resources, exact instance/revision/quantity reservation in the
+ * existing busy inventory job. Check entire plan before atomic completion. */
 export function prepareCraft(w:World,id:string,c:Request,roots:Root[],allowed:Set<string>){
  const s=w.store!,p=w.players[id],r=recipeId(c.option)?c.option:undefined
  if(!r)return {code:'BAD_COMMAND'}
@@ -19,26 +19,41 @@ export function prepareCraft(w:World,id:string,c:Request,roots:Root[],allowed:Se
  if(!parent||parent.rev!==c.from.rev||rootOf(s,parent).owner!==id)return {code:'STALE_CONTAINER'}
  const own=roots.filter(b=>b.owner===id)
  const stock=recipeStock(own,own.flatMap(b=>inside(s,b).filter(v=>allowed.has(v.id))),own.map(b=>b.id))
- const preview=recipePreview(stock,r,p.carry.hands,r==='jacket'?selected.id:undefined)
+ const preview=recipePreview(stock,r,p.carry.hands,recipes[r].target?selected.id:undefined,cookingHeat(w,id))
  if(!preview.plan)return {code:preview.code}
- if(r==='curtain'&&selected.id!==preview.plan.tool.id)return {code:'STALE_CONTAINER'}
- return {code:'',plan:preview.plan,ms:workTime(p,'repair',recipes[r].ms),label:recipes[r].name}
+ if(!recipes[r].target&&selected.id!==preview.plan.tool.id)return {code:'STALE_CONTAINER'}
+ return {code:'',plan:preview.plan,ms:workTime(p,recipes[r].skill,recipes[r].ms),label:recipes[r].name}
 }
-function proof(w:World,id:string,part:CraftPart,allowed:Set<string>){
+function proof(w:World,id:string,part:CraftPart,allowed:Set<string>,liquid=false){
  const s=w.store!,v=item(s,part.id)
- if(!v||!allowed.has(v.id)||v.parent!==part.parent||v.definitionId!==part.definitionId||v.rev!==part.revision||v.count<part.count||v.bound||v.keyOwner||v.contents.length||v.fluid||v.magRounds||rootOf(s,v).owner!==id)return undefined
+ if(!v||!allowed.has(v.id)||v.parent!==part.parent||v.definitionId!==part.definitionId||v.rev!==part.revision||v.count<part.count||v.bound||v.keyOwner||v.contents.length||(!liquid&&v.fluid)||v.magRounds||v.sealed||rootOf(s,v).owner!==id)return undefined
  return v
 }
 export function finishCraft(w:World,id:string,plan:CraftPlan,allowed:Set<string>){
- const s=w.store!,p=w.players[id]
+ const s=w.store!,p=w.players[id],recipe=recipes[plan.recipe]
  if(p.carry.hands>=2)return {code:'NEED_HANDS'}
- const tool=proof(w,id,plan.tool,allowed),target=plan.target&&proof(w,id,plan.target,allowed)
- const materials=plan.materials.map(part=>({part,v:proof(w,id,part,allowed)}))
+ if(recipe.heat&&!cookingHeat(w,id))return {code:'Нужен очаг или питание базы'}
+ const tool=proof(w,id,plan.tool,allowed),target=plan.target&&proof(w,id,plan.target,allowed,plan.recipe==='boil')
+ const materials=plan.materials.map(part=>({part,v:proof(w,id,part,allowed)})),water=(plan.liquids??[]).map(lot=>({lot,v:proof(w,id,lot.part,allowed,true)}))
  if(!tool||tool.durability<=0||materials.some(({v})=>!v||v.durability<=0)||plan.target&&!target)return {code:'STALE_CONTAINER'}
+ if(water.some(({lot,v})=>!v?.fluid||v.fluid.ml<lot.ml||v.fluid.type!==lot.type||v.fluid.quality!==lot.quality||v.fluid.quality<80))return {code:'STALE_CONTAINER'}
+ if(plan.recipe==='stew'&&materials.some(({v})=>v!.cooked||v!.meal||freshness(v!)==='spoiled'))return {code:'WARM'}
  if(plan.recipe==='jacket'&&(!target||target.durability>=(target.maxDurability??100)||s.roots[target.parent]?.kind==='body'))return {code:'NO_NEED'}
- // All identities, counts, ownership and result are valid before spending any
- // material. No external callbacks or await inside this atomic commit.
+ if(plan.recipe==='receiver'&&(!target||target.durability>=(target.maxDurability??100)))return {code:'NO_NEED'}
+ if(plan.recipe==='boil'){
+  if(!target||target===tool)return {code:'NO_TARGET'}
+  const code=nourishment(w,id,tool,target)
+  return {code:code??'INCOMPATIBLE',id:target.id,message:code?undefined:'Вода очищена · качество 100% · '+(target.fluid?.ml??0)+' мл'}
+ }
+ // All identities, counts, ownership, freshness and heat are valid before spending.
  for(const {part,v} of materials)if(!consume(s,v!,part.count))throw Error('Craft reservation changed inside transaction')
+ for(const {lot,v} of water)if(!drain(s,v!,lot.ml))throw Error('Craft liquid reservation changed inside transaction')
+ if(target&&plan.recipe==='receiver'){
+  const before=target.durability;target.durability=target.maxDurability??100;delete target.severeRepair
+  touch(s,target);wear(s,tool,2)
+  practice(w,id,{skill:'electrical',op:'restore',object:target.id,source:'Приёмник',useful:target.durability>before})
+  return {code:'',id:target.id,message:'Приёмник исправен · '+Math.round(target.durability)+'% · заряд без изменений'}
+ }
  if(target){
   const before=target.durability;let ceiling=target.maxDurability??100
   if(before<Math.min(35,Math.max(0,ceiling-5))&&!target.severeRepair){ceiling=Math.max(5,ceiling-5);target.maxDurability=ceiling;target.severeRepair=true}
@@ -46,6 +61,14 @@ export function finishCraft(w:World,id:string,plan:CraftPlan,allowed:Set<string>
   if(target.durability>=Math.min(35,Math.max(0,ceiling-5)))delete target.severeRepair
   repaired(w,id,target,before);touch(s,target)
   return {code:'',id:target.id,message:'Куртка · прочность '+Math.round(before)+' → '+Math.round(target.durability)+'%'}
+ }
+ if(plan.recipe==='stew'){
+  // Existing food-size definition carries a distinct cooked dish variant.
+  // Every portion is a genuine physical stack entry using native eating,
+  // sharing, expiry, ownership, capacity and ledger consumption.
+  const output=grant(w,id,'fresh_01',4);output.cooked=true;output.meal='stew';output.tempC=65;output.warm=0;touch(s,output);wear(s,tool,.5);rollDrops(w)
+  practice(w,id,{skill:'cooking',op:'cook',object:output.id,source:'Овощная похлёбка'})
+  return {code:'',id:output.id,message:'Овощная похлёбка · 4 порции '+(rootOf(s,output).owner===id?'в личных вещах':'на земле у ног')}
  }
  const output=grant(w,id,'home_03')
  practice(w,id,{skill:'repair',op:'sew',object:output.id,source:'Сшита штора'})

@@ -1,11 +1,18 @@
-import {definition} from './catalog.ts'
+import {definition,waterTypes} from './catalog.ts'
+import {freshness} from './climate.ts'
 import type {Root,Thing} from './model.ts'
 
-/** First two original GDD-10 recipes. Counts are fictional game balance. */
-export const recipes={
- curtain:{name:'Сшить штору',purpose:'Закрыть окно от света и обзора',description:'Получится настоящая штора. У окна выберите её в инвентаре и повесьте.',material:[{id:'salvage_01',count:3},{id:'salvage_02',count:1}],tool:'salvage_03',result:'home_03',ms:8000,noise:2},
- jacket:{name:'Починить куртку',purpose:'Сохранить одежду',description:'До +18% прочности, не выше предела ремонта. Выберите свою снятую куртку.',material:[{id:'salvage_01',count:1},{id:'salvage_02',count:1}],tool:'salvage_03',result:'wear_09',ms:7000,noise:2}
-} as const
+type Ingredient={id:string,count:number,alternatives?:readonly string[],label?:string,fresh?:boolean}
+type Recipe={name:string,purpose:string,description:string,material:readonly Ingredient[],tool:string,result:string,ms:number,noise:number,skill:'repair'|'cooking'|'electrical',heat?:boolean,waterMl?:number,target?:'jacket'|'receiver'|'dirtyWater'}
+/** Original GDD recipes (and the already existing water treatment), using
+ * native Rotline stock, cooking and physical ledger. Fictional game values. */
+export const recipes:{curtain:Recipe,jacket:Recipe,boil:Recipe,stew:Recipe,receiver:Recipe}={
+ curtain:{name:'Сшить штору',purpose:'Закрыть окно от света и обзора',description:'Получится настоящая штора. У окна выберите её в инвентаре и повесьте.',material:[{id:'salvage_01',count:3},{id:'salvage_02',count:1}],tool:'salvage_03',result:'home_03',ms:8000,noise:2,skill:'repair'},
+ jacket:{name:'Починить куртку',purpose:'Сохранить одежду',description:'До +18% прочности, не выше предела ремонта. Выберите свою снятую куртку.',material:[{id:'salvage_01',count:1},{id:'salvage_02',count:1}],tool:'salvage_03',result:'wear_09',ms:7000,noise:2,skill:'repair',target:'jacket'},
+ boil:{name:'Вскипятить воду',purpose:'Получить чистую воду',description:'Выберите свою ёмкость с технической водой. Игровое кипячение у очага меняет её качество, а не количество.',material:[],tool:'kitchen_11',result:'drink_01',ms:4000,noise:2,skill:'cooking',heat:true,target:'dirtyWater'},
+ stew:{name:'Овощная похлёбка',purpose:'Накормить отряд · 4 порции',description:'Три порции любых свежих овощей, 1 л чистой воды, пустая кастрюля и тепло. Кастрюля остаётся у вас.',material:[{id:'fresh_01',alternatives:['fresh_02','fresh_03','fresh_04','fresh_05','fresh_06'],label:'Свежие овощи (любые)',count:3,fresh:true}],tool:'kitchen_01',result:'fresh_01',ms:8000,noise:4,skill:'cooking',heat:true,waterMl:1000},
+ receiver:{name:'Сервис приёмника',purpose:'Восстановить связь',description:'Плата и провод возвращают исправность выбранному приёмнику до его текущего предела. Отвёртка сохраняется, заряд не добавляется.',material:[{id:'signal_09',count:1},{id:'salvage_10',count:1}],tool:'tools_02',result:'signal_01',ms:12000,noise:5,skill:'electrical',target:'receiver'}
+}
 export type RecipeId=keyof typeof recipes
 export const recipeId=(id:unknown):id is RecipeId=>typeof id==='string'&&Object.hasOwn(recipes,id)
 export type RecipeStock={item:Thing,root:Root,personal:boolean}
@@ -21,29 +28,39 @@ export function recipeStock(roots:readonly Root[],items:readonly Thing[],persona
  }
  return result.sort((a,b)=>a.item.id.localeCompare(b.item.id,'en'))
 }
-const material=(v:Thing,d:string)=>v.definitionId===d&&!v.bound&&!v.keyOwner&&!v.contents.length&&!v.fluid&&!v.magRounds&&v.durability>0
-export const jacketTarget=(s:RecipeStock)=>s.personal&&!(s.root.kind==='body'&&s.item.parent===s.root.id)&&s.item.definitionId==='wear_09'&&s.item.durability<(s.item.maxDurability??100)&&!s.item.bound
+const unbound=(v:Thing)=>!v.bound&&!v.keyOwner&&!v.contents.length&&!v.magRounds&&!v.sealed
+const usable=(v:Thing)=>unbound(v)&&v.durability>0
+const material=(v:Thing,need:Ingredient)=>(v.definitionId===need.id||need.alternatives?.includes(v.definitionId))&&usable(v)&&!v.fluid&&(!need.fresh||!v.cooked&&!v.meal&&freshness(v)!=='spoiled')
+const cleanWater=(v:Thing)=>usable(v)&&v.fluid&&waterTypes.includes(v.fluid.type)&&v.fluid.quality>=80?v.fluid.ml:0
+export const jacketTarget=(s:RecipeStock)=>s.personal&&!(s.root.kind==='body'&&s.item.parent===s.root.id)&&s.item.definitionId==='wear_09'&&s.item.durability<(s.item.maxDurability??100)&&unbound(s.item)
+const targetFor=(s:RecipeStock,key:Recipe['target'])=>key==='jacket'?jacketTarget(s):s.personal&&unbound(s.item)&&(key==='receiver'?s.item.definitionId==='signal_01'&&s.item.durability<(s.item.maxDurability??100):key==='dirtyWater'&&!!s.item.fluid&&waterTypes.includes(s.item.fluid.type)&&s.item.fluid.quality<80)
 export type CraftPart={id:string,parent:string,revision:number,count:number,definitionId:string}
-export type CraftPlan={recipe:RecipeId,materials:CraftPart[],tool:CraftPart,target?:CraftPart}
+export type CraftLiquid={part:CraftPart,ml:number,type:string,quality:number}
+export type CraftPlan={recipe:RecipeId,materials:CraftPart[],tool:CraftPart,target?:CraftPart,liquids?:CraftLiquid[]}
 const part=(v:Thing,count=1):CraftPart=>({id:v.id,parent:v.parent,revision:v.rev,count,definitionId:v.definitionId})
-export function recipePreview(stock:readonly RecipeStock[],id:RecipeId,hands:number,targetId?:string){
+export const targetNames={jacket:'свою снятую изношенную куртку',receiver:'свой повреждённый приёмник',dirtyWater:'свою ёмкость с технической водой'}
+export function recipePreview(stock:readonly RecipeStock[],id:RecipeId,hands:number,targetId?:string,heat=false){
  const r=recipes[id],requirements=r.material.map(need=>{
-  const available=stock.filter(s=>material(s.item,need.id))
+  const available=stock.filter(s=>material(s.item,need))
   return {...need,personal:available.filter(v=>v.personal).reduce((n,v)=>n+v.item.count,0),nearby:available.filter(v=>!v.personal).reduce((n,v)=>n+v.item.count,0)}
  })
- const tools=stock.filter(s=>material(s.item,r.tool)),tool=tools.find(s=>s.personal)?.item
- const targets=stock.filter(jacketTarget).map(s=>s.item),target=targets.find(s=>s.id===targetId)
- const missing=requirements.find(n=>n.personal<n.count)
- const code=hands>=2?'NEED_HANDS':id==='jacket'&&!target?'Выберите свою снятую изношенную куртку':missing?'Не хватает: '+definition(missing.id).name+(missing.nearby?' · возьмите из соседнего отделения':''):!tool?'Нужна игла в личных вещах':''
+ const tools=stock.filter(s=>s.item.definitionId===r.tool&&usable(s.item)&&!s.item.fluid),tool=tools.find(s=>s.personal)?.item
+ const targets=r.target?stock.filter(s=>targetFor(s,r.target)&&s.item.id!==tool?.id).map(s=>s.item):[],target=targets.find(s=>s.id===targetId)
+ const missing=requirements.find(n=>n.personal<n.count),water={personal:stock.filter(x=>x.personal).reduce((n,x)=>n+cleanWater(x.item),0),nearby:stock.filter(x=>!x.personal).reduce((n,x)=>n+cleanWater(x.item),0)}
+ const code=hands>=2?'NEED_HANDS':r.target&&!target?'Выберите '+targetNames[r.target]:missing?'Не хватает: '+(missing.label??definition(missing.id).name)+(missing.nearby?' · возьмите из соседнего отделения':''):!tool?'Нужен инструмент: '+definition(r.tool).name+(id==='stew'||id==='boil'?' (пустой)':''):r.waterMl&&water.personal<r.waterMl?'Нужно '+r.waterMl+' мл чистой воды в личных ёмкостях':r.heat&&!heat?'Нужен очаг или питание базы':''
  let plan:CraftPlan|undefined
  if(!code&&tool){
   const materials:CraftPart[]=[]
   for(const need of requirements){let left:number=need.count
-   for(const s of stock)if(left&&s.personal&&material(s.item,need.id)){
+   for(const s of stock)if(left&&s.personal&&material(s.item,need)){
     const n=Math.min(left,s.item.count);materials.push(part(s.item,n));left-=n
    }
   }
-  plan={recipe:id,materials,tool:part(tool),...(target?{target:part(target)}:{})}
+  const liquids:CraftLiquid[]=[];let remaining=r.waterMl??0
+  for(const s of stock)if(remaining&&s.personal&&cleanWater(s.item)){
+   const f=s.item.fluid!,ml=Math.min(remaining,f.ml);liquids.push({part:part(s.item),ml,type:f.type,quality:f.quality});remaining-=ml
+  }
+  plan={recipe:id,materials,tool:part(tool),...(target?{target:part(target)}:{}),...(liquids.length?{liquids}:{})}
  }
- return {id,requirements,tool,nearTool:tools.some(s=>!s.personal),targets,target,code,plan}
+ return {id,requirements,tool,nearTool:tools.some(s=>!s.personal),targets,target,code,plan,water}
 }

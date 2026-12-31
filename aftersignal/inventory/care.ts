@@ -74,9 +74,13 @@ function portion(s:Ledger,v:Thing){
  const r=move(s,v,bin(s,v.parent)!,1)
  return s.items[r.id!]
 }
+export function cookingHeat(w:World,id:string){
+ const p=w.players[id]
+ return Math.hypot(w.sites[0].x-p.x,w.sites[0].y-p.y)<=1.4&&w.power&&w.charge>0||(p.heatUntil??0)>w.t||besideFire(w,p)
+}
 export function nourishment(w:World,id:string,v:Thing,other?:Thing):string|undefined{
  const s=w.store!,p=w.players[id],d=definition(v.definitionId)
- const warm=Math.hypot(w.sites[0].x-p.x,w.sites[0].y-p.y)<=1.4&&w.power&&w.charge>0||(p.heatUntil??0)>w.t||besideFire(w,p)
+ const warm=cookingHeat(w,id)
  if(v.cooked)return eat(w,id,v)
  const target=other??owned(s,id).find(x=>x!==v&&['fresh','cans','pantry'].includes(definition(x.definitionId).tag))
  switch(d.action){

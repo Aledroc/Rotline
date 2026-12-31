@@ -55,7 +55,7 @@ export function applyItem(w:World,id:string,v:Thing,other:Thing|undefined,c:Requ
  const note=p.notes?.at(-1)
  const label=c.option==='pack-magazine'?(magazineSpec(v.definitionId)?.clip?'Снаряжена':'Снаряжён'):c.option==='unpack-magazine'?'Патроны извлечены':name
  const magazineAction=c.option==='pack-magazine'||c.option==='unpack-magazine'
- return {code,message:code&&magazineAction?undefined:note!==last?note:label+' · '+definition(v.definitionId).name}
+ return {code,message:code&&magazineAction?undefined:note!==last?note:label+' · '+(v.meal==='stew'?'Овощная похлёбка':definition(v.definitionId).name)}
 }
 export function extraItem(w:World,id:string,v:Thing,other:Thing|undefined,c:Request){
  if(c.type==='Load')return {code:supplyCharge(w,id,v,other)}

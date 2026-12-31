@@ -871,8 +871,8 @@ function drawFrame(updateHud:boolean){
  }
  for(const drop of w.drops??[])if(visible(w,p,drop))queue(drop,()=>{
   const [x,y]=xy(drop.x,drop.y)
-  drawDrop(c,x,y,drop.definitionId,drop.cart?k*2:k*1.35)
-  if(keys.has('AltLeft'))label(x,y-k*1.6,title(drop.definitionId)+' · '+bindings.label('KeyI'),'#99e4c4')
+  drawDrop(c,x,y,drop.meal==='stew'?'kitchen_06':drop.definitionId,drop.cart?k*2:k*1.35)
+  if(keys.has('AltLeft'))label(x,y-k*1.6,(drop.meal==='stew'?'Овощная похлёбка':title(drop.definitionId))+' · '+bindings.label('KeyI'),'#99e4c4')
  })
  const installedGenerator=generatorPublic(w)
  if(installedGenerator&&dist(p,installedGenerator.where)<rad&&visible(w,p,installedGenerator.where))queue(installedGenerator.where,()=>{
