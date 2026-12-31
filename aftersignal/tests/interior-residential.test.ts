@@ -4,12 +4,13 @@ import {readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {createHash} from 'node:crypto'
 import {inflatePlan,type PackedPlan} from '../worldgen/plan-codec.ts'
+import type {Landmark} from '../worldgen/scene.ts'
 import {prepareBuilding,validationError} from '../interiors/layout.ts'
 import {enclosed,depth,width} from '../interiors/geometry.ts'
 import {segmentDistance2} from '../worldgen/shape.ts'
 import {INTERIOR_VERSION,type InteriorVersion,type Interior} from '../interiors/model.ts'
 
-const original={
+const original:Record<1|2|3,Record<string,string>>={
  "1": {
   "osm/way/1056616220@0/0/0": "4950389f00dd9db422ffdc93f2e89b40ff59dec56f66903f78f3d994dfc38472",
   "osm/way/1057614986@0/0/0": "a74fe2f6b60c22e2ff8cf6d87d7b45f4925c870442361c99d617a9c957d26baa",
@@ -55,8 +56,9 @@ const raw=JSON.parse(gunzipSync(readFileSync(new URL('../geo/city.json.gz',impor
 const packed:PackedPlan[]=raw.plans
 const keys=Object.keys(original[3]),families=new Set(packed.filter(p=>keys.includes(p.id)).map(p=>p.building))
 const groups=Map.groupBy(packed.filter(p=>families.has(p.building)).map(inflatePlan),p=>p.building)
+const places:Landmark[]=raw.places
 const context={seed:raw.header.seed,home:raw.places[0].plan,clinic:raw.places[4].plan,case:raw.case,cot:raw.cot,spawn:raw.spawn,
- roles:new Map<string,string>(raw.places.filter(s=>s.plan&&s.kind).map(s=>[s.plan,s.kind]))}
+ roles:new Map<string,string>(places.filter(s=>s.plan&&s.kind).map(s=>[s.plan!,s.kind!]))}
 const floorArea=(f:Interior)=>f.zones.slice(1).reduce((n,z)=>n+width(z.bounds)*depth(z.bounds),0)
 test('OSM v4: compact residential zones, actual wings, accessible role furniture; v1/v2/v3 preserve all eleven complete layouts',()=>{
  assert.equal(INTERIOR_VERSION,4)
@@ -68,7 +70,7 @@ test('OSM v4: compact residential zones, actual wings, accessible role furniture
   for(const r of rows){
    const f=r.floor!
    assert.ok(f,r.plan.id);assert.equal(validationError(f),undefined,r.plan.id)
-   if(version<4)assert.equal(digest(f),original[version][r.plan.id],version+' / '+r.plan.id)
+   if(version!==4)assert.equal(digest(f),original[version][r.plan.id],version+' / '+r.plan.id)
   }
  }
  const old=generated.get(3),current=generated.get(4)
