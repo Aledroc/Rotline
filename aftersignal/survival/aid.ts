@@ -115,7 +115,7 @@ function cleanWater(stock:Thing[]){
 /** Only the actual patient gets the right to refuse one current helper's
  * treatment. Private health view: no item ids, inventory or remote details. */
 export function incomingAid(w:World,id:string){
- const p=w.players[id],active=[]
+ const p=w.players[id],active:{helper:string,call:string,label:string,zone:number,start:number,until:number,key:string}[]=[]
  if(!p)return active
  for(const [helper,a] of Object.entries(w.players)){
   const j=a.vital.job
