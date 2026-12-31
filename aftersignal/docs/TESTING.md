@@ -288,3 +288,9 @@ Combined CPU4/5 CI52894316002 cluster64 perception31.53→37.76, tick59.46→63.
 ### Q2.9a: конечные физические припасы и служба Лампы
 - CI52909385382: 480/480, actual lost-cot relocation, two independent deliveries, one opening/visit and finite ledger restart, existing unspoiled/legacy branch.
 - `MAP_OUT=... node tools/test-clinic.mjs`: 2 actual Chromium profiles, visible clinician, physical E supplies, real H visit, exhaustion/restore/resupply; route/browser/AOI/prediction/Wispbyte PASS.
+
+
+### Q2.10a: полузакрытые соединения и безопасное восстановление
+- 482/482 CI52911411107, 2/2 pure lease/recovery and actual server test `tools/test-socket-lease.mjs` 1110ms accelerated, default 2.5/7.5s, healthy legacy peer, stale input neutral, duplicate protection and exact saved profile.
+- `MAP_OUT=... node tools/test-session-recovery.mjs`: 2 actual Chromium profiles on built static production bundle, actual restart, same document, exact inventory/door, no held replay, manual exit/cancel. Local official pinned Chrome161 verified and real test PASS, then CI PASS. Previous false negative zero-size #hud and Vite reloading diagnostic corrected, runtime offline cancel avoids redundant rules request.
+- Full route, browser, AOI, prediction and Wispbyte PASS. No authentication or Wispbyte live latency claim.

@@ -304,6 +304,8 @@ Exploratory transport changes rejected locally: native ws level1 no context 32/6
 
 **Следующий блок:** Q2.11.
 
+**Q2.10a — VERIFIED:** source 6174d751, CI52911411107 482/482. Existing MIT ws native ping/pong matching nonce, single global timer, default 2,5s probe/7,5s timeout, event-loop-stall grace; actual accelerated half-open test 1110ms (250/750 test config), healthy legacy peer alive, duplicate refused, 250ms input watchdog neutral, same saved profile/door/bag/location, fresh inputSeq. Actual shipped static Chromium 2 profiles restart while holding movement, same document and profile, both returned, exact door revision and inventory, no replay, manual menu release and explicit cancel prevent further autojoin, no console/page exceptions. Local pinned Chrome161 exact official artifact SHA verified, actual same test PASS before CI; previous runs exposed Vite dev reload and zero-size HUD locator (fixed test), then unnecessary rules refresh when cancelling offline (fixed runtime). Bounded 8 retries exact URL, no auth claim, old protocol retained. Route/baseline Chromium/AOI/prediction/Wispbyte PASS. GDD13 authentication, permissions/queue and host deployment remain PARTIAL. Next Q0.4 multi-room CPU scheduling with diagnostic ACK wait and Q2.11 ambience, Q2.9b resident local actual Chromium passed, Q2.6b flora/Q2.2b fuel/Q2.12a compact controls local browser passed, visual art and final CI pending.
+
 ### Q2.11 · Полный визуальный и аудиовизуальный слой (GDD-14) · PARTIAL
 
 **Навыки:** create-game-assets, game-visuals, pixijs-rendering, audio-design.
