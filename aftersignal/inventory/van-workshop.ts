@@ -1,6 +1,7 @@
 import type {World} from '../sim.ts'
 import type {Thing} from './model.ts'
 import {owned,wear,notify} from './actors.ts'
+import {engineHealth,oilFilter,oilLeakRate,oilPressure} from '../worldgen/van-oil.ts'
 import {batteryFailure,beltCondition} from '../worldgen/van-electrical.ts'
 import {coolingTemperature,radiatorLeakRate} from '../worldgen/van-cooling.ts'
 
@@ -32,4 +33,13 @@ export function inspectVanCooling(w:World,id:string){
  const thermal=coolingTemperature(w)>=94?' Мотор горячий.':''
  notify(w,id,summary+' '+hint+thermal,12)
  const prefix='Осмотр охлаждения: ';p.notes=[...(p.notes??[]).filter(x=>!x.startsWith(prefix)),prefix+summary+' '+hint+thermal].slice(-30)
+}
+
+export function inspectVanOil(w:World,id:string){
+ const s=w.store,p=w.players[id];if(!s||!p)return
+ const filter=oilFilter(w)
+ const summary='Масло '+s.van.oil+' мл · мотор '+Math.floor(engineHealth(w))+'% · фильтр '+(filter?Math.floor(filter.durability)+'%':'нет')+'.'
+ const hint=oilLeakRate(w)>0?' Течь.':oilPressure(w)<.6?' Давление низкое.':' Смазка в норме.'
+ notify(w,id,summary+hint,9)
+ const prefix='Осмотр смазки: ';p.notes=[...(p.notes??[]).filter(x=>!x.startsWith(prefix)),prefix+summary+hint].slice(-30)
 }

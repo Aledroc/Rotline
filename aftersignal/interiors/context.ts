@@ -77,7 +77,7 @@ const roomPhases:Record<string,string>={
  window:'Работа с окном','install-door-bolt':'Установка засова','board-window':'Укрепление окна','remove-window-boards':'Снятие досок',smash:'Стекло',clearGlass:'Уборка осколков',climb:'Переход через окно',
  up:'Подъём на этаж',down:'Спуск на этаж',shut:'Работа с контейнером',read:'Чтение',
  'clinic-water':'Передача воды','clinic-dressing':'Передача бинта','clinic-open':'Подготовка перевязочной',
- 'van-inspect':'Осмотр пусковых узлов','van-measure':'Замер пусковой цепи','van-cooling':'Осмотр охлаждения',
+ 'van-inspect':'Осмотр пусковых узлов','van-measure':'Замер пусковой цепи','van-cooling':'Осмотр охлаждения','van-oil':'Осмотр смазки',
  wash:'Умывание',light:'Свет',listen:'Радио','stove-start':'Подготовка печи','stove-stop':'Остановка печи',chill:'Холодильник',screen:'Ширма',rest:'Отдых',inspect:'Осмотр'
 }
 export const roomPhase=(op:string)=>roomPhases[op]??'Действие'

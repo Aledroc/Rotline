@@ -49,4 +49,4 @@
 #vanWorkshop .part-row[data-wheel] .part-line strong{font-size:11px}
 #vanWorkshop .part-pin[data-marker^=wheel-]{width:23px;height:22px;font-size:9px}
 
-@media(min-width:651px){#vanWorkshop .part-row:is([data-part="auto_01"],[data-part="auto_03"],[data-part="auto_04"],[data-part="auto_05"]){grid-column:auto}}
+@media(min-width:651px){#vanWorkshop .part-row:is([data-part="auto_01"],[data-part="auto_03"],[data-part="auto_04"],[data-part="auto_05"],[data-part="auto_08"],[data-part="engine"]){grid-column:auto}}

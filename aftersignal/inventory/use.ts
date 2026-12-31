@@ -9,6 +9,7 @@ import {arm,loadWeapon,supplyCharge,unload} from './loadout.ts'
 import {emptyMagazine,fillMagazine} from './magazine.ts'
 import {magazineSpec} from './magazine-spec.ts'
 import {exchange,market} from './market.ts'
+import {serviceVanEngine} from './van-engine-service.ts'
 import {work,garage,salvage} from './service.ts'
 import {outdoors} from './field.ts'
 import {used} from '../characters/work.ts'
@@ -52,6 +53,7 @@ function effect(w:World,id:string,v:Thing,other:Thing|undefined,c:Request){
 export function applyItem(w:World,id:string,v:Thing,other:Thing|undefined,c:Request){
  const p=w.players[id],s=w.store!
  const name=actionName(v),last=p.notes?.at(-1)
+ if(c.option==='van-engine-service'){const code=serviceVanEngine(w,id,v);return {code,message:code?undefined:'Двигатель обслужен · израсходованы прокладка, смазка и масло'}}
  if(c.option==='bed-add'){const code=attachBed(w,id,v,other);return {code,message:code?undefined:'Добавлено к настоящей постели'}}
  if(c.option==='bed-detach'){const code=detachBed(w,id,v);return {code,message:code?undefined:'Снято · тот же предмет на земле'}}
  if(c.option==='bed-fold'){const code=foldBed(w,id,v);return {code,message:code?undefined:'Постель собрана · предметы на земле'}}

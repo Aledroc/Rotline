@@ -64,6 +64,7 @@ import {bindScene,carFits,onMap,change,doorwayFree,isOpen,nearbyDoor,planAt,scen
 import type {Track} from './worldgen/transport.ts'
 import {moveInScene,movementTarget,movementHz,ordinaryWalk} from './worldgen/locomotion.ts'
 import {nearVanHull,nearVanHood,vanHasFuel,starterFailed,type VanStatus} from './worldgen/van-resources.ts'
+import {advanceVanOil,oilFailure,oilStalled} from './worldgen/van-oil.ts'
 import {advanceVanElectrical,batteryFailure,electricalStalled} from './worldgen/van-electrical.ts'
 import {advanceVanCooling,vanHeatLocked} from './worldgen/van-cooling.ts'
 import {boardVan,boardPassenger,passengerReason,driveVan,leaveVan,parkVan,vanExitPoint} from './worldgen/van-control.ts'
@@ -251,7 +252,7 @@ function vehicleInteraction(w:World,id:string,occupant:boolean):(PrimaryTicket &
  if(occupant){
  if(inVan(w,id)){
   const seat=passengerSeat(w,id),rolling=seat!==undefined&&Math.abs(van.speed??0)>.05,exit=rolling?undefined:vanExitPoint(w,id)
-  return {context:contextId('exit-vehicle',van.id,seat??0,rolling,!!exit),label:rolling?'Выход после остановки':exit?(seat===undefined&&vanHeatLocked(w)?'Выйти · дать мотору остыть':seat===undefined&&electricalStalled(w)?'Выйти · пропала зарядка':'Выйти'):'Нет места для выхода',reason:rolling?'Дождитесь полной остановки':exit?undefined:'Сначала остановитесь там, где есть свободный проход',run:()=>leaveVan(w,id)}
+  return {context:contextId('exit-vehicle',van.id,seat??0,rolling,!!exit),label:rolling?'Выход после остановки':exit?(seat===undefined&&vanHeatLocked(w)?'Выйти · дать мотору остыть':seat===undefined&&electricalStalled(w)?'Выйти · пропала зарядка':seat===undefined&&oilStalled(w)?'Выйти · проверьте масло':'Выйти'):'Нет места для выхода',reason:rolling?'Дождитесь полной остановки':exit?undefined:'Сначала остановитесь там, где есть свободный проход',run:()=>leaveVan(w,id)}
  }
  if(w.geo&&w.driver&&nearVanHull(w,p,1.1)&&visible(w,p,van)){
   const reason=passengerReason(w,id),seat=freePassengerSeat(w)
@@ -261,10 +262,10 @@ function vehicleInteraction(w:World,id:string,occupant:boolean):(PrimaryTicket &
  }
  if(dist(p,van)<3.2&&!w.driver&&visible(w,p,van)){
  const repair=p.bag.auto_01&&p.bag.tools_04,hasFuel=vanHasFuel(w),fault=starterFailed(w),hot=vanHeatLocked(w)
- const battery=batteryFailure(w),ready=w.geo?!battery:w.fixed,replace=!ready&&!!repair
+ const battery=batteryFailure(w),ready=w.geo?!battery:w.fixed,replace=!ready&&!!repair,lube=oilFailure(w)
  const problem=battery==='broken'?'АКБ разрушена':battery==='missing'?'Нет батареи':w.fixed?'АКБ разряжена':'Нужна батарея из мастерской'
- return {context:contextId('van',van.id,ready,!!repair,hasFuel,fault,hot,battery),label:ready?(hot?'Двигатель перегрет':fault?'Двигатель не схватывает':hasFuel?'Сесть за руль':'Нет топлива · заправьте фургон'):replace?'Установить батарею':problem,
-  reason:ready&&hot?'Дайте мотору остыть · проверьте охлаждение':ready&&fault?'Щелчок под капотом · удерживайте E для осмотра':ready&&!hasFuel?'Нет топлива · используйте ёмкость с бензином':!ready&&!replace?(w.geo?'Осмотрите капот · зарядите или замените АКБ':problem):undefined,run:()=>{
+ return {context:contextId('van',van.id,ready,!!repair,hasFuel,fault,hot,battery,lube),label:ready?(hot?'Двигатель перегрет':lube==='oil'?'Нет давления масла':lube==='engine'?'Двигатель повреждён':fault?'Двигатель не схватывает':hasFuel?'Сесть за руль':'Нет топлива · заправьте фургон'):replace?'Установить батарею':problem,
+  reason:ready&&hot?'Дайте мотору остыть · проверьте охлаждение':ready&&lube?'Проверьте смазку и ресурс мотора в капоте':ready&&fault?'Щелчок под капотом · удерживайте E для осмотра':ready&&!hasFuel?'Нет топлива · используйте ёмкость с бензином':!ready&&!replace?(w.geo?'Осмотрите капот · зарядите или замените АКБ':problem):undefined,run:()=>{
  if(ready){if(hasFuel)boardVan(w,id)}
  else if(replace){readyActor(w,id);installSource(w,id,'auto_01')}
  }}}
@@ -653,7 +654,7 @@ export function tick(w:World,inputs:Map<string,Input>,detail?:SimDetail){
   if(w.cold===0)w.spoiled=true
  }
  w.t++
- if(w.geo&&w.store&&w.t%20===0){const overheat=advanceVanCooling(w),electrical=advanceVanElectrical(w);if(overheat||electrical)parkVan(w)}
+ if(w.geo&&w.store&&w.t%20===0){const overheat=advanceVanCooling(w),electrical=advanceVanElectrical(w),oil=advanceVanOil(w);if(overheat||electrical||oil)parkVan(w)}
  advanceProjectiles(w)
  if(w.store&&w.t%20===0){const decayStart=detail?performance.now():0;decay(w);caravan(w);if(detail)detail.inventoryDecay+=performance.now()-decayStart}
  if(w.offers.length)w.offers=w.offers.filter(o=>o.until>w.t&&canGive(w,o.from,o.to,o.item))

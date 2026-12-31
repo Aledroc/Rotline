@@ -146,7 +146,7 @@ export function garage(w:World,id:string,v:Thing,option?:string):string|undefine
   case 'install':{
    if(d.number>=14&&d.number<=16&&['S','M','L'][d.number-14]!==van.tyre)return 'Нужна шина '+van.tyre
    if(!carrying(s,id,'tools_04'))return 'Нужен ключ гаечный'
-   if(w.geo&&v.definitionId==='auto_05'&&coolingTemperature(w)>=95)return 'Мотор горячий · дайте ему остыть'
+   if(w.geo&&['auto_05','auto_08'].includes(v.definitionId)&&coolingTemperature(w)>=95)return 'Мотор горячий · дайте ему остыть'
    return install(w,id,v)
   }
   case 'boost':
@@ -171,7 +171,7 @@ export function garage(w:World,id:string,v:Thing,option?:string):string|undefine
    if(!f)return 'EMPTY'
    const kind=['fuel','diesel','oil','coolant'][fuelTypes.indexOf(f.type)] as 'fuel'|'diesel'|'oil'|'coolant'
    if(kind==='diesel'||!kind)return 'Фургон принимает бензин'
-   if(w.geo&&kind==='coolant'&&coolingTemperature(w)>=95)return 'Мотор горячий · дайте ему остыть'
+   if(w.geo&&(kind==='coolant'||kind==='oil')&&coolingTemperature(w)>=95)return 'Мотор горячий · дайте ему остыть'
    const capacity={fuel:55000,oil:4500,coolant:6000}[kind]
    const amount=Math.min(f.ml,1000,Math.max(0,capacity-van[kind]))
    if(!amount||!drain(s,v,amount))return 'NO_VOLUME'
