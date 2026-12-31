@@ -7,6 +7,8 @@ import {once} from 'node:events'
 import {setTimeout as delay} from 'node:timers/promises'
 import {randomUUID} from 'node:crypto'
 import {WebSocket} from 'ws'
+import {snapshotReader} from '../network/snapshots.ts'
+const deltaMode=process.env.ROTLINE_PROFILE_DELTA==='1'
 import {buildScene} from '../worldgen/loader.ts'
 import {clear,district,spawnHero} from '../sim.ts'
 import {followStock,populate} from '../infected/origin.ts'
@@ -56,7 +58,7 @@ async function run(stress,count=4){
  }
  writeFileSync(base+'.training.world.json',JSON.stringify(w))
  const server=spawn(process.execPath,['server.ts'],{env:{...process.env,SIM_ONLY:'1',FAST_TEST:'',ROTLINE_PROFILE:'1',ROTLINE_ROOM_LIMIT:'0',PORT:String(port),SAVE:base},stdio:['ignore','pipe','inherit']})
- const sockets=[],profiles=[],traffic=ids.map(()=>({frames:0,bytes:0,first:0,last:0,wireFirst:0,wireLast:0,maxMobs:0,compression:''}))
+ const sockets=[],profiles=[],traffic=ids.map(()=>({frames:0,bytes:0,first:0,last:0,wireFirst:0,wireLast:0,maxMobs:0,compression:'',deltaFrames:0,negotiatedFrames:0,resyncs:0}))
  let buffer=''
  const ready=new Promise((resolve,reject)=>{
   server.stdout.on('data',chunk=>{
@@ -72,13 +74,15 @@ async function run(stress,count=4){
  try{
   await Promise.race([ready,delay(15000,undefined,{ref:false}).then(()=>{throw Error('server startup timeout')})])
   for(const [i,id] of ids.entries()){
-   const ws=new WebSocket('ws://127.0.0.1:'+port+'/play?region=training&id='+id,{perMessageDeflate:true})
+   const ws=new WebSocket('ws://127.0.0.1:'+port+'/play?region=training&id='+id+(deltaMode?'&snapshot=1':''),{perMessageDeflate:true})
    sockets.push(ws)
+   const reader=snapshotReader(()=>{traffic[i].resyncs++;ws.send(JSON.stringify({type:'SnapshotRefresh'}))})
    ws.addEventListener('message',ev=>{
-    const packet=JSON.parse(ev.data)
+    let packet=JSON.parse(ev.data)
     if(packet.tiles){ws.send(JSON.stringify({type:'MapReady',serial:packet.tiles.serial}));return}
-    if(!packet.players)return
     const t=traffic[i]
+    if(packet.snapshotV1===1){t.negotiatedFrames++;if(Array.isArray(packet.snapshotPatch))t.deltaFrames++;packet=reader.read(packet)}
+    if(!packet?.players)return
     if(Object.values(packet.players).filter(p=>p.online).length!==count)return
     t.frames++;t.bytes+=Buffer.byteLength(ev.data)
     if(!t.first){t.first=performance.now();t.wireFirst=ws._socket?.bytesRead??0;t.compression=ws.extensions}
@@ -92,9 +96,10 @@ async function run(stress,count=4){
   const records=profiles.filter(p=>p.activeClients===count)
   const received=traffic.filter(t=>t.frames>5&&t.last>t.first),complete=records.length>=windows&&received.length===count
   // TCP counts include frame headers and any streamed tiles between the game snapshots; report separately from raw JSON.
-  const stats=received.map(t=>({frames:t.frames,maxMobs:t.maxMobs,compression:t.compression,rawBytesPerSecond:Math.round(t.bytes/((t.last-t.first)/1000)),wireBytesPerSecond:Math.round((t.wireLast-t.wireFirst)/((t.last-t.first)/1000))}))
+  const stats=received.map(t=>({frames:t.frames,maxMobs:t.maxMobs,compression:t.compression,deltaFrames:t.deltaFrames,negotiatedFrames:t.negotiatedFrames,resyncs:t.resyncs,rawBytesPerSecond:Math.round(t.bytes/((t.last-t.first)/1000)),wireBytesPerSecond:Math.round((t.wireLast-t.wireFirst)/((t.last-t.first)/1000))}))
   const median=key=>{const values=stats.map(t=>t[key]).sort((a,b)=>a-b);return values[Math.floor(values.length/2)]??0}
-  console.log('ROTLINE_LIVE_BASELINE '+JSON.stringify({stress,count,complete,profiles:records,clientStats:{received:received.length,medianRawBytesPerSecond:median('rawBytesPerSecond'),medianWireBytesPerSecond:median('wireBytesPerSecond'),compression:[...new Set(stats.map(t=>t.compression))],minFrames:stats.length?Math.min(...stats.map(t=>t.frames)):0,maxMobs:stats.length?Math.max(...stats.map(t=>t.maxMobs)):0},gameplay:stress?'120 initial zombies, rain, two fire spots, one vehicle':'idle profiles'}))
+  console.log('ROTLINE_LIVE_BASELINE '+JSON.stringify({stress,count,deltaMode,complete,profiles:records,clientStats:{received:received.length,medianRawBytesPerSecond:median('rawBytesPerSecond'),medianWireBytesPerSecond:median('wireBytesPerSecond'),compression:[...new Set(stats.map(t=>t.compression))],minFrames:stats.length?Math.min(...stats.map(t=>t.frames)):0,maxMobs:stats.length?Math.max(...stats.map(t=>t.maxMobs)):0,deltaFrames:stats.reduce((n,t)=>n+t.deltaFrames,0),negotiatedFrames:stats.reduce((n,t)=>n+t.negotiatedFrames,0),resyncs:stats.reduce((n,t)=>n+t.resyncs,0)},gameplay:stress?'120 initial zombies, rain, two fire spots, one vehicle':'idle profiles'}))
+  if(deltaMode&&complete)assert.ok(stats.some(t=>t.deltaFrames>0),'expected compact frames')
   if(count===4){assert.ok(complete,'four-player baseline incomplete');if(stress)assert.ok(stats.every(t=>t.maxMobs>=100),'crowd reached every client')}
   // Larger scenes are diagnoses, not a false pass/fail capacity claim: incomplete is recorded, not silently discarded.
  }finally{

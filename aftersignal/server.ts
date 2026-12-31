@@ -29,6 +29,7 @@ import {cfg,give,answer,lootRequest,doorRequest,district,spawnHero,stepRoom,clea
 import {traversable} from './worldgen/scene.ts'
 import {advancePopulationClock} from './infected/population.ts'
 import {createTickProfiler} from './profiling/tick.ts'
+import {roomSnapshots} from './network/snapshots.ts'
 const profiler=createTickProfiler()
 // 0/omitted means no fixed admission cap. A host may impose a measured capacity.
 const roomCapacity=Number(process.env.ROTLINE_ROOM_LIMIT??0)
@@ -126,6 +127,9 @@ function save(){
 let dirty=false
 let lastWall=performance.now()
 const clients=new Map<import('ws').WebSocket,string>()
+const compactClients=new WeakSet<import('ws').WebSocket>()
+const snapshotSent=new WeakMap<import('ws').WebSocket,number>()
+const snapshots=roomSnapshots()
 // Номера команд относятся только к текущему соединению и никогда не попадают в мир.
 const applied=new WeakMap<import('ws').WebSocket,number>()
 const heartbeatAt=new WeakMap<import('ws').WebSocket,number>()
@@ -146,6 +150,7 @@ function join(ws:import('ws').WebSocket,req:import('node:http').IncomingMessage)
  }
  readyActor(w,id)
  clients.set(ws,id)
+ if(url.searchParams.get('snapshot')==='1'&&process.env.ROTLINE_SNAPSHOT_DELTA!=='0')compactClients.add(ws)
  const screen={open:false,rev:-1,seq:0,waiting:new Set<string>(),journal:false,edition:-1,health:false,who:id,zone:-1,nextHealth:0,viewSeq:0}
  screens.set(ws,screen)
  p.online=true;p.aiming=false;dirty=true
@@ -158,6 +163,7 @@ function join(ws:import('ws').WebSocket,req:import('node:http').IncomingMessage)
  try{
  const message=JSON.parse(raw.toString())
  if(!message||typeof message!=='object')return
+ if(message.type==='SnapshotRefresh'){if(compactClients.has(ws))snapshotSent.delete(ws);return}
  const {x,y,run,slow,key,loot,head,item,serial,door}=message
  if(message.type==='Health'){
   screen.health=message.open===true;screen.nextHealth=0
@@ -312,6 +318,9 @@ function step(){
  }
  const commonStart=profiler?performance.now():0
  const msg=commonFrame(w)
+ let compactEnabled=false
+ for(const ws of clients.keys())if(compactClients.has(ws)){compactEnabled=true;break}
+ const snapshot=snapshots.capture(msg,w.t,compactEnabled)
  if(profiler)profiler.sample('frame',performance.now()-commonStart)
  const networkStart=profiler?performance.now():0
  for(const [ws,id] of clients){
@@ -342,9 +351,12 @@ function step(){
    screen.rev=w.store!.rev
   }
   const frameStart=profiler?performance.now():0
-  const frame=worldFrame(w,id,msg,applied.get(ws),roomCapacity)
+  const delta=compactClients.has(ws)&&snapshot
+  const prefix=delta?(delta.compact&&snapshotSent.get(ws)===delta.base?delta.compact:delta.full):msg
+  const frame=worldFrame(w,id,prefix,applied.get(ws),roomCapacity)
   if(profiler){profiler.sample('frame',performance.now()-frameStart);profiler.wire(Buffer.byteLength(frame))}
   ws.send(frame)
+  if(delta)snapshotSent.set(ws,w.t)
  }
  if(profiler)profiler.sample('network',performance.now()-networkStart)
 

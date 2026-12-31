@@ -1,3 +1,4 @@
+import {snapshotReader} from './network/snapshots.ts'
 import {chromium} from 'playwright'
 import {spawn} from 'node:child_process'
 import {once} from 'node:events'
@@ -36,8 +37,11 @@ try{
     if(view.controls.length>128)view.controls.shift()
    }
   })
+  const snapshots=snapshotReader()
   socket.on('framereceived',({payload})=>{
-   const packet=JSON.parse(payload.toString())
+   let packet=JSON.parse(payload.toString())
+   if(packet.snapshotV1===1)packet=snapshots.read(packet)
+   if(!packet)return
    if(packet.tiles)view.tiles=packet.tiles
    if(packet.directions)view.directions=packet.directions
    if(packet.players)view.world=packet

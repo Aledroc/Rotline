@@ -1,4 +1,5 @@
 import {newId} from './uuid.ts'
+import {snapshotReader} from './network/snapshots.ts'
 import {gameRules} from './survival/rules.ts'
 import {healthPanel} from './survival/panel.ts'
 import {lossRate} from './survival/trauma.ts'
@@ -108,8 +109,9 @@ $('enter').onclick=async()=>{
  motor.connect(volume).connect(ac.destination)
  motor.start()
  controlSeq=0;lastControlPacket=undefined
- ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/play?region='+encodeURIComponent(selected())+'&id='+id+'&build='+roster.code()+rules.query()+'&control=2')
+ ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/play?region='+encodeURIComponent(selected())+'&id='+id+'&build='+roster.code()+rules.query()+'&control=2&snapshot=1')
  const socket=ws
+ const snapshots=snapshotReader(()=>{if(socket.readyState===1)socket.send(JSON.stringify({type:'SnapshotRefresh'}))})
  const heartbeat=window.setInterval(()=>{
   if(ws===socket&&socket.readyState===1&&!document.hidden&&socket.bufferedAmount===0&&lastControlPacket)sendControl(lastControlPacket)
  },100)
@@ -132,7 +134,9 @@ $('enter').onclick=async()=>{
   conflictText=packet.conflict==='room'?'Действие отменено • состояние объекта изменилось':packet.conflict==='door'?'Дверь уже сдвинули':'Обыск отменён • содержимое уже изменилось'
   return
  }
- w=packet
+ const state=snapshots.read(packet)
+ if(!state)return
+ w=state as unknown as World&{roomCapacity?:number}
  if(w.geo){
   if(!scene){ws.send(JSON.stringify({type:'MapRefresh'}));return}
   bindScene(w,scene)
