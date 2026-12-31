@@ -1,4 +1,5 @@
-import {nearRoadHull,roadSeat,roadVehicleLabel} from '../worldgen/road-vehicle-state.ts'
+import {roadCargoKey,roadCargoPoint,closeRoadCargo} from '../inventory/road-cargo.ts'
+import {nearRoadHull,roadSeat,roadVehicleLabel,roadPrototype} from '../worldgen/road-vehicle-state.ts'
 import {roadPumpReason,refuelParkedRoad} from '../inventory/fuel-station.ts'
 import {inVan,seatOccupant,seatRevision,vanSeatLabel,type VanSeat} from '../worldgen/van-seats.ts'
 import {switchVanSeat,switchVanSeatReason} from '../worldgen/van-control.ts'
@@ -337,6 +338,18 @@ export function pumpOptions(w:World,id:string):Option[]{
  }
  return list
 }
+export function roadCargoOptions(w:World,id:string){
+ const p=w.players[id],list:Option[]=[]
+ if(!p||!w.geo)return list
+ for(const v of w.roadVehicles??[]){
+  if(!v.cargoOpen)continue
+  const q=roadCargoPoint(w,id,v);if(!q)continue
+  const spec=roadPrototype(v.kind).cargo,key=roadCargoKey(v)
+  const pick=choice(w,p,{id:'workshop/road-cargo/'+v.id+'/'+v.revision},roadVehicleLabel(v)+' · '+spec.label,q)
+  list.push(pick('road-cargo-close:'+v.id,spec.bedEnd===undefined?'Закрыть грузовой отсек':'Завершить доступ к кузову',.5,()=>{if(canReachVehicleBay(w,id,key))closeRoadCargo(w,v)},{manual:true}))
+ }
+ return list
+}
 export function roomOptions(w:World,id:string){
  const p=w.players[id]
  if(!p||!w.geo?.interiors||!p.online)return []
@@ -347,10 +360,10 @@ export function roomOptions(w:World,id:string){
    return pick('van-seat-'+seat,vanSeatLabel[seat]+' · '+name,0,()=>{if(!switchVanSeat(w,id,seat,generation))note(w,p,'Место изменилось · выберите снова')},{hands:0,manual:true,reason:switchVanSeatReason(w,id,seat)||undefined})
   })
  }
- if(p.track)return []
+ if(p.track)return roadCargoOptions(w,id)
  const f=floorAt(w,p)
  const list=f?nearbyFixtures(w,p).flatMap(v=>fixtureOptions(w,id,f,v)):[]
- list.push(...clinicOptions(w,id))
+ list.push(...clinicOptions(w,id),...roadCargoOptions(w,id))
  const van=w.sites[1],pane=reachableVanWindow(w,id),locked=vanLocked(w),reach=vanLockReach(w,id)
  if(reach){
   const generation=lockGeneration(w),pick=choice(w,p,{id:'workshop/van-lock/'+generation},'Замки фургона',pane?vanWindowPoint(w,pane):van)

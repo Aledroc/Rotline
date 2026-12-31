@@ -104,9 +104,11 @@ export function materialize(w:World,f:Interior,v:Fixture){
  }
  return roots
 }
+export function seedVehicleStore(w:World,b:Root,profile:Profile){
+ if(!b.tableVersion)populate(w,b.id,profile,{volume:b.capacityMl,maxLength:b.lengthMm,maxMass:b.maxLoadG,training:w.region==='training'},[b])
+}
 export function vehicleStore(w:World,b:Root){
- if(!b.tableVersion)populate(w,b.id,b.id.endsWith('glove')?'glove':'trunk',
-  {volume:b.capacityMl,maxLength:b.lengthMm,maxMass:b.maxLoadG,training:w.region==='training'},[b])
+ seedVehicleStore(w,b,b.id.endsWith('glove')?'glove':'trunk')
  b.opened=true;setLid(w,b,true)
 }
 export function quickTake(w:World,id:string,f:Interior,v:Fixture,index=0){

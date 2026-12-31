@@ -1,3 +1,4 @@
+import {roadCargoKey} from '../inventory/road-cargo.ts'
 import {nearRoadVehicle} from '../worldgen/road-control.ts'
 import {roadSeat,roadVehicleLabel,roadPrototype} from '../worldgen/road-vehicle-state.ts'
 /** Read-only options. No gameplay mutation, fake fuel, or hidden item lookup.
@@ -8,7 +9,7 @@ import {inVan} from '../worldgen/van-seats.ts'
 import {vanLocked} from '../inventory/van-lock.ts'
 import {nearVanHull} from '../worldgen/van-resources.ts'
 import {distance} from '../worldgen/spatial.ts'
-import {pumpOptions,exactIntentOf,type Intent} from '../interiors/actions.ts'
+import {pumpOptions,roadCargoOptions,exactIntentOf,type Intent} from '../interiors/actions.ts'
 import type {PrimaryTicket} from '../interiors/context.ts'
 import {reachablePumps,fuelLitres} from '../inventory/fuel-station.ts'
 import {stationStock} from '../worldgen/fuel-sites.ts'
@@ -46,7 +47,10 @@ export function quickOptions(w:World,id:string,view:InventoryView|undefined,hood
   const seat:QuickOption=ticket?{id:'seat',icon:inside?'exit':'seat',label:inside?'Выйти':ticket.label.includes('пассажиром')?'Пассажир':'За руль',detail:ticket.label,reason:ticket.reason,action:ticket.reason?undefined:{kind:'vehicle',ticket}}:unavailable('Сесть','seat','seat','Подойдите к двери')
   const refuel=pumpOptions(w,id).find(o=>o.op==='road-refuel:'+road.id)
   const station:QuickOption=refuel?{id:'station',icon:'pump',label:'Заправка АЗС',detail:refuel.tool??refuel.label,reason:refuel.reason,action:!refuel.reason?{kind:'room',intent:exactIntentOf(refuel)}:undefined}:unavailable('Заправка АЗС','pump','station',inside?'Сначала выйдите':'Подгоните машину к колонке')
-  return {title:roadVehicleLabel(road).toUpperCase(),subtitle:'Бензин '+fuelLitres(road.fuelMl)+' / '+fuelLitres(roadPrototype(road.kind).tank)+' · состояние '+road.condition+'%',options:[seat,station]}
+  const spec=roadPrototype(road.kind),key=roadCargoKey(road),access=!!view&&(view.roots.some(r=>r.id===key&&r.kind==='vehicle'&&!r.unavailable)||view.contacts.some(c=>c.id===key&&c.vehicle&&!c.reason))
+  const cargo:QuickOption={id:'cargo',icon:'cargo',label:spec.cargo.label,detail:spec.cargoLitres+' л · '+spec.cargo.maxLoadG/1000+' кг',reason:inside?'Сначала выйдите':road.driver||Math.abs(road.speed)>.05?'Остановите автомобиль и выйдите':!view?'Проверяем грузовой отсек…':!access?spec.cargo.bedEnd===undefined?'Подойдите к задней части':'Подойдите к открытому кузову':undefined,action:{kind:'cargo'}}
+  const close=roadCargoOptions(w,id).find(o=>o.op==='road-cargo-close:'+road.id)
+  return {title:roadVehicleLabel(road).toUpperCase(),subtitle:'Бензин '+fuelLitres(road.fuelMl)+' / '+fuelLitres(spec.tank)+' · состояние '+road.condition+'%',options:[seat,station,cargo,...(close&&access?[{id:'cargo-close',icon:'cargo' as const,label:spec.cargo.bedEnd===undefined?'Закрыть отсек':'Закончить осмотр',detail:close.label,action:{kind:'room' as const,intent:exactIntentOf(close)}}]:[])]}
  }
  const privateItems=quickPersonal(view),hands=p.carry.hands
  const water=privateItems.find(x=>!!x.v.fluid&&waterTypes.includes(x.v.fluid.type)&&x.v.fluid.ml>0&&x.v.fluid.quality>=80&&freshness(x.v)!=='spoiled')

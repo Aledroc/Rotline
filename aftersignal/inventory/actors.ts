@@ -1,3 +1,4 @@
+import {roadCargoVehicle} from './road-cargo.ts'
 import {isBedBase} from './bedding-shape.ts'
 import {freeHands} from '../survival/model.ts'
 import {capacityOf} from '../characters/growth.ts'
@@ -47,7 +48,7 @@ export function recoverable(w:World){
  }
  for(const b of Object.values(s.roots)){
   if(b.unavailable||b.owner||b.kind!=='ground'&&(!b.opened||!['fridge','furniture','vehicle'].includes(b.kind)))continue
-  const at=b.kind==='vehicle'?w.sites[1]:b.where
+  const at=b.kind==='vehicle'?(b.id==='van/trunk'||b.id==='van/glove'?w.sites[1]:roadCargoVehicle(w,b.id)):b.where
   if(at)for(const v of children(s,b))index(v,at,b.kind==='ground'&&b.label==='На земле')
  }
  w.lost=lost

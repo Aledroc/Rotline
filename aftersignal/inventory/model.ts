@@ -67,6 +67,6 @@ export type InventoryView={
  sizes:Record<string,{massG:number,volumeMl:number,useMs?:number,info?:string[]}>,rev:number,roots:Root[],items:Thing[],near:GroundItem[],carry:Carry,personal:string[],money:number,
  quotes?:Record<string,{value:number,buy:boolean}>,trader?:number,
  workshop?:VanWorkshopView,craftHeat?:boolean,work?:{start:number,until:number,label:string,commandId:string},pinned:string[],alerts:string[],
- contacts:{id:string,rev:number,label:string,ms:number,reason?:string,section?:number,break?:boolean}[]
+ contacts:{id:string,rev:number,label:string,ms:number,reason?:string,section?:number,break?:boolean,vehicle?:true}[]
 }
 

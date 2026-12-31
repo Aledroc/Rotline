@@ -1,3 +1,4 @@
+import type {Profile} from '../inventory/profiles.ts'
 /** Native civilian vehicle prototypes. Metres, litres in ml, 20Hz shared
  * swept dynamics. +X nose, +Y driver's side. No manufactured map geometry. */
 export const sedanBounds={halfLength:2.20,halfWidth:.92,height:1.46} as const
@@ -6,7 +7,9 @@ export const sedanTank=45000,sedanMaxSpeed=12
 export type SeatPrototype={doorX:number,side:-1|1,windowSide:-1|1,row:number}
 type Bounds={halfLength:number,halfWidth:number,height:number}
 type Physics={ [K in keyof typeof sedanPhysics]:number }
-export type RoadPrototype={label:string,bounds:Bounds,physics:Physics,tank:number,speed:number,idleMl:number,travelMl:number,impact:number,seats:readonly SeatPrototype[],cargoLitres:number,minRoadWidth:number}
+type CargoSpec={lengthMm:number,maxLoadG:number,profile:Profile,label:string,bedEnd?:number,searchMs:number}
+const cargo=(lengthMm:number,maxLoadG:number,profile:Profile,label='Багажник',bedEnd?:number,searchMs=2200):CargoSpec=>({lengthMm,maxLoadG,profile,label,bedEnd,searchMs})
+export type RoadPrototype={label:string,bounds:Bounds,physics:Physics,tank:number,speed:number,idleMl:number,travelMl:number,impact:number,seats:readonly SeatPrototype[],cargoLitres:number,cargo:CargoSpec,minRoadWidth:number}
 const row=(x:number,n:number,entry?:-1|1):SeatPrototype[]=>[{doorX:x,side:entry??1,windowSide:1,row:n},{doorX:x,side:entry??-1,windowSide:-1,row:n}]
 const front=(x:number)=>row(x,0)
 function prototype(label:string,bounds:Bounds,params:Omit<RoadPrototype,'label'|'bounds'|'physics'>&{physics:Omit<Physics,'halfLength'|'halfWidth'|'sweep'>}):RoadPrototype{
@@ -14,21 +17,21 @@ function prototype(label:string,bounds:Bounds,params:Omit<RoadPrototype,'label'|
  return {label,bounds,...rest,physics:{...physics,halfLength:bounds.halfLength,halfWidth:bounds.halfWidth,sweep:.12}}
 }
 export const roadPrototypes={
- sedan:{label:'Седан',bounds:sedanBounds,physics:sedanPhysics,tank:sedanTank,speed:sedanMaxSpeed,idleMl:.20,travelMl:.65,impact:.24,seats:front(.38),cargoLitres:430,minRoadWidth:5},
- hatchback:prototype('Хэтчбек',{halfLength:1.93,halfWidth:.85,height:1.59},{tank:38000,speed:11.2,idleMl:.16,travelMl:.49,impact:.27,seats:[...front(.40),...row(-.70,1)],cargoLitres:300,minRoadWidth:4.8,physics:{maxReverse:4.4,accel:9.1,brake:22,idleBrake:25,minTurnRadius:2.25,maxYawRate:2.3}}),
- coupe:prototype('Купе',{halfLength:2.22,halfWidth:.91,height:1.30},{tank:48000,speed:14.4,idleMl:.22,travelMl:.76,impact:.26,seats:front(.12),cargoLitres:250,minRoadWidth:5,physics:{maxReverse:5.0,accel:11.0,brake:23,idleBrake:24,minTurnRadius:2.45,maxYawRate:2.35}}),
- pickup:prototype('Пикап',{halfLength:2.57,halfWidth:1.01,height:1.88},{tank:65000,speed:10.3,idleMl:.27,travelMl:.93,impact:.19,seats:front(.62),cargoLitres:960,minRoadWidth:5.4,physics:{maxReverse:4.3,accel:7.0,brake:18,idleBrake:21,minTurnRadius:3.0,maxYawRate:1.9}}),
- wagon:prototype('Универсал',{halfLength:2.37,halfWidth:.94,height:1.62},{tank:55000,speed:11.6,idleMl:.21,travelMl:.71,impact:.23,seats:[...front(.43),...row(-.78,1)],cargoLitres:620,minRoadWidth:5.1,physics:{maxReverse:4.5,accel:8.1,brake:21,idleBrake:23,minTurnRadius:2.7,maxYawRate:2.0}}),
- suv:prototype('Внедорожник',{halfLength:2.42,halfWidth:1.035,height:1.98},{tank:70000,speed:10.7,idleMl:.28,travelMl:.96,impact:.18,seats:[...front(.42),...row(-.81,1)],cargoLitres:720,minRoadWidth:5.4,physics:{maxReverse:4.4,accel:7.4,brake:19,idleBrake:21,minTurnRadius:3.0,maxYawRate:1.9}}),
+ sedan:{label:'Седан',bounds:sedanBounds,physics:sedanPhysics,tank:sedanTank,speed:sedanMaxSpeed,idleMl:.20,travelMl:.65,impact:.24,seats:front(.38),cargoLitres:430,cargo:cargo(1100,150000,'trunk'),minRoadWidth:5},
+ hatchback:prototype('Хэтчбек',{halfLength:1.93,halfWidth:.85,height:1.59},{tank:38000,speed:11.2,idleMl:.16,travelMl:.49,impact:.27,seats:[...front(.40),...row(-.70,1)],cargoLitres:300,cargo:cargo(900,120000,'trunk'),minRoadWidth:4.8,physics:{maxReverse:4.4,accel:9.1,brake:22,idleBrake:25,minTurnRadius:2.25,maxYawRate:2.3}}),
+ coupe:prototype('Купе',{halfLength:2.22,halfWidth:.91,height:1.30},{tank:48000,speed:14.4,idleMl:.22,travelMl:.76,impact:.26,seats:front(.12),cargoLitres:250,cargo:cargo(800,100000,'luggage'),minRoadWidth:5,physics:{maxReverse:5.0,accel:11.0,brake:23,idleBrake:24,minTurnRadius:2.45,maxYawRate:2.35}}),
+ pickup:prototype('Пикап',{halfLength:2.57,halfWidth:1.01,height:1.88},{tank:65000,speed:10.3,idleMl:.27,travelMl:.93,impact:.19,seats:front(.62),cargoLitres:960,cargo:cargo(1850,700000,'technical','Открытый кузов',-.70,2000),minRoadWidth:5.4,physics:{maxReverse:4.3,accel:7.0,brake:18,idleBrake:21,minTurnRadius:3.0,maxYawRate:1.9}}),
+ wagon:prototype('Универсал',{halfLength:2.37,halfWidth:.94,height:1.62},{tank:55000,speed:11.6,idleMl:.21,travelMl:.71,impact:.23,seats:[...front(.43),...row(-.78,1)],cargoLitres:620,cargo:cargo(1550,250000,'domestic'),minRoadWidth:5.1,physics:{maxReverse:4.5,accel:8.1,brake:21,idleBrake:23,minTurnRadius:2.7,maxYawRate:2.0}}),
+ suv:prototype('Внедорожник',{halfLength:2.42,halfWidth:1.035,height:1.98},{tank:70000,speed:10.7,idleMl:.28,travelMl:.96,impact:.18,seats:[...front(.42),...row(-.81,1)],cargoLitres:720,cargo:cargo(1500,280000,'camping'),minRoadWidth:5.4,physics:{maxReverse:4.4,accel:7.4,brake:19,idleBrake:21,minTurnRadius:3.0,maxYawRate:1.9}}),
  // The two rear rows of the MPV enter via the same real sliding door on
  // their side; seat window positions remain independent of that door.
- minivan:prototype('Минивэн',{halfLength:2.52,halfWidth:1.01,height:1.94},{tank:65000,speed:10.6,idleMl:.26,travelMl:.86,impact:.20,seats:[...front(.72),...row(-.50,1),...row(-.50,2)],cargoLitres:490,minRoadWidth:5.4,physics:{maxReverse:4.3,accel:7.1,brake:19,idleBrake:21,minTurnRadius:3.1,maxYawRate:1.86}}),
+ minivan:prototype('Минивэн',{halfLength:2.52,halfWidth:1.01,height:1.94},{tank:65000,speed:10.6,idleMl:.26,travelMl:.86,impact:.20,seats:[...front(.72),...row(-.50,1),...row(-.50,2)],cargoLitres:490,cargo:cargo(1250,320000,'luggage'),minRoadWidth:5.4,physics:{maxReverse:4.3,accel:7.1,brake:19,idleBrake:21,minTurnRadius:3.1,maxYawRate:1.86}}),
  // One actual wide passenger entrance on right. Six rear positions, with
  // independent left/right glazing, board through this common door.
- minibus:prototype('Микроавтобус',{halfLength:2.93,halfWidth:1.07,height:2.43},{tank:80000,speed:9.6,idleMl:.33,travelMl:1.16,impact:.16,seats:[...front(.98),...row(-.12,1,-1),...row(-.12,2,-1),...row(-.12,3,-1)],cargoLitres:580,minRoadWidth:5.7,physics:{maxReverse:3.9,accel:5.8,brake:16,idleBrake:19,minTurnRadius:3.5,maxYawRate:1.6}}),
- ambulance:prototype('Скорая помощь',{halfLength:2.78,halfWidth:1.10,height:2.58},{tank:75000,speed:10.0,idleMl:.32,travelMl:1.06,impact:.17,seats:front(1.18),cargoLitres:1250,minRoadWidth:5.9,physics:{maxReverse:4.1,accel:6.6,brake:17.5,idleBrake:20,minTurnRadius:3.4,maxYawRate:1.65}}),
- boxtruck:prototype('Фургон-грузовик',{halfLength:3.13,halfWidth:1.18,height:2.95},{tank:105000,speed:9.0,idleMl:.40,travelMl:1.45,impact:.13,seats:front(1.90),cargoLitres:3350,minRoadWidth:6.3,physics:{maxReverse:3.6,accel:5.1,brake:15.5,idleBrake:18,minTurnRadius:4.1,maxYawRate:1.45}}),
- flatbed:prototype('Бортовой грузовик',{halfLength:3.28,halfWidth:1.18,height:2.35},{tank:100000,speed:9.3,idleMl:.38,travelMl:1.32,impact:.14,seats:front(2.04),cargoLitres:4100,minRoadWidth:6.2,physics:{maxReverse:3.7,accel:5.6,brake:16,idleBrake:18,minTurnRadius:3.9,maxYawRate:1.5}})
+ minibus:prototype('Микроавтобус',{halfLength:2.93,halfWidth:1.07,height:2.43},{tank:80000,speed:9.6,idleMl:.33,travelMl:1.16,impact:.16,seats:[...front(.98),...row(-.12,1,-1),...row(-.12,2,-1),...row(-.12,3,-1)],cargoLitres:580,cargo:cargo(1350,420000,'service'),minRoadWidth:5.7,physics:{maxReverse:3.9,accel:5.8,brake:16,idleBrake:19,minTurnRadius:3.5,maxYawRate:1.6}}),
+ ambulance:prototype('Скорая помощь',{halfLength:2.78,halfWidth:1.10,height:2.58},{tank:75000,speed:10.0,idleMl:.32,travelMl:1.06,impact:.17,seats:front(1.18),cargoLitres:1250,cargo:cargo(2200,700000,'infirmary','Медицинский отсек',undefined,3000),minRoadWidth:5.9,physics:{maxReverse:4.1,accel:6.6,brake:17.5,idleBrake:20,minTurnRadius:3.4,maxYawRate:1.65}}),
+ boxtruck:prototype('Фургон-грузовик',{halfLength:3.13,halfWidth:1.18,height:2.95},{tank:105000,speed:9.0,idleMl:.40,travelMl:1.45,impact:.13,seats:front(1.90),cargoLitres:3350,cargo:cargo(3000,1500000,'warehouse_bulk','Грузовой отсек',undefined,3200),minRoadWidth:6.3,physics:{maxReverse:3.6,accel:5.1,brake:15.5,idleBrake:18,minTurnRadius:4.1,maxYawRate:1.45}}),
+ flatbed:prototype('Бортовой грузовик',{halfLength:3.28,halfWidth:1.18,height:2.35},{tank:100000,speed:9.3,idleMl:.38,travelMl:1.32,impact:.14,seats:front(2.04),cargoLitres:4100,cargo:cargo(3200,1800000,'hardware_bulk','Открытый кузов',.58,2600),minRoadWidth:6.2,physics:{maxReverse:3.7,accel:5.6,brake:16,idleBrake:18,minTurnRadius:3.9,maxYawRate:1.5}})
 } satisfies Record<string,RoadPrototype>
 export type RoadVehicleKind=keyof typeof roadPrototypes
 export const roadKinds=Object.keys(roadPrototypes) as RoadVehicleKind[]

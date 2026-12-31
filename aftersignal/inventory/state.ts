@@ -1,3 +1,4 @@
+import {initializeRoadCargo} from './road-cargo.ts'
 import {initializeVanWindows} from '../worldgen/van-windows.ts'
 import {initializeWheels} from '../worldgen/van-wheels.ts'
 import {newId} from '../uuid.ts'
@@ -61,10 +62,11 @@ export function legacyRemains(w:World,body:World['dead'][number]){
  body.root=root.id
  return root
 }
-export function initialize(w:World,secret?:string){
+export function initialize(w:World,secret?:string,legacy=false){
  if(!w.store){
   w.store=ledger(secret??newId())
   initialSupplies(w,w.store)
+  initializeRoadCargo(w,legacy)
  }
  caravan(w)
  for(const id of Object.keys(w.players))equip(w,id)
@@ -86,7 +88,8 @@ function ensureVanPart(s:Ledger,def:string){
 }
 export function restoreInventory(w:World){
  if(w.store)verify(w.store)
- const s=initialize(w)
+ const s=initialize(w,undefined,true)
+ initializeRoadCargo(w,true)
  if(w.geo&&!w.driver){delete s.van.electricalLocked;delete s.van.oilLocked}
  if(w.geo){ensureVanPart(s,'auto_03');ensureVanPart(s,'auto_04');ensureVanPart(s,'auto_05');ensureVanPart(s,'auto_08');ensureVanPart(s,'auto_11');s.van.engineCondition??=100;s.van.frontBody??=100;initializeWheels(s);initializeVanWindows(s)}
  // Repair old first-section-only empty flags using already saved roots.

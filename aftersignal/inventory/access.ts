@@ -1,3 +1,4 @@
+import {roadCargoVehicle,openRoadCargo} from './road-cargo.ts'
 import {roadSeat} from '../worldgen/road-vehicle-state.ts'
 import {vanLocked} from './van-lock.ts'
 import {canReachVehicleBay,vehicleBayApproach,cargoOpenCue} from './van-cargo.ts'
@@ -47,9 +48,10 @@ export function adjacent(w:World,id:string){
   if(b.unavailable||b.owner)continue
   if(b.kind==='market'&&inReach(w,id,w.sites[2])){roots.push(b);continue}
   if(b.kind==='vehicle'&&vehicleBayApproach(w,id,b.id)){
-   if(vanLocked(w)){contacts.push({id:b.id,rev:b.rev,label:b.label,ms:0,reason:'Фургон заперт · нужен ключ'});continue}
+   const road=roadCargoVehicle(w,b.id)
+   if(!road&&vanLocked(w)){contacts.push({id:b.id,rev:b.rev,label:b.label,ms:0,reason:'Фургон заперт · нужен ключ'});continue}
    if(b.opened&&b.open)roots.push(b)
-   else contacts.push({id:b.id,rev:b.rev,label:b.label,ms:b.opened?250:b.searchMs!})
+   else contacts.push({id:b.id,rev:b.rev,label:b.label,ms:b.opened?250:b.searchMs!,...(road?{vehicle:true as const}:{})})
   }else if((b.kind==='ground'||b.kind==='remains')&&b.where&&b.contents.length&&inReach(w,id,b.where))roots.push(b)
  }
  if(armPain(p)>=45)for(const contact of contacts)if(!contact.break&&contact.ms)contact.ms=Math.round(contact.ms*1.35)
@@ -96,7 +98,9 @@ export function search(w:World,id:string,intent:Request){
   if(!canReachVehicleBay(w,id,vehicle.id)||intent.type!=='Search')return 'NO_ACCESS'
   const was=vehicle.open
   vehicleStore(w,vehicle)
-  if(w.geo&&vehicle.id==='van/trunk'&&!was)cargoOpenCue(w)
+  const road=roadCargoVehicle(w,vehicle.id)
+  if(road)openRoadCargo(w,road)
+  else if(w.geo&&vehicle.id==='van/trunk'&&!was)cargoOpenCue(w)
   return ''
  }
  const v=nearbyFixtures(w,p).find(a=>a.id===r.id),f=floorAt(w,p)

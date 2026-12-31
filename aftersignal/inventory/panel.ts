@@ -485,7 +485,7 @@ export function inventoryPanel(send:(packet:object)=>void,toggleCode=()=> 'KeyI'
   if(personalKey){const b=roots.get(personalKey)??items.get(personalKey);if(b)renderContents(b,list,query)}
   else for(const r of personal){if(r.contents.length||!['body','hands','sling'].includes(r.kind))renderContents(r,list,query)}
   const nearRoots=current.roots.filter(r=>!current!.personal.includes(r.id)&&(page!==2||r.kind==='vehicle'))
-  const nearContacts=current.contacts.filter(c=>page!==2||c.id.startsWith('van/'))
+  const nearContacts=current.contacts.filter(c=>page!==2||c.vehicle||c.id.startsWith('van/'))
   const contactKey=(c:InventoryView['contacts'][number])=>'contact/'+c.id+'/'+(c.break?'break':c.section??0)
   const near:Choice[]=[{id:'',label:'Всё рядом',icon:'▤'},...nearRoots.map(r=>({id:r.id,label:r.label,icon:'▣',container:r})),
    ...nearContacts.filter(c=>!c.break).map(c=>({id:contactKey(c),label:c.label,icon:'▧',contact:c}))]
@@ -502,7 +502,7 @@ export function inventoryPanel(send:(packet:object)=>void,toggleCode=()=> 'KeyI'
    for(const r of nearRoots)renderContents(r,nearList,query)
    if(!query)contacts(nearList,b=>nearContacts.includes(b))
   }
-  if(!nearList.childElementCount)nearList.append(node('div',page===2?'Подойдите к фургону.':'Рядом нет доступных контейнеров.','hint'))
+  if(!nearList.childElementCount)nearList.append(node('div',page===2?'Подойдите к грузовому отсеку.':'Рядом нет доступных контейнеров.','hint'))
   if(!list.childElementCount)list.append(node('div','Нет вещей','hint'))
   const selected=nearKey&&(roots.get(nearKey)??items.get(nearKey))
   $('kitNearbyWeight').textContent=selected?grams(current.sizes[selected.id]?.massG??0):nearRoots.length+' конт. · '+nearContacts.filter(c=>!c.break).length+' осмотр.'

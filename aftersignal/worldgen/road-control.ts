@@ -1,3 +1,4 @@
+import {closeRoadCargo,roadCargoRear} from '../inventory/road-cargo.ts'
 import {around,stream,byId} from './spatial.ts'
 import type {Road} from './roads.ts'
 import {visible,type World,type Point} from '../sim.ts'
@@ -61,6 +62,7 @@ export function spawnRoadVehicles(w:World,scene:Scene,requested=roadParkingTarge
   !parked.some(q=>Math.hypot(q.x-v.x,q.y-v.y)<22||hullOverlap(q,roadBounds(q),v,roadBounds(v)))&&
   carObstruction(scene,v,{x:Math.cos(v.yaw),y:Math.sin(v.yaw)},roadBounds(v).halfLength,roadBounds(v).halfWidth)===undefined&&
   roadPrototype(v.kind).seats.every((_,seat)=>{const p=roadDoorPoint(v,seat);return onMap(scene,p,.41)&&traversable(scene,w,v,p,'walk')})&&
+  onMap(scene,roadCargoRear(v),.41)&&traversable(scene,w,v,roadCargoRear(v),'walk')&&
   [-1,1].some(sign=>(roadBounds(v).halfLength>2.65?[.35,.70,1.05,1.4,1.75,2.1]:[.35,.70,1.05]).every(m=>{const q={...at(v,m*sign,0),yaw:v.yaw};return carObstruction(scene,q,{x:Math.cos(v.yaw),y:Math.sin(v.yaw)},roadBounds(v).halfLength,roadBounds(v).halfWidth)===undefined&&!parked.some(a=>hullOverlap(a,roadBounds(a),q,roadBounds(v)))&&!hullOverlap(q,roadBounds(v),w.sites[1],vanPhysics)}))
  // Preserve the known useful nearest starter, when a real valid lane exists.
  for(const r of scene.roads.query(around(origin,110))){
@@ -128,6 +130,7 @@ function boardingReason(w:World,id:string,v:RoadVehicle,seat:number|undefined){
 }
 export function boardRoad(w:World,id:string,v:RoadVehicle,seat:number,revision:number){
  if(!w.roadVehicles?.includes(v)||v.revision!==revision||boardingReason(w,id,v,seat))return false
+ if(seat===0)closeRoadCargo(w,v)
  setRoadSeat(v,seat,id);if(seat===0)v.speed=0
  v.revision++;const p=w.players[id];Object.assign(p,position(v));p.aiming=false;p.motion.pace=0;p.motion.quiet=false
  return true
@@ -197,7 +200,7 @@ export function restoreRoadVehicles(w:World,scene?:Scene){
  if(!scene||!Array.isArray(w.roadVehicles)||w.roadVehicles.length>roadVehicleLimit)throw Error('Повреждены дорожные машины')
  const ids=new Set<string>(),actors=new Set<string>(),checked:RoadVehicle[]=[]
  for(const v of w.roadVehicles){
-  if(!validRoadKind(v.kind))throw Error('Неизвестный тип автомобиля '+v.kind)
+  if(!validRoadKind(v.kind)||v.cargoOpen!==undefined&&v.cargoOpen!==true)throw Error('Неизвестный тип автомобиля '+v.kind)
   const model=roadPrototype(v.kind),bounds=model.bounds,rear=model.seats.length-2
   if(typeof v.id!=='string'||!new RegExp('^road/'+v.kind+'/[1-9][0-9]?$').test(v.id)||ids.has(v.id)||![v.x,v.y,v.yaw,v.speed,v.condition,v.fuelMl,v.revision].every(Number.isFinite)||!onMap(scene,v,radius(v))||v.level!==0||!Number.isSafeInteger(v.revision)||v.revision<0||!Number.isInteger(v.condition)||v.condition<0||v.condition>100||!Number.isInteger(v.fuelMl)||v.fuelMl<0||v.fuelMl>model.tank||v.fuelRemainder!==undefined&&(!Number.isFinite(v.fuelRemainder)||v.fuelRemainder<0||v.fuelRemainder>=1)||typeof v.driver!=='string'||typeof v.passenger!=='string'||rear>0&&(!Array.isArray(v.rearPassengers)||v.rearPassengers.length!==rear||!v.rearPassengers.every(id=>typeof id==='string'))||rear===0&&v.rearPassengers!==undefined)throw Error('Повреждён транспорт '+v.id)
   if(v.track){const lane=streetsOf(scene).byLane.get(v.track.lane);if(!lane||!Number.isFinite(v.track.deck)||!vanFitsLane(v,lane,model.physics))throw Error('Повреждён уровень автомобиля')}
