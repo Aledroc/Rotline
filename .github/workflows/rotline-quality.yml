@@ -22,7 +22,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 2
+          fetch-depth: 3
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
@@ -34,12 +34,12 @@ jobs:
         run: |
           npm run build
           if [[ "$GITHUB_EVENT_NAME" != push ]] || ! git log -1 --format=%s | grep -Fq '[browser retry]'; then npm test; fi
-      - name: Scenario 2 - exact perception locality A/B clustered/scattered 32/64
+      - name: Scenario 2 - isolated exact player-roster A/B clustered/scattered 32/64
         if: (success() || failure()) && !contains(github.event.head_commit.message, '[browser retry]')
         run: |
           set -o pipefail
           baseline="${RUNNER_TEMP}/rotline-before"
-          git worktree add --detach "$baseline" HEAD^
+          git worktree add --detach "$baseline" a5b301c2d66d142580d471df1dc2b15d017ecf0d
           ln -s "$PWD/node_modules" "$baseline/aftersignal/node_modules"
           for layout in clustered scattered; do
             (cd "$baseline/aftersignal" && ROTLINE_PROFILE_DELTA=1 ROTLINE_PROFILE_SIM=1 ROTLINE_PROFILE_AOI_TEST=1 ROTLINE_PROFILE_LAYOUT="$layout" ROTLINE_PROFILE_AOI=0 ROTLINE_PROFILE_COUNTS=32,64 node tools/profile-live-server.mjs) | tee "${RUNNER_TEMP}/rotline-profile-$layout-before.log"

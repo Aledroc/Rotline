@@ -93,3 +93,5 @@ Accepted [CI 52893640189](https://github.com/Aledroc/Rotline/actions/runs/528936
 
 ### Q0.2 CPU4/5 · exact perception locality
 Existing Rotline SpatialIndex and scene immutable geometry; CDDA creature_tracker location index/sight cache principle and RBush/Mirror MIT reviewed in CPU3/AOI. No external implementation copied. Local interior vision broad phase on large prepared floors (only static walls/fixtures, exact blockers/current patch), per-tick player grid for genuinely dispersed groups (original ordered candidate evaluation and progress decay, no behavior reduction; dense/small fall back). Exact tests and actual paired server measurements pending.
+
+Combined first CI 52894316002: dense64 regression (perception31.53→37.76, tick59.46→63.55), scattered promising but build test signature issue; CPU4 rejected, restore verified interior source and test. Isolate CPU5 only and remeasure same main parent, no regression acceptance.
