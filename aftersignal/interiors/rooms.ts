@@ -5,8 +5,8 @@ import {box,boxInside,centre,depth,enclosed,grid,inward,below,local,mid,width,wo
 import type {Design,Interior,Partition,Zone} from './model.ts'
 import {modules,type RoomKind} from './presets.ts'
 import {openProgram,type OpenProgram} from './open-program.ts'
-import {compactInteriorVersion,openInteriorVersion} from './model.ts'
-import {residentialRooms} from './residential.ts'
+import {compactInteriorVersion,openInteriorVersion,clinicalInterior} from './model.ts'
+import {residentialRooms,clinicalBranchRooms} from './residential.ts'
 
 export type Bay={bounds:Bounds,side:number,door:number,kind?:RoomKind,extra?:number,ref?:string,open?:true}
 const point=(x:number,y:number)=>({x,y})
@@ -36,7 +36,7 @@ function limitsFor(d:Design,b:Bounds,rect:boolean){
 }
 function split(d:Design,f:Interior,l:number,r:number,y:number,side:number,rect:boolean,open=false){
  const b=d.outline.bounds
- const high=side>0?b.top:b.bottom
+ const high=clinicalInterior(d)?(side>0?Math.min(b.top,y+9):Math.max(b.bottom,y-9)):side>0?b.top:b.bottom
  const room=(end:number)=>box(l,Math.min(end,y),r,Math.max(end,y))
  const depthMax=Math.abs(high-y)
  if(depthMax<2.5||l+.1>=r)return
@@ -295,11 +295,11 @@ export function divide(d:Design,f:Interior,attempt:number):Bay[]{
  }
  const choices=p.rooms.slice()
  for(const b of availableRooms){
-  let k=choices.shift()??(p.kind==='apartments'||p.kind==='hotel'?'bedroom':p.kind==='hospital'?'ward':'utility')
+  let k=choices.shift()??(clinicalInterior(d)?(['ward','ward','exam','post','linen','bath','service'] as RoomKind[])[availableRooms.indexOf(b)%7]:p.kind==='apartments'||p.kind==='hotel'?'bedroom':p.kind==='hospital'?'ward':'utility')
   if(k==='ward'&&(width(b.bounds)-.2)*(depth(b.bounds)-.2)<8)k='treatment'
   b.kind=k
  }
- return bays
+ return clinicalInterior(d)?clinicalBranchRooms(d,f,bays,attempt):bays
 }
 function vertical(f:Interior,z:Zone,x:number,y:number,u:number){
  const ranges=[{y,u}]

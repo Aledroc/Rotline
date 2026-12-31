@@ -105,7 +105,7 @@ function waypoints(f:Interior,goals:Goal[],r:number){
  return result
 }
 /** Prove reachability with actual unobstructed segments. Use a fine grid for concave and narrow detours. */
-export function disconnected(f:Interior,cart=false){
+export function disconnected(f:Interior,cart=false,extended=false){
  const r=cart?.45:.32
  const goals=f.goals.filter(q=>!cart||q.cart)
  if(!goals.length)return
@@ -138,7 +138,12 @@ export function disconnected(f:Interior,cart=false){
   if(!more){
    const target=left[0].local
    const near=reached.reduce((best,p)=>distance(p,target)<distance(best,target)?p:best)
-   if(!localSearch(f,near,target,r,.25,f.attempt>=7?3200:340))return left[0]
+   // Large clinical wings can legitimately require a long detour around
+   // multiple real doors. Preserve the existing strict geometric proof,
+   // just allow a bounded generation-time search from more than one
+   // proven connected point instead of treating a budget miss as a wall.
+   if(extended){const candidates=reached.slice().sort((a,b)=>distance(a,target)-distance(b,target)).slice(0,3);if(!candidates.some(q=>localSearch(f,q,target,r,.25,3200)))return left[0]}
+   else if(!localSearch(f,near,target,r,.25,f.attempt>=7?3200:340))return left[0]
    reached.push(target);left.shift()
    more=true
   }

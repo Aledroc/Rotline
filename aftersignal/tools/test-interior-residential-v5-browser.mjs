@@ -12,7 +12,7 @@ import {segmentDistance2} from '../worldgen/shape.ts'
 import {readyActor} from '../inventory/state.ts'
 import {playtest} from './playtest.mjs'
 
-const scene=buildScene(OSM[0].map.id),prior=sceneWithInteriors(scene,4),world=district(scene.map.header.id,scene)
+const scene=sceneWithInteriors(buildScene(OSM[0].map.id),5),prior=sceneWithInteriors(scene,4),world=district(scene.map.header.id,scene)
 world.mobs=[];assert.equal(world.geo.interiors,5)
 const floor=(s,id)=>floorOf(s,s.plans.get('osm/way/'+id+'@0/0/0'))
 const ids=[randomUUID(),randomUUID(),randomUUID()]

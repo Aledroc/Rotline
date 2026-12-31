@@ -10,7 +10,7 @@ import {enclosed,depth,width,world} from '../interiors/geometry.ts'
 import {floorCoverage} from '../interiors/coverage.ts'
 import {interiorPath,pass} from '../interiors/navigation.ts'
 import {segmentDistance2} from '../worldgen/shape.ts'
-import {INTERIOR_VERSION,COMPACT_INTERIOR_VERSION,type Interior} from '../interiors/model.ts'
+import {CONNECTED_INTERIOR_VERSION,COMPACT_INTERIOR_VERSION,type Interior} from '../interiors/model.ts'
 
 const original:Record<1|2|3,Record<string,string>>={
  "1": {
@@ -142,7 +142,7 @@ const originalV4:Record<string,string>={
 }
 
 test('OSM v5: actual residential floor connectivity and role variety, v4 exact and public layouts untouched',()=>{
- assert.equal(INTERIOR_VERSION,5)
+ assert.equal(CONNECTED_INTERIOR_VERSION,5)
  const families=new Set(packed.filter(p=>p.id in originalV4).map(p=>p.building))
  const layouts=Map.groupBy(packed.filter(p=>families.has(p.building)).map(inflatePlan),p=>p.building)
  let publicCount=0,domesticCount=0,oldFloors=0,oldOrphan=0,newOrphan=0,smallResidual=0

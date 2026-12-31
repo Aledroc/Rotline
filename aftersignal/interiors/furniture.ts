@@ -4,7 +4,7 @@ import {box,boxHit,boxInside,centre,depth,directions,enclosed,grid,inBox,local,m
 import {equipment,modules,palette,recipes,type FixtureKind,type RoomKind} from './presets.ts'
 import {reserved} from './design.ts'
 import {openProgram} from './open-program.ts'
-import {INTERIOR_VERSION,compactInteriorVersion,semanticInteriorVersion} from './model.ts'
+import {connectedInteriorVersion,clinicalInterior,compactInteriorVersion,semanticInteriorVersion} from './model.ts'
 import {pass} from './navigation.ts'
 import {roomEquipmentV3,roomEquipmentV5} from './room-kits.ts'
 import type {Binding,Design,Fixture,Interior,Zone} from './model.ts'
@@ -55,10 +55,10 @@ function patientStory(f:Interior,z:Zone){
 function place(f:Interior,z:Zone,kind:FixtureKind,b:Bounds,front:XY,slot:string,binding?:Binding){
  const {face,stand,approach}=shelf(b,front)
  if(!free(f,b,approach))return
- const hallRoutes=(z.kind==='hall'||z.open)?f.hallRoutes:undefined
+ const hallRoutes=(z.kind==='hall'||z.open)?f.hallRoutes:undefined,routeRadius=f.program.vehicle?.50:.36
  let connection:XY|undefined
  if(hallRoutes?.length){
-  if(hallRoutes.some(({a,b:end})=>boxHit(a,end,between(a,end),b,.36)))return
+  if(hallRoutes.some(({a,b:end})=>boxHit(a,end,between(a,end),b,routeRadius)))return
   // Check that a new stand can actually reach the existing common-space
   // walk route, and reserve that connection against subsequent furniture.
   const options=hallRoutes.flatMap(r=>[r.a,r.b]).sort((a,b)=>distance(a,stand)-distance(b,stand))
@@ -382,7 +382,7 @@ function furnishOpen(d:Design,f:Interior,hall:Zone){
  if(f.attempt<3&&area>105&&spec.style==='work'&&['warehouse','workshop'].includes(kind))kit.push(...Array.from({length:Math.min(6,Math.floor(area/55))},()=> 'pallet' as FixtureKind))
  let made=0
  for(const [i,object] of kit.entries()){
-  if(f.attempt>=3&&made>=(f.attempt>=6?2:4))break
+  if(!clinicalInterior(d)&&f.attempt>=3&&made>=(f.attempt>=6?2:4))break
   if(f.fixtures.some(v=>v.binding&&v.room===hall.id&&v.kind===object)){made++;continue}
   const start=Math.floor(stream(d.seed,'open-fitting-v2',hall.id,i)()*4),slot='open/'+i
   const island=f.attempt<4&&area>26&&(kind==='living'&&object==='table'||kind==='groceries'&&object==='shelf'||spec.style==='work'&&object==='pallet'||kind==='dining'&&object==='table'||kind==='office'&&object==='desk'||kind==='wash'&&['dryer','table','bench','basket'].includes(object))
@@ -398,14 +398,14 @@ export function furnish(d:Design,f:Interior){
   const bounds=z.bounds,area=(width(bounds)-.2)*(depth(bounds)-.2)
   const neighbors=roomList.filter(t=>z!==t&&touches(t.bounds,z.bounds,.1)).map(t=>t.kind as RoomKind)
   const kind=z.kind as RoomKind
-  const kit=d.interiorVersion===INTERIOR_VERSION&&hall.openKind==='living'?roomEquipmentV5(z.id,kind,area,windowIn(d,z),neighbors,d.seed):compactInteriorVersion(d.interiorVersion)&&hall.openKind==='living'&&kind==='living'?['couch','table','chair','chair','shelf'] as FixtureKind[]:(semanticInteriorVersion(d.interiorVersion)?roomEquipmentV3:equipment)(z.id,kind,area,windowIn(d,z),neighbors,d.seed)
+  const kit=connectedInteriorVersion(d.interiorVersion)&&hall.openKind==='living'?roomEquipmentV5(z.id,kind,area,windowIn(d,z),neighbors,d.seed):compactInteriorVersion(d.interiorVersion)&&hall.openKind==='living'&&kind==='living'?['couch','table','chair','chair','shelf'] as FixtureKind[]:(semanticInteriorVersion(d.interiorVersion)?roomEquipmentV3:equipment)(z.id,kind,area,windowIn(d,z),neighbors,d.seed)
   if(z.open&&kind==='kitchen')kit.sort((a,b)=>Number(b==='table')-Number(a==='table'))
   let made=0
   for(const [i,name] of kit.entries()){
    if((name==='pharmacy'||name==='maintenance')&&f.fixtures.some(v=>v.room===z.id&&v.kind===name&&v.binding)){
     made++;continue
    }
-   if(f.attempt>=3&&made>=(f.attempt>=6?1:3)&&name!=='cot'&&!(compactInteriorVersion(d.interiorVersion)&&hall.openKind==='living'&&['bedroom','kitchen','bath','dining','study','living'].includes(kind)))continue
+   if(!clinicalInterior(d)&&f.attempt>=3&&made>=(f.attempt>=6?1:3)&&name!=='cot'&&!(compactInteriorVersion(d.interiorVersion)&&hall.openKind==='living'&&['bedroom','kitchen','bath','dining','study','living'].includes(kind)))continue
    const start=Math.floor(stream(d.seed,'fitting',z.id,i)()*4)
    const obj=decorate(d,f,z,name,'slot/'+i,(start+f.attempt)%4)
    if(obj)made++

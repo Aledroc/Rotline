@@ -2,7 +2,7 @@ import {between,distance,stream,touches,type Bounds,type XY} from '../worldgen/s
 import {distance2,inShape} from '../worldgen/shape.ts'
 import {reserved} from './design.ts'
 import {below,box,boxHit,centre,depth,enclosed,grid,inward,insideSegment,width} from './geometry.ts'
-import {INTERIOR_VERSION,type Design,type Interior} from './model.ts'
+import {connectedInteriorVersion,clinicalInterior,type Design,type Interior} from './model.ts'
 import type {Bay} from './rooms.ts'
 import type {OpenProgram} from './open-program.ts'
 import type {RoomKind} from './presets.ts'
@@ -17,25 +17,25 @@ const profiles:Partial<Record<RoomKind,Pair[]>>={
  dining:[[7,6],[5,4.5],[3.75,3.75]],living:[[8,6],[5,4.5],[4.5,3.25],[3.75,3.25]],
  wash:[[5,4.5],[4,3.75],[3.25,3.25]],pantry:[[4.0,3.5],[3.5,3],[2.75,2.75]],utility:[[4.5,4.0],[3.5,3.0],[2.75,2.75]]
 }
-function doorSweep(b:Bounds,side:number,x:number){
- const y=side>0?b.bottom:b.top
- return box(x-.64,side>0?y-1.10:y-.83,x+.64,side>0?y+.83:y+1.10)
+function doorSweep(b:Bounds,side:number,x:number,clinical=false){
+ const y=side>0?b.bottom:b.top,half=clinical?.83:.64,outer=clinical?1.43:1.10,inner=clinical?1.05:.83
+ return box(x-half,side>0?y-outer:y-inner,x+half,side>0?y+inner:y+outer)
 }
 function doorAt(d:Design,f:Interior,b:Bounds,side:number,rooms:Bay[]){
  const y=side>0?b.bottom:b.top
  for(const ratio of [.5,.3,.7,.2,.8]){
   const x=grid(b.left+width(b)*ratio),inside={x,y:y+side*.8},outside={x,y:y-side*.8}
   if(x<b.left+.70||x>b.right-.70)continue
-  const sweep=doorSweep(b,side,x)
+  const sweep=doorSweep(b,side,x,clinicalInterior(d))
   if(!enclosed(d.outline,sweep,.10)||!inShape(inside,d.outline.shape)||!inShape(outside,d.outline.shape))continue
   if(rooms.some(v=>!v.open&&overlap(sweep,v.bounds))||f.fixtures.some(v=>touches(sweep,v.bounds,.05)||touches(sweep,v.approach)))continue
   return {x,sweep}
  }
 }
-function roomConflict(a:Bounds,b:Bay,open:boolean){
+function roomConflict(a:Bounds,b:Bay,open:boolean,clinical=false){
  const r=b.bounds
  if(overlap(a,r))return true
- if(!b.open&&overlap(a,doorSweep(r,b.side,b.door)))return true
+ if(!b.open&&overlap(a,doorSweep(r,b.side,b.door,clinical)))return true
  if(open||b.open)return false
  // Shared vertical walls are permitted. Offset walls must leave a real
  // passage; the existing partition builder merges a common vertical seam.
@@ -63,9 +63,9 @@ function dimensions(kind:RoomKind,large:boolean,attempt:number):Pair[]{
  * afterward at full precision. Keep one walkable route to each door clear
  * of new living-room furniture instead of solving a maze after decorating. */
 function circulation(d:Design,f:Interior,rooms:Bay[],keep=false):Interior['hallRoutes']|undefined{
- const complete=d.interiorVersion===INTERIOR_VERSION,shell=d.outline,b=shell.bounds,step=complete?Math.max(.375,inward(Math.max(width(b),depth(b))/110)):Math.max(.5,inward(Math.max(width(b),depth(b))/75)),radius=complete?.37:.43
+ const complete=connectedInteriorVersion(d.interiorVersion),clinical=clinicalInterior(d),shell=d.outline,b=shell.bounds,step=complete?Math.max(.375,inward(Math.max(width(b),depth(b))/110)):Math.max(.5,inward(Math.max(width(b),depth(b))/75)),radius=clinical?.50:complete?.37:.43
  const blocks=[...rooms.filter(v=>!v.open).map(v=>v.bounds),...f.fixtures.map(v=>v.bounds)]
- const pass=(a:XY,p:XY)=>insideSegment(shell,a,p,complete?.41:radius+.09)&&!blocks.some(v=>boxHit(a,p,between(a,p),v,radius))
+ const pass=(a:XY,p:XY)=>insideSegment(shell,a,p,clinical?.55:complete?.41:radius+.09)&&!blocks.some(v=>boxHit(a,p,between(a,p),v,radius))
  const points=f.goals.filter(g=>g.type==='entry'||g.type==='landing'||g.type==='reserved'||g.type==='furniture').map(g=>g.local)
  const targets=[...points,...rooms.filter(v=>!v.open).map(v=>({x:v.door,y:v.side>0?v.bounds.bottom-.78:v.bounds.top+.78})),...(complete?rooms.filter(v=>v.open).map(v=>centre(v.bounds)):[])]
  if(!targets.length)return
@@ -114,16 +114,19 @@ function circulation(d:Design,f:Interior,rooms:Bay[],keep=false):Interior['hallR
  }
  return routes
 }
+const clinicalDimensions:Partial<Record<RoomKind,Pair[]>>={
+ ward:[[9,8],[8,6.5],[6.5,5.75],[5.5,5]],exam:[[6.5,5.5],[5,4.5],[4.5,4]],treatment:[[7,6],[6,5],[4.5,4]],post:[[5.5,5],[4.5,4],[4,3.75]],linen:[[5.5,4.5],[4.5,4],[3.75,3.5]],bath:[[5,4.5],[4.5,4],[3.75,3.5]],service:[[6.5,5.5],[5,4.5],[4.5,4]],break:[[6,5],[5,4.5],[4,4]],waiting:[[8,6],[6,5],[4.5,4]],sterile:[[6,5],[5,4.5],[4,4]],medical:[[7,6],[6,5],[5,4.5]]
+}
 function findRoom(d:Design,f:Interior,rooms:Bay[],kind:RoomKind,cap:number,attempt:number,open=false):Candidate|undefined{
- const complete=d.interiorVersion===INTERIOR_VERSION,shell=d.outline,b=shell.bounds,large=d.plan.area>=250
- const step=Math.max(.5,inward(Math.max(width(b),depth(b))/32))
+ const complete=connectedInteriorVersion(d.interiorVersion),clinical=clinicalInterior(d),shell=d.outline,b=shell.bounds,large=d.plan.area>=250
+ const step=Math.max(.5,inward(Math.max(width(b),depth(b))/(clinical?24:32)))
  const vertices=shell.shape.flat().slice(0,128)
  const xs=vertices.map(v=>v[0]),ys=vertices.map(v=>v[1])
  const prevX=rooms.flatMap(v=>[v.bounds.left,v.bounds.right]),prevY=rooms.flatMap(v=>[v.bounds.bottom,v.bounds.top])
  const entry=d.points.main??centre(b)
- const ranked:Candidate[]=[],random=complete?stream(d.seed,'residential-shape-v5',d.plan.id,kind):undefined;let examined=0
- const base=dimensions(kind,large,attempt),variants:Pair[]=complete?base.flatMap(([w,h])=>{const width=grid(w+(random!()<.5?-.25:.25)),height=grid(h+(random!()<.5?-.25:.25));return width>=2.75&&height>=2.75?[[width,height] as Pair,[w,h] as Pair]:[[w,h] as Pair]}):base
- const limit=complete?40:24
+ const ranked:Candidate[]=[],random=complete?stream(d.seed,clinical?'clinical-shape-v6':'residential-shape-v5',d.plan.id,kind):undefined;let examined=0
+ const base=clinical?(clinicalDimensions[kind]??clinicalDimensions.service!).flatMap(([w,h])=>w===h?[[w,h] as Pair]:[[w,h],[h,w]] as Pair[]):dimensions(kind,large,attempt),variants:Pair[]=complete?base.flatMap(([w,h])=>{const width=grid(w+(random!()<.5?-.25:.25)),height=grid(h+(random!()<.5?-.25:.25));return width>=2.75&&height>=2.75?[[width,height] as Pair,[w,h] as Pair]:[[w,h] as Pair]}):base
+ const limit=clinical?20:complete?40:24
  for(const [w,h] of variants){
   if(w*h>cap+.01)continue
   const x0=positions(b.left+.108,b.right-.108,w,xs,prevX,step),y0=positions(b.bottom+.108,b.top-.108,h,ys,prevY,step)
@@ -131,7 +134,7 @@ function findRoom(d:Design,f:Interior,rooms:Bay[],kind:RoomKind,cap:number,attem
   placements: for(const x of x0)for(const y of y0){
    if(++examined>22000)break placements
    const q=box(x,y,x+w,y+h)
-   if(rooms.some(v=>roomConflict(q,v,open))||!enclosed(shell,q,.105)||reserved(d,q,.12)||
+   if(clinical&&f.spine&&touches(q,f.spine,.15)||rooms.some(v=>roomConflict(q,v,open,clinical))||!enclosed(shell,q,.105)||reserved(d,q,.12)||
     f.fixtures.some(v=>touches(v.bounds,q,.12)||touches(v.approach,q,.12)))continue
    const c=centre(q),boundary=(q:XY)=>Math.sqrt(Math.min(...shell.edges.map(e=>distance2(q,e.a,e.b))))
    const near=Math.min(boundary({x:c.x,y:q.bottom}),boundary({x:c.x,y:q.top}),boundary({x:q.left,y:c.y}),boundary({x:q.right,y:c.y}))
@@ -146,7 +149,7 @@ function findRoom(d:Design,f:Interior,rooms:Bay[],kind:RoomKind,cap:number,attem
     const facing=boundary({x:c.x,y:front})-boundary({x:c.x,y:back})
     const score=target*(attempt<3?.13:attempt<6?.04:-.08)+(near<.75?2.8:near<1.1?-.7:0)+(adjacent?1.5:0)+
       (open?0:Math.min(3,Math.max(-3,facing))*.42)+(privacy?1:-.5)*distance(c,entry)*.067+
-      (attempt%2?c.x:-c.x)*.012+(random?(random()-.5)*1.1:0)
+      (attempt%2?c.x:-c.x)*.012+(random?(random()-.5)*1.1:0)+(clinical&&f.spine?Math.min(16,Math.abs(c.y-centre(f.spine).y))*.25:0)
     if(ranked.length<limit||score>ranked.at(-1)!.score){
      ranked.push({score,bay:{bounds:q,side,door:door?.x??0,kind,...(open?{open:true as const}:{})}});ranked.sort((a,b)=>b.score-a.score);if(ranked.length>limit)ranked.pop()
     }
@@ -160,7 +163,7 @@ function findRoom(d:Design,f:Interior,rooms:Bay[],kind:RoomKind,cap:number,attem
  * at an arbitrary rear-bank line; hall furniture may use the whole contour.
  * Existing wall junctions and physical path/fixture validation remain authoritative. */
 export function residentialRooms(d:Design,f:Interior,attempt:number,spec:OpenProgram):Bay[]{
- const complete=d.interiorVersion===INTERIOR_VERSION,hall=f.zones[0],b=d.outline.bounds,areaTotal=d.plan.area
+ const complete=connectedInteriorVersion(d.interiorVersion),hall=f.zones[0],b=d.outline.bounds,areaTotal=d.plan.area
  hall.openKind=spec.kind;hall.label='Общая комната';hall.floor='home'
  f.openBounds=b
  if(attempt===8||areaTotal<22)return []
@@ -196,5 +199,25 @@ export function residentialRooms(d:Design,f:Interior,attempt:number,spec:OpenPro
  }
  f.hallRoutes=circulation(d,f,rooms,true)
  if(rooms.some(v=>v.kind==='living'))hall.label='Прихожая и проходы'
+ return rooms
+}
+
+/** V6 large hospital only. The existing actual central corridor and
+ * essential bindings are kept. Fit useful ward/service branches into the
+ * newly opened wings with the same residual-connectivity and exact shape
+ * proof as domestic v5; no blind long central-bank walls. */
+export function clinicalBranchRooms(d:Design,f:Interior,initial:Bay[],attempt:number):Bay[]{
+ const rooms=initial.slice(),total=d.plan.area
+ let available=total*(attempt<3?.62:attempt<6?.57:.52)-rooms.reduce((sum,z)=>sum+area(z.bounds),0)
+ const base:RoomKind[]=d.plan.level===0?['ward','ward','waiting','exam','sterile','ward','linen','break','bath','service']:['ward','ward','exam','ward','break','linen','bath','post','service','ward']
+ const before=circulation(d,f,rooms)
+ if(!before)return rooms
+ for(const kind of base){
+  if(rooms.length>=23||available<15)break
+  const candidate=findRoom(d,f,rooms,kind,available,attempt,kind==='waiting'||kind==='break')
+  if(!candidate)continue
+  rooms.push(candidate.bay);available-=area(candidate.bay.bounds)
+ }
+ f.hallRoutes=circulation(d,f,rooms,true)
  return rooms
 }

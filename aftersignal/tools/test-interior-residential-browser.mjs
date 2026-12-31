@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import {randomUUID} from 'node:crypto'
 import {OSM} from '../worldgen/catalog.ts'
 import {buildScene} from '../worldgen/loader.ts'
+import {sceneWithInteriors} from '../worldgen/scene.ts'
 import {district,spawnHero,clear} from '../sim.ts'
 import {floorOf,zoneAt} from '../interiors/layout.ts'
 import {local,world as project,mid} from '../interiors/geometry.ts'
@@ -10,7 +11,7 @@ import {roomOptions} from '../interiors/actions.ts'
 import {readyActor} from '../inventory/state.ts'
 import {playtest} from './playtest.mjs'
 
-const scene=buildScene(OSM[0].map.id),world=district(scene.map.header.id,scene)
+const scene=sceneWithInteriors(buildScene(OSM[0].map.id),4),world=district(scene.map.header.id,scene)
 world.mobs=[];assert.equal(world.geo.interiors,4)
 const home=floorOf(scene,scene.plans.get('osm/way/1056616220@0/0/0')),big=floorOf(scene,scene.plans.get('osm/way/1209337485@0/0/0'))
 assert.ok(home&&big)

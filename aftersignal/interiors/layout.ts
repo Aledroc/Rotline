@@ -7,7 +7,7 @@ import {joinFacade} from './junctions.ts'
 import {attachEquipment,furnish} from './furniture.ts'
 import {centre,local,mid,inBox,world} from './geometry.ts'
 import {disconnected,logicalAccess,pass} from './navigation.ts'
-import {INTERIOR_VERSION,COMPACT_INTERIOR_VERSION,compactInteriorVersion,SEMANTIC_INTERIOR_VERSION,OPEN_INTERIOR_VERSION,LEGACY_INTERIOR_VERSION} from './model.ts'
+import {INTERIOR_VERSION,CONNECTED_INTERIOR_VERSION,connectedInteriorVersion,clinicalInterior,COMPACT_INTERIOR_VERSION,compactInteriorVersion,SEMANTIC_INTERIOR_VERSION,OPEN_INTERIOR_VERSION,LEGACY_INTERIOR_VERSION} from './model.ts'
 import {openProgram} from './open-program.ts'
 import {floorCoverage} from './coverage.ts'
 import type {Design,Interior,SiteContext,Trace,Zone} from './model.ts'
@@ -29,12 +29,12 @@ function draft(d:Design,attempt:number,errors:Trace[]):Interior{
  d.spawn.forEach((v,i)=>f.goals.push({id:p.id+'/spawn/'+i,local:v,type:'reserved'}))
  return f
 }
-export function validationError(f:Interior):Trace|undefined{
+export function validationError(f:Interior,extendedClinical=false):Trace|undefined{
  const attempt=f.attempt
  if(!f.goals.some(g=>g.type==='entry'||g.type==='landing'))return {attempt,cause:'Нет выхода'}
  if(!logicalAccess(f).ok)return {attempt,cause:'Цепочка замков'}
  for(const cart of [false,true]){
-  const lost=disconnected(f,cart)
+  const lost=disconnected(f,cart,extendedClinical)
   if(lost)return {attempt,cause:cart?'Тележка не пройдёт':'Недоступная точка',at:lost.id}
  }
 }
@@ -43,10 +43,11 @@ export function trial(d:Design,attempt:number,errors:Trace[]=[]){
  const fail=(cause:string,at?:string)=>({f,error:{attempt,cause,at} as Trace|undefined})
  const equipment=attachEquipment(d,f)
  if(equipment)return fail(equipment)
- const rooms=divide(d,f,attempt),hall=f.zones[0]
+ const rooms=divide(d,f,attempt),hall=f.zones[0],clinical=clinicalInterior(d)
  const open=hall.openKind&&openProgram(d.program)
  const v4=compactInteriorVersion(d.interiorVersion)&&open&&open.style==='domestic'
  if(v4&&d.plan.area>=62&&(!rooms.some(r=>r.kind==='bedroom')||!rooms.some(r=>r.kind==='kitchen')||!rooms.some(r=>r.kind==='bath')))return fail('Не помещаются основные жилые комнаты')
+ if(clinical&&(attempt===8||rooms.length<Math.min(d.program.rooms.length,Math.max(3,Math.floor(d.plan.area/45)))))return fail('Неполное клиническое отделение')
  if(!rooms.length&&attempt<8&&(!open||open.rooms.length&&d.plan.area>=32&&attempt<5))return fail('Нет места для комнат')
  if(open&&open.style==='domestic'&&d.plan.area>=62&&rooms.length<2&&attempt<3)return fail('Мало жилых комнат')
  partition(d,f,rooms)
@@ -58,6 +59,14 @@ export function trial(d:Design,attempt:number,errors:Trace[]=[]){
    const object=required[z.kind as keyof typeof required]
    if(object&&!f.fixtures.some(v=>v.room===z.id&&v.kind===object))return fail('Не помещается основная мебель комнаты',z.id)
   }
+ }
+ if(clinical){
+  const required={ward:'cot',exam:'couch',treatment:'trolley',medical:'pharmacy',post:'radio',sterile:'tray',bath:'sink',service:'maintenance',linen:'roll',reception:'till',waiting:'bench',break:'table'}
+  for(const z of f.zones.slice(1)){
+   const object=required[z.kind as keyof typeof required]
+   if(object&&!f.fixtures.some(v=>v.room===z.id&&v.kind===object)||z.kind==='break'&&!f.fixtures.some(v=>v.room===z.id&&(v.kind==='chair'||v.kind==='couch')))return fail('Не помещается основная клиническая мебель',z.id)
+  }
+  if(d.program.uses.length&&f.unplaced.length)return fail('Не размещён арендатор клиники')
  }
  if(open&&d.program.uses.length&&f.unplaced.length)return fail('Не размещён арендатор')
  if(open){
@@ -71,9 +80,9 @@ export function trial(d:Design,attempt:number,errors:Trace[]=[]){
   if(path.r<=.56&&path.a!==path.b&&f.goals.some(g=>g.type==='reserved'&&g.local===path.a)&&
    !pass(f,path.a,path.b,path.r>.5?.45:.32))return fail('Перекрыта доставка')
  }
- const error=validationError(f)
+ const error=validationError(f,clinical)
  if(error)return {f,error}
- if(d.interiorVersion===INTERIOR_VERSION&&v4&&!d.reference){
+ if((connectedInteriorVersion(d.interiorVersion)&&v4&&!d.reference)||clinicalInterior(d)){
   const orphan=floorCoverage(f).pockets[0]
   if(orphan)return fail('Недоступный свободный участок пола',orphan.zone+'/'+orphan.area.toFixed(2))
  }
@@ -114,7 +123,7 @@ export function prepareBuilding(plans:Plan[],ctx:SiteContext):Result[]{
  // rear-wing layout fails on this irregular footprint. Try legacy as a
  // whole stack so individual storeys never mix incompatible stair frames.
  if((compactInteriorVersion(ctx.interiorVersion)||ctx.interiorVersion===SEMANTIC_INTERIOR_VERSION||ctx.interiorVersion===OPEN_INTERIOR_VERSION&&designs.some(d=>openProgram(d.program)))&&!ctx.training&&results.some(r=>r.plan.usable&&(!r.floor||compactInteriorVersion(ctx.interiorVersion)&&r.floor.simplified&&designs.some(d=>d.plan.id===r.plan.id&&openProgram(d.program)?.style==='domestic')))){
-  const legacy=prepareBuilding(plans,{...ctx,interiorVersion:ctx.interiorVersion===INTERIOR_VERSION?COMPACT_INTERIOR_VERSION:ctx.interiorVersion===COMPACT_INTERIOR_VERSION?SEMANTIC_INTERIOR_VERSION:ctx.interiorVersion===SEMANTIC_INTERIOR_VERSION?OPEN_INTERIOR_VERSION:LEGACY_INTERIOR_VERSION})
+  const legacy=prepareBuilding(plans,{...ctx,interiorVersion:ctx.interiorVersion===INTERIOR_VERSION?CONNECTED_INTERIOR_VERSION:ctx.interiorVersion===CONNECTED_INTERIOR_VERSION?COMPACT_INTERIOR_VERSION:ctx.interiorVersion===COMPACT_INTERIOR_VERSION?SEMANTIC_INTERIOR_VERSION:ctx.interiorVersion===SEMANTIC_INTERIOR_VERSION?OPEN_INTERIOR_VERSION:LEGACY_INTERIOR_VERSION})
   const present=new Set(results.filter(r=>r.floor).map(r=>r.plan.id))
   if(legacy.some(r=>r.floor&&(!present.has(r.plan.id)||compactInteriorVersion(ctx.interiorVersion)&&results.some(v=>v.plan.id===r.plan.id&&v.floor?.simplified)&&!r.floor.simplified))){for(const r of legacy)if(r.floor)r.floor.legacyFallback=true;return legacy}
  }

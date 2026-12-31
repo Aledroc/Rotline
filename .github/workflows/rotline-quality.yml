@@ -22,7 +22,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 3
+          fetch-depth: 2
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
@@ -34,32 +34,16 @@ jobs:
           npx playwright install chromium
           probe() { node --input-type=module -e "import {chromium} from 'playwright'; const b=await chromium.launch({executablePath:chromium.executablePath(),headless:true,args:['--no-sandbox']}); await b.close()"; }
           if ! probe; then npx playwright install-deps chromium; probe; fi
-      - name: Scenario 1 - build initial and optimized stack
-        run: |
-          npm run build
-          git -C .. worktree add --detach "${RUNNER_TEMP}/roof-baseline" ef60c5ca275df75d68fd1f0a1895fd65cc8c6c30
-          ln -s "$PWD/node_modules" "${RUNNER_TEMP}/roof-baseline/aftersignal/node_modules"
-          (cd "${RUNNER_TEMP}/roof-baseline/aftersignal" && npm run build)
-      - name: Scenario 2 - actual exterior floor stack and cutaway geometry
-        run: node --test tests/exterior-stack.test.ts tests/camera-cut.test.ts
-      - name: Scenario 3 - actual Chromium one/four/six floor native exterior and hospital stair cutaway
+      - name: Scenario 1 - build
+        run: npm run build
+      - name: Scenario 2 - actual V6 clinical and historic residential layouts
+        run: node --test tests/interior-clinical.test.ts tests/interior-residential.test.ts
+      - name: Scenario 3 - actual Chromium clinical cart door, former pockets and physical staircase
         run: |
           export WEBVIEW=$(node --input-type=module -e "import {chromium} from 'playwright'; console.log(chromium.executablePath())")
           test -x "$WEBVIEW"
           mkdir -p "${RUNNER_TEMP}/rotline-screens"
-          set -o pipefail
-          run_case() {
-            local label="$1" dir="$2"
-            mkdir -p "${RUNNER_TEMP}/rotline-screens/$label"
-            echo "STACK_PAIR $label"
-            (cd "$dir" && NODE_ENV=production MAP_OUT="${RUNNER_TEMP}/rotline-screens/$label" node tools/test-exterior-stack-browser.mjs) | tee "${RUNNER_TEMP}/rotline-profile-$label.log"
-          }
-          candidate="$PWD"
-          baseline="${RUNNER_TEMP}/roof-baseline/aftersignal"
-          run_case ab-initial "$baseline"
-          run_case ab-optimized "$candidate"
-          run_case ba-optimized "$candidate"
-          run_case ba-initial "$baseline"
+          NODE_ENV=production MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-interior-clinical-browser.mjs
       - name: Preserve tracked development source for recovery
         run: git -C .. archive --format=zip --output="${RUNNER_TEMP}/rotline-source.zip" HEAD aftersignal AGENTS.md .agents/skills
       - uses: actions/upload-artifact@v4
