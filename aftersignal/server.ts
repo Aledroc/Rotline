@@ -1,3 +1,4 @@
+import {replaceSave} from './replace-save.ts'
 import {Parties} from './network/party.ts'
 import {partySpawn} from './network/party-spawn.ts'
 import {landingAnchor,landingPreview} from './worldgen/landing.ts'
@@ -30,7 +31,7 @@ import type {Scene} from './worldgen/scene.ts'
 import {dropCargo} from './campaign.ts'
 import {regions,revision} from './regions.ts'
 import {createServer} from 'node:http'
-import {existsSync,readFileSync,writeFileSync,renameSync,unlinkSync} from 'node:fs'
+import {existsSync,readFileSync,writeFileSync,unlinkSync} from 'node:fs'
 import {WebSocketServer} from 'ws'
 import {serve} from './http-static.ts'
 import {locationKey,legacyLocationKey} from "./earth.ts"
@@ -149,7 +150,7 @@ function commit(path:string){
  if(profiler)profiler.sample('serialize',performance.now()-started)
  const writing=profiler?performance.now():0
  writeFileSync(path+'.tmp',data,{flush:true})
- renameSync(path+'.tmp',path)
+ replaceSave(path)
  if(profiler)profiler.sample('write',performance.now()-writing)
 }
 function save(){

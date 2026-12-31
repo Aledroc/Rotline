@@ -1,6 +1,7 @@
+import {replaceSave} from '../replace-save.ts'
 import {randomUUID} from 'node:crypto'
 import {writeFile} from 'node:fs/promises'
-import {existsSync,renameSync,unlinkSync} from 'node:fs'
+import {existsSync,unlinkSync} from 'node:fs'
 import {performance} from 'node:perf_hooks'
 
 type Candidate={generation:number,data:string}
@@ -30,7 +31,7 @@ export function periodicCheckpoints(file:string,options:Options={}){
      const current=candidate.generation>barrier
      // The generation check and atomic rename are one synchronous JS turn.
      // A critical save or room close invalidates older in-flight work.
-     if(current)renameSync(temporary,file)
+     if(current)replaceSave(file,temporary)
      else removeTemp()
      options.completed?.(performance.now()-start,current)
     }catch(error){
