@@ -39,3 +39,5 @@
 
 ### Q0.2 · ordinary checkpoint
 Изучен [npm/write-file-atomic@0ab5cbc5](https://github.com/npm/write-file-atomic/tree/0ab5cbc593e865317bb2cc587cefb5eed49367b5) (ISC), lib/index.js: уникальный temp и последовательная очередь; выбран текущий Node fs/promises (flush:true) вместо новой зависимости, поскольку критический sync/WAL нужен отдельный и нельзя допустить stale rename. Малый generation barrier и coalescing; не копировали библиотеку. Тест реального temp file с задержанным writer, critical sync, WAL preservation; кандидат.
+
+Q0.2 IO принят после 432/432, точного generation/WAL test и повторной проверки Chromium/Wispbyte. 4 ordinary checkpoint main load уменьшен; 64 overall не быстрее, остаётся CPU.
