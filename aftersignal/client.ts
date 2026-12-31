@@ -86,6 +86,7 @@ const visuals=visualHistory()
 const infectedArt=infectedRenderer()
 let corpseVisuals:CorpseVisual[]=[]
 const corpseEnabled=new URLSearchParams(location.search).get('corpses')!=='0'
+const flowEnabled=new URLSearchParams(location.search).get('flow')!=='0'
 const predictionEnabled=new URLSearchParams(location.search).get('prediction')!=='0'
 const interestEnabled=new URLSearchParams(location.search).get('aoi')==='1'
 const predictor=localPrediction()
@@ -209,7 +210,7 @@ $('enter').onclick=async()=>{
  const region=selected(),epoch=recovery.begin()
  // Capture the exact world/profile once. A retry never changes region, role or
  // permissions and never resends an old action/receipt/held input.
- const url=(location.protocol==='https:'?'wss://':'ws://')+location.host+'/play?region='+encodeURIComponent(region)+'&id='+id+'&build='+roster.code()+rules.query()+'&control=2&snapshot=1'+(predictionEnabled?'&motion=1':'')+(interestEnabled?'&aoi=1':'')+(corpseEnabled?'&corpses=1':'')
+ const url=(location.protocol==='https:'?'wss://':'ws://')+location.host+'/play?region='+encodeURIComponent(region)+'&id='+id+'&build='+roster.code()+rules.query()+'&control=2&snapshot=1'+(flowEnabled?'&flow=1':'')+(predictionEnabled?'&motion=1':'')+(interestEnabled?'&aoi=1':'')+(corpseEnabled?'&corpses=1':'')
  connectSession(url,region,epoch)
 }
 function connectSession(url:string,region:string,epoch:number){
@@ -335,7 +336,7 @@ function sendControl(packet:object){
  lastControlPacket=packet
  const seq=++controlSeq
  const changed=predictionEnabled&&predictor.record(seq,packet,performance.now())
- ws.send(JSON.stringify({...packet,inputSeq:seq}))
+ ws.send(JSON.stringify({...packet,inputSeq:seq,...(flowEnabled&&w?{frameAck:w.t}:{})}))
  if(changed)schedulePresentation(true)
 }
 function contextBusy(p:World['players'][string]){

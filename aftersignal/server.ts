@@ -35,6 +35,7 @@ import {traversable,passageRevision} from './worldgen/scene.ts'
 import {advancePopulationClock} from './infected/population.ts'
 import {createTickProfiler} from './profiling/tick.ts'
 import {makeSimDetail,simStages} from './profiling/sim-detail.ts'
+import {FrameFlow} from './network/frame-flow.ts'
 import {roomSnapshots} from './network/snapshots.ts'
 import {interestGroups,roomInterests,selectInterest,type InterestViewer} from './network/interest.ts'
 import {periodicCheckpoints} from './persistence/checkpoints.ts'
@@ -144,6 +145,7 @@ function save(){
 let dirty=false
 let lastWall=performance.now()
 const clients=new Map<import('ws').WebSocket,string>()
+const flowClients=new WeakMap<import('ws').WebSocket,FrameFlow>()
 const compactClients=new WeakSet<import('ws').WebSocket>()
 const interestClients=new Set<import('ws').WebSocket>()
 const interestSent=new WeakMap<import('ws').WebSocket,string>()
@@ -177,6 +179,7 @@ function join(ws:import('ws').WebSocket,req:import('node:http').IncomingMessage)
  clients.set(ws,id)
  if(url.searchParams.get('snapshot')==='1'&&process.env.ROTLINE_SNAPSHOT_DELTA!=='0'){
   compactClients.add(ws)
+  if(url.searchParams.get('flow')==='1'&&url.searchParams.get('control')==='2'&&process.env.ROTLINE_FRAME_FLOW!=='0')flowClients.set(ws,new FrameFlow())
   if(scene&&w.geo&&url.searchParams.get('aoi')==='1'&&process.env.ROTLINE_INTEREST_AOI!=='0')interestClients.add(ws)
  }
  if(url.searchParams.get('corpses')==='1'&&process.env.ROTLINE_CORPSE_VISUALS!=='0')corpseClients.set(ws,{projection:corpseProjection(Number.parseInt(id.slice(-2),16)||0),radius:96})
@@ -195,7 +198,7 @@ function join(ws:import('ws').WebSocket,req:import('node:http').IncomingMessage)
  try{
  const message=JSON.parse(raw.toString())
  if(!message||typeof message!=='object')return
- if(message.type==='SnapshotRefresh'){if(compactClients.has(ws)){snapshotSent.delete(ws);interestSent.delete(ws)}corpseClients.get(ws)?.projection.reset();return}
+ if(message.type==='SnapshotRefresh'){if(compactClients.has(ws)){snapshotSent.delete(ws);interestSent.delete(ws);flowClients.get(ws)?.refresh()}corpseClients.get(ws)?.projection.reset();return}
  const {x,y,run,slow,key,loot,head,item,serial,door}=message
  if(message.type==='Health'){
   screen.health=message.open===true;screen.nextHealth=0
@@ -276,7 +279,7 @@ function join(ws:import('ws').WebSocket,req:import('node:http').IncomingMessage)
   control.autoResist=message.autoResist===true
  }
  if(!key){
-  if(heartbeat)heartbeatAt.set(ws,performance.now())
+  if(heartbeat){heartbeatAt.set(ws,performance.now());flowClients.get(ws)?.acknowledge(message.frameAck)}
   p.aiming=message.aiming===true
   if(p.aiming&&Number.isFinite(message.aimX)&&Number.isFinite(message.aimY)&&Math.abs(message.aimX)+Math.abs(message.aimY)<=10000&&(message.aimX||message.aimY))p.aimYaw=Math.atan2(message.aimY,message.aimX)
  }
@@ -433,6 +436,8 @@ function step(){
    const packet=bodyView.projection.update(w.store,w.players[id],bodyView.radius,revision,scene,(a,b)=>visible(w,a,b),w.t)
    if(packet){ws.send(packet);profiler?.wire(Buffer.byteLength(packet))}
   }
+  const flow=flowClients.get(ws)
+  if(flow){profiler?.sample('flowPending',flow.pending());if(!flow.canSend()){profiler?.sample('flowSkipped',1);continue}}
   const delta=compactClients.has(ws)&&snapshot
   let prefix=msg
   if(delta){
@@ -450,6 +455,7 @@ function step(){
   if(profiler){profiler.sample('frame',performance.now()-frameStart);profiler.wire(Buffer.byteLength(frame))}
   if(profiler&&ack!==undefined&&ackSent?.get(ws)!==ack){const at=ackAt?.get(ws);if(at!==undefined)profiler.sample('inputToFrame',performance.now()-at);ackSent?.set(ws,ack)}
   ws.send(frame)
+  flow?.sent(w.t)
   if(delta)snapshotSent.set(ws,w.t)
  }
  if(profiler)profiler.sample('network',performance.now()-networkStart)

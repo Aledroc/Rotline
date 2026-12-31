@@ -34,11 +34,18 @@ jobs:
         run: |
           npm run build
           if [[ "$GITHUB_EVENT_NAME" != push ]] || ! git log -1 --format=%s | grep -Fq '[browser retry]'; then npm test; fi
-      - name: Scenario 2 - actual multi-room queue and ACK diagnostics
+      - name: Scenario 2 - actual flow-control A/B, 32/64 and 72 sockets in three rooms
         if: success() || failure()
         run: |
           set -o pipefail
-          node tools/profile-multiroom.mjs | tee "${RUNNER_TEMP}/rotline-profile-multiroom.log"
+          for layout in clustered scattered; do
+            for mode in 0 1; do
+              ROTLINE_PROFILE_ARMED=1 ROTLINE_PROFILE_DELTA=1 ROTLINE_PROFILE_SIM=1 ROTLINE_PROFILE_AOI_TEST=1 ROTLINE_PROFILE_LAYOUT="$layout" ROTLINE_PROFILE_COUNTS=32,64 ROTLINE_PROFILE_FLOW="$mode" node tools/profile-live-server.mjs | tee "${RUNNER_TEMP}/rotline-profile-flow-$layout-$mode.log"
+            done
+          done
+          for mode in 0 1; do
+            ROTLINE_PROFILE_FLOW="$mode" node tools/profile-multiroom.mjs | tee "${RUNNER_TEMP}/rotline-profile-flow-multiroom-$mode.log"
+          done
       - name: Scenario 3 - route and baseline Chromium regression
         if: success() || failure()
         run: |
@@ -49,6 +56,7 @@ jobs:
           MAP_OUT="${RUNNER_TEMP}/rotline-screens" npm run test:browser
           MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-interest-browser.mjs
           MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-prediction-visual.mjs
+          MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-frame-flow.mjs
           host_root=$(node tools/wispbyte.mjs | tail -1)
           test -d "$host_root"
           tar -cf "${RUNNER_TEMP}/rotline-host.tar" -C "$host_root" .
