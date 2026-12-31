@@ -189,7 +189,7 @@ export function healthPanel(id:string,send:(packet:object)=>void,create:(fn:(cod
   const need=needWarning(p)
   // Reserve status already carries these actionable details in the same
   // compact field instrument; reserve the wound row for distinct warnings.
-  const repeated=['Нет воды','Нет еды','Жажда','Голод','Сильная усталость'].includes(need)||need==='Нет сил'&&p.winded
+  const repeated=!!need
   injured.hidden=!(problem||death||b.down||b.syndrome||need&&!repeated)
   if(!injured.hidden){
    hint.update(p.body)

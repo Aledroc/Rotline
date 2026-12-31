@@ -80,3 +80,32 @@ body.large #hud #injuryHint span{font-size:13px}
 body.large #hud #keys.field-console{width:min(302px,43vw)}
 body.large #fieldNav button{font-size:12px}
 body.large #trainingCoach{max-height:min(122px,21vh)}
+/* Situational moodles: original round metal badges, upper-right stack. The
+   character's healthy reserves do not show redundant permanent bars. */
+#hud #moodleStack{position:fixed;right:max(12px,env(safe-area-inset-right));top:max(12px,env(safe-area-inset-top));display:flex;flex-direction:column;align-items:flex-end;gap:5px;pointer-events:none;max-height:65vh}
+#hud #fieldVitals{display:flex;flex-direction:column;align-items:flex-end;gap:5px;padding:0;border:0}
+#hud #fieldVitals:empty{display:none}
+#hud .moodle{position:relative;display:grid;place-items:center;box-sizing:border-box;width:43px;height:43px;border-radius:50%;padding:4px 4px 8px;border:2px solid #c4b184;
+ background:radial-gradient(ellipse at 35% 25%,#526955,#2b4236 65%);box-shadow:inset 0 0 0 2px #233b32,1px 2px 0 #20382caa;color:#eee3c9;pointer-events:auto;cursor:pointer}
+#hud .moodle .field-icon{width:24px;height:24px}
+#hud .moodle[data-level="2"]{border-color:#d6a86b;background:radial-gradient(ellipse at 35% 20%,#75684a,#443e2e 70%)}
+#hud .moodle[data-level="3"]{border-color:#d88c75;background:radial-gradient(ellipse at 35% 20%,#7d5147,#4b3530 70%)}
+#hud .moodle-pips{display:flex;position:absolute;bottom:4px;gap:2px;left:50%;transform:translateX(-50%)}
+#hud .moodle-pips i{width:5px;height:3px;border:1px solid #d5b991;background:#273c32}
+#hud .moodle[data-level="1"] .moodle-pips i:nth-child(1),#hud .moodle[data-level="2"] .moodle-pips i:nth-child(-n+2),#hud .moodle[data-level="3"] .moodle-pips i{background:#e1c085}
+#hud .moodle-tip{position:absolute;right:calc(100% + 8px);top:0;min-width:160px;max-width:min(240px,60vw);width:max-content;
+ display:none;text-align:left;white-space:normal;font:12px/1.35 Arial;color:#e4dcc1;letter-spacing:0;padding:7px 9px;background:#172c24f7;border:1px solid #a38f65;box-shadow:2px 2px #23392d99;pointer-events:none;margin:0}
+#hud .moodle-tip strong,#hud .moodle-tip span,#hud .moodle-tip small{display:block;margin:0;font:inherit;color:inherit}
+#hud .moodle-tip strong{font-weight:bold;color:#efc48d;margin-bottom:4px}
+#hud .moodle-tip small{color:#abc6ab;margin-top:4px}
+#hud .moodle:hover .moodle-tip,#hud .moodle:focus-visible .moodle-tip{display:block}
+#hud .moodle:focus-visible{outline:2px solid #f6d99c;outline-offset:2px}
+#hud #moodleStack #injuryHint{width:43px;height:43px;max-height:none;border-radius:50%;display:grid;place-items:center;position:relative;background:#4c3e34;border:2px solid #ce9578;pointer-events:auto}
+#hud #moodleStack #injuryHint[hidden]{display:none}
+#hud #moodleStack #injuryHint .bodyFigure{width:19px;height:30px}
+#hud #moodleStack #injuryHint span{display:none;position:absolute;top:0;right:calc(100% + 8px);white-space:nowrap;background:#172c24f7;padding:8px;border:1px solid #a38f65;color:#efc48d}
+#hud #moodleStack #injuryHint:hover span,#hud #moodleStack #injuryHint:focus-visible span{display:block}
+#hud #bag.expanded{right:64px}
+body.large #hud .moodle-tip{font-size:15px}
+body.large #hud .moodle{width:48px;height:48px}
+body.large #hud #moodleStack #injuryHint{width:48px;height:48px}

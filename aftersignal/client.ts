@@ -1061,8 +1061,8 @@ function drawFrame(updateHud:boolean){
  if(w.mobs.some(z=>z.grab?.target===id))status.push(localStorage.getItem('autoResist')==='true'?'Захват · автоматическое сопротивление':'Захват · удерживайте пробел')
  if(p.vital.drag)status.push('Перенос тела · E оставить')
  if(p.vital.syndrome)status.push('◎ Синдром укуса · H')
- if(p.vital.wet>60)status.push('Промокание · укройтесь от дождя')
- if(p.vital.cold>60)status.push('Переохлаждение · ищите тепло')
+ // Wetness and cold are now situational moodles.
+ 
  if(p.body.some(z=>z.complication))status.push('◆ Местное осложнение · H')
  if(p.vital.pressure!==undefined)status.push('Рука удерживает рану · H')
  if(p.perkToast)status.push(p.perkToast.text)
@@ -1107,7 +1107,7 @@ function drawFrame(updateHud:boolean){
   $('task').append(place)
  }
  if(w.drops?.some(b=>dist(p,b)<1.4))status.push('I · Рядом есть вещи')
- if(p.carry?.massG>p.carry?.comfortG)status.push('Перегруз · '+(p.carry.massG/1000).toFixed(1)+' кг · '+(p.carry.massG>p.carry.comfortG*1.3?'спринт недоступен':'шаг медленнее'))
+ 
  if(p.carry?.held)status.push('В руках · '+title(p.carry.held)+' · '+p.carry.hands+'/2')
  if(p.carry?.support)status.push('Поддерживающая рука · '+title(p.carry.support))
  if(p.carry?.cart)status.push('Тележка · проход от 0,9 м')
@@ -1132,7 +1132,7 @@ function drawFrame(updateHud:boolean){
  const readyLabel=p.weaponDef==='ranged_09'?(p.chamber?'стрела готова':'нет стрелы'):p.weaponDef==='ranged_10'?(p.chamber?'болт готов':'нет болта'):'патронник '+(p.chamber?'заряжен':'пуст')
  const gun=p.weaponDef?title(p.weaponDef)+'  '+p.ammo+' / '+(p.weaponReserve??p.bag[p.weaponAmmo??'']??0)+' · '+readyLabel:''
  $('bag').classList.toggle('expanded',bag)
- $('bag').textContent=bag? (jobs[p.profile.role].name+' · '+p.profile.call)+'  /  '+p.ammo+' в оружии\n'+stats+'\n'+injuries.join('\n')+(w.geo?'\nV  Глоток 100 мл   ·   B  Галеты\n\n':'\nV  Вода +20   ·   B  Галеты +15\n\n')+'↑ ↓ выбор · P передать рядом\n'+inventory().map((key,i)=>(choice===i?'▶ ':'')+title(key)+' × '+p.bag[key]).join('\n'):[...warnings,gun].filter(Boolean).join('\n')
+ $('bag').textContent=bag? (jobs[p.profile.role].name+' · '+p.profile.call)+'  /  '+p.ammo+' в оружии\n'+stats+'\n'+warnings.join('\n')+'\n'+injuries.join('\n')+(w.geo?'\nV  Глоток 100 мл   ·   B  Галеты\n\n':'\nV  Вода +20   ·   B  Галеты +15\n\n')+'↑ ↓ выбор · P передать рядом\n'+inventory().map((key,i)=>(choice===i?'▶ ':'')+title(key)+' × '+p.bag[key]).join('\n'):[gun].filter(Boolean).join('\n')
  }
  if(showMap){
  c.textAlign='center';c.fillStyle='#f9ecba';c.font='bold 17px Arial';c.fillText(bindings.label('KeyM')+' · Закрыть карту'+(osm?'     © OpenStreetMap contributors · ODbL':''),W/2,H-20)
