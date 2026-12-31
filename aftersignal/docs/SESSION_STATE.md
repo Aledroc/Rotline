@@ -313,7 +313,7 @@ Next Q2.5b thermal clothing and Q2.10b capability identity, then physical recipe
 Next Q2.10b capability identity then actual crafting, passenger and shelter.
 
 
-**Q2.10b capability identity:** source 82428e25. New HTTPS/WSS/localhost browser profiles persist 256-bit random device proof before entry, separate first WS frame, server stores only domain-separated SHA256 digest, constant-time check, durable actor+digest before private receipt/public frame. Wrong/missing/other proof rejected before game state, private table excluded public frame; no secret in URL/log. Legacy UUID profiles remain legacy by default, claiming OFF, explicit host opt-in and user agreement only (not proof of old owner); remote unencrypted HTTP explicitly warns and never transmits capability. Loss of local key not recoverable by current system; no full accounts. Bounded handshake (6s/256 pending, no active-player cap), no crypto in tick. Root integrated focused 2/2 + actual WS and actual production Chromium 2 profiles restart same document/preserved key/neutral input PASS. CI pending.
+**Q2.10b capability identity:** source 82428e25. New HTTPS/WSS/localhost browser profiles persist 256-bit random device proof before entry, separate first WS frame, server stores only domain-separated SHA256 digest, constant-time check, durable actor+digest before private receipt/public frame. Wrong/missing/other proof rejected before game state, private table excluded public frame; no secret in URL/log. Legacy UUID profiles remain legacy by default, claiming OFF, explicit host opt-in and user agreement only (not proof of old owner); remote unencrypted HTTP explicitly warns and never transmits capability. Loss of local key not recoverable by current system; no full accounts. Bounded handshake (6s/256 pending, no active-player cap), no crypto in tick. Root integrated focused 2/2 + actual WS and actual production Chromium 2 profiles restart same document/preserved key/neutral input PASS. CI52920772829: build, one focused coherent-cut test and actual four-direction Chromium PASS.
 
 Next Q2.3b real recipes, Q2.2c physical passenger seats and Q2.3c survival cooking; no full account claim.
 
@@ -329,3 +329,8 @@ Owner 09:54 requests removal of door glow and audio feedback for all actions; do
 
 
 **Q2.11e owner sound-wave correction:** source f44459be, CI52920577044 build, focused script check and real walking in Chromium PASS. Removed expanding debug ellipses for world sound events, not player identity ring, actual audio, damage/HUD, or AI hearing. Actual movement with live step event and zero sound-ring draw calls captured. No authority/network change. Owner 10:02 camera cut discontinuity priority next.
+
+
+**Q2.11f coherent camera cutaway:** owner 10:02 reported wall ends/pane gap. Source c473014b. Exterior cut determined by true shell inward normal and camera foreground, not independent nearest point per glass/door/wall fragment. Interior height uses projection onto infinite supporting line, equal for all collinear sections; original floor geometry/IDs untouched. Broken/open window keeps sill and lintel instead of disappearing at cut height. Local one focused invariant on actual training walls passed in .23s (four camera directions), actual Chromium same room four rotations PASS, screenshots inspected. CI pending. No new server work.
+
+Next physical passenger seats including final parked critical checkpoint, cooking, flora, window reinforcement; helper broad SFX active.

@@ -229,3 +229,7 @@ CDDA [requirements.cpp](https://github.com/CleverRaven/Cataclysm-DDA/blob/74a0eb
 
 ### Q2.11d UI feedback
 Existing native WebAudio audio context, one-shot buffer/gain lifecycle, actual receipt and native DOM interactions; original procedural mechanical signals, no music/recordings/dependency. Local mute independent of ambience, no server work.
+
+
+### Q2.11f camera cutaway
+Existing projection math, true facade shell/segments and native isometric renderer; supporting-line cut applies consistently to windows/doors/piers and internal partitions, no new renderer dependency or geometry change. Actual four camera directions.

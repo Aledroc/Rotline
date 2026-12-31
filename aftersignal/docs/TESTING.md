@@ -369,3 +369,7 @@ Final opt-in source 5798b4e3, CI52915510852 all 3 groups PASS (486/486 + real op
 
 ### Q2.11e visual sound rings
 **Q2.11e owner sound-wave correction:** source f44459be, CI52920577044 build, focused script check and real walking in Chromium PASS. Removed expanding debug ellipses for world sound events, not player identity ring, actual audio, damage/HUD, or AI hearing. Actual movement with live step event and zero sound-ring draw calls captured. No authority/network change. Owner 10:02 camera cut discontinuity priority next.
+
+
+### Q2.11f camera wall cut
+**Q2.11f coherent camera cutaway:** owner 10:02 reported wall ends/pane gap. Source c473014b. Exterior cut determined by true shell inward normal and camera foreground, not independent nearest point per glass/door/wall fragment. Interior height uses projection onto infinite supporting line, equal for all collinear sections; original floor geometry/IDs untouched. Broken/open window keeps sill and lintel instead of disappearing at cut height. Local one focused invariant on actual training walls passed in .23s (four camera directions), actual Chromium same room four rotations PASS, screenshots inspected. CI52920772829: build, one focused coherent-cut test and actual four-direction Chromium PASS. No new server work.
