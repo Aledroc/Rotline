@@ -51,6 +51,7 @@ import {contextId,type PrimaryTicket} from './interiors/context.ts'
 import {INTERIOR_VERSION,type IndoorHero} from './interiors/model.ts'
 import {weapon,beginReload,interrupt,advanceReload,stripWeapon} from './reload.ts'
 import {campaign,mission,missionAction,updateCampaign,hour} from './campaign.ts'
+import {prepareResident} from './community/resident.ts'
 import {regions,layout} from './regions.ts'
 import {intersection} from './geometry.ts'
 import {bindScene,carFits,onMap,change,doorwayFree,isOpen,nearbyDoor,planAt,sceneOf,setOpen,siteFor,traversable,
@@ -916,6 +917,7 @@ export function district(key:string,scene?:Scene,rules?:Rules){
   const startingPlaces=new Map(w.mobs.map((mob,j)=>[mob,2+j%3]))
   if(rules)preparePopulation(w)
   w.mobs.forEach(z=>populate(w,z,startingPlaces.get(z)!))
+  prepareResident(w)
   return w
  }
  if(!key){checkLots(w);return w}

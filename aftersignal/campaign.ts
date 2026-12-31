@@ -4,11 +4,12 @@ import {grant,remove} from './inventory/actors.ts'
 import {readyActor} from './inventory/state.ts'
 import type {World,Point} from './sim.ts'
 import {advanceClinic,clinicReady,clinicNeed,type ClinicEvent} from './community/clinic.ts'
+import {advanceResident,type Resident} from './community/resident.ts'
 
 export const hour=3000
 export function campaign(){
  return {reserveUsed:false,antenna:false,aid:false,supplies:0,uptime:0,scheduled:0,deadline:0,
- carrier:'',cargo:null as Point|null,partial:0,won:false,attempts:0,clinic:undefined as ClinicEvent|undefined}
+ carrier:'',cargo:null as Point|null,partial:0,won:false,attempts:0,clinic:undefined as ClinicEvent|undefined,resident:undefined as Resident|undefined}
 }
 const distance=(a:Point,b:Point)=>Math.hypot(a.x-b.x,a.y-b.y)
 export const online=(w:World)=>w.power&&w.radio&&w.charge>0
@@ -17,6 +18,7 @@ export function serviceNames(w:World){
  return [c.antenna&&online(w)?'Связь':'—',(!w.spoiled||c.aid&&(!c.clinic||clinicReady(w)))?'Помощь':'—',c.supplies===3?'Снабжение':'—']
 }
 export function updateCampaign(w:World){
+ advanceResident(w)
  if(!w.sent)return
  const c=w.campaign
  advanceClinic(w)

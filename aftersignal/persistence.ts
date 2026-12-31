@@ -7,6 +7,7 @@ import {checkCharacter,oldCharacter} from './characters/growth.ts'
 import {restoreInventory} from './inventory/state.ts'
 import {weapon} from './reload.ts'
 import {campaign,dropCargo} from './campaign.ts'
+import {prepareResident} from './community/resident.ts'
 import {cfg,body,needs,checkLots,type World} from './sim.ts'
 import {INTERIOR_VERSION} from './interiors/model.ts'
 import {world} from './interiors/geometry.ts'
@@ -162,6 +163,7 @@ if(scene){
  if(w.geo!.interiors!==INTERIOR_VERSION)throw Error('Версия интерьера не поддерживается')
  bindScene(w,scene)
  if(raw.version<10)for(const p of [...Object.values(w.players),...w.dead,...w.mobs])fitExisting(w,scene,p)
+ prepareResident(w)
 }
 for(const p of Object.values(w.players)){checkCharacter(p,p.role);p.motion.pace=0;p.aiming=false;p.recoil??=0;p.weaponYaw??=p.motion.yaw;p.aimYaw=p.weaponYaw;p.online=false;p.wake=0;delete p.job;delete p.push;delete p.clearJam;delete p.cycleWeapon;delete p.singleLoad;delete p.longReload;delete p.magPrep;delete p.swing;p.alertness??=100}
 dropCargo(w,w.campaign.carrier)

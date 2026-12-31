@@ -15,6 +15,7 @@ import {editor} from './characters/editor.ts'
 import {journal} from './characters/journal.ts'
 import {jobs,defaultLook} from './characters/catalog.ts'
 import {cameraTurn,paintPerson} from './characters/rig.ts'
+import {residentAt,residentActivity,residentWork,residentSpeed} from './community/resident.ts'
 import {inventoryPanel} from './inventory/panel.ts'
 import {reloadMenu} from './inventory/reload-menu.ts'
 import {drawDrop} from './inventory/sprites.ts'
@@ -99,6 +100,8 @@ let pictureAt=0,visualFrame=0,lastPaintAt=-Infinity,lastPaintCost=0
 let shownOrigin:Point|undefined
 const clinicLook={...defaultLook,build:0,face:1,hair:3,beard:0,skin:3,hairColor:5,topColor:5,pantsColor:4}
 const clinicClothes={coat:'clinic_10',shirt:'wear_02',pants:'wear_12',feet:'guard_12'}
+const residentLook={...defaultLook,build:2,face:2,hair:0,beard:2,skin:2,hairColor:5,topColor:6,pantsColor:2}
+const residentClothes={coat:'wear_07',shirt:'wear_02',pants:'wear_12',feet:'guard_10'}
 let visibleCache=new WeakMap<object,boolean>()
 let routeFrame:{goal:ReturnType<typeof target>,names:ReturnType<typeof localNames>,f:ReturnType<typeof floorAt>,course:ReturnType<typeof guideTo>|undefined}|undefined
 function visualVisible(q:Point){
@@ -138,6 +141,9 @@ function captureVisual(){
  for(const m of w.mobs){const key=m.uid??m.remains
   if(key&&nearby(m)&&visualVisible(m))items.push({key:'z:'+key,entity:m,kind:'mob',maxSpeed:3.6,identity:[m.form,m.fallUntil!==undefined,!!m.grab].join('/'),allowExtra:!m.fallUntil&&!m.grab&&!m.strike})
  }
+ const resident=residentAt(w)
+ if(resident&&nearby(resident)&&visualVisible(resident))items.push({key:'resident:'+resident.home,entity:resident,
+  kind:'walk',maxSpeed:residentSpeed,identity:resident.home,motion:resident.motion,allowExtra:false})
  const van=w.sites[1];if(van&&(w.driver===id||nearby(van)))items.push({key:'van',entity:van,kind:'vehicle',local:w.driver===id,maxSpeed:12,identity:w.driver,
   motion:{yaw:van.yaw??0,step:0,pace:Math.abs(van.speed??0),crouch:0}})
  // A door/topology change invalidates every interpolation segment in this view.
@@ -846,6 +852,17 @@ function drawFrame(updateHud:boolean){
     label(x,y-k*2.35,'Лампа · '+(ready?'приём':'ждёт припасы'),ready?'#b9e3be':'#e2cb94')
     label(x,y-k*1.9,'Вода '+clinic.water+' · бинты '+clinic.dressing,'#d3d9cd')
    }
+  })
+ }
+ const resident=residentAt(w)
+ if(resident&&dist(p,resident)<rad&&visualVisible(resident)){
+  const pose=renderPoint(resident),m=pose.motion??resident.motion,[x,y]=xy(pose.x,pose.y)
+  const turn=cameraTurn(m.yaw,angle,turns.get('resident'));turns.set('resident',turn)
+  queue(resident,()=>{
+   oval(x,y,k*.7,k*.28,'#10191788')
+   paintPerson(c,x,y,k*1.225*1.75,residentLook,residentClothes,{turn,time:w.t*.05,step:m.step,
+    walk:Math.min(1,m.pace/1.65),crouch:m.crouch,activity:m.pace>.025?undefined:residentWork(resident,w.t)})
+   if(dist(p,resident)<3.8||keys.has('AltLeft'))label(x,y-k*2.35,'Лев · '+(resident.talkUntil>w.t?'разговаривает':residentActivity(resident)),'#d7e6c6')
   })
  }
  for(const z of w.mobs)if(dist(p,z)<rad&&visualVisible(z)){

@@ -18,6 +18,7 @@ import {palette} from './presets.ts'
 import type {Fixture,Interior} from './model.ts'
 import {freeHands as clinicHands} from '../survival/model.ts'
 import {clinicKey,supplyKey,clinicCap,clinicSpeech,nearClinic,donateClinic,openClinic,type Supply} from '../community/clinic.ts'
+import {residentAt,residentKey,nearResident,talkResident} from '../community/resident.ts'
 
 type Character=World['players'][string]
 export type Intent={subject:string,op:string,rev:number,choice?:string}
@@ -77,7 +78,8 @@ export function portalOptions(w:World,id:string,e:Piece){
  if(e.kind==='door'){
   const open=isOpen(w,e)
   const key=lockFor(w,p,e)
-  const canClose=doorwayFree(e,[...Object.values(w.players),...w.mobs])
+  const resident=residentAt(w)
+  const canClose=doorwayFree(e,[...Object.values(w.players),...w.mobs,...(resident?[resident]:[])])
   const toggle=()=>{
    if(!e.interior&&!open){
     const plan=s.plans.get(e.owner)!
@@ -272,6 +274,11 @@ export function roomOptions(w:World,id:string){
  const f=floorAt(w,p)
  const list=f?nearbyFixtures(w,p).flatMap(v=>fixtureOptions(w,id,f,v)):[]
  list.push(...clinicOptions(w,id))
+ const resident=residentAt(w)
+ if(resident&&nearResident(w,id)){
+  const talk=choice(w,p,{id:residentKey},'Смотритель Лев',resident)
+  list.push(talk('resident-talk','Поговорить с Львом',0,()=>{const speech=talkResident(w,id);if(speech)note(w,p,speech,8)},{hands:0}))
+ }
  for(const wall of localWalls(w,p))list.push(...portalOptions(w,id,wall))
  list.push(...generatorOptions(w,id))
  for(const v of list)if(v.hands===2&&!v.reason){
