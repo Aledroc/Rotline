@@ -275,3 +275,9 @@ OpenStreetMap [Overpass API](https://wiki.openstreetmap.org/wiki/Overpass_API), 
 
 ### Q2 ordinary medical supply station
 [CDDA hospital mapgen](https://github.com/CleverRaven/Cataclysm-DDA/blob/master/data/json/mapgen/hospital.json), [item action model](https://github.com/CleverRaven/Cataclysm-DDA/blob/master/doc/JSON/ITEM.md). Concept only; native exact item+revision, care and room logic reused, no copied assets/code.
+
+### Q2.8 ordinary household refrigerator
+Project Zomboid household survival and CDDA item/crafting conceptual references. Reused physical Rotline power_05, same storage roots and existing cold-source/ageStock mechanisms; finite charge, no new code or art copied from third parties. Native furniture render added small mounted battery indicator. Tested actual prepared OSM home.
+
+### Q2.2 vehicle starter diagnostics
+[PZ Max Damage](https://projectzomboid.com/blog/news/2017/10/max-damage/), [CDDA veh_interact.cpp pinned](https://github.com/CleverRaven/Cataclysm-DDA/blob/74a0eb1dd613b602df297abce03901c023e20e56/src/veh_interact.cpp). Conceptual references only. Reused native ledger exact components, authority, contextual E, timed actions and persistence; no external code or art copied.
