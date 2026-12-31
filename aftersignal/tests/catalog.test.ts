@@ -61,6 +61,7 @@ function exercise(d:ReturnType<typeof definition>){
  if(['mend','repair','dismantle','wipeTool','dry','wash'].includes(a)){
   other=make('wear_05')
   Object.assign(other,{wet:50,dirt:40,durability:60})
+  if(a==='wash')make('drink_01') // washing now spends real water
  }
  if(['brace','fasten'].includes(a))Object.assign(p,{x:900,y:912})
  if(['curtain','glaze'].includes(a)){

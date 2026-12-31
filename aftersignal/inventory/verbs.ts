@@ -1,3 +1,4 @@
+import {needsWashWater} from './hygiene.ts'
 import {isBedBase,isBedAccessory} from './bedding-shape.ts'
 import {definition} from './catalog.ts'
 import type {Thing} from './model.ts'

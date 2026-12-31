@@ -220,9 +220,10 @@ function fixtureOptions(w:World,id:string,f:Interior,v:Fixture){
  if(def.action==='water'){
   const amount=state.water??3000
   list.push(pick('wash','Умыться · запас '+amount+' мл',1.25,()=>{
+   const before=p.cleanliness??0;p.cleanliness=Math.max(0,before-25)
    p.alertness=Math.min(100,p.alertness+3)
    change(w,v.id,{water:amount-250})
-   note(w,p,'Техническая вода · осталось '+(amount-250)+' мл')
+   note(w,p,'Грязь · '+Math.round(before)+' → '+Math.round(p.cleanliness)+' · осталось '+(amount-250)+' мл технической воды')
   },{noise:3,reason:amount<250?'Вода закончилась':undefined}))
  }
  if(def.action==='power'){

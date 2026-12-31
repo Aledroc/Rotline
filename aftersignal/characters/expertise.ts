@@ -1,3 +1,4 @@
+import {hygieneHint,washable,washItemMl} from '../inventory/hygiene.ts'
 import type {World,Mob} from '../sim.ts'
 import {visible,loadWatts,cfg} from '../sim.ts'
 import {vanPhysics} from '../worldgen/van-dynamics.ts'
@@ -68,7 +69,8 @@ export function fieldInsights(w:World,id:string):Insight{
  return {hints,near:near?onFoot(near):undefined,streets:p.book.streets,skills:[level(p,'medicine'),level(p,'stealth')]}
 }
 export function itemInsight(w:World,id:string,v:Thing){
- const p=w.players[id],d=definition(v.definitionId),info:string[]=[]
+ const p=w.players[id],d=definition(v.definitionId),info:string[]=hygieneHint(d.id)
+ if(v.dirt>0&&washable(v))info.push('Отмыть водой · '+washItemMl(v)+' мл')
  if(d.tag==='auto'&&(p.role==='mechanic'||level(p,'mechanics')>=3)){
   const size=['S','M','L'][d.number-14]
   info.push(size?'Шина класса '+size+' · '+(w.store!.van.tyre===size?'подойдёт':'нужен другой размер'):'Деталь фургона')
