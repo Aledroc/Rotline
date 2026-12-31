@@ -241,3 +241,7 @@ CDDA vehicle attachment/seat and PZ shared vehicle role concept; existing exact 
 
 ### Q2.3c survival recipes
 Existing native Rotline care/nourishment/water quality, ledger resources, recipe conditions and original bowl art reused; CDDA crafting/ingredient and container concepts CC BY-SA conceptual only. No dependency or actual real-world medical/cooking guidance; fictional game rates.
+
+
+### Q2.6b vegetation
+Native deterministic scene masks, OSM ground/road/building/parking checks and Canvas surface layer reused. Original projected silhouettes, stable biome streams; CDDA mapgen palettes/conceptual and existing procedural-gen/visual skill. No imported assets/dependency.
