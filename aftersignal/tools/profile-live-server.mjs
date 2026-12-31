@@ -47,7 +47,7 @@ async function run(stress,count=4){
  const ids=Array.from({length:count},(_,i)=>'00000000-0000-4000-8000-'+String(i+1).padStart(12,'0'))
  const fixture=fleetMode?makeFleetStress(source,ids,arm):undefined,w=fixture?.world??district(key,scene)
  const driverCount=fixture?.driverCount??0,fleetSlots=fixture?.slots??[],assigned=new Map(fleetSlots.filter(v=>v.id).map(v=>[v.id,v]))
- const projectedCandidates=fleetAoiDiag?new Set(interestGroups(commonFrame(w).mobs,ids.slice(1).map(id=>({id,x:w.players[id].x,y:w.players[id].y,radius:256}))).flatMap(g=>g.ids)):new Set()
+ const projectedCandidates=fleetAoiDiag?new Set(interestGroups(JSON.parse(commonFrame(w)+'}').mobs,ids.slice(1).map(id=>({id,x:w.players[id].x,y:w.players[id].y,radius:256}))).flatMap(g=>g.ids)):new Set()
  if(fleetAoiDiag)assert.ok([...projectedCandidates].filter(id=>assigned.has(id)).length>=4,'preflight found no meaningful driver projection')
  if(!fleetMode){
   w.store.seed='rotline-quality-profile-v1'
