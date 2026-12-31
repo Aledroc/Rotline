@@ -69,7 +69,7 @@ test('HTTP504 subdivision: complete bounded leaves, exact refs/tags and pinned p
    seen.set(k,structuredClone(item))
   }
   if(mode==='conflict'&&leaves===2)assert.ok(overlap,'fixture has a real shared recursive reference')
-  if(mode==='missing'&&leaves===2){const way=page.elements.find(e=>e.type==='way');assert.ok(way);page.elements=page.elements.filter(e=>!(e.type==='node'&&e.id===way.nodes[0]))}
+  if(mode==='missing'&&leaves===2){const way=page.elements.find((e:{type:string,nodes?:number[]})=>e.type==='way');assert.ok(way?.nodes?.length);const missing=way.nodes[0];page.elements=page.elements.filter((e:{type:string,id:number})=>!(e.type==='node'&&e.id===missing))}
   const raw=Buffer.from(JSON.stringify(page));leafBytes.push(raw);res.writeHead(200,{'Content-Type':'application/json'}).end(raw)
  })
  provider.listen(0,'127.0.0.1');await once(provider,'listening')
