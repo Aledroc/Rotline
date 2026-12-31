@@ -79,6 +79,7 @@ let showMap=false,showFloor=false
 const visuals=visualHistory()
 const infectedArt=infectedRenderer()
 const predictionEnabled=new URLSearchParams(location.search).get('prediction')==='1'
+const interestEnabled=new URLSearchParams(location.search).get('aoi')==='1'
 const predictor=localPrediction()
 let motionSerial=0
 let pictureAt=0,visualFrame=0,lastPaintAt=-Infinity,lastPaintCost=0
@@ -173,7 +174,7 @@ $('enter').onclick=async()=>{
  motor.connect(volume).connect(ac.destination)
  motor.start()
  controlSeq=0;lastControlPacket=undefined;resetPresentation();predictor.reset();motionSerial=0
- ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/play?region='+encodeURIComponent(selected())+'&id='+id+'&build='+roster.code()+rules.query()+'&control=2&snapshot=1'+(predictionEnabled?'&motion=1':''))
+ ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/play?region='+encodeURIComponent(selected())+'&id='+id+'&build='+roster.code()+rules.query()+'&control=2&snapshot=1'+(predictionEnabled?'&motion=1':'')+(interestEnabled?'&aoi=1':''))
  const socket=ws
  const snapshots=snapshotReader(()=>{if(socket.readyState===1)socket.send(JSON.stringify({type:'SnapshotRefresh'}))})
  const heartbeat=window.setInterval(()=>{
@@ -901,6 +902,7 @@ function drawFrame(updateHud:boolean){
  c.restore()
  }
 }
+
 
 
 

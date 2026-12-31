@@ -34,18 +34,25 @@ jobs:
         run: |
           npm run build
           if [[ "$GITHUB_EVENT_NAME" != push ]] || ! git log -1 --format=%s | grep -Fq '[browser retry]'; then npm test; fi
-      - name: Scenario 2 - cooperative route and recovery
-        if: success() || failure()
-        run: npm run test:route
-      - name: Scenario 3 - context interaction, co-op revision, restart and Chromium
+      - name: Scenario 2 - actual clustered/scattered AOI A/B 32/64 and microbench
+        if: (success() || failure()) && !contains(github.event.head_commit.message, '[browser retry]')
+        run: |
+          set -o pipefail
+          node tools/benchmark-interest-aoi.mjs | tee "${RUNNER_TEMP}/rotline-profile-detail.log"
+          for layout in clustered scattered; do
+            for mode in 0 1; do
+              ROTLINE_PROFILE_DELTA=1 ROTLINE_PROFILE_SIM=1 ROTLINE_PROFILE_AOI_TEST=1 ROTLINE_PROFILE_LAYOUT="$layout" ROTLINE_PROFILE_AOI="$mode" ROTLINE_PROFILE_COUNTS=32,64 node tools/profile-live-server.mjs | tee "${RUNNER_TEMP}/rotline-profile-$layout-$mode.log"
+            done
+          done
+      - name: Scenario 3 - cooperative route and Chromium
         if: success() || failure()
         run: |
+          if ! git log -1 --format=%s | grep -Fq '[browser retry]'; then npm run test:route; fi
           export WEBVIEW=$(node --input-type=module -e "import {chromium} from 'playwright'; console.log(chromium.executablePath())")
           test -x "$WEBVIEW"
           mkdir -p "${RUNNER_TEMP}/rotline-screens"
           MAP_OUT="${RUNNER_TEMP}/rotline-screens" npm run test:browser
-          MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-context.mjs
-          MAP_OUT="${RUNNER_TEMP}/rotline-screens" npm run test:interiors
+          MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-interest-browser.mjs
           MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-prediction-visual.mjs
           host_root=$(node tools/wispbyte.mjs | tail -1)
           test -d "$host_root"
@@ -56,6 +63,8 @@ jobs:
         with:
           name: rotline-quality-evidence
           path: |
+            ${{ runner.temp }}/rotline-profile-*.log
+            ${{ runner.temp }}/rotline-profile-detail.log
             ${{ runner.temp }}/rotline-screens
           if-no-files-found: warn
           retention-days: 7

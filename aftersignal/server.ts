@@ -32,6 +32,7 @@ import {advancePopulationClock} from './infected/population.ts'
 import {createTickProfiler} from './profiling/tick.ts'
 import {makeSimDetail,simStages} from './profiling/sim-detail.ts'
 import {roomSnapshots} from './network/snapshots.ts'
+import {interestGroups,roomInterests,selectInterest,type InterestViewer} from './network/interest.ts'
 import {periodicCheckpoints} from './persistence/checkpoints.ts'
 const profiler=createTickProfiler()
 const profileSim=process.env.ROTLINE_PROFILE_SIM==='1'
@@ -137,6 +138,9 @@ let dirty=false
 let lastWall=performance.now()
 const clients=new Map<import('ws').WebSocket,string>()
 const compactClients=new WeakSet<import('ws').WebSocket>()
+const interestClients=new Set<import('ws').WebSocket>()
+const interestSent=new WeakMap<import('ws').WebSocket,string>()
+const interests=roomInterests()
 const motionClients=new WeakSet<import('ws').WebSocket>()
 const noGraspTargets=new Set<string>()
 let motionClientCount=0
@@ -162,7 +166,10 @@ function join(ws:import('ws').WebSocket,req:import('node:http').IncomingMessage)
  }
  readyActor(w,id)
  clients.set(ws,id)
- if(url.searchParams.get('snapshot')==='1'&&process.env.ROTLINE_SNAPSHOT_DELTA!=='0')compactClients.add(ws)
+ if(url.searchParams.get('snapshot')==='1'&&process.env.ROTLINE_SNAPSHOT_DELTA!=='0'){
+  compactClients.add(ws)
+  if(scene&&w.geo&&url.searchParams.get('aoi')==='1'&&process.env.ROTLINE_INTEREST_AOI!=='0')interestClients.add(ws)
+ }
  const screen={open:false,rev:-1,seq:0,waiting:new Set<string>(),journal:false,edition:-1,health:false,who:id,zone:-1,nextHealth:0,viewSeq:0}
  screens.set(ws,screen)
  p.online=true;p.aiming=false;dirty=true
@@ -177,7 +184,7 @@ function join(ws:import('ws').WebSocket,req:import('node:http').IncomingMessage)
  try{
  const message=JSON.parse(raw.toString())
  if(!message||typeof message!=='object')return
- if(message.type==='SnapshotRefresh'){if(compactClients.has(ws))snapshotSent.delete(ws);return}
+ if(message.type==='SnapshotRefresh'){if(compactClients.has(ws)){snapshotSent.delete(ws);interestSent.delete(ws)}return}
  const {x,y,run,slow,key,loot,head,item,serial,door}=message
  if(message.type==='Health'){
   screen.health=message.open===true;screen.nextHealth=0
@@ -311,7 +318,7 @@ function join(ws:import('ws').WebSocket,req:import('node:http').IncomingMessage)
   return
  }
  })
- ws.on('close',()=>{if(motionClients.delete(ws))motionClientCount--;stopInventory(w,id);disconnect(w,id);clients.delete(ws);inputs.delete(id);p.online=false;p.aiming=false;p.wake=0;delete p.job;delete p.push;w.offers=w.offers.filter(o=>o.from!==id&&o.to!==id);dropCargo(w,id);if(w.driver===id)w.driver='';save();if(!clients.size)rooms.delete(key)})
+ ws.on('close',()=>{interestClients.delete(ws);interestSent.delete(ws);if(interestClients.size<2)interests.reset();if(motionClients.delete(ws))motionClientCount--;stopInventory(w,id);disconnect(w,id);clients.delete(ws);inputs.delete(id);p.online=false;p.aiming=false;p.wake=0;delete p.job;delete p.push;w.offers=w.offers.filter(o=>o.from!==id&&o.to!==id);dropCargo(w,id);if(w.driver===id)w.driver='';save();if(!clients.size)rooms.delete(key)})
 }
 function step(){
  if(!inputs.size)return
@@ -354,7 +361,21 @@ function step(){
  const msg=commonFrame(w)
  let compactEnabled=false
  for(const ws of clients.keys())if(compactClients.has(ws)){compactEnabled=true;break}
- const snapshot=snapshots.capture(msg,w.t,compactEnabled)
+ const snapshot=snapshots.capture(msg,w.t,compactEnabled,interestClients.size>1)
+ // Only negotiated, ready clients participate. Use the already-authoritative
+ // player position and existing conservative viewport radius; never trust a
+ // requested list of IDs. A large/unknown viewport or group overflow stays global.
+ let interestFrames:ReturnType<typeof interests.capture>|undefined
+ if(snapshot&&interestClients.size>1){
+  const viewers:InterestViewer[]=[]
+  for(const ws of interestClients){
+   const id=clients.get(ws),p=id?w.players[id]:undefined
+   if(id&&p&&ws.readyState===1&&ws.bufferedAmount<65536)viewers.push({id,x:p.x,y:p.y,radius:inputs.get(id)?.viewRadius})
+  }
+  const chosen=interestGroups(snapshot.mobs,viewers)
+  if(chosen.length)interestFrames=interests.capture(chosen,w.t,snapshot.interestBudget())
+  else interests.reset()
+ }
  if(profiler)profiler.sample('frame',performance.now()-commonStart)
  const networkStart=profiler?performance.now():0
  const graspTargets=motionClientCount?new Set<string>():noGraspTargets
@@ -388,7 +409,16 @@ function step(){
   }
   const frameStart=profiler?performance.now():0
   const delta=compactClients.has(ws)&&snapshot
-  const prefix=delta?(delta.compactFor(snapshotSent.get(ws))??delta.full):msg
+  let prefix=msg
+  if(delta){
+   const tick=snapshotSent.get(ws)
+   if(interestClients.has(ws)){
+    const selected=selectInterest(delta,tick===undefined?undefined:{tick,group:interestSent.get(ws)},interestFrames?.get(id))
+    prefix=selected.prefix
+    if(selected.group)interestSent.set(ws,selected.group)
+    else interestSent.delete(ws)
+   }else prefix=delta.compactFor(tick)??delta.full
+  }
   const ack=applied.get(ws),motion=motionClients.has(ws)&&performance.now()-(heartbeatAt.get(ws)??-Infinity)<250?localMotionGrant(w,id,input,ack,graspTargets):undefined
   const frame=worldFrame(w,id,prefix,ack,roomCapacity,motion)
   if(profiler){profiler.sample('frame',performance.now()-frameStart);profiler.wire(Buffer.byteLength(frame))}
@@ -433,5 +463,6 @@ setInterval(()=>{
 const port=Number(process.env.PORT||process.env.SERVER_PORT||(production?10178:5173))
 const host=process.env.BIND_HOST||(production?'0.0.0.0':'127.0.0.1')
 server.listen(port,host,()=>console.log('Rotline • http://'+host+':'+port))
+
 
 
