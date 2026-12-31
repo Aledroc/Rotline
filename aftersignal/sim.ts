@@ -42,6 +42,7 @@ import {attemptShot,firearm} from './combat/weapon-condition.ts'
 import {children,line,rootOf,touch} from './inventory/ledger.ts'
 import {caravan} from './inventory/market.ts'
 import {decay,coldLoss} from './inventory/climate.ts'
+import {advanceGenerator} from './inventory/generator.ts'
 import {readyActor,initialize,balanceWeapon,spendRound,putCase,takeSite,installSource,recover,recoverOffline} from './inventory/state.ts'
 import {carrying,grant,handover,personal,remove,notify} from './inventory/actors.ts'
 import type {Equipment,Ledger,GroundItem} from './inventory/model.ts'
@@ -586,7 +587,8 @@ export function stepRoom(w:World,inputs:Map<string,Input>,detail?:SimDetail){
 }
 export function tick(w:World,inputs:Map<string,Input>,detail?:SimDetail){
  const prepareStart=detail?performance.now():0
- if(w.power){
+ const supplied=w.geo&&w.store?.equipment.power_15?advanceGenerator(w,w.power?loadWatts(w):0):false
+ if(w.power&&!supplied){
  w.charge-=loadWatts(w)/(3000*.9)
  if(w.charge<1e-8)w.charge=0
  }

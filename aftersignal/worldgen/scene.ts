@@ -8,6 +8,7 @@ import type {Mask} from './osm.ts'
 import type {Use} from './roles.ts'
 
 import type {Track} from './transport.ts'
+import type {GeneratorPublic} from '../inventory/generator-state.ts'
 export type Position=XY & {level?:number,track?:Track}
 export type Piece=Edge & {
  id:string,owner:string,kind:'wall'|'window'|'door'|'arch'|'inside'|'glass',level:number,
@@ -30,7 +31,7 @@ export type DistrictMap={
  header:Header,plans:Plan[],masks:Mask[],roads:Road[],places:Landmark[],missing?:MissingPoint[],
  cot:XY,case:XY,service?:XY,spawn:XY[],routes:XY[][],overview:Overview
 }
-export type Patch={cleaned?:boolean,curtain?:boolean,strength?:number,doorDamage?:number,doorWarning?:number,open?:boolean,broken?:boolean,empty?:boolean,stockSection?:number,rev?:number,unlocked?:boolean,water?:number,read?:boolean,lit?:boolean}
+export type Patch={cleaned?:boolean,curtain?:boolean,strength?:number,doorDamage?:number,doorWarning?:number,open?:boolean,broken?:boolean,empty?:boolean,stockSection?:number,rev?:number,unlocked?:boolean,water?:number,read?:boolean,lit?:boolean,generator?:GeneratorPublic}
 export type GeoState={
  version:number,id:string,seed:string,source:string,changes:Record<string,Patch>,blocked:string[],interiors?:number,legacyHalls?:string[]
 }

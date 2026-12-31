@@ -4,6 +4,7 @@ import {definition,fuelTypes} from './catalog.ts'
 import {consume,issue,move,touch} from './ledger.ts'
 import {carrying,ground,owned,wear,reservedWeapon} from './actors.ts'
 import {drain,refill,useUnit,drink} from './care.ts'
+import {installGenerator,fuelGenerator} from './generator.ts'
 import {install} from './state.ts'
 import {visible,type World} from '../sim.ts'
 import {nearbyFixtures,portalOptions} from '../interiors/actions.ts'
@@ -98,6 +99,7 @@ export function work(w:World,id:string,v:Thing,other?:Thing):string|undefined{
   }
   base.defence++;useUnit(s,v);return ''
  }
+ if(a==='connect'&&d.id==='power_15'&&w.geo)return installGenerator(w,id,v)
  if(a==='wire'||a==='connect'){
   if(!at(w,id,0))return 'Подойдите к малому контуру прачечной'
   if(a==='wire'&&!w.power)return 'NO_POWER'
@@ -113,6 +115,7 @@ export function garage(w:World,id:string,v:Thing):string|undefined{
  if(d.action==='fill'&&!v.fluid)return refill(w,id,v)
  if(d.action==='fill'&&v.fluid&&!fuelTypes.includes(v.fluid.type))return drink(w,id,v)
  if(!['install','service','boost','tow','refuel','fill'].includes(d.action))return
+ if(v.fluid?.type==='garage_09'&&w.geo)return fuelGenerator(w,id,v)
  if(v.fluid?.type==='garage_09'&&at(w,id,0)){
   const amount=Math.min(v.fluid.ml,1000,Math.max(0,20000-van.diesel))
   if(!s.equipment.power_15)return 'Нужен подключённый генератор'

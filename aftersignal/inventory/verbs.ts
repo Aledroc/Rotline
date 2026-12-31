@@ -23,6 +23,8 @@ export const verbs:Record<string,string>={
 }
 export function actionName(v:Thing){
  const d=definition(v.definitionId)
+ if(d.id==='power_15')return 'Смонтировать генератор снаружи'
+ if(d.action==='fill'&&v.fluid?.type==='garage_09')return 'Заправить генератор'
  if(d.id==='ammo_11')return 'Зарядить обоймой'
  if(v.cooked)return 'Съесть приготовленное'
  if(d.action==='insulate')return v.sealed?'Открыть кейс':'Защёлкнуть кейс'
@@ -32,4 +34,4 @@ export function actionName(v:Thing){
  if(d.action==='drink'&&!v.fluid)return 'Набрать воды'
  return verbs[d.action]
 }
-export const actionMs=(v:Thing)=>v.cooked?1250:definition(v.definitionId).durationMs
+export const actionMs=(v:Thing)=>v.cooked?1250:v.definitionId==='power_15'?3600:v.fluid?.type==='garage_09'?1800:definition(v.definitionId).durationMs

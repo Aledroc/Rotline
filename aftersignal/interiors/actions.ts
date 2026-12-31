@@ -1,5 +1,5 @@
 import {wound} from '../survival/trauma.ts'
-import {armPain} from '../survival/model.ts'
+import {armPain,freeHands} from '../survival/model.ts'
 import {emit} from '../sound/events.ts'
 import {electrical} from '../characters/work.ts'
 import {level} from '../characters/growth.ts'
@@ -11,6 +11,8 @@ import {change,doorwayFree,floorAt,isOpen,localWalls,planAt,pointOf,sceneOf,setO
 import {floorOf} from './layout.ts'
 import {quickTake,activateHistory,fixtureLid,sections} from './supplies.ts'
 import {readyActor} from '../inventory/state.ts'
+import {generatorKey,generatorPublic} from '../inventory/generator-state.ts'
+import {nearGenerator,switchGenerator,maintainGenerator,removeGenerator} from '../inventory/generator.ts'
 import {remove,carrying,wear} from '../inventory/actors.ts'
 import {palette} from './presets.ts'
 import type {Fixture,Interior} from './model.ts'
@@ -224,12 +226,32 @@ function fixtureOptions(w:World,id:string,f:Interior,v:Fixture){
  }
  return list
 }
+/** Real base node uses the existing contextual timing/revision/cancel path.
+ * Only public projection is read to offer choices on the client. */
+function generatorOptions(w:World,id:string):Option[]{
+ const g=generatorPublic(w),p=w.players[id],list:Option[]=[]
+ if(!g||!nearGenerator(w,id))return list
+ const pick=choice(w,p,{id:generatorKey},'Генератор',g.where)
+ const act=(fn:()=>string)=>()=>{const error=fn();if(error)note(w,p,error)}
+ const busy=!freeHands(p)?'Освободите руку':undefined
+ const startReason=!w.power?'Подключите резервный блок':!g.fuelMl?'Нужен дизель':!g.condition?'Генератор неисправен':undefined
+ list.push(pick(g.running?'generator-stop':'generator-start',g.running?'Остановить генератор':'Запустить генератор',.8,
+  act(()=>switchGenerator(w,id,!g.running)),{noise:g.running?2:8,reason:busy||(g.running?undefined:startReason)}))
+ if(!g.running){
+  const reason=busy|| (g.condition>=g.ceiling?'Обслуживание не требуется':!p.bag.tools_04||!p.bag.salvage_16?'Нужны игровой ключ и смазка':undefined)
+  list.push(pick('generator-service','Обслужить генератор',5,act(()=>maintainGenerator(w,id)),{noise:2,manual:true,reason,tool:'Ключ · смазка'}))
+  list.push(pick('generator-remove','Снять генератор',2.5,act(()=>removeGenerator(w,id)),{noise:2,manual:true,
+   reason:busy||(g.fuelMl?'Сначала израсходуйте остаток дизеля':undefined)}))
+ }
+ return list
+}
 export function roomOptions(w:World,id:string){
  const p=w.players[id]
  if(!p||!w.geo?.interiors||w.driver===id||p.track||!p.online)return []
  const f=floorAt(w,p)
  const list=f?nearbyFixtures(w,p).flatMap(v=>fixtureOptions(w,id,f,v)):[]
  for(const wall of localWalls(w,p))list.push(...portalOptions(w,id,wall))
+ list.push(...generatorOptions(w,id))
  for(const v of list)if(v.hands===2&&!v.reason){
   if(p.vital.pressure!==undefined)v.reason='Рука занята · H'
   else if(armPain(p)>=70)v.reason='Сильная травма руки'

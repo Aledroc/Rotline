@@ -13,6 +13,7 @@ import {cameraTurn,paintPerson} from './characters/rig.ts'
 import {inventoryPanel} from './inventory/panel.ts'
 import {reloadMenu} from './inventory/reload-menu.ts'
 import {drawDrop} from './inventory/sprites.ts'
+import {generatorPublic} from './inventory/generator-state.ts'
 import {paintVehicle} from './worldgen/vehicle-art.ts'
 import {roomMenu} from './interiors/menu.ts'
 import {roomOptions,type Intent} from './interiors/actions.ts'
@@ -694,6 +695,15 @@ function drawFrame(updateHud:boolean){
   const [x,y]=xy(drop.x,drop.y)
   drawDrop(c,x,y,drop.definitionId,drop.cart?k*2:k*1.35)
   if(keys.has('AltLeft'))label(x,y-k*1.6,title(drop.definitionId)+' · I','#99e4c4')
+ })
+ const installedGenerator=generatorPublic(w)
+ if(installedGenerator&&dist(p,installedGenerator.where)<rad&&visible(w,p,installedGenerator.where))queue(installedGenerator.where,()=>{
+  const [x,y]=xy(installedGenerator.where.x,installedGenerator.where.y)
+  drawDrop(c,x,y,'power_15',k*1.7)
+  if(dist(p,installedGenerator.where)<3.2||keys.has('AltLeft')){
+   const fuel=(installedGenerator.fuelMl/1000).toFixed(1),state=installedGenerator.running?installedGenerator.outputW+' Вт':'выкл.'
+   label(x,y-k*1.45,'Генератор · '+state+' · ≈'+fuel+' л · '+installedGenerator.condition+'%',installedGenerator.running?'#b8e3b2':'#dfd4b8')
+  }
  })
  if(w.insights?.near&&keys.has('AltLeft')){
   const trail=w.insights.near,[x,y]=xy(trail.x,trail.y)
