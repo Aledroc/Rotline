@@ -254,6 +254,8 @@
 
 **Приёмка/цифры:** День/ночь/дождь и открытая/закрытая дверь с реальными кадрами, сетевое совпадение, отсутствие провала кадра и некорректного света.
 
+**Q2.7a VERIFIED:** 473/473 CI52905151870; actual 2 clients same gradual weather, actual wetness/shelter, restart and camera rotation; 112 world-space particles, no extra packets. Paired real exterior p95 1,7→1,7 and roof2,5→2,7ms, general8,6/7,7ms. Astronomical lighting, full climate/audio/accumulation remain PARTIAL.
+
 **Следующий блок:** Q2.8.
 
 ### Q2.8 · Убежище, изготовление, бытовая инфраструктура (GDD-10) · PARTIAL

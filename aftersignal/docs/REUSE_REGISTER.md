@@ -150,3 +150,5 @@ CPU7 exact early detection rejection investigated locally; no measurable win, so
 
 ### Q2.7a weather fronts and actual shelter
 CDDA [weather_gen.cpp at 74a0eb1d](https://github.com/CleverRaven/Cataclysm-DDA/blob/74a0eb1dd613b602df297abce03901c023e20e56/src/weather_gen.cpp), weather.cpp (CC BY-SA conceptual reference only). PZ [climate change](https://projectzomboid.com/blog/news/2018/03/climate-change/), [build40](https://projectzomboid.com/blog/news/2018/10/build-40-released/). PixiJS MIT v8.24.0 ParticleContainer at faa85b9d; original Canvas batch and native seeded climate/state retained instead of introducing renderer. Full local tsc + 13/13 weather/survival tests successful; actual two-client and paired render pending.
+
+Accepted [CI 52905151870](https://github.com/Aledroc/Rotline/actions/runs/52905151870): 473/473, real shared weather and shelter in two profiles, paired actual exterior draw p95 unchanged. Native climate, Canvas, seed and state; no extra packets or dependency.

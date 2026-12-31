@@ -261,3 +261,9 @@ Combined CPU4/5 CI52894316002 cluster64 perception31.53→37.76, tick59.46→63.
 - `npm run build && npm test`: 470/470 CI52904527346, local full tsc plus 3 real geometry tests, no collision/geometry changes. 12 actual approaches training, 307 city, 0 forest by real accessibility.
 - `MAP_OUT=... node tools/test-district-detail.mjs`: 3 real clients, six actual images per arm, same-runner old/new paired render p95 1,4→2,0/1,5→2,2/2,9→4,3ms (visual tradeoff, not FPS gain). Existing route/browser/AOI/prediction/Wispbyte and H polish regression PASS, general p95 16,4/8,3ms.
 - CPU7 early rejection tested locally: exact state test and actual paired armed 32/64; perception and full tick worsened slightly, so no change committed.
+
+
+### Q2.7a: синхронные погодные фронты, осадки и крыша
+- `npm run build && npm test`: 473/473 CI52905151870, local strict tsc plus 13 focused weather/survival tests. Exact dry/rain legacy overrides preserved.
+- `MAP_OUT=... node tools/test-weather-front.mjs`: 2 actual Chromium profiles, same front and temperature, real wetness/shelter, saved restart, real camera frames. Paired exterior p95 1,7→1,7, shelter2,5→2,7ms, no FPS claim.
+- Full route, browser, AOI, prediction and Wispbyte PASS, general p95 8,6/7,7ms. No full Q2.7 claim.
