@@ -261,3 +261,7 @@ CDDA [monmove.cpp pinned](https://github.com/CleverRaven/Cataclysm-DDA/blob/74a0
 
 ### Global OSM data layer (Q2.12n)
 OpenStreetMap [Overpass API](https://wiki.openstreetmap.org/wiki/Overpass_API), [OSMF attribution](https://osmfoundation.org/wiki/Attribution_Guidelines), [planet extracts](https://wiki.openstreetmap.org/wiki/Downloading_data). Use existing Rotline parser `extractLayer`, no new dependency or third-party game assets. Explicit admin endpoint, stable source digest and persistent raw data, ODbL-1.0. Live external 403, offline fixture NOT OSM. Actual real OSM only prepared existing snapshots until configured provider returns real data.
+
+
+### Q2 facility semantics
+[OSM amenity roles](https://wiki.openstreetmap.org/wiki/Key:amenity), [hospital grounds](https://wiki.openstreetmap.org/wiki/Tag:amenity%3Dhospital), [police grounds](https://wiki.openstreetmap.org/wiki/Tag:amenity%3Dpolice), [CDDA MAPGEN](https://github.com/CleverRaven/Cataclysm-DDA/blob/master/doc/JSON/MAPGEN.md). Reuse Rotline native role binding and interior programs, original signage, no copied assets/closed PZ code. Actual real OSM Vaduz browser evidence.
