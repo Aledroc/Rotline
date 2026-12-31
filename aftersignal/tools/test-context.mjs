@@ -77,6 +77,8 @@ await playtest({world,port:5257},async({open,read,restart})=>{
  assert.equal(read().players[ids[2]].level,1)
  assert.equal(read().geo.changes[tray.id].rev,1)
  await restart()
+ // The dev server reconnect can reload the page; open a fresh document on the new server deliberately.
+ await c.page.reload()
  await c.page.locator('#enter').waitFor()
  await c.enter()
  assert.equal(c.me.level,1)

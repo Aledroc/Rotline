@@ -45,7 +45,7 @@ const $=(id:string)=>document.getElementById(id)!
 $('sources').onclick=()=>($('credits') as HTMLDialogElement).showModal()
 const saved=selected()
 $('choose').textContent=saved?'◎  '+(localStorage.getItem('districtLabel')||(saved===TRAINING?'Зелёная лампа':'')||known(saved)?.name||regions[saved]?.name||saved)+'  ·  Сменить район':'◎  Выбрать место на Земле'
-if(saved)$('info').textContent=(saved===TRAINING?'Учебный район · два этажа':known(saved)?'Снимок '+known(saved)?.date:identify(saved)?'Предварительная модель':'Архивный район')+' · 1–4 игрока'
+if(saved)$('info').textContent=(saved===TRAINING?'Учебный район · два этажа':known(saved)?'Снимок '+known(saved)?.date:identify(saved)?'Предварительная модель':'Архивный район')+' · Совместный мир'
 $('choose').onclick=async()=>{
  const button=$('choose') as HTMLButtonElement
  button.disabled=true
