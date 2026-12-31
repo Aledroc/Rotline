@@ -148,6 +148,8 @@
 
 **Приёмка/цифры:** 3 группы: целевое действие и прерывание; кооп/авторитетность/restart; камера/интерфейс в Chromium. Не считать старые PARTIAL закрытыми.
 
+**Проверка 52891157835 / 52892209825:** 446/446; E stable target/revision, same-revision opposite radio action, actual 3-profile co-op context, focus + 960×600, pending cancel, timed action/cancel/retry and restart. Existing 4-profile interiors floor transitions, default browser p95 11,7/5,9ms, prediction, route/Wispbyte PASS. Контекстная поставка подтверждена; остальные незавершённые игровые действия главы сохраняются. Далее P0 AOI до перехода к Q2.
+
 **Следующий блок:** Q2.1.
 
 ### Q2.1 · Поведение заражённых и шум/путь (GDD-07) · PARTIAL
