@@ -272,11 +272,11 @@ body.large #keys{max-height:none;padding:0}body.large #openControls{font-size:1.
 <b id="place" aria-live="polite"></b>
 <select id="mode" hidden aria-label="Режим генерации"><option value="map">По данным карты</option><option value="fill">Заполнить пробелы</option></select>
 <select id="terrain" hidden aria-label="Предварительная местность"></select>
-<p id="details"></p>
+<p id="details" role="status"></p>
 <button hidden id="shore">Перейти на сушу</button>
 <div class="field" id="pointTools"><button id="pin">Сохранить</button><button id="copyCode">Код мира</button><button id="queue">В очередь</button></div>
 <p id="notice" role="status"></p>
-<button id="accept">Выбрать район →</button><button hidden id="archive">Вернуться к архивному району</button><button hidden id="synthetic">Предварительная версия</button>
+<button id="retryDistrict" hidden>Повторить загрузку OSM</button><button id="accept" aria-describedby="details">Выбрать район →</button><button hidden id="archive">Вернуться к архивному району</button><button hidden id="synthetic">Предварительная версия</button>
 <div class="field"><button id="tutorial">Зелёная лампа</button><button id="legacyTutorial">Учебный архив</button><button id="cancel">Отмена</button></div>
 </section>
 </dialog>

@@ -92,7 +92,7 @@ export function globe(){
   if(data.header.kind==='osm'&&identify(pending)?.dynamic){
    const h=data.header
    $('details').textContent=[h.testFixture?'ТЕСТОВАЯ карта, не география города':'Снимок OSM '+h.date+' · реальная геометрия','Контуров '+h.count+' · назначения известны у '+h.coverage+'%','Интерьеры, население и игровой сценарий смоделированы.'].join('\n')
-   accept.disabled=false;$('queue').hidden=true
+   accept.disabled=false;accept.textContent='Выбрать район →';$('queue').hidden=true
   }
   const previous=readLanding(localStorage,pending);chosenLanding=data.landings.find(v=>v.id===previous?.id);centre=chosenLanding?{...chosenLanding.near}:{x:1024,y:1024};if(chosenLanding)zoom=16;setPreview(data);landingStatus()
  }
@@ -102,18 +102,28 @@ export function globe(){
   const loaded=cache.get(key)
   if(loaded){loadedPreview(loaded);return}
   $('zoomDistrict').hidden=true
+  if(identify(key)?.dynamic){
+   $('retryDistrict').hidden=true
+   accept.disabled=true;accept.textContent='Загрузка OSM…'
+   $('details').textContent='Запрашиваем дороги и здания OpenStreetMap для района 2 × 2 км.'
+  }
   $('mapHelp').textContent='Загружаем контуры и дороги…'
   try{
    const res=await fetch('/region-preview?region='+encodeURIComponent(key))
    if(!res.ok){const body=await res.json().catch(()=>({}));throw Error(typeof body.error==='string'?body.error:'Предпросмотр недоступен.') }
-   const data:LandingPreview=await res.json()
+   const data:LandingPreview=await res.json().catch(()=>{throw Error('Не удалось прочитать карту.')})
+   if(data?.header?.id!==key||!Array.isArray(data.landings))throw Error('Ответ не соответствует выбранному району.')
    cache.set(key,data);if(cache.size>3)cache.delete(cache.keys().next().value!)
    if(seq===request&&pending===key)loadedPreview(data)
   }catch(error){if(seq===request){
    $('zoomDistrict').hidden=false
    $('zoomDistrict').textContent='Повторить загрузку'
    $('mapHelp').textContent=error instanceof Error?error.message:'Предпросмотр недоступен.'
-   if(identify(key)?.dynamic){accept.disabled=true;$('details').textContent='Реальные данные сейчас недоступны. Повторите запрос или явно выберите игровую модель.'}
+   if(identify(key)?.dynamic){
+    accept.disabled=true;accept.textContent='Выбрать район →'
+    $('details').textContent='Карта OSM недоступна. '+$('mapHelp').textContent
+    $('retryDistrict').hidden=false
+   }
   }}
  }
  function display(key:string){
@@ -137,6 +147,7 @@ export function globe(){
  function clear(){
   request++
   $('zoomDistrict').textContent='Приблизить район до домов'
+  $('retryDistrict').hidden=true;accept.textContent='Выбрать район →'
   pending='';notice.textContent='';$('details').textContent=''
   $('choices').replaceChildren()
   $('shore').hidden=$('synthetic').hidden=mode.hidden=terrain.hidden=$('pointTools').hidden=accept.disabled=true
@@ -268,10 +279,11 @@ export function globe(){
  $('choose').onclick=()=>{
   dialog.showModal();dialog.scrollTop=0;search.value='';region=localStorage.getItem('district')||region
   point=keyPoint(region)??point
-  ;[lon,lat]=point;select(point,region===TRAINING?'':region,false)
+  ;[lon,lat]=point;select(point,region===TRAINING?'':region,!!identify(region)?.dynamic)
  }
  $('synthetic').onclick=()=>select(point,identify(pending)?.mapped?locationKey(point[1],point[0])+'~'+terrain.value:'')
  $('backEarth').onclick=()=>{request++;if(previewTimer!==undefined)window.clearTimeout(previewTimer);setPreview()}
+ $('retryDistrict').onclick=()=>{if(pending)void preview(pending)}
  $('zoomDistrict').onclick=()=>{if(previewTimer!==undefined)window.clearTimeout(previewTimer);if(pending)void preview(pending)}
  $('turnPreview').onclick=()=>{quarter=(quarter+1)%4;draw()}
  mode.onchange=()=>select(point,pending.split('~')[0]+'~'+mode.value)

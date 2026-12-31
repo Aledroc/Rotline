@@ -31,8 +31,21 @@ try{
   const a=await open('osm-global',randomUUID(),{enter:false}),p=a.page
   await p.locator('#choose').click();await p.locator('#earth').waitFor()
   await p.locator('#search').fill('Краснодар')
+  // A captive portal can return HTML instead of a map. No wrong district
+  // may be accepted, and a retry must reuse the selected coordinates.
+  await p.route('**/region-preview?*',route=>route.fulfill({contentType:'text/html',body:'<html></html>'}),{times:1})
+  await p.locator('#find').click()
+  await p.locator('#retryDistrict').waitFor()
+  assert.ok(await p.locator('#accept').isDisabled())
+  assert.match(await p.locator('#details').innerText(),/Не удалось прочитать карту/)
+  await a.shot('osm-retry')
+  await p.setViewportSize({width:800,height:600});await p.keyboard.press('F2')
+  await p.locator('#retryDistrict').scrollIntoViewIfNeeded()
+  await a.shot('osm-retry-compact')
   const got=p.waitForResponse(r=>r.url().includes('/region-preview?')&&r.url().includes('osm-45.04')&&r.status()===200)
-  await p.locator('#find').click();const data=await(await got).json()
+  await p.locator('#retryDistrict').click()
+  const data=await(await got).json()
+  await p.setViewportSize({width:1280,height:720});await p.keyboard.press('F2')
   assert.equal(data.header.kind,'osm');assert.equal(data.header.testFixture,true);assert.ok(data.landings.length);assert.ok(data.landings.some(v=>v.label==='Больница'&&v.levels===2&&v.levelSource==='tag'),'explicit 2-storey hospital fixture')
   await p.locator('#previewButtons').waitFor();assert.match(await p.locator('#details').textContent(),/ТЕСТОВАЯ/)
   const viable=data.landings.map(row=>{const ring=data.footprints[row.index][0];const pt={x:ring.reduce((a,b)=>a+b[0],0)/ring.length,y:ring.reduce((a,b)=>a+b[1],0)/ring.length};return {row,pt}}).filter(x=>inShape(x.pt,data.footprints[x.row.index])).sort((a,b)=>distance(a.pt,{x:1024,y:1024})-distance(b.pt,{x:1024,y:1024}))
