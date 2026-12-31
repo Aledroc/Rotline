@@ -237,3 +237,9 @@ Combined CPU4/5 CI52894316002 cluster64 perception31.53→37.76, tick59.46→63.
 - 458/458 CI 52900318438, `owner-frame.test.ts` exact common frame and ledger unchanged, reassignment/insert.
 - `node tools/profile-owner-roots.mjs`, 64 profiles/1073 roots, median10,05→2,21ms, pure projection only. Paired actual `ROTLINE_PROFILE_ARMED=1` 32/64 full tick 41,02/51,41→30,21/56,94ms; 64 frame p99 4,63→3,99, minFrames32→35, 6 over-budget both. No claim stable full 64.
 - Two-client Chromium route, AOI, prediction and Wispbyte PASS. Render p95 14,2/7,2ms.
+
+
+### Q2.3a: реальные грузы, физические секции и конкуренция
+- `npm run build && npm test`: 461/461 CI52901571061, freight role/weight/length, training market, old unopened section on restore.
+- `MAP_OUT=... node tools/test-freight.mjs`: 3 actual Chromium profiles, one owner of nested package, exact child IDs/restart, two actual E actions with distinct timing. CI52901571061. Prior failure wrong personal-tab fixture and obsolete false-empty assertion corrected, no production workaround.
+- Same production source full test:route, test:browser, AOI/prediction/Wispbyte CI52900865441, p95 render9,9/7,3 ms.

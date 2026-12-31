@@ -125,3 +125,5 @@ Accepted [CI 52900318438](https://github.com/Aledroc/Rotline/actions/runs/529003
 
 ### Q2.3a physical freight and stock sections
 [CDDA 74a0eb1d ITEM_SPAWN.md](https://github.com/CleverRaven/Cataclysm-DDA/blob/74a0eb1dd613b602df297abce03901c023e20e56/doc/JSON/ITEM_SPAWN.md), item_group.cpp, mail.json, cash_register.json, collections_trades.json (CC BY-SA conceptual reference only). rot.js BSD3 / Alea MIT [rng.ts at 46782e24](https://github.com/ondras/rot.js/blob/46782e248c2db9d379a5e4f13bb8323f18dff04b/src/rng.ts), existing stream/draw/ledger and actual finite cargo retained. PZ official location-based contents design. No copied source/assets; no new dependencies. Candidate pure 2/2; actual server/browser pending.
+
+Accepted [CI 52901571061](https://github.com/Aledroc/Rotline/actions/runs/52901571061): 461/461, 3 actual Chromium profiles, one finite shipment, same child IDs and physical roots after restart, valid deep storage and market. Existing native ledger and deterministic stream, no new dependency.
