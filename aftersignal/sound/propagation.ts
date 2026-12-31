@@ -1,6 +1,6 @@
 import type {World} from '../sim.ts'
 import {conditions} from '../survival/conditions.ts'
-import {floorOf} from '../interiors/layout.ts'
+import {floorOf,layoutMap} from '../interiors/layout.ts'
 import {Frontier} from '../worldgen/roads.ts'
 import {around,between,distance,type XY} from '../worldgen/spatial.ts'
 import {axis,inShape,intersects,leftNormal,offset,turn} from '../worldgen/shape.ts'
@@ -22,7 +22,7 @@ export function toll(w:World,e:Piece){
  return e.kind==='door'?e.heavy?15:7:4
 }
 type Node=Position & {space:string,gate?:Piece,next?:Node,stairs?:string[],shaft?:string,stable?:boolean}
-type Section={street:Node[],indoors:Node[],walls:Piece[],built:boolean}
+type Section={street:Node[],indoors:Node[],walls:Piece[],built:boolean,facade?:Piece[]}
 const geometry=new WeakMap<Plan,Section>()
 const eps=.002
 
@@ -38,9 +38,10 @@ function portals(e:Piece,inside:Node[],outside:Node[],shell?:Plan){
 }
 function section(scene:Scene,p:Plan,inside=false){
  let g=geometry.get(p)
+ const f=g?.built?undefined:inside?floorOf(scene,p):layoutMap(scene).results.get(p.id)?.floor,facade=f?.facade??p.walls
  if(!g){
-  g={street:[],indoors:[],walls:p.walls,built:false}
-  if(!p.level)for(const e of p.walls)if(e.kind!=='wall')portals(e,g.indoors,g.street,p)
+  g={street:[],indoors:[],walls:facade,built:false,facade:f?.facade}
+  if(!p.level)for(const e of facade)if(e.kind!=='wall')portals(e,g.indoors,g.street,p)
   for(const ring of p.shape)for(let i=0;i<ring.length;i++){
    const [x,y]=ring[i],q={x,y}
    const prev=ring[(i+ring.length-1)%ring.length],next=ring[(i+1)%ring.length]
@@ -51,10 +52,16 @@ function section(scene:Scene,p:Plan,inside=false){
   }
   geometry.set(p,g)
  }
+ if(f?.facade&&g.facade!==f.facade){
+  // Once the nearby floor is materialized, sound uses its actual clear panes,
+  // not the old centre of a window now occupied by an opaque junction.
+  g.facade=f.facade;g.street=g.street.filter(n=>n.gate?.kind!=='window');g.indoors=g.indoors.filter(n=>n.gate?.kind!=='window')
+  if(!p.level)for(const e of f.facade)if(e.kind==='window')portals(e,g.indoors,g.street,p)
+  g.walls=facade
+ }
  if(inside&&!g.built){
-  const f=floorOf(scene,p)
   if(f){
-   g.walls=[...p.walls,...f.walls]
+   g.walls=[...facade,...f.walls.filter(e=>!e.facadeJamb)]
    for(const e of f.walls)if(e.kind!=='inside')portals(e,g.indoors,g.indoors)
    for(const v of f.fixtures)if(v.link)g.indoors.push({...v.stand,stairs:v.link,shaft:v.id,space:p.id,stable:true})
   }

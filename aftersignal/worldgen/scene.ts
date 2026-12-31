@@ -187,7 +187,13 @@ export function floorAt(w:GeoWorld,p:Position){
 export function localWalls(w:GeoWorld,p:Position,reach=1.4){
  const s=sceneOf(w)
  if(!s||p.track)return []
- const walls:Piece[]=s.walls.query(around(p,reach)).filter(e=>e.level===levelOf(p))
+ const walls:Piece[]=[]
+ for(const e of s.walls.query(around(p,reach))){
+  if(e.level!==levelOf(p))continue
+  const plan=s.plans.get(e.owner),floor=w.geo?.interiors&&e.kind==='window'?floorOf(s,plan):undefined
+  const panes=floor?.facade?.filter(part=>part.id===e.id&&part.kind==='window')
+  if(panes){const nearestPane=panes.filter(a=>distance2(p,a.a,a.b)<=reach*reach).sort((a,b)=>distance2(p,a.a,a.b)-distance2(p,b.a,b.b))[0];if(nearestPane)walls.push(nearestPane)}else walls.push(e)
+ }
  const f=floorAt(w,p)
  if(f)for(const e of f.walls)if(distance2(p,e.a,e.b)<=reach*reach)walls.push(e)
  return walls

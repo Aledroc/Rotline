@@ -318,10 +318,11 @@ export function paintRooms(w:World,id:string,plan:Plan,f:Interior,tools:District
   c.restore()
  }
  for(const e of f.walls){
-  if(e.kind==='inside'||e.kind==='glass')line(c,'#1829275f',k*.58,project(e.a),project(e.b))
+  if(!e.facadeJamb&&(e.kind==='inside'||e.kind==='glass'))line(c,'#1829275f',k*.58,project(e.a),project(e.b))
  }
  c.restore()
  for(const e of f.walls){
+  if(e.facadeJamb)continue
   const q=pointOf(e)
   queue(q,()=>wall(plan,e,true))
   if((e.kind==='door'||e.kind==='arch')&&distance(q,p)<8.6){

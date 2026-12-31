@@ -3,6 +3,7 @@ import {distance,type XY} from '../worldgen/spatial.ts'
 import {offset} from '../worldgen/shape.ts'
 import {designsFor} from './design.ts'
 import {divide,partition} from './rooms.ts'
+import {joinFacade} from './junctions.ts'
 import {attachEquipment,furnish} from './furniture.ts'
 import {local,mid,inBox} from './geometry.ts'
 import {disconnected,logicalAccess,pass} from './navigation.ts'
@@ -46,6 +47,7 @@ export function trial(d:Design,attempt:number,errors:Trace[]=[]){
  const furniture=furnish(d,f)
  if(furniture)return fail(furniture)
  if(d.reference&&f.zones.length!==9)return fail('Неполный учебный корпус')
+ joinFacade(d.plan,f)
  for(const path of d.reserved){
   if(path.r<=.56&&path.a!==path.b&&f.goals.some(g=>g.type==='reserved'&&g.local===path.a)&&
    !pass(f,path.a,path.b,path.r>.5?.45:.32))return fail('Перекрыта доставка')

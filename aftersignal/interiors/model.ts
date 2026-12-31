@@ -10,7 +10,7 @@ export type Frame={origin:XY,right:XY,up:XY}
 export type Perimeter={edges:(Edge & {bounds:Bounds})[],shape:Shape,bounds:Bounds}
 export type Partition=Piece & {
  local:Edge,bounds:Bounds,room:string,kind:'inside'|'door'|'arch'|'glass',
- interior:true,heavy?:boolean
+ interior:true,heavy?:boolean,facadeJamb?:boolean
 }
 export type Zone={
  id:string,kind:RoomKind|'hall',label:string,floor:Surface,bounds:Bounds,centre:Position,
@@ -29,7 +29,7 @@ export type Trace={attempt:number,cause:string,at?:string}
 export type Receipt={version:number,attempt:number}
 export type Interior={
  id:string,level:number,frame:Frame,outline:Perimeter,program:Program,
- zones:Zone[],walls:Partition[],fixtures:Fixture[],goals:Goal[],errors:Trace[],
+ zones:Zone[],walls:Partition[],facade?:Piece[],fixtures:Fixture[],goals:Goal[],errors:Trace[],
  unplaced:string[],simplified:boolean,attempt:number,shaftIds:string[],
  reference:boolean,spine?:Bounds,primary?:string,access?:Position
 }

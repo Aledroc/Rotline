@@ -114,8 +114,8 @@ export function planMap(c:CanvasRenderingContext2D,w:World,id:string,scene:Scene
    else pen('#334547',1.4,[[x+d*j/8,y],[x+d*j/8,y+h]])
   }
  }
- for(const e of plan.walls)wall(e)
- for(const e of f.walls)wall(e)
+ for(const e of f.facade??plan.walls)wall(e)
+ for(const e of f.walls)if(!e.facadeJamb)wall(e)
  if(course?.path.length){
   const points=course.path.map(screen)
   pen('#0e191ea4',6,points)

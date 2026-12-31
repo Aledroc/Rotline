@@ -1,5 +1,5 @@
 import {paintRooms} from './interiors/render.ts'
-import {floorOf} from './interiors/layout.ts'
+import {floorOf,layoutMap} from './interiors/layout.ts'
 import {localNames} from './worldgen/scenario.ts'
 import {ready,type World} from './sim.ts'
 import {around,byId,distance,type XY} from './worldgen/spatial.ts'
@@ -264,11 +264,11 @@ export function drawDistrict(w:World,scene:Scene,id:string,goal:number,tools:Dis
   const isHere=p===home
   const close=p.walls.some(e=>distance2(player,e.a,e.b)<1.9**2)
   const cut=isHere||close
-  const parts=p.walls.slice().sort((a,b)=>depth(pointOf(a))-depth(pointOf(b)))
+  const floor=w.geo?.interiors?(cut?floorOf(scene,p):layoutMap(scene).results.get(p.id)?.floor):undefined
+  const parts=(floor?.facade??p.walls).slice().sort((a,b)=>depth(pointOf(a))-depth(pointOf(b)))
   if(cut){
    for(const s of parts)queue(nearest(player,s),()=>wall(p,s,true))
    if(isHere&&w.geo?.interiors){
-    const floor=floorOf(scene,p)
     if(floor)paintRooms(w,id,p,floor,tools,wall)
     else if(w.geo.legacyHalls?.includes(p.id))fixtures(p,index)
    }else if(!w.geo?.interiors&&(isHere||p.access&&distance(p.access,player)<3))fixtures(p,index)
