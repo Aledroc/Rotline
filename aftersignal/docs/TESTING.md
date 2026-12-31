@@ -249,3 +249,9 @@ Combined CPU4/5 CI52894316002 cluster64 perception31.53→37.76, tick59.46→63.
 - `npm run build && npm test`: 464/464 CI52902924528, 382 catalog actions, actual district mentor/practice, novice gate, no duplicate harvest, old plot migration and five crops.
 - `MAP_OUT=... node tools/test-garden.mjs`: 2 actual Chromium profiles, prepared bed, 25% tomato seedling, exact water spend, mentor, tomato/seed, journal and restart. CI52902924528.
 - Same runtime source route/browser/AOI/prediction/Wispbyte CI52902337210, p95 render8,4/10,4ms. No full Q2.4/Q2.7 claim.
+
+
+### Q2.5a: совместная помощь, отказ, прерывание и потребности
+- `npm run build && npm test`: 467/467 CI52903832490, care-session/care-district including third-party stale refusal, movement, other-zone trauma, valid status and restart.
+- `MAP_OUT=... node tools/test-care-session.mjs`: 2 actual Chromium clients, private H action, real keyboard cancel, one consumed resource and saved status, need warning without wound. CI52903832490.
+- Full route, browser, AOI, prediction and Wispbyte PASS, p95 render9,7/4,4ms. No full Q2.5 claim.

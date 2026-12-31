@@ -137,3 +137,5 @@ Accepted [CI 52902924528](https://github.com/Aledroc/Rotline/actions/runs/529029
 
 ### Q2.5a care session and critical needs UI
 CDDA [character_body.cpp at 74a0eb1d](https://github.com/CleverRaven/Cataclysm-DDA/blob/74a0eb1dd613b602df297abce03901c023e20e56/src/character_body.cpp), character_health.cpp / cancel_activity (CC BY-SA conceptual reference, fictional game states). PZ [Patchzed](https://projectzomboid.com/blog/news/2019/12/patchzed/) status UI. XState MIT v5.19.0 [cancel.ts at 65088b6a](https://github.com/statelyai/xstate/blob/65088b6a595a0c69f312fec5f91916e1dbc81b46/packages/core/src/actions/cancel.ts) identity-based action cancellation; reused existing authoritative ticks/ledger/private H panel, no new protocol or dependency. Candidate pure 2/2, live two-client pending.
+
+Accepted [CI 52903832490](https://github.com/Aledroc/Rotline/actions/runs/52903832490): 467/467, two actual Chromium profiles, private patient cancellation and real movement/resource semantics, restart. Native ledger and H screen; no new dependency.
