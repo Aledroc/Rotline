@@ -1,5 +1,7 @@
 # Воспроизводимая проверка
 
+CPU9 CI53031121777 accepted exact live paired A/B and actual 2-profile AOI real door. Separate acoustic version isolation regression candidate: 1) npm run build; 2) node --test tests/acoustic-version-isolation.test.ts tests/infected-acoustic-route.test.ts tests/infected-acoustic-after-stairs.test.ts; 3) actual Chromium tools/test-infected-sound-route.mjs. Performance claim deferred; check both ordering of v3/v4 actual packed family with shared Plan.
+
 Q0.2 CPU9 provisional: 1) npm run build; 2) exact-vision-pass, stationary-sight, perception-scale-exact + microbench + paired actual load profiles (`old-ab`, `new-ab`, `new-ba`, `old-ba` logs); 3) actual Chromium test-interest-browser native door and 48 mobs across 2 cohorts. Comparison baseline fixed SHA 48377b9326aef4bd3f9c3701cdafef09e45ac602. Local geometry PASS; actual performance pending.
 
 CI53029903031 Q2.6: build + focused + 2 actual Chromium PASS, native bedroom door, walked through threshold, zero errors. Следующий диагностический gate Q0.2: npm run build; ROTLINE_PROFILE_DELTA=1 ROTLINE_PROFILE_ARMED=1 ROTLINE_PROFILE_SIM=1 ROTLINE_PROFILE_COUNTS=4,32,64 node tools/profile-live-server.mjs (сохранить rotline-profile-live.log); actual Chromium tools/test-frame-flow.mjs. 1 физический автомобиль, rain+2 fires, 120 исходных заражённых; p95/p99 и minFrames не равно целевой 12-автомобильной приёмке.

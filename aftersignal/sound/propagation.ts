@@ -24,7 +24,9 @@ export function toll(w:World,e:Piece){
 }
 type Node=Position & {space:string,gate?:Piece,next?:Node,stairs?:string[],shaft?:string,stable?:boolean}
 type Section={street:Node[],indoors:Node[],walls:Piece[],built:boolean,facade?:Piece[]}
-const geometry=new WeakMap<Plan,Section>()
+// The same immutable Plan is reused by saved interior variants (v1–v4).
+// Their generated facade, partitions and stairs are not interchangeable.
+const geometry=new WeakMap<Scene,WeakMap<Plan,Section>>()
 const eps=.002
 
 // Two sides of each aperture. Only the crossing edge charges a toll. Geometry is
@@ -38,7 +40,9 @@ function portals(e:Piece,inside:Node[],outside:Node[],shell?:Plan){
  inside.push(a);outside.push(b)
 }
 function section(scene:Scene,p:Plan,inside=false){
- let g=geometry.get(p)
+ let sections=geometry.get(scene)
+ if(!sections)geometry.set(scene,sections=new WeakMap())
+ let g=sections.get(p)
  const f=g?.built?undefined:inside?floorOf(scene,p):layoutMap(scene).results.get(p.id)?.floor,facade=f?.facade??p.walls
  if(!g){
   g={street:[],indoors:[],walls:facade,built:false,facade:f?.facade}
@@ -51,7 +55,7 @@ function section(scene:Scene,p:Plan,inside=false){
    if(!p.level)g.street.push({...offset(q,delta,-eps),space:'',level:0,stable:true})
    g.indoors.push({...offset(q,delta,eps),space:p.id,level:p.level,stable:true})
   }
-  geometry.set(p,g)
+  sections.set(p,g)
  }
  if(f?.facade&&g.facade!==f.facade){
   // Once the nearby floor is materialized, sound uses its actual clear panes,
