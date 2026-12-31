@@ -1,4 +1,5 @@
 import {paintRooms} from './interiors/render.ts'
+import {wallCutHeight} from './district-cut.ts'
 import {floorOf,layoutMap} from './interiors/layout.ts'
 import {localNames} from './worldgen/scenario.ts'
 import {ready,type World} from './sim.ts'
@@ -165,13 +166,15 @@ export function drawDistrict(w:World,scene:Scene,id:string,goal:number,tools:Dis
   const shade=(x-u)*(v-y)>0
   const colour=s.interior?(shade?'#677878':'#a0a997'):shade?'#6a736b':fronts[p.colour]
   const isDoor=s.kind==='door',isWindow=s.kind==='window'||s.kind==='glass',open=isOpen(w,s)
-  // Strip facing walls down to their sills when the camera is inside a room.
-  const h=cut&&depth(nearest(player,s))>H/2-5?(s.interior?.29:.43):s.interior?2.45:3.1
+  // One common cut plane for the entire supporting wall, including panes.
+  const h=wallCutHeight(p,s,player,depth,cut)
   const quad=(low:number,high:number,colour:string,l=a,r=b)=>{
    if(high>low)fill(colour,pos(l,low),pos(r,low),pos(r,high),pos(l,high))
   }
   if(open){
-   line(pos(a),pos(b),isDoor?'#746d5c':'#65796d',k*.24)
+   // A broken/open aperture has no glass, but its sill/lintel are still solid.
+   if(isWindow){quad(0,Math.min(.82,h),colour);if(h>2.45)quad(2.45,h,colour);line(pos(a,Math.min(.82,h)),pos(b,Math.min(.82,h)),'#9bada3',k*.08)}
+   else line(pos(a),pos(b),isDoor?'#746d5c':'#65796d',k*.24)
    if(isDoor&&!w.geo?.changes[s.id]?.broken){
     const leaf=offset(a,s.normal!,distance(a,b))
     quad(0,Math.min(h,2.25),'#895236',a,leaf)
