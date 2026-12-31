@@ -136,7 +136,7 @@ export function outdoors(w:World,id:string,v:Thing,c:Request):string|undefined{
   if(p.level||p.track||scene&&(planAt(scene,p)||waterAt(scene,p)))return 'Нужна земля на улице'
   const plots=s.plots??=[],plot=plots.find(b=>distance(b,p)<.95),skill=level(p,'farming')
   if(plot)Object.assign(plot,projectPlot(plot,w.t))
-  const experience=(op:string,where:typeof here,source:string,expert=false)=>
+  const experience=(op:string,where:Parameters<typeof landmark>[0],source:string,expert=false)=>
    practice(w,id,{skill:'farming',op,object:landmark(where),source,kind:expert?'expert':undefined})
   if(a==='till'){
    if(!plot){
