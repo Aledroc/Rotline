@@ -38,7 +38,7 @@ export function prepareFleet(w:World,scene:Scene,ids:readonly string[]){
  const van=w.sites[1],s=w.store!;w.fixed=true;s.van.fuel=8000;s.items[s.equipment.auto_01].charge=80
  // Validate original van's existing authored spawn first. If necessary use
  // a nearby actually checked parking point; never overlap the new fleet.
- const start={x:van.x,y:van.y};let originalInput:ReturnType<typeof probeDirection>,door:Position|undefined
+ const start={x:van.x,y:van.y};let originalInput:ReturnType<typeof probeDirection>=undefined,door:Position|undefined
  for(const [dx,dy] of [[0,0],[4,0],[-4,0],[0,4],[0,-4],[8,0],[-8,0],[0,8],[0,-8]]){
   if(door)break
   for(const yaw of [normalizeYaw(van.yaw),0,Math.PI/2,Math.PI/4]){
