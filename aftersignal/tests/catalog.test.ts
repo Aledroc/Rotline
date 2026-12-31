@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {district,spawnHero,type World} from '../sim.ts'
+import {district,spawnHero,clear,type World} from '../sim.ts'
 import {buildScene} from '../worldgen/loader.ts'
 import {floorOf} from '../interiors/layout.ts'
 import {catalog,definition,fuelTypes} from '../inventory/catalog.ts'
@@ -12,7 +12,9 @@ import {guns} from '../inventory/loadout.ts'
 import {fillMagazine} from '../inventory/magazine.ts'
 import {issue,verify,fluid} from '../inventory/ledger.ts'
 import {quote} from '../inventory/market.ts'
-import {waterAt} from '../worldgen/scene.ts'
+import {generatorPlacement,installGenerator} from '../inventory/generator.ts'
+import {distance} from '../worldgen/spatial.ts'
+import {waterAt,planAt} from '../worldgen/scene.ts'
 import type {Request,Thing} from '../inventory/model.ts'
 
 const scene=buildScene('training'),island=buildScene('51.5,-0.13~island')
@@ -41,6 +43,7 @@ function exercise(d:ReturnType<typeof definition>){
  Object.assign(p,{food:45,water:45,hp:65,energy:65,fever:36,cleanliness:45,heatUntil:3000})
  Object.assign(p.body[6],{trauma:40,pain:40,loss:a==='wipe'||a==='patch'?.03:.18,wound:'Разрез'})
  const at=(i:number)=>{p.x=w.sites[i].x;p.y=w.sites[i].y}
+ const atGenerator=()=>{const base=w.sites[0].outside!;for(let y=-4;y<=4;y++)for(let x=-4;x<=4;x++){const q={x:base.x+x,y:base.y+y,level:0};if(!clear(w,q)||planAt(scene,q)||waterAt(scene,q))continue;const place=generatorPlacement(w,q);if(place&&distance(q,place)<=1.4){Object.assign(p,q);return}}assert.fail('actual outdoor generator placement')}
  if(a==='cook')make('kitchen_01')
  if(['season','cookTool','bake'].includes(a))other=make(a==='bake'?'pantry_05':'fresh_02')
  if(['brew','mix','filter','boil'].includes(a)){
@@ -65,6 +68,7 @@ function exercise(d:ReturnType<typeof definition>){
  if(['connect','wire'].includes(a)){
   at(0)
   if(a==='wire'){w.power=true;w.charge=100}
+  if(d.id==='power_15')atGenerator()
  }
  if(['install','service','boost','tow','refuel'].includes(a)){
   at(1)
@@ -74,7 +78,7 @@ function exercise(d:ReturnType<typeof definition>){
   }
   if(a==='refuel'){
    v.fluid=fluid(d.id,1000)
-   if(d.id==='garage_09'){at(0);s.equipment.power_15=issue(s,s.roots['home/power'],'power_15').id}
+   if(d.id==='garage_09'){atGenerator();const generator=make('power_15');assert.equal(installGenerator(w,'me',generator),'')}
   }
  }
  if(['sow','fertilize','irrigate','till'].includes(a)){
