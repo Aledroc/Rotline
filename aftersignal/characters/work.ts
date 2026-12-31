@@ -4,7 +4,6 @@ import {definition} from '../inventory/catalog.ts'
 import {actionMs} from '../inventory/verbs.ts'
 import type {Skill} from './catalog.ts'
 import {level,practice,talent,workTime,type Character} from './growth.ts'
-import {distance} from '../worldgen/spatial.ts'
 
 const topics:Record<string,Skill>={
  dress:'medicine',wipe:'medicine',patch:'medicine',pain:'medicine',coolWound:'medicine',burn:'medicine',
@@ -26,13 +25,13 @@ export function landmark(p:{x:number,y:number,level?:number},step=1){
 }
 /** Use completion facts. No rewards for elapsed time, replacing working equipment or opening menus. */
 export function used(w:World,id:string,v:Thing,other?:Thing){
- const d=definition(v.definitionId),a=d.action,key=topics[a],p=w.players[id],s=w.store!
+ const d=definition(v.definitionId),a=d.action,key=topics[a],p=w.players[id]
  if(!key)return
  let object=v.id,complex=false
  if(key==='building'){
   if(!['brace','fasten','glaze','curtain'].includes(a))return
   object=landmark(p,3);complex=a==='glaze'
- }else if(key==='farming')object=landmark(p)
+ }else if(key==='farming')return // outdoors() records only a committed garden change.
  else if(key==='nature')object=landmark(p,10)
  else if(key==='radio'){
   if(a==='transmit'&&!Object.keys(w.players).some(k=>k!==id&&w.players[k].online&&
@@ -45,10 +44,6 @@ export function used(w:World,id:string,v:Thing,other?:Thing){
   if(a!=='cook'&&a!=='bake')return
   object=a==='cook'?v.id:other?.id??v.id
  }else if(key==='medicine'||key==='mechanics'||key==='repair'||key==='electrical'||key==='trade')return
- if(key==='farming'){
-  const bed=s.plots?.find(q=>distance(q,p)<.95)
-  if(bed)object=landmark(bed)
- }
  practice(w,id,{skill:key,op:a,object,kind:complex?'expert':undefined,source:d.name})
 }
 export function repaired(w:World,id:string,v:Thing,old:number){

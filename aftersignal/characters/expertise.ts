@@ -6,6 +6,7 @@ import type {Position} from '../worldgen/scene.ts'
 import {hour,level,practice,talent} from './growth.ts'
 import {definition,tickHour} from '../inventory/catalog.ts'
 import {freshness,lifeOf} from '../inventory/climate.ts'
+import {crops,projectPlot,seedOf,suitableWater} from '../inventory/garden.ts'
 import type {Thing} from '../inventory/model.ts'
 import {notify,onFoot} from '../inventory/actors.ts'
 
@@ -44,8 +45,15 @@ export function fieldInsights(w:World,id:string):Insight{
  const p=w.players[id],s=w.store!,hints:string[]=[]
  const near=closestTrace(w,id,1.4)
  if(near)hints.push('L · '+describe(w,id,near))
- const plot=s?.plots?.find(t=>!p.level&&distance(p,t)<1.4)
- if(p.role==='grower'&&plot)hints.push('Влажность почвы '+Math.round(plot.water)+'% · питание '+Math.round(plot.nutrients)+'%')
+ const plot=s?.plots?.find(t=>!p.level&&!p.track&&distance(p,t)<1.4)
+ if(plot){
+  const bed=projectPlot(plot,w.t),seed=seedOf(bed.seed)
+  hints.push(seed?crops[seed].name+' · '+(bed.failed?'погибла · убрать':bed.stage>=100?'урожай готов':Math.floor(bed.stage)+'% роста'):'Грядка · свободна')
+  if(p.role==='grower'||level(p,'farming')>=3){
+   hints.push('Влажность почвы '+Math.round(bed.water)+'% · питание '+Math.round(bed.nutrients)+'%')
+   if(seed&&!bed.failed&&bed.stage<100)hints.push('Плохие проверки '+(bed.adverse??0)+' / 3 · '+(!suitableWater(bed.water)?bed.water<35?'нужен полив':'избыток воды':bed.nutrients<20?'нужен компост':'условия подходят'))
+  }
+ }
  if(p.role==='electrician'||level(p,'electrical')>=3){
   const watts=loadWatts(w)
   if(w.power)hints.push('Линия · '+watts+' Вт · запас '+Math.floor(w.charge*.9)+' Вт·ч')
@@ -76,6 +84,8 @@ export function itemInsight(w:World,id:string,v:Thing){
   const left=lifeOf(v)-(v.fluid?.warm??v.warm)/tickHour
   info.push('При +4 °C ещё около '+Math.floor(left*5)+' ч')
  }
+ if(d.id==='farm_12')info.push(level(p,'farming')>=3?'Томат · рост 25% при высадке':'Нужно земледелие 3')
+ else {const seed=seedOf(d.id);if(seed)info.push(crops[seed].name+' · '+crops[seed].days+' игровых суток при нормальном уходе')}
  if(level(p,'trade')>=3)info.push('Базовая цена · '+d.value+' за единицу')
  if(p.role==='dispatcher'&&d.action==='receive'&&p.book.reports?.includes('lamp/'+String(w.sent)))info.push('Этот сигнал уже слышали')
  return info
