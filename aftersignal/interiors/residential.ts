@@ -121,7 +121,7 @@ function findRoom(d:Design,f:Interior,rooms:Bay[],kind:RoomKind,cap:number,attem
  const xs=vertices.map(v=>v[0]),ys=vertices.map(v=>v[1])
  const prevX=rooms.flatMap(v=>[v.bounds.left,v.bounds.right]),prevY=rooms.flatMap(v=>[v.bounds.bottom,v.bounds.top])
  const entry=d.points.main??centre(b)
- const ranked:Candidate[]=[],random=complete?stream(d.seed,'residential-shape-v5',d.plan.id,kind,rooms.length,attempt):undefined;let examined=0
+ const ranked:Candidate[]=[],random=complete?stream(d.seed,'residential-shape-v5',d.plan.id,kind):undefined;let examined=0
  const base=dimensions(kind,large,attempt),variants:Pair[]=complete?base.flatMap(([w,h])=>{const width=grid(w+(random!()<.5?-.25:.25)),height=grid(h+(random!()<.5?-.25:.25));return width>=2.75&&height>=2.75?[[width,height] as Pair,[w,h] as Pair]:[[w,h] as Pair]}):base
  const limit=complete?40:24
  for(const [w,h] of variants){

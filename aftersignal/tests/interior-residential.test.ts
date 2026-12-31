@@ -10,7 +10,7 @@ import {enclosed,depth,width,world} from '../interiors/geometry.ts'
 import {floorCoverage} from '../interiors/coverage.ts'
 import {interiorPath,pass} from '../interiors/navigation.ts'
 import {segmentDistance2} from '../worldgen/shape.ts'
-import {INTERIOR_VERSION,COMPACT_INTERIOR_VERSION,type InteriorVersion,type Interior} from '../interiors/model.ts'
+import {INTERIOR_VERSION,COMPACT_INTERIOR_VERSION,type Interior} from '../interiors/model.ts'
 
 const original:Record<1|2|3,Record<string,string>>={
  "1": {
@@ -65,7 +65,7 @@ const floorArea=(f:Interior)=>f.zones.slice(1).reduce((n,z)=>n+width(z.bounds)*d
 test('OSM v4: compact residential zones, actual wings, accessible role furniture; v1/v2/v3 preserve all eleven complete layouts',()=>{
  assert.equal(COMPACT_INTERIOR_VERSION,4)
  const generated=new Map()
- for(const version of [1,2,3,4] as InteriorVersion[]){
+ for(const version of [1,2,3,4] as const){
   const rows=[...groups.values()].flatMap(plans=>prepareBuilding(plans,{...context,interiorVersion:version}))
   generated.set(version,new Map(rows.map(r=>[r.plan.id,r])))
   assert.equal(rows.length,11)

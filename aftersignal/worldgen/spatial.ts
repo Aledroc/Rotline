@@ -62,7 +62,7 @@ export function interest(players:Traveller[],bounds:Bounds=worldBounds,includeWa
 }
 
 /** Stable stream per system, owner and slot. No calls to the browser RNG. */
-export function stream(seed:string,system:string,owner:string,slot=0){
+export function stream(seed:string,system:string,owner:string,slot:number|string=0){
  let state=2166136261
  const key=JSON.stringify([GENERATOR,seed,system,owner,slot])
  for(let i=0;i<key.length;i++)state=Math.imul(state^key.charCodeAt(i),16777619)
