@@ -31,6 +31,17 @@ try{
   const a=await open('osm-global',randomUUID(),{enter:false}),p=a.page
   await p.locator('#choose').click();await p.locator('#earth').waitFor()
   await p.locator('#search').fill('Краснодар')
+  const before=await p.evaluate(()=>localStorage.getItem('district'))
+  await p.route('**/region-preview?*osm-45.04*',route=>route.fulfill({json:{header:{id:'wrong-district'},landings:[]}}),{times:1})
+  await p.locator('#find').click()
+  await p.locator('#retryDistrict').waitFor()
+  assert.match(await p.locator('#details').innerText(),/не соответствует/)
+  await p.locator('#retryDistrict + #real button').filter({hasText:'Вадуц'}).click()
+  await p.locator('#previewButtons').waitFor()
+  assert.match(await p.locator('#place').innerText(),/Вадуц/)
+  assert.equal(await p.evaluate(()=>localStorage.getItem('district')),before)
+  assert.ok(await p.locator('#retryDistrict').isHidden())
+  await p.locator('#search').fill('Краснодар')
   // A captive portal can return HTML instead of a map. No wrong district
   // may be accepted, and a retry must reuse the selected coordinates.
   await p.route('**/region-preview?*',route=>route.fulfill({contentType:'text/html',body:'<html></html>'}),{times:1})

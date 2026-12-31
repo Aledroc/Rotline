@@ -103,7 +103,7 @@ export function globe(){
   if(loaded){loadedPreview(loaded);return}
   $('zoomDistrict').hidden=true
   if(identify(key)?.dynamic){
-   $('retryDistrict').hidden=true
+   recovery(false)
    accept.disabled=true;accept.textContent='Загрузка OSM…'
    $('details').textContent='Запрашиваем дороги и здания OpenStreetMap для района 2 × 2 км.'
   }
@@ -122,7 +122,8 @@ export function globe(){
    if(identify(key)?.dynamic){
     accept.disabled=true;accept.textContent='Выбрать район →'
     $('details').textContent='Карта OSM недоступна. '+$('mapHelp').textContent
-    $('retryDistrict').hidden=false
+    $('details').textContent+='\nМожно открыть встроенный снимок OSM без внешнего запроса.'
+    recovery(true)
    }
   }}
  }
@@ -144,10 +145,16 @@ export function globe(){
   pins.hidden=!saved.length
   $('pin').textContent=saved.includes(pending)?'Убрать точку':'Сохранить'
  }
+ function recovery(visible:boolean){
+  $('retryDistrict').hidden=!visible
+  const snapshots=$('real')
+  if(visible)$('retryDistrict').after(snapshots)
+  else $('pinlist').before(snapshots)
+ }
  function clear(){
   request++
   $('zoomDistrict').textContent='Приблизить район до домов'
-  $('retryDistrict').hidden=true;accept.textContent='Выбрать район →'
+  recovery(false);accept.textContent='Выбрать район →'
   pending='';notice.textContent='';$('details').textContent=''
   $('choices').replaceChildren()
   $('shore').hidden=$('synthetic').hidden=mode.hidden=terrain.hidden=$('pointTools').hidden=accept.disabled=true
@@ -264,7 +271,11 @@ export function globe(){
  for(const area of OSM){
   const button=document.createElement('button')
   button.textContent=area.map.name
-  button.onclick=()=>{search.value=area.map.name;focus([area.map.lon,area.map.lat])}
+  button.onclick=()=>{
+   search.value=area.map.name
+   focus([area.map.lon,area.map.lat],area.map.id)
+   accept.focus()
+  }
   $('real').append(button)
  }
  $('pin').onclick=()=>{
