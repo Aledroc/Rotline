@@ -34,15 +34,16 @@ jobs:
         run: |
           npm run build
           if [[ "$GITHUB_EVENT_NAME" != push ]] || ! git log -1 --format=%s | grep -Fq '[browser retry]'; then npm test; fi
-      - name: Scenario 2 - actual guarded prediction transport A/B
+      - name: Scenario 2 - stationary exact visibility cache real server A/B
         if: success() || failure()
         run: |
           set -o pipefail
+          baseline="${RUNNER_TEMP}/rotline-before"
+          git worktree add --detach "$baseline" HEAD^
+          ln -s "$PWD/node_modules" "$baseline/aftersignal/node_modules"
           for layout in clustered scattered; do
-            if [[ "$layout" == clustered ]]; then order='0 1'; else order='1 0'; fi
-            for motion in $order; do
-              ROTLINE_PROFILE_MOTION="$motion" ROTLINE_PROFILE_DELTA=1 ROTLINE_PROFILE_SIM=1 ROTLINE_PROFILE_AOI_TEST=1 ROTLINE_PROFILE_LAYOUT="$layout" ROTLINE_PROFILE_COUNTS=32,64 node tools/profile-live-server.mjs | tee "${RUNNER_TEMP}/rotline-profile-motion-$layout-$motion.log"
-            done
+            (cd "$baseline/aftersignal" && ROTLINE_PROFILE_ARMED=1 ROTLINE_PROFILE_DELTA=1 ROTLINE_PROFILE_SIM=1 ROTLINE_PROFILE_AOI_TEST=1 ROTLINE_PROFILE_LAYOUT="$layout" ROTLINE_PROFILE_COUNTS=32,64 node tools/profile-live-server.mjs) | tee "${RUNNER_TEMP}/rotline-profile-$layout-before.log"
+            ROTLINE_PROFILE_ARMED=1 ROTLINE_PROFILE_DELTA=1 ROTLINE_PROFILE_SIM=1 ROTLINE_PROFILE_AOI_TEST=1 ROTLINE_PROFILE_LAYOUT="$layout" ROTLINE_PROFILE_COUNTS=32,64 node tools/profile-live-server.mjs | tee "${RUNNER_TEMP}/rotline-profile-$layout-after.log"
           done
       - name: Scenario 3 - route and baseline Chromium regression
         if: success() || failure()
