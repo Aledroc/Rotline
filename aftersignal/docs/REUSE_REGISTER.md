@@ -213,3 +213,7 @@ Existing authoritative client input/receipt/door state and native H/J interfaces
 
 ### Q2.12c physical input mappings
 [CDDA input_context.cpp](https://github.com/CleverRaven/Cataclysm-DDA/blob/74a0eb1dd613b602df297abce03901c023e20e56/src/input_context.cpp) and input.cpp concepts of contexts and dynamic labels, CC BY-SA conceptual only; MDN KeyboardEvent.code native physical codes. tinykeys MIT considered, not added because existing single canonical held-input listener and recovery reused. No new dependency or protocol.
+
+
+### Q2.5b thermal clothing
+[CDDA character_body.cpp at 74a0eb1d](https://github.com/CleverRaven/Cataclysm-DDA/blob/74a0eb1dd613b602df297abce03901c023e20e56/src/character_body.cpp#L125), body wetness and garment/wind adjustment L515–539; character_attire.cpp warmth/wind resistance, CC BY-SA conceptual reference only. Original bounded fictional Rotline model, uses actual worn slots, deterministic weather, existing cold meter and inventory UI; no dependency or real medical guidance. Skills survival-crafting/game-ui-ux.

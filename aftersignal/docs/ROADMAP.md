@@ -245,6 +245,8 @@ Final opt-in source 5798b4e3, CI52915510852 all 3 groups PASS (486/486 + real op
 
 **Следующий блок:** Q2.6.
 
+**Q2.5b thermal clothing:** source 05aa428e. Existing physical worn slots, distinct warmth/rain/wind ratings for garments; layers accumulate, wetness weakens insulation, colder ambient and wind increase fictional cold meter, roof/fire recover. Existing starter raincoat endpoint 4.2 vs 12 wet units/hour, no changed clock, weight/slots or new wire/schema. Actual inventory item shows warmth/rain/wind and H shows worn gear effects, equip from real backpack keeps same physical ID, authoritative slower cold gain vs other profile in same storm, same coat/condition after restart. Local focused 2/2 and 13 older weather/survival tests passed; actual production two profiles PASS. No medical realism claim, thermal body-zone simulation/item-specific damage effect still PARTIAL. CI52918900764: build, focused thermal 2/2 and actual production Chromium two profiles PASS.
+
 ### Q2.6 · Города, районы и живой мир (GDD-02/03/12) · PARTIAL
 
 **Навыки:** procedural-gen, level-design, game-visuals, performance-optimization.
