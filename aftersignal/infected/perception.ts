@@ -1,6 +1,6 @@
 import {inVan} from '../worldgen/van-seats.ts'
 import {dist,visible,type Mob,type World} from '../sim.ts'
-import {sceneOf,geometryRevision,type Scene,type Position} from '../worldgen/scene.ts'
+import {sceneOf,geometryRevision,type Scene,type Position,type VisionMemo} from '../worldgen/scene.ts'
 
 type ExactSight={x:number,y:number,level:number,deck:number,tracked:boolean,seen:boolean}
 type StationaryMemo={world:World,scene:Scene,geo:NonNullable<World['geo']>,changes:NonNullable<World['geo']>['changes'],revision:number,x:number,y:number,level:number,deck:number,tracked:boolean,rows?:Map<string,ExactSight>}
@@ -20,11 +20,11 @@ function stationaryMemo(w:World,m:Mob){
   Object.assign(old,{world:w,scene,geo:w.geo,changes:w.geo.changes,revision,x:m.x,y:m.y,level,deck,tracked})
  }else stationaryMemos.set(m,{world:w,scene,geo:w.geo,changes:w.geo.changes,revision,x:m.x,y:m.y,level,deck,tracked})
 }
-function exactVisible(w:World,m:Mob,p:Position,d:number,dx:number,dy:number,id:string,memo?:StationaryMemo){
- if(!memo)return visible(w,m,p)||visible(w,m,d?{x:p.x-dy/d*.22,y:p.y+dx/d*.22,level:p.level}:p)
+function exactVisible(w:World,m:Mob,p:Position,d:number,dx:number,dy:number,id:string,memo?:StationaryMemo,geometry?:VisionMemo){
+ if(!memo)return visible(w,m,p,true,geometry)||visible(w,m,d?{x:p.x-dy/d*.22,y:p.y+dx/d*.22,level:p.level}:p,true,geometry)
  const rows=memo.rows??=new Map(),old=rows.get(id),level=p.level??0,deck=p.track?.deck??0,tracked=!!p.track
  if(old&&old.x===p.x&&old.y===p.y&&old.level===level&&old.deck===deck&&old.tracked===tracked)return old.seen
- const seen=visible(w,m,p)||visible(w,m,d?{x:p.x-dy/d*.22,y:p.y+dx/d*.22,level:p.level}:p)
+ const seen=visible(w,m,p,true,geometry)||visible(w,m,d?{x:p.x-dy/d*.22,y:p.y+dx/d*.22,level:p.level}:p,true,geometry)
  if(old)Object.assign(old,{x:p.x,y:p.y,level,deck,tracked,seen})
  else if(rows.size<stationaryLimit)rows.set(id,{x:p.x,y:p.y,level,deck,tracked,seen})
  return seen
@@ -76,7 +76,8 @@ export type Sight={yaw:number,progress:Record<string,number>,last?:Position & {u
  investigatedSeq?:number,soundSearch?:{seq:number,origin:Position,until:number,points:Position[],next:number}}
 
 /** Detection and last-seen position belong to this body, including across saves. */
-export function detect(w:World,m:Mob,players=Object.entries(w.players),roster?:SenseRoster){
+export function detect(w:World,m:Mob,players=Object.entries(w.players),roster?:SenseRoster,geometry?:VisionMemo){
+ geometry?.actors.add(m)
  const state=m.sight??={yaw:0,progress:{}}
  const minutes=(1100+Math.floor(w.t/50))%1440
  const range=minutes<360||minutes>=1200?8:24
@@ -91,7 +92,7 @@ export function detect(w:World,m:Mob,players=Object.entries(w.players),roster?:S
   const r=range*crouch
   const facing=d<1.1||dx*facingX+dy*facingY>=cone*d
   // Shoulder ray is needed only if the centre is in range/cone but obscured.
-  const seen=d<r&&facing&&exactVisible(w,m,p,d,dx,dy,id,memo)
+  const seen=d<r&&facing&&exactVisible(w,m,p,d,dx,dy,id,memo,geometry)
   const previous=state.progress[id]??0
   const value=seen?Math.min(1,previous+1/(20*(.2+1.4*Math.min(1,d/r)))):Math.max(0,previous-1/60)
   if(value)state.progress[id]=value

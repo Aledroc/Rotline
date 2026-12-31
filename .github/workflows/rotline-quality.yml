@@ -38,13 +38,30 @@ jobs:
         run: npm run build
       - name: Scenario 2 - focused check
         run: |
-          ROTLINE_PROFILE_DELTA=1 ROTLINE_PROFILE_ARMED=1 ROTLINE_PROFILE_SIM=1 ROTLINE_PROFILE_COUNTS=4,32,64 node tools/profile-live-server.mjs | tee "${RUNNER_TEMP}/rotline-profile-live.log"
+          node --test tests/exact-vision-pass.test.ts tests/stationary-sight.test.ts tests/perception-scale-exact.test.ts
+          node tools/benchmark-vision-pass.mjs
+          BASELINE_SHA=48377b9326aef4bd3f9c3701cdafef09e45ac602
+          BASELINE_DIR="${RUNNER_TEMP}/rotline-q02-baseline"
+          git -C "$GITHUB_WORKSPACE" cat-file -e "${BASELINE_SHA}^{commit}" || git -C "$GITHUB_WORKSPACE" fetch --no-tags --depth=1 origin "$BASELINE_SHA"
+          git -C "$GITHUB_WORKSPACE" worktree add --detach "$BASELINE_DIR" "$BASELINE_SHA"
+          test "$(git -C "$BASELINE_DIR" rev-parse HEAD)" = "$BASELINE_SHA"
+          cmp "$BASELINE_DIR/aftersignal/package-lock.json" "$GITHUB_WORKSPACE/aftersignal/package-lock.json"
+          ln -s "$GITHUB_WORKSPACE/aftersignal/node_modules" "$BASELINE_DIR/aftersignal/node_modules"
+          sample() {
+            local label="$1" dir="$2" counts="$3"
+            echo "CPU9 $label $(git -C "$dir" rev-parse HEAD) counts=$counts"
+            (cd "$dir/aftersignal" && ROTLINE_VISION_EXACT=1 ROTLINE_PROFILE_DELTA=1 ROTLINE_PROFILE_ARMED=1 ROTLINE_PROFILE_SIM=1 ROTLINE_PROFILE_COUNTS="$counts" node tools/profile-live-server.mjs) | tee "${RUNNER_TEMP}/rotline-profile-$label.log"
+          }
+          sample old-ab "$BASELINE_DIR" 4,32,64
+          sample new-ab "$GITHUB_WORKSPACE" 4,32,64
+          sample new-ba "$GITHUB_WORKSPACE" 32,64
+          sample old-ba "$BASELINE_DIR" 32,64
       - name: Scenario 3 - actual Chromium
         run: |
           export WEBVIEW=$(node --input-type=module -e "import {chromium} from 'playwright'; console.log(chromium.executablePath())")
           test -x "$WEBVIEW"
           mkdir -p "${RUNNER_TEMP}/rotline-screens"
-          NODE_ENV=production MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-frame-flow.mjs
+          NODE_ENV=production MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-interest-browser.mjs
       - name: Preserve tracked development source for recovery
         run: git -C .. archive --format=zip --output="${RUNNER_TEMP}/rotline-source.zip" HEAD aftersignal AGENTS.md .agents/skills
       - uses: actions/upload-artifact@v4

@@ -61,8 +61,8 @@ import {campaign,mission,missionAction,updateCampaign,hour} from './campaign.ts'
 import {prepareResident} from './community/resident.ts'
 import {regions,layout} from './regions.ts'
 import {intersection} from './geometry.ts'
-import {bindScene,carFits,onMap,change,doorwayFree,isOpen,nearbyDoor,planAt,sceneOf,setOpen,siteFor,traversable,
- type GeoState,type GeoSite,type Scene,type Position,type Landmark} from './worldgen/scene.ts'
+import {bindScene,carFits,onMap,change,doorwayFree,isOpen,nearbyDoor,planAt,sceneOf,setOpen,siteFor,traversable,newVisionMemo,
+ type VisionMemo,type GeoState,type GeoSite,type Scene,type Position,type Landmark} from './worldgen/scene.ts'
 import type {Track} from './worldgen/transport.ts'
 import {moveInScene,movementTarget,movementHz,ordinaryWalk} from './worldgen/locomotion.ts'
 import {vanLocked,vanLockedPrompt} from './inventory/van-lock.ts'
@@ -124,11 +124,11 @@ export function clear(w:World,p:Position,car=false,ray=false){
  return x<7+r&&Math.abs(y)<6+r&&(car||x>7-r||y>6-r||(y< -6+r&&(!s.open||x>1.3)))
  })
 }
-export function visible(w:World,a:Position,b:Position,windows=true){
+export function visible(w:World,a:Position,b:Position,windows=true,geometry?:VisionMemo){
  if((a.level??0)!==(b.level??0)||(a.track?.deck??0)!==(b.track?.deck??0))return false
  if(w.geo){
   const scene=sceneOf(w)
-  return !!scene&&traversable(scene,w,a,b,windows?'vision':'hand')
+  return !!scene&&traversable(scene,w,a,b,windows?'vision':'hand','',geometry)
  }
  const n=Math.ceil(dist(a,b)*4)
  for(let i=1;i<n;i++)if(!clear(w,{x:a.x+(b.x-a.x)*i/n,y:a.y+(b.y-a.y)*i/n},false,windows))return false
@@ -832,6 +832,8 @@ export function tick(w:World,inputs:Map<string,Input>,detail?:SimDetail){
  // HP/online/driver conditions are still read for every body after each attack.
  const playerEntries=Object.entries(w.players)
  const senseRoster=w.geo?createSenseRoster(playerEntries):undefined
+ const visionScene=w.geo&&typeof process!=='undefined'&&process.env.ROTLINE_VISION_EXACT!=='0'?sceneOf(w):undefined
+ const visionGeometry=visionScene?newVisionMemo(visionScene,playerEntries.map(([,p])=>p)):undefined
  let crowd:CrowdGrid|undefined
  for(const z of w.mobs){
  const stockStart=detail?performance.now():0
@@ -880,7 +882,7 @@ export function tick(w:World,inputs:Map<string,Input>,detail?:SimDetail){
  z.strike=undefined
  }
  const perceptionStart=detail?performance.now():0
- let focus=w.geo?detect(w,z,playerEntries,senseRoster):undefined
+ let focus=w.geo?detect(w,z,playerEntries,senseRoster,visionGeometry):undefined
  if(!w.geo){
   let nearest=13
   for(const [id,a] of playerEntries){

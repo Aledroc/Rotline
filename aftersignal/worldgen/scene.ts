@@ -48,6 +48,7 @@ export type Scene={
  obstacles:SpatialIndex<Mask>,fuel:SpatialIndex<FuelStation>,warm?:Set<string>,interiorVersion:InteriorVersion
 }
 const scenes=new WeakMap<object,Scene>()
+const exactVisionOwners=new WeakMap<Scene,boolean>()
 export function sceneOf(w:GeoWorld){return scenes.get(w)}
 const interiorVariants=new WeakMap<Scene,Map<InteriorVersion,Scene>>()
 /** A scene's immutable geographic data may be shared; its interior layout
@@ -59,6 +60,7 @@ export function sceneWithInteriors(scene:Scene,version:InteriorVersion):Scene{
  const old=variants.get(version)
  if(old)return old
  const variant={...scene,interiorVersion:version}
+ const exact=exactVisionOwners.get(scene);if(exact!==undefined)exactVisionOwners.set(variant,exact)
  variants.set(version,variant);interiorVariants.set(variant,variants)
  return variant
 }
@@ -72,10 +74,12 @@ export function bindScene(w:GeoWorld,scene:Scene){
 }
 export function createScene(map:DistrictMap,warm?:Set<string>,interiorVersion:InteriorVersion=map.header.terrain==='training'?LEGACY_INTERIOR_VERSION:INTERIOR_VERSION):Scene{
  const plans=new Map<string,Plan>(),segments:Segment[]=[],byEntry=new Map<string,Piece>()
+ let exactOwners=true
  for(const p of map.plans){
   if(plans.has(p.id))throw Error('Повторный план '+p.id)
   plans.set(p.id,p)
   for(const s of p.walls){
+   if(s.owner!==p.id||s.level!==p.level||!s.id)exactOwners=false
    segments.push({...s,bounds:between(s.a,s.b)})
    if(s.kind==='door'||s.kind==='arch')byEntry.set(s.id,s)
   }
@@ -84,6 +88,7 @@ export function createScene(map:DistrictMap,warm?:Set<string>,interiorVersion:In
   water:new SpatialIndex(map.masks.filter(m=>m.kind==='water'),64),
   obstacles:new SpatialIndex(map.masks,64),byEntry,
   roads:new SpatialIndex(map.roads.map(r=>({...r,bounds:roadBox(r)})),32),fuel:new SpatialIndex([],32),warm,interiorVersion}
+ exactVisionOwners.set(scene,exactOwners)
  installFuelStations(scene,map.fuelStations??makeFuelStations(scene))
  return scene
 }
@@ -155,8 +160,31 @@ export const blocking=(w:GeoWorld,p:Piece,kind:Passage,scene:Scene)=>{
  return true
 }
 
+/** A single mob pass may reuse only exact static point/plan membership.
+ * No mutable passage result is cached; doors, glass, shutters and damage
+ * still run through blocking for every ray. Ephemeral shoulder rays are
+ * not actor identities and do not allocate memo rows. */
+type VisionPoint={x:number,y:number,level:number,entries:Map<Plan,boolean>}
+export type VisionMemo={scene:Scene,actors:WeakSet<Position>,points:WeakMap<Position,VisionPoint>}
+export function newVisionMemo(scene:Scene,actors:readonly Position[]):VisionMemo{
+ return {scene,actors:new WeakSet(actors),points:new WeakMap()}
+}
+function pointInPlan(memo:VisionMemo,p:Position,plan:Plan){
+ if(!memo.actors.has(p))return inShape(p,plan.shape)
+ const level=levelOf(p)
+ let entry=memo.points.get(p)
+ if(!entry||entry.x!==p.x||entry.y!==p.y||entry.level!==level){
+  entry={x:p.x,y:p.y,level,entries:new Map()}
+  memo.points.set(p,entry)
+ }
+ const old=entry.entries.get(plan)
+ if(old!==undefined)return old
+ const value=inShape(p,plan.shape)
+ if(entry.entries.size<24)entry.entries.set(plan,value)
+ return value
+}
 /** One continuous capsule/segment predicate for motion, sight and reach. */
-export function traversable(scene:Scene,w:GeoWorld,a:Position,b:Position,kind:Passage='walk',ignore=''){
+export function traversable(scene:Scene,w:GeoWorld,a:Position,b:Position,kind:Passage='walk',ignore='',visionMemo?:VisionMemo){
  if(levelOf(a)!==levelOf(b)||(a.track?.deck??0)!==(b.track?.deck??0))return false
  const level=levelOf(a),r=kind==='walk'||kind==='unlocked'?.32:kind==='cart'?.45:kind==='car'?1.5:0
  const area=grow(between(a,b),r+.09)
@@ -176,15 +204,26 @@ export function traversable(scene:Scene,w:GeoWorld,a:Position,b:Position,kind:Pa
  // For a ray, an exact intersection is cheaper than reading mutable
  // door/site state. A non-intersecting candidate cannot block. Do not
  // materialize a result list or visit candidates after the first blocker.
+ // The immutable Scene index contains every real exterior segment with its
+ // owning plan and matching level. Reuse an *actual intersecting, passable*
+ // aperture observed in this same ray instead of rescanning plan.walls.
+ const exact=kind==='vision'&&!ignore&&visionMemo?.scene===scene&&exactVisionOwners.get(scene)&&w.geo?.interiors?visionMemo:undefined
+ let crossed:Set<string>|undefined
  if(scene.walls.some(area,s=>{
   if(s.level!==level||s.id===ignore)return false
-  if(!r)return intersects(a,b,s.a,s.b)&&blocking(w,s,kind,scene)
+  if(!r){
+   if(!exact)return intersects(a,b,s.a,s.b)&&blocking(w,s,kind,scene)
+   if(!intersects(a,b,s.a,s.b))return false
+   if(blocking(w,s,kind,scene))return true
+   if(exact&&s.kind!=='wall')(crossed??=new Set()).add(s.owner)
+   return false
+  }
   return blocking(w,s,kind,scene)&&segmentDistance2(a,b,s.a,s.b)<(r+(s.kind==='inside'?.05:.09))**2-1e-8
  }))return false
  if(w.geo?.interiors&&kind!=='car'&&scene.index.some(area,plan=>{
   if(plan.level!==level)return false
-  const inA=inShape(a,plan.shape),inB=inShape(b,plan.shape)
-  if(!inA&&!inB&&!plan.walls.some(e=>e.kind!=='wall'&&intersects(a,b,e.a,e.b)))return false
+  const inA=exact?pointInPlan(exact,a,plan):inShape(a,plan.shape),inB=exact?pointInPlan(exact,b,plan):inShape(b,plan.shape)
+  if(!inA&&!inB&&!(exact?crossed?.has(plan.id):plan.walls.some(e=>e.kind!=='wall'&&intersects(a,b,e.a,e.b))))return false
   const floor=floorOf(scene,plan)
   if(!floor)return inB&&!w.geo!.legacyHalls?.includes(plan.id)
   return obstructed(floor,w,a,b,r,kind,ignore)
