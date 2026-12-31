@@ -125,8 +125,9 @@ function sprite(type:FloraType,variant:number,snow:boolean){
  }
  sprites.set(key,cv);return cv
 }
+export const canopyHeight=(f:Flora)=>(f.type==='scrub'?2.15:f.type==='dune'?3.25:f.type==='pine'?5.4:f.type==='birch'?5.05:4.7)*f.scale
 export function paintCanopy(c:CanvasRenderingContext2D,f:Flora,k:number,u:number,v:number,alpha:number,snow:boolean){
- const h=(f.type==='scrub'?2.15:f.type==='dune'?3.25:f.type==='pine'?5.4:f.type==='birch'?5.05:4.7)*k*f.scale
+ const h=canopyHeight(f)*k
  const w=h*160/208
- c.save();c.globalAlpha*=alpha;c.fillStyle=snow?'#536f753b':'#152b2855';c.beginPath();c.ellipse(u+k*.38*f.scale,v+k*.10*f.scale,k*(f.type==='scrub'?.64:1.04)*f.scale,k*.36*f.scale,-.1,0,Math.PI*2);c.fill();c.drawImage(sprite(f.type,f.variant,snow),u-w*.5,v-h*.95,w,h);c.restore()
+ c.save();c.globalAlpha*=alpha;c.drawImage(sprite(f.type,f.variant,snow),u-w*.5,v-h*.95,w,h);c.restore()
 }

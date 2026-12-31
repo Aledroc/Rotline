@@ -342,7 +342,7 @@ export function paintRooms(w:World,id:string,plan:Plan,f:Interior,tools:District
   c.restore()
  }
  for(const e of f.walls){
-  if(!e.facadeJamb&&(e.kind==='inside'||e.kind==='glass'))line(c,'#1829275f',k*.58,project(e.a),project(e.b))
+  if(!e.facadeJamb&&(e.kind==='inside'||e.kind==='glass'))line(c,'#18292746',k*.16,project(e.a),project(e.b))
  }
  c.restore()
  for(const e of f.walls){

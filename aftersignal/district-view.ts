@@ -7,10 +7,12 @@ import {around,byId,distance,type XY} from './worldgen/spatial.ts'
 import {outlinePath,lerp,offset,nearest,distance2,inShape,type Shape} from './worldgen/shape.ts'
 import {isOpen,planAt,pointOf,siteFor,traversable,waterAt,windowBoardHealth,type Scene,type Piece,type Plan} from './worldgen/scene.ts'
 import {approachFor,entrySign,paintApproach,paintFacadeDetail,paintRoofDetail} from './district-detail.ts'
-import {floraForView,isCanopy,paintCanopy,paintGroundFlora} from './district-flora.ts'
+import {floraForView,isCanopy,canopyHeight,paintCanopy,paintGroundFlora} from './district-flora.ts'
 import {roleName} from './worldgen/roles.ts'
 import {paintStorage} from './inventory/storage-art.ts'
 import type {GroundItem} from './inventory/model.ts'
+import {appendShadow,canopyShadow,groundSun,shadowOffset,sweptShadow} from './worldgen/shadows.ts'
+import {weatherSampler} from './survival/weather.ts'
 
 export type DistrictTools={
  highlight?:boolean,mountedShelves?:ReadonlyMap<string,GroundItem[]>,
@@ -24,6 +26,7 @@ const roofs=['#596668','#835b47','#526362','#726964','#625d57','#69524c']
 const fronts=['#acafa2','#bfaa8e','#8d9f9b','#ac9482','#b3a78a','#9b8776']
 type SurfaceLayer={image:HTMLCanvasElement,key:string,tx:number,ty:number,floraReady:boolean}
 const layers=new WeakMap<Scene,SurfaceLayer>()
+const shadowWeather=weatherSampler()
 const silhouetteCache=new WeakMap<Plan,WeakMap<Plan,Map<string,boolean>>>()
 const mathNoise=(x:number,y:number)=>Math.abs(Math.sin(x*128.3+y*71.7)*43758)%1
 /** Local metric geometry, projected by the same camera as the hero and vehicle. */
@@ -120,12 +123,25 @@ export function drawDistrict(w:World,scene:Scene,id:string,goal:number,tools:Dis
  }
  // A static surface includes roads, water and floors. Moving entities and door leaves
  // are always drawn on top. Reuse an overscanned layer throughout short steps.
- const layerKey=[W,H,k,level,Math.sign(M[1]),Math.sign(M[3])].join('/')
+ const sun=groundSun(w.t,shadowWeather(w.t,w.region,w.geo?.seed).precip)
+ const layerKey=[W,H,k,level,Math.sign(M[1]),Math.sign(M[3]),level===0?sun.key:''].join('/')
  const margin=Math.ceil(k*6)
  let layer=layers.get(scene)
  function ground(pad:number){
   surface(pad)
-  for(const p of plans)polygon(p.shape,0,'#11262750',undefined,1,1.3,-1.7)
+  // Draw all cast geometry as one nonzero path on the cached ground.
+  // Paving, walls, actors and foliage are subsequently above it. No screen-
+  // fixed ellipse, detached footprint, or repeated darkening at intersections.
+  if(level===0&&sun.alpha>.005){
+   c.save();c.beginPath()
+   for(const p of plans)appendShadow(c,sweptShadow(p.shape,shadowOffset(sun,3.1)),xy)
+   for(const f of flora.items)if(isCanopy(f)){
+    const [u,v]=pos(f),extent=k*10*f.scale
+    if(u< -margin-extent||u>W+margin+extent||v< -margin-extent||v>H+margin+extent)continue
+    appendShadow(c,canopyShadow(f,canopyHeight(f),f.scale*(f.type==='scrub'?.85:1.28),sun,f.type==='pine'),xy)
+   }
+   c.globalAlpha=sun.alpha;c.fillStyle=snow?'#38535b':'#132725';c.fill('nonzero');c.restore()
+  }
   for(const p of plans)paving(p,0,false)
  }
  if(!layer||layerKey!==layer.key||Math.abs(x0-layer.tx)>margin-1||Math.abs(y0-layer.ty)>margin-1||!layer.floraReady&&flora.complete){
