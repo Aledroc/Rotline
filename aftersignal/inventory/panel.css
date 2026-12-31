@@ -315,3 +315,6 @@ body.large #kit[data-mode=craft] .info{height:min(400px,60vh)}
 #kit .holdings>header.moving,#kit .loot>header.moving{cursor:grabbing}
 #kit .rail header button{cursor:pointer;touch-action:manipulation}
 #kit .railButtons button[aria-pressed=true]{box-shadow:inset 0 0 0 1px #e0c486}
+/* A deliberate field action menu must be reachable over a pinned rail. The
+   ordinary HUD stays below the inventory and the full modal remains above. */
+body.inventoryDock #hud #actions,body.inventoryDock #hud #reloadChoices{z-index:16}

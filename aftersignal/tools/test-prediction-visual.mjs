@@ -52,6 +52,8 @@ await playtest({world,port:5268},async({open})=>{
  await page.keyboard.press('d')
  await a.wait((me,w)=>w.motionGrant&&w.motionGrant.control.x===0&&w.motionGrant.control.y===0,'neutral outdoor motion grant')
  await page.waitForTimeout(100)
+ await page.keyboard.press('i');await page.locator('#kit .holdings').waitFor();await page.mouse.move(640,560)
+ await a.wait((me,w)=>w.motionGrant&&w.motionGrant.control.x===0&&w.motionGrant.control.y===0,'grant with pinned windows')
  const initial={x:a.me.x,y:a.me.y,ack:a.world.inputAck}
  assert.equal(legacy.world.motionGrant,undefined)
  await page.evaluate(()=>performance.clearMarks('rotline.predicted'))
@@ -70,6 +72,6 @@ await playtest({world,port:5268},async({open})=>{
  await page.waitForTimeout(450)
  assert.equal(a.me.x,frozen.x);assert.equal(a.me.y,frozen.y)
  await page.evaluate(()=>window.dispatchEvent(new Event('blur')))
- await a.shot('prediction-outdoor-confirmed')
+ assert.ok(await page.locator('#kit .holdings').isVisible());await a.shot('prediction-outdoor-pinned-inventory')
  console.log('Rotline confirmed client prediction before delayed input ACK',JSON.stringify(evidence))
 })

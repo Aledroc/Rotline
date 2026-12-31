@@ -144,7 +144,7 @@ function visualVisible(q:Point){
 }
 function canPredictLocal(){
  return predictionEnabled&&!!w&&!inVan(w,id)&&!!scene?.warm&&!document.hidden&&!aiming&&!bag&&!showMap&&
-   !actions.visible()&&!reloadChoices.visible()&&!quickWheel.shown()&&!vanWorkshop.shown()&&!pack.shown()&&!health.shown()&&!career.shown()
+   !actions.visible()&&!reloadChoices.visible()&&!quickWheel.shown()&&!vanWorkshop.shown()&&!pack.interactionActive()&&!health.shown()&&!career.shown()
 }
 function renderPoint(q:VisualPoint){
  const view=visuals.pose(q,pictureAt,q===w.players[id]&&aiming)
@@ -202,7 +202,8 @@ const vanWorkshop=vanWorkshopPanel(packet=>{if(ws?.readyState===1)ws.send(JSON.s
  submitRoomIntent(exactIntentOf(option));return true
 })
 function openVanCargo(){
- if(!w||contextBusy(w.players[id])||$('hud').hidden||document.hidden||pack.shown())return
+ if(!w||contextBusy(w.players[id])||$('hud').hidden||document.hidden||pack.fieldBlocked())return
+ if(pack.shown())pack.close(false)
  aiming=false;actions.close();reloadChoices.close();bag=false;showMap=showFloor=false;keys.clear();send()
  if(vanWorkshop.shown())vanWorkshop.close(true)
  if(health.shown()||career.shown())return
@@ -291,7 +292,8 @@ const help=controlHelp($('openControls'),$('controlsWindow') as HTMLDialogElemen
 // actual panel transitions, including neutral input and clearing aim.
 function openFieldPanel(panel:FieldPanel,healthTab:'wounds'|'stats'='wounds',reading?:string){
  quickWheel.close()
- if(!w||$('hud').hidden||document.hidden||document.querySelector('dialog[open]')||vanWorkshop.shown()||pack.shown()||career.shown())return
+ if(!w||$('hud').hidden||document.hidden||document.querySelector('dialog[open]')||vanWorkshop.shown()||pack.fieldBlocked()||career.shown())return
+ if(pack.shown()&&panel!=='kit')pack.close(false)
  if(panel==='health'){uiPlay('open',true);openHealth(healthTab,reading);draw();return}
  if(panel==='group'){aiming=false;actions.close();reloadChoices.close();keys.clear();send();uiPlay('open',true);party.open();return}
  if(w.players[id].vital.deceased)return
@@ -566,7 +568,7 @@ function contextBusy(p:World['players'][string]){
 function readContext(){
  const p=w.players[id]
  const present=!!(p?.online&&p.hp>0&&!p.vital.down&&!p.vital.deceased&&!contextBusy(p)&&
-  !w.mobs.some(z=>z.grab?.target===id)&&!quickWheel.shown()&&!showMap&&!document.hidden&&!vanWorkshop.shown()&&!pack.shown()&&!health.shown()&&!career.shown())
+  !w.mobs.some(z=>z.grab?.target===id)&&!quickWheel.shown()&&!showMap&&!document.hidden&&!vanWorkshop.shown()&&!pack.fieldBlocked()&&!health.shown()&&!career.shown())
  const allowed=present&&!!w.geo?.interiors&&!inVan(w,id)&&!p.track
  // The same nearby list is reused for HUD primary/alternatives and open
  // menu. Do not separately recompute it for each row or render frame.
@@ -596,7 +598,7 @@ function openContextMenu(){
  actions.open(showContextMenu,context.primary)
 }
 function submitContext(ticket:PrimaryTicket){
- if(ws?.readyState!==1||!w||$('hud').hidden||document.hidden||pack.shown()||health.shown()||career.shown())return
+ if(ws?.readyState!==1||!w||$('hud').hidden||document.hidden||pack.fieldBlocked()||health.shown()||career.shown())return
  const current=readContext()
  // Never silently retarget an E tap to the next closest object after a
  // movement, co-op revision or availability change.
@@ -670,8 +672,7 @@ onkeydown=e=>{
  if(code==='KeyV'&&!e.ctrlKey&&!e.altKey&&!e.metaKey&&!showMap&&!(document.activeElement instanceof HTMLElement&&['INPUT','SELECT','TEXTAREA'].includes(document.activeElement.tagName))){e.preventDefault();openQuickWheel();return}
  if(pack.shown()){
   if(!pack.contextShown()&&code&&heldMovement.has(code)&&!e.ctrlKey&&!e.altKey&&!e.metaKey&&!(document.activeElement instanceof HTMLElement&&['INPUT','SELECT','TEXTAREA'].includes(document.activeElement.tagName))&&!raw.startsWith('Arrow')){e.preventDefault();keys.add(code);send();return}
-  if(pack.key(e)){uiPlay('tap',true);e.preventDefault()}
-  return
+  if(pack.fieldBlocked()||raw==='Escape'&&!actions.visible()&&!reloadChoices.visible()||code==='KeyI'){if(pack.key(e)){uiPlay('tap',true);e.preventDefault()}return}
  }
  if(!code)return
  if(bindings.assigned(raw)&&!e.ctrlKey&&!e.altKey&&!e.metaKey)e.preventDefault()
@@ -754,7 +755,7 @@ onkeyup=e=>{
  const code=bindings.canonical(e.code),held=!!code&&keys.has(code)
  if(code)keys.delete(code)
  if(pack.shown()&&held){send();return}
- if(quickWheel.shown()||vanWorkshop.shown()||help.shown()||pack.shown()||career.shown()||health.shown()||ambience.shown()||party.shown())return
+ if(quickWheel.shown()||vanWorkshop.shown()||help.shown()||pack.fieldBlocked()||career.shown()||health.shown()||ambience.shown()||party.shown())return
  if(code==='KeyE'){
   const tap=actions.release()
   if(tap?.value)submitContext(tap.value)
@@ -778,7 +779,7 @@ canvas.onmousemove=e=>{
 canvas.oncontextmenu=e=>e.preventDefault()
 canvas.onmousedown=e=>{
  mouse={x:e.clientX,y:e.clientY}
- if(document.hidden||showMap||quickWheel.shown()||vanWorkshop.shown()||actions.visible()||reloadChoices.visible()||pack.shown()||career.shown()||health.shown()||ambience.shown()||party.shown())return
+ if(document.hidden||showMap||quickWheel.shown()||vanWorkshop.shown()||actions.visible()||reloadChoices.visible()||pack.fieldBlocked()||career.shown()||health.shown()||ambience.shown()||party.shown())return
  if(e.button===2){actions.cancelPending();e.preventDefault();aiming=true;send()}
  else if(e.button===0){actions.cancelPending();send('hit')}
 }

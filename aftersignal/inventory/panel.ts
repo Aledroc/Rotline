@@ -239,6 +239,12 @@ export function inventoryPanel(send:(packet:object)=>void,toggleCode=()=> 'KeyI'
 
  const weight=(v:Thing)=>current!.sizes[v.id].massG
  const shown=()=>!el.hidden
+ // Pinned windows are passive while the pointer is over the actual world.
+ // Only an active control/drag/inspector/transaction captures field actions.
+ const textEntry=()=>document.activeElement instanceof HTMLElement&&el.contains(document.activeElement)&&['INPUT','SELECT','TEXTAREA'].includes(document.activeElement.tagName)
+ const interactionActive=()=>shown()&&(!!moving||!!dragged||popup.shown()||!inspector.hidden||!!queue||!!current?.work||textEntry())
+ const fieldBlocked=()=>shown()&&(hovered.some(Boolean)||interactionActive())
+
  function message(text:string,error=false){
   feedback.textContent=hint(text);feedback.classList.toggle('error',error)
  }
@@ -831,5 +837,5 @@ export function inventoryPanel(send:(packet:object)=>void,toggleCode=()=> 'KeyI'
    work.textContent=j.label+' · '+seconds(Math.max(0,j.until-t)*50)
   }
  }
- return {open,close,shown,key,receive,receipt,update,dock:dockState,contextShown:popup.shown,quick:(type:Operation,from:Revision,fields:Partial<Request>={})=>!shown()?submit(type,from,fields,true):undefined,reset:()=>{dockActive=false;close();syncRails();sequence=0;queue=''}}
+ return {open,close,shown,key,receive,receipt,update,fieldBlocked,interactionActive,dock:dockState,contextShown:popup.shown,quick:(type:Operation,from:Revision,fields:Partial<Request>={})=>!shown()?submit(type,from,fields,true):undefined,reset:()=>{dockActive=false;close();syncRails();sequence=0;queue=''}}
 }
