@@ -45,6 +45,7 @@ function spriteId(id:string){
 }
 function name(v:Thing){
  const d=definition(v.definitionId)
+ if(v.ration)return 'Походный набор'
  if(v.meal==='stew')return 'Овощная похлёбка'
  if(v.cooked)return d.name+' · готово'
  if(d.tag==='drink'&&!v.fluid)return 'Пустая бутылка'
@@ -135,6 +136,7 @@ export function inventoryPanel(send:(packet:object)=>void,toggleCode=()=> 'KeyI'
   const label=node('div',(current!.pinned.includes(v.id)?'★ ':'')+name(v)+(v.count>1?' × '+v.count:''),'label')
   const description:string[]=[]
   if(showSource)description.push(labelOf(parent(v)))
+  if(v.ration)description.push(v.ration+' из 2 порций')
   if(v.fluid)description.push(litres(v.fluid.ml))
   if(magazineSpec(v.definitionId))description.push('Патроны '+(v.magRounds??0)+'/'+magazineSpec(v.definitionId).capacity)
   if(definition(v.definitionId).capacityMl)description.push(v.sealed?'Закрыто':v.contents.length?'Внутри · '+v.contents.length:'Пусто')
@@ -279,7 +281,8 @@ export function inventoryPanel(send:(packet:object)=>void,toggleCode=()=> 'KeyI'
    attr('Вместимость',litres(occupied)+' / '+litres(d.capacityMl)+(v.sealed?' · закрыто':''))
    if(v.storage?.wall)attr('Нагрузка полки',grams(Math.max(0,weight(v)-d.massG))+' / 25 кг')
   }
-  if(d.liquidMl)attr('Тара',litres(v.fluid?.ml??0)+' / '+litres(d.liquidMl))
+  if(v.ration)attr('Порции',v.ration+' / 2 · +24 сытости каждая')
+  if(d.liquidMl&&!v.ration)attr('Тара',litres(v.fluid?.ml??0)+' / '+litres(d.liquidMl))
   if(root.rain&&d.id==='camp_07'){attr('Дождесбор',litres(v.fluid?.ml??0)+' / 10 л');attr('Источник','Открытое ведро на улице')}
   if(v.fluid)attr('Качество',Math.round(v.fluid.quality)+'% · '+Math.round(v.fluid.tempC)+' °C',v.fluid.quality<80)
   attr('Прочность',Math.floor(v.durability)+' / '+(v.maxDurability??100)+'%',v.durability<35)
@@ -377,7 +380,7 @@ export function inventoryPanel(send:(packet:object)=>void,toggleCode=()=> 'KeyI'
    bind(dest,button('Перенести',()=>act('MoveItem',{count:amount(),to:ref((roots.get(dest.value)??items.get(dest.value))!)}),''))
   }
   if(v.fluid){
-   const vessels=state.items.filter(x=>x.id!==v.id&&definition(x.definitionId).liquidMl&&rootFor(x).kind!=='market')
+   const vessels=state.items.filter(x=>x.id!==v.id&&definition(x.definitionId).liquidMl&&!x.ration&&rootFor(x).kind!=='market')
    if(vessels.length){
     label('Перелить в другую тару','kitPour')
     const into=options(vessels.map(x=>[x.id,name(x)+' · '+litres(x.fluid?.ml??0)]),'kitPour','Выберите тару')
@@ -393,7 +396,7 @@ export function inventoryPanel(send:(packet:object)=>void,toggleCode=()=> 'KeyI'
     label('Цель действия','kitOther')
     bind(options([['','Автовыбор'],...eligible.map(x=>[x.id,name(x)] as [string,string])],'kitOther','Цель действия'))
    }
-   if(d.liquidMl)detail.append(button('Набрать из крана',()=>act('Refill')))
+   if(d.liquidMl&&!v.ration)detail.append(button('Набрать из крана',()=>act('Refill')))
    if(d.tag==='ranged')detail.append(button('Разрядить',()=>act('UseItem',{option:'empty'})))
    if(magazineSpec(v.definitionId)){
     const spec=magazineSpec(v.definitionId),room=spec.capacity-(v.magRounds??0)

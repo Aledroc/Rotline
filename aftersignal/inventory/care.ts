@@ -30,7 +30,7 @@ function beverage(w:World,id:string,ml:number){
 }
 export function refill(w:World,id:string,v:Thing){
  const s=w.store!,d=definition(v.definitionId),f=v.fluid
- if(!d.liquidMl||v.definitionId==='garage_07'||f&&f.type!=='drink_01')return 'INCOMPATIBLE'
+ if(v.ration||!d.liquidMl||v.definitionId==='garage_07'||f&&f.type!=='drink_01')return 'INCOMPATIBLE'
  const sink=nearbyFixtures(w,w.players[id]).find(a=>palette[a.kind].action==='water')
  if(!sink)return 'Подойдите к крану'
  const amount=w.geo!.changes[sink.id]?.water??3000
@@ -81,6 +81,13 @@ export function cookingHeat(w:World,id:string){
 export function nourishment(w:World,id:string,v:Thing,other?:Thing):string|undefined{
  const s=w.store!,p=w.players[id],d=definition(v.definitionId)
  const warm=cookingHeat(w,id)
+ if(v.ration){
+  if(p.food>=100)return 'NO_NEED'
+  p.food=increase(p.food,24)
+  if(v.ration===2)v.ration=1;else delete v.ration
+  touch(s,v)
+  return ''
+ }
  if(v.cooked)return eat(w,id,v)
  const target=other??owned(s,id).find(x=>x!==v&&['fresh','cans','pantry'].includes(definition(x.definitionId).tag))
  switch(d.action){

@@ -53,9 +53,10 @@ export function applyItem(w:World,id:string,v:Thing,other:Thing|undefined,c:Requ
  if(c.option==='collect-rain'){const code=deployRain(w,id,v);return {code,message:code?undefined:'Ведро поставлено под дождь · до 10 л технической воды'}}
  if(p.carry.hands>=2&&rootOf(s,v).kind!=='hands'&&!['equip','haul','deliver','cool'].includes(definition(v.definitionId).action))
   return {code:'NEED_HANDS'}
- const wasCooked=v.cooked
+ const wasCooked=v.cooked,wasRation=!!v.ration
  const code=effect(w,id,v,other,c)
- if(!code&&!wasCooked&&c.option!=='compost'&&c.option!=='empty')used(w,id,v,other)
+ if(!code&&!wasCooked&&!wasRation&&c.option!=='compost'&&c.option!=='empty')used(w,id,v,other)
+ if(wasRation&&!code)return {code:'',message:v.ration?'Съедена порция · одна осталась':'Последняя порция · пустая банка сохранена'}
  const note=p.notes?.at(-1)
  const label=c.option==='pack-magazine'?(magazineSpec(v.definitionId)?.clip?'Снаряжена':'Снаряжён'):c.option==='unpack-magazine'?'Патроны извлечены':name
  const magazineAction=c.option==='pack-magazine'||c.option==='unpack-magazine'

@@ -84,6 +84,7 @@ export function mass(s:Ledger,b:Root|Thing):number{
   total=(d.massG-d.waterMl)*b.count
   if(b.magRounds)total+=definition(magazineSpec(b.definitionId)!.round).massG*b.magRounds
   if(b.fluid)total+=liquidMass(b.fluid.type,b.fluid.ml)
+  if(b.ration)total+=175*b.ration
   if(['wear','wash','guard','carry'].includes(d.tag))total+=Math.round(d.massG*b.wet*.003)
  }
  for(const v of children(s,b))total+=mass(s,v)
@@ -172,7 +173,7 @@ export function move(s:Ledger,v:Thing,dest:Root|Thing,count=v.count,options:Allo
  touch(s,src,changed,v)
  return {code:'',id:changed.id}
 }
-export const stackFields=['definitionId','durability','dirt','wet','tempC','warm','charge','keyOwner','sealed','bound','active','cooked','meal','prepared','jammed','needsCycle','magRounds'] as const
+export const stackFields=['definitionId','durability','dirt','wet','tempC','warm','charge','keyOwner','sealed','bound','active','cooked','meal','ration','prepared','jammed','needsCycle','magRounds'] as const
 export function compatible(a:Thing,b:Thing){
  return a!==b&&!a.fluid&&!b.fluid&&!a.contents.length&&!b.contents.length&&
   (a.maxDurability??100)===(b.maxDurability??100)&&!!a.severeRepair===!!b.severeRepair&&stackFields.every(k=>a[k]===b[k])&&
@@ -194,7 +195,7 @@ export function pour(s:Ledger,a:Thing,b:Thing,ml:number,limit=gramLimit){
  if(item(s,a.id)!==a||item(s,b.id)!==b)return 'NOT_FOUND'
  const f=a.fluid,g=b.fluid,d=definition(b.definitionId)
  if(rootOf(s,b).rain&&f.type!=='drink_01')return 'INCOMPATIBLE'
- if(!allowsLiquid(d,f.type)||g&&g.type!==f.type)return 'INCOMPATIBLE'
+ if(b.ration||!allowsLiquid(d,f.type)||g&&g.type!==f.type)return 'INCOMPATIBLE'
  const next=ml+(g?.ml??0)
  if(next>d.liquidMl)return 'NO_VOLUME'
  const paths=[...line(s,a),...line(s,b)]
@@ -235,6 +236,7 @@ export function verify(s:Ledger){
     if(!Number.isFinite(m.yaw)||!(m.kind==='crate'&&d.id==='home_05'&&!m.wall||m.kind==='shelf'&&d.id==='home_06'&&typeof m.wall==='string'&&m.wall&&r.kind==='ground'&&r.object==='built-storage'&&b.bound==='mounted-storage'))throw Error('Размещение мебели '+id)
    }
    if(b.meal!==undefined&&(b.meal!=='stew'||b.definitionId!=='fresh_01'||b.cooked!==true))throw Error('Приготовленная порция '+id)
+   if(b.ration!==undefined&&(d.id!=='kitchen_12'||b.ration!==1&&b.ration!==2||b.fluid||b.count!==1))throw Error('Походный набор '+id)
    if(b.maxDurability!==undefined&&(!integer(b.maxDurability)||b.maxDurability<5||b.maxDurability>100||b.durability>b.maxDurability))throw Error('Предел прочности '+id)
    if(b.severeRepair!==undefined&&typeof b.severeRepair!=='boolean')throw Error('Ремонт предмета '+id)
    if(b.jammed!==undefined&&(typeof b.jammed!=='boolean'||d.tag!=='ranged'||d.number>8))throw Error('Задержка оружия '+id)

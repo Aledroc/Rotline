@@ -28,7 +28,7 @@ export function texture(e:Cue):FoleyKind{
   case 'remove-window-boards':case 'remove-shelf':return 'woodPull'
   case 'force':return 'scrape'
   case 'vehicle-enter':case 'vehicle-exit':case 'shut':case 'Unseal':return 'latch'
-  case 'Search':case 'take':return 'rummage'
+  case 'pack-ration':case 'Search':case 'take':return 'rummage'
   case 'MoveItem':case 'Retrieve':case 'TakeAll':case 'Split':case 'Combine':case 'equip':case 'wear':case 'haul':return 'pickup'
   case 'Drop':case 'place':case 'drop':case 'drag':case 'deliver':case 'throw':return 'drop'
   case 'sew':case 'curtain':return 'stitch'

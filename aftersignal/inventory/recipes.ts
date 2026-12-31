@@ -7,13 +7,14 @@ type Ingredient={id:string,count:number,alternatives?:readonly string[],label?:s
 type Recipe={name:string,purpose:string,description:string,material:readonly Ingredient[],tool:string,result:string,ms:number,noise:number,skill:'repair'|'cooking'|'electrical'|'building',placement?:StorageKind,heat?:boolean,waterMl?:number,target?:'jacket'|'receiver'|'dirtyWater'}
 /** Original GDD recipes (and the already existing water treatment), using
  * native Rotline stock, cooking and physical ledger. Fictional game values. */
-export const recipes:{curtain:Recipe,jacket:Recipe,boil:Recipe,stew:Recipe,receiver:Recipe,crate:Recipe,shelf:Recipe}={
+export const recipes:{curtain:Recipe,jacket:Recipe,boil:Recipe,stew:Recipe,receiver:Recipe,crate:Recipe,shelf:Recipe,ration:Recipe}={
  curtain:{name:'Сшить штору',purpose:'Закрыть окно от света и обзора',description:'Получится настоящая штора. У окна выберите её в инвентаре и повесьте.',material:[{id:'salvage_01',count:3},{id:'salvage_02',count:1}],tool:'salvage_03',result:'home_03',ms:8000,noise:2,skill:'repair'},
  jacket:{name:'Починить куртку',purpose:'Сохранить одежду',description:'До +18% прочности, не выше предела ремонта. Выберите свою снятую куртку.',material:[{id:'salvage_01',count:1},{id:'salvage_02',count:1}],tool:'salvage_03',result:'wear_09',ms:7000,noise:2,skill:'repair',target:'jacket'},
  boil:{name:'Вскипятить воду',purpose:'Получить чистую воду',description:'Выберите свою ёмкость с технической водой. Игровое кипячение у очага меняет её качество, а не количество.',material:[],tool:'kitchen_11',result:'drink_01',ms:4000,noise:2,skill:'cooking',heat:true,target:'dirtyWater'},
  stew:{name:'Овощная похлёбка',purpose:'Накормить отряд · 4 порции',description:'Три порции любых свежих овощей, 1 л чистой воды, пустая кастрюля и тепло. Кастрюля остаётся у вас.',material:[{id:'fresh_01',alternatives:['fresh_02','fresh_03','fresh_04','fresh_05','fresh_06'],label:'Свежие овощи (любые)',count:3,fresh:true}],tool:'kitchen_01',result:'fresh_01',ms:8000,noise:4,skill:'cooking',heat:true,waterMl:1000},
  receiver:{name:'Сервис приёмника',purpose:'Восстановить связь',description:'Плата и провод возвращают исправность выбранному приёмнику до его текущего предела. Отвёртка сохраняется, заряд не добавляется.',material:[{id:'signal_09',count:1},{id:'salvage_10',count:1}],tool:'tools_02',result:'signal_01',ms:12000,noise:5,skill:'electrical',target:'receiver'},
  crate:{name:'Собрать ящик',purpose:'Общий запас · 65 л',description:'Три доски рядом или в личной таре, шесть гвоздей и молоток. Поставьте себя рядом со свободным полом; настоящий ящик появится на ближайшей допустимой площадке.',material:[{id:'build_01',count:3},{id:'build_06',count:6}],tool:'tools_01',result:'home_05',ms:15000,noise:18,skill:'building',placement:'crate'},
+ ration:{name:'Походный набор',purpose:'Две порции еды · одна банка',description:'Две галеты и порция орехов упаковываются в ту же пустую герметичную банку. Две порции можно съесть по одной или передать банку напарнику; после второй останется пустая тара.',material:[{id:'pantry_07',count:2},{id:'snack_01',count:1}],tool:'kitchen_12',result:'kitchen_12',ms:5000,noise:2,skill:'cooking'},
  shelf:{name:'Собрать полку',purpose:'Общий запас на стене · 40 л / 25 кг',description:'Две доски рядом или в личной таре, четыре шурупа и отвёртка. Подойдите к глухой свободной стене внутри комнаты; полка будет закреплена на ней.',material:[{id:'build_01',count:2},{id:'build_07',count:4}],tool:'tools_02',result:'home_06',ms:12000,noise:8,skill:'building',placement:'shelf'}
 }
 export type RecipeId=keyof typeof recipes
@@ -32,7 +33,7 @@ export function recipeStock(roots:readonly Root[],items:readonly Thing[],persona
  return result.sort((a,b)=>a.item.id.localeCompare(b.item.id,'en'))
 }
 const unbound=(v:Thing)=>!v.bound&&!v.keyOwner&&!v.contents.length&&!v.magRounds&&!v.sealed
-const usable=(v:Thing)=>unbound(v)&&v.durability>0
+const usable=(v:Thing)=>unbound(v)&&v.durability>0&&!v.ration
 const material=(v:Thing,need:Ingredient)=>(v.definitionId===need.id||need.alternatives?.includes(v.definitionId))&&usable(v)&&!v.fluid&&(!need.fresh||!v.cooked&&!v.meal&&freshness(v)!=='spoiled')
 const cleanWater=(v:Thing)=>usable(v)&&v.fluid&&waterTypes.includes(v.fluid.type)&&v.fluid.quality>=80?v.fluid.ml:0
 export const jacketTarget=(s:RecipeStock)=>s.personal&&!(s.root.kind==='body'&&s.item.parent===s.root.id)&&s.item.definitionId==='wear_09'&&s.item.durability<(s.item.maxDurability??100)&&unbound(s.item)

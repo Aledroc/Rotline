@@ -196,7 +196,7 @@ export function advanceInventory(w:World,id:string,moving:boolean):Receipt|undef
   for(const root of roots)if(root.rain)collectRain(w,root,true)
  }
  const used=c.type==='UseItem'?s.items[c.itemId!]:undefined
- const sound=c.option==='collect-rain'?'place':c.option==='unmount-storage'?'remove-shelf':used?(used.cooked?'eat':definition(used.definitionId).action):c.type
+ const sound=c.option==='collect-rain'?'place':c.option==='unmount-storage'?'remove-shelf':used?(used.cooked||used.ration?'eat':definition(used.definitionId).action):c.type
  let result:{code:string,id?:string,message?:string}
  if(c.type==='Craft'){
   result=q.craft?finishCraft(w,id,q.craft,ctx.allowed):{code:'BAD_COMMAND'}
@@ -229,7 +229,7 @@ export function advanceInventory(w:World,id:string,moving:boolean):Receipt|undef
  }else result=perform(w,id,c,bin(s,c.from.id)!,item(s,c.itemId!)!)
  if(result.code)return stopInventory(w,id,result.code)
  updateCarry(w);refreshStorage(w)
- emit(w,{...onFoot(p),type:'use',action:q.craft?({boil:'boil',stew:'cook',receiver:'repair',curtain:'sew',jacket:'sew',crate:'construct-crate',shelf:'construct-shelf'}[q.craft.recipe]):sound,t:w.t,...(q.craft?{radius:recipes[q.craft.recipe].noise}:{})})
+ emit(w,{...onFoot(p),type:'use',action:q.craft?({boil:'boil',stew:'cook',receiver:'repair',curtain:'sew',jacket:'sew',crate:'construct-crate',shelf:'construct-shelf',ration:'pack-ration'}[q.craft.recipe]):sound,t:w.t,...(q.craft?{radius:recipes[q.craft.recipe].noise}:{})})
  if(q.queue?.length){
   q.start=w.t;q.until=w.t+8;return
  }

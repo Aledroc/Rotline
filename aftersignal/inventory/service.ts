@@ -19,6 +19,7 @@ function at(w:World,id:string,i:number){
  return (i===1&&w.geo?nearVanHull(w,p):distance(p,site)<=1.4)&&visible(w,p,site,false)
 }
 export function salvage(w:World,id:string,v:Thing){
+ if(v.ration)return 'Сначала съешьте или передайте походный набор'
  if(reservedWeapon(w,id,v)||v.contents.length||v.magRounds||v.fluid||v.bound||v.keyOwner||['signal_01','power_05','clinic_05','clinic_12','clinic_06','auto_01'].includes(v.definitionId))return 'RESERVED'
  const d=definition(v.definitionId)
  if(d.massG<40||['salvage','fresh','snack','pantry','cans'].includes(d.tag))return 'INCOMPATIBLE'

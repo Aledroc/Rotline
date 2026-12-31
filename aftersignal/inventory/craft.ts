@@ -39,7 +39,7 @@ export function prepareCraft(w:World,id:string,c:Request,roots:Root[],allowed:Se
 }
 function proof(w:World,id:string,part:CraftPart,allowed:Set<string>,liquid=false,shared=false){
  const s=w.store!,v=item(s,part.id)
- if(!v||!allowed.has(v.id)||v.parent!==part.parent||v.definitionId!==part.definitionId||v.rev!==part.revision||v.count<part.count||v.bound||v.keyOwner||v.contents.length||(!liquid&&v.fluid)||v.magRounds||v.sealed)return undefined
+ if(!v||!allowed.has(v.id)||v.parent!==part.parent||v.definitionId!==part.definitionId||v.rev!==part.revision||v.count<part.count||v.bound||v.keyOwner||v.contents.length||v.ration||(!liquid&&v.fluid)||v.magRounds||v.sealed)return undefined
  const root=rootOf(s,v)
  if(root.owner!==id&&!(shared&&part.definitionId==='build_01'&&root.kind==='ground'&&!root.owner&&root.where))return undefined
  return v
@@ -82,6 +82,11 @@ export function finishCraft(w:World,id:string,plan:CraftPlan,allowed:Set<string>
   if(target.durability>=Math.min(35,Math.max(0,ceiling-5)))delete target.severeRepair
   repaired(w,id,target,before);touch(s,target)
   return {code:'',id:target.id,message:'Куртка · прочность '+Math.round(before)+' → '+Math.round(target.durability)+'%'}
+ }
+ if(plan.recipe==='ration'){
+  tool.ration=2;touch(s,tool);rollDrops(w)
+  practice(w,id,{skill:'cooking',op:'pack-ration',object:tool.id,source:'Походный набор'})
+  return {code:'',id:tool.id,message:'Походный набор · 2 порции · та же банка'}
  }
  if(plan.recipe==='stew'){
   // Existing food-size definition carries a distinct cooked dish variant.
