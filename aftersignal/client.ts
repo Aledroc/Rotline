@@ -1,4 +1,5 @@
 import {controlHelp} from './controls-help.ts'
+import {trainingCoach} from './tutorial/coach.ts'
 import {newId} from './uuid.ts'
 import {snapshotReader} from './network/snapshots.ts'
 import {RecoveryPlan,ReceiveWatch} from './network/recovery.ts'
@@ -162,7 +163,8 @@ function captureVisual(){
 }
 const actions=roomMenu($('actions'),submitRoomIntent)
 const usePrompt=contextPrompt($('use'),submitContext,openContextMenu,()=>send('Escape'))
-const pack=inventoryPanel(packet=>{if(ws?.readyState===1)ws.send(JSON.stringify(packet))})
+const coach=trainingCoach(id,$('hud'),$('kit'),()=>{aiming=false;keys.clear();send()})
+const pack=inventoryPanel(packet=>{if(ws?.readyState===1){coach.request(packet);ws.send(JSON.stringify(packet))}})
 const reloadChoices=reloadMenu($('reloadChoices'),()=>{if(ws?.readyState===1)ws.send(JSON.stringify({type:'ReloadOptions'}))},source=>{if(ws?.readyState===1)ws.send(JSON.stringify({x:0,y:0,key:'KeyR',reloadSource:source}))})
 const keys=new Set<string>(),turns=new Map<string,number>()
 const roster=editor(id,()=>selected(),()=>{
@@ -272,6 +274,7 @@ function connectSession(url:string,region:string,epoch:number){
   if(ws!==socket)return
   ambience.close()
   finishSession=undefined
+  coach.disconnect()
   // Existing queued/held actions and prediction never cross transports. The
   // server's close path decides whether a previously sent action committed.
   keys.clear();aiming=false;lastControlPacket=undefined;corpseVisuals=[];resetPresentation();predictor.reset();motionSerial=0
@@ -294,11 +297,11 @@ function connectSession(url:string,region:string,epoch:number){
  watch.received(performance.now())
  const packet=JSON.parse(e.data)
  if(Array.isArray(packet.corpseVisuals)){corpseVisuals=packet.corpseVisuals;return}
- if(packet.health){health.receive(packet.health,packet.viewSeq);return}
- if(packet.sheet){career.receive(packet.sheet);return}
- if(packet.inventory){pack.receive(packet.inventory);return}
+ if(packet.health){health.receive(packet.health,packet.viewSeq);coach.panel('health',health.shown());return}
+ if(packet.sheet){career.receive(packet.sheet);coach.panel('journal',career.shown());return}
+ if(packet.inventory){coach.inventory(packet.inventory,pack.shown());pack.receive(packet.inventory);return}
  if(packet.reloadSources){reloadChoices.receive(packet.reloadSources);return}
- if(packet.receipt){pack.receipt(packet.receipt);return}
+ if(packet.receipt){coach.receipt(packet.receipt);pack.receipt(packet.receipt);return}
  if(packet.tiles){
   motionSerial=packet.tiles.serial;predictor.invalidate()
   scene=receiveTiles(scene,decodeTiles(packet.tiles))
@@ -325,6 +328,7 @@ function connectSession(url:string,region:string,epoch:number){
  if(!welcomed){recovery.confirm(epoch);$('cancelReconnect').hidden=true;lockSessionMenu(false)}
  $('start').style.display='none';$('hud').hidden=false
  const actor=w.players[id]
+ coach.observe(w,scene)
  if(welcomed!==actor.vital.life){roster.sync(actor.profile);welcomed=actor.vital.life;send()}
  if(health.update(w))openHealth()
  const fresh=stream(w.events)
@@ -437,7 +441,7 @@ onkeydown=e=>{
  if(help.shown()){if(e.code==='F2'){e.preventDefault();textSize(!document.body.classList.contains('large'))}return}
  // Native Enter/Space activate a focused HUD action button exactly once.
  // Tab inside this region is real keyboard navigation, not bag toggling.
- if((usePrompt.owns(e.target)||help.owns(e.target)||e.target===$('leaveSession')||e.target===$('cancelReconnect')||e.target===$('ambienceStart')||e.target===$('ambienceHud'))&&['Enter','Space','Tab'].includes(e.code)){
+ if((usePrompt.owns(e.target)||help.owns(e.target)||coach.owns(e.target)||e.target===$('leaveSession')||e.target===$('cancelReconnect')||e.target===$('ambienceStart')||e.target===$('ambienceHud'))&&['Enter','Space','Tab'].includes(e.code)){
   if(e.repeat&&e.code!=='Tab')e.preventDefault()
   return
  }

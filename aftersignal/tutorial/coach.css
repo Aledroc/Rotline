@@ -1,0 +1,25 @@
+/* Existing Rotline amber/teal UI; a single short contextual card clear of
+   the scene centre and F1 tray. The lower band is below the E prompt. */
+#trainingCoach[hidden],#trainingCoach [hidden],#trainingInventoryHint[hidden]{display:none!important}
+#trainingCoach{position:absolute;right:16px;bottom:12px;width:min(330px,39vw);max-height:calc(16vh - 16px);
+ overflow:auto;pointer-events:auto;background:#0b1c20ee;color:#e9e9d8;border-left:3px solid #8ad8bf;
+ padding:8px 11px;font:13px/1.26 Arial,sans-serif;white-space:normal;box-shadow:0 7px 22px #0610125e;
+ scrollbar-width:thin}
+#trainingCoach strong{display:block;color:#a5e0ca;font-size:12px;letter-spacing:.045em}
+#trainingCoach .training-text{margin-top:4px;overflow-wrap:anywhere}
+#trainingCoach .training-buttons{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:4px;margin-top:3px}
+#trainingCoach button{font:600 12px/1.2 Arial,sans-serif;color:#c4d2c8;border:1px solid #536963;background:#13292d;
+ padding:4px 7px;text-align:center;min-height:24px;max-width:100%;overflow-wrap:anywhere}
+#trainingCoach button:hover,#trainingCoach button:focus-visible{color:#ffcb86;border-color:#ffc06d}
+#trainingCoach[data-mode=skipped],#trainingCoach[data-mode=complete]{width:auto;max-width:min(330px,50vw)}
+#trainingCoach[data-mode=skipped] .training-content,#trainingCoach[data-mode=complete] .training-content{display:inline-block}
+#trainingCoach[data-mode=skipped] .training-buttons{justify-content:flex-start}
+#trainingInventoryHint{color:#a5e0ca;border-left:2px solid #82c9b2;padding:.36em .55em;font:.86em/1.28 Arial,sans-serif;overflow-wrap:anywhere}
+body.large #trainingCoach{font-size:clamp(15px,1.3vw,19px);width:min(380px,39vw);line-height:1.26;padding:7px 10px}
+body.large #trainingCoach button{font-size:13px}body.large #trainingCoach strong{font-size:14px}
+@media(max-width:700px){#trainingCoach,body.large #trainingCoach{right:8px;bottom:8px;width:min(280px,46vw);
+ padding:6px 8px;max-height:calc(16vh - 12px);font-size:13px}
+ body.large #trainingCoach{width:min(300px,49vw);font-size:15px}
+ #trainingCoach button{font-size:12px}body.large #trainingCoach button{font-size:13px}}
+@media(max-width:410px){#trainingCoach,body.large #trainingCoach{max-width:40vw}#trainingCoach .training-buttons{justify-content:flex-start}}
+
