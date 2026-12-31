@@ -1,3 +1,6 @@
+import {createServer} from 'node:http'
+import {readFileSync} from 'node:fs'
+import {projector} from './worldgen/geo.ts'
 import {snapshotReader} from './network/snapshots.ts'
 import {chromium} from 'playwright'
 import {spawn} from 'node:child_process'
@@ -8,7 +11,26 @@ import {join} from 'node:path'
 import assert from 'node:assert/strict'
 const executablePath=process.env.WEBVIEW||(['/usr/bin/chromium','/usr/bin/google-chrome'].find(path=>existsSync(path)))
 const dir=mkdtempSync(join(tmpdir(),'aftersignal-play-'))
-const server=spawn(process.execPath,[process.env.GAME_ENTRY||'server.ts'],{env:{...process.env,PORT:'5199',SAVE:join(dir,'world.json')},windowsHide:true,stdio:['ignore','pipe','inherit']})
+// Keep the routine browser suite independent of external service outages.
+// Only the isolated child may consume this labelled geometry. Live coverage:
+// tools/test-osm-live.mjs. The two profiles below play on the actual Vaduz snapshot.
+let attempts=0
+const provider=createServer(async(req,res)=>{
+ let raw=''
+ for await(const part of req)raw+=part
+ const query=new URLSearchParams(raw).get('data')??''
+ const bounds=query.match(/way\["highway"\]\(([-.0-9,]+)\)/)
+ if(!bounds||req.url!=='/api/interpreter'){res.writeHead(400).end();return}
+ if(++attempts===1){res.writeHead(504).end();return}
+ const [s,w,n,e]=bounds[1].split(',').map(Number)
+ const from=projector({lat:45.04,lon:38.98}),to=projector({lat:(s+n)/2,lon:(w+e)/2})
+ const fixture=JSON.parse(readFileSync(new URL('./tests/fixtures/osm-provider-krasnodar.json',import.meta.url),'utf8'))
+ for(const node of fixture.elements)if(node.type==='node')Object.assign(node,to.unproject(from.project(node)))
+ res.writeHead(200,{'Content-Type':'application/json'}).end(JSON.stringify(fixture))
+})
+provider.listen(0,'127.0.0.1');await once(provider,'listening')
+const server=spawn(process.execPath,[process.env.GAME_ENTRY||'server.ts'],{env:{...process.env,ROTLINE_OSM_CACHE:join(dir,'osm'),ROTLINE_OSM_TEST_FIXTURE:'1',
+ ROTLINE_OSM_ENDPOINT:'http://127.0.0.1:'+provider.address().port+'/api/interpreter',PORT:'5199',SAVE:join(dir,'world.json')},windowsHide:true,stdio:['ignore','pipe','inherit']})
 let browser
 try{
  await Promise.race([once(server.stdout,'data'),once(server,'exit').then(()=>{throw Error('server exit')})])
@@ -57,7 +79,16 @@ try{
   const search=page.locator('#search')
   await search.fill('0, 0');await search.press('Enter')
   assert.ok(await page.locator('#accept').isDisabled())
+  // A suggested shore is a dynamic OSM district. Entry requires a validated
+  // preview, which can arrive after the click and the provider timeout.
+  const coast=page.waitForResponse(r=>r.url().includes('/region-preview?region=osm-'),{timeout:45000})
   await page.locator('#shore').filter({hasText:'км'}).click()
+  const coastResponse=await coast,coastData=await coastResponse.json()
+  assert.ok(coastResponse.ok(),coastData.error)
+  assert.equal(coastData.header.kind,'osm')
+  assert.equal(coastData.header.testFixture,true)
+  assert.equal(attempts,2)
+  await page.locator('#previewButtons').waitFor()
   assert.ok(await page.locator('#accept').isEnabled())
   await search.fill('Казань');await search.press('Enter')
   await page.locator('#place').filter({hasText:'Казань'}).waitFor()
@@ -246,6 +277,7 @@ try{
  assert.deepEqual(errors,[])
  console.log('OK • два профиля, 1280×720, 160%, Вадуц, перенос на сушу, очередь, код, оба режима, общая дверь, карта, обыск, 4 ракурса и переподключение')
 }finally{
+ provider.closeAllConnections();provider.close()
  await browser?.close()
  if(server.exitCode===null){server.kill();await once(server,'exit')}
  rmSync(dir,{recursive:true,force:true})

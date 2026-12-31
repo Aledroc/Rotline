@@ -1,4 +1,4 @@
-/** On-demand OpenStreetMap data, intentionally opt-in. The configured
+/** On-demand OpenStreetMap data. The default or explicitly configured
  * operator's Overpass endpoint is the ONLY network destination. No requests
  * from user-provided URLs, no automatic public-service rotation or synthetic
  * fallback. Call from the existing two-at-a-time district generation worker. */
@@ -163,7 +163,15 @@ async function budget(dir:string){
 async function download(centre:Location){
  const endpoint=configuredEndpoint(),control=new AbortController(),timer=setTimeout(()=>control.abort(),timeoutMs);timer.unref?.()
  try{
-  const response=await fetch(endpoint,{method:'POST',redirect:'error',signal:control.signal,headers:{'Content-Type':'application/x-www-form-urlencoded;charset=UTF-8','Accept':'application/json','User-Agent':'Rotline-OSM/1.0 (https://github.com/Aledroc/Rotline; OpenStreetMap attribution)'},body:new URLSearchParams({data:osmQuery(centre)})})
+  const request=()=>fetch(endpoint,{method:'POST',redirect:'error',signal:control.signal,headers:{'Content-Type':'application/x-www-form-urlencoded;charset=UTF-8','Accept':'application/json','User-Agent':'Rotline-OSM/1.0 (https://github.com/Aledroc/Rotline; OpenStreetMap attribution)'},body:new URLSearchParams({data:osmQuery(centre)})})
+  let response=await request()
+  // One transient gateway retry shares the original deadline. Do not retry
+  // rate limits, explicit denials or a provider's Retry-After instruction.
+  if([502,503,504].includes(response.status)&&!response.headers.has('retry-after')){
+   await response.body?.cancel()
+   await new Promise(resolve=>setTimeout(resolve,1500))
+   response=await request()
+  }
   if(!response.ok){await response.body?.cancel();throw err('HTTP','Провайдер OSM отказал (HTTP '+response.status+')',response.status)}
   const declared=Number(response.headers.get('content-length')??0);if(declared>rawLimit){await response.body?.cancel();throw err('LIMIT','Ответ OSM превышает 24 МиБ')}
   const reader=response.body?.getReader();if(!reader)throw err('INVALID','Пустой ответ провайдера OSM')
