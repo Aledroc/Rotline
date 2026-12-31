@@ -8,7 +8,8 @@ import type {CorpseVisual} from './corpses.ts'
 
 type Pair=[number,number]
 type Motion={x:number,y:number,level:number,yaw:number,travel:number,speed:number,seed:number,t:number}
-type Shape={form:Form,coat:string,edge:string,pants:string,detail:number,build:number,scar:number}
+type Outfit='civilian'|'shopper'|'medical'|'patient'|'technician'|'officer'|'visitor'
+type Shape={form:Form,outfit:Outfit,coat:string,edge:string,pants:string,detail:number,build:number,scar:number}
 type Pose={shape:Shape,dir:number,phase:number,gait:number,ground:number,reach:number,call:boolean,attack:boolean,wound:number,private:boolean}
 type Joint={hip:Pair,chest:Pair,head:Pair,shoulder:Pair[],elbow:Pair[],hand:Pair[],knee:Pair[],foot:Pair[],side:number,sideScale:number,depth:number,forward:number}
 type Surface=CanvasRenderingContext2D|OffscreenCanvasRenderingContext2D
@@ -25,13 +26,25 @@ const style:Record<Form,[string,string,string,number,number]>={
 const kits=new Map<string,Shape>()
 const clamp=(n:number,lo:number,hi:number)=>Math.min(hi,Math.max(lo,n))
 function hash(key:string){let n=2166136261;for(let i=0;i<key.length;i++)n=Math.imul(n^key.charCodeAt(i),16777619);return n>>>0}
+/** Origin is already stable on the server and corpse snapshots. Visual
+ * outfits reuse the existing body rig and are a bounded visual family only. */
+export function originOutfit(origin?:Mob['origin']):Outfit{
+ switch(origin){
+  case 'medical':case 'patient':case 'technician':case 'officer':case 'shopper':case 'visitor':return origin
+  default:return 'civilian'
+ }
+}
 function kit(m:Mob,seed:number):Shape{
  const form=m.form&&Object.hasOwn(style,m.form)?m.form:'ordinary',scar=seed%2
- const role=m.origin==='medical'||m.origin==='patient'?1:m.origin==='technician'?2:m.origin==='officer'?3:0
- const key=form+':'+role+':'+scar
+ const outfit=originOutfit(m.origin),key=form+':'+outfit+':'+scar
  let s=kits.get(key)
- if(!s){const [coat,edge,pants,detail,build]=style[form];s={form,coat,edge,pants,detail,build,scar}
-  if(role===1){s.coat='#82958c';s.edge='#b4c6b7'}else if(role===2){s.coat='#716346';s.edge='#b99a61'}else if(role===3){s.coat='#576c77';s.edge='#96a7a5'}
+ if(!s){const [coat,edge,pants,detail,build]=style[form];s={form,outfit,coat,edge,pants,detail,build,scar}
+  if(outfit==='medical'){s.coat='#78948a';s.edge='#b3c9b8';s.pants='#607a73'}
+  else if(outfit==='patient'){s.coat='#b8ad96';s.edge='#d2c4ac';s.pants='#6d7470'}
+  else if(outfit==='technician'){s.coat='#827150';s.edge='#ba9b69';s.pants='#4b5450'}
+  else if(outfit==='officer'){s.coat='#596c78';s.edge='#91a5a8';s.pants='#3e4b54'}
+  else if(outfit==='shopper'){s.coat=scar?'#8a6e65':'#738083';s.edge='#bea68c';s.pants='#535750'}
+  else if(outfit==='visitor'){s.coat='#777b5c';s.edge='#aba27b';s.pants='#575254'}
   kits.set(key,s)
  }
  return s
@@ -80,13 +93,17 @@ function limb(c:Surface,a:Pair,b:Pair,wa:number,wb:number,color:string){
  poly(c,color,[a[0]-nx*wa,a[1]-ny*wa,a[0]+nx*wa,a[1]+ny*wa,b[0]+nx*wb,b[1]+ny*wb,b[0]-nx*wb,b[1]-ny*wb],.75)
 }
 function inkBody(c:Surface,p:Pose,j:Joint){
- const {hip,chest,head,side,sideScale:s,forward:f}=j,{coat,edge,pants,detail,build,scar}=p.shape
+ const {hip,chest,head,side,sideScale:s,forward:f}=j,{coat,edge,pants,detail,build,scar,outfit}=p.shape
  const front=f>=0,far=s>=0?0:1,near=1-far
  const leg=(i:number)=>{
   const sign=i?-1:1,injury=Math.floor(p.wound/(i?27:9))%3
   const root:Pair=[hip[0]+f*sign*2.7,hip[1]-s*sign*.85],k=j.knee[i],foot=j.foot[i]
-  limb(c,root,k,2.1*build,1.8*build,pants)
-  limb(c,k,foot,1.85*build,i===0&&detail===2?1.3:1.55,far===i?'#394242':pants)
+  const trousers=outfit==='visitor'?.86:outfit==='technician'?1.13:outfit==='officer'?1.04:1
+  limb(c,root,k,2.1*build*trousers,1.8*build*trousers,pants)
+  if(outfit==='patient'){
+   const cuff:Pair=[k[0]+(foot[0]-k[0])*.25,k[1]+(foot[1]-k[1])*.25]
+   limb(c,k,cuff,1.85,1.72,pants);limb(c,cuff,foot,1.25,1.03,far===i?shadowSkin:skin)
+  }else limb(c,k,foot,1.85*build*trousers,i===0&&detail===2?1.3:1.55*trousers,far===i?'#394242':pants)
   const x=foot[0],y=foot[1]
   poly(c,'#373937',[x-2.3,y-2.6,x+1.6,y-2.5,x+2.6+s*2.1,y-.6+f*.8,x+s*2.5,y+1.3+f*.65,x-2.6,y+.7],.78)
   if(detail===2&&i===1||injury){
@@ -98,19 +115,20 @@ function inkBody(c:Surface,p:Pose,j:Joint){
   limb(c,sh,el,build*(detail===3?2.9:2),detail===1?1.45:1.8,i===far?'#585a50':coat)
   const sleeve:Pair=[el[0]+(ha[0]-el[0])*.43,el[1]+(ha[1]-el[1])*.43]
   limb(c,el,ha,1.6,1.06,injury&&!p.private?'#965346':i===far?shadowSkin:skin)
-  if(detail!==1&&detail!==4)limb(c,el,sleeve,1.78,1.55,coat)
+  if(detail!==1&&detail!==4&&outfit!=='patient')limb(c,el,sleeve,1.78,1.55,coat)
+  if(outfit==='patient'&&i===near)limb(c,[ha[0]-(ha[0]-el[0])*.28,ha[1]-(ha[1]-el[1])*.28],ha,1.35,1.25,'#d6c6ab')
   if(p.attack&&i===near)limb(c,sh,[sh[0]*.5+el[0]*.5,sh[1]*.5+el[1]*.5],1.2,.92,'#c38c52')
   if(injury&&p.private)limb(c,el,sleeve,1.75,1.45,'#c6ba9b')
   const x=ha[0],y=ha[1]
   poly(c,i===far?shadowSkin:skin,[x-1.6,y-.9,x+1.2,y-1.3,x+2.2+s,y+.8,x+1.8+s,y+2.1,x+.3,y+1.2,x-.7,y+2,x-1.6,y+1.4],.65)
  }
  leg(far);leg(near);arm(far)
- const w=build*(4.4+2.15*j.depth),[x,y]=chest,[hx,hy]=hip
+ const w=build*(4.4+2.15*j.depth)+(outfit==='technician'?.65:outfit==='shopper'?.4:outfit==='patient'?-.25:0),[x,y]=chest,[hx,hy]=hip
  // Independent cuts: split rain shell, rolled singlet, asymmetrical long coat,
  // dockworker's apron, torn smock and a high-necked caller's shawl.
  limb(c,[head[0],head[1]+2.9],[x,y+.4],1.9,2.45,shadowSkin)
  if(detail===3)poly(c,'#635a4a',[x-w-1.6,y+1.6,x-w+1.7,y-3.05,x+w*.63,y-3.3,x+w+1.75,y+.95,x+w*.78,y+3,x-w*.58,y+2.6],.78)
- const long=[1,0,3.8,2.6,1.7,2.4][detail],collar=detail===5?2.8:0
+ const long=[1,0,3.8,2.6,1.7,2.4][detail]+(outfit==='patient'?2.1:outfit==='visitor'?1.8:outfit==='technician'?.6:0),collar=detail===5?2.8:0
  poly(c,coat,[x-w,y+1.2,x-w*.62,y-1.85,x-1-s,y-2.35-collar,x+2,y-1.6-collar,x+w*.75,y-1,x+w+1,y+2.2,hx+w*.85,hy+long,hx+w*.25,hy+long+.9,hx-.3,hy+long-1.2,hx-w*.54,hy+long+2*(detail===2?1:0),hx-w*.79,hy+long-.4],1)
  poly(c,'#26373855',[x-w,y+1.6,x-w*.48,y+2.7,hx-w*.12,hy+long-.7,hx-w*.75,hy+long-.2])
  if(detail===0){ // unbuttoned cardigan, contrasting edge/pocket
@@ -126,6 +144,35 @@ function inkBody(c:Surface,p:Pose,j:Joint){
  }else{
   poly(c,edge,[x-w-1,y+1.1,x-1,y-2.4,x+w*.8,y-.8,x+w+1.1,y+3.1,x+w*.13,y+1.6,hx+2.5,hy-1.2,x-2,y+1.5,x-w*.8,y+4])
  }
+ // Distinct clothing construction, not a swap of RGB tints. All seams,
+ // badges and fabric are painted with the same native ink and body anchors.
+ // No helmet/weapon/armour added unless the physical origin owns it.
+ if(outfit==='medical'){
+  poly(c,edge,[x-w*.72,y+.5,x-w*.21,y-1.6,x+.4,y+2.7,x+w*.25,y-1.2,x+w*.66,y+.4,x+.4,y+4.4],.45)
+  poly(c,'#516e66',[x-w*.58,y+4.1,x-w*.16,y+4.2,x-w*.12,y+7.5,x-w*.56,y+8.1],.45)
+  if(front)poly(c,'#d7cdb5',[x+w*.25,y+3,x+w*.52,y+3.1,x+w*.57,y+4.6,x+w*.27,y+4.5])
+ }else if(outfit==='patient'){
+  poly(c,'#ede0c1',[x-w*.48,y-.9,x-.6,y+1.5,x+w*.52,y-.9,x+w*.39,y+.8,x-.6,y+3.1,x-w*.46,y+.5])
+  for(let n=0;n<3;n++)poly(c,'#8e9282',[x-w*.5+n*.25,y+4+n*2.7,x+w*.52,y+4.5+n*2.7,x+w*.45,y+5.25+n*2.7,x-w*.5+n*.25,y+4.7+n*2.7])
+  poly(c,'#8e9282',[hx-w*.68,hy+long-.7,hx-w*.1,hy+long-1.5,hx+w*.7,hy+long-.4,hx-w*.02,hy+long+.45])
+ }else if(outfit==='technician'){
+  poly(c,'#514c40',[x-w*.8,y-.2,x-w*.57,y-1.3,x-w*.23,hy+long,x-w*.48,hy+long])
+  poly(c,'#514c40',[x+w*.57,y-1.1,x+w*.8,y-.3,hx+w*.46,hy+long,hx+w*.2,hy+long])
+  poly(c,'#b69a68',[x-w*.65,y+3,x+w*.67,y+3.25,x+w*.63,y+4.25,x-w*.63,y+4],.42)
+  for(const a of [-1,1])poly(c,'#61513d',[x+a*w*.53-.9,y+6.6,x+a*w*.53+.9,y+6.4,x+a*w*.53+.9,y+9.1,x+a*w*.53-1,y+9.35],.45)
+ }else if(outfit==='officer'){
+  poly(c,'#41535d',[x-w*.82,y+.15,x-w*.36,y-1.35,x-w*.17,y+1.45,x-w*.69,y+2.05],.55)
+  poly(c,'#41535d',[x+w*.36,y-1.35,x+w*.82,y+.15,x+w*.69,y+2.05,x+w*.17,y+1.45],.55)
+  poly(c,'#34454c',[hx-w*.7,hy-2.2,hx+w*.7,hy-2,hx+w*.7,hy-.1,hx-w*.7,hy-.3],.48)
+  if(front){poly(c,'#b6bc9d',[x+w*.31,y+3.2,x+w*.57,y+3.6,x+w*.48,y+5.15,x+w*.22,y+4.5],.38)
+   for(const a of [-1,1])poly(c,'#4e616c',[x+a*w*.43-1.3,y+6,x+a*w*.43+1.3,y+5.8,x+a*w*.43+1.15,y+7.8,x+a*w*.43-1.1,y+7.9],.5)}
+ }else if(outfit==='shopper'){
+  poly(c,'#5d655b',[x-w*.85,y+1.5,x-w*.55,y-1,x-1,y+1.25,x+w*.4,y-.75,x+w*.7,y+1.45,x+1,y+3.15,x-w*.33,y+2.8],.5)
+  poly(c,edge,[hx-w*.78,hy-1.2,hx+w*.7,hy-.8,hx+w*.67,hy+.2,hx-w*.7,hy-.18])
+ }else if(outfit==='visitor'){
+  poly(c,edge,[x-.7,y-.9,x+.35,y-.4,hx+1.1,hy+1,hx-.15,hy+1.55],.45)
+  for(let n=0;n<3;n++)poly(c,'#5d6754',[x-w*.56,y+4+n*2.25,x+w*.54,y+4.4+n*2.25,x+w*.5,y+5+n*2.25,x-w*.52,y+4.75+n*2.25])
+ }
  const [xx,yy]=head,hw=(detail===3?4.7:4.15)*(1-.11*Math.abs(s)),hh=detail===5?5.25:4.7
  poly(c,front?skin:shadowSkin,[xx-hw,yy-hh*.48,xx-hw*.7,yy-hh,xx+hw*.46,yy-hh*1.07,xx+hw,yy-hh*.42,xx+hw,yy+1.5,xx+hw*.4+s*.6,yy+hh,xx-hw*.38+s*.5,yy+hh*.88,xx-hw,yy+1.2],.88)
  if(detail!==1)poly(c,hair,[xx-hw,yy-1,xx-hw+.5,yy-hh+.6,xx-1.7,yy-hh-.9,xx+hw-.9,yy-hh+.1,xx+hw+.3,yy-2,xx+hw*(s<0?.85:.35),yy-1.9+(front?0:2),xx-s,yy-3+(front?0:3),xx-hw*.6,yy-.9+(front?0:2)])
@@ -137,6 +184,26 @@ function inkBody(c:Surface,p:Pose,j:Joint){
   poly(c,'#555b62',[xx-hw-1,yy-2.1,xx-hw+.1,yy-hh-.9,xx+1,yy-hh-1.75,xx+hw,yy-hh*.74,xx+hw+1,yy-1.85,xx+s*1.35,yy-2.65,xx-hw*.51,yy-.75],.65)
  }else if(detail===3){ // broad weathered brow
   poly(c,'#625f50',[xx-hw-.2,yy-1.1,xx-hw+.1,yy-2.7,xx+hw*.78,yy-2.4,xx+hw+.3,yy-.9,xx,yy-1.7])
+ }
+ // The occupational family also changes the face/head silhouette:
+ // close-fitting fabric medical cap, patient scalp and small dressing,
+ // workman's short hair, officer's fabric service cap, civilian haircuts.
+ if(outfit==='medical'){
+  poly(c,'#a8b8a5',[xx-hw-.5,yy-2.25,xx-hw+.4,yy-hh-1.25,xx+hw*.42,yy-hh-1.4,xx+hw+.5,yy-hh*.35,xx+hw*.58,yy-1.6,xx-hw*.7,yy-1.45],.72)
+  poly(c,'#778f83',[xx-hw*.75,yy-2.8,xx+hw*.6,yy-2.95,xx+hw*.55,yy-2,xx-hw*.72,yy-1.72])
+ }else if(outfit==='patient'){
+  poly(c,front?skin:shadowSkin,[xx-hw+.2,yy-2.05,xx-hw+.8,yy-hh+.35,xx+hw*.43,yy-hh+.2,xx+hw*.83,yy-2.25,xx+1,yy-2.75,xx-hw*.7,yy-1.5])
+  poly(c,'#e1cfad',[xx-hw-.22,yy-hh*.56,xx+hw*.6,yy-hh*.78,xx+hw+.12,yy-hh*.53,xx+hw*.75,yy-hh*.24,xx-hw*.5,yy-hh*.32],.4)
+ }else if(outfit==='technician'){
+  poly(c,'#696854',[xx-hw*.86,yy-hh*.55,xx-hw*.44,yy-hh-.25,xx+hw*.43,yy-hh*.95,xx+hw*.87,yy-hh*.5,xx+hw*.37,yy-hh*.56,xx-1,yy-hh*.53],.45)
+ }else if(outfit==='officer'){
+  poly(c,'#414f57',[xx-hw-.6,yy-2.65,xx-hw+.2,yy-hh-1.35,xx+hw*.68,yy-hh-1.12,xx+hw+.7,yy-2.55,xx+hw*.65,yy-1.8,xx-hw*.7,yy-1.85],.75)
+  poly(c,'#26363e',[xx-hw*.85,yy-2,xx+hw*.75+s*.6,yy-2.1,xx+hw*.87+s*1.35,yy-1.3,xx-hw*.72,yy-1.2],.54)
+ }else if(outfit==='shopper'){
+  const longHair=scar?'#5a493c':'#3e4140'
+  poly(c,longHair,[xx-hw-.6,yy-2.7,xx-hw+.15,yy-hh-.7,xx+hw*.58,yy-hh-1,xx+hw+.5,yy-.6,xx+hw*.5,yy+hh*.72,xx+hw*.1,yy+hh*.23,xx+hw*.29,yy-2.5,xx-hw*.32,yy-2.65,xx-hw*.65,yy+hh*.52,xx-hw-1,yy+hh*.62],.48)
+ }else if(outfit==='visitor'){
+  poly(c,'#8f8271',[xx-hw*.86,yy-hh*.46,xx-hw*.35,yy-hh-.36,xx+hw*.64,yy-hh*.86,xx+hw*.8,yy-hh*.3,xx+hw*.1,yy-hh*.6,xx-hw*.32,yy-hh*.43],.48)
  }
  if(f>-.6){
   poly(c,shadowSkin,[xx-hw*.6,yy+.85,xx-hw*.06,yy+.9,xx+s*.5,yy+2.5,xx-hw*.39,yy+3.1])
@@ -191,7 +258,7 @@ export function infectedRenderer(){
   return pose(m,v,t,camera,privacy)
  }
  function tile(p:Pose){
-  const sh=p.shape,key=[sh.form,sh.coat,sh.scar,p.dir,p.phase,p.gait,p.ground,p.reach,+p.call,+p.attack,p.wound,+(p.private&&p.wound>0)].join('|')
+  const sh=p.shape,key=[sh.form,sh.outfit,sh.coat,sh.scar,p.dir,p.phase,p.gait,p.ground,p.reach,+p.call,+p.attack,p.wound,+(p.private&&p.wound>0)].join('|')
   let b=frames.get(key)
   if(b){return b}
   const image=typeof OffscreenCanvas!=='undefined'?new OffscreenCanvas(cell*density,cell*density):Object.assign(document.createElement('canvas'),{width:cell*density,height:cell*density}),g=image.getContext('2d') as Surface|null
@@ -221,7 +288,7 @@ export function infectedRenderer(){
  /** Original coat/head/limb geometry, projected along the ground plane with
   * a centred pivot. Independent cache prevents corpses evicting active gait art. */
  function remainsTile(p:Pose){
-  const sh=p.shape,key=[sh.form,sh.coat,sh.scar,p.dir,p.wound,+(p.private&&p.wound>0)].join('|')
+  const sh=p.shape,key=[sh.form,sh.outfit,sh.coat,sh.scar,p.dir,p.wound,+(p.private&&p.wound>0)].join('|')
   const cached=remainsFrames.get(key);if(cached)return cached
   const image=typeof OffscreenCanvas!=='undefined'?new OffscreenCanvas(cell*density,cell*density):Object.assign(document.createElement('canvas'),{width:cell*density,height:cell*density}),g=image.getContext('2d') as Surface|null
   if(!g)return
