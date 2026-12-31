@@ -135,9 +135,9 @@ function renderPoint(q:VisualPoint){
  const view=visuals.pose(q,pictureAt,q===w.players[id]&&aiming)
  if(q!==w.players[id]||!predictionEnabled)return view
  const confirmed=visuals.pose(q,pictureAt,true)
- if(!canPredictLocal())return confirmed
+ if(!canPredictLocal())return view
  const position=predictor.pose(pictureAt,(from,control,ms)=>previewWalk(scene!,w,q,from,control,ms))
- return position?{x:position.x,y:position.y,motion:confirmed.motion}:confirmed
+ return position?{x:position.x,y:position.y,motion:confirmed.motion}:view
 }
 function resetPresentation(){
  if(visualFrame)cancelAnimationFrame(visualFrame)
@@ -182,6 +182,7 @@ const coach=trainingCoach(id,$('hud'),$('kit'),()=>{aiming=false;keys.clear();se
 const pack=inventoryPanel(packet=>{if(ws?.readyState===1){coach.request(packet);ws.send(JSON.stringify(packet))}},()=>bindings.physical('KeyI'),bindings.hints)
 const reloadChoices=reloadMenu($('reloadChoices'),()=>{if(ws?.readyState===1)ws.send(JSON.stringify({type:'ReloadOptions'}))},source=>{if(ws?.readyState===1)ws.send(JSON.stringify({x:0,y:0,key:'KeyR',reloadSource:source}))})
 const keys=new Set<string>(),turns=new Map<string,number>()
+const heldMovement=new Set(['KeyW','KeyA','KeyS','KeyD','ShiftLeft','KeyC','KeyZ'])
 const roster=editor(id,()=>selected(),()=>{
  ac??=new AudioContext();ac.resume();return ac
 })
@@ -567,7 +568,16 @@ onkeydown=e=>{
   if(e.repeat&&raw!=='Tab')e.preventDefault()
   return
  }
- if(e.repeat)return
+ if(e.repeat){
+  // Native key repeat is not a new action. But an explicit UI transition
+  // clears movement; the continuing physical hold must recover on its next
+  // native repeat once the gameplay surface is active again.
+  if(!code||!heldMovement.has(code)||keys.has(code)||!w||$('hud').hidden||document.hidden||
+   document.querySelector('dialog[open]')||showMap||actions.visible()||reloadChoices.visible()||
+   pack.shown()||career.shown()||health.shown()||help.shown()||e.ctrlKey||e.altKey||e.metaKey||
+   w.players[id].vital.deceased)return
+  e.preventDefault();keys.add(code);send();return
+ }
  if(raw==='F4'&&!e.altKey&&!e.ctrlKey&&!e.metaKey){e.preventDefault();uiPlay('open',true);toggleAmbience();return}
  if(party.shown()){if(raw==='Escape'){e.preventDefault();party.close()}return}
  if(ambience.shown()){if(raw==='Escape'){e.preventDefault();ambience.close()}return}
