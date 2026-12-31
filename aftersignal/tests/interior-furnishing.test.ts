@@ -14,6 +14,9 @@ import {decodeTiles,encodeTiles,nextTiles,receiveTiles,streamState} from '../wor
 import {INTERIOR_VERSION,SEMANTIC_INTERIOR_VERSION,OPEN_INTERIOR_VERSION} from '../interiors/model.ts'
 import {segmentDistance2} from '../worldgen/shape.ts'
 
+// These are the full pre-v4 layouts at main 403bd2d. Its already shipped
+// 40cm central facade pier preserves two panes; the older 06e96e2 framing
+// produces the former hashes of way/1209337485 and way/364643864.
 const oldHashes:Record<string,string>={
  'way/1056616220':'cf148011727a24aa0707a0f8d8cd12cf87799801fe505ed3acd4f3c866f07fc7',
  'way/297699575':'aa7998fda9c28200575dbec481765013c2a3133d170bd30b8da6ec6c9815dbf5',
@@ -22,9 +25,9 @@ const oldHashes:Record<string,string>={
  'way/362578293':'27036e05640bfe638312b463d22ce89ea8240b4bd90ec8b22c08740487378aba',
  'way/298497551':'aa3450be802cfe2547b0733c06c9fafa7f7158737cf03e22e47ec4401601ab43',
  'way/1057614986':'61fd05a8f80641ce42af83b00bb92d2dd0874236fc8978a0099a44349ef1200c',
- 'way/1209337485':'7b702e0acbe58d7e7e6ff74b933e7bedd04469c677a8d51c169aa1a82ad6124f',
+ 'way/1209337485':'06452a6fc30b11519c0baf37a11164610fcb620e7195eb6c0521aef878e88c0f',
  'way/1410009171':'15c76d0bb3abd5be3f9d4cc3e1d17d4b2d5d69629311e2eed485736f50358dd3',
- 'way/364643864':'12a517f72ea6725fbb65aafb7b6ad54994c8a0cafc8a7cdd0e6dd525e75476ba',
+ 'way/364643864':'c50fd9043667d7a64b887172e2cdea1521a644128fcda50cf0a89343eac2ca14',
  'way/408835086':'dbb939ed20af96ef049adf402c460fa1fdd825324877e6e66deeb5abfa6e8200',
  'relation/14710393':'9580edc61b9f256808727481fa5379ecf21633481e028803fef02c01241f5967'}
 const digest=(v:unknown)=>createHash('sha256').update(JSON.stringify(v)).digest('hex')

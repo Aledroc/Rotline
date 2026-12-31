@@ -18,7 +18,8 @@ const sample=[
  ['way/297699575','groceries',1,'d065caec2029fec31d531ea877579e1b15e244bd1bd09b5649055aece8e525c9'],
  ['way/164674463','counter',2,'49116f3d0bc30a5ddbb471b1490169790996ff946096b031dabd2d2512f9401e'],
  ['way/399332644','garage',1,'bb13f8275a1c7789fe55e70b6ed4945e54446231e80e44986fc3d7bde5196ad1'],
- ['way/362578293','workshop',2,'203356fa316dd462d0cd7c5e3329e69636000268f71cdd4dedb95496274e16d7'],
+ // Pre-v4 source 403bd2d contains the already shipped 40cm central window pier.
+ ['way/362578293','workshop',2,'7e3b1d80cb66aafc9a630472be41d2f54c1ccd350c738c721076b73a85d46f54'],
  ['way/298497551',null,0,'aa3450be802cfe2547b0733c06c9fafa7f7158737cf03e22e47ec4401601ab43'],
  ['way/1057614986','groceries',1,null],['way/1209337485','living',5,null],['way/1410009171','garage',1,null],
  ['way/364643864','wash',4,null],['way/408835086','reception',2,null],['relation/14710393','office',1,null]
