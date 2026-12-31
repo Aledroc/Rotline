@@ -299,3 +299,13 @@ Combined CPU4/5 CI52894316002 cluster64 perception31.53→37.76, tick59.46→63.
 ### Q0.4a: диагностика нескольких миров; эксперимент планировщика отклонён
 - CI52911906515 original yield A/B 484/484 but real 3-room tick32,50→52,12, over1→8, inputToFrame54,4→59,64; no runtime source accepted.
 - CI52912590953 final 482/482, same 72 real sockets in 3 worlds/160 infected, steady tick41,41, input arrival→frame56,47ms p95, queue p99 31993 bytes, test client ACK p95 of seconds. Existing synchronous scheduler kept, opt-in profiling only. Baseline route/Chromium/AOI/prediction/Wispbyte PASS.
+
+
+### Q0.2 opt-in frame flow
+**Q0.2 — application frame flow, OPT-IN (source 5798b4e3):** First default-flow CI52913239430 failed the performance leg. Exact bounded RFC6902 composition CI52914791601 passed 486/486 + real Chromium (ack withholding, other peer, movement/release/resume). Same-runner 64 clustered tick p95 39.24→40.43 ms, network5.22→5.80, 3→2 over50, min40→41, wire32.90→24.23 KB/s; scattered64 tick19.14→23.76, network4.69→11.37, wire47.59→27.84. Cluster32 tick18.81→27.93, scatter32 9.14→11.59, no default improvement. 72 co-located socket clients/3 worlds/160 infected: observed client ACK p95 6154.92→532.31ms (−91.4%), other rooms5932.26→433.97 &5444.31→451.21, server arrival→queued ACK53.12→58.48ms, first server tick52.89→70.92, frames59→53; local exact final opt-in pair ACK4786.94→457.18, tick30.04→29.10, arrival→queued53.14→51.92, gap108.37→131.53. Mixed CPU/latency trade-off, not default, not a Wispbyte or individual browser RTT. Four outstanding parsed frames, monotonic ACK, explicit hidden frame ACK every 2 ticks, no input replay, reuses exact bounded patch chains (512KiB/8 ticks, fallback full); chains allocated only in room with opted-in readers; default unchanged, `?flow=1` experimental, host `ROTLINE_FRAME_FLOW=0` disables. No arbitrary player cap; Q0.2/Q0.4 still open.
+
+
+### Уточнение владельца 31.12 09:27 UTC+3
+Для обычной механики ровно короткая сборка, целевая проверка и реальная игра; полный многосотенный регресс только на крупных рубежах/архитектурных изменениях или обнаруженной регрессии. Существующие проверки не удалять. Не обещать то, что не проверено.
+
+Final opt-in source 5798b4e3, CI52915510852 all 3 groups PASS (486/486 + real opted-in/default profiles + route/baseline Chromium/AOI/prediction/Wispbyte).

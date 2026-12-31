@@ -173,3 +173,7 @@ Existing [ws 8.23.4 heartbeat README pinned ad13b491](https://github.com/websock
 
 ### Q0.4a multi-room diagnosis
 Native Node perf_hooks, ws bufferedAmount and existing profiling; [Node event loop](https://nodejs.org/learn/asynchronous-work/dont-block-the-event-loop) native cooperative yielding evaluated, measured and rejected (CI52911906515). [CI52912590953](https://github.com/Aledroc/Rotline/actions/runs/52912590953) 482/482 with profiling-only diagnostics, no dependency or scheduler change. MDN WebSocket no application backpressure motivates next bounded flow control, not a new unverified library.
+
+
+### Q0.2 bounded parsed snapshot flow
+Existing MIT [fast-json-patch 3.1.1](https://github.com/Starcounter-Jack/JSON-Patch/tree/3.1.1) compare/applyPatch and [MDN WebSocket](https://developer.mozilla.org/en-US/docs/Web/API/WebSocket) no native backpressure. Exact composable RFC6902 operation sequences reuse already serialized primary changes: collapse only primitive replace runs without intervening structural overlap. No new dependency or protocol format; optional negotiated flow, default unchanged. CI52914791601 measured mixed CPU and real bounded frame ACK; no default gain claimed.
