@@ -5,13 +5,14 @@ import {hour,day} from '../characters/growth.ts'
 import type {HealthView} from './aid.ts'
 import {bleeding} from './trauma.ts'
 import {zones} from './model.ts'
+import {thermalOutfit,thermalLabel} from './thermal.ts'
 
 export const remaining=(until:number,t:number)=>fmt(Math.max(0,Math.ceil((until-t)/2))/10,1)+' с'
 const gameTime=(end:number,t:number)=>fmt(Math.max(0,end-t)/hour,1)+' игр. ч'
 const stat=(key:string,value:number)=>key+' '+Math.ceil(value)
 export function readings(p:Hero){
  const b=p.vital
- const pain=Math.max(...p.body.map(z=>z.pain))
+ const pain=Math.max(...p.body.map(z=>z.pain)),gear=thermalOutfit(p.clothing),clothing=thermalLabel(gear)
  return [
   ['Вода',p.water,false,p.water<30?'Жажда замедляет возврат сил. Выпейте воду.':'100 мл воды восполняют 4 ед.'],
   ['Сытость',p.food,false,p.food<25?'Комфортная нагрузка −10%. Съешьте порцию.':'Еда восполняет 12–28 ед.'],
@@ -20,8 +21,8 @@ export function readings(p:Hero){
   ['Мораль',p.morale??60,false,(p.morale??60)<25?'Меньше опыта за сложную работу. Поешьте вместе.':'Общий горячий ужин даёт +4 раз в сутки.'],
   ['Боль',pain,true,pain?'Проверьте раны и доступный уход.':'Нет болевых ощущений.'],
   ['Паника',p.panic??0,true,(p.panic??0)>60?'Прицел дрожит. Отойдите в укрытие.':'В безопасности снижается на 3 ед./с.'],
-  ['Промокание',b.wet,true,b.wet>60?'Растут теплопотери. Отогрейтесь под крышей.':'Дождевик защищает от осадков.'],
-  ['Холод',b.cold,true,b.cold>60?'Риск переохлаждения. Ищите источник тепла.':'Тёплая одежда замедляет охлаждение.'],
+  ['Промокание',b.wet,true,'Защита от дождя '+Math.round(gear.rain*100)+'%. '+(b.wet>60?'Мокрая одежда хуже греет. Уйдите под крышу.':'Укрытие сушит одежду.')],
+  ['Холод',b.cold,true,clothing+'. '+(b.cold>60?'Ищите источник тепла.':'Слои одежды уменьшают холод.')],
   ['Грязь',p.cleanliness??0,true,p.cleanliness?'Раны чаще воспаляются. Нужны мыло и вода.':'Помойтесь после грязной работы.']
  ] as const
 }

@@ -4,6 +4,7 @@ import {actionName,actionMs} from './verbs.ts'
 import {lifeOf,freshness} from './climate.ts'
 import {compatible} from './ledger.ts'
 import {magazineSpec} from './magazine-spec.ts'
+import {thermalItem} from '../survival/thermal.ts'
 import type {Request,Receipt,InventoryView,Thing,Root,Operation,Revision} from './model.ts'
 
 const cells=new Map([...catalog.keys()].map((id,i)=>[id,i]))
@@ -233,6 +234,8 @@ export function inventoryPanel(send:(packet:object)=>void,toggleCode=()=> 'KeyI'
   if(v.fluid)attr('Качество',Math.round(v.fluid.quality)+'% · '+Math.round(v.fluid.tempC)+' °C',v.fluid.quality<80)
   attr('Прочность',Math.floor(v.durability)+' / '+(v.maxDurability??100)+'%',v.durability<35)
   if(d.charge||v.charge)attr(d.detail?.charges?'Дозы':'Заряд',Math.floor(v.charge)+(d.detail?.charges?'':d.id==='power_05'?' Вт·ч':'%'))
+  const protection=thermalItem(d.id)
+  if(protection){attr('Тепло',String(protection.warmth));if(protection.rain)attr('Защита от дождя',Math.round(protection.rain*100)+'%');if(protection.wind)attr('Защита от ветра',Math.round(protection.wind*100)+'%')}
   if(v.dirt||v.wet)attr('Грязь и влага',Math.round(v.dirt*10)/10+'% · '+Math.round(v.wet*10)/10+'%')
   if(lifeOf(v))attr('Срок',freshness(v)==='spoiled'?'Испорчено':(freshness(v)==='warning'?'Запах · ':'')+comma(remaining(v))+' ч',freshness(v)!=='fresh')
   if(v.keyOwner)attr('Замок',v.keyOwner==='van'?'Фургон':v.keyOwner.endsWith('/flat')?'Квартира':'Дежурная смена')

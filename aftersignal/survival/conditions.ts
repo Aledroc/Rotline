@@ -10,7 +10,8 @@ import {sceneOf,planAt} from '../worldgen/scene.ts'
 import {wound} from './trauma.ts'
 import {weapon} from '../reload.ts'
 import {armPain,clamp,type Environment} from './model.ts'
-import {exposureRate,weatherSampler} from './weather.ts'
+import {weatherSampler} from './weather.ts'
+import {thermalOutfit,thermalExposure,thermalColdRate,thermalItem} from './thermal.ts'
 
 const weatherCache=new WeakMap<World,ReturnType<typeof weatherSampler>>()
 export function conditions(w:World):Environment{
@@ -63,18 +64,17 @@ function clothing(w:World,id:string,weather:Environment){
  const s=w.store,p=w.players[id],b=p.vital
  const roof=sheltered(w,p)||w.driver===id
  const heat=warmth(w,p)
- const shell=p.clothing.coat==='wear_06'
- b.wet=clamp(b.wet+(heat?-25:roof?-8:exposureRate(weather.rain,shell))*20/hour)
- const insulate=['wear_04','wear_05','wear_08','wear_14'].some(d=>Object.values(p.clothing).includes(d))
- const rate=weather.tempC<6?(roof?1:5)*(insulate?.45:1):weather.tempC<17&&b.wet>60?1:-3
- b.cold=clamp(b.cold+(heat?-18:rate<=0?rate:rate*(b.wet>60?1.5:1)*heatLoss(p))*20/hour)
+ const protection=thermalOutfit(p.clothing)
+ b.wet=clamp(b.wet+(heat?-25:roof?-8:thermalExposure(weather.rain,protection.rain))*20/hour)
+ const rate=thermalColdRate(weather.tempC,b.wet,roof,Math.hypot(weather.windX??0,weather.windY??0),protection)
+ b.cold=clamp(b.cold+(heat?-18:rate<=0?rate:rate*heatLoss(p))*20/hour)
  if(!s||w.t%100!==0||p.packing||b.job)return
  const kit=personal(s,id,'body')
  if(!kit)return
  const changed=[]
  for(const v of children(s,kit)){
   if(!['wear','guard','carry','wash'].includes(v.definitionId.split('_')[0]))continue
-  const wet=clamp(v.wet+(heat?-25:roof?-8:exposureRate(weather.rain,shell&&v.definitionId!=='wear_06'))*100/hour)
+  const wet=clamp(v.wet+(heat?-25:roof?-8:thermalExposure(weather.rain,Math.max(0,protection.rain-(thermalItem(v.definitionId)?.rain??0))))*100/hour)
   if(wet!==v.wet){v.wet=wet;changed.push(v)}
  }
  if(changed.length){touch(s,...changed);refresh(w,id)}

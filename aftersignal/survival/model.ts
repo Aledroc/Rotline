@@ -58,7 +58,7 @@ export type Remains=Position & {root?:string,bag:Record<string,number>,accessKey
  down?:string,record?:string,converted?:string,carrier?:string}
 export type Memorial={key:string,owner:string,name:string,call:string,at:number,last:Position,reason:string,
  best:Skill[],turn:boolean,diary:string,read?:string}
-export type Environment={rain:number,tempC:number}
+export type Environment={rain:number,tempC:number,windX?:number,windY?:number}
 export type Settlement={
  records:Memorial[],knowledge:string[],debt:number,blood:(Position & {at:number})[],
  changes:number,day?:Environment
