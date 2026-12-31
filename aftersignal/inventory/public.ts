@@ -7,11 +7,32 @@ import {magazineSpec} from './magazine-spec.ts'
 import {guns} from './loadout.ts'
 import {accuracy} from '../combat/accuracy.ts'
 import {dist,visible,type World} from '../sim.ts'
+import type {Root} from './model.ts'
 
 /** One shared frame, then per-client visibility, acknowledgments and private ledgers. */
-export function commonFrame(w:World){
+export function commonFrame(w:World,groupOwnerRoots=true){
  const {store,drops,players,offers,traces,insights,settlement,dead,events,noise,mobs,population,projectiles,...state}=w
- const roster=Object.fromEntries(Object.entries(players).map(([k,p])=>{
+ const entries=Object.entries(players)
+ // This projection is read-only and synchronous. Group the existing roots
+ // once, preserving insertion order, instead of scanning every corpse and
+ // world container for every armed player's reserve count. No persistent
+ // index, mutation tracking or new authority.
+ let ownerRoots:Map<string,Root[]>|undefined,rootQueries=0
+ function rootsFor(id:string){
+  if(!groupOwnerRoots||!store||entries.length<8)return undefined
+  // Only armed profiles ask for this projection. Avoid building any map in
+  // an unarmed room, and use the exact legacy path for a few isolated queries.
+  if(!ownerRoots){
+   if(++rootQueries<4)return undefined
+   ownerRoots=new Map()
+   for(const root of Object.values(store.roots))if(typeof root.owner==='string'){
+    const list=ownerRoots.get(root.owner)
+    if(list)list.push(root);else ownerRoots.set(root.owner,[root])
+   }
+  }
+  return ownerRoots.get(id)??[]
+ }
+ const roster=Object.fromEntries(entries.map(([k,p])=>{
   const {packing,notes,pinned,knowledge,gunId,reloadMag,clearJam,cycleWeapon,singleLoad,longReload,magPrep,swing,book,skills,vital,body,...hero}=p
   const hands=store?.roots['p/'+k+'/hands']
   const heldGun=hands?.contents.map(item=>store!.items[item]).find(item=>item&&definition(item.definitionId).tag==='ranged')
@@ -22,7 +43,7 @@ export function commonFrame(w:World){
   const weaponSpec=weaponDef?guns[definition(weaponDef).number-1]:undefined
   const weaponAmmo=weaponSpec?.round,weaponSpread=weaponSpec?accuracy(p,weaponSpec.spread):undefined
   const mag=weaponSpec&&magazineSpec(weaponSpec.mag)
-  const weaponReserve=mag&&store?(p.bag[mag.round]??0)+owned(store,k,weaponSpec!.mag).reduce((n,v)=>n+(v.magRounds??0),0):undefined
+  const weaponReserve=mag&&store?(p.bag[mag.round]??0)+owned(store,k,weaponSpec!.mag,rootsFor(k)).reduce((n,v)=>n+(v.magRounds??0),0):undefined
   const {exposures,jumps,drain,down,job,syndrome,...status}=vital
   const symptom=syndrome&&w.t>=syndrome.symptoms?syndrome:undefined
   const health={...status,syndrome:symptom,down:down?{at:down.at,until:down.until,signal:down.signal}:undefined,

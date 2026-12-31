@@ -115,3 +115,7 @@ Accepted [CI 52898514923](https://github.com/Aledroc/Rotline/actions/runs/528985
 CDDA [vehicle.cpp at 74a0eb1d](https://github.com/CleverRaven/Cataclysm-DDA/blob/74a0eb1dd613b602df297abce03901c023e20e56/src/vehicle.cpp) CC BY-SA design, PZ [Hot Wheels](https://projectzomboid.com/blog/news/2017/04/hot-wheels/) and [Build 39 Vehicles](https://projectzomboid.com/blog/news/2018/05/build-39-vehicles-released/); MATTER.js MIT 0.20.0 [Body.js](https://github.com/liabru/matter-js/blob/8a67787735585f02c4b46eabf7b9fcc1c7c321da/src/body/Body.js), Engine.js and tests (fixed timestep/velocity integration). Existing carFits, lane/stream, history and original model reused; no redundant physics dependency or copied code. Candidate pure checks and 16 original raster views exact, actual game CI pending.
 
 Accepted [CI 52899720761](https://github.com/Aledroc/Rotline/actions/runs/52899720761): 457/457, true 2-client oriented vehicle, stop/reverse/exit/reconnect/restart, genuine geometry stop 0.010m from unit fixture. Four camera angle art check passed; no new dependencies. Full vehicle fleet and damage remain open.
+
+
+### CPU6 owner inventory projection
+CDDA creature_tracker/local indexed data principle; existing authoritative ledger personalRoots/inside/owned reused unchanged for non-projection users. Group read-only roots in existing insertion order once per synchronous frame only after repeated armed queries, no new cache invalidation/state. Exact byte equality and armed live A/B pending.

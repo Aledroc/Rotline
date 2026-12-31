@@ -10,8 +10,8 @@ import {reason} from './reasons.ts'
 export type Hero=World['players'][string]
 export const personal=(s:Ledger,id:string,kind:RootKind)=>s.roots['p/'+id+'/'+kind]
 export const pockets=(s:Ledger,id:string)=>personalRoots(s,id).filter(b=>b.kind!=='loaded')
-export function owned(s:Ledger,id:string,d?:string){
- return pockets(s,id).flatMap(b=>inside(s,b)).filter(v=>!d||d===v.definitionId)
+export function owned(s:Ledger,id:string,d?:string,roots?:readonly Root[]){
+ return (roots?roots.filter(b=>b.kind!=='loaded'):pockets(s,id)).flatMap(b=>inside(s,b)).filter(v=>!d||d===v.definitionId)
 }
 export const carrying=(s:Ledger,id:string,d:string)=>owned(s,id,d)[0]
 export const limit=(p:Hero)=>Math.floor(p.carry.comfortG*1.6)
