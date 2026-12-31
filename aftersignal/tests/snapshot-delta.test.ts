@@ -56,6 +56,10 @@ test('backpressure, gap, malformed patch, reconnect and periodic keyframes resyn
  const malformed={...wire(fourth.compact,local(4,'A')),snapshotPatch:[{op:'add',path:'/__proto__/rotlineBug',value:true}]}
  assert.equal(reader.read(malformed),undefined)
  assert.equal(({} as Record<string,unknown>).rotlineBug,undefined);assert.equal(requests,2)
+ // A slow recipient can decode an alternate shared base without repeated large keyframes.
+ const slow=snapshotReader();assert.deepEqual(slow.read(wire(first.full,local(1,'A'))),{...fresh,...local(1,'A')})
+ const alternate=fourth.compactFor(1);assert(alternate)
+ assert.deepEqual(slow.read(wire(alternate,local(4,'A'))),{...state(4),...local(4,'A')})
  const start=snapshotReader();assert.deepEqual(start.read(wire(fourth.full,local(4,'A'))),{...state(4),...local(4,'A')})
  const later=room.capture(prefix(state(104)),104,true)!
  assert.equal(later.compact,undefined)

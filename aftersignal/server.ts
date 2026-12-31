@@ -352,7 +352,7 @@ function step(){
   }
   const frameStart=profiler?performance.now():0
   const delta=compactClients.has(ws)&&snapshot
-  const prefix=delta?(delta.compact&&snapshotSent.get(ws)===delta.base?delta.compact:delta.full):msg
+  const prefix=delta?(delta.compactFor(snapshotSent.get(ws))??delta.full):msg
   const frame=worldFrame(w,id,prefix,applied.get(ws),roomCapacity)
   if(profiler){profiler.sample('frame',performance.now()-frameStart);profiler.wire(Buffer.byteLength(frame))}
   ws.send(frame)

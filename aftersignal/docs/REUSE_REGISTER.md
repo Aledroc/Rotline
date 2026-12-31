@@ -31,3 +31,5 @@
 
 ### Q0.2 · реальное повторное использование JSON delta
 [Starcounter-Jack/JSON-Patch 3.1.1, 9d313ac01916e525e9204074f06e5295edec491b](https://github.com/Starcounter-Jack/JSON-Patch/tree/9d313ac01916e525e9204074f06e5295edec491b), MIT. Неизменные index.mjs/module core, duplex, helpers с LICENSE.txt в vendor/json-patch и уведомлением в dist. Использованы готовые compare/applyPatch RFC6902 с validation и banPrototypeModifications; свой только небольшой адаптер текущей репликации. Colyseus/schema MIT оценён, полный переход затронул бы состояние и все consumers; Suroi GPL-3 только архитектурный ориентир, Microdiff не даёт готового RFC6902 applier. Локально тесты точного состояния и gap/reconnect PASS по отчёту помощника; синтетика 64 peers raw −65,8%, deflate −36,3%, +0,87мс shared diff; требуется реальный серверный A/B. Legacy unchanged. Состояние кандидат.
+
+Первый интеграционный CI не прошёл: вывод типов JavaScript библиотеки и gap-heavy 64 peers без compact frames. Кандидат изменён: Bounded room history/alternate shared baseline; сам vendored MIT код неизменён, корректность alternate base добавлена в тест.

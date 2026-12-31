@@ -6,22 +6,43 @@ const metaKeys=['snapshotV1','snapshotTick','snapshotBase','snapshotPatch'] as c
 const own=(o:object,k:string)=>Object.hasOwn(o,k)
 const keyframeTicks=100
 export function roomSnapshots(){
- let previous:JsonObject|undefined,lastKeyframe=-Infinity
+ // A bounded history of public baselines allows a congested client to catch up
+ // without sending a full oversized frame on every skipped tick. Diffs are
+ // shared by clients with the same base; cap alternate computations per tick.
+ const history=new Map<number,{value:JsonObject,bytes:number}>()
+ const maxHistory=12,maxBytes=2*1024*1024,maxAlternates=4
+ let previousTick:number|undefined,lastKeyframe=-Infinity,historyBytes=0
+ function reset(){history.clear();historyBytes=0;previousTick=undefined;lastKeyframe=-Infinity}
  function capture(commonPrefix:string,tick:number,enabled:boolean){
-  if(!enabled){previous=undefined;lastKeyframe=-Infinity;return undefined}
-  // Already privacy-redacted. Detached baseline, no mutable simulation references.
+  if(!enabled){reset();return undefined}
   const current=JSON.parse(commonPrefix+'}') as JsonObject
   const full=commonPrefix+',"snapshotV1":1,"snapshotTick":'+tick
-  let compact:string|undefined,base:number|undefined
-  if(previous&&tick>previous.t&&tick-lastKeyframe<keyframeTicks){
-   const operations=compare(previous,current,false)
-   base=previous.t
+  let forceFull=previousTick===undefined||tick<=previousTick||tick-lastKeyframe>=keyframeTicks
+  if(previousTick!==undefined&&tick<=previousTick)reset()
+  const byBase=new Map<number,string|undefined>()
+  let alternatives=0
+  function compactFor(base:number|undefined){
+   if(forceFull||base===undefined||base>=tick)return undefined
+   if(byBase.has(base))return byBase.get(base)
+   const source=history.get(base)
+   if(!source||alternatives>=maxAlternates)return undefined
+   alternatives++
+   const operations=compare(source.value,current,false)
    const prefix='{"snapshotV1":1,"snapshotTick":'+tick+',"snapshotBase":'+base+',"snapshotPatch":'+JSON.stringify(operations)
-   if(prefix.length<full.length*.80)compact=prefix
+   const result=prefix.length<full.length*.80?prefix:undefined
+   byBase.set(base,result)
+   return result
   }
-  if(!compact)lastKeyframe=tick
-  previous=current
-  return {full,compact,base}
+  const base=previousTick,compact=compactFor(base)
+  if(!compact){lastKeyframe=tick;forceFull=true}
+  const bytes=commonPrefix.length*2
+  history.set(tick,{value:current,bytes});historyBytes+=bytes
+  while(history.size>maxHistory||historyBytes>maxBytes&&history.size>1){
+   const key=history.keys().next().value!
+   historyBytes-=history.get(key)!.bytes;history.delete(key)
+  }
+  previousTick=tick
+  return {full,compact,base,compactFor}
  }
  return {capture}
 }
@@ -41,7 +62,8 @@ export function snapshotReader(requestRefresh:()=>void=()=>{}){
   try{
    if(own(packet,'snapshotPatch')){
     if(!common||packet.snapshotBase!==common.t||tick<=common.t||!Array.isArray(packet.snapshotPatch))return missing()
-    common=applyPatch(common,packet.snapshotPatch,true,true,true).newDocument
+    const result=applyPatch(common,packet.snapshotPatch,true,true,true) as unknown as {newDocument:JsonObject}
+    common=result.newDocument
     if(!common||common.t!==tick||localKeys.some(k=>own(common!,k))||metaKeys.some(k=>own(common!,k)))return missing()
    }else{
     if(packet.t!==tick||!packet.players||!Array.isArray(packet.mobs))return missing()
