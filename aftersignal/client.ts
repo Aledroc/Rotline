@@ -167,11 +167,11 @@ function openHealth(){
 }
 $('injuryHint').onclick=openHealth
 const recovery=new RecoveryPlan()
-let retryTimer:number|undefined,finishSession:((code:number)=>void)|undefined,pageLeaving=false
+let retryTimer:number|undefined,finishSession:((code:number,refreshRules?:boolean)=>void)|undefined,pageLeaving=false
 function lockSessionMenu(locked:boolean){
  for(const id of ['choose','customize','survivalRules','mechanic','medic'])$(id).toggleAttribute('inert',locked)
 }
-function showSessionMenu(code:number){
+function showSessionMenu(code:number,refreshRules=code===1000||code===4005||code===4001){
  const enter=$('enter') as HTMLButtonElement
  enter.disabled=false;enter.textContent='Войти в мир  →'
  $('cancelReconnect').hidden=true;lockSessionMenu(false)
@@ -179,14 +179,15 @@ function showSessionMenu(code:number){
  $('info').textContent=code===1000?'Сеанс завершён. Можно войти снова.':code===4005?'Проверьте условия мира. Их уже задал другой игрок.':code===4004?'Проверьте профессию и код сборки.':code===4006?'Нет безопасной свободной точки появления. Попробуйте позже.':code===4001?'Герой уже в игре или достигнут предел сервера. Попробуйте позже.':
   code===4002?'Район не найден. Проверьте точку на суше.':
   code===4003?'Не удалось загрузить сохранение или снимок. Попробуйте позже.':'Связь потеряна. Войдите снова.'
- if(!pageLeaving&&!document.hidden)void rules.refresh()
+ if(refreshRules&&!pageLeaving&&!document.hidden)void rules.refresh()
 }
 function cancelSession(){
+ const wasLive=ws?.readyState===1&&!$('hud').hidden
  recovery.cancel()
  if(retryTimer!==undefined){window.clearTimeout(retryTimer);retryTimer=undefined}
  const finish=finishSession
- if(finish)finish(1000)
- else showSessionMenu(1000)
+ if(finish)finish(1000,wasLive)
+ else showSessionMenu(1000,false)
 }
 $('leaveSession').onclick=cancelSession
 $('cancelReconnect').onclick=cancelSession
@@ -236,7 +237,7 @@ function connectSession(url:string,region:string,epoch:number){
   if(watch.pulse(performance.now(),document.hidden,recovery.established(epoch)?12000:30000)){finish(4000);return}
   if(socket.readyState===1&&!document.hidden&&socket.bufferedAmount===0&&lastControlPacket)sendControl(lastControlPacket)
  },100)
- function finish(code:number){
+ function finish(code:number,refreshRules?:boolean){
   if(finished)return
   finished=true;window.clearInterval(heartbeat)
   if(socket.readyState<2)try{socket.close(code===1000?1000:4000,code===1000?'Leaving':'Receive timeout')}catch{}
@@ -250,7 +251,7 @@ function connectSession(url:string,region:string,epoch:number){
   health.reset();roster.reset();career.close();pack.reset()
   $('start').style.display='flex';$('hud').hidden=true;$('osmCredit').hidden=true;$('injuryHint').hidden=true
   const retry=recovery.lost(epoch,code)
-  if(!retry){showSessionMenu(code);return}
+  if(!retry){showSessionMenu(code,refreshRules);return}
   enter.disabled=true;enter.textContent='Восстанавливаем связь…'
   $('cancelReconnect').textContent='Отменить повторный вход';$('cancelReconnect').hidden=false;lockSessionMenu(true)
   $('info').textContent='Связь потеряна · повторный вход '+retry.attempt+'/'+retry.total+'. Состояние придёт с сервера.'
