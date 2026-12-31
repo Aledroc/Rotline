@@ -21,6 +21,14 @@ export function journal(send:(packet:object)=>void,toggleCode=()=> 'KeyJ'){
  const el=get<HTMLDialogElement>('career'),list=get('skillList'),detail=get('specialization'),log=get('experience')
  let skill:Skill='mechanics',sheet:Sheet|undefined,tick=0
  const shown=()=>el.open
+ let chapter:'skills'|'practice'='skills'
+ function showChapter(next:'skills'|'practice'){
+  chapter=next;el.dataset.chapter=chapter
+  selected(get('careerSkills'),next==='skills');selected(get('careerPractice'),next==='practice')
+  detail.hidden=next==='practice';log.hidden=next==='skills'
+ }
+ get('careerSkills').onclick=()=>showChapter('skills')
+ get('careerPractice').onclick=()=>showChapter('practice')
  const close=()=>{if(shown())el.close()}
  get('closeCareer').onclick=close
  get('backJournal').onclick=close
@@ -62,6 +70,7 @@ export function journal(send:(packet:object)=>void,toggleCode=()=> 'KeyJ'){
   detail.append(tree)
  }
  function choose(k:Skill,scroll=true){
+  if(scroll)showChapter('skills')
   skill=k
   const g=sheet!.skills[k],name=skills[k]
   for(const node of list.querySelectorAll('button')){
@@ -139,7 +148,7 @@ export function journal(send:(packet:object)=>void,toggleCode=()=> 'KeyJ'){
  }
  const open=(t:number)=>{
   if(shown()){close();return}
-  tick=t;sheet=undefined
+  tick=t;sheet=undefined;showChapter('skills')
   get('careerName').textContent='Синхронизация…'
   list.replaceChildren();detail.replaceChildren();log.replaceChildren()
   el.showModal()

@@ -102,3 +102,36 @@
 @media(max-width:580px){#career main{grid-template-columns:1fr}#career #skillList{position:relative;max-height:180px;top:auto;border-bottom:1px solid #5c6b4d;border-right:0}#career #experience{grid-column:auto}#career .branchCard{padding:.5em}#career .levelBadge{min-width:48px}}
 body.large #career{font-size:clamp(17px,2vw,24px)}body.large #career .skillRow progress{display:block}body.large #career .passiveMilestones{grid-template-columns:1fr}
 @media(max-width:880px){body.large #career{font-size:18px}body.large #career main{grid-template-columns:1fr}body.large #career #skillList{position:relative;max-height:210px}body.large #career #experience{grid-column:auto}}
+
+/* Development is a compact field ledger; its timeline is a separate tab,
+   not a permanent third column that hides the game. */
+#career.personUI{position:fixed;inset:54px auto auto 58px;margin:0;width:min(680px,calc(100vw - 72px));height:min(540px,calc(100vh - 89px));max-width:calc(100vw - 72px);max-height:calc(100vh - 89px);font-size:13px;overflow:hidden;border-top:2px solid #ac9669;box-shadow:0 4px 18px #08130f88}
+#career.personUI::backdrop{background:#06110c16;backdrop-filter:none}
+#career.personUI>header{padding:5px 9px;gap:7px;min-height:36px}
+#career.personUI>header h2{font-size:1.13em;white-space:nowrap}
+#career.personUI>header span{display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.85em;padding-left:7px}
+#career.personUI .dismiss{width:28px;min-height:26px;padding:0}
+#careerTabs{display:flex;flex:none;gap:4px;padding:4px 8px;border-bottom:1px solid #56654d;background:#172d23}
+#career.personUI #careerTabs button{font-size:.86em;min-height:27px;padding:4px 9px}
+#career.personUI main{display:grid;grid-template-columns:180px minmax(0,1fr);grid-template-rows:minmax(0,1fr);overflow:hidden;align-items:stretch;flex:1;min-height:0}
+#career.personUI main>div{padding:8px;min-height:0;overflow:auto}
+#career.personUI #skillList{position:relative;top:auto;max-height:none;padding:6px}
+#career.personUI #specialization,#career.personUI #experience{grid-column:2;grid-row:1;border:0}
+#career.personUI .skillGroup{font-size:.72em;margin:.45em .18em .28em}
+#career.personUI #skillList button.skillRow{min-height:31px;gap:3px;padding:4px 5px;margin:0 0 3px}
+#career.personUI .levelStrip{height:5px}
+#career.personUI .levelStrip.numbered{height:20px;margin:6px 0 5px}
+#career.personUI #skillList .skillRow progress{height:2px}
+#career.personUI .skillProfile{padding:8px;margin-bottom:7px}
+#career.personUI .levelBadge{min-width:46px;padding:5px}
+#career.personUI .skillHeader h3{font-size:1.3em}
+#career.personUI .levelBadge strong{font-size:1.65em}
+#career.personUI .branchTier{padding:6px}
+#career.personUI .branchTree{gap:5px}
+#career.personUI .branchCard{padding:5px}
+#career.personUI .milestoneCard{padding:6px}
+#career.personUI .bar{padding:5px 8px;gap:5px}
+#career.personUI .bar .primary{min-height:27px;padding:4px 8px}
+body.large #career.personUI{font-size:16px;width:min(740px,calc(100vw - 72px));height:min(560px,calc(100vh - 89px))}
+body.large #career.personUI main{grid-template-columns:190px minmax(0,1fr)}
+@media(max-width:600px){#career.personUI{left:47px;top:48px;width:calc(100vw - 52px);max-width:calc(100vw - 52px);height:min(540px,calc(100vh - 78px))}#career.personUI main,body.large #career.personUI main{grid-template-columns:minmax(120px,34%) minmax(0,1fr)}}
