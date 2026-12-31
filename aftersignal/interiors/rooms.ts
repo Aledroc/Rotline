@@ -5,7 +5,7 @@ import {box,boxInside,centre,depth,enclosed,grid,inward,below,local,mid,width,wo
 import type {Design,Interior,Partition,Zone} from './model.ts'
 import {modules,type RoomKind} from './presets.ts'
 import {openProgram,type OpenProgram} from './open-program.ts'
-import {INTERIOR_VERSION,openInteriorVersion} from './model.ts'
+import {compactInteriorVersion,openInteriorVersion} from './model.ts'
 import {residentialRooms} from './residential.ts'
 
 export type Bay={bounds:Bounds,side:number,door:number,kind?:RoomKind,extra?:number,ref?:string,open?:true}
@@ -232,7 +232,7 @@ export function divide(d:Design,f:Interior,attempt:number):Bay[]{
  }
  const open=openInteriorVersion(d.interiorVersion)&&openProgram(p)
  if(open){
-  if(d.interiorVersion===INTERIOR_VERSION&&open.style==='domestic')return residentialRooms(d,f,attempt,open)
+  if(compactInteriorVersion(d.interiorVersion)&&open.style==='domestic')return residentialRooms(d,f,attempt,open)
   return divideOpen(d,f,attempt,open)
  }
  if(attempt===8||width(b)<3||depth(b)<4.8){

@@ -32,3 +32,22 @@ export function roomEquipmentV3(id:string,kind:RoomKind,area:number,window:boole
  const choices=candidates.length?candidates:variants
  return choices[Math.floor(stream(seed,'functional-room-v3',id)()*choices.length)].slice()
 }
+
+/** Author distinct domestic programs; all include the essential fixture,
+ * and no irrelevant appliances are added simply to fill area. A larger
+ * room can have a study/chair/reading niche, while a compact one stays usable. */
+const domestic:Partial<Record<RoomKind,FixtureKind[][]>>={
+ bedroom:[['cot','nightstand','wardrobe','light'],['cot','wardrobe','desk','chair','nightstand'],['cot','nightstand','locker','radio'],['cot','wardrobe','bench','light']],
+ kitchen:[['table','sink','cold','pantry'],['table','sink','pantry','basket','chair'],['table','sink','cold','chair','chair'],['table','sink','pantry','cold','shelf']],
+ bath:[['sink','shower','shelf'],['sink','shower','locker','roll'],['sink','shower','bench']],
+ living:[['couch','table','chair','radio'],['couch','table','chair','chair','shelf'],['couch','table','bench','board'],['couch','table','chair','desk']],
+ dining:[['table','chair','chair','shelf'],['table','bench','chair','pantry'],['table','chair','chair','radio']],
+ study:[['desk','chair','files','light'],['desk','chair','shelf','radio'],['desk','chair','board','shelf']],
+ pantry:[['pantry','basket','shelf'],['pantry','basket','locker']],utility:[['basket','bench','hooks'],['locker','basket','shelf']],wash:[['dryer','sink','table','basket'],['dryer','sink','bench','roll']]
+}
+export function roomEquipmentV5(id:string,kind:RoomKind,area:number,window:boolean,adjacent:RoomKind[],seed:string){
+ const variants=domestic[kind]
+ if(!variants)return roomEquipmentV3(id,kind,area,window,adjacent,seed)
+ const shortlist=area<9?variants.filter(v=>v.length<=4):variants,choices=shortlist.length?shortlist:variants
+ return choices[Math.floor(stream(seed,'functional-room-v5',id,kind)()*choices.length)].slice()
+}

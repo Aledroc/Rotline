@@ -1,5 +1,5 @@
 # Прогресс ROADMAP — 31.12.2026
-Источник: ROADMAP.md, QUALITY_PLAN.md, SESSION_STATE.md; актуальная проверенная база main 263286f, CI 53052485517. DONE — вся карточка принята; PARTIAL — приняты только названные части; DEFERRED — ранее отложено владельцем, остаётся незакрытым. Новое распоряжение: пройти список с Q0 по порядку, не переделывать принятые пункты; выбирать первый фактически незакрытый результат, обновлять эту таблицу и SESSION_STATE после каждого CI и fast-forward main.
+Источник: ROADMAP.md, QUALITY_PLAN.md, SESSION_STATE.md; актуальная проверенная база main 263286f, CI 53052485517; staging test-only 136d155 / CI53052967745 green, next v5 candidate pending. DONE — вся карточка принята; PARTIAL — приняты только названные части; DEFERRED — ранее отложено владельцем, остаётся незакрытым. Новое распоряжение: пройти список с Q0 по порядку, не переделывать принятые пункты; выбирать первый фактически незакрытый результат, обновлять эту таблицу и SESSION_STATE после каждого CI и fast-forward main.
 
 | Карточка | Статус | Подтверждено | Осталось |
 |---|---|---|---|
@@ -7,7 +7,7 @@
 | Q0.2 | PARTIAL | RFC6902 deltas, AOI, CPU-кеши, baseline 4/32/64 CI53030247997, CPU9 exact CI53031121777; moving/flow 32/64 AB/BA verified CI53032886345 (opt-in ACK p95 64 3.5–3.7s→0.58–0.59s, frame gaps worse) | CPU10 rejected CI53032281766; adaptive flow deferred; плотная нагрузка p95 ≤35ms, стабильная delivery, повторный реальный Wispbyte/12 авто |
 | Q0.2a | DONE (допуск) | нет жесткого лимита 4, сценарии 4/16/32/64 | масштабирование отдельно Q0.4 |
 | Q0.3 | PARTIAL | удержание клавиш, watchdog, интерполяция, guarded default Q0.3d, actual 150ms prediction CI53032886345; trusted repeat after reconnect/focus regression fixed CI53033935425, soft UI hold preserved | prediction/reconciliation остальных режимов, target-device budget |
-| Q0.4 | PARTIAL | CI53051308391 actual 12/120/rain/2fires 4/16/32/64, all12 actual drive >=16; server p95 8.48/18.64/27.02/50.60ms, min frames 200/200,98/100,100/100,31/100 | 16/32 max wire140.8/141.2KB/s, 64 tick/delivery/no matched ACK; actual browser 120 drawn p95 17ms. Next exact RFC6902 micro; no capacity claim |
+| Q0.4 | PARTIAL | CI53051308391 actual 12/120/rain/2fires 4/16/32/64, all12 actual drive >=16; server p95 8.48/18.64/27.02/50.60ms, min frames 200/200,98/100,100/100,31/100 | 16/32 max wire140.8/141.2KB/s, 64 tick/delivery/no matched ACK; actual browser 120 drawn p95 17ms. RFC6902 sibling MICRO rejected (CI53052967745): compressed +0.81%/−0.45%/−1.90%, extra CPU; no runtime change/capacity claim |
 | Q1.1 | PARTIAL | 6 форм×8 направлений, травмы, трупы; native identity injury→crawl→corpse/restart CI53034702051; 120-live moving render/pixel exact pool CI53035708881 (p95 21.6→16.1/22.8→16.0ms) | остальные переходы/legacy full visual acceptance |
 | Q1.2 | PARTIAL / IN PROGRESS | 12/12 native distinct drivable bodies/seats/fuel and per-ID functional cargo CI53049528410, actual visual | rear V hint/no hinge cue VERIFIED CI53052485517; steering pose/tracks/disassembled components still open |
 | Q1.3 | PARTIAL | контекстное управление и прерывание, камера | полный игровой маршрут управления/взаимодействий |
@@ -16,7 +16,7 @@
 | Q2.3 | PARTIAL | реальные конечные контейнеры, лут, тележка | остальная экономика/предметы |
 | Q2.4 | PARTIAL | агрономия, навыки и наставник | остальные навыки/профессии и эффекты |
 | Q2.5 | PARTIAL | лечение, тепловой стресс | недельный цикл потребностей, полный охват травм |
-| Q2.6 | PARTIAL | OSM-глобус, настоящий Краснодар offline, серверный импорт, жилой v4 CI53029903031; bounded split CI53043397574 accepted | owner actual Wispbyte retest, residential v5 локальный draft, этажи/крыши, глобальная география |
+| Q2.6 | PARTIAL | OSM-глобус, настоящий Краснодар offline, серверный импорт, жилой v4 CI53029903031; bounded split CI53043397574 accepted | owner actual Wispbyte retest, residential v5 local focused 13 domestic/6 public, 28.375m²→0 significant pockets, 52 historical SHA; build/Chromium pending, этажи/крыши, глобальная география |
 | Q2.7 | PARTIAL | погода, солнце, свет, тени | полный визуальный цикл и разные регионы |
 | Q2.8 | PARTIAL | плита, холодильник, консервация | полный цикл убежища/воды/энергии/ремесла |
 | Q2.9 | PARTIAL | опциональная кампания и журнал | NPC, события и последствия целиком |
@@ -25,7 +25,7 @@
 | Q2.12 | PARTIAL | HUD, инвентарь, группы, глобус, V, капот | весь UX, обучение и доступность |
 | Q3 | TODO | — | три полных финальных сценария |
 
-Прямая текущая задача 01.01.2027 00:49: владелец уточнил 12 разных моделей вместо 12 седанов. 12/12 различных drivable bodies и реальные независимые cargo roots подтверждены main 5500b07 / CI53049528410; Q0.4 actual CI53051308391 accepted representative, capacity still PARTIAL. Narrow cargo V/foley VERIFIED main263286f; exact RFC6902 test-only micro candidate then v5 residential if rejected. OSM bounded retrieval verified CI53043397574, actual owner host retest pending. Непринятые v5 layout и Q0.4 profile сохранены отдельно.
+Прямая текущая задача 01.01.2027 00:49: владелец уточнил 12 разных моделей вместо 12 седанов. 12/12 различных drivable bodies и реальные независимые cargo roots подтверждены main 5500b07 / CI53049528410; Q0.4 actual CI53051308391 accepted representative, capacity still PARTIAL. Narrow cargo V/foley VERIFIED main263286f; exact RFC6902 test-only micro REJECTED green CI53052967745; v5 residential direct requested now applied locally, actual focused PASS and native CI pending. OSM bounded retrieval verified CI53043397574, actual owner host retest pending. V5 requires actual Chromium and visual approval before main. Earlier Q0.4 profile verified; capacity partial.
 
 Предыдущая проверка карты: CI 53028521054 подтверждает реальный импорт Краснодара при выключенном провайдере; Волгоград через маркированный synthetic fixture, не географическое подтверждение; live запрос cloud 403. Q2.6 v4: CI 53029903031 — build PASS, focused PASS, настоящий Chromium 2 профиля, открытая гостиная и проход через дверь спальни, 0 ошибок; main 76a811b. 33 полных SHA прямого prepareBuilding + 36 полных SHA floorOf старых версий совпали с актуальным main до v4; три прежних устаревших SHA восстанавливались только заменой junctions.ts на прежнюю оконную правку. Наружный стек и крыши остаются открыты. Исторический предыдущий блок Q0.2 (не текущая задача): сначала профиль фактического сервера на main 76a811b, без изменений runtime; после результата оптимизация по самому тяжёлому этапу. 4/32/64 сокета, 120 начальных заражённых, дождь и два огня, только одна реализованная машина. 12 машин и Wispbyte этим диагностическим запуском не подтверждаются. Сохранять честные статусы и не менять архитектуру без измерений.
 

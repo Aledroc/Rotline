@@ -7,8 +7,9 @@ import {joinFacade} from './junctions.ts'
 import {attachEquipment,furnish} from './furniture.ts'
 import {centre,local,mid,inBox,world} from './geometry.ts'
 import {disconnected,logicalAccess,pass} from './navigation.ts'
-import {INTERIOR_VERSION,SEMANTIC_INTERIOR_VERSION,OPEN_INTERIOR_VERSION,LEGACY_INTERIOR_VERSION} from './model.ts'
+import {INTERIOR_VERSION,COMPACT_INTERIOR_VERSION,compactInteriorVersion,SEMANTIC_INTERIOR_VERSION,OPEN_INTERIOR_VERSION,LEGACY_INTERIOR_VERSION} from './model.ts'
 import {openProgram} from './open-program.ts'
+import {floorCoverage} from './coverage.ts'
 import type {Design,Interior,SiteContext,Trace,Zone} from './model.ts'
 
 function draft(d:Design,attempt:number,errors:Trace[]):Interior{
@@ -44,7 +45,7 @@ export function trial(d:Design,attempt:number,errors:Trace[]=[]){
  if(equipment)return fail(equipment)
  const rooms=divide(d,f,attempt),hall=f.zones[0]
  const open=hall.openKind&&openProgram(d.program)
- const v4=d.interiorVersion===INTERIOR_VERSION&&open&&open.style==='domestic'
+ const v4=compactInteriorVersion(d.interiorVersion)&&open&&open.style==='domestic'
  if(v4&&d.plan.area>=62&&(!rooms.some(r=>r.kind==='bedroom')||!rooms.some(r=>r.kind==='kitchen')||!rooms.some(r=>r.kind==='bath')))return fail('Не помещаются основные жилые комнаты')
  if(!rooms.length&&attempt<8&&(!open||open.rooms.length&&d.plan.area>=32&&attempt<5))return fail('Нет места для комнат')
  if(open&&open.style==='domestic'&&d.plan.area>=62&&rooms.length<2&&attempt<3)return fail('Мало жилых комнат')
@@ -70,7 +71,13 @@ export function trial(d:Design,attempt:number,errors:Trace[]=[]){
   if(path.r<=.56&&path.a!==path.b&&f.goals.some(g=>g.type==='reserved'&&g.local===path.a)&&
    !pass(f,path.a,path.b,path.r>.5?.45:.32))return fail('Перекрыта доставка')
  }
- return {f,error:validationError(f)}
+ const error=validationError(f)
+ if(error)return {f,error}
+ if(d.interiorVersion===INTERIOR_VERSION&&v4&&!d.reference){
+  const orphan=floorCoverage(f).pockets[0]
+  if(orphan)return fail('Недоступный свободный участок пола',orphan.zone+'/'+orphan.area.toFixed(2))
+ }
+ return {f,error:undefined}
 }
 export type Result={plan:Plan,floor?:Interior,errors:Trace[]}
 function generateFloor(d:Design):Result{
@@ -106,10 +113,10 @@ export function prepareBuilding(plans:Plan[],ctx:SiteContext):Result[]{
  // A previous playable stair stack must not be lost because its new
  // rear-wing layout fails on this irregular footprint. Try legacy as a
  // whole stack so individual storeys never mix incompatible stair frames.
- if((ctx.interiorVersion===INTERIOR_VERSION||ctx.interiorVersion===SEMANTIC_INTERIOR_VERSION||ctx.interiorVersion===OPEN_INTERIOR_VERSION&&designs.some(d=>openProgram(d.program)))&&!ctx.training&&results.some(r=>r.plan.usable&&(!r.floor||ctx.interiorVersion===INTERIOR_VERSION&&r.floor.simplified&&designs.some(d=>d.plan.id===r.plan.id&&openProgram(d.program)?.style==='domestic')))){
-  const legacy=prepareBuilding(plans,{...ctx,interiorVersion:ctx.interiorVersion===INTERIOR_VERSION?SEMANTIC_INTERIOR_VERSION:ctx.interiorVersion===SEMANTIC_INTERIOR_VERSION?OPEN_INTERIOR_VERSION:LEGACY_INTERIOR_VERSION})
+ if((compactInteriorVersion(ctx.interiorVersion)||ctx.interiorVersion===SEMANTIC_INTERIOR_VERSION||ctx.interiorVersion===OPEN_INTERIOR_VERSION&&designs.some(d=>openProgram(d.program)))&&!ctx.training&&results.some(r=>r.plan.usable&&(!r.floor||compactInteriorVersion(ctx.interiorVersion)&&r.floor.simplified&&designs.some(d=>d.plan.id===r.plan.id&&openProgram(d.program)?.style==='domestic')))){
+  const legacy=prepareBuilding(plans,{...ctx,interiorVersion:ctx.interiorVersion===INTERIOR_VERSION?COMPACT_INTERIOR_VERSION:ctx.interiorVersion===COMPACT_INTERIOR_VERSION?SEMANTIC_INTERIOR_VERSION:ctx.interiorVersion===SEMANTIC_INTERIOR_VERSION?OPEN_INTERIOR_VERSION:LEGACY_INTERIOR_VERSION})
   const present=new Set(results.filter(r=>r.floor).map(r=>r.plan.id))
-  if(legacy.some(r=>r.floor&&(!present.has(r.plan.id)||ctx.interiorVersion===INTERIOR_VERSION&&results.some(v=>v.plan.id===r.plan.id&&v.floor?.simplified)&&!r.floor.simplified))){for(const r of legacy)if(r.floor)r.floor.legacyFallback=true;return legacy}
+  if(legacy.some(r=>r.floor&&(!present.has(r.plan.id)||compactInteriorVersion(ctx.interiorVersion)&&results.some(v=>v.plan.id===r.plan.id&&v.floor?.simplified)&&!r.floor.simplified))){for(const r of legacy)if(r.floor)r.floor.legacyFallback=true;return legacy}
  }
  return results
 }

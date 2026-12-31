@@ -6,11 +6,13 @@ import type {FixtureKind,Program,RoomKind,Surface} from './presets.ts'
 export const LEGACY_INTERIOR_VERSION=1
 export const OPEN_INTERIOR_VERSION=2
 export const SEMANTIC_INTERIOR_VERSION=3
-export const INTERIOR_VERSION=4
-export type InteriorVersion=1|2|3|4
-export const validInteriorVersion=(value:unknown):value is InteriorVersion=>value===LEGACY_INTERIOR_VERSION||value===OPEN_INTERIOR_VERSION||value===SEMANTIC_INTERIOR_VERSION||value===INTERIOR_VERSION
-export const openInteriorVersion=(value:InteriorVersion|undefined)=>value===OPEN_INTERIOR_VERSION||value===SEMANTIC_INTERIOR_VERSION||value===INTERIOR_VERSION
-export const semanticInteriorVersion=(value:InteriorVersion|undefined)=>value===SEMANTIC_INTERIOR_VERSION||value===INTERIOR_VERSION
+export const COMPACT_INTERIOR_VERSION=4
+export const INTERIOR_VERSION=5
+export type InteriorVersion=1|2|3|4|5
+export const validInteriorVersion=(value:unknown):value is InteriorVersion=>value===LEGACY_INTERIOR_VERSION||value===OPEN_INTERIOR_VERSION||value===SEMANTIC_INTERIOR_VERSION||value===COMPACT_INTERIOR_VERSION||value===INTERIOR_VERSION
+export const openInteriorVersion=(value:InteriorVersion|undefined)=>value===OPEN_INTERIOR_VERSION||value===SEMANTIC_INTERIOR_VERSION||value===COMPACT_INTERIOR_VERSION||value===INTERIOR_VERSION
+export const semanticInteriorVersion=(value:InteriorVersion|undefined)=>value===SEMANTIC_INTERIOR_VERSION||value===COMPACT_INTERIOR_VERSION||value===INTERIOR_VERSION
+export const compactInteriorVersion=(value:InteriorVersion|undefined)=>value===COMPACT_INTERIOR_VERSION||value===INTERIOR_VERSION
 export const internalWall=.10,externalWall=.18
 /** All rectangle bounds are local to the same building axes. Exterior shells stay in world metres. */
 export type Frame={origin:XY,right:XY,up:XY}

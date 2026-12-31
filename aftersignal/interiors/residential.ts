@@ -1,8 +1,8 @@
-import {between,distance,touches,type Bounds,type XY} from '../worldgen/spatial.ts'
+import {between,distance,stream,touches,type Bounds,type XY} from '../worldgen/spatial.ts'
 import {distance2,inShape} from '../worldgen/shape.ts'
 import {reserved} from './design.ts'
 import {below,box,boxHit,centre,depth,enclosed,grid,inward,insideSegment,width} from './geometry.ts'
-import type {Design,Interior} from './model.ts'
+import {INTERIOR_VERSION,type Design,type Interior} from './model.ts'
 import type {Bay} from './rooms.ts'
 import type {OpenProgram} from './open-program.ts'
 import type {RoomKind} from './presets.ts'
@@ -63,11 +63,11 @@ function dimensions(kind:RoomKind,large:boolean,attempt:number):Pair[]{
  * afterward at full precision. Keep one walkable route to each door clear
  * of new living-room furniture instead of solving a maze after decorating. */
 function circulation(d:Design,f:Interior,rooms:Bay[],keep=false):Interior['hallRoutes']|undefined{
- const shell=d.outline,b=shell.bounds,step=Math.max(.5,inward(Math.max(width(b),depth(b))/75)),radius=.43
+ const complete=d.interiorVersion===INTERIOR_VERSION,shell=d.outline,b=shell.bounds,step=complete?Math.max(.375,inward(Math.max(width(b),depth(b))/110)):Math.max(.5,inward(Math.max(width(b),depth(b))/75)),radius=complete?.37:.43
  const blocks=[...rooms.filter(v=>!v.open).map(v=>v.bounds),...f.fixtures.map(v=>v.bounds)]
- const pass=(a:XY,p:XY)=>insideSegment(shell,a,p,radius+.09)&&!blocks.some(v=>boxHit(a,p,between(a,p),v,radius))
+ const pass=(a:XY,p:XY)=>insideSegment(shell,a,p,complete?.41:radius+.09)&&!blocks.some(v=>boxHit(a,p,between(a,p),v,radius))
  const points=f.goals.filter(g=>g.type==='entry'||g.type==='landing'||g.type==='reserved'||g.type==='furniture').map(g=>g.local)
- const targets=[...points,...rooms.filter(v=>!v.open).map(v=>({x:v.door,y:v.side>0?v.bounds.bottom-.78:v.bounds.top+.78}))]
+ const targets=[...points,...rooms.filter(v=>!v.open).map(v=>({x:v.door,y:v.side>0?v.bounds.bottom-.78:v.bounds.top+.78})),...(complete?rooms.filter(v=>v.open).map(v=>centre(v.bounds)):[])]
  if(!targets.length)return
  const cols=Math.floor(width(b)/step),rows=Math.floor(depth(b)/step)
  const coords=(i:number):XY=>({x:b.left+(i%cols+.5)*step,y:b.bottom+(Math.floor(i/cols)+.5)*step})
@@ -89,11 +89,17 @@ function circulation(d:Design,f:Interior,rooms:Bay[],keep=false):Interior['hallR
  const queue=[root];cells[root]=root
  for(let k=0;k<queue.length;k++){
   const i=queue[k],x=i%cols,y=Math.floor(i/cols)
-  for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){
+  for(const [dx,dy] of complete?[[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,1],[1,-1],[-1,-1]]:[[1,0],[-1,0],[0,1],[0,-1]]){
    const u=x+dx,v=y+dy,j=v*cols+u
    if(u<0||u>=cols||v<0||v>=rows||cells[j]!==-1||!pass(coords(i),coords(j)))continue
    cells[j]=i;queue.push(j)
   }
+ }
+ if(complete){
+  // Goals alone missed hall pockets in v4. Do not select a room that
+  // leaves an independently standable cluster isolated from the entrance.
+  let orphan=0;for(const value of cells)if(value===-1)orphan++
+  if(orphan*step*step>=.75)return
  }
  const routes:NonNullable<Interior['hallRoutes']>=[]
  const used=new Set<number>()
@@ -109,14 +115,16 @@ function circulation(d:Design,f:Interior,rooms:Bay[],keep=false):Interior['hallR
  return routes
 }
 function findRoom(d:Design,f:Interior,rooms:Bay[],kind:RoomKind,cap:number,attempt:number,open=false):Candidate|undefined{
- const shell=d.outline,b=shell.bounds,large=d.plan.area>=250
+ const complete=d.interiorVersion===INTERIOR_VERSION,shell=d.outline,b=shell.bounds,large=d.plan.area>=250
  const step=Math.max(.5,inward(Math.max(width(b),depth(b))/32))
  const vertices=shell.shape.flat().slice(0,128)
  const xs=vertices.map(v=>v[0]),ys=vertices.map(v=>v[1])
  const prevX=rooms.flatMap(v=>[v.bounds.left,v.bounds.right]),prevY=rooms.flatMap(v=>[v.bounds.bottom,v.bounds.top])
  const entry=d.points.main??centre(b)
- const ranked:Candidate[]=[];let examined=0
- for(const [w,h] of dimensions(kind,large,attempt)){
+ const ranked:Candidate[]=[],random=complete?stream(d.seed,'residential-shape-v5',d.plan.id,kind,rooms.length,attempt):undefined;let examined=0
+ const base=dimensions(kind,large,attempt),variants:Pair[]=complete?base.flatMap(([w,h])=>{const width=grid(w+(random!()<.5?-.25:.25)),height=grid(h+(random!()<.5?-.25:.25));return width>=2.75&&height>=2.75?[[width,height] as Pair,[w,h] as Pair]:[[w,h] as Pair]}):base
+ const limit=complete?40:24
+ for(const [w,h] of variants){
   if(w*h>cap+.01)continue
   const x0=positions(b.left+.108,b.right-.108,w,xs,prevX,step),y0=positions(b.bottom+.108,b.top-.108,h,ys,prevY,step)
   const target=w*h
@@ -138,30 +146,38 @@ function findRoom(d:Design,f:Interior,rooms:Bay[],kind:RoomKind,cap:number,attem
     const facing=boundary({x:c.x,y:front})-boundary({x:c.x,y:back})
     const score=target*(attempt<3?.13:attempt<6?.04:-.08)+(near<.75?2.8:near<1.1?-.7:0)+(adjacent?1.5:0)+
       (open?0:Math.min(3,Math.max(-3,facing))*.42)+(privacy?1:-.5)*distance(c,entry)*.067+
-      (attempt%2?c.x:-c.x)*.012
-    if(ranked.length<24||score>ranked.at(-1)!.score){
-     ranked.push({score,bay:{bounds:q,side,door:door?.x??0,kind,...(open?{open:true as const}:{})}});ranked.sort((a,b)=>b.score-a.score);if(ranked.length>24)ranked.pop()
+      (attempt%2?c.x:-c.x)*.012+(random?(random()-.5)*1.1:0)
+    if(ranked.length<limit||score>ranked.at(-1)!.score){
+     ranked.push({score,bay:{bounds:q,side,door:door?.x??0,kind,...(open?{open:true as const}:{})}});ranked.sort((a,b)=>b.score-a.score);if(ranked.length>limit)ranked.pop()
     }
    }
   }
  }
- return ranked.find(v=>open||circulation(d,f,[...rooms,v.bay])!==undefined)
+ return ranked.find(v=>!complete&&open||circulation(d,f,[...rooms,v.bay])!==undefined)
 }
 /** V4 residential only. A house has useful, compact rooms along different
  * real wings and a connected residual living space. Do not cut its main room
  * at an arbitrary rear-bank line; hall furniture may use the whole contour.
  * Existing wall junctions and physical path/fixture validation remain authoritative. */
 export function residentialRooms(d:Design,f:Interior,attempt:number,spec:OpenProgram):Bay[]{
- const hall=f.zones[0],b=d.outline.bounds,areaTotal=d.plan.area
+ const complete=d.interiorVersion===INTERIOR_VERSION,hall=f.zones[0],b=d.outline.bounds,areaTotal=d.plan.area
  hall.openKind=spec.kind;hall.label='Общая комната';hall.floor='home'
  f.openBounds=b
  if(attempt===8||areaTotal<22)return []
  const rooms:Bay[]=[]
- let remaining=areaTotal*(attempt<3?.65:attempt<6?.58:.46)
- const roles:RoomKind[]=['bedroom','kitchen','bath']
+ let remaining=areaTotal*(attempt<3?(complete?.69:.65):attempt<6?(complete?.60:.58):(complete?.48:.46))
+ let roles:RoomKind[]=['bedroom','kitchen','bath']
  if(areaTotal>=95)roles.push('living','dining','bedroom','study','pantry')
  if(areaTotal>=225)roles.push('bath','bedroom','utility','study','bedroom','wash','pantry')
  if(areaTotal>=420)roles.push('dining','bedroom','utility')
+ if(complete){
+  const random=stream(d.seed,'residential-program-v5',d.plan.id,attempt),shuffle=<T>(a:T[])=>{const out=a.slice();for(let i=out.length-1;i>0;i--){const j=Math.floor(random()*(i+1));[out[i],out[j]]=[out[j],out[i]]}return out}
+  const required=shuffle<RoomKind>(['bedroom','kitchen','bath'])
+  const small=areaTotal>=95?['living',...shuffle<RoomKind>(['dining','bedroom','study','pantry'])] as RoomKind[]:[]
+  const large=areaTotal>=225?shuffle<RoomKind>(['bath','bedroom','utility','study','bedroom','wash','pantry']):[]
+  const estate=areaTotal>=420?shuffle<RoomKind>(['dining','bedroom','utility']):[]
+  roles=[...required,...small,...large,...estate]
+ }
  for(const kind of roles){
   if(rooms.length>=16||remaining<7.5||attempt>=6&&rooms.length>=4)break
   // Dining/living/study can be open functional niches. Bedrooms and wet
@@ -169,6 +185,10 @@ export function residentialRooms(d:Design,f:Interior,attempt:number,spec:OpenPro
   const open=(kind==='living'||kind==='dining')&&rooms.some(v=>v.kind==='kitchen')
   const candidate=findRoom(d,f,rooms,kind,remaining,attempt,open)
   if(candidate){rooms.push(candidate.bay);remaining-=area(candidate.bay.bounds)}
+ }
+ if(complete&&remaining>=10&&rooms.length<16&&areaTotal>=95&&areaTotal-rooms.reduce((sum,z)=>sum+area(z.bounds),0)>areaTotal*.38){
+  const options:RoomKind[]=['living','dining','study','pantry'].filter(k=>!rooms.some(v=>v.kind===k)) as RoomKind[]
+  for(const kind of options){const extra=findRoom(d,f,rooms,kind,remaining,attempt,true);if(extra){rooms.push(extra.bay);remaining-=area(extra.bay.bounds);break}}
  }
  if(!rooms.some(v=>v.kind==='kitchen')){
   const niche=findRoom(d,f,rooms,'kitchen',remaining,attempt,true)
