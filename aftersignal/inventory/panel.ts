@@ -208,7 +208,7 @@ export function inventoryPanel(send:(packet:object)=>void,toggleCode=()=> 'KeyI'
     list.append(head)
     if(!root.contents.length)list.append(node('div','Пусто','hint'))
     const takeFrom=built??root
-    if(!root.owner&&root.kind!=='market'&&takeFrom.contents.length){
+    if(!root.owner&&root.kind!=='market'&&!root.rain&&takeFrom.contents.length){
      const take=button((built?'Забрать содержимое · ':'Взять всё · ')+takeFrom.contents.length,()=>submit('TakeAll',takeFrom),'full secondary')
      take.dataset.take=takeFrom.id
      list.append(take)
@@ -280,6 +280,7 @@ export function inventoryPanel(send:(packet:object)=>void,toggleCode=()=> 'KeyI'
    if(v.storage?.wall)attr('Нагрузка полки',grams(Math.max(0,weight(v)-d.massG))+' / 25 кг')
   }
   if(d.liquidMl)attr('Тара',litres(v.fluid?.ml??0)+' / '+litres(d.liquidMl))
+  if(root.rain&&d.id==='camp_07'){attr('Дождесбор',litres(v.fluid?.ml??0)+' / 10 л');attr('Источник','Открытое ведро на улице')}
   if(v.fluid)attr('Качество',Math.round(v.fluid.quality)+'% · '+Math.round(v.fluid.tempC)+' °C',v.fluid.quality<80)
   attr('Прочность',Math.floor(v.durability)+' / '+(v.maxDurability??100)+'%',v.durability<35)
   if(d.charge||v.charge)attr(d.detail?.charges?'Дозы':'Заряд',Math.floor(v.charge)+(d.detail?.charges?'':d.id==='power_05'?' Вт·ч':'%'))
@@ -315,8 +316,17 @@ export function inventoryPanel(send:(packet:object)=>void,toggleCode=()=> 'KeyI'
    act('UseItem',other?{other:ref(other)}:{})
   }
   const primary=v.storage?.wall?button('Снять пустую полку · 2,5 с',()=>act('UseItem',{option:'unmount-storage'}),'full primary'):self?button(actionName(v)+' · '+seconds(state.sizes[v.id].useMs??actionMs(v)),submitUse,'full primary'):
-   button(v.storage?.kind==='crate'?'Поднять ящик целиком':'Забрать',()=>act('Retrieve',{count:amount()}),'full primary')
+   button(root.rain?'Поднять ведро':v.storage?.kind==='crate'?'Поднять ящик целиком':'Забрать',()=>act('Retrieve',{count:amount()}),'full primary')
   if(self&&d.action==='barter')primary.hidden=true
+  if(self&&d.id==='camp_07'){
+   const collect=button('Поставить открытое ведро под дождь',()=>act('UseItem',{option:'collect-rain'}),'full secondary')
+   collect.disabled=!!v.fluid&&v.fluid.type!=='drink_01';detail.append(collect,node('p',collect.disabled?'Сначала освободите ведро от другого содержимого.':'На свободном месте снаружи дождь постепенно наполнит это же ведро. Вода техническая.','hint'))
+  }
+  if(root.rain&&d.id==='camp_07'){
+   detail.append(node('p',v.fluid?.ml?'Техническую воду можно перелить в свою тару и очистить в игре.':'Пусто · наполняется только во время дождя снаружи.','hint'))
+   const to=state.items.find(x=>{const def=definition(x.definitionId);return x.id!==v.id&&!!rootFor(x).owner&&def.liquidMl>0&&def.id!=='garage_07'&&(!x.fluid||x.fluid.type===v.fluid?.type)&&(x.fluid?.ml??0)<def.liquidMl})
+   if(to&&v.fluid?.ml){const ml=Math.min(500,v.fluid.ml,definition(to.definitionId).liquidMl-(to.fluid?.ml??0));const pour=button('Налить в '+name(to)+' · '+ml+' мл',()=>act('Pour',{count:ml,other:ref(to)}),'full secondary');pour.dataset.rainPour=to.id;detail.append(pour)}
+  }
   if(v.storage?.wall){
    const hasTool=state.items.some(t=>t.definitionId==='tools_02'&&t.durability>0&&rootFor(t).owner)
    const blocked=v.contents.length?'Сначала разгрузите полку.':state.carry.hands||!hasTool?'Освободите руки и возьмите отвёртку.':''
@@ -354,7 +364,7 @@ export function inventoryPanel(send:(packet:object)=>void,toggleCode=()=> 'KeyI'
   const targets:[string,string][]=[]
   for(const b of state.roots){
    if(['overflow','market'].includes(b.kind))continue
-   if(b.id!==from.id&&b.object!=='built-storage'&&!v.storage?.wall)targets.push([b.id,b.label])
+   if(b.id!==from.id&&b.object!=='built-storage'&&!b.rain&&!v.storage?.wall)targets.push([b.id,b.label])
    for(const t of state.items){
     const type=definition(t.definitionId)
     if(v.storage?.wall||t.id===v.id||t.id===v.parent||rootFor(t).id!==b.id||!type.capacityMl||t.sealed||type.accepts&&type.id!=='clinic_05')continue

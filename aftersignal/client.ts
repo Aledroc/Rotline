@@ -28,6 +28,7 @@ import {inventoryPanel} from './inventory/panel.ts'
 import {reloadMenu} from './inventory/reload-menu.ts'
 import {drawDrop} from './inventory/sprites.ts'
 import {paintStorage} from './inventory/storage-art.ts'
+import {paintRainBucket} from './inventory/rain-art.ts'
 import {paintInstalledGenerator} from './inventory/generator-art.ts'
 import {generatorPublic} from './inventory/generator-state.ts'
 import {paintVehicle} from './worldgen/vehicle-art.ts'
@@ -895,8 +896,9 @@ function drawFrame(updateHud:boolean){
  for(const drop of groundDrops)if(visible(w,p,drop))queue(drop,()=>{
   const [x,y]=xy(drop.x,drop.y)
   if(drop.storage)paintStorage(c,drop,xy)
+  else if(drop.rain!==undefined)paintRainBucket(c,drop,xy)
   else drawDrop(c,x,y,drop.meal==='stew'?'kitchen_06':drop.definitionId,drop.cart?k*2:k*1.35)
-  if(keys.has('AltLeft'))label(x,y-k*1.6,(drop.meal==='stew'?'Овощная похлёбка':title(drop.definitionId))+' · '+bindings.label('KeyI'),'#99e4c4')
+  if(keys.has('AltLeft'))label(x,y-k*1.6,(drop.rain!==undefined?'Дождевое ведро':drop.meal==='stew'?'Овощная похлёбка':title(drop.definitionId))+' · '+bindings.label('KeyI'),'#99e4c4')
  })
  const installedGenerator=generatorPublic(w)
  if(installedGenerator&&dist(p,installedGenerator.where)<rad&&visible(w,p,installedGenerator.where))queue(installedGenerator.where,()=>{
@@ -1162,6 +1164,7 @@ function drawFrame(updateHud:boolean){
  c.restore()
  }
 }
+
 
 
 

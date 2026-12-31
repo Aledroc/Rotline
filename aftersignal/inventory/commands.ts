@@ -17,6 +17,7 @@ import {actionName,applyItem,extraItem} from './use.ts'
 import {reason} from './reasons.ts'
 import {recipeId,recipes} from './recipes.ts'
 import {prepareCraft,finishCraft} from './craft.ts'
+import {collectRain} from './rain-collector.ts'
 
 const operations=new Set(['MoveItem','Split','Combine','Pour','UseItem','Drop','TakeAll','Search','Dismantle',
  'Pin','Load','Unseal','Refill','Salvage','Retrieve','Trade','Craft'])
@@ -109,7 +110,7 @@ function info(w:World,id:string,c:Request,ctx:Context){
   return {ms:option.ms,label:option.label}
  }
  switch(c.type){
-  case 'UseItem':if(c.option==='unmount-storage')return {ms:2500,label:'Снять полку'};return {ms:ms+(c.option==='pack-magazine'?500:duration(w.players[id],v!)),label:c.option==='pack-magazine'?(magazineSpec(v!.definitionId)?.clip?'Снарядить обойму':'Снарядить магазин'):c.option==='unpack-magazine'?'Извлечь патроны':actionName(v!)}
+  case 'UseItem':if(c.option==='collect-rain')return {ms:1400,label:'Поставить ведро под дождь'};if(c.option==='unmount-storage')return {ms:2500,label:'Снять полку'};return {ms:ms+(c.option==='pack-magazine'?500:duration(w.players[id],v!)),label:c.option==='pack-magazine'?(magazineSpec(v!.definitionId)?.clip?'Снарядить обойму':'Снарядить магазин'):c.option==='unpack-magazine'?'Извлечь патроны':actionName(v!)}
   case 'Pin':return {ms:0,label:'Отметка'}
   case 'Pour':return {ms:ms+Math.max(500,(c.count??1)*1.5),label:'Переливание'}
   case 'TakeAll':return {ms:400,label:'Забрать по очереди'}
@@ -188,8 +189,14 @@ export function advanceInventory(w:World,id:string,moving:boolean):Receipt|undef
  decay(w)
  const ctx=reachables(w,id),code=check(w,id,c,ctx)
  if(code)return stopInventory(w,id,code)
+ // An explicit transfer/treatment claims the already accrued rain before
+ // moving or filtering. It is already a normal critical item transaction.
+ if(['MoveItem','Retrieve','TakeAll','Pour','UseItem'].includes(c.type)){
+  const roots=new Set([c.from,c.other,c.to].flatMap(ref=>{const b=ref&&bin(s,ref.id);return b?[rootOf(s,b)]:[]}))
+  for(const root of roots)if(root.rain)collectRain(w,root,true)
+ }
  const used=c.type==='UseItem'?s.items[c.itemId!]:undefined
- const sound=c.option==='unmount-storage'?'remove-shelf':used?(used.cooked?'eat':definition(used.definitionId).action):c.type
+ const sound=c.option==='collect-rain'?'place':c.option==='unmount-storage'?'remove-shelf':used?(used.cooked?'eat':definition(used.definitionId).action):c.type
  let result:{code:string,id?:string,message?:string}
  if(c.type==='Craft'){
   result=q.craft?finishCraft(w,id,q.craft,ctx.allowed):{code:'BAD_COMMAND'}

@@ -3,6 +3,7 @@ import type {Plot} from './garden.ts'
 import type {CraftPlan} from './recipes.ts'
 import type {CorpseLook} from '../infected/corpses.ts'
 import type {StorageMount} from './storage.ts'
+import type {RainCatchment} from './rain-collector.ts'
 
 export type Fluid={type:string,ml:number,quality:number,tempC:number,warm:number}
 export type Bin={id:string,rev:number,contents:string[]}
@@ -17,7 +18,7 @@ export type Root=Bin & {
  kind:RootKind,label:string,capacityMl:number,lengthMm:number,maxLoadG:number,owner?:string,
  where?:Position,object?:string,slot?:string,opened?:boolean,open?:boolean,cold?:number,
  searchMs?:number,unavailable?:boolean,profile?:string,misses?:number[],tableVersion?:number,lastCold?:number,
- infectedCorpse?:CorpseLook
+ infectedCorpse?:CorpseLook,rain?:RainCatchment
 }
 export type Ledger={
  version:number,serial:number,rev:number,seed:string,roots:Record<string,Root>,items:Record<string,Thing>,
@@ -56,7 +57,7 @@ export type Equipment={
  weaponLoad?:{start:number,until:number,kind:'round'|'clip'|'magazine'|'packing'},
  clearJam?:{gun:string,until:number,hp:number},cycleWeapon?:{gun:string,until:number,hp:number},weaponCycle?:'needed'|'cycling',weaponFault?:'jammed'|'clearing'|'broken',weaponDef?:string,weaponAmmo?:string,weaponSpread?:number,weaponReserve?:number
 }
-export type GroundItem=Position & {id:string,definitionId:string,count:number,cart?:boolean,meal?:'stew',storage?:StorageMount & {filled:boolean}}
+export type GroundItem=Position & {id:string,definitionId:string,count:number,cart?:boolean,meal?:'stew',storage?:StorageMount & {filled:boolean},rain?:number}
 export type InventoryView={
  sizes:Record<string,{massG:number,volumeMl:number,useMs?:number,info?:string[]}>,rev:number,roots:Root[],items:Thing[],near:GroundItem[],carry:Carry,personal:string[],money:number,
  quotes?:Record<string,{value:number,buy:boolean}>,trader?:number,

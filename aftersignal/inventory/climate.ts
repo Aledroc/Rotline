@@ -2,6 +2,7 @@ import {definition,shelfLife,tickHour} from './catalog.ts'
 import {children,isItem,line,rootOf,touch} from './ledger.ts'
 import type {World} from '../sim.ts'
 import type {Root,Thing} from './model.ts'
+import {collectRain} from './rain-collector.ts'
 
 export const lifeOf=(v:Thing)=>v.cooked?30:definition(v.fluid?.type??v.definitionId).life
 export function freshness(v:Thing){
@@ -82,7 +83,7 @@ export function decay(w:World){
  const s=w.store
  if(!s)return
  if(s.spots?.some(q=>q.until<=w.t))s.spots=s.spots.filter(q=>q.until>w.t)
- for(const b of Object.values(s.roots))if(b.contents.length||b.cold!==undefined)ageStock(w,b)
+ for(const b of Object.values(s.roots))if(b.contents.length||b.cold!==undefined){ageStock(w,b);if(b.rain)collectRain(w,b)}
  for(const box of Object.values(s.items)){
   if(box.definitionId!=='clinic_05'||!box.sealed)continue
   const b=rootOf(s,box)

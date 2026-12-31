@@ -137,7 +137,7 @@ export function move(s:Ledger,v:Thing,dest:Root|Thing,count=v.count,options:Allo
  if(!src||bin(s,dest.id)!==dest||item(s,v.id)!==v||!src.contents.includes(v.id))return {code:'NOT_FOUND'}
  if(!Number.isSafeInteger(count)||count<=0||count>v.count||src===dest&&count===v.count)return {code:'BAD_COUNT'}
  if(v.storage?.wall)return {code:'RESERVED'} // unmount empty shelf before transport
- if(!isItem(dest)&&dest.object==='built-storage'&&dest.contents.length)return {code:'NO_SLOT'}
+ if(!isItem(dest)&&['built-storage','rain-collector'].includes(dest.object??'')&&dest.contents.length)return {code:'NO_SLOT'}
  const chain=line(s,dest)
  if(chain.includes(v))return {code:'CYCLE'}
  if(chain.length-1+height(s,v)>2)return {code:'TOO_DEEP'}
@@ -166,6 +166,9 @@ export function move(s:Ledger,v:Thing,dest:Root|Thing,count=v.count,options:Allo
   return {code}
  }
  if(left)changed.leftByGroup=true
+ // Picking up the only rain vessel stops collection and removes the role
+ // from its old floor position. Preview/failed moves never reach this point.
+ if(!isItem(src)&&src.rain&&!src.contents.length){delete src.rain;delete src.object;src.label='На земле'}
  touch(s,src,changed,v)
  return {code:'',id:changed.id}
 }
@@ -190,6 +193,7 @@ export function pour(s:Ledger,a:Thing,b:Thing,ml:number,limit=gramLimit){
  if(!a.fluid||a===b||!Number.isSafeInteger(ml)||ml<=0||ml>a.fluid.ml)return 'BAD_COUNT'
  if(item(s,a.id)!==a||item(s,b.id)!==b)return 'NOT_FOUND'
  const f=a.fluid,g=b.fluid,d=definition(b.definitionId)
+ if(rootOf(s,b).rain&&f.type!=='drink_01')return 'INCOMPATIBLE'
  if(!allowsLiquid(d,f.type)||g&&g.type!==f.type)return 'INCOMPATIBLE'
  const next=ml+(g?.ml??0)
  if(next>d.liquidMl)return 'NO_VOLUME'
@@ -240,7 +244,10 @@ export function verify(s:Ledger){
    const f=b.fluid
    if(f&&(!catalog.has(f.type)||!allowsLiquid(d,f.type)||!integer(f.ml)||!f.ml||f.ml>d.liquidMl||
     !Number.isFinite(f.tempC)||!valid(f.warm)||!valid(f.quality)||f.quality>100))throw Error('Жидкость '+id)
-  }else if(![b.capacityMl,b.lengthMm,b.maxLoadG].every(integer))throw Error('Ёмкость '+id)
+  }else{
+   if(![b.capacityMl,b.lengthMm,b.maxLoadG].every(integer))throw Error('Ёмкость '+id)
+   if(b.rain){const r=b.rain,v=s.items[b.contents[0]];if(b.kind!=='ground'||b.object!=='rain-collector'||!b.where||b.contents.length!==1||v?.definitionId!=='camp_07'||!integer(r.sampled)||!integer(r.published)||r.published>r.sampled||!valid(r.pending)||r.pending>10000)throw Error('Дождевое ведро '+id)}
+  }
   for(const key of b.contents){
    const v=item(s,key)
    if(!v||v.parent!==id||v.slot!==slot(v,b))throw Error('Связь '+key)

@@ -15,6 +15,7 @@ import {used} from '../characters/work.ts'
 import {actionName} from './verbs.ts'
 import {inReach} from './access.ts'
 import {removeShelf} from './storage.ts'
+import {deployRain} from './rain-collector.ts'
 export {actionName,actionMs} from './verbs.ts'
 
 function effect(w:World,id:string,v:Thing,other:Thing|undefined,c:Request){
@@ -49,6 +50,7 @@ export function applyItem(w:World,id:string,v:Thing,other:Thing|undefined,c:Requ
  const p=w.players[id],s=w.store!
  const name=actionName(v),last=p.notes?.at(-1)
  if(c.option==='unmount-storage'){const code=removeShelf(w,id,v);return {code,message:code?undefined:'Полка снята · тот же предмет на земле'}}
+ if(c.option==='collect-rain'){const code=deployRain(w,id,v);return {code,message:code?undefined:'Ведро поставлено под дождь · до 10 л технической воды'}}
  if(p.carry.hands>=2&&rootOf(s,v).kind!=='hands'&&!['equip','haul','deliver','cool'].includes(definition(v.definitionId).action))
   return {code:'NEED_HANDS'}
  const wasCooked=v.cooked
