@@ -19,6 +19,7 @@ import {residentAt,residentActivity,residentWork,residentSpeed} from './communit
 import {inventoryPanel} from './inventory/panel.ts'
 import {reloadMenu} from './inventory/reload-menu.ts'
 import {drawDrop} from './inventory/sprites.ts'
+import {paintInstalledGenerator} from './inventory/generator-art.ts'
 import {generatorPublic} from './inventory/generator-state.ts'
 import {paintVehicle} from './worldgen/vehicle-art.ts'
 import {roomMenu} from './interiors/menu.ts'
@@ -794,10 +795,10 @@ function drawFrame(updateHud:boolean){
  const installedGenerator=generatorPublic(w)
  if(installedGenerator&&dist(p,installedGenerator.where)<rad&&visible(w,p,installedGenerator.where))queue(installedGenerator.where,()=>{
   const [x,y]=xy(installedGenerator.where.x,installedGenerator.where.y)
-  drawDrop(c,x,y,'power_15',k*1.7)
+  paintInstalledGenerator(c,installedGenerator.where,xy,box,k,installedGenerator.running,w.t)
   if(dist(p,installedGenerator.where)<3.2||keys.has('AltLeft')){
    const fuel=(installedGenerator.fuelMl/1000).toFixed(1),state=installedGenerator.running?installedGenerator.outputW+' Вт':'выкл.'
-   label(x,y-k*1.45,'Генератор · '+state+' · ≈'+fuel+' л · '+installedGenerator.condition+'%',installedGenerator.running?'#b8e3b2':'#dfd4b8')
+   label(x,y-k*1.6,'Генератор · '+state+' · ≈'+fuel+' л · '+installedGenerator.condition+'%',installedGenerator.running?'#b8e3b2':'#dfd4b8')
   }
  })
  if(w.insights?.near&&keys.has('AltLeft')){

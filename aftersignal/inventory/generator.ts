@@ -25,11 +25,15 @@ function safePlace(w:World,q:Position){
  return traversable(scene,w,a,q,'walk')
 }
 export function generatorPlacement(w:World,near:Position){
- const p={x:near.x,y:near.y,level:0}
+ const p={x:near.x,y:near.y,level:0},scene=sceneOf(w);let fallback:Position|undefined
  for(const r of [.85,1.3,2.1,2.7])for(let i=0;i<8;i++){
   const q={x:p.x+Math.cos(i*Math.PI/4)*r,y:p.y+Math.sin(i*Math.PI/4)*r,level:0}
-  if(safePlace(w,q)&&visible(w,p,q,false))return q
+  if(!safePlace(w,q)||!visible(w,p,q,false))continue
+  const onRoad=scene?.roads.query(around(q,5)).some(road=>road.level===0&&distance2(q,road.a,road.b)<(road.width/2+.6)**2)
+  if(!onRoad)return q
+  fallback??=q
  }
+ return fallback
 }
 function projection(w:World,where:Position,v:Thing,output=0):GeneratorPublic{
  const fuel=Math.max(0,w.store!.van.diesel)
