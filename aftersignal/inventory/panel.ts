@@ -1,5 +1,6 @@
 import {bedComfort,bedWarmth,isBedBase,isBedAccessory} from './bedding-shape.ts'
 import {newId} from '../uuid.ts'
+import {clampWindowPosition,layoutKey,parseWindowLayout} from './window-layout.ts'
 import {catalog,definition,groups,tickHour} from './catalog.ts'
 import {actionName,actionMs} from './verbs.ts'
 import {lifeOf,freshness} from './climate.ts'
@@ -71,6 +72,41 @@ export function inventoryPanel(send:(packet:object)=>void,toggleCode=()=> 'KeyI'
  let dragged:{id:string,rev:number,from:Revision,count:number}|undefined,deferPaint=false
  const dock=$('kitDock'),rails=[el.querySelector<HTMLElement>('.holdings')!,loot],dockButtons=[$('kitDockPersonal'),$('kitDockNearby')],pins=[$('kitPinPersonal'),$('kitPinNearby')]
  let dockActive=false,expanded=[false,false],pinned=[false,false],hovered=[false,false],timers=[0,0]
+ const layout=(()=>{try{return parseWindowLayout(localStorage.getItem(layoutKey))}catch{return parseWindowLayout(null)}})()
+ const headers=rails.map(r=>r.querySelector<HTMLElement>('header')!)
+ let moving:{i:number,id:number,header:HTMLElement,dx:number,dy:number,x:number,y:number,started:boolean}|undefined
+ let front=0,layoutStamp=''
+ const saveLayout=()=>{try{localStorage.setItem(layoutKey,JSON.stringify(layout))}catch{}}
+ function applyLayout(force=false){
+  const stamp=JSON.stringify([innerWidth,innerHeight,dockActive,expanded,layout.positions,el.dataset.mode,document.body.classList.contains('large')])
+  if(!force&&stamp===layoutStamp)return
+  layoutStamp=stamp
+  for(const i of [0,1] as const){
+   const pos=layout.positions[i],rail=rails[i],tab=dockButtons[i]
+   if(!pos){for(const n of [rail,tab]){n.style.removeProperty('left');n.style.removeProperty('top');n.style.removeProperty('right');n.style.removeProperty('bottom')}continue}
+   const bounds=rail.getBoundingClientRect(),dockBounds=tab.getBoundingClientRect()
+   const width=bounds.width||dockBounds.width||Math.min(innerWidth*.4,505)
+   const height=bounds.height||Math.min(315,innerHeight*.44)
+   const {x,y}=clampWindowPosition(pos.x*innerWidth,pos.y*innerHeight,width,height,innerWidth,innerHeight)
+   for(const n of [rail,tab]){n.style.left=x+'px';n.style.top=y+'px';n.style.right='auto';n.style.bottom='auto'}
+  }
+ }
+ function raise(i:number){front=i;for(let j=0;j<2;j++)rails[j].style.zIndex=String(j===front?3:2)}
+ function setPosition(i:0|1,x:number,y:number){
+  const r=rails[i].getBoundingClientRect(),p=clampWindowPosition(x,y,r.width,r.height,innerWidth,innerHeight)
+  layout.positions[i]={x:p.x/Math.max(1,innerWidth),y:p.y/Math.max(1,innerHeight)};applyLayout(true)
+ }
+ function endMove(e?:PointerEvent){
+  if(!moving||e&&e.pointerId!==moving.id)return
+  const {i,header,id,started}=moving;moving=undefined;header.classList.remove('moving')
+  if(header.hasPointerCapture(id))header.releasePointerCapture(id)
+  if(started)saveLayout()
+  if(!pinned[i]){hovered[i]=rails[i].matches(':hover');if(!hovered[i])deferCollapse(i)}
+ }
+ window.addEventListener('resize',()=>applyLayout(true))
+ window.addEventListener('blur',()=>endMove())
+ function rememberPin(i:0|1,value:boolean){layout.pins[i]=value;saveLayout()}
+
  let contextToken:ItemContextToken|undefined,contextStamp=''
  const popup=itemContextMenu(el,activateContext,restore=>{
   const selected=contextToken?.id;contextToken=undefined;contextStamp=''
@@ -153,17 +189,19 @@ export function inventoryPanel(send:(packet:object)=>void,toggleCode=()=> 'KeyI'
   for(let i=0;i<2;i++){rails[i].classList.toggle('folded',!expanded[i]);dockButtons[i].hidden=!dockActive||expanded[i];pins[i].setAttribute('aria-pressed',String(pinned[i]));pins[i].title=pinned[i]?'Открепить окно':'Закрепить окно'}
   dock.hidden=!dockActive
   document.body.classList.toggle('inventoryDock',dockActive)
+  applyLayout()
  }
  function deferCollapse(i:number){
   if(timers[i])window.clearTimeout(timers[i])
   timers[i]=window.setTimeout(()=>{
-   if(pinned[i]||hovered[i]||dragged||queue||current?.work||popup.shown()||!inspector.hidden)return
+   if(pinned[i]||hovered[i]||moving?.i===i||dragged||queue||current?.work||popup.shown()||!inspector.hidden)return
    expanded[i]=false;syncRails();if(!expanded.some(Boolean))close(false)
   },180)
  }
  function dockState(active:boolean,hp:number,mass?:number,comfort?:number){
-  dockActive=active
+  const wasActive=dockActive;dockActive=active
   if(!shown())lastHealth=hp
+  if(active&&!wasActive&&!shown()&&layout.pins.some(Boolean)){startSession(hp,0);pinned=[...layout.pins];expanded=[...layout.pins]}
   if(mass!==undefined&&comfort!==undefined)$('kitDockLoad').textContent=grams(mass)+' / '+grams(comfort)
   if(!active&&shown())close(false)
   syncRails()
@@ -175,13 +213,28 @@ export function inventoryPanel(send:(packet:object)=>void,toggleCode=()=> 'KeyI'
   if(!shown())startSession(lastHealth,0)
   expanded[i]=true;syncRails()
  }
- for(let i=0;i<2;i++){
+ for(const i of [0,1] as const){
+  const header=headers[i]
+  header.title='Перетащите заголовок • двойной щелчок — вернуть на место'
+  header.addEventListener('pointerdown',e=>{
+   if(e.button!==0||moving||(e.target as HTMLElement).closest('button,input,select'))return
+   e.preventDefault();e.stopPropagation();releaseContextInput();raise(i)
+   const r=rails[i].getBoundingClientRect();moving={i,id:e.pointerId,header,dx:e.clientX-r.left,dy:e.clientY-r.top,x:e.clientX,y:e.clientY,started:false};header.setPointerCapture(e.pointerId)
+  })
+  header.addEventListener('pointermove',e=>{
+   if(!moving||moving.id!==e.pointerId)return
+   if(!moving.started&&Math.hypot(e.clientX-moving.x,e.clientY-moving.y)<4)return
+   moving.started=true;header.classList.add('moving');setPosition(i,e.clientX-moving.dx,e.clientY-moving.dy)
+  })
+  header.addEventListener('pointerup',endMove);header.addEventListener('pointercancel',endMove);header.addEventListener('lostpointercapture',endMove)
+  header.addEventListener('dblclick',e=>{if((e.target as HTMLElement).closest('button'))return;layout.positions[i]=null;applyLayout(true);saveLayout()})
+  rails[i].addEventListener('pointerdown',()=>raise(i),true)
   dockButtons[i].onpointerenter=()=>hover(i)
-  dockButtons[i].onclick=()=>{hover(i);pinned[i]=true;syncRails()}
+  dockButtons[i].onclick=()=>{hover(i);pinned[i]=true;rememberPin(i,true);syncRails()}
   dockButtons[i].onpointerleave=()=>{hovered[i]=false;deferCollapse(i)}
   rails[i].onpointerenter=()=>{hovered[i]=true;if(timers[i])window.clearTimeout(timers[i])}
   rails[i].onpointerleave=()=>{hovered[i]=false;deferCollapse(i)}
-  pins[i].onclick=()=>{pinned[i]=!pinned[i];syncRails();if(!pinned[i]&&!hovered[i])deferCollapse(i)}
+  pins[i].onclick=()=>{pinned[i]=!pinned[i];rememberPin(i,pinned[i]);syncRails();if(!pinned[i]&&!hovered[i])deferCollapse(i)}
  }
 
  const weight=(v:Thing)=>current!.sizes[v.id].massG
@@ -200,6 +253,7 @@ export function inventoryPanel(send:(packet:object)=>void,toggleCode=()=> 'KeyI'
  }
  function close(interrupt=false){
   popup.close(false)
+  if(moving)endMove()
   if(interrupt&&(current?.work||queue))send({key:'Escape',x:0,y:0})
   if(!shown())return
   scroll[page]=list.scrollTop;memory[page]=focus
@@ -690,9 +744,9 @@ export function inventoryPanel(send:(packet:object)=>void,toggleCode=()=> 'KeyI'
  }
  for(const [i,b] of buttons.entries())b.onclick=()=>change(i)
  find.oninput=()=>paint();sort.onchange=()=>paint()
- $('kitClose').onclick=()=>close(true)
+ $('kitClose').onclick=()=>{rememberPin(0,false);pinned[0]=hovered[0]=false;expanded[0]=false;syncRails();if(!expanded[1])close(true)}
  $('kitDetailClose').onclick=()=>{if(page===3)change(0);else inspector.hidden=true;for(let i=0;i<2;i++)if(!hovered[i]&&!pinned[i])deferCollapse(i)}
- $('kitNearClose').onclick=()=>{pinned[1]=hovered[1]=false;expanded[1]=false;syncRails();if(!expanded[0])close(false)}
+ $('kitNearClose').onclick=()=>{rememberPin(1,false);pinned[1]=hovered[1]=false;expanded[1]=false;syncRails();if(!expanded[0])close(false)}
  function key(e:KeyboardEvent){
   if(!shown())return false
   if(popup.shown())return popup.key(e)
