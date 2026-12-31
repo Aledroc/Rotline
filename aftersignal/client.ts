@@ -189,7 +189,7 @@ function captureVisual(){
 const actions=roomMenu($('actions'),submitRoomIntent,bindings.hints)
 const usePrompt=contextPrompt($('use'),submitContext,openContextMenu,()=>send('Escape'),()=>bindings.label('KeyE'),bindings.hints)
 const coach=trainingCoach(id,$('hud'),$('kit'),()=>{aiming=false;keys.clear();send()},bindings)
-const pack=inventoryPanel(packet=>{if(ws?.readyState===1){coach.request(packet);ws.send(JSON.stringify(packet))}},()=>bindings.physical('KeyI'),bindings.hints,()=>w&&id?reachablePumps(w,id):[])
+const pack=inventoryPanel(packet=>{if(ws?.readyState===1){coach.request(packet);ws.send(JSON.stringify(packet))}},()=>bindings.physical('KeyI'),bindings.hints,()=>w&&id?reachablePumps(w,id):[],()=>{aiming=false;keys.clear();send()})
 const vanWorkshop=vanWorkshopPanel(packet=>{if(ws?.readyState===1)ws.send(JSON.stringify(packet))},(type,from,fields)=>pack.quick(type,from,fields),op=>{
  if(!w||!canOpenVanWorkshop(w,id))return false
  const option=roomOptions(w,id).find(v=>v.op===op&&!v.reason)
@@ -637,7 +637,7 @@ onkeydown=e=>{
   if(!code||!heldMovement.has(code)||keys.has(code)||!w||$('hud').hidden||document.hidden||
    document.querySelector('dialog[open]')||showMap||actions.visible()||reloadChoices.visible()||
    career.shown()||health.shown()||help.shown()||e.ctrlKey||e.altKey||e.metaKey||
-   (pack.shown()&&document.activeElement instanceof HTMLElement&&['INPUT','SELECT','TEXTAREA'].includes(document.activeElement.tagName))||
+   pack.contextShown()||(pack.shown()&&document.activeElement instanceof HTMLElement&&['INPUT','SELECT','TEXTAREA'].includes(document.activeElement.tagName))||
    w.players[id].vital.deceased)return
   e.preventDefault();keys.add(code);send();return
  }
@@ -656,7 +656,7 @@ onkeydown=e=>{
  }
  if(code==='KeyV'&&!e.ctrlKey&&!e.altKey&&!e.metaKey&&!showMap&&!(document.activeElement instanceof HTMLElement&&['INPUT','SELECT','TEXTAREA'].includes(document.activeElement.tagName))){e.preventDefault();openQuickWheel();return}
  if(pack.shown()){
-  if(code&&heldMovement.has(code)&&!e.ctrlKey&&!e.altKey&&!e.metaKey&&!(document.activeElement instanceof HTMLElement&&['INPUT','SELECT','TEXTAREA'].includes(document.activeElement.tagName))&&!raw.startsWith('Arrow')){e.preventDefault();keys.add(code);send();return}
+  if(!pack.contextShown()&&code&&heldMovement.has(code)&&!e.ctrlKey&&!e.altKey&&!e.metaKey&&!(document.activeElement instanceof HTMLElement&&['INPUT','SELECT','TEXTAREA'].includes(document.activeElement.tagName))&&!raw.startsWith('Arrow')){e.preventDefault();keys.add(code);send();return}
   if(pack.key(e)){uiPlay('tap',true);e.preventDefault()}
   return
  }

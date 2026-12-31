@@ -8,6 +8,7 @@ import {magazineSpec} from './magazine-spec.ts'
 import {thermalItem} from '../survival/thermal.ts'
 import {recipes,recipeId,recipeStock,recipePreview,targetNames,type RecipeId} from './recipes.ts'
 import {reason} from './reasons.ts'
+import {itemContextMenu,itemContextToken,sameItemContext,itemUsePolicy,contextChoiceIdentity,type ItemContextToken,type ContextChoice} from './item-context.ts'
 import type {Request,Receipt,InventoryView,Thing,Root,Operation,Revision} from './model.ts'
 
 const cells=new Map([...catalog.keys()].map((id,i)=>[id,i]))
@@ -57,7 +58,7 @@ function remaining(v:Thing){
  const life=lifeOf(v)
  return life?Math.max(0,life-(v.fluid?.warm??v.warm)/tickHour):Infinity
 }
-export function inventoryPanel(send:(packet:object)=>void,toggleCode=()=> 'KeyI',hint=(s:string)=>s,fuelNearby=():{kinds:{petrol?:boolean,diesel?:boolean}}[]=>[]){
+export function inventoryPanel(send:(packet:object)=>void,toggleCode=()=> 'KeyI',hint=(s:string)=>s,fuelNearby=():{kinds:{petrol?:boolean,diesel?:boolean}}[]=>[],releaseContextInput=()=>{}){
  const el=$('kit'),list=$('kitList'),nearList=$('kitNearbyList'),detail=$('kitDetail'),inspector=$('kitInspector'),loot=$('kitLoot'),feedback=$('kitFeedback'),work=$('kitWork')
  const find=$<HTMLInputElement>('kitSearch'),sort=$<HTMLSelectElement>('kitOrder')
  const buttons=Array.from(el.querySelectorAll<HTMLButtonElement>('[data-rail]'))
@@ -67,6 +68,84 @@ export function inventoryPanel(send:(packet:object)=>void,toggleCode=()=> 'KeyI'
  let dragged:{id:string,rev:number,from:Revision,count:number}|undefined,deferPaint=false
  const dock=$('kitDock'),rails=[el.querySelector<HTMLElement>('.holdings')!,loot],dockButtons=[$('kitDockPersonal'),$('kitDockNearby')],pins=[$('kitPinPersonal'),$('kitPinNearby')]
  let dockActive=false,expanded=[false,false],pinned=[false,false],hovered=[false,false],timers=[0,0]
+ let contextToken:ItemContextToken|undefined,contextStamp=''
+ const popup=itemContextMenu(el,activateContext,restore=>{
+  const selected=contextToken?.id;contextToken=undefined;contextStamp=''
+  if(restore&&selected)(el.querySelector<HTMLElement>('[data-id="'+CSS.escape(selected)+'"],[data-gear="'+CSS.escape(selected)+'"]'))?.focus({preventScroll:true})
+  if(shown())for(let i=0;i<2;i++)if(!hovered[i]&&!pinned[i])deferCollapse(i)
+ })
+ /** Mark the same authored inspector controls, never create a parallel
+  * domain action or call a hidden different item's submit closure. */
+ function contextControl(b:HTMLButtonElement,id:string,configure=false,focusTarget='',why='',proof='',label=''){
+  b.dataset.contextId=id;b.dataset.contextConfigure=String(configure)
+  if(focusTarget)b.dataset.contextFocus=focusTarget
+  if(why)b.dataset.contextReason=why
+  if(proof)b.dataset.contextProof=proof
+  if(label)b.dataset.contextLabel=label
+  return b
+ }
+ function contextRows(v:Thing):ContextChoice[]{
+  const state=current!,root=rootFor(v),policy=itemUsePolicy(v,root,state),busy=!!queue||!!state.work
+  const rows:ContextChoice[]=[]
+  for(const b of detail.querySelectorAll<HTMLButtonElement>('button[data-context-id]')){
+   if(b.hidden)continue
+   const id=b.dataset.contextId!,primary=id==='primary'
+   let configure=b.dataset.contextConfigure==='true'||primary&&policy.configure,focusTarget=b.dataset.contextFocus||undefined
+   if(primary&&detail.querySelector('#kitOther')){configure=true;focusTarget='#kitOther'}
+   const why=(busy&&id!=='compare'?'Дождитесь текущего действия':undefined)??(primary?policy.reason:undefined)??b.dataset.contextReason??(b.disabled?'Условия действия не выполнены':undefined)
+   let label=b.dataset.contextLabel||b.textContent!.trim()
+   if(primary&&!root.owner&&v.count>1)label+=' · '+v.count+' шт.'
+   if(configure&&!label.endsWith('…'))label+='…'
+   rows.push({id,label,configure,focus:focusTarget,reason:why,proof:b.dataset.contextProof})
+  }
+  rows.sort((a,b)=>Number(b.id==='primary')-Number(a.id==='primary'))
+  rows.push({id:'details',label:'Подробнее о предмете',configure:true})
+  return rows
+ }
+ function openItemContext(id:string,anchor:HTMLElement,at:{x:number,y:number}){
+  if(!shown()||!current||page===3||dragged)return
+  const v=items.get(id),token=itemContextToken(current,id)
+  if(!v||!token)return
+  popup.close(false)
+  choose(id);inspector.hidden=true
+  const header=node('div'),title=node('div')
+  title.append(node('strong',name(v)+(v.count>1?' × '+v.count:'')),node('small',labelOf(parent(v))+' · '+grams(weight(v))))
+  header.append(sprite(v),title)
+  const rows=contextRows(v)
+  contextToken=token;contextStamp=JSON.stringify(rows.map(contextChoiceIdentity))
+  releaseContextInput();popup.open(anchor,at,header,rows)
+ }
+ function activateContext(picked:ContextChoice){
+  const token=contextToken,v=token&&items.get(token.id)
+  if(!current||!v||!sameItemContext(token,itemContextToken(current,v.id))||focus!==v.id){
+   popup.close(false);message('Предмет или отделение изменились · откройте меню снова',true);return
+  }
+  // Recreate the inspector from the current server projection. Any changed
+  // button identity/target/revision/availability is rejected before clicking.
+  details()
+  const latest=contextRows(v).find(x=>x.id===picked.id)
+  if(!latest||contextChoiceIdentity(latest)!==contextChoiceIdentity(picked)||latest.reason){
+   popup.close(false);message('Действие изменилось · откройте меню снова',true);return
+  }
+  const control=detail.querySelector<HTMLButtonElement>('button[data-context-id="'+CSS.escape(picked.id)+'"]')
+  popup.close(false)
+  if(latest.configure){
+   choose(v.id,true)
+   const target=(latest.focus&&detail.querySelector<HTMLElement>(latest.focus))||detail.querySelector<HTMLElement>('button[data-context-id="'+CSS.escape(picked.id)+'"]:enabled')||detail.querySelector<HTMLElement>('button:enabled')
+   target?.focus({preventScroll:true});target?.scrollIntoView({block:'nearest'})
+   return
+  }
+  if(control&&!control.disabled)control.click()
+ }
+ function refreshContext(){
+  if(!popup.shown()||!contextToken||!current)return
+  const v=items.get(contextToken.id)
+  if(!v||!sameItemContext(contextToken,itemContextToken(current,v.id))||v.id!==focus){
+   popup.close(false);message('Предмет или отделение изменились · откройте меню снова',true);return
+  }
+  const rows=contextRows(v),stamp=JSON.stringify(rows.map(contextChoiceIdentity))
+  if(stamp!==contextStamp){contextStamp=stamp;popup.draw(rows)}
+ }
  function syncRails(){
   for(let i=0;i<2;i++){rails[i].classList.toggle('folded',!expanded[i]);dockButtons[i].hidden=!dockActive||expanded[i];pins[i].setAttribute('aria-pressed',String(pinned[i]));pins[i].title=pinned[i]?'Открепить окно':'Закрепить окно'}
   dock.hidden=!dockActive
@@ -75,7 +154,7 @@ export function inventoryPanel(send:(packet:object)=>void,toggleCode=()=> 'KeyI'
  function deferCollapse(i:number){
   if(timers[i])window.clearTimeout(timers[i])
   timers[i]=window.setTimeout(()=>{
-   if(pinned[i]||hovered[i]||dragged||queue||current?.work||!inspector.hidden)return
+   if(pinned[i]||hovered[i]||dragged||queue||current?.work||popup.shown()||!inspector.hidden)return
    expanded[i]=false;syncRails();if(!expanded.some(Boolean))close(false)
   },180)
  }
@@ -117,6 +196,7 @@ export function inventoryPanel(send:(packet:object)=>void,toggleCode=()=> 'KeyI'
   return queue
  }
  function close(interrupt=false){
+  popup.close(false)
   if(interrupt&&(current?.work||queue))send({key:'Escape',x:0,y:0})
   if(!shown())return
   scroll[page]=list.scrollTop;memory[page]=focus
@@ -135,6 +215,7 @@ export function inventoryPanel(send:(packet:object)=>void,toggleCode=()=> 'KeyI'
   dockActive=true;startSession(hp,tab);expanded=[true,true];pinned=[true,true];syncRails()
  }
  function change(tab:number){
+  popup.close(false)
   scroll[page]=list.scrollTop;memory[page]=focus
   page=(tab+buttons.length)%buttons.length;focus=memory[page];find.value='';confirm='';inspector.hidden=page!==3;loot.hidden=page===3
   if(page===3)expanded=[true,true]
@@ -180,7 +261,7 @@ export function inventoryPanel(send:(packet:object)=>void,toggleCode=()=> 'KeyI'
   order.push(v.id)
   const line=button('',()=>choose(v.id,true),'line')
   draggable(line,v)
-  line.oncontextmenu=e=>{e.preventDefault();choose(v.id,true)}
+  line.oncontextmenu=e=>{e.preventDefault();e.stopPropagation();openItemContext(v.id,line,{x:e.clientX,y:e.clientY})}
   if(definition(v.definitionId).capacityMl&&!v.sealed)dropTarget(line,v.id)
   line.dataset.id=v.id
   const label=node('div',(current!.pinned.includes(v.id)?'★ ':'')+name(v)+(v.count>1?' × '+v.count:''),'label')
@@ -215,7 +296,7 @@ export function inventoryPanel(send:(packet:object)=>void,toggleCode=()=> 'KeyI'
  }
  function draggable(node:HTMLElement,v:Thing){
   node.draggable=true
-  node.ondragstart=e=>{if(queue||current?.work){e.preventDefault();return}
+  node.ondragstart=e=>{popup.close(false);if(queue||current?.work){e.preventDefault();return}
    const item=items.get(v.id);if(!item){e.preventDefault();return}
    const from=parent(item);dragged={id:item.id,rev:item.rev,from:ref(from),count:item.count};expanded=[true,true];syncRails()
    e.dataTransfer?.setData('application/x-rotline-item',item.id);e.dataTransfer?.setData('text/plain',name(item));if(e.dataTransfer)e.dataTransfer.effectAllowed='move';node.classList.add('dragging')
@@ -267,7 +348,7 @@ export function inventoryPanel(send:(packet:object)=>void,toggleCode=()=> 'KeyI'
   b.dataset.container=c.id;b.setAttribute('aria-label',c.label);b.title=c.label;b.setAttribute('aria-pressed',String(active===c.id))
   const caption=c.label.includes(' · ')?c.label.split(' · ').at(-1)!:c.label.replace('Ремень для оружия','Ремень').replace('Экипировка','Надето');b.append(c.container?iconOf(c.container):glyph(c.contact?'search':'all'),node('small',caption))
   if(c.container&&eligibleTarget(c.container))dropTarget(b,c.container.id)
-  if(c.container&&!isRoot(c.container))draggable(b,c.container)
+  if(c.container&&!isRoot(c.container)){const v=c.container;draggable(b,v);b.oncontextmenu=e=>{e.preventDefault();e.stopPropagation();openItemContext(v.id,b,{x:e.clientX,y:e.clientY})}}
   return b
  }
  function containerHead(b:Root|Thing,body:HTMLElement){
@@ -327,7 +408,7 @@ export function inventoryPanel(send:(packet:object)=>void,toggleCode=()=> 'KeyI'
   const equipped=personal.filter(r=>['body','hands','sling'].includes(r.kind)).flatMap(r=>contentsOf(r))
   const gear=$('kitEquipped');gear.replaceChildren(node('small','На персонаже'))
   for(const v of equipped){
-   const b=button('',()=>choose(v.id,true),'equipMini');b.title=name(v)+' · '+labelOf(parent(v));b.setAttribute('aria-label',b.title);b.dataset.gear=v.id;b.append(sprite(v),node('small',name(v)));draggable(b,v)
+   const b=button('',()=>choose(v.id,true),'equipMini');b.title=name(v)+' · '+labelOf(parent(v));b.setAttribute('aria-label',b.title);b.dataset.gear=v.id;b.append(sprite(v),node('small',name(v)));draggable(b,v);b.oncontextmenu=e=>{e.preventDefault();e.stopPropagation();openItemContext(v.id,b,{x:e.clientX,y:e.clientY})}
    if(definition(v.definitionId).capacityMl)dropTarget(b,v.id)
    gear.append(b)
   }
@@ -455,7 +536,7 @@ export function inventoryPanel(send:(packet:object)=>void,toggleCode=()=> 'KeyI'
     act('Trade',{count:1,to:ref(entry),option:String(trade.value)})
    },'full '+(trade.buy?'primary':'secondary'))
    offer.disabled=trade.value<=0||(trade.buy?state.money:state.trader!)<trade.value
-   detail.append(offer)
+   detail.append(contextControl(offer,'trade',true,'',offer.disabled?'Недостаточно средств или товар недоступен':'',String(trade.value)))
   }
   if(trade?.buy){exchange('Купить');detail.scrollTop=y;return}
   const submitUse=()=>{
@@ -463,39 +544,39 @@ export function inventoryPanel(send:(packet:object)=>void,toggleCode=()=> 'KeyI'
    act('UseItem',other?{other:ref(other)}:{})
   }
   if(bedding){
-   const base=isBedBase(d.id),primary=button(base?'Собрать постель · 2,4 с':'Снять с постели',()=>act('UseItem',{option:base?'bed-fold':'bed-detach'}),'full primary');primary.id='kitUse';primary.disabled=state.carry.hands>(base?0:1);detail.append(primary)
-   if(base){const sleep=button('Спать в постели · до 4 ч',()=>act('UseItem',{option:'bed-sleep'}),'full secondary');sleep.dataset.bedSleep='true';detail.append(sleep)}
+   const base=isBedBase(d.id),primary=button(base?'Собрать постель · 2,4 с':'Снять с постели',()=>act('UseItem',{option:base?'bed-fold':'bed-detach'}),'full primary');primary.id='kitUse';primary.disabled=state.carry.hands>(base?0:1);detail.append(contextControl(primary,'primary',true,'',primary.disabled?'Освободите руки':''))
+   if(base){const sleep=button('Спать в постели · до 4 ч',()=>act('UseItem',{option:'bed-sleep'}),'full secondary');sleep.dataset.bedSleep='true';detail.append(contextControl(sleep,'sleep',true))}
    detail.append(node('p','Постель не защищает от дождя. Войдите в центр и спите при безопасных условиях. Для сборки или снятия принадлежностей освободите место.','hint'))
    for(const text of state.alerts.slice(-2))detail.append(node('div',hint(text),'hint'));detail.scrollTop=y;return
   }
   if(root.tentYaw!==undefined&&d.id==='camp_01'){
-   const fold=button('Сложить палатку · 2,8 с',()=>act('UseItem',{option:'tent-fold'}),'full primary');fold.id='kitUse';fold.disabled=state.carry.hands>0;detail.append(fold)
-   const sleep=button('Спать под тентом · до 4 ч',()=>act('UseItem',{option:'tent-sleep'}),'full secondary');sleep.dataset.tentSleep='true';detail.append(sleep,node('p','Войдите под тент, чтобы защититься от дождя и спать. Перед складыванием все должны выйти. Ткань не защищает от угроз.','hint'))
+   const fold=button('Сложить палатку · 2,8 с',()=>act('UseItem',{option:'tent-fold'}),'full primary');fold.id='kitUse';fold.disabled=state.carry.hands>0;detail.append(contextControl(fold,'primary',true,'',fold.disabled?'Освободите руки':''))
+   const sleep=button('Спать под тентом · до 4 ч',()=>act('UseItem',{option:'tent-sleep'}),'full secondary');sleep.dataset.tentSleep='true';detail.append(contextControl(sleep,'sleep',true),node('p','Войдите под тент, чтобы защититься от дождя и спать. Перед складыванием все должны выйти. Ткань не защищает от угроз.','hint'))
    for(const text of state.alerts.slice(-2))detail.append(node('div',hint(text),'hint'));detail.scrollTop=y;return
   }
   const beds=self&&isBedAccessory(d.id)?state.items.filter(b=>isBedBase(b.definitionId)&&rootFor(b).bedYaw!==undefined&&!rootFor(b).contents.some(id=>items.get(id)?.definitionId===d.id)):[]
   const addToBed=(target:Thing)=>button('Добавить к '+name(target),()=>act('UseItem',{option:'bed-add',other:ref(target)}),'full primary')
   const primary=self&&isBedAccessory(d.id)?beds.length?addToBed(beds[0]):button('Нужна свободная разложенная постель',()=>{},'full primary'):v.storage?.wall?button('Снять пустую полку · 2,5 с',()=>act('UseItem',{option:'unmount-storage'}),'full primary'):self?button(actionName(v)+' · '+seconds(state.sizes[v.id].useMs??actionMs(v)),submitUse,'full primary'):
    button(root.rain?'Поднять ведро':v.storage?.kind==='crate'?'Поднять ящик целиком':'Забрать',()=>act('Retrieve',{count:amount()}),'full primary')
-  if(self&&isBedAccessory(d.id)){primary.disabled=!beds.length;for(const target of beds.slice(1))detail.append(addToBed(target));detail.append(node('p','Одна физическая принадлежность каждого вида на постель.','hint'))}
+  if(self&&isBedAccessory(d.id)){primary.disabled=!beds.length;for(const target of beds.slice(1))detail.append(contextControl(addToBed(target),'bed/'+target.id,true,'','',String(target.rev)));detail.append(node('p','Одна физическая принадлежность каждого вида на постель.','hint'))}
   if(self&&isBedBase(d.id))detail.append(node('p','Разложите на свободном полу или под палаткой. Сон использует настоящую постель, без мгновенного бонуса.','hint'))
   if(self&&d.action==='barter')primary.hidden=true
   if(self&&d.id==='camp_01')detail.append(node('p','Разворачивается на свободной площадке снаружи. Общая крыша для отдыха и сна, не одноразовое пополнение сил.','hint'))
   if(self&&d.id==='camp_07'){
    const collect=button('Поставить открытое ведро под дождь',()=>act('UseItem',{option:'collect-rain'}),'full secondary')
-   collect.disabled=!!v.fluid&&v.fluid.type!=='drink_01';detail.append(collect,node('p',collect.disabled?'Сначала освободите ведро от другого содержимого.':'На свободном месте снаружи дождь постепенно наполнит это же ведро. Вода техническая.','hint'))
+   collect.disabled=!!v.fluid&&v.fluid.type!=='drink_01';detail.append(contextControl(collect,'collect-rain',true,'',collect.disabled?'Сначала освободите ведро от другого содержимого':''),node('p',collect.disabled?'Сначала освободите ведро от другого содержимого.':'На свободном месте снаружи дождь постепенно наполнит это же ведро. Вода техническая.','hint'))
   }
   if(root.rain&&d.id==='camp_07'){
    detail.append(node('p',v.fluid?.ml?'Техническую воду можно перелить в свою тару и очистить в игре.':'Пусто · наполняется только во время дождя снаружи.','hint'))
    const to=state.items.find(x=>{const def=definition(x.definitionId);return x.id!==v.id&&!!rootFor(x).owner&&def.liquidMl>0&&def.id!=='garage_07'&&(!x.fluid||x.fluid.type===v.fluid?.type)&&(x.fluid?.ml??0)<def.liquidMl})
-   if(to&&v.fluid?.ml){const ml=Math.min(500,v.fluid.ml,definition(to.definitionId).liquidMl-(to.fluid?.ml??0));const pour=button('Налить в '+name(to)+' · '+ml+' мл',()=>act('Pour',{count:ml,other:ref(to)}),'full secondary');pour.dataset.rainPour=to.id;detail.append(pour)}
+   if(to&&v.fluid?.ml){const ml=Math.min(500,v.fluid.ml,definition(to.definitionId).liquidMl-(to.fluid?.ml??0));const pour=button('Налить в '+name(to)+' · '+ml+' мл',()=>act('Pour',{count:ml,other:ref(to)}),'full secondary');pour.dataset.rainPour=to.id;detail.append(contextControl(pour,'rain-pour',false,'','',to.id+'@'+to.rev))}
   }
   if(v.storage?.wall){
    const hasTool=state.items.some(t=>t.definitionId==='tools_02'&&t.durability>0&&rootFor(t).owner)
    const blocked=v.contents.length?'Сначала разгрузите полку.':state.carry.hands||!hasTool?'Освободите руки и возьмите отвёртку.':''
    primary.disabled=!!blocked;if(blocked)detail.append(node('p',blocked,'hint'))
   }
-  primary.id='kitUse';detail.append(primary)
+  primary.id='kitUse';detail.append(contextControl(primary,'primary',!!v.storage?.wall||self&&isBedAccessory(d.id),'',primary.disabled?(v.storage?.wall?'Сначала разгрузите полку, освободите руки и возьмите отвёртку':'Нужна свободная разложенная постель'):''))
   const count=node('input')
   count.id='kitCount';count.type='number';count.min='1';count.max=String(v.count);count.value=String(v.count)
   count.setAttribute('aria-label','Количество для переноса')
@@ -506,10 +587,10 @@ export function inventoryPanel(send:(packet:object)=>void,toggleCode=()=> 'KeyI'
    label('Часть стопки','kitCount');count.value=String(v.count)
    const split=button('Разделить',()=>act('Split',{count:amount()===v.count?Math.ceil(v.count/2):amount()}),'')
    split.id='kitSplit';split.title='Укажите количество или разделите пополам'
-   bind(count,split)
+   bind(count,contextControl(split,'split',true,'#kitCount'))
   }
   const same=state.items.find(x=>x.id!==v.id&&x.parent===v.parent&&compatible(x,v)&&x.count+v.count<=d.stack)
-  if(same)detail.append(button('Объединить стопки',()=>act('Combine',{other:ref(same)})))
+  if(same)detail.append(contextControl(button('Объединить стопки',()=>act('Combine',{other:ref(same)})),'combine',false,'','',same.id+'@'+same.rev))
   // Useful actions are close to the details, not lost among every possible
   // pocket. The same revisioned MoveItem command still validates server-side.
   const storage=state.items.filter(t=>t.id!==v.id&&t.id!==v.parent&&!v.storage?.wall&&t.storage&&!t.sealed&&t.parent===rootFor(t).id&&!rootFor(t).owner&&rootFor(t).object==='built-storage')
@@ -521,7 +602,7 @@ export function inventoryPanel(send:(packet:object)=>void,toggleCode=()=> 'KeyI'
     const fit=d.lengthMm>td.insideLength?0:Math.max(0,Math.min(v.count,Math.floor(space/Math.max(1,state.sizes[v.id].volumeMl/v.count)),Math.floor(kg/Math.max(1,weight(v)/v.count))))
     const label=t.storage?.kind==='crate'?'В ящик':'На полку'
     const put=button(label+' · '+litres(space)+' свободно'+(v.count>1&&fit?' · до '+fit+' шт.':fit?'':' · не влезает'),()=>act('MoveItem',{count:Math.min(amount(),fit),to:ref(t)}),'full secondary')
-    put.disabled=!fit;put.dataset.store=t.id;detail.append(put)
+    put.disabled=!fit;put.dataset.store=t.id;detail.append(contextControl(put,'store/'+t.id,false,'',put.disabled?'Не помещается в выбранное хранилище':'',t.id+'@'+t.rev))
    }
   }
   const targets:[string,string][]=[]
@@ -537,7 +618,7 @@ export function inventoryPanel(send:(packet:object)=>void,toggleCode=()=> 'KeyI'
   if(targets.length){
    label('Куда переместить','kitDest')
    const dest=options(targets,'kitDest','Куда переместить')
-   bind(dest,button('Перенести',()=>act('MoveItem',{count:amount(),to:ref((roots.get(dest.value)??items.get(dest.value))!)}),''))
+   bind(dest,contextControl(button('Перенести',()=>act('MoveItem',{count:amount(),to:ref((roots.get(dest.value)??items.get(dest.value))!)}),''),'move',true,'#kitDest'))
   }
   if(v.fluid){
    const vessels=state.items.filter(x=>x.id!==v.id&&definition(x.definitionId).liquidMl&&!x.ration&&rootFor(x).kind!=='market')
@@ -547,7 +628,7 @@ export function inventoryPanel(send:(packet:object)=>void,toggleCode=()=> 'KeyI'
     const ml=node('input');ml.type='number';ml.value=String(Math.min(v.fluid.ml,300));ml.min='1';ml.max=String(v.fluid.ml)
     ml.id='kitMl';ml.setAttribute('aria-label','Сколько миллилитров')
     detail.append(into)
-    bind(ml,button('Перелить, мл',()=>act('Pour',{count:Number(ml.value),other:ref(items.get(into.value)!)}),''))
+    bind(ml,contextControl(button('Перелить, мл',()=>act('Pour',{count:Number(ml.value),other:ref(items.get(into.value)!)}),''),'pour',true,'#kitPour'))
    }
   }
   if(self){
@@ -557,35 +638,35 @@ export function inventoryPanel(send:(packet:object)=>void,toggleCode=()=> 'KeyI'
     bind(options([['','Автовыбор'],...eligible.map(x=>[x.id,name(x)] as [string,string])],'kitOther','Цель действия'))
    }
    if(d.liquidMl&&!v.ration){
-    if(d.id!=='garage_07'&&(!v.fluid||v.fluid.type==='drink_01'))detail.append(button('Набрать из крана',()=>act('Refill')))
+    if(d.id!=='garage_07'&&(!v.fluid||v.fluid.type==='drink_01'))detail.append(contextControl(button('Набрать из крана',()=>act('Refill')),'refill',true))
     if(fuelNearby().some(s=>s.kinds.petrol)&&(d.id==='garage_07'||d.id==='camp_07')&&(!v.fluid||v.fluid.type==='garage_08')&&(v.fluid?.ml??0)<d.liquidMl)
-     detail.append(button('АЗС · набрать бензин',()=>act('Refill',{option:'station-petrol'})))
+     detail.append(contextControl(button('АЗС · набрать бензин',()=>act('Refill',{option:'station-petrol'})),'station-petrol'))
     if(fuelNearby().some(s=>s.kinds.diesel)&&(d.id==='garage_07'||d.id==='camp_07')&&(!v.fluid||v.fluid.type==='garage_09')&&(v.fluid?.ml??0)<d.liquidMl)
-     detail.append(button('АЗС · набрать дизель',()=>act('Refill',{option:'station-diesel'})))
+     detail.append(contextControl(button('АЗС · набрать дизель',()=>act('Refill',{option:'station-diesel'})),'station-diesel'))
    }
-   if(d.tag==='ranged')detail.append(button('Разрядить',()=>act('UseItem',{option:'empty'})))
+   if(d.tag==='ranged')detail.append(contextControl(button('Разрядить',()=>act('UseItem',{option:'empty'})),'unload',true))
    if(magazineSpec(v.definitionId)){
     const spec=magazineSpec(v.definitionId),room=spec.capacity-(v.magRounds??0)
     if(room){
      label('Сколько патронов вложить','kitMagCount')
      const amount=node('input');amount.id='kitMagCount';amount.type='number';amount.min='1';amount.max=String(room);amount.value=String(room)
      amount.setAttribute('aria-label','Количество патронов для снаряжения')
-     bind(amount,button(spec.clip?'Снарядить обойму':'Снарядить магазин',()=>act('UseItem',{option:'pack-magazine',count:Number(amount.value)}),''))
+     bind(amount,contextControl(button(spec.clip?'Снарядить обойму':'Снарядить магазин',()=>act('UseItem',{option:'pack-magazine',count:Number(amount.value)}),''),'pack-magazine',true,'#kitMagCount'))
     }
-    if(v.magRounds)detail.append(button('Извлечь патроны',()=>act('UseItem',{option:'unpack-magazine'})))
+    if(v.magRounds)detail.append(contextControl(button('Извлечь патроны',()=>act('UseItem',{option:'unpack-magazine'})),'unpack-magazine',true))
    }
-   if(d.tag==='fresh'&&freshness(v)==='spoiled')detail.append(button('В компост',()=>act('UseItem',{option:'compost'})))
+   if(d.tag==='fresh'&&freshness(v)==='spoiled')detail.append(contextControl(button('В компост',()=>act('UseItem',{option:'compost'})),'compost',true))
    exchange('Продать')
-   detail.append(button('На землю',()=>act('Drop',{count:amount()}),'full secondary'))
+   detail.append(contextControl(button('На землю',()=>act('Drop',{count:amount()}),'full secondary'),'drop',v.count>1,v.count>1?'#kitCount':''))
   }
-  bind(button(state.pinned.includes(v.id)?'★ Снять':'☆ Важное',()=>act('Pin'),''),
-   button(compare===v.id?'Отменить':'Сравнить',()=>{compare=compare===v.id?'':v.id;details()},''))
+  bind(contextControl(button(state.pinned.includes(v.id)?'★ Снять':'☆ Важное',()=>act('Pin'),''),'pin'),
+   contextControl(button(compare===v.id?'Отменить сравнение':'Сравнить',()=>{compare=compare===v.id?'':v.id;details()},''),'compare',true))
   if(self&&!v.contents.length&&!v.magRounds&&!v.fluid&&!['salvage','fresh','snack','pantry','cans'].includes(d.tag)&&d.massG>=40){
    const key='scrap/'+v.id
-   detail.append(button(confirm===key?'Подтвердить разбор':'Разобрать вещь',()=>{
+   detail.append(contextControl(button(confirm===key?'Подтвердить разбор':'Разобрать вещь',()=>{
     if(confirm!==key){confirm=key;details();return}
     act('Salvage')
-   },'full danger'))
+   },'full danger'),'salvage',true))
   }
   for(const text of state.alerts.slice(-2))detail.append(node('div',hint(text),'hint'))
   detail.scrollTop=y
@@ -596,7 +677,14 @@ export function inventoryPanel(send:(packet:object)=>void,toggleCode=()=> 'KeyI'
  $('kitDetailClose').onclick=()=>{if(page===3)change(0);else inspector.hidden=true;for(let i=0;i<2;i++)if(!hovered[i]&&!pinned[i])deferCollapse(i)}
  $('kitNearClose').onclick=()=>{pinned[1]=hovered[1]=false;expanded[1]=false;syncRails();if(!expanded[0])close(false)}
  function key(e:KeyboardEvent){
-  if(!shown()||e.ctrlKey||e.altKey||e.metaKey)return false
+  if(!shown())return false
+  if(popup.shown())return popup.key(e)
+  if(e.ctrlKey||e.altKey||e.metaKey)return false
+  if(e.code==='ContextMenu'||e.shiftKey&&e.code==='F10'){
+   const anchor=document.activeElement as HTMLElement|null
+   const id=anchor?.dataset.id??anchor?.dataset.gear
+   if(anchor&&id&&items.has(id)&&el.contains(anchor)){const r=anchor.getBoundingClientRect();openItemContext(id,anchor,{x:r.left+r.width/2,y:r.bottom});return true}
+  }
   if(e.code==='Escape'){
    if(queue||current?.work)send({key:'Escape',x:0,y:0})
    else close()
@@ -640,13 +728,15 @@ export function inventoryPanel(send:(packet:object)=>void,toggleCode=()=> 'KeyI'
   current=snapshot
   roots=new Map(snapshot.roots.map(r=>[r.id,r]))
   items=new Map(snapshot.items.map(v=>[v.id,v]))
-  if(stamp===fingerprint)return
+  if(popup.shown()&&contextToken&&!sameItemContext(contextToken,itemContextToken(snapshot,contextToken.id))){popup.close(false);message('Предмет или отделение изменились · откройте меню снова',true)}
+  if(stamp===fingerprint){refreshContext();return}
   fingerprint=stamp
   if(dragged){deferPaint=true;return}
   const active=document.activeElement as HTMLElement|undefined,quickFocus=active?.dataset.store,focusPrimary=active?.id==='kitUse'
   paint()
-  if(quickFocus)detail.querySelector<HTMLButtonElement>('[data-store="'+CSS.escape(quickFocus)+'"]:enabled')?.focus({preventScroll:true})
-  else if(focusPrimary)detail.querySelector<HTMLButtonElement>('#kitUse:enabled')?.focus({preventScroll:true})
+  refreshContext()
+  if(quickFocus&&!popup.shown())detail.querySelector<HTMLButtonElement>('[data-store="'+CSS.escape(quickFocus)+'"]:enabled')?.focus({preventScroll:true})
+  else if(focusPrimary&&!popup.shown())detail.querySelector<HTMLButtonElement>('#kitUse:enabled')?.focus({preventScroll:true})
   if(opening)list.scrollTop=scroll[page]
  }
  function receipt(r:Receipt){
@@ -670,5 +760,5 @@ export function inventoryPanel(send:(packet:object)=>void,toggleCode=()=> 'KeyI'
    work.textContent=j.label+' · '+seconds(Math.max(0,j.until-t)*50)
   }
  }
- return {open,close,shown,key,receive,receipt,update,dock:dockState,quick:(type:Operation,from:Revision,fields:Partial<Request>={})=>!shown()?submit(type,from,fields,true):undefined,reset:()=>{dockActive=false;close();syncRails();sequence=0;queue=''}}
+ return {open,close,shown,key,receive,receipt,update,dock:dockState,contextShown:popup.shown,quick:(type:Operation,from:Revision,fields:Partial<Request>={})=>!shown()?submit(type,from,fields,true):undefined,reset:()=>{dockActive=false;close();syncRails();sequence=0;queue=''}}
 }
