@@ -14,6 +14,9 @@ import {reloadMenu} from './inventory/reload-menu.ts'
 import {drawDrop} from './inventory/sprites.ts'
 import {paintVehicle} from './worldgen/vehicle-art.ts'
 import {roomMenu} from './interiors/menu.ts'
+import {roomOptions,type Intent} from './interiors/actions.ts'
+import {samePrimary,roomPhase,type PrimaryTicket} from './interiors/context.ts'
+import {contextPrompt} from './interiors/context-prompt.ts'
 import {zoneAt} from './interiors/layout.ts'
 import {floorAt,traversable} from './worldgen/scene.ts'
 import {visualHistory,type VisualEntity,type VisualPoint} from './network/visual-history.ts'
@@ -131,9 +134,8 @@ function captureVisual(){
  })
  if(predictionEnabled)predictor.accept({point:p,tick:w.t,ack:w.inputAck,serial:motionSerial,life:p.vital.life,topology},w.motionGrant,capturedAt)
 }
-const actions=roomMenu($('actions'),intent=>{
- if(ws?.readyState===1)ws.send(JSON.stringify({x:0,y:0,key:'RoomUse',intent}))
-})
+const actions=roomMenu($('actions'),submitRoomIntent)
+const usePrompt=contextPrompt($('use'),submitContext,openContextMenu,()=>send('Escape'))
 const pack=inventoryPanel(packet=>{if(ws?.readyState===1)ws.send(JSON.stringify(packet))})
 const reloadChoices=reloadMenu($('reloadChoices'),()=>{if(ws?.readyState===1)ws.send(JSON.stringify({type:'ReloadOptions'}))},source=>{if(ws?.readyState===1)ws.send(JSON.stringify({x:0,y:0,key:'KeyR',reloadSource:source}))})
 const keys=new Set<string>(),turns=new Map<string,number>()
@@ -195,7 +197,7 @@ $('enter').onclick=async()=>{
  if(packet.conflict){
   predictor.suspend(performance.now())
   conflictUntil=performance.now()+2400
-  conflictText=packet.conflict==='room'?'Действие отменено • состояние объекта изменилось':packet.conflict==='door'?'Дверь уже сдвинули':'Обыск отменён • содержимое уже изменилось'
+  conflictText=packet.conflict==='context'?'Действие изменилось · выберите снова':packet.conflict==='room'?'Действие отменено • состояние объекта изменилось':packet.conflict==='door'?'Дверь уже сдвинули':'Обыск отменён • содержимое уже изменилось'
   return
  }
  const state=snapshots.read(packet)
@@ -221,7 +223,7 @@ $('enter').onclick=async()=>{
  }
  ws.onclose=e=>{
   window.clearInterval(heartbeat);lastControlPacket=undefined;resetPresentation();predictor.reset();motionSerial=0
-  health.reset();roster.reset();career.close();pack.reset();actions.close();reloadChoices.close();motor.stop();volume.disconnect();fx.close();$('start').style.display='flex'
+  health.reset();roster.reset();career.close();pack.reset();actions.close();usePrompt.clear();reloadChoices.close();motor.stop();volume.disconnect();fx.close();$('start').style.display='flex'
   $('hud').hidden=true;$('osmCredit').hidden=true
   enter.disabled=false;enter.textContent='Войти в мир  →'
   void rules.refresh()
@@ -259,27 +261,76 @@ function sendControl(packet:object){
  ws.send(JSON.stringify({...packet,inputSeq:seq}))
  if(changed)schedulePresentation(true)
 }
-function send(key=''){
+function contextBusy(p:World['players'][string]){
+ return !!(p.job||p.packing||p.vital.job||p.vital.drag||p.wake||p.push||p.swing||p.reloading||
+  p.weaponLoad||p.weaponCycle==='cycling'||p.weaponFault==='clearing')
+}
+function readContext(){
+ const p=w.players[id]
+ const present=!!(p?.online&&p.hp>0&&!p.vital.down&&!p.vital.deceased&&!contextBusy(p)&&
+  !w.mobs.some(z=>z.grab?.target===id)&&!showMap&&!document.hidden&&!pack.shown()&&!health.shown()&&!career.shown())
+ const allowed=present&&!!w.geo?.interiors&&w.driver!==id&&!p.track
+ // The same nearby list is reused for HUD primary/alternatives and open
+ // menu. Do not separately recompute it for each row or render frame.
+ const options=allowed?roomOptions(w,id):[]
+ const a=present?interaction(w,id,allowed?options:undefined):undefined
+ const primary:PrimaryTicket|undefined=a?{context:a.context,label:a.label,intent:a.intent,detail:a.detail,
+  reason:a.reason,seconds:a.seconds,noise:a.noise,hands:a.hands}:undefined
+ return {allowed,options,primary}
+}
+function contextFeedback(text:string){
+ conflictText=text;conflictUntil=performance.now()+2400
+ if(w&&!$('hud').hidden)draw()
+}
+function submitRoomIntent(intent:Intent){
+ if(ws?.readyState!==1||!w||$('hud').hidden||document.hidden)return
+ if(predictionEnabled){predictor.suspend(performance.now());schedulePresentation(true)}
+ ws.send(JSON.stringify({x:0,y:0,key:'RoomUse',intent}))
+}
+function showContextMenu(){
+ aiming=false;reloadChoices.close();keys.clear();send();bag=false
+ draw()
+}
+function openContextMenu(){
+ if(ws?.readyState!==1||!w||$('hud').hidden||document.hidden||actions.visible())return
+ const context=readContext()
+ if(!context.allowed)return
+ actions.open(showContextMenu,context.primary)
+}
+function submitContext(ticket:PrimaryTicket){
+ if(ws?.readyState!==1||!w||$('hud').hidden||document.hidden||pack.shown()||health.shown()||career.shown())return
+ const current=readContext()
+ // Never silently retarget an E tap to the next closest object after a
+ // movement, co-op revision or availability change.
+ if(!samePrimary(ticket,current.primary)){contextFeedback('Действие изменилось · выберите снова');return}
+ if(ticket.reason){
+  if(current.allowed&&current.options.length)openContextMenu()
+  else contextFeedback(ticket.reason)
+  return
+ }
+ if(ticket.intent){submitRoomIntent(ticket.intent);return}
+ send('KeyE',ticket)
+}
+function send(key='',ticket?:PrimaryTicket){
  if(ws?.readyState!==1||!w||$('hud').hidden)return
  if(key&&predictionEnabled){predictor.suspend(performance.now());schedulePresentation(true)}
- if(key==='KeyE'&&w.geo?.interiors){
-  const option=interaction(w,id)
-  if(option&&'intent' in option&&option.intent){
-   ws.send(JSON.stringify({x:0,y:0,key:'RoomUse',intent:option.intent}))
-   return
-  }
- }
  const held=(s:string)=>+keys.has(s)
  const zone=key==='hit'?aimZone():undefined
  const a=zone??(key?vector(mouse.x-innerWidth/2,mouse.y-innerHeight/2):vector(held('KeyD')-held('KeyA'),held('KeyS')-held('KeyW')))
  const look=(aiming?aimZone():undefined)??vector(mouse.x-innerWidth/2,mouse.y-innerHeight/2)
  const viewRadius=Math.SQRT2*Math.hypot(innerWidth/2,innerHeight)/zoom+5
- const packet={x:a.x,y:a.y,key,item:key==='KeyP'?inventory()[choice]:undefined,serial:w.offers.find(o=>o.to===id)?.serial,head:zone?.zone==='head',hitZone:zone?.zone,door:key==='KeyE'?doorRequest(w,id):undefined,loot:key==='KeyE'?lootRequest(w,id):undefined,aiming,aimX:look.x,aimY:look.y,run:keys.has('ShiftLeft'),slow:keys.has('KeyC'),quiet:keys.has('KeyZ'),resist:keys.has('Space'),autoResist:localStorage.getItem('autoResist')==='true',viewRadius}
+ const packet={x:a.x,y:a.y,key,context:key==='KeyE'?ticket?.context:undefined,item:key==='KeyP'?inventory()[choice]:undefined,serial:w.offers.find(o=>o.to===id)?.serial,head:zone?.zone==='head',hitZone:zone?.zone,door:key==='KeyE'&&ticket?doorRequest(w,id):undefined,loot:key==='KeyE'&&ticket?lootRequest(w,id):undefined,aiming,aimX:look.x,aimY:look.y,run:keys.has('ShiftLeft'),slow:keys.has('KeyC'),quiet:keys.has('KeyZ'),resist:keys.has('Space'),autoResist:localStorage.getItem('autoResist')==='true',viewRadius}
  if(key)ws.send(JSON.stringify(packet));else sendControl(packet)
 }
 window.addEventListener('rotline-resist-mode',()=>send())
 window.addEventListener('resize',()=>{if(w&&!$('hud').hidden)draw();send()})
 onkeydown=e=>{
+ // Native Enter/Space activate a focused HUD action button exactly once.
+ // Tab inside this region is real keyboard navigation, not bag toggling.
+ if(usePrompt.owns(e.target)&&['Enter','Space','Tab'].includes(e.code)){
+  if(e.repeat&&e.code!=='Tab')e.preventDefault()
+  return
+ }
  if(e.repeat)return
  if(e.code==='F2'){e.preventDefault();textSize(!document.body.classList.contains('large'));return}
  if(!w||$('hud').hidden||document.hidden||career.shown())return
@@ -304,7 +355,7 @@ onkeydown=e=>{
   pack.open(w.players[id].hp);draw();return
  }
  if(reloadChoices.input(e.code)){e.preventDefault();return}
- if(actions.input(e.code)){e.preventDefault();return}
+ if(actions.input(e.code,e.shiftKey)){e.preventDefault();if(!actions.visible())draw();return}
  if(e.code==='AltLeft'||e.code==='Space'){e.preventDefault()}
  if(e.code==='Tab'){
   e.preventDefault()
@@ -316,10 +367,18 @@ onkeydown=e=>{
   bag=!bag
  }
  if(e.code==='KeyR'&&!showMap){
-  e.preventDefault();reloadChoices.begin(()=>{aiming=false;actions.close();keys.clear();send();bag=false});return
+  e.preventDefault();actions.close();reloadChoices.begin(()=>{aiming=false;actions.close();keys.clear();send();bag=false});return
  }
- if(e.code==='KeyE'&&w.geo?.interiors&&!showMap&&!w.players[id].job){
-  actions.begin(()=>{aiming=false;keys.clear();send();bag=false})
+ if(e.code==='KeyE'&&!showMap){
+  e.preventDefault();reloadChoices.close()
+  const actor=w.players[id],context=readContext()
+  if(context.allowed){
+   actions.begin(context.primary,showContextMenu)
+  }else if(actor.job||actor.packing||actor.vital.job||actor.vital.drag||actor.wake){
+   // Escape has the same existing cancel/release/wake semantics, but
+   // cannot become a fresh E interaction if the job finished in transit.
+   send('Escape')
+  }else if(context.primary)submitContext(context.primary)
   return
  }
  if(bag&&['ArrowUp','ArrowDown'].includes(e.code)){
@@ -335,7 +394,7 @@ onkeydown=e=>{
   actions.close();bag=false;showMap=showFloor=false
  }
  if(e.code==='KeyM'){
-  aiming=false;actions.close();showMap=!showMap;showFloor=false;keys.clear();send();draw();return
+  aiming=false;actions.close();reloadChoices.close();showMap=!showMap;showFloor=false;keys.clear();send();draw();return
  }
  if(showMap){
   if(!showFloor&&scene&&ws.readyState===1){
@@ -355,6 +414,7 @@ onkeydown=e=>{
  if(e.code==='KeyQ')angle--
  if(e.code==='KeyX')angle++
  if(e.code==='KeyQ'||e.code==='KeyX')draw()
+ if(actions.pending()&&['KeyP','KeyY','KeyN','Digit1','Digit2','Digit3','Digit4','Digit5','KeyT','KeyF','KeyG','KeyH','KeyV','KeyB','KeyL','Space'].includes(e.code))actions.cancelPending()
  keys.add(e.code)
  if(['KeyP','KeyY','KeyN','Digit1','Digit2','Digit3','Digit4','Digit5','KeyT','KeyE','KeyF','KeyR','KeyG','KeyH','KeyV','KeyB','KeyL','Space'].includes(e.code)){send(e.code);if(e.code==='Space')send()}
  else send()
@@ -362,7 +422,10 @@ onkeydown=e=>{
 onkeyup=e=>{
  keys.delete(e.code)
  if(pack.shown()||career.shown()||health.shown())return
- if(e.code==='KeyE'&&actions.release())send('KeyE')
+ if(e.code==='KeyE'){
+  const tap=actions.release()
+  if(tap?.value)submitContext(tap.value)
+ }
  if(e.code==='KeyR'&&reloadChoices.release())send('KeyR')
  send()
 }
@@ -383,8 +446,8 @@ canvas.oncontextmenu=e=>e.preventDefault()
 canvas.onmousedown=e=>{
  mouse={x:e.clientX,y:e.clientY}
  if(document.hidden||showMap||actions.visible()||reloadChoices.visible()||pack.shown()||career.shown()||health.shown())return
- if(e.button===2){e.preventDefault();aiming=true;send()}
- else if(e.button===0)send('hit')
+ if(e.button===2){actions.cancelPending();e.preventDefault();aiming=true;send()}
+ else if(e.button===0){actions.cancelPending();send('hit')}
 }
 window.addEventListener('mouseup',e=>{if(e.button===2&&aiming){aiming=false;send()}})
 canvas.onwheel=e=>{
@@ -446,12 +509,13 @@ function paintPresentation(updateHud:boolean){
 }
 function drawFrame(updateHud:boolean){
  const p=w.players[id],W=innerWidth,H=innerHeight,k=zoom
- let muzzleBlocked=false
+ let muzzleBlocked=false,nearContext:ReturnType<typeof readContext>|undefined
  if(canvas.width!==W||canvas.height!==H){canvas.width=W;canvas.height=H}
  if(updateHud||!routeFrame){
   $('hud').classList.toggle('mapOpen',showMap)
   $('osmCredit').hidden=!(showMap&&(scene?.map.header.kind==='osm'||regions[w.region]))
-  actions.update(w,id)
+  nearContext=readContext()
+  actions.update(w,id,nearContext.options,nearContext.allowed)
   const goal=target(w,id),names=localNames(w),f=floorAt(w,p),course=f?guideTo(w,id,f,goal.p):undefined
   routeFrame={goal,names,f,course}
  }
@@ -789,17 +853,15 @@ function drawFrame(updateHud:boolean){
  if(p.carry?.cart)status.push('Тележка · проход от 0,9 м')
  if(p.notice&&p.notice.until>w.t)status.push(p.notice.text)
  if(status.length)$('task').append((f?'':'\n')+status.join('\n'))
- const act=interaction(w,id),use=$('use')
- const busy=p.job??p.packing??p.vital.job
- use.classList.toggle('busy',!!busy)
- if(busy){
-  const progress=(w.t-busy.start)/Math.max(1,busy.until-busy.start)
-  use.style.setProperty('--done',Math.min(100,progress*100)+'%')
-  use.textContent='Esc   Прервать    ·    '+((busy.until-w.t)/20).toFixed(1).replace('.',',')+' с'
- }else if(p.vital.down)use.textContent='H  Помощь · WASD ползти · осталось '+Math.ceil((p.vital.down.until-w.t)/20)+' с'
- else if(p.vital.deceased)use.textContent='H  Создать нового героя'
- else if(Object.values(w.players).some(a=>a.vital.down&&dist(a,p)<=1.4&&visible(w,p,a,false)))use.textContent='H  Спасти напарника'
- else use.textContent=act&&!actions.visible()?'E　'+act.label:''
+ const near=nearContext??readContext(),busy=p.job??p.packing??p.vital.job
+ if(p.vital.down)usePrompt.message('H  Помощь · WASD ползти · осталось '+Math.max(0,Math.ceil((p.vital.down.until-w.t)/20))+' с')
+ else if(p.vital.deceased)usePrompt.message('H  Создать нового героя')
+ else if(busy){
+  const label=p.job?roomPhase(p.job.op):p.packing?.label??p.vital.job?.label??'Действие'
+  usePrompt.busy(label,(busy.until-w.t)/20,(w.t-busy.start)/Math.max(1,busy.until-busy.start))
+ }else if(p.vital.drag)usePrompt.message('E · Оставить тело')
+ else if(Object.values(w.players).some(a=>a.vital.down&&dist(a,p)<=1.4&&visible(w,p,a,false)))usePrompt.message('H  Спасти напарника')
+ else usePrompt.context(near.primary,near.options.length,actions.visible())
  const stats='Бодрость '+Math.ceil(p.alertness)+'   Силы '+Math.ceil(p.energy)+'   Вода '+Math.ceil(p.water)+'   Сытость '+Math.ceil(p.food)
  const warnings=[
  p.alertness<10?'Недосып · бег рывками':'',
@@ -839,5 +901,6 @@ function drawFrame(updateHud:boolean){
  c.restore()
  }
 }
+
 
 

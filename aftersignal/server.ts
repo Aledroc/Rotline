@@ -26,7 +26,7 @@ import {existsSync,readFileSync,writeFileSync,renameSync,unlinkSync} from 'node:
 import {WebSocketServer} from 'ws'
 import {serve} from './http-static.ts'
 import {locationKey,legacyLocationKey} from "./earth.ts"
-import {cfg,give,answer,lootRequest,doorRequest,district,spawnHero,stepRoom,clear,action,type Input,type World} from './sim.ts'
+import {cfg,give,answer,lootRequest,doorRequest,district,spawnHero,stepRoom,clear,action,matchesPrimaryContext,type Input,type World} from './sim.ts'
 import {traversable} from './worldgen/scene.ts'
 import {advancePopulationClock} from './infected/population.ts'
 import {createTickProfiler} from './profiling/tick.ts'
@@ -274,10 +274,16 @@ function join(ws:import('ws').WebSocket,req:import('node:http').IncomingMessage)
  if(key==='RoomUse'){
   const intent=message.intent
   if(!scene||!intent||typeof intent.subject!=='string'||typeof intent.op!=='string'||
-   !Number.isSafeInteger(intent.rev)||last===w.t||!useRoom(w,id,intent)){
+   !Number.isSafeInteger(intent.rev)||intent.choice!==undefined&&(typeof intent.choice!=='string'||intent.choice.length>2048)||last===w.t||!useRoom(w,id,intent)){
    ws.send(JSON.stringify({conflict:'room'}));return
   }
   dirty=true;last=w.t;return
+ }
+ // New clients bind the primary interaction selected at keydown/click.
+ // Legacy KeyE clients retain the existing door/loot guards. This is only
+ // a compare-and-reject: actions and all reach/revision rules stay server-owned.
+ if(key==='KeyE'&&message.context!==undefined&&!matchesPrimaryContext(w,id,message.context)){
+  ws.send(JSON.stringify({conflict:'context'}));return
  }
  if(key==='KeyE'&&door){
  const expected=doorRequest(w,id)
@@ -295,7 +301,9 @@ function join(ws:import('ws').WebSocket,req:import('node:http').IncomingMessage)
  if(key){
   if(last===w.t)return
   if(key==='hit')control.run=false
-  action(w,id,key,{x,y},head===true,isHitZone(message.hitZone)?message.hitZone:undefined,Math.random,key==='KeyR'?message.reloadSource:undefined);dirty=true;last=w.t
+  const appliedAction=action(w,id,key,{x,y},head===true,isHitZone(message.hitZone)?message.hitZone:undefined,Math.random,key==='KeyR'?message.reloadSource:undefined,key==='KeyE'?message.context:undefined)
+  if(appliedAction===false){ws.send(JSON.stringify({conflict:'context'}));return}
+  dirty=true;last=w.t
  }else inputs.set(id,{x,y,run:!!run,slow:!!slow,quiet:message.quiet===true,resist:control.resist,autoResist:control.autoResist,viewRadius:control.viewRadius,tiles})
  if(seq!==undefined)applied.set(ws,seq)
  }catch(error){
@@ -425,4 +433,5 @@ setInterval(()=>{
 const port=Number(process.env.PORT||process.env.SERVER_PORT||(production?10178:5173))
 const host=process.env.BIND_HOST||(production?'0.0.0.0':'127.0.0.1')
 server.listen(port,host,()=>console.log('Rotline • http://'+host+':'+port))
+
 

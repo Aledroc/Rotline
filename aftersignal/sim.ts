@@ -45,7 +45,8 @@ import {decay,coldLoss} from './inventory/climate.ts'
 import {readyActor,initialize,balanceWeapon,spendRound,putCase,takeSite,installSource,recover,recoverOffline} from './inventory/state.ts'
 import {carrying,grant,handover,personal,remove,notify} from './inventory/actors.ts'
 import type {Equipment,Ledger,GroundItem} from './inventory/model.ts'
-import {defaultRoomOption,roomPrompt,portalOptions,cancelRoomJob,workRoom,usableBed} from './interiors/actions.ts'
+import {defaultRoomOption,roomPrompt,portalOptions,cancelRoomJob,workRoom,usableBed,type Option} from './interiors/actions.ts'
+import {contextId,type PrimaryTicket} from './interiors/context.ts'
 import {INTERIOR_VERSION,type IndoorHero} from './interiors/model.ts'
 import {weapon,beginReload,interrupt,advanceReload,stripWeapon} from './reload.ts'
 import {campaign,mission,missionAction,updateCampaign,hour} from './campaign.ts'
@@ -228,38 +229,38 @@ export function locker(seed:string,tutorial=false){
  }
  return result
 }
-export function interaction(w:World,id:string){
+export function interaction(w:World,id:string,options?:Option[]):(PrimaryTicket & {run:()=>unknown})|undefined{
  const p=w.players[id],van=w.sites[1]
  if(p.hp<=0||p.vital.drag)return
- if(p.packing)return {label:'Прервать действие',run:()=>stopInventory(w,id)}
- if(p.job)return {label:'Прервать действие',run:()=>cancelRoomJob(w,p)}
- if(w.driver===id)return {label:'Выйти',run:()=>{w.driver=''}}
- const offline=Object.values(w.players).find(a=>!a.online&&Object.values(a.bag).some(Boolean)&&dist(a,p)<2&&visible(w,p,a,false))
- if(offline)return {label:'Забрать вещи ушедшего героя',run:()=>{
+ if(p.packing)return {context:contextId('cancel-inventory',p.packing.start,p.packing.label),label:'Прервать действие',run:()=>stopInventory(w,id)}
+ if(p.job)return {context:contextId('cancel-room',p.job.subject,p.job.op,p.job.start,p.job.rev),label:'Прервать действие',run:()=>cancelRoomJob(w,p)}
+ if(w.driver===id)return {context:contextId('exit-vehicle',van.id),label:'Выйти',run:()=>{w.driver=''}}
+ const departed=Object.entries(w.players).find(([,a])=>!a.online&&Object.values(a.bag).some(Boolean)&&dist(a,p)<2&&visible(w,p,a,false))
+ if(departed)return {context:contextId('recover-offline',departed[0]),label:'Забрать вещи ушедшего героя',run:()=>{
   readyActor(w,id)
-  const holder=Object.keys(w.players).find(k=>w.players[k]===offline)!
+  const [holder,offline]=departed
   const mag=offline.magDef??'ammo_08'
   if(magazineSpec(mag)&&(offline.inserted||offline.hand>=0))
    packLoadedMagazine(w.store!,holder,mag,offline.hand>=0?offline.hand:offline.ammo-Number(offline.chamber))
   stripWeapon(offline);recoverOffline(w,id,holder)
  }}
  const body=w.dead.find(b=>movable(b)&&dist(p,b)<2&&visible(w,p,b,false))
- if(body)return {label:'Поднять рюкзак',run:()=>{readyActor(w,id);recover(w,id,body)}}
+ if(body)return {context:contextId('recover-body',body.root,body.record,body.x,body.y,body.level),label:'Поднять рюкзак',run:()=>{readyActor(w,id);recover(w,id,body)}}
  if(w.geo){
   const entry=nearbyDoor(w,p)
   if(entry){
    if(w.geo.interiors){
-    const choices=portalOptions(w,id,entry)
+    const choices=options?options.filter(o=>o.subject===entry.id):portalOptions(w,id,entry)
     return roomPrompt(w,id,choices.find(o=>!o.manual)??choices[0])
    }
    const open=isOpen(w,entry)
-   return {label:open?'Закрыть дверь':'Открыть дверь',run:()=>{
+   return {context:contextId('portal',entry.id,open,w.geo.changes[entry.id]?.rev??0),label:open?'Закрыть дверь':'Открыть дверь',run:()=>{
     if(isOpen(w,entry)!==open||open&&!doorwayFree(entry,[...Object.values(w.players),...w.mobs]))return
     setOpen(w,entry,!open)
    }}
   }
   const plan=extraChest(w,p)
-  if(plan)return {label:'Обыскать • '+roleName(plan.uses[0]?.kind),run:()=>{
+  if(plan)return {context:contextId('search-plan',plan.id,w.geo.changes[plan.id]?.rev??0),label:'Обыскать • '+roleName(plan.uses[0]?.kind),run:()=>{
    if(w.geo!.changes[plan.id]?.empty)return
    change(w,plan.id,{empty:true})
    readyActor(w,id)
@@ -270,38 +271,53 @@ export function interaction(w:World,id:string){
  }
  for(const [i,s] of w.sites.entries()){
  if(i===1)continue
- if(!w.geo&&dist(p,door(s))<2.35)return {label:s.open?'Закрыть дверь':'Открыть дверь',run:()=>{
+ if(!w.geo&&dist(p,door(s))<2.35)return {context:contextId('legacy-door',s.id,s.open),label:s.open?'Закрыть дверь':'Открыть дверь',run:()=>{
  if(s.open&&[...Object.values(w.players),...w.mobs].some(a=>Math.abs(a.x-s.x)<1.7&&Math.abs(a.y-s.y+6)<.4))return
  s.open=!s.open}}
- if(i===4&&!w.caseTaken&&withinReach(w,p,caseSpot(w),1.6))return {label:'Взять термокейс • холод на 6 ч',run:()=>{
+ if(i===4&&!w.caseTaken&&withinReach(w,p,caseSpot(w),1.6))return {context:contextId('case',s.id),label:'Взять термокейс • холод на 6 ч',run:()=>{
  if(w.caseTaken)return
  readyActor(w,id);takeSite(w,id,4,true)
  }}
  if(!withinReach(w,p,i===4?serviceSpot(w):s))continue
- if(i===4&&!s.empty)return {label:'Взять резервный блок • 9 кг',run:()=>{if(s.empty)return;readyActor(w,id);takeSite(w,id,4)}}
- if(i>=5&&!s.empty)return {label:"Обыскать дом",run:()=>{if(s.empty)return;readyActor(w,id);s.empty=true;grant(w,id,i%2?"drink_01":"pantry_07",1)}}
- if(!s.empty)return {label:'Обыскать • '+localNames(w)[i],run:()=>{if(s.empty)return
+ if(i===4&&!s.empty)return {context:contextId('reserve',s.id),label:'Взять резервный блок • 9 кг',run:()=>{if(s.empty)return;readyActor(w,id);takeSite(w,id,4)}}
+ if(i>=5&&!s.empty)return {context:contextId('search-site',s.id),label:"Обыскать дом",run:()=>{if(s.empty)return;readyActor(w,id);s.empty=true;grant(w,id,i%2?"drink_01":"pantry_07",1)}}
+ if(!s.empty)return {context:contextId('search-site',s.id),label:'Обыскать • '+localNames(w)[i],run:()=>{if(s.empty)return
   readyActor(w,id)
   if(takeSite(w,id,i)&&i===3&&!w.geo?.interiors)
    for(const item of locker(w.store!.seed+'|police',true))grant(w,id,item,1)}}
  if(!i){
- if(!w.power&&p.bag.power_05)return {label:'Подключить блок • 600 Вт·ч',run:()=>{readyActor(w,id);installSource(w,id,'power_05')}}
- if(!w.stored&&p.bag.clinic_12)return {label:'Убрать кейс в холодильник',run:()=>{
+ if(!w.power&&p.bag.power_05)return {context:contextId('install-block',s.id),label:'Подключить блок • 600 Вт·ч',run:()=>{readyActor(w,id);installSource(w,id,'power_05')}}
+ if(!w.stored&&p.bag.clinic_12)return {context:contextId('store-case',s.id),label:'Убрать кейс в холодильник',run:()=>{
  readyActor(w,id);putCase(w,id)
  }}
- if(w.power&&!w.charge)return {label:'Аварийная подзарядка • 60 Вт·ч',run:()=>{w.charge=60}}
- if(!w.sent&&w.stored&&ready(w))return {label:'Выйти в эфир',run:()=>{w.sent=true}}
+ if(w.power&&!w.charge)return {context:contextId('emergency-power',s.id),label:'Аварийная подзарядка • 60 Вт·ч',run:()=>{w.charge=60}}
+ if(!w.sent&&w.stored&&ready(w))return {context:contextId('send-signal',s.id),label:'Выйти в эфир',run:()=>{w.sent=true}}
  }
  }
  const job=missionAction(w,id)
- if(job&&visible(w,p,mission(w,id).p,false))return job
+ if(job){
+  const goal=mission(w,id).p
+  if(visible(w,p,goal,false))return {...job,context:contextId('campaign',job.label,goal.x,goal.y,(goal as Position).level)}
+ }
  if(dist(p,van)<3.2&&!w.driver&&visible(w,p,van)){
  const repair=p.bag.auto_01&&p.bag.tools_04
- return {label:w.fixed?'Сесть за руль':repair?'Установить батарею':'Нужна батарея из мастерской',run:()=>{
+ return {context:contextId('van',van.id,w.fixed,!!repair),label:w.fixed?'Сесть за руль':repair?'Установить батарею':'Нужна батарея из мастерской',
+  reason:!w.fixed&&!repair?'Нужна батарея из мастерской':undefined,run:()=>{
  if(w.fixed){w.driver=id;Object.assign(p,{x:van.x,y:van.y})}
  else if(repair){readyActor(w,id);installSource(w,id,'auto_01')}
  }}}
- if(w.geo?.interiors)return roomPrompt(w,id,defaultRoomOption(w,id))
+ if(w.geo?.interiors)return roomPrompt(w,id,defaultRoomOption(w,id,options))
+}
+/** Optional new-client E intent: compare with the authoritative current
+ * primary before invoking action(). Never execute a client-supplied target. */
+export function matchesPrimaryContext(w:World,id:string,token:unknown){
+ const p=w.players[id]
+ if(typeof token!=='string'||token.length>2048||!p?.online||p.hp<=0||p.vital.down||p.vital.deceased||
+    p.vital.job||p.vital.drag||p.wake||p.push||p.swing||p.packing||p.job||p.reloading||p.clearJam||
+    p.cycleWeapon||p.singleLoad||p.longReload||p.magPrep||
+    w.mobs.some(m=>m.grasp?.target===id||m.grab?.target===id))return false
+ const a=interaction(w,id)
+ return !!a&&a.context===token&&!a.reason&&!a.intent
 }
 export function canGive(w:World,from:string,to:string,item:string){
  const a=w.players[from],b=w.players[to]
@@ -333,8 +349,11 @@ export function canSleep(w:World,p:Hero){
  return p.hp>0&&!p.vital.drag&&(withinReach(w,p,bed(w),2.4)||!!usableBed(w,p))&&!p.body.some(b=>b.loss)&&p.food>5&&p.water>5&&
  !w.mobs.some(z=>dist(z,p)<10&&visible(w,z,p))&&!w.campaign.carrier
 }
-export function action(w:World,id:string,key:string,aim:Point,head=false,zone?:HitZone,random=Math.random,reloadChoice?:unknown){
+export function action(w:World,id:string,key:string,aim:Point,head=false,zone?:HitZone,random=Math.random,reloadChoice?:unknown,expectedContext?:unknown){
  const p=readyActor(w,id)
+ // Recheck after the inventory's authoritative normalization, before a
+ // key can cancel a job or execute any newly available primary.
+ if(key==='KeyE'&&expectedContext!==undefined&&!matchesPrimaryContext(w,id,expectedContext))return false
  if(p.vital.job){delete p.vital.job;p.vital.revision++;if(key!=='hit')return}
  if(p.hp<=0)return
  if(p.swing){if(key==='Escape')delete p.swing;return}
@@ -922,5 +941,6 @@ export function district(key:string,scene?:Scene,rules?:Rules){
  checkLots(w)
  return w
 }
+
 
 

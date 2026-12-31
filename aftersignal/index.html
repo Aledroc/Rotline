@@ -85,6 +85,25 @@ body.large #credits,body.large #credits button{font-size:1.35rem}
 #actions button.active,#reloadChoices button.active{border-color:#ffbf6a}
 #use{background:#0b1c20ee;line-height:1.4;padding:.78em 1em}
 #use.busy{background:linear-gradient(to right,#264d44f2 var(--done),#0b181cf2 var(--done));border-color:#8debc4}
+#use [hidden]{display:none!important}
+#use .context-buttons{display:flex;flex-wrap:wrap;gap:.45em;align-items:center}
+#use button{padding:.52em .7em;font:600 .9em/1.26 Arial;max-width:100%;overflow-wrap:anywhere}
+#use .context-primary{background:#203b3d;color:#eef6e8;border-color:#82c3b4}
+#use .context-more{color:#c6ded2;background:#14282d;border-color:#4e7471}
+#use .context-stop{margin-left:.6em;color:#e9dfc5;padding:.38em .6em}
+#use .context-primary:disabled{color:#c2c7bd;background:#17262a;border-color:#405553;cursor:default}
+#use.context-blocked{border-color:#d5a77e}
+#use .context-detail{display:block;color:#a6c8bc;font:400 .78em/1.35 Arial;letter-spacing:normal;margin-top:.4em;white-space:normal}
+#use.context-blocked .context-detail,#actions .context-feedback{color:#ffb77c}
+#actions .context-feedback:empty{display:none}
+#actions .context-list{outline:none}
+#actions button:focus-visible,#use button:focus-visible{outline:2px solid #ffbf6a;outline-offset:2px;border-color:#ffbf6a}
+#actions button.active[aria-disabled=true]{border-color:#c49b71}
+@media(max-width:700px){
+ #actions{right:12px;width:min(434px,calc(100vw - 24px));max-height:70vh;padding:12px}
+ #use{max-width:calc(100vw - 24px);max-height:26vh;padding:.55em .65em}
+ #use .context-buttons{gap:.3em}
+}
 #task .place{display:block;margin-top:8px;font-size:.88em;color:#a1e2c9}
 body.large #keys{font-size:1.31rem;padding:10px 24px}
 @media(min-height:660px){#actions{max-height:72vh}}
@@ -102,7 +121,7 @@ body.large #keys{font-size:1.31rem;padding:10px 24px}
 <button id="enter">Войти в мир &nbsp; →</button>
 <p id="info">Учебный район · Тестовая геометрия · 1–4 игрока</p></section>
 <footer><button id="sources">Авторы и источники</button>18:20 &nbsp; // &nbsp; ДЕНЬ 01</footer></div>
-<div id="hud" hidden><aside id="task"></aside><aside id="clock"></aside><aside id="keys">WASD движение · Shift бег · E действие / удержать — выбор · Alt подсветка · G шум · ПКМ прицел · ЛКМ бой · Пробел толчок · R зарядить / удержать — выбор · H здоровье · 5 бинт · T сон · F свет · Q/X камера · I инвентарь · J навыки · Z тихий шаг · Tab сводка · M карта · F2 текст</aside><aside id="use"></aside><aside id="bag"></aside><aside id="actions" aria-label="Действия рядом" hidden></aside><aside id="reloadChoices" aria-label="Источник перезарядки" hidden></aside></div>
+<div id="hud" hidden><aside id="task"></aside><aside id="clock"></aside><aside id="keys">WASD движение · Shift бег · E действие / удержать — выбор · Alt подсветка · G шум · ПКМ прицел · ЛКМ бой · Пробел толчок · R зарядить / удержать — выбор · H здоровье · 5 бинт · T сон · F свет · Q/X камера · I инвентарь · J навыки · Z тихий шаг · Tab сводка · M карта · F2 текст</aside><aside id="use" aria-label="Действие рядом"></aside><aside id="bag"></aside><aside id="actions" aria-label="Действия рядом" hidden></aside><aside id="reloadChoices" aria-label="Источник перезарядки" hidden></aside></div>
 <button id="injuryHint" hidden type="button" aria-label="Открыть здоровье"></button>
 <dialog id="rulesWindow" class="personUI" aria-labelledby="rulesHeading">
  <header><h2 id="rulesHeading">Условия мира</h2><button class="dismiss" id="closeRules" aria-label="Закрыть условия">×</button></header>
@@ -224,3 +243,4 @@ body.large #keys{font-size:1.31rem;padding:10px 24px}
 <a href="/geo/manifest.json" download>Манифест снимка</a> · <a href="/geo/report.json" download>Отчёт обработки</a> · <a href="/LICENSES.md" download>Лицензии</a></p>
 <form method="dialog"><button>Вернуться</button></form></dialog>
 <script type="module" src="/client.ts"></script></html>
+

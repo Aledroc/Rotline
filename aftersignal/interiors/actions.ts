@@ -4,6 +4,7 @@ import {emit} from '../sound/events.ts'
 import {electrical} from '../characters/work.ts'
 import {level} from '../characters/growth.ts'
 import type {World} from '../sim.ts'
+import {choiceKey} from './context.ts'
 import {distance,byId} from '../worldgen/spatial.ts'
 import {axis,offset,nearest,leftNormal,lerp} from '../worldgen/shape.ts'
 import {change,doorwayFree,floorAt,isOpen,localWalls,planAt,pointOf,sceneOf,setOpen,traversable,type Piece,type Position} from '../worldgen/scene.ts'
@@ -15,7 +16,7 @@ import {palette} from './presets.ts'
 import type {Fixture,Interior} from './model.ts'
 
 type Character=World['players'][string]
-export type Intent={subject:string,op:string,rev:number}
+export type Intent={subject:string,op:string,rev:number,choice?:string}
 export type Option=Intent & {
  label:string,object:string,seconds:number,noise:number,hands:0|1|2,tool?:string,reason?:string,
  point:Position,dist:number,manual?:boolean,execute:()=>void
@@ -230,8 +231,10 @@ export function roomOptions(w:World,id:string){
  return list.sort((a,b)=>a.dist-b.dist||a.subject.localeCompare(b.subject,'en'))
 }
 export const intentOf=({subject,op,rev}:Intent):Intent=>({subject,op,rev})
+export const exactIntentOf=(option:Option):Intent=>({...intentOf(option),choice:choiceKey(option)})
+const selectedJobs=new WeakMap<object,string>()
 function match(w:World,id:string,intent:Intent){
- return roomOptions(w,id).find(x=>x.subject===intent.subject&&x.op===intent.op&&x.rev===intent.rev)
+ return roomOptions(w,id).find(x=>x.subject===intent.subject&&x.op===intent.op&&x.rev===intent.rev&&(intent.choice===undefined||choiceKey(x)===intent.choice))
 }
 export function cancelRoomJob(w:World,p:Character,reason='Действие прервано'){
  if(!p.job)return
@@ -248,6 +251,7 @@ export function useRoom(w:World,id:string,intent:Intent){
  const {x,y,level}=p
  if(option.seconds){
   p.job={...intentOf(option),until:w.t+Math.ceil(option.seconds*20),start:w.t,origin:{x,y,level},damage:p.hp}
+  if(intent.choice!==undefined)selectedJobs.set(p.job,intent.choice)
   if(option.op==='force')event(w,p,'scrape',option.noise)
  }else{
   option.execute()
@@ -265,22 +269,24 @@ export function workRoom(w:World,id:string,moving:boolean){
  }
  if(job.op==='force'&&(w.t-job.start)%20===0)event(w,p,'scrape',26)
  if(w.t<job.until)return false
- const option=match(w,id,job)
+ const option=match(w,id,{...job,choice:selectedJobs.get(job)})
  if(!option||option.reason){cancelRoomJob(w,p,option?.reason??'До цели не дотянуться');return true}
  delete p.job
  option.execute()
  event(w,option.point,'use',option.noise)
  return true
 }
-export function defaultRoomOption(w:World,id:string){
- const options=roomOptions(w,id)
+export function defaultRoomOption(w:World,id:string,options=roomOptions(w,id))
  return options.find(o=>!o.manual&&!o.reason)??options.find(o=>!o.manual)??options.find(o=>o.op==='force')
 }
 export function roomPrompt(w:World,id:string,option?:Option){
  const p=w.players[id]
  if(!option)return
+ const details={context:choiceKey(option),detail:option.label,seconds:option.seconds,noise:option.noise,hands:option.hands}
  if(option.op==='force'||option.op==='unlock'&&option.reason)return {
-  label:'Заперто · удерживайте E',run:()=>note(w,p,'Нужен подходящий ключ. Удерживайте E для шумного вскрытия.')}
+  ...details,label:'Заперто · удерживайте E',reason:option.reason??'Нужен подходящий ключ. Выберите способ вскрытия.',
+  run:()=>note(w,p,'Нужен подходящий ключ. Удерживайте E для шумного вскрытия.')}
  const label=option.reason??option.label
- return {label,intent:intentOf(option),run:()=>useRoom(w,id,option)}
+ return {...details,label,reason:option.reason,intent:exactIntentOf(option),run:()=>useRoom(w,id,exactIntentOf(option))}
 }
+
