@@ -56,11 +56,13 @@ export function samples(kind:keyof typeof sounds,variant:number,rate:number){
  }
  return data
 }
-export function contacts(ac:AudioContext){
+export function contacts(ac:AudioContext,maxVoices=32){
+ // The caller reserves one machinery source and at most four ambience loops.
+ const budget=Math.max(1,Math.min(32,maxVoices))
  const cache=new Map<string,AudioBuffer>(),last=new Map<string,number>(),voices=new Set<AudioBufferSourceNode>()
  function play(w:World,id:string,angle:number,e:Cue){
   const p=w.players[id],distance=e.cost??dist(p,e),radius=e.radius??(e.type==='shot'?110:40)
-  if(voices.size>=32||distance>radius||ac.state!=='running')return
+  if(voices.size>=budget||distance>radius||ac.state!=='running')return
   const kind=texture(e)
   let n=e.seq%6
   if(n===last.get(kind))n=(n+1)%6

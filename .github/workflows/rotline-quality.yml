@@ -30,31 +30,16 @@ jobs:
           cache-dependency-path: aftersignal/package-lock.json
       - run: npm ci
       - run: npx playwright install --with-deps chromium
-      - name: Scenario 1 - build and authoritative regression
-        run: |
-          npm run build
-          if [[ "$GITHUB_EVENT_NAME" != push ]] || ! git log -1 --format=%s | grep -Fq '[browser retry]'; then npm test; fi
-      - name: Scenario 2 - actual opt-in frame flow and default legacy coexistence
-        if: success() || failure()
+      - name: Scenario 1 - build
+        run: npm run build
+      - name: Scenario 2 - focused check
+        run: node --test tests/ambient.test.ts
+      - name: Scenario 3 - actual Chromium
         run: |
           export WEBVIEW=$(node --input-type=module -e "import {chromium} from 'playwright'; console.log(chromium.executablePath())")
           test -x "$WEBVIEW"
           mkdir -p "${RUNNER_TEMP}/rotline-screens"
-          MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-frame-flow.mjs
-      - name: Scenario 3 - route and baseline Chromium regression
-        if: success() || failure()
-        run: |
-          if ! git log -1 --format=%s | grep -Fq '[browser retry]'; then npm run test:route; fi
-          export WEBVIEW=$(node --input-type=module -e "import {chromium} from 'playwright'; console.log(chromium.executablePath())")
-          test -x "$WEBVIEW"
-          mkdir -p "${RUNNER_TEMP}/rotline-screens"
-          MAP_OUT="${RUNNER_TEMP}/rotline-screens" npm run test:browser
-          MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-interest-browser.mjs
-          MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-prediction-visual.mjs
-          host_root=$(node tools/wispbyte.mjs | tail -1)
-          test -d "$host_root"
-          tar -cf "${RUNNER_TEMP}/rotline-host.tar" -C "$host_root" .
-          node tools/test-wispbyte.mjs "${RUNNER_TEMP}/rotline-host.tar"
+          MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-ambience.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:

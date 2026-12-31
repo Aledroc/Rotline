@@ -7,6 +7,10 @@ import {healthPanel} from './survival/panel.ts'
 import {lossRate} from './survival/trauma.ts'
 import {newCues} from './sound/events.ts'
 import {contacts} from './sound/contact.ts'
+import {ambientAudio} from './sound/ambient.ts'
+import {ambientReader} from './sound/ambient-world.ts'
+import {ambienceMenu} from './sound/ambient-menu.ts'
+import {ambientLoopBudget} from './sound/ambient-model.ts'
 import {editor} from './characters/editor.ts'
 import {journal} from './characters/journal.ts'
 import {jobs,defaultLook} from './characters/catalog.ts'
@@ -159,6 +163,16 @@ const roster=editor(id,()=>selected(),()=>{
 const career=journal(packet=>{if(ws?.readyState===1)ws.send(JSON.stringify(packet))})
 const rules=gameRules(()=>selected())
 const health=healthPanel(id,packet=>{if(ws?.readyState===1)ws.send(JSON.stringify(packet))},roster.successor)
+let activeAtmosphere:ReturnType<typeof ambientAudio>|undefined
+const ambience=ambienceMenu(prefs=>activeAtmosphere?.settings(prefs))
+function toggleAmbience(){
+ if(ambience.shown()){ambience.close();return}
+ if(document.querySelector('dialog[open]'))return
+ aiming=false;keys.clear();actions.close();reloadChoices.close();send()
+ ambience.open()
+}
+$('ambienceStart').onclick=toggleAmbience
+$('ambienceHud').onclick=toggleAmbience
 function openHealth(){
  if(!w||ws?.readyState!==1||$('hud').hidden)return
  aiming=false;actions.close();reloadChoices.close();bag=false;showFloor=showMap=false;keys.clear();send()
@@ -222,7 +236,9 @@ function connectSession(url:string,region:string,epoch:number){
  keys.clear();aiming=false;actions.close();bag=false;showMap=showFloor=false;scene=undefined;mapView.zoom=region===TRAINING?6:1;mapView.x=mapView.y=0;mapView.directions=undefined
  $('hud').classList.remove('mapOpen')
  ac??=new AudioContext();ac.resume()
- const stream=newCues(),fx=contacts(ac)
+ const stream=newCues(),fx=contacts(ac,32-1-ambientLoopBudget)
+ const atmosphere=ambientAudio(ac,ambience.prefs()),listen=ambientReader()
+ activeAtmosphere=atmosphere
  const motor=ac.createOscillator(),volume=ac.createGain()
  let welcomed=0,finished=false,hiddenFrameAck=-1
  motor.frequency.value=64
@@ -242,8 +258,10 @@ function connectSession(url:string,region:string,epoch:number){
   if(finished)return
   finished=true;window.clearInterval(heartbeat)
   if(socket.readyState<2)try{socket.close(code===1000?1000:4000,code===1000?'Leaving':'Receive timeout')}catch{}
-  motor.stop();volume.disconnect();fx.close()
+  motor.stop();volume.disconnect();fx.close();atmosphere.close()
+  if(activeAtmosphere===atmosphere)activeAtmosphere=undefined
   if(ws!==socket)return
+  ambience.close()
   finishSession=undefined
   // Existing queued/held actions and prediction never cross transports. The
   // server's close path decides whether a previously sent action committed.
@@ -305,6 +323,8 @@ function connectSession(url:string,region:string,epoch:number){
  pack.update(actor.hp,w.t,attacked)
  if(attacked)career.close()
  for(const a of fresh)fx.play(w,id,angle,a)
+ const atmosphereState=listen(w,id,scene,skySample(w.t,w.region,w.geo?.seed),angle,performance.now())
+ if(atmosphereState)atmosphere.update(atmosphereState)
  const proximity=Math.max(0,1-dist(w.players[id],w.sites[0])/10)
  volume.gain.setTargetAtTime(cooling(w)?.045*proximity:0,ac.currentTime,.12)
  draw()
@@ -406,11 +426,13 @@ window.addEventListener('resize',()=>{if(w&&!$('hud').hidden)draw();send()})
 onkeydown=e=>{
  // Native Enter/Space activate a focused HUD action button exactly once.
  // Tab inside this region is real keyboard navigation, not bag toggling.
- if((usePrompt.owns(e.target)||e.target===$('leaveSession')||e.target===$('cancelReconnect'))&&['Enter','Space','Tab'].includes(e.code)){
+ if((usePrompt.owns(e.target)||e.target===$('leaveSession')||e.target===$('cancelReconnect')||e.target===$('ambienceStart')||e.target===$('ambienceHud'))&&['Enter','Space','Tab'].includes(e.code)){
   if(e.repeat&&e.code!=='Tab')e.preventDefault()
   return
  }
  if(e.repeat)return
+ if(e.code==='F4'&&!e.altKey&&!e.ctrlKey&&!e.metaKey){e.preventDefault();toggleAmbience();return}
+ if(ambience.shown()){if(e.code==='Escape'){e.preventDefault();ambience.close()}return}
  if(e.code==='F2'){e.preventDefault();textSize(!document.body.classList.contains('large'));return}
  if(!w||$('hud').hidden||document.hidden||career.shown())return
  if(health.shown()){
@@ -500,7 +522,7 @@ onkeydown=e=>{
 }
 onkeyup=e=>{
  keys.delete(e.code)
- if(pack.shown()||career.shown()||health.shown())return
+ if(pack.shown()||career.shown()||health.shown()||ambience.shown())return
  if(e.code==='KeyE'){
   const tap=actions.release()
   if(tap?.value)submitContext(tap.value)
@@ -524,7 +546,7 @@ canvas.onmousemove=e=>{
 canvas.oncontextmenu=e=>e.preventDefault()
 canvas.onmousedown=e=>{
  mouse={x:e.clientX,y:e.clientY}
- if(document.hidden||showMap||actions.visible()||reloadChoices.visible()||pack.shown()||career.shown()||health.shown())return
+ if(document.hidden||showMap||actions.visible()||reloadChoices.visible()||pack.shown()||career.shown()||health.shown()||ambience.shown())return
  if(e.button===2){actions.cancelPending();e.preventDefault();aiming=true;send()}
  else if(e.button===0){actions.cancelPending();send('hit')}
 }
