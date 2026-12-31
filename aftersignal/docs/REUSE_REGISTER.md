@@ -345,3 +345,5 @@ Q2.12 window layout: platform Web API pointer capture/localStorage, first-party 
 Q2.2 vehicle keys: PZ Build39, Spiffospaced, CDDA JSON flags referenced above. Reuse existing key/ledger/audio, no third-party code or art. Skills save-systems/survival-crafting.
 
 Q2.6 furnishing v3: CDDA MAPGEN/intermediate guide, PZ Taylorsville refs above. Conceptual room-role and clustering only, existing native placement/renderer/stock. No code or asset import. Skills procedural-gen, game-visuals, save-systems.
+
+Q2.6 fixture silhouettes: CDDA TILESET/MAPGEN, PZ Taylorsville, original existing Canvas primitives and validated identifiers. Skills create-game-assets/procedural-gen. No imported artwork.

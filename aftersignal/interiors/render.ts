@@ -8,6 +8,7 @@ import {unproject,corners,width,depth} from './geometry.ts'
 import {palette} from './presets.ts'
 import {centre} from './geometry.ts'
 import {roomFinish,type Finish} from './finishes.ts'
+import {furnitureLook} from './fixture-look.ts'
 import {kitchenStove,stoveTicks} from '../inventory/stove.ts'
 import type {Fixture,Interior,Partition,Zone} from './model.ts'
 
@@ -50,9 +51,7 @@ function model(w:World,v:Fixture,f:Interior,highlight:boolean,tools:DistrictTool
   rect(c,top,pts(l,d,r,t,h))
  }
  const mark=(a:number,b:number,u:number,v:number,h:number,col:string)=>rect(c,col,pts(a,b,u,v,h))
- const wood=['#c1a076','#755242','#533e33'] as const
- const metal=['#9caea9','#506668','#344b50'] as const
- const cloth=['#577d73','#305955','#274342'] as const
+ const look=furnitureLook(f,v),shape=look.shape,wood=look.wood,metal=look.metal,cloth=shape==='native'?['#577d73','#305955','#274342'] as const:look.fabric
  const red='#d37854',honey='#f0bd73',pale='#eedfbe',charcoal='#1c3338',sea='#70d2c3'
  const empty=state?.empty||v.binding==='main'&&siteFor(w,f.id)?.empty||
   v.binding==='case'&&w.caseTaken||v.binding==='service'&&w.sites[4].empty
@@ -93,53 +92,94 @@ function model(w:World,v:Fixture,f:Interior,highlight:boolean,tools:DistrictTool
   mark(.42,-.45,.58,-.2,.015,honey)
   rect(c,honey,[project(.26,-.23),project(.74,-.23),project(.5,-.05)])
  }else if(kind==='cot'){
-  const medical=f.zones.find(z=>z.id===v.room)?.floor==='medical'
-  for(const i of [0,.9])for(const j of [.05,.85])solid(i,j,i+.1,j+.09,0,.34,...metal)
-  solid(0,0,1,1,.28,Math.max(.34,high-.16),...metal)
-  solid(0,0,1,1,high-.16,high,pale,'#b3bfa9','#80928b')
-  solid(.28,.04,.97,.96,high,high+.022,medical?'#719c97':'#8c8269',medical?'#416b65':'#625c4e','#3f5b52')
-  for(let i=0;i<3;i++)mark(.34+i*.19,.06,.36+i*.19,.94,high+.023,medical?'#9ebcb0':'#b49d76')
-  solid(.035,.12,.225,.88,high,high+.09,'#f4efd6','#b9bca6','#9b9f8a')
-  solid(0,0,.035,1,.25,high+.2,...metal)
-  if(medical){
-   for(const y of [.04,.96]){line(c,'#72908c',k*.09,project(.32,y,high),project(.32,y,high+.24));line(c,'#72908c',k*.09,project(.92,y,high),project(.92,y,high+.24));line(c,'#b2c4b8',k*.09,project(.32,y,high+.23),project(.92,y,high+.23))}
-  }else solid(.96,0,1,1,.17,high+.14,...wood)
- }else if(kind==='couch'){
-  const medical=f.zones.find(z=>z.id===v.room)?.floor==='medical'
-  const fabric:readonly [string,string,string]=medical?['#78948e','#4e6864','#364e4b'] as const:['#b8a286','#806849','#625448'] as const
-  for(const i of [.05,.9])for(const j of [.07,.85])solid(i,j,i+.07,j+.07,0,.21,...metal)
-  solid(0,0,1,1,.18,.44,...fabric)
-  for(let i=0;i<3;i++)solid(.075+i*.285,.07,.35+i*.285,.84,.44,.55,...fabric)
-  solid(.025,.83,.975,.98,.46,high,...fabric)
-  solid(.015,.03,.075,.92,.35,.68,...fabric);solid(.925,.03,.985,.92,.35,.68,...fabric)
-  for(let i=1;i<3;i++)line(c,'#40564e',k*.04,project(.075+i*.285,.84,.61),project(.075+i*.285,.84,high))
- }else if(kind==='chair'||kind==='bench'){
-  for(const x of [.02,.87])solid(x,.13,x+.11,.86,0,.39,...metal)
-  solid(0,0,1,1,.35,.47,...wood)
-  if(kind==='chair'){
-   solid(.04,.04,.96,.96,.46,.54,...cloth)
-   solid(0,.84,1,1,.44,.96,...cloth)
+  const medical=shape==='clinical-rail'||shape==='clinical-platform',platform=shape==='platform-bed'||shape==='clinical-platform',iron=shape==='iron-bed'||shape==='clinical-rail'
+  const frame=iron||medical?metal:wood,blanket=look.fabric
+  if(platform){
+   solid(.05,.05,.95,.95,.14,high-.14,...frame)
+   if(!medical){const x=rightShown?.94:.06;for(const y of [.10,.55]){rect(c,wood[1],[project(x,y,.19),project(x,y+.36,.19),project(x,y+.36,.41),project(x,y,.41)]);line(c,pale,k*.04,project(x,y+.13,.31),project(x,y+.24,.31))}}
+  }else{
+   for(const i of [.05,.88])for(const j of [.07,.86])solid(i,j,i+.07,j+.07,0,.34,...frame)
+   solid(.03,.03,.97,.97,.28,high-.15,...frame)
   }
+  solid(.025,.035,.975,.965,high-.16,high,pale,'#b3bfa9','#80928b')
+  solid(.29,.05,.96,.95,high,high+.022,...blanket)
+  if(look.detail===1){for(const y of [.13,.47,.79])mark(.32,y,.93,y+.045,high+.025,blanket[0]);mark(.31,.05,.35,.95,high+.025,blanket[2])}
+  else if(look.detail===2){for(const x of [.39,.60,.81])mark(x,.07,x+.035,.93,high+.025,blanket[1]);mark(.29,.45,.96,.50,high+.025,blanket[0])}
+  else {mark(.32,.07,.38,.94,high+.025,blanket[0]);mark(.85,.07,.91,.94,high+.025,blanket[2])}
+  solid(.035,.14,.225,.86,high,high+.09,'#f4efd6','#b9bca6','#9b9f8a')
+  if(iron){
+   for(const x of [.02,.98]){for(const y of [.07,.93])solid(x-.015,y-.025,x+.015,y+.025,.22,high+.20,...metal);line(c,metal[0],k*.055,project(x,.07,high+.18),project(x,.93,high+.18));for(const y of [.27,.50,.73])line(c,metal[1],k*.045,project(x,y,high-.05),project(x,y,high+.17))}
+  }else if(shape==='slatted-bed'){
+   for(const x of [0,.96]){solid(x,.02,x+.04,.98,.20,high+.15,...wood);for(const y of [.12,.36,.61,.85])line(c,wood[0],k*.035,project(x,y,.43),project(x,y,high+.13))}
+  }else solid(0,.03,.07,.97,.22,high+.15,...frame)
+  if(medical){for(const y of [.04,.96]){line(c,metal[1],k*.075,project(.32,y,high),project(.32,y,high+.21));line(c,metal[1],k*.075,project(.92,y,high),project(.92,y,high+.21));line(c,metal[0],k*.075,project(.32,y,high+.21),project(.92,y,high+.21))}}
+ }else if(kind==='couch'){
+  const exam=shape==='exam-frame'||shape==='exam-padded',fabric=look.fabric
+  if(exam){
+   for(const i of [.05,.9])for(const j of [.08,.86])solid(i,j,i+.055,j+.06,0,high-.20,...metal)
+   if(shape==='exam-padded')solid(.08,.10,.92,.90,.12,high-.22,...metal)
+   solid(.01,.05,.99,.95,high-.18,high-.06,...fabric);solid(.04,.05,.29,.95,high-.06,high+.02,...fabric)
+   line(c,fabric[0],k*.045,project(.29,.08,high-.055),project(.29,.92,high-.055))
+  }else{
+   const woodArm=shape==='wood-arm-sofa',low=shape==='low-sofa',bottom=low?.08:.22,seat=low?.40:.49,arm=woodArm?.59:.67
+   if(low)solid(.04,.04,.96,.96,0,.13,...wood)
+   else for(const i of [.05,.9])for(const j of [.07,.85])solid(i,j,i+.07,j+.07,0,bottom,...(woodArm?wood:metal))
+   solid(.01,.02,.99,.98,bottom,seat-.07,...fabric)
+   const count=low?2:3,span=.84/count
+   for(let i=0;i<count;i++)solid(.08+i*span,.07,.08+(i+1)*span-.025,.82,seat-.07,seat+.055,...fabric)
+   solid(.03,.82,.97,.98,seat-.04,high,...fabric)
+   if(woodArm){for(const x of [.015,.925]){solid(x,.08,x+.06,.90,.25,arm,...wood);for(const y of [.10,.83])solid(x,y,x+.07,y+.05,bottom,.55,...wood)}}
+   else for(const x of [.015,.925])solid(x,.05,x+.06,.92,seat-.1,arm,...fabric)
+   for(let i=1;i<count;i++)line(c,fabric[2],k*.034,project(.08+i*span,.84,seat+.13),project(.08+i*span,.84,high))
+   if(look.detail===2){solid(.12,.59,.29,.82,seat+.06,seat+.13,wood[0],wood[1],wood[2]);solid(.73,.59,.89,.82,seat+.06,seat+.13,fabric[0],fabric[1],fabric[2])}
+  }
+ }else if(kind==='chair'||kind==='bench'){
+  const bench=kind==='bench',padded=shape==='padded-chair'||shape==='pad-bench',tubular=shape==='tubular-chair'||shape==='steel-bench',frame=tubular?metal:wood
+  if(tubular){for(const x of [.10,.85]){for(const y of [.13,.84])solid(x,y,x+.05,y+.05,0,.40,...metal);line(c,metal[0],k*.055,project(x,.13,.14),project(x,.84,.14))}}
+  else if(bench){for(const x of [.08,.83])solid(x,.13,x+.10,.86,0,.39,...frame)}
+  else for(const x of [.08,.83])for(const y of [.10,.84])solid(x,y,x+.08,y+.07,0,.39,...frame)
+  if(shape==='wood-slat'){for(let i=0;i<4;i++)solid(.025,.06+i*.225,.975,.22+i*.225,.36,.47,...wood)}
+  else solid(.02,.04,.98,.96,.35,.47,...frame)
+  if(padded)solid(.055,.07,.945,.93,.46,.55,...cloth)
+  if(!bench){
+   if(shape==='ladder-chair'){
+    for(const x of [.04,.88])solid(x,.84,x+.08,.95,.40,high,...wood)
+    for(const z of [.60,.75])solid(.11,.85,.89,.92,z,z+.07,...wood)
+   }else if(tubular){for(const x of [.10,.85])solid(x,.86,x+.05,.91,.43,high-.02,...metal);solid(.12,.82,.88,.93,.64,high-.02,...cloth)}
+   else {solid(.02,.82,.98,.98,.44,high,...cloth);for(const x of [.025,.91])solid(x,.08,x+.06,.85,.44,.64,...cloth)}
+  }else if(shape==='steel-bench'){for(const z of [.19,.31])line(c,metal[0],k*.04,project(.06,.10,z),project(.94,.10,z))}
  }else if(kind==='shower'){
   solid(0,0,1,1,0,.13,'#c7d0bc','#7c9a92','#54726d')
   mark(.09,.09,.91,.91,.14,'#adc4ba');mark(.43,.43,.57,.57,.145,'#547773')
   for(const x of [.02,.98]){line(c,'#536e6c',k*.075,project(x,.96,.13),project(x,.96,high));line(c,'#c5d3c7',k*.045,project(x,.96,high),project(x,.10,high))}
   line(c,'#798f87',k*.065,project(.5,.96,.4),project(.5,.96,high-.1));line(c,'#abbeb3',k*.065,project(.5,.96,high-.1),project(.5,.58,high-.1));solid(.43,.52,.57,.68,high-.16,high-.1,...metal)
-  const sideX=rightShown?.98:.02;rect(c,'#8eaea85b',[project(sideX,.13,.13),project(sideX,.96,.13),project(sideX,.96,high),project(sideX,.13,high)],'#6a8a82',k*.035)
+  const sideX=rightShown?.98:.02;rect(c,shape==='framed-shower'?'#a0beb067':'#8eaea85b',[project(sideX,.13,.13),project(sideX,.96,.13),project(sideX,.96,high),project(sideX,.13,high)],'#6a8a82',shape==='framed-shower'?k*.07:k*.035)
+  if(shape==='framed-shower')for(const y of [.18,.92])line(c,metal[1],k*.055,project(sideX,y,.13),project(sideX,y,high))
  }else if(kind==='sink'||kind==='dryer'){
-  solid(.04,.04,.96,.96,0,high*.8,...metal)
-  solid(0,0,1,1,high*.78,high,'#d1d9c4','#9dbab3','#76928b')
   if(kind==='dryer'){
-   const [x,y]=project(.5,side,.44)
-   for(const [col,rad] of [[charcoal,.33],['#99b3ae',.28],['#304d54',.255]] as const){
-    c.fillStyle=col;c.beginPath();c.ellipse(x,y,k*rad*.72,k*rad,0,0,7);c.fill()
+   solid(.04,.04,.96,.96,0,high-.08,...metal);solid(0,0,1,1,high-.09,high,'#d1d9c4','#9dbab3','#76928b')
+   if(shape==='top-loader'){
+    mark(.12,.12,.88,.70,high+.012,'#526d6d');mark(.16,.15,.84,.66,high+.016,'#b3c8b8');mark(.42,.13,.60,.18,high+.019,'#607b73')
+    solid(.04,.77,.96,.98,high,high+.10,...metal);mark(.17,.82,.46,.92,high+.102,sea);mark(.70,.81,.83,.94,high+.102,charcoal)
+   }else if(shape==='rectangular-loader'){
+    face(.13,.17,.87,.69,charcoal);face(.18,.21,.82,.65,'#9caea5');face(.23,.26,.77,.59,'#35545b');face(.58,.42,.72,.47,pale)
+    face(.12,.80,.44,.90,'#35545b');face(.67,.80,.87,.90,sea)
+   }else{
+    const [x,y]=project(.5,side,.44);for(const [col,rad] of [[charcoal,.33],['#99b3ae',.28],['#304d54',.255]] as const){c.fillStyle=col;c.beginPath();c.ellipse(x,y,k*rad*.72,k*rad,0,0,7);c.fill()}
+    face(.16,.85,.39,.91,sea);face(.54,.85,.85,.91,charcoal)
    }
-   face(.16,.85,.39,.91,sea);face(.54,.85,.85,.91,charcoal)
   }else{
-   mark(.1,.12,.9,.86,high+.01,'#637e7e')
-   mark(.16,.17,.84,.79,high+.02,state?.water===0?'#49625f':'#478d98')
-   solid(.42,.75,.53,.85,high,high+.26,...metal)
-   solid(.42,.45,.53,.85,high+.21,high+.26,...metal)
+   if(shape==='pedestal-sink'){
+    solid(.31,.34,.69,.68,0,high-.13,'#c7d0bc','#a2b5ab','#718d82');solid(.05,.07,.95,.93,high-.22,high-.08,'#b9ccc0','#8eaaa2','#64837a')
+   }else if(shape==='utility-sink'){
+    for(const x of [.08,.85])for(const y of [.10,.85])solid(x,y,x+.06,y+.06,0,high-.20,...metal)
+    solid(.04,.04,.96,.96,high-.26,high-.08,...metal);solid(.06,.88,.94,.98,high-.05,high+.12,...metal)
+   }else{
+    solid(.06,.08,.94,.92,0,high-.14,...wood);face(.10,.12,.48,high-.17,wood[0]);face(.52,.12,.90,high-.17,wood[0]);face(.40,.40,.46,.47,pale);face(.54,.40,.60,.47,pale)
+   }
+   solid(0,0,1,1,high-.11,high,'#d1d9c4','#9dbab3','#76928b')
+   mark(.1,.12,.9,.86,high+.01,'#637e7e');mark(.16,.17,.84,.79,high+.02,state?.water===0?'#49625f':'#478d98')
+   solid(.42,.75,.53,.85,high,high+.26,...metal);solid(.42,.45,.53,.85,high+.21,high+.26,...metal)
   }
  }else if(kind==='board'||kind==='map'||kind==='notice'||kind==='partition'){
   const h=state?.open?.24:high
@@ -157,7 +197,8 @@ function model(w:World,v:Fixture,f:Interior,highlight:boolean,tools:DistrictTool
   // Enamel cooker and matching preparation counter share the existing
   // furniture footprint. Ring geometry follows its actual isometric axes.
   const on=stoveTicks(w,v.id)>0
-  solid(.02,.02,.98,.98,.07,high-.12,'#8c9690','#4b625e','#364946')
+  if(shape==='cooker-frame'){for(const x of [.07,.88])for(const y of [.08,.84])solid(x,y,x+.055,y+.055,0,high-.14,...metal);solid(.02,.02,.57,.98,.15,high-.12,'#8c9690','#4b625e','#364946');solid(.60,.09,.96,.91,.23,.28,...metal)}
+  else solid(.02,.02,.98,.98,.07,high-.12,'#8c9690','#4b625e','#364946')
   solid(.03,.02,.56,.98,high-.12,high,'#c2c8b3','#88988d','#546e68')
   solid(.58,0,.98,1,high-.1,high,...wood)
   for(const x of [.18,.42]){
@@ -167,15 +208,21 @@ function model(w:World,v:Fixture,f:Interior,highlight:boolean,tools:DistrictTool
   face(.07,.19,.51,.57,'#30433f');face(.096,.22,.48,.54,on?'#9f553c':'#3d514c');face(.12,.26,.455,.49,on?'#d68a50':'#1f3738')
   face(.15,.59,.42,.625,'#d7c3a1');face(.07,.67,.51,.75,'#526d66')
   for(const x of [.13,.28,.44])face(x,.692,x+.055,.735,on?'#e1b37b':'#303f3c')
-  face(.62,.13,.95,.63,'#92785c');face(.72,.52,.88,.555,'#dcc9a5')
+  if(shape!=='cooker-frame'){face(.62,.13,.95,.63,wood[1]);face(.72,.52,.88,.555,'#dcc9a5')}
   if(!empty){mark(.64,.18,.84,.62,high+.012,pale);solid(.85,.48,.94,.75,high,high+.10,...metal)}
  }else if(['table','desk','workbench','duty','till','log','tray','maintenance','trolley','radio','light'].includes(kind)){
   const cart=['maintenance','trolley'].includes(kind)
   const base=kind==='radio'?.77:kind==='light'?.45:high
-  for(const i of [.04,.9])for(const j of [.02,.87]){
-   if(cart)solid(i-.03,j,i+.11,j+.11,0,.11,charcoal,'#1b2f33','#101e26')
-   solid(i,j,i+.065,j+.1,cart?.11:0,base-.12,...metal)
-  }
+  if(shape==='pedestal'||shape==='pedestal-desk'){
+   if(shape==='pedestal-desk'){solid(.04,.07,.32,.94,0,base-.13,...wood);for(const z of [.19,.37,.55])face(.08,z,.28,z+.10,wood[0]);for(const y of [.05,.88])solid(.90,y,.96,y+.06,0,base-.13,...metal)}
+   else {solid(.40,.37,.60,.63,.06,base-.12,...metal);solid(.14,.13,.86,.87,0,.09,...metal)}
+  }else if(shape==='trestle'||shape==='steel-workbench'||shape==='timber-workbench'){
+   const material=shape==='steel-workbench'?metal:wood
+   for(const x of [.10,.83]){solid(x,.10,x+.07,.90,.04,.09,...material);for(const y of [.15,.78])solid(x,y,x+.07,y+.07,.09,base-.12,...material);line(c,material[1],k*.065,project(x,.17,.12),project(x,.80,base-.15))}
+   solid(.18,.44,.82,.54,.24,.29,...material)
+  }else{for(const i of [.04,.9])for(const j of [.02,.87]){if(cart)solid(i-.03,j,i+.11,j+.11,0,.11,charcoal,'#1b2f33','#101e26');solid(i,j,i+.065,j+.1,cart?.11:0,base-.12,...(shape==='four-leg'?wood:metal))}}
+  if(shape==='drawer-desk'){solid(.05,.08,.39,.95,.07,base-.12,...wood);for(const z of [.18,.38,.56]){face(.09,z,.35,z+.14,wood[0]);face(.16,z+.08,.27,z+.105,pale)}}
+  if(shape==='shelf-workbench')solid(.065,.08,.935,.92,.17,.23,...metal)
   if(cart)solid(0,0,1,1,.24,.31,...metal)
   if(kind==='duty'||kind==='till')solid(.015,.05,.985,.95,0,base-.15,...wood)
   const tone=cart||med?metal:wood
@@ -210,18 +257,19 @@ function model(w:World,v:Fixture,f:Interior,highlight:boolean,tools:DistrictTool
    for(const a of [.08,.44,.72])solid(a,.18,a+.19,.76,base,base+.16,'#baa37c','#8c7958','#665945')
    face(.12,base+.06,.28,base+.12,'#e2d8ae')
   }else if(!empty){
-   mark(.14,.14,.58,.82,base+.02,'#e1cd9b')
-   mark(.19,.62,.49,.69,base+.04,'#735849')
-   solid(.7,.42,.83,.68,base,base+.14,...metal)
+   if(look.detail===1&&(kind==='table'||kind==='desk')){solid(.12,.12,.42,.56,base,base+.045,wood[0],wood[1],wood[2]);mark(.15,.17,.39,.52,base+.047,'#e0d0aa');solid(.60,.15,.77,.34,base,base+.10,'#d1ccb2','#9a9c87','#65766b');mark(.64,.19,.73,.30,base+.102,'#4b6967')}
+   else if(look.detail===2&&(kind==='table'||kind==='desk'||kind==='workbench')){mark(.11,.15,.62,.60,base+.01,'#738c80');solid(.20,.23,.47,.49,base+.01,base+.045,'#d2c39e','#877d61','#655c48');solid(.73,.44,.84,.57,base,base+.09,...metal)}
+   else {mark(.14,.14,.58,.82,base+.02,'#e1cd9b');mark(.19,.62,.49,.69,base+.04,'#735849');solid(.7,.42,.83,.68,base,base+.14,...metal)}
   }
  }else if(kind==='cold'||kind==='pharmacy'){
   const medFridge=kind==='pharmacy'
   solid(0,0,1,1,0,high,...metal);face(.05,.13,.95,high-.1,medFridge?'#537c7b':'#9aada3')
-  face(.06,high*.65,.94,high*.69,'#3b5755');face(.77,high*.31,.83,high*.58,pale);face(.77,high*.74,.83,high*.9,pale)
+  if(shape==='single-fridge'){face(.07,high*.22,.93,high*.84,metal[0]);face(.75,high*.46,.82,high*.67,pale);face(.1,high*.15,.90,high*.19,metal[1])}
+  else {const seam=shape==='lower-freezer'?.34:.65;face(.06,high*seam,.94,high*(seam+.035),'#3b5755');face(.77,high*Math.max(.15,seam-.22),.83,high*(seam-.06),pale);face(.77,high*(seam+.09),.83,high*Math.min(.91,seam+.24),pale)}
   for(let i=0;i<3;i++)face(.15+i*.23,.08,.28+i*.23,.13,'#354e4a')
   if(v.semantic==='cold-display'){
    face(.08,.19,.92,high-.17,'#35585d');for(let i=0;i<3;i++){const z=.30+i*.42;face(.10,z,.90,z+.04,'#92b9b0');if(!empty)for(let j=0;j<3;j++)face(.15+j*.22,z+.08,.29+j*.22,z+.23,['#c9c6a2','#a6b198','#d5a273'][(i+j)%3])}
-   face(.47,.19,.53,high-.17,'#a5c5ba');face(.87,.67,.92,.91,'#d1d9c4')
+   if(shape!=='glass-single')face(.47,.19,.53,high-.17,'#a5c5ba');face(.87,.67,.92,.91,'#d1d9c4')
   }
   if(!medFridge&&state?.coldPower){
    const power=state.coldPower
@@ -237,12 +285,14 @@ function model(w:World,v:Fixture,f:Interior,highlight:boolean,tools:DistrictTool
   else{solid(.04,.04,.96,.96,0,high,...cloth);for(let i=0;i<2;i++)mark(.20+i*.52,.06,.27+i*.52,.94,high+.003,'#b8ab80');line(c,'#3d4c43',k*.055,project(.42,.05,high*.7),project(.61,.05,high*.7))}
  }else{
   const open=state?.open||kind==='shelf'||kind==='parts' 
-  const steel=med||['locker','lockbox','fuse','cold'].includes(kind)
-  if(steel)solid(0,0,1,1,0,high,...metal)
+  const steel=med||['locker','lockbox','fuse','cold'].includes(kind)||shape==='metal-rack'
+  if(shape==='small-open'){for(const x of [.06,.88])for(const y of [.06,.88])solid(x,y,x+.06,y+.06,0,high-.06,...wood);solid(0,0,1,1,high-.08,high,...wood);solid(.08,.08,.92,.92,.22,.27,...wood)}
+  else if(shape==='mixed-rack'||shape==='metal-rack'){const tone=steel?metal:wood;for(const x of [0,.92])solid(x,.03,x+.08,.97,0,high,...tone);solid(.08,.02,.92,.98,high-.06,high,...tone)}
+  else if(steel)solid(0,0,1,1,0,high,...metal)
   else solid(0,0,1,1,0,high,...wood)
   if(open){
    face(.09,.1,.91,high-.12,'#243838')
-   const shelves=Math.max(1,Math.floor(high/.48))
+   const shelves=shape==='metal-rack'?Math.max(1,Math.floor(high/.51)):shape==='mixed-rack'?Math.max(1,Math.floor(high/.61)):Math.max(1,Math.floor(high/.48))
    for(let j=0;j<shelves;j++){
     const z=.11+j*(high-.22)/shelves
     face(.07,z,.93,z+.055,'#b8b8a1')
