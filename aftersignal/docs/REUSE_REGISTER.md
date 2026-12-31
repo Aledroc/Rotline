@@ -189,3 +189,7 @@ CDDA [npc.cpp](https://github.com/CleverRaven/Cataclysm-DDA/blob/74a0eb1dd613b60
 
 ### Q2.2b physical van resources
 CDDA vehicle.cpp and vehicle part/resource model as conceptual reference, original fictional rate; existing native vehicle movement, physical inventory and service ledger reused. No new dependency or mass/capacity changes. Existing oriented hull/clearance and prior Wispbyte support intact; actual local browser comparison and save.
+
+
+### Q2.11b interiors
+Existing original interior presets, projected corners/fixture collision and contextual E/T authority reused. CDDA MAPGEN and PZ room function design references; no copied art or external dependency. Native original projected furnishings; three local real room profiles and actual bed action.
