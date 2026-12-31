@@ -245,3 +245,7 @@ Existing native Rotline care/nourishment/water quality, ledger resources, recipe
 
 ### Q2.6b vegetation
 Native deterministic scene masks, OSM ground/road/building/parking checks and Canvas surface layer reused. Original projected silhouettes, stable biome streams; CDDA mapgen palettes/conceptual and existing procedural-gen/visual skill. No imported assets/dependency.
+
+
+### Q2.8c window reinforcement
+Existing Rotline physical inventory/placement/geometry revision, original shared window ID and pane layout, bash behavior; CDDA construction/shelter concept reference. No external art or dependency. Actual native board visuals spanning real panes only; original pier remains solid.
