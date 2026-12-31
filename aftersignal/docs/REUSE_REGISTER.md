@@ -331,3 +331,6 @@ PZ [Max Damage](https://projectzomboid.com/blog/news/2017/10/max-damage/), CDDA 
 
 ### Q2.2 individual side glass
 [PZ Looks Different Somehow](https://projectzomboid.com/blog/news/2020/07/looks-different-somehow/) and [Unsafehouse](https://projectzomboid.com/blog/news/2018/02/unsafehouse/); CDDA [JSON_FLAGS](https://github.com/CleverRaven/Cataclysm-DDA/blob/master/doc/JSON/JSON_FLAGS.md), [vehicle parts](https://github.com/CleverRaven/Cataclysm-DDA/blob/master/data/json/vehicleparts/vehicle_parts.json) conceptual physical windows/Openable. Native Rotline ledger, room context, fictional melee, clothing and ambient. No copied source or assets.
+
+### Q2.6/Q2.2 precise vehicle facade occlusion
+[PZ Play Your Cardz Right](https://projectzomboid.com/blog/news/2023/02/play-your-cardz-right/) depth/cache concept, [WHATWG Canvas clipping](https://html.spec.whatwg.org/multipage/canvas.html) exact evenodd/complement clipping. Existing Rotline ground projection and hull reused; no third-party renderer or code. Skills camera-systems/game-visuals/physics-tuning/performance-optimization.

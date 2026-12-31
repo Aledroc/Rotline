@@ -43,7 +43,8 @@ import {paintTent} from './inventory/tent-art.ts'
 import {tentAt,underTent,type TentPose} from './inventory/tent-shape.ts'
 import {paintInstalledGenerator} from './inventory/generator-art.ts'
 import {generatorPublic} from './inventory/generator-state.ts'
-import {paintVehicle} from './worldgen/vehicle-art.ts'
+import {paintVehicle,vanBounds} from './worldgen/vehicle-art.ts'
+import {frontDepthPoint,clipVehicleBehindExteriors} from './district-cut.ts'
 import {paintFuelPump} from './worldgen/fuel-art.ts'
 import {nearbyFuelStations,stationStock} from './worldgen/fuel-sites.ts'
 import {fuelLitres,reachablePumps} from './inventory/fuel-station.ts'
@@ -62,7 +63,7 @@ import {reloadLabel} from './reload.ts'
 import {serviceNames} from './campaign.ts'
 import {regions,roadDistance} from './regions.ts'
 import {identify,known,TRAINING} from './worldgen/catalog.ts'
-import {bindScene,type Scene} from './worldgen/scene.ts'
+import {bindScene,type Scene,type Plan} from './worldgen/scene.ts'
 import {decodeTiles,receiveTiles} from './worldgen/sync.ts'
 import {gameMap,mapView,zoomMap} from './cartography.ts'
 import {drawDistrict} from './district-view.ts'
@@ -70,7 +71,7 @@ import {objectiveDefault} from './hud/objective.ts'
 import {weatherSampler} from './survival/weather.ts'
 import {makePrecipitation,underRoofDrop} from './worldgen/weather-render.ts'
 import {makeAmbientLight} from './worldgen/daylight.ts'
-import {outlinePath} from './worldgen/shape.ts'
+import {outlinePath,orientedBox} from './worldgen/shape.ts'
 import {corners,world as interiorWorld} from './interiors/geometry.ts'
 import {infectedRenderer} from './infected/art.ts'
 import {shotClear} from './combat/raycast.ts'
@@ -905,13 +906,13 @@ function drawFrame(updateHud:boolean){
  const blocksX=[913,965,1017,1069],blocksY=[906,934,962,990,1018]
  const objects:[number,()=>void][]=[]
  function queue(q:Point,f:()=>void){objects.push([actorXY(q)[1],f])}
- const groundDrops:typeof w.drops=[],mountedShelves=new Map<string,typeof w.drops>()
+ const groundDrops:typeof w.drops=[],mountedShelves=new Map<string,typeof w.drops>(),vehicleOccluders:Plan[]=[]
  for(const drop of w.drops??[]){
   const wall=drop.storage?.wall
   if(!wall)groundDrops.push(drop)
   else if(dist(p,drop)<rad+3&&visible(w,p,drop,false)){const rows=mountedShelves.get(wall)??[];rows.push(drop);mountedShelves.set(wall,rows)}
  }
- if(scene)drawDistrict(w,scene,id,trackObjective()?goal.i:-2,{c,xy,k,rad,queue,box,label,glow,highlight:keys.has('AltLeft'),mountedShelves})
+ if(scene)drawDistrict(w,scene,id,trackObjective()?goal.i:-2,{c,xy,k,rad,queue,box,label,glow,highlight:keys.has('AltLeft'),mountedShelves,vehicleOccluders})
  else for(let x=Math.floor(p.x)-rad;x<p.x+rad;x++)for(let y=Math.floor(p.y)-rad;y<p.y+rad;y++){
  const [u,v]=xy(x,y)
  if(u< -100||u>W+100||v< -80||v>H+170)continue
@@ -944,13 +945,20 @@ function drawFrame(updateHud:boolean){
  if(dist(s,p)>rad+12)return
  const vehiclePose=i===1?renderPoint(s):undefined,{x,y}=vehiclePose??s
  if(i===1){
- queue(s,()=>{
+ // A long vehicle is sorted by the actual camera-facing ground corner of
+ // its oriented collision hull, not by the sprite centre or its roof.
+ const yaw=vehiclePose?.motion?.yaw??s.yaw??0
+ const front=frontDepthPoint(orientedBox({x,y},{x:Math.cos(yaw),y:Math.sin(yaw)},vanBounds.halfLength,vanBounds.halfWidth),xy)
+ queue(front,()=>{
  const [vx,vy]=xy(x,y)
- paintVehicle(c,vx,vy,k,angle,{powered:w.fixed,yaw:vehiclePose?.motion?.yaw??s.yaw??0,cargoOpen:w.vehicleStatus?.cargoOpen,frontBody:w.vehicleStatus?.frontBody,windows:w.vehicleStatus?.windows})
+ c.save()
+ const clipped=clipVehicleBehindExteriors(c,vehicleOccluders,xy,{x:vx,y:vy,frontDepth:xy(front.x,front.y)[1]},k)
+ paintVehicle(c,vx,vy,k,angle,{powered:w.fixed,yaw,cargoOpen:w.vehicleStatus?.cargoOpen,frontBody:w.vehicleStatus?.frontBody,windows:w.vehicleStatus?.windows})
+ c.restore()
  const [u,v]=xy(x,y,2.7),speed=s.speed??0
  const occupancy=w.geo?' · '+vanCount(w)+'/'+vanCapacity:''
  const vanLabel=w.fixed?(w.geo&&inVan(w,id)?(passengerSeat(w,id)!==undefined?'Пассажир':'Фургон')+' · '+(speed<-.1?'R ':'')+Math.round(Math.abs(speed)*3.6)+' км/ч'+occupancy:'Фургон'+occupancy):'Фургон • 0 В'
- label(u,v,vanLabel,'#ffc373')
+ if(!clipped.hidesBody||inVan(w,id)||dist(p,s)<3.2)label(u,v,vanLabel,'#ffc373')
  });return}
  if(scene)return
  const near=inside(p,s)||dist(p,door(s))<5||dist(p,s)<10

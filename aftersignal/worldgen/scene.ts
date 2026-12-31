@@ -197,7 +197,11 @@ export function carObstruction(scene:Scene,p:XY,direction:XY,halfLength=2.4,half
  const hull=orientedBox(p,direction,halfLength,halfWidth)
  const box=around(p,Math.hypot(halfLength,halfWidth)+.09)
  if(hull[0].some(([x,y])=>!onMap(scene,{x,y},.09)||waterAt(scene,{x,y},.09)))return 'terrain'
- if(planAt(scene,p))return 'solid'
+ // The centre alone misses a corner inside an irregular footprint or a
+ // missing facade segment; preserve courtyards (inShape respects holes).
+ if(scene.index.some(box,plan=>plan.level===0&&(inShape(p,plan.shape)
+  ||hull[0].some(([x,y])=>inShape({x,y},plan.shape))
+  ||plan.shape[0].some(([x,y])=>inShape({x,y},hull)))))return 'solid'
  const sides=edges(hull)
  if(scene.fuel.some(box,p=>inShape(p,hull)||sides.some(side=>distance2(p,side.a,side.b)<.27**2)))return 'solid'
  for(const s of scene.walls.query(box)){

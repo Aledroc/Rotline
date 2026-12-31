@@ -1,5 +1,5 @@
 import {paintRooms} from './interiors/render.ts'
-import {wallCutHeight,wallRenderStrips,overlapsOccupiedProjection,projectionBounds,occupiedSilhouetteOverlap} from './district-cut.ts'
+import {wallCutHeight,wallRenderStrips,overlapsOccupiedProjection,projectionBounds,occupiedSilhouetteOverlap,frontDepthPoint} from './district-cut.ts'
 import {floorOf,layoutMap} from './interiors/layout.ts'
 import {localNames} from './worldgen/scenario.ts'
 import {ready,type World} from './sim.ts'
@@ -15,7 +15,7 @@ import {appendShadow,canopyShadow,groundSun,shadowOffset,sweptShadow} from './wo
 import {weatherSampler} from './survival/weather.ts'
 
 export type DistrictTools={
- highlight?:boolean,mountedShelves?:ReadonlyMap<string,GroundItem[]>,
+ highlight?:boolean,mountedShelves?:ReadonlyMap<string,GroundItem[]>,vehicleOccluders?:Plan[],
  c:CanvasRenderingContext2D,k:number,rad:number,
  xy:(x:number,y:number,h?:number)=>number[],queue:(pos:XY,paint:()=>void)=>void,
  box:(x:number,y:number,w:number,d:number,h:number,top:string,l:string,r:string)=>void,
@@ -338,8 +338,8 @@ export function drawDistrict(w:World,scene:Scene,id:string,goal:number,tools:Dis
    if(tools.highlight){const [u,v]=pos(shelf,1.3);label(u,v,'Полка','#99e4c4')}
   })
  }
- const ranked=plans.map(p=>({p,front:Math.max(...p.shape[0].map(([x,y])=>xy(x,y)[1]))})).sort((a,b)=>a.front-b.front)
- for(const {p} of ranked){
+ const ranked=plans.map(p=>({p,front:frontDepthPoint(p.shape,xy)})).sort((a,b)=>depth(a.front)-depth(b.front))
+ for(const {p,front} of ranked){
   const index=w.sites.findIndex(s=>s.plan===p.id)
   const isHere=p===home
   const close=p.walls.some(e=>distance2(player,e.a,e.b)<1.9**2)
@@ -359,7 +359,13 @@ export function drawDistrict(w:World,scene:Scene,id:string,goal:number,tools:Dis
    const obscures=inShape({x:player.x+Math.sign(M[1])*3.1,y:player.y+Math.sign(M[3])*3.1},p.shape)
    const paint=()=>{for(const s of parts)wall(p,s,false);paving(p,3.1,true)}
    if(occluding.has(p.id))fadedExteriors.push(()=>fadeOccupied(p,paint))
-   else{c.save();if(obscures)c.globalAlpha=.48;paint();c.restore()}
+   else{
+    const van=w.sites[1],b=p.bounds
+    // A roof's 3.1m height plus the car hull projects at most a few
+    // metres across the ground. Ignore distant footprints before mask work.
+    if(!obscures&&b.left<van.x+12&&b.right>van.x-12&&b.bottom<van.y+12&&b.top>van.y-12)tools.vehicleOccluders?.push(p)
+    c.save();if(obscures)c.globalAlpha=.48;paint();c.restore()
+   }
   }
   if(!isHere&&(index>=0||close)){
    let name=index>=0?localNames(w)[index]:roleName(p.uses[0]?.kind??p.kind)
