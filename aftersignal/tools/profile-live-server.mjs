@@ -8,6 +8,8 @@ import {setTimeout as delay} from 'node:timers/promises'
 import {randomUUID} from 'node:crypto'
 import {WebSocket} from 'ws'
 import {snapshotReader} from '../network/snapshots.ts'
+import {interestGroups} from '../network/interest.ts'
+import {commonFrame} from '../inventory/public.ts'
 const deltaMode=process.env.ROTLINE_PROFILE_DELTA==='1'
 const aoiMode=process.env.ROTLINE_PROFILE_AOI==='1'
 const spread=process.env.ROTLINE_PROFILE_LAYOUT==='scattered'
@@ -28,8 +30,8 @@ import {roadKinds} from '../worldgen/road-vehicle-state.ts'
 const arm=process.env.ROTLINE_PROFILE_ARMED==='1'
 const flowMode=process.env.ROTLINE_PROFILE_FLOW==='1'
 const motionMode=process.env.ROTLINE_PROFILE_MOTION==='1'
-const fleetMode=process.env.ROTLINE_PROFILE_VEHICLES==='12'
-if(fleetMode&&(spread||aoiMode||flowMode))throw Error('Representative 12-car benchmark uses dense default delivery, no experimental protocol options')
+const fleetMode=process.env.ROTLINE_PROFILE_VEHICLES==='12',fleetAoiDiag=fleetMode&&process.env.ROTLINE_PROFILE_FLEET_AOI_DIAG==='1'
+if(fleetMode&&(spread||flowMode||aoiMode&&!fleetAoiDiag))throw Error('Representative 12-car benchmark uses default delivery unless explicitly running the existing AOI diagnostic')
 
 /** Actual 20 Hz server and real WebSocket clients, ordinary durable checkpoints.
  * Explicit legacy one-van fixture remains comparable with earlier diagnostics.
@@ -45,6 +47,8 @@ async function run(stress,count=4){
  const ids=Array.from({length:count},(_,i)=>'00000000-0000-4000-8000-'+String(i+1).padStart(12,'0'))
  const fixture=fleetMode?makeFleetStress(source,ids,arm):undefined,w=fixture?.world??district(key,scene)
  const driverCount=fixture?.driverCount??0,fleetSlots=fixture?.slots??[],assigned=new Map(fleetSlots.filter(v=>v.id).map(v=>[v.id,v]))
+ const projectedCandidates=fleetAoiDiag?new Set(interestGroups(commonFrame(w).mobs,ids.slice(1).map(id=>({id,x:w.players[id].x,y:w.players[id].y,radius:256}))).flatMap(g=>g.ids)):new Set()
+ if(fleetAoiDiag)assert.ok([...projectedCandidates].filter(id=>assigned.has(id)).length>=4,'preflight found no meaningful driver projection')
  if(!fleetMode){
   w.store.seed='rotline-quality-profile-v1'
   // Retain original one-van fixture for the historical A/B protocol diagnostics.
@@ -173,7 +177,12 @@ async function run(stress,count=4){
      }
     }
     if(Object.values(packet.players).filter(p=>p.online).length!==count)return
-    if(fleetMode&&Number.isFinite(sampleStart)){fleetEvidence(packet);maxVisibleFires=Math.max(maxVisibleFires,packet.fires?.length??0)}
+    if(fleetMode&&Number.isFinite(sampleStart)){
+     // A local AOI suffix is not the complete world mob population. Use
+     // actual unprojected receipts exclusively for the fleet/world witness.
+     if(!projected)fleetEvidence(packet)
+     maxVisibleFires=Math.max(maxVisibleFires,packet.fires?.length??0)
+    }
     if(projected){t.aoiFrames++;if(groupPatch)t.aoiPatches++}
     verifyCoverage(i,packet,projected)
     if(packet.motionGrant)motionFrames++
@@ -278,6 +287,15 @@ async function run(stress,count=4){
    frameGapMs:{p95:percentile(motionEvidence.flatMap(t=>t.gaps),.95),p99:percentile(motionEvidence.flatMap(t=>t.gaps),.99),max:percentile(motionEvidence.flatMap(t=>t.gaps),1)},
    tickGap:{p95:percentile(motionEvidence.flatMap(t=>t.tickGaps),.95),max:percentile(motionEvidence.flatMap(t=>t.tickGaps),1)}
   }:undefined
+  const fleetAoiCohorts=fleetAoiDiag?Object.fromEntries([
+   ['eligibleDrivers',ids.map((id,i)=>i).filter(i=>assigned.has(ids[i])&&projectedCandidates.has(ids[i]))],
+   ['otherDrivers',ids.map((id,i)=>i).filter(i=>assigned.has(ids[i])&&!projectedCandidates.has(ids[i]))],
+   ['foot',ids.map((id,i)=>i).filter(i=>!assigned.has(ids[i]))]
+  ].map(([label,indices])=>{
+   const peers=indices.map(i=>({traffic:traffic[i],motion:motionEvidence?.[i]})),ok=peers.filter(v=>v.traffic.frames>5&&v.traffic.last>v.traffic.first)
+   const wire=ok.map(({traffic:t})=>Math.round((t.wireLast-t.wireFirst)/((t.last-t.first)/1000)))
+   return [label,{clients:peers.length,received:ok.length,projectedClients:peers.filter(v=>v.traffic.aoiFrames>0).length,projectedFrames:peers.reduce((n,v)=>n+v.traffic.aoiFrames,0),minFrames:ok.length?Math.min(...ok.map(v=>v.traffic.frames)):0,wire:{median:percentile(wire,.5),p95:percentile(wire,.95),max:percentile(wire,1)},exactAckSamples:peers.reduce((n,v)=>n+(v.motion?.ackSamples.length??0),0),ackMsP95:percentile(peers.flatMap(v=>v.motion?.ackSamples??[]),.95),frameGapMsP95:percentile(peers.flatMap(v=>v.motion?.gaps??[]),.95)}]
+  })):undefined
   let fleetSummary
   if(fleetMode){
    const durable=durableFuel()
@@ -290,15 +308,17 @@ async function run(stress,count=4){
    // initial four-client correctness baseline after logging its evidence.
   }
   const budget=fleetMode?{serverP95MaxMs:records.length?Math.max(...records.map(r=>r.stages.tick.p95)):null,serverBudgetMs:35,totalMeasuredTicks:records.reduce((n,r)=>n+r.ticks,0),minFrameCoverage:records.length&&stats.length?Math.min(...stats.map(t=>t.frames))/records.reduce((n,r)=>n+r.ticks,0):0,maxWireBytesPerSecond:percentile(stats.map(t=>t.wireBytesPerSecond),1),wireBudgetBytesPerSecond:100000}:undefined
-  console.log('ROTLINE_LIVE_BASELINE '+JSON.stringify({stress,count,deltaMode,aoiMode,motionMode,flowMode,fleetMode,...(fleetSummary?{fleet:fleetSummary,budget}:{}),layout:spread?'scattered':'clustered',complete,armedCoverage,motionFrames,...(motionSummary?{motionEvidence:motionSummary}:{}),profiles:records,clientStats:{received:received.length,medianRawBytesPerSecond:median('rawBytesPerSecond'),medianWireBytesPerSecond:median('wireBytesPerSecond'),p95WireBytesPerSecond:percentile(stats.map(t=>t.wireBytesPerSecond),.95),maxWireBytesPerSecond:percentile(stats.map(t=>t.wireBytesPerSecond),1),compression:[...new Set(stats.map(t=>t.compression))],minFrames:stats.length?Math.min(...stats.map(t=>t.frames)):0,maxMobs:stats.length?Math.max(...stats.map(t=>t.maxMobs)):0,deltaFrames:stats.reduce((n,t)=>n+t.deltaFrames,0),negotiatedFrames:stats.reduce((n,t)=>n+t.negotiatedFrames,0),resyncs:stats.reduce((n,t)=>n+t.resyncs,0),aoiFrames:stats.reduce((n,t)=>n+t.aoiFrames,0),aoiPatches:stats.reduce((n,t)=>n+t.aoiPatches,0),coverageChecks,coverageErrors},gameplay:stress?(fleetMode?'120 initial zombies, rain, two fire spots, twelve actual road/van vehicles, '+driverCount+' driver sockets':'120 initial zombies, rain, two fire spots, isolated legacy one-van fixture'):'idle profiles'}))
+  console.log('ROTLINE_LIVE_BASELINE '+JSON.stringify({stress,count,deltaMode,aoiMode,motionMode,flowMode,fleetMode,...(fleetSummary?{fleet:fleetSummary,budget}:{}),...(fleetAoiCohorts?{fleetAoiCohorts}:{}),layout:spread?'scattered':'clustered',complete,armedCoverage,motionFrames,...(motionSummary?{motionEvidence:motionSummary}:{}),profiles:records,clientStats:{received:received.length,medianRawBytesPerSecond:median('rawBytesPerSecond'),medianWireBytesPerSecond:median('wireBytesPerSecond'),p95WireBytesPerSecond:percentile(stats.map(t=>t.wireBytesPerSecond),.95),maxWireBytesPerSecond:percentile(stats.map(t=>t.wireBytesPerSecond),1),compression:[...new Set(stats.map(t=>t.compression))],minFrames:stats.length?Math.min(...stats.map(t=>t.frames)):0,maxMobs:stats.length?Math.max(...stats.map(t=>t.maxMobs)):0,deltaFrames:stats.reduce((n,t)=>n+t.deltaFrames,0),negotiatedFrames:stats.reduce((n,t)=>n+t.negotiatedFrames,0),resyncs:stats.reduce((n,t)=>n+t.resyncs,0),aoiFrames:stats.reduce((n,t)=>n+t.aoiFrames,0),aoiPatches:stats.reduce((n,t)=>n+t.aoiPatches,0),coverageChecks,coverageErrors},gameplay:stress?(fleetMode?'120 initial zombies, rain, two fire spots, twelve actual road/van vehicles, '+driverCount+' driver sockets':'120 initial zombies, rain, two fire spots, isolated legacy one-van fixture'):'idle profiles'}))
   if(motionMode&&spread)assert.ok(motionFrames>0,'motion grant profile must exercise actual grants')
   if(arm&&(!fleetMode||count===4))assert.ok(armedCoverage>=Math.floor(count*.8),'armed fixture did not exercise reserve projection')
   if(deltaMode&&complete)assert.ok(stats.some(t=>t.deltaFrames>0),'expected compact frames')
   if(aoiMode){
    assert.equal(coverageErrors,0,'local mob coverage or privacy regression')
    assert.equal(traffic[0].aoiFrames,0,'witness must remain global')
-   if(!spread)assert.equal(traffic.reduce((n,t)=>n+t.aoiFrames,0),0,'dense fallback must remain global')
-   else assert.ok(traffic.reduce((n,t)=>n+t.aoiFrames,0)>0,'dispersed moving fixture must exercise projection')
+   if(!fleetAoiDiag){if(!spread)assert.equal(traffic.reduce((n,t)=>n+t.aoiFrames,0),0,'dense fallback must remain global')
+   else assert.ok(traffic.reduce((n,t)=>n+t.aoiFrames,0)>0,'dispersed moving fixture must exercise projection')}
+   // Fleet eligibility is geometric only; if runtime refuses projection,
+   // report zero actual frames/coverage and do not claim a viable candidate.
   }
   if(count===4){assert.ok(complete,'four-player baseline incomplete');if(fleetMode)assert.ok(fleetSummary.coverageComplete,'four-player 12-car representative setup incomplete');if(stress&&!spread)assert.ok(stats.every(t=>t.maxMobs>=100),'crowd reached every client')}
   // Larger scenes are diagnoses, not a false pass/fail capacity claim: incomplete is recorded, not silently discarded.
