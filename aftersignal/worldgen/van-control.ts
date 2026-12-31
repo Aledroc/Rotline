@@ -5,12 +5,14 @@ import {carFits,onMap,sceneOf,traversable,type Position,type Scene} from './scen
 import {nextSurface,streetsOf,type Track} from './transport.ts'
 import {canAdvance,type RegionStream} from './sync.ts'
 import {vanHasFuel,vanSpeedLimit,nearVanHull,starterFailed,wearStarter} from './van-resources.ts'
+import {flushWheelWear} from './van-wheels.ts'
 import {vanHeatLocked} from './van-cooling.ts'
 import {freePassengerSeat,inVan,passengerSeat} from './van-seats.ts'
 import {advanceVan,normalizeYaw,vanFitsLane,vanPhysics,type VanPose,type VanSurface} from './van-dynamics.ts'
 const radius=Math.hypot(vanPhysics.halfLength,vanPhysics.halfWidth)+.09
 const position=(p:Position)=>({x:p.x,y:p.y,level:p.level??0,track:p.track?{...p.track}:undefined})
 export function parkVan(w:World){
+ if(w.geo&&w.store&&w.store.van.wheelWear)flushWheelWear(w.store)
  const van=w.sites[1];let yaw=van.yaw
  // Old raised-road saves had only a centre/deck, no physical facing. Initialise
  // their missing angle along the saved lane, not across the railing.

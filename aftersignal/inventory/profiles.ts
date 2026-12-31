@@ -20,7 +20,7 @@ export const profiles={
  duty_desk:table(.85,1,4,choice(45,...paper),choice(20,'power_01'),choice(15,...light),choice(10,'signal_02'),choice(10,'pocket_04')),
  staff:table(.7,1,3,choice(35,'guard'),choice(20,'melee_03'),choice(15,'signal_02'),choice(15,...light),choice(15,'wash_08','power_01','med_03')),
  secure_locker:table(.8,1,2,choice(40,'ranged_01','ranged_02','ranged_05'),choice(35,'ammo_01','ammo_02','ammo_08','ammo_09'),choice(15,'guard'),choice(10,'utility_09')),
- garage_shelf:table(.78,2,4,choice(40,...parts),choice(25,'tools'),choice(20,...fuelTypes),choice(15,'garage_06','garage_12','salvage_14','salvage_16')),
+ garage_shelf:table(.78,2,4,choice(40,...parts),choice(20,'tools'),choice(20,...fuelTypes),choice(20,'garage_01','garage_02','garage_06','garage_12','salvage_14','salvage_16')),
  fridge:table(.88,2,6,choice(55,'fresh'),choice(30,'drink'),choice(15,'cans')),
  glove:table(.68,1,3,choice(30,...paper),choice(25,...personal),choice(15,...light),choice(15,'snack'),choice(15,...hands)),
  trunk:table(.65,1,4,choice(45,'garage'),choice(15,...carts),choice(25,'wash','camp'),choice(15,'tools','guard','med')),

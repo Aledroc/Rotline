@@ -1,3 +1,4 @@
+import {validInstalledWheels} from '../worldgen/van-wheels.ts'
 import {isBedBase,isBedAccessory} from './bedding-shape.ts'
 import {allowsLiquid,balanceVersion,catalog,definition,fuelTypes,liquidMass} from './catalog.ts'
 import {magazineSpec} from './magazine-spec.ts'
@@ -264,6 +265,7 @@ export function verify(s:Ledger){
  }
  for(const [id,b] of Object.entries(s.roots))walk(b,id,0)
  if(seen.size!==Object.keys(s.items).length+Object.keys(s.roots).length)throw Error('Предмет без владельца')
+ if(!validInstalledWheels(s))throw Error('Некорректные установленные колёса')
  for(const [id,mount] of Object.entries(s.refrigerators??{})){
   const root=mount&&s.roots[mount.root],block=root&&s.items[root.contents[0]]
   if(!root||root.id!=='cold-power/'+id||root.kind!=='installed'||root.object!==id||root.owner||

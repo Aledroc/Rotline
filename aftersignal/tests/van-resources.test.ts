@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {ward,scene} from './ward.ts'
 import {vanFixture} from './van-fixture.ts'
 import {stepRoom,interaction,type Input} from '../sim.ts'
+import {wheelAt,syncWheelCondition} from '../worldgen/van-wheels.ts'
 import {boardVan,leaveVan} from '../worldgen/van-control.ts'
 import {burnVanFuel,vanSpeedLimit,vanStatus} from '../worldgen/van-resources.ts'
 import {grant} from '../inventory/actors.ts'
@@ -26,5 +27,5 @@ test('Idle only for active driver, imported saves without fraction work, worn ty
  const {w}=ward(),s=w.store!;w.fixed=true;s.van.fuel=10
  for(let n=0;n<100;n++)burnVanFuel(w,0,20);assert.equal(s.van.fuel,10)
  w.driver='p';for(let n=0;n<200;n++)burnVanFuel(w,0,20);assert.equal(s.van.fuel,8)
- const tyre=grant(w,'p','auto_15');s.equipment.auto_15=tyre.id;tyre.durability=10;assert.ok(vanSpeedLimit(w,12)<12);s.van.oil=200;assert.ok(vanSpeedLimit(w,12)<5);assert.equal(vanStatus(w)?.lowFluids,true)
+ const tyre=wheelAt(s,'fl')!;tyre.durability=10;syncWheelCondition(s);assert.ok(vanSpeedLimit(w,12)<12);s.van.oil=200;assert.ok(vanSpeedLimit(w,12)<5);assert.equal(vanStatus(w)?.lowFluids,true)
 })

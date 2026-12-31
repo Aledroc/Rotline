@@ -23,7 +23,7 @@
 #vanWorkshop .part-pin[aria-pressed=true]{outline:2px solid #ead8ab;outline-offset:2px;z-index:1}
 #vanWorkshop .schematic{letter-spacing:0;font-weight:400;color:#9eb1a0;text-align:center}
 #vanWorkshop .readout{display:flex;flex-direction:column;gap:8px;min-width:0}
-#vanWorkshop .part-list{display:grid;gap:4px;max-height:305px;overflow-y:auto;padding-right:3px;scrollbar-color:#718363 #20362c;scrollbar-width:thin}
+#vanWorkshop .part-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;max-height:345px;overflow-y:auto;padding-right:3px;scrollbar-color:#718363 #20362c;scrollbar-width:thin}
 #vanWorkshop .part-row{display:flex;flex-direction:column;align-items:stretch;gap:3px;min-width:0;padding:5px 7px;line-height:1.15;background:#253d31;text-align:left}
 #vanWorkshop .part-row[aria-pressed=true]{border-color:#d1b77e;background:#3a4b35;box-shadow:inset 2px 0 #c6aa71}
 #vanWorkshop .part-line{display:flex;justify-content:space-between;align-items:center;gap:6px}
@@ -44,3 +44,7 @@
 #vanWorkshop .feedback{flex:1;color:#e3cea4;text-wrap:balance}
 #vanWorkshop progress{height:7px;width:70px;accent-color:#cab37b}
 @media(max-width:650px){#vanWorkshop{right:6px;top:46px;width:calc(100vw - 12px);max-height:calc(100vh - 58px)}#vanWorkshop .vehicle-shell{grid-template-columns:105px minmax(0,1fr);gap:6px;padding:6px}#vanWorkshop .sketch canvas{display:none}#vanWorkshop .sketch .nose{margin-top:5px}#vanWorkshop .part-pin{width:22px;height:20px}#vanWorkshop .part-list{max-height:180px}#vanWorkshop header{gap:6px;padding:6px}#vanWorkshop h2{font-size:15px}#vanWorkshop .part-line{flex-wrap:wrap}}
+
+#vanWorkshop .part-row:not([data-wheel]){grid-column:1/-1}
+#vanWorkshop .part-row[data-wheel] .part-line strong{font-size:11px}
+#vanWorkshop .part-pin[data-marker^=wheel-]{width:23px;height:22px;font-size:9px}

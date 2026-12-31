@@ -1,3 +1,4 @@
+import {initializeWheels} from '../worldgen/van-wheels.ts'
 import {newId} from '../uuid.ts'
 import {practice,level,talent} from '../characters/growth.ts'
 import {logistical} from '../characters/work.ts'
@@ -36,9 +37,10 @@ function initialSupplies(w:World,s:Ledger){
  const battery=issue(s,van,'auto_01')
  if(!w.fixed){battery.charge=3;battery.durability=37}
  s.equipment.auto_01=battery.id
- if(w.geo){ensureVanPart(s,'auto_04');ensureVanPart(s,'auto_05')}
+ if(w.geo){ensureVanPart(s,'auto_04');ensureVanPart(s,'auto_05');initializeWheels(s)}
  addRoot(s,'van/glove','vehicle','Бардачок',{capacityMl:7000,lengthMm:400,searchMs:600})
- addRoot(s,'van/trunk','vehicle','Багажник',{capacityMl:540000,lengthMm:1900,maxLoadG:500000,searchMs:2400})
+ const trunk=addRoot(s,'van/trunk','vehicle','Багажник',{capacityMl:540000,lengthMm:1900,maxLoadG:500000,searchMs:2400})
+ if(w.geo){issue(s,trunk,'garage_01');issue(s,trunk,'garage_02')}
  const base=addRoot(s,'home/power','installed','Малый контур')
  if(w.power){
   const cell=issue(s,base,'power_05')
@@ -84,7 +86,7 @@ function ensureVanPart(s:Ledger,def:string){
 export function restoreInventory(w:World){
  if(w.store)verify(w.store)
  const s=initialize(w)
- if(w.geo){ensureVanPart(s,'auto_04');ensureVanPart(s,'auto_05')}
+ if(w.geo){ensureVanPart(s,'auto_04');ensureVanPart(s,'auto_05');initializeWheels(s)}
  // Repair old first-section-only empty flags using already saved roots.
  // Do not touch items, tables or ownership during this compatibility pass.
  syncAllFixtureStock(w)

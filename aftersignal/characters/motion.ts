@@ -1,6 +1,7 @@
 import {emit} from '../sound/events.ts'
 import type {World} from '../sim.ts'
 import {burnVanFuel} from '../worldgen/van-resources.ts'
+import {accumulateWheelWear} from '../worldgen/van-wheels.ts'
 import {parkVan} from '../worldgen/van-control.ts'
 import {distance} from '../worldgen/spatial.ts'
 import {landmark} from './work.ts'
@@ -14,13 +15,12 @@ export function trackProgress(w:World,id:string,x:number,y:number,car:boolean,sp
   b.vehicle+=meters
   const s=w.store
   if(s&&meters){
-   const tyre=s.items[s.equipment['auto_'+(14+['S','M','L'].indexOf(s.van.tyre))]]
    const load=p.carry.massG>p.carry.comfortG?level(p,'driving')>=7?1.1:1.4:1
    const towing=s.van.tow?talent(p,'mechanics',8,1)?1.05:1.2:1
    const wear=meters/1000*load*towing
    const maintained=s.van.service>0
    s.van.service=Math.max(0,s.van.service-wear)
-   if(tyre)tyre.durability=Math.max(0,tyre.durability-wear*(maintained?.6:1)*(talent(p,'mechanics',6,1)?.7:1))
+   accumulateWheelWear(s,wear*(maintained?.6:1)*(talent(p,'mechanics',6,1)?.7:1))
   }
   if(!burnVanFuel(w,meters,20))parkVan(w)
   m.pace=0;m.crouch=0

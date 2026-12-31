@@ -1,3 +1,4 @@
+import type {WheelSlot} from '../worldgen/van-wheels.ts'
 import type {VanWorkshopView} from './van-workshop-view.ts'
 import type {Position} from '../worldgen/scene.ts'
 import type {Plot} from './garden.ts'
@@ -26,7 +27,7 @@ export type Root=Bin & {
 export type Ledger={
  version:number,serial:number,rev:number,seed:string,roots:Record<string,Root>,items:Record<string,Thing>,
  searched:Record<string,string[]>,receipts:Record<string,Receipt[]>,equipment:Record<string,string>,
- history:Record<string,string>,market?:{arrival:number,cash:number,trades:number,relation:number},van:{tyre:'S'|'M'|'L',fuel:number,fuelRemainder?:number,diesel:number,oil:number,coolant:number,engineTemp?:number,heatLocked?:boolean,service:number,tow:boolean},
+ history:Record<string,string>,market?:{arrival:number,cash:number,trades:number,relation:number},van:{tyre:'S'|'M'|'L',wheels?:Record<WheelSlot,string>,wheelGeneration?:Record<WheelSlot,number>,wheelMin?:number,wheelWear?:number,fuel:number,fuelRemainder?:number,diesel:number,oil:number,coolant:number,engineTemp?:number,heatLocked?:boolean,service:number,tow:boolean},
  refrigerators?:Record<string,ColdMount>,plots?:Plot[],
  spots?:Array<Position & {kind:string,until:number}>,
  base:{comfort:number,heat:number,wire:number,defence:number,crops:number,tended:number,water:number,log:string[]}

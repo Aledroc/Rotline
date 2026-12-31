@@ -7,6 +7,7 @@ import {drain,refill,useUnit,drink} from './care.ts'
 import {nearVanHull} from '../worldgen/van-resources.ts'
 import {coolingTemperature} from '../worldgen/van-cooling.ts'
 import {installGenerator,fuelGenerator} from './generator.ts'
+import {wheelService} from './van-wheel-service.ts'
 import {inspectVanStartingGear} from './van-workshop.ts'
 import {install} from './state.ts'
 import {visible,type World} from '../sim.ts'
@@ -118,7 +119,7 @@ export function work(w:World,id:string,v:Thing,other?:Thing):string|undefined{
   return ''
  }
 }
-export function garage(w:World,id:string,v:Thing):string|undefined{
+export function garage(w:World,id:string,v:Thing,option?:string):string|undefined{
  const s=w.store!,d=definition(v.definitionId),van=s.van
  if(d.action==='fill'&&!v.fluid)return refill(w,id,v)
  if(d.action==='fill'&&v.fluid&&!fuelTypes.includes(v.fluid.type))return drink(w,id,v)
@@ -132,6 +133,9 @@ export function garage(w:World,id:string,v:Thing):string|undefined{
   return ''
  }
  if(!at(w,id,1)||w.driver)return 'Нужен остановленный фургон рядом'
+ if(w.geo&&(d.tag==='auto'&&d.number>=14&&d.number<=16||d.id==='garage_06')){
+  return wheelService(w,id,v,option)
+ }
  const battery=s.items[s.equipment.auto_01]
  switch(d.action){
   case 'install':{

@@ -47,7 +47,7 @@ function effect(w:World,id:string,v:Thing,other:Thing|undefined,c:Request){
   return exchange(w,id,v,Number(c.option))
  }
  return nourishment(w,id,v,other)??care(w,id,v,other,c.option)??work(w,id,v,other)??
-  garage(w,id,v)??outdoors(w,id,v,c)??'INCOMPATIBLE'
+  garage(w,id,v,c.option)??outdoors(w,id,v,c)??'INCOMPATIBLE'
 }
 export function applyItem(w:World,id:string,v:Thing,other:Thing|undefined,c:Request){
  const p=w.players[id],s=w.store!

@@ -3,8 +3,9 @@ import {visible} from '../sim.ts'
 import {nearVanHood} from '../worldgen/van-resources.ts'
 import {coolingTemperature,vanHeatLocked,radiatorLeakRate} from '../worldgen/van-cooling.ts'
 import {inVan} from '../worldgen/van-seats.ts'
+import {wheelSlots,wheelAt,wheelLabel,wheelDef,wheelOption} from '../worldgen/van-wheels.ts'
 import {definition,catalog} from './catalog.ts'
-export type WorkshopRow={key:string,label:string,kind:'part'|'fluid',value?:number,maximum?:number,charge?:string,symptom?:string}
+export type WorkshopRow={key:string,label:string,kind:'part'|'wheel'|'fluid',definitionId?:string,option?:string,repairCap?:number,value?:number,maximum?:number,charge?:string,symptom?:string}
 export type VanWorkshopView={rows:WorkshopRow[],temperature:number,blocked:boolean}
 /** Inventory view contains only the current local hood readout, not a remote
  * installed root. Physical parts remain inaccessible to arbitrary transfers. */
@@ -17,18 +18,23 @@ export function vehicleWorkshopView(w:World,id:string):VanWorkshopView|undefined
  const s=w.store;if(!s||!canOpenVanWorkshop(w,id))return
  const v=s.van,rows:WorkshopRow[]=[]
  const real=(key:string)=>{const item=s.items[s.equipment[key]];return item?.definitionId===key&&item.parent==='van/installed'?item:undefined}
- const known=['auto_01','auto_04','auto_05','auto_'+(14+['S','M','L'].indexOf(v.tyre))]
+ const known=['auto_01','auto_04','auto_05']
  const other=Object.keys(s.equipment).filter(key=>/^auto_\d\d$/.test(key)&&catalog.has(key)&&!known.includes(key)&&!!real(key)).sort()
  for(const key of [...known,...other]){
-  const item=real(key),row:WorkshopRow={key,label:key===known[3]?'Комплект шин · '+v.tyre:definition(key).name,kind:'part'}
+  const item=real(key),row:WorkshopRow={key,label:definition(key).name,kind:'part'}
   if(item)row.value=clamp(item.durability)
   else row.symptom='Состояние не зафиксировано'
   if(key==='auto_01'&&item){row.charge=item.charge<15?'низкий (<15%)':item.charge<40?'15–39%':item.charge<75?'40–74%':'75–100%';if(item.charge<15)row.symptom='Нужен заряд'}
   if(key==='auto_04'&&item&&item.durability<15)row.symptom='Не запускает двигатель'
   if(key==='auto_05'&&item&&radiatorLeakRate(w)>0)row.symptom='Течь под капотом'
-  if(key===known[3]&&item&&item.durability<35)row.symptom='Ограничивает скорость'
   rows.push(row)
  }
+ const wheels:WorkshopRow[]=wheelSlots.map(slot=>{
+  const part=wheelAt(s,slot),value=part?Math.ceil(part.durability):undefined
+  return {key:'wheel-'+slot,label:wheelLabel[slot]+' · '+v.tyre,kind:'wheel',definitionId:wheelDef(s),option:wheelOption(slot,v.wheelGeneration?.[slot]??0),repairCap:part?Math.min(85,part.maxDurability??100):undefined,value,
+   symptom:value===undefined?'Неизвестно':value===0?'Разрушено':value<35?'Снижает скорость':undefined}
+ })
+ rows.splice(known.length,0,...wheels)
  rows.push({key:'garage_08',label:'Бензин',kind:'fluid',value:v.fuel,maximum:55000},
   {key:'garage_10',label:'Моторное масло',kind:'fluid',value:v.oil,maximum:4500},
   {key:'garage_11',label:'Охлаждающая жидкость',kind:'fluid',value:v.coolant,maximum:6000})

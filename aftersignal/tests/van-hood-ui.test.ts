@@ -23,7 +23,7 @@ test('Hood is distinct from a side door and rear for every facing; only actual l
  Object.assign(q,{x:van.x,y:van.y+1.52})
  assert.ok(clear(w,p)&&visible(w,p,van,false));assert.ok(canOpenVanWorkshop(w,'p'));assert.ok(!canOpenVanWorkshop(w,'q'))
  const st=s.items[s.equipment.auto_04];st.durability=9
- const report=vehicleWorkshopView(w,'p')!;assert.equal(report.rows.find(r=>r.key==='auto_04')?.value,9);assert.equal(report.rows.find(r=>r.label.startsWith('Комплект шин'))?.value,undefined)
+ const report=vehicleWorkshopView(w,'p')!;assert.equal(report.rows.find(r=>r.key==='auto_04')?.value,9);assert.deepEqual(report.rows.filter(r=>r.kind==='wheel').map(r=>r.value),[100,100,100,100])
  assert.ok(view(w,'p').workshop);assert.ok(!view(w,'q').workshop)
  assert.ok(!view(w,'p').items.some(v=>v.id===st.id),'installed objects cannot be directly transferred')
  assert.match(interaction(w,'p')?.label??'',/капот/);assert.ok(!interaction(w,'q')?.label.includes('капот'))

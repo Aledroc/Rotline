@@ -1,16 +1,17 @@
 import type {World} from '../sim.ts'
 import {vanPhysics,normalizeYaw} from './van-dynamics.ts'
 import type {Position} from './scene.ts'
+import {weakestWheelCondition} from './van-wheels.ts'
 import {touch} from '../inventory/ledger.ts'
 import {coolingStatus,vanHeatLocked,heatSpeedFactor} from './van-cooling.ts'
 export type VanStatus={fuelMl:number,oilMl:number,coolantMl:number,service:number,tyre?:number,starterFault?:true,engineTempC?:number,heatLocked?:true,coolantLeak?:true,low:boolean,lowFluids:boolean}
-const tyreOf=(w:World)=>{const s=w.store;if(!s)return;return s.items[s.equipment['auto_'+(14+['S','M','L'].indexOf(s.van.tyre))]]}
+
 /** Coarse shared vehicle inspection data, not ledger identities. Ceil fuel
  * display so the last fraction of a liter never masquerades as an empty tank. */
 export function vanStatus(w:World):VanStatus|undefined{
  const s=w.store;if(!w.geo||!s)return
- const tyre=tyreOf(w)
- return {...coolingStatus(w),...(starterFailed(w)?{starterFault:true as const}:{}),fuelMl:Math.ceil(s.van.fuel/100)*100,oilMl:Math.ceil(s.van.oil/100)*100,coolantMl:Math.ceil(s.van.coolant/100)*100,service:Math.ceil(s.van.service),tyre:tyre?Math.ceil(tyre.durability):undefined,low:s.van.fuel<=500,lowFluids:s.van.oil<300||s.van.coolant<500}
+ const tyre=weakestWheelCondition(s)
+ return {...coolingStatus(w),...(starterFailed(w)?{starterFault:true as const}:{}),fuelMl:Math.ceil(s.van.fuel/100)*100,oilMl:Math.ceil(s.van.oil/100)*100,coolantMl:Math.ceil(s.van.coolant/100)*100,service:Math.ceil(s.van.service),tyre:tyre===undefined?undefined:Math.floor(tyre),low:s.van.fuel<=500,lowFluids:s.van.oil<300||s.van.coolant<500}
 }
 export function nearVanHull(w:World,p:Position,reach=.85){const v=w.sites[1];if((p.level??0)!==(v.level??0)||(p.track?.deck??0)!==(v.track?.deck??0))return false;const yaw=normalizeYaw(v.yaw),dx=p.x-v.x,dy=p.y-v.y;const forward=Math.abs(dx*Math.cos(yaw)+dy*Math.sin(yaw)),side=Math.abs(-dx*Math.sin(yaw)+dy*Math.cos(yaw));return Math.hypot(Math.max(0,forward-vanPhysics.halfLength),Math.max(0,side-vanPhysics.halfWidth))<=reach}
 /** Nose-only reach. The native art and physics both use local +X as front. */
@@ -37,8 +38,8 @@ export function vanHasFuel(w:World){return !w.geo||(w.store?.van.fuel??w.vehicle
  * affect only the latest geographic vehicle; no change to steering geometry. */
 export function vanSpeedLimit(w:World,base:number){
  if(!w.geo||!w.store)return base
- const t=tyreOf(w),s=w.store.van
- const tyre=t?Math.max(.35,Math.min(1,t.durability/35)):1
+ const t=weakestWheelCondition(w.store),s=w.store.van
+ const tyre=t===undefined?1:Math.max(.22,Math.min(1,t/35))
  const fluids=s.oil<300||s.coolant<500?.65:1
  return base*tyre*fluids*heatSpeedFactor(w)
 }

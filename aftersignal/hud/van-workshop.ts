@@ -20,7 +20,7 @@ function value(row:WorkshopRow){
 }
 const markers=[
  ['auto_01','АКБ',36,27],['auto_04','СТ',63,36],['auto_05','РД',50,15],
- ['tyres','Ш',84,65],['garage_08','Б',50,79],['garage_10','М',25,46],['garage_11','ОЖ',76,22]
+ ['wheel-fl','ПЛ',8,28],['wheel-fr','ПП',92,32],['wheel-rl','ЗЛ',8,75],['wheel-rr','ЗП',92,75],['garage_08','Б',50,79],['garage_10','М',25,46],['garage_11','ОЖ',76,22]
 ] as const
 /** A technical plan matching the native 4.8×2.08 m van proportions; one
  * aggregate tyre set, not invented per-wheel simulation. Marker geometry
@@ -93,11 +93,11 @@ export function vanWorkshopPanel(send:(packet:object)=>void,quick:Quick,diagnose
   if(!view?.workshop)return
   const rows=view.workshop.rows
   pinLayer.replaceChildren(...markers.flatMap(([which,label,x,y])=>{
-   const row=which==='tyres'?rows.find(r=>r.label.startsWith('Комплект шин')):rows.find(r=>r.key===which)
+   const row=rows.find(r=>r.key===which)
    return row?[makePin(row,label,x,y)]:[]
   }))
   const parts=rows.map(row=>{
-   const b=button('',()=>select(row),'part-row');b.dataset.part=row.key;b.dataset.state=level(row);b.setAttribute('aria-pressed',String(row.key===key))
+   const b=button('',()=>select(row),'part-row');b.dataset.part=row.key;b.dataset.state=level(row);if(row.kind==='wheel')b.dataset.wheel='yes';b.setAttribute('aria-pressed',String(row.key===key))
    const line=el('div','','part-line');line.append(el('strong',row.label),el('span',value(row),'reading'))
    const bar=el('div','','part-track'),fill=el('i');if(ratio(row)!==undefined)fill.style.width=ratio(row)+'%'
    bar.append(fill);b.append(line,bar);if(row.symptom)b.append(el('small',row.symptom,'part-symptom'))
@@ -107,11 +107,11 @@ export function vanWorkshopPanel(send:(packet:object)=>void,quick:Quick,diagnose
   engine.textContent='Мотор '+view.workshop.temperature+' °C'+(view.workshop.blocked?' · ЗАГЛОХ':'')
   engine.dataset.state=view.workshop.blocked?'bad':view.workshop.temperature>=100?'warn':'ok'
  }
- function use(v:Thing){
+ function use(v:Thing,option?:string){
   if(!view||busy||pending)return
   const parent=view.roots.find(r=>r.id===v.parent)??view.items.find(i=>i.id===v.parent)
   if(!parent)return
-  const id=quick('UseItem',{id:parent.id,rev:parent.rev},{itemId:v.id,itemRev:v.rev})
+  const id=quick('UseItem',{id:parent.id,rev:parent.rev},{itemId:v.id,itemRev:v.rev,...(option?{option}:{})})
   if(!id){hint='Предыдущее действие ещё не подтверждено';feedback.textContent=hint;return}
   pending=id;hint='Ожидаем подтверждения…';busy=true;paintDetail()
  }
@@ -124,24 +124,30 @@ export function vanWorkshopPanel(send:(packet:object)=>void,quick:Quick,diagnose
   info.replaceChildren(el('strong',row.label+' · '+value(row),'node-title'))
   if(row.charge)info.append(el('span','Заряд АКБ: '+row.charge+' • точный замер мультиметром','node-sub'))
   if(row.symptom)info.append(el('span',row.symptom,'node-sub'))
-  const items=mine(s),wrench=items.some(x=>x.definitionId==='tools_04'&&x.durability>0),meter=items.some(x=>x.definitionId==='tools_16'&&x.durability>0)
+  const items=mine(s),wrench=items.some(x=>x.definitionId==='tools_04'&&x.durability>0),jack=items.some(x=>x.definitionId==='garage_01'&&x.durability>0),wheelKey=items.some(x=>['tools_04','garage_02'].includes(x.definitionId)&&x.durability>0),meter=items.some(x=>x.definitionId==='tools_16'&&x.durability>0)
   const buttons:HTMLButtonElement[]=[]
   if(row.key==='auto_01'||row.key==='auto_04'){
    if(row.key==='auto_01'){const block=items.find(v=>v.definitionId==='garage_12'&&v.durability>0);if(block){const recharge=button('Подзарядить от пускового блока',()=>use(block),'vehicle-action');recharge.disabled=busy||!!pending;buttons.push(recharge)}}
    buttons.push(action('Осмотреть пуск · 3 с','van-inspect'),action('Замер мультиметром · 6 с','van-measure',!meter))
   }else if(row.key==='auto_05'||row.key==='garage_11')buttons.push(action('Осмотреть охлаждение · 3 с','van-cooling'))
-  const candidates=items.filter(v=>row.kind==='part'?v.definitionId===row.key&&v.durability>0&&(row.key!=='auto_01'||v.charge>=15):v.fluid?.type===row.key&&v.fluid.ml>0)
+  const candidates=items.filter(v=>row.kind==='wheel'?v.definitionId===row.definitionId&&v.durability>0:row.kind==='part'?v.definitionId===row.key&&v.durability>0&&(row.key!=='auto_01'||v.charge>=15):v.fluid?.type===row.key&&v.fluid.ml>0)
   const thermal=(row.key==='auto_05'||row.key==='garage_11')&&s.workshop!.temperature>=95
   for(const v of candidates){
-   const label=row.kind==='part'?'Установить '+Math.floor(v.durability)+'% · '+((s.sizes[v.id]?.useMs??900)/1000).toFixed(1).replace('.',',')+' с':
+   const label=row.kind!=='fluid'?'Установить '+Math.floor(v.durability)+'% · '+((s.sizes[v.id]?.useMs??900)/1000).toFixed(1).replace('.',',')+' с':
     'Долить '+litres(Math.min(1000,v.fluid!.ml,Math.max(0,row.maximum!-row.value!)))+' из '+definition(v.definitionId).name.toLowerCase()
-   const b=button(label,()=>use(v),'vehicle-action primary');b.dataset.replacement=v.id
-   b.disabled=busy||!!pending||!!thermal||row.kind==='part'&&!wrench||row.kind==='fluid'&&row.value!>=row.maximum!
+   const b=button(label,()=>use(v,row.option),'vehicle-action primary');b.dataset.replacement=v.id
+   b.disabled=busy||!!pending||!!thermal||row.kind==='wheel'&&(!jack||!wheelKey)||row.kind==='part'&&!wrench||row.kind==='fluid'&&row.value!>=row.maximum!
    buttons.push(b)
+  }
+  if(row.kind==='wheel'){
+   const repair=items.find(v=>v.definitionId==='garage_06'&&v.durability>0)
+   if(repair){const b=button('Залатать шину (+20, до '+(row.repairCap??85)+'%)',()=>use(repair,row.option),'vehicle-action');b.dataset.repair=repair.id;b.disabled=busy||!!pending||!jack||!wheelKey||row.value===undefined||row.value<=0||row.value>=(row.repairCap??85);buttons.push(b)}
+   if(!jack||!wheelKey)info.append(el('span','Нужны домкрат и гаечный или баллонный ключ.','node-sub'))
+   if(row.value===0)info.append(el('span','Разрушенное колесо только заменить.','node-sub'))
   }
   if(row.kind==='part'&&!wrench)info.append(el('span','Для замены нужен гаечный ключ.','node-sub'))
   if(thermal)info.append(el('span','Сначала дайте мотору остыть.','node-sub'))
-  if(!candidates.length)info.append(el('span',row.kind==='part'?'Нет подходящей детали в личном инвентаре.':'Нет подходящей жидкости в личной таре.','node-sub'))
+  if(!candidates.length)info.append(el('span',row.kind!=='fluid'?'Нет подходящей запасной детали.':'Нет подходящей жидкости в личной таре.','node-sub'))
   const observations=(s.alerts??[]).filter(t=>row.key==='auto_01'||row.key==='auto_04'?t.startsWith('Осмотр фургона:')||t.startsWith('Замер фургона:'):row.key==='auto_05'||row.key==='garage_11'?t.startsWith('Осмотр охлаждения:'):false)
   if(observations.length)info.append(el('small','ПОСЛЕДНЕЕ НАБЛЮДЕНИЕ · '+observations.at(-1)!.replace(/^[^:]+: /,''),'observation'))
   commands.replaceChildren(...buttons)
