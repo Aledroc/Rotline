@@ -33,13 +33,13 @@ jobs:
       - name: Scenario 1 - build
         run: npm run build
       - name: Scenario 2 - focused check
-        run: node --test tests/quick-wheel.test.ts
+        run: node --test tests/rules-labels.test.ts
       - name: Scenario 3 - actual Chromium
         run: |
           export WEBVIEW=$(node --input-type=module -e "import {chromium} from 'playwright'; console.log(chromium.executablePath())")
           test -x "$WEBVIEW"
           mkdir -p "${RUNNER_TEMP}/rotline-screens"
-          NODE_ENV=production MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-quick-wheel-browser.mjs
+          NODE_ENV=production MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-rules-labels-browser.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:

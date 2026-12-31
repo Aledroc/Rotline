@@ -14,13 +14,13 @@ export type Zone={
 export function body():Zone[]{
  return zones.map(()=>({episode:0,treated:false,trauma:0,pain:0,loss:0,bandaged:false,wound:'',remaining:0,function:100}))
 }
-export const spreadModes={normal:'Базовая',strict:'Строгая',none:'Выключена'}
+export const spreadModes={normal:'Вероятностное заражение',strict:'Заражение от каждого укуса',none:'Без заражения'}
 export const spreadRules={
  normal:'Укус 35%, царапина 2%. Первые признаки через 4 игровых часа, затем 20 часов на помощь клиники.',
  strict:'Каждый проникший укус приводит к обращению через 24–48 игровых часов. Синдром необратим.',
  none:'Синдром укуса и обращение отключены. Обычные раны и местные осложнения сохраняются.'
 }
-export const modes={first:'Первая смена',common:'Общий эфир',silence:'Тишина'}
+export const modes={first:'Помощь соседей (обучение)',common:'Обычное спасение',silence:'Одна стабилизация'}
 export type Mode=keyof typeof modes
 export type Spread=keyof typeof spreadModes
 export type Rules={mode:Mode,spread:Spread}
