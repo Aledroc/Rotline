@@ -58,7 +58,8 @@ body.large #kit{font-size:1.6rem;--width:clamp(370px,36vw,740px)}
 #kit .subject small{margin-top:.35em;color:var(--signal)}
 #kit .full{display:block;width:100%;margin:.35em 0}
 #kit button.primary{font-weight:bold;background:var(--accent);color:#182128;border-color:var(--accent);text-align:center}
-#kit button.primary:hover{background:#ffcf95}
+#kit button.primary:hover:not(:disabled){background:#ffcf95}
+#kit button.primary:disabled,#kit button.secondary:disabled{background:#142326;color:#9caeaa;border-color:#374848;cursor:not-allowed;font-weight:normal}
 #kit button.secondary{color:var(--signal)}
 #kit button.danger{color:#ffaf90;border-color:#835347}
 #kit .stats{margin:.82em 0;border-top:1px solid var(--edge);border-bottom:1px solid var(--edge);padding:.5em 0}

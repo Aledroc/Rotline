@@ -108,6 +108,7 @@ export function limits(s:Ledger,b:Root|Thing){
   if(d?.id==='ammo_12'&&all.some(v=>definition(v.definitionId).tag!=='ammo'))return 'INCOMPATIBLE'
   if(d?.id==='carry_08'&&all.some(v=>!['ranged_01','ranged_02'].includes(v.definitionId)))return 'INCOMPATIBLE'
   if(d?.id==='carry_12'&&mass(s,b)-d.massG>d.detail!.maxLoadG!)return 'TOO_HEAVY'
+  if(d?.id==='home_06'&&b.storage?.wall&&mass(s,b)-d.massG>25000)return 'TOO_HEAVY'
  }else{
   if(mass(s,b)>b.maxLoadG)return 'TOO_HEAVY'
   if(b.kind==='hands'&&all.reduce((a,v)=>a+pickupHands(v),0)>2)return 'NEED_HANDS'
@@ -135,6 +136,8 @@ export function move(s:Ledger,v:Thing,dest:Root|Thing,count=v.count,options:Allo
  const src=bin(s,v.parent)
  if(!src||bin(s,dest.id)!==dest||item(s,v.id)!==v||!src.contents.includes(v.id))return {code:'NOT_FOUND'}
  if(!Number.isSafeInteger(count)||count<=0||count>v.count||src===dest&&count===v.count)return {code:'BAD_COUNT'}
+ if(v.storage?.wall)return {code:'RESERVED'} // unmount empty shelf before transport
+ if(!isItem(dest)&&dest.object==='built-storage'&&dest.contents.length)return {code:'NO_SLOT'}
  const chain=line(s,dest)
  if(chain.includes(v))return {code:'CYCLE'}
  if(chain.length-1+height(s,v)>2)return {code:'TOO_DEEP'}
@@ -223,6 +226,10 @@ export function verify(s:Ledger){
    if(!integer(b.count)||b.count<1||b.count>d.stack||fuelTypes.includes(d.id)||!Number.isFinite(b.tempC)||
     !valid(b.charge)||!valid(b.warm)||!integer(b.born)||!integer(b.aged)||b.aged<b.born||
     ![b.durability,b.dirt,b.wet].every(n=>valid(n)&&n<=100))throw Error('Состояние '+id)
+   if(b.storage!==undefined){
+    const m=b.storage,r=rootOf(s,b)
+    if(!Number.isFinite(m.yaw)||!(m.kind==='crate'&&d.id==='home_05'&&!m.wall||m.kind==='shelf'&&d.id==='home_06'&&typeof m.wall==='string'&&m.wall&&r.kind==='ground'&&r.object==='built-storage'&&b.bound==='mounted-storage'))throw Error('Размещение мебели '+id)
+   }
    if(b.meal!==undefined&&(b.meal!=='stew'||b.definitionId!=='fresh_01'||b.cooked!==true))throw Error('Приготовленная порция '+id)
    if(b.maxDurability!==undefined&&(!integer(b.maxDurability)||b.maxDurability<5||b.maxDurability>100||b.durability>b.maxDurability))throw Error('Предел прочности '+id)
    if(b.severeRepair!==undefined&&typeof b.severeRepair!=='boolean')throw Error('Ремонт предмета '+id)

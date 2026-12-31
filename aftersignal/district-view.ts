@@ -9,9 +9,11 @@ import {isOpen,planAt,pointOf,siteFor,traversable,waterAt,windowBoardHealth,type
 import {approachFor,entrySign,paintApproach,paintFacadeDetail,paintRoofDetail} from './district-detail.ts'
 import {floraForView,isCanopy,paintCanopy,paintGroundFlora} from './district-flora.ts'
 import {roleName} from './worldgen/roles.ts'
+import {paintStorage} from './inventory/storage-art.ts'
+import type {GroundItem} from './inventory/model.ts'
 
 export type DistrictTools={
- highlight?:boolean,
+ highlight?:boolean,mountedShelves?:ReadonlyMap<string,GroundItem[]>,
  c:CanvasRenderingContext2D,k:number,rad:number,
  xy:(x:number,y:number,h?:number)=>number[],queue:(pos:XY,paint:()=>void)=>void,
  box:(x:number,y:number,w:number,d:number,h:number,top:string,l:string,r:string)=>void,
@@ -227,6 +229,12 @@ export function drawDistrict(w:World,scene:Scene,id:string,goal:number,tools:Dis
   }
   // Doors are ordinary building materials, never persistent luminous POI markers.
   if(isDoor)line(pos(a),pos(b),open?'#686b5c':'#796044',k*.07)
+  // Mounted art belongs to the supporting wall face, not an unrelated floor
+  // depth entry: this preserves occlusion by other walls and the hero.
+  if(cut&&p===home)for(const shelf of tools.mountedShelves?.get(s.id)??[]){
+   paintStorage(c,shelf,xy)
+   if(tools.highlight){const [u,v]=pos(shelf,1.3);label(u,v,'Полка','#99e4c4')}
+  }
  }
  function fixtures(p:Plan,index:number){
   const access=p.access

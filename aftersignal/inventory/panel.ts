@@ -92,6 +92,7 @@ export function inventoryPanel(send:(packet:object)=>void,toggleCode=()=> 'KeyI'
  function change(tab:number){
   scroll[page]=list.scrollTop;memory[page]=focus
   page=(tab+buttons.length)%buttons.length;focus=memory[page];find.value='';confirm=''
+  if(!queue&&!current?.work)message('')
   paint();list.scrollTop=scroll[page]
  }
  function choose(id:string){
@@ -200,12 +201,15 @@ export function inventoryPanel(send:(packet:object)=>void,toggleCode=()=> 'KeyI'
     if(!showHere(root))continue
     if(!root.contents.length&&page===0&&['hands','sling','body'].includes(root.kind))continue
     const head=node('div',root.label,'sectionHead')
-    if(root.capacityMl<=600000&&root.kind!=='body')head.append(node('div',litres(current.sizes[root.id].volumeMl)+' / '+litres(root.capacityMl)))
+    const built=root.object==='built-storage'?items.get(root.contents[0]):undefined
+    if(built){const used=built.contents.reduce((sum,id)=>sum+(current!.sizes[id]?.volumeMl??0),0);head.append(node('div',litres(used)+' / '+litres(definition(built.definitionId).capacityMl)))}
+    else if(root.capacityMl<=600000&&root.kind!=='body')head.append(node('div',litres(current.sizes[root.id].volumeMl)+' / '+litres(root.capacityMl)))
     list.append(head)
     if(!root.contents.length)list.append(node('div','Пусто','hint'))
-    if(!root.owner&&root.kind!=='market'&&root.contents.length){
-     const take=button('Взять всё · '+root.contents.length,()=>submit('TakeAll',root),'full secondary')
-     take.dataset.take=root.id
+    const takeFrom=built??root
+    if(!root.owner&&root.kind!=='market'&&takeFrom.contents.length){
+     const take=button((built?'Забрать содержимое · ':'Взять всё · ')+takeFrom.contents.length,()=>submit('TakeAll',takeFrom),'full secondary')
+     take.dataset.take=takeFrom.id
      list.append(take)
     }
     for(const k of root.contents)tree(items.get(k)!,list)
@@ -223,9 +227,9 @@ export function inventoryPanel(send:(packet:object)=>void,toggleCode=()=> 'KeyI'
  function recipeDetails(){
   if(!recipeId(focus)){detail.append(node('h3','Ремесло'),node('div','Выберите, что нужно сделать.','hint'));return}
   const r=recipes[focus],stock=recipeStock(current!.roots,current!.items,current!.personal),preview=recipePreview(stock,focus,current!.carry.hands,craftTarget,current!.craftHeat)
-  detail.append(node('h3',r.name),node('p',r.description,'hint'),node('div','Материалы · из личных вещей','sectionHead'))
+  detail.append(node('h3',r.name),node('p',r.description,'hint'),node('div',r.placement?'Материалы · доски допустимо с пола':'Материалы · из личных вещей','sectionHead'))
   for(const need of preview.requirements){
-   const line=node('div',need.label??definition(need.id).name,'row');line.append(node('strong',need.personal+'/'+need.count+(need.nearby?' · рядом '+need.nearby:''),need.personal<need.count?'trouble':''));detail.append(line)
+   const line=node('div',need.label??definition(need.id).name,'row');line.append(node('strong',(need.personal+need.ground)+'/'+need.count+(need.ground?' · на полу '+need.ground:need.nearby?' · рядом '+need.nearby:''),need.personal+need.ground<need.count?'trouble':''));detail.append(line)
   }
   const tool=node('div',definition(r.tool).name+' · инструмент сохраняется','row');tool.append(node('strong',preview.tool?'Есть':preview.nearTool?'Рядом':'Нет',preview.tool?'':'trouble'));detail.append(tool)
   if(r.waterMl){const water=node('div','Чистая вода','row');water.append(node('strong',preview.water.personal+'/'+r.waterMl+' мл'+(preview.water.nearby?' · рядом '+preview.water.nearby+' мл':''),preview.water.personal<r.waterMl?'trouble':''));detail.append(water)}
@@ -236,7 +240,7 @@ export function inventoryPanel(send:(packet:object)=>void,toggleCode=()=> 'KeyI'
   }
   detail.append(node('div','Ориентир '+seconds(r.ms)+' · шум '+r.noise+' м · материалы списываются в конце.','hint'))
   if(preview.code)detail.append(node('p',reason(preview.code),'hint trouble'))
-  detail.append(node('p','Вещи рядом сначала перенесите к себе. Esc отменяет работу до расхода.','hint'))
+  detail.append(node('p',r.placement?'Положение проверяет сервер. Длинные доски можно оставить рядом на полу. Esc отменяет работу до расхода.':'Вещи рядом сначала перенесите к себе. Esc отменяет работу до расхода.','hint'))
   const act=button(r.name,()=>{
    const v=preview.target??preview.tool;if(!preview.plan||!v)return
    submit('Craft',parent(v),{option:preview.id,itemId:v.id,itemRev:v.rev})
@@ -269,7 +273,11 @@ export function inventoryPanel(send:(packet:object)=>void,toggleCode=()=> 'KeyI'
   if(magazineSpec(v.definitionId))attr(magazineSpec(v.definitionId).clip?'Патроны в обойме':'Патроны в магазине',String(v.magRounds??0)+' / '+magazineSpec(v.definitionId).capacity)
   attr('Вес и объём',grams(weight(v))+' · '+litres(state.sizes[v.id].volumeMl))
   attr('Длина и хват',comma(d.lengthMm/10)+' см · '+(d.hands===2?'две руки':'одна рука'))
-  if(d.capacityMl)attr('Вместимость',litres(d.capacityMl)+(v.sealed?' · закрыто':''))
+  if(d.capacityMl){
+   const occupied=v.contents.reduce((sum,id)=>sum+(state.sizes[id]?.volumeMl??0),0)
+   attr('Вместимость',litres(occupied)+' / '+litres(d.capacityMl)+(v.sealed?' · закрыто':''))
+   if(v.storage?.wall)attr('Нагрузка полки',grams(Math.max(0,weight(v)-d.massG))+' / 25 кг')
+  }
   if(d.liquidMl)attr('Тара',litres(v.fluid?.ml??0)+' / '+litres(d.liquidMl))
   if(v.fluid)attr('Качество',Math.round(v.fluid.quality)+'% · '+Math.round(v.fluid.tempC)+' °C',v.fluid.quality<80)
   attr('Прочность',Math.floor(v.durability)+' / '+(v.maxDurability??100)+'%',v.durability<35)
@@ -305,9 +313,14 @@ export function inventoryPanel(send:(packet:object)=>void,toggleCode=()=> 'KeyI'
    const other=items.get($<HTMLSelectElement>('kitOther')?.value)
    act('UseItem',other?{other:ref(other)}:{})
   }
-  const primary=self?button(actionName(v)+' · '+seconds(state.sizes[v.id].useMs??actionMs(v)),submitUse,'full primary'):
-   button('Забрать',()=>act('Retrieve',{count:amount()}),'full primary')
+  const primary=v.storage?.wall?button('Снять пустую полку · 2,5 с',()=>act('UseItem',{option:'unmount-storage'}),'full primary'):self?button(actionName(v)+' · '+seconds(state.sizes[v.id].useMs??actionMs(v)),submitUse,'full primary'):
+   button(v.storage?.kind==='crate'?'Поднять ящик целиком':'Забрать',()=>act('Retrieve',{count:amount()}),'full primary')
   if(self&&d.action==='barter')primary.hidden=true
+  if(v.storage?.wall){
+   const hasTool=state.items.some(t=>t.definitionId==='tools_02'&&t.durability>0&&rootFor(t).owner)
+   const blocked=v.contents.length?'Сначала разгрузите полку.':state.carry.hands||!hasTool?'Освободите руки и возьмите отвёртку.':''
+   primary.disabled=!!blocked;if(blocked)detail.append(node('p',blocked,'hint'))
+  }
   primary.id='kitUse';detail.append(primary)
   const count=node('input')
   count.id='kitCount';count.type='number';count.min='1';count.max=String(v.count);count.value=String(v.count)
@@ -323,13 +336,27 @@ export function inventoryPanel(send:(packet:object)=>void,toggleCode=()=> 'KeyI'
   }
   const same=state.items.find(x=>x.id!==v.id&&x.parent===v.parent&&compatible(x,v)&&x.count+v.count<=d.stack)
   if(same)detail.append(button('Объединить стопки',()=>act('Combine',{other:ref(same)})))
+  // Useful actions are close to the details, not lost among every possible
+  // pocket. The same revisioned MoveItem command still validates server-side.
+  const storage=state.items.filter(t=>t.id!==v.id&&t.id!==v.parent&&!v.storage?.wall&&t.storage&&!t.sealed&&t.parent===rootFor(t).id&&!rootFor(t).owner&&rootFor(t).object==='built-storage')
+  if(storage.length){
+   detail.append(node('div','Положить в ближайшее хранилище','sectionHead'))
+   for(const t of storage){
+    const td=definition(t.definitionId),occupied=t.contents.reduce((n,id)=>n+(state.sizes[id]?.volumeMl??0),0),space=Math.max(0,td.capacityMl-occupied)
+    const kg=t.storage?.wall?Math.max(0,25000-(weight(t)-td.massG)):Infinity
+    const fit=d.lengthMm>td.insideLength?0:Math.max(0,Math.min(v.count,Math.floor(space/Math.max(1,state.sizes[v.id].volumeMl/v.count)),Math.floor(kg/Math.max(1,weight(v)/v.count))))
+    const label=t.storage?.kind==='crate'?'В ящик':'На полку'
+    const put=button(label+' · '+litres(space)+' свободно'+(v.count>1&&fit?' · до '+fit+' шт.':fit?'':' · не влезает'),()=>act('MoveItem',{count:Math.min(amount(),fit),to:ref(t)}),'full secondary')
+    put.disabled=!fit;put.dataset.store=t.id;detail.append(put)
+   }
+  }
   const targets:[string,string][]=[]
   for(const b of state.roots){
    if(['overflow','market'].includes(b.kind))continue
-   if(b.id!==from.id)targets.push([b.id,b.label])
+   if(b.id!==from.id&&b.object!=='built-storage'&&!v.storage?.wall)targets.push([b.id,b.label])
    for(const t of state.items){
     const type=definition(t.definitionId)
-    if(t.id===v.id||t.id===v.parent||rootFor(t).id!==b.id||!type.capacityMl||t.sealed||type.accepts&&type.id!=='clinic_05')continue
+    if(v.storage?.wall||t.id===v.id||t.id===v.parent||rootFor(t).id!==b.id||!type.capacityMl||t.sealed||type.accepts&&type.id!=='clinic_05')continue
     targets.push([t.id,name(t)+' · '+b.label])
    }
   }
@@ -423,7 +450,10 @@ export function inventoryPanel(send:(packet:object)=>void,toggleCode=()=> 'KeyI'
   items=new Map(snapshot.items.map(v=>[v.id,v]))
   if(stamp===fingerprint)return
   fingerprint=stamp
+  const active=document.activeElement as HTMLElement|undefined,quickFocus=active?.dataset.store,focusPrimary=active?.id==='kitUse'
   paint()
+  if(quickFocus)detail.querySelector<HTMLButtonElement>('[data-store="'+CSS.escape(quickFocus)+'"]:enabled')?.focus({preventScroll:true})
+  else if(focusPrimary)detail.querySelector<HTMLButtonElement>('#kitUse:enabled')?.focus({preventScroll:true})
   if(opening)list.scrollTop=scroll[page]
  }
  function receipt(r:Receipt){

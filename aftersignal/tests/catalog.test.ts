@@ -44,6 +44,8 @@ function exercise(d:ReturnType<typeof definition>){
  Object.assign(p.body[6],{trauma:40,pain:40,loss:a==='wipe'||a==='patch'?.03:.18,wound:'Разрез'})
  const at=(i:number)=>{p.x=w.sites[i].x;p.y=w.sites[i].y}
  const atGenerator=()=>{const base=w.sites[0].outside!;for(let y=-4;y<=4;y++)for(let x=-4;x<=4;x++){const q={x:base.x+x,y:base.y+y,level:0};if(!clear(w,q)||planAt(scene,q)||waterAt(scene,q))continue;const place=generatorPlacement(w,q);if(place&&distance(q,place)<=1.4){Object.assign(p,q);return}}assert.fail('actual outdoor generator placement')}
+ // Physical storage now requires genuinely clear ground or a free room wall.
+ if(d.id==='home_05'||d.id==='home_06'){Object.assign(p,{x:894,y:918.5,level:0});if(d.id==='home_06')make('tools_02')}
  if(a==='cook')make('kitchen_01')
  if(['season','cookTool','bake'].includes(a))other=make(a==='bake'?'pantry_05':'fresh_02')
  if(['brew','mix','filter','boil'].includes(a)){

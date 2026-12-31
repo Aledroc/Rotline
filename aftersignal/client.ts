@@ -27,6 +27,7 @@ import {residentAt,residentActivity,residentWork,residentSpeed} from './communit
 import {inventoryPanel} from './inventory/panel.ts'
 import {reloadMenu} from './inventory/reload-menu.ts'
 import {drawDrop} from './inventory/sprites.ts'
+import {paintStorage} from './inventory/storage-art.ts'
 import {paintInstalledGenerator} from './inventory/generator-art.ts'
 import {generatorPublic} from './inventory/generator-state.ts'
 import {paintVehicle} from './worldgen/vehicle-art.ts'
@@ -758,7 +759,13 @@ function drawFrame(updateHud:boolean){
  const blocksX=[913,965,1017,1069],blocksY=[906,934,962,990,1018]
  const objects:[number,()=>void][]=[]
  function queue(q:Point,f:()=>void){objects.push([actorXY(q)[1],f])}
- if(scene)drawDistrict(w,scene,id,goal.i,{c,xy,k,rad,queue,box,label,glow,highlight:keys.has('AltLeft')})
+ const groundDrops:typeof w.drops=[],mountedShelves=new Map<string,typeof w.drops>()
+ for(const drop of w.drops??[]){
+  const wall=drop.storage?.wall
+  if(!wall)groundDrops.push(drop)
+  else if(dist(p,drop)<rad+3&&visible(w,p,drop,false)){const rows=mountedShelves.get(wall)??[];rows.push(drop);mountedShelves.set(wall,rows)}
+ }
+ if(scene)drawDistrict(w,scene,id,goal.i,{c,xy,k,rad,queue,box,label,glow,highlight:keys.has('AltLeft'),mountedShelves})
  else for(let x=Math.floor(p.x)-rad;x<p.x+rad;x++)for(let y=Math.floor(p.y)-rad;y<p.y+rad;y++){
  const [u,v]=xy(x,y)
  if(u< -100||u>W+100||v< -80||v>H+170)continue
@@ -885,9 +892,10 @@ function drawFrame(updateHud:boolean){
   polygon('#ff963d',[x-k*.22,y],[x-k*.19,y-size],[x,y-size*.6],[x+k*.11,y-size*1.45],[x+k*.25,y])
   oval(x,y-size*.24,size*.24,size*.36,'#ffe693')
  }
- for(const drop of w.drops??[])if(visible(w,p,drop))queue(drop,()=>{
+ for(const drop of groundDrops)if(visible(w,p,drop))queue(drop,()=>{
   const [x,y]=xy(drop.x,drop.y)
-  drawDrop(c,x,y,drop.meal==='stew'?'kitchen_06':drop.definitionId,drop.cart?k*2:k*1.35)
+  if(drop.storage)paintStorage(c,drop,xy)
+  else drawDrop(c,x,y,drop.meal==='stew'?'kitchen_06':drop.definitionId,drop.cart?k*2:k*1.35)
   if(keys.has('AltLeft'))label(x,y-k*1.6,(drop.meal==='stew'?'Овощная похлёбка':title(drop.definitionId))+' · '+bindings.label('KeyI'),'#99e4c4')
  })
  const installedGenerator=generatorPublic(w)

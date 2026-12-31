@@ -91,7 +91,8 @@ function check(w:World,id:string,c:Request,ctx:Context){
  if(c.to&&s.roots[c.to.id]?.kind==='hands'&&c.to.id!==v.parent&&definition(v.definitionId).hands>freeHands(p))return 'NEED_HANDS'
  if(c.other&&!item(s,c.other.id))return 'NO_TARGET'
  if(c.to&&s.roots[c.to.id]?.kind==='overflow')return 'NO_ACCESS'
- if(['UseItem','Load','Salvage','Refill','Trade'].includes(c.type)&&rootOf(s,v).owner!==id&&c.type!=='Trade')return 'NO_ACCESS'
+ const unmount=c.type==='UseItem'&&c.option==='unmount-storage'&&v.storage?.wall
+ if(['UseItem','Load','Salvage','Refill','Trade'].includes(c.type)&&rootOf(s,v).owner!==id&&c.type!=='Trade'&&!unmount)return 'NO_ACCESS'
  const takeLoaded=c.type==='UseItem'&&v.id===p.gunId&&definition(v.definitionId).tag==='ranged'&&!p.progress&&!p.reloading
  if(reservedWeapon(w,id,v)&&!(c.type==='Pin'||c.type==='UseItem'&&c.option==='empty'||takeLoaded))return 'BUSY'
  if(c.other&&reservedWeapon(w,id,item(s,c.other.id)!)&&c.type==='UseItem'&&definition(v.definitionId).action==='dismantle')return 'BUSY'
@@ -108,7 +109,7 @@ function info(w:World,id:string,c:Request,ctx:Context){
   return {ms:option.ms,label:option.label}
  }
  switch(c.type){
-  case 'UseItem':return {ms:ms+(c.option==='pack-magazine'?500:duration(w.players[id],v!)),label:c.option==='pack-magazine'?(magazineSpec(v!.definitionId)?.clip?'Снарядить обойму':'Снарядить магазин'):c.option==='unpack-magazine'?'Извлечь патроны':actionName(v!)}
+  case 'UseItem':if(c.option==='unmount-storage')return {ms:2500,label:'Снять полку'};return {ms:ms+(c.option==='pack-magazine'?500:duration(w.players[id],v!)),label:c.option==='pack-magazine'?(magazineSpec(v!.definitionId)?.clip?'Снарядить обойму':'Снарядить магазин'):c.option==='unpack-magazine'?'Извлечь патроны':actionName(v!)}
   case 'Pin':return {ms:0,label:'Отметка'}
   case 'Pour':return {ms:ms+Math.max(500,(c.count??1)*1.5),label:'Переливание'}
   case 'TakeAll':return {ms:400,label:'Забрать по очереди'}
@@ -188,7 +189,7 @@ export function advanceInventory(w:World,id:string,moving:boolean):Receipt|undef
  const ctx=reachables(w,id),code=check(w,id,c,ctx)
  if(code)return stopInventory(w,id,code)
  const used=c.type==='UseItem'?s.items[c.itemId!]:undefined
- const sound=used?(used.cooked?'eat':definition(used.definitionId).action):c.type
+ const sound=c.option==='unmount-storage'?'remove-shelf':used?(used.cooked?'eat':definition(used.definitionId).action):c.type
  let result:{code:string,id?:string,message?:string}
  if(c.type==='Craft'){
   result=q.craft?finishCraft(w,id,q.craft,ctx.allowed):{code:'BAD_COMMAND'}
@@ -221,7 +222,7 @@ export function advanceInventory(w:World,id:string,moving:boolean):Receipt|undef
  }else result=perform(w,id,c,bin(s,c.from.id)!,item(s,c.itemId!)!)
  if(result.code)return stopInventory(w,id,result.code)
  updateCarry(w);refreshStorage(w)
- emit(w,{...onFoot(p),type:'use',action:q.craft?({boil:'boil',stew:'cook',receiver:'repair',curtain:'sew',jacket:'sew'}[q.craft.recipe]):sound,t:w.t,...(q.craft?{radius:recipes[q.craft.recipe].noise}:{})})
+ emit(w,{...onFoot(p),type:'use',action:q.craft?({boil:'boil',stew:'cook',receiver:'repair',curtain:'sew',jacket:'sew',crate:'construct-crate',shelf:'construct-shelf'}[q.craft.recipe]):sound,t:w.t,...(q.craft?{radius:recipes[q.craft.recipe].noise}:{})})
  if(q.queue?.length){
   q.start=w.t;q.until=w.t+8;return
  }

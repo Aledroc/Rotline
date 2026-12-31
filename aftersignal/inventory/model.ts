@@ -2,13 +2,14 @@ import type {Position} from '../worldgen/scene.ts'
 import type {Plot} from './garden.ts'
 import type {CraftPlan} from './recipes.ts'
 import type {CorpseLook} from '../infected/corpses.ts'
+import type {StorageMount} from './storage.ts'
 
 export type Fluid={type:string,ml:number,quality:number,tempC:number,warm:number}
 export type Bin={id:string,rev:number,contents:string[]}
 export type Thing=Bin & {
  definitionId:string,parent:string,slot:string,count:number,durability:number,dirt:number,wet:number,
  tempC:number,warm:number,born:number,aged:number,charge:number,fluid?:Fluid,keyOwner?:string,
- maxDurability?:number,severeRepair?:boolean,needsCycle?:boolean,magRounds?:number,leftByGroup?:boolean,sealed?:boolean,bound?:string,active?:boolean,cooled?:number,source?:string,cooked?:boolean,meal?:'stew',prepared?:number,jammed?:boolean
+ maxDurability?:number,severeRepair?:boolean,needsCycle?:boolean,magRounds?:number,leftByGroup?:boolean,sealed?:boolean,bound?:string,active?:boolean,cooled?:number,source?:string,cooked?:boolean,meal?:'stew',prepared?:number,jammed?:boolean,storage?:StorageMount
 }
 export type RootKind='pocket'|'belt'|'body'|'hands'|'loaded'|'sling'|'overflow'|'site'|'ground'|'furniture'|
  'remains'|'stock'|'installed'|'vehicle'|'fridge'|'shipment'|'market'|'bed'
@@ -55,7 +56,7 @@ export type Equipment={
  weaponLoad?:{start:number,until:number,kind:'round'|'clip'|'magazine'|'packing'},
  clearJam?:{gun:string,until:number,hp:number},cycleWeapon?:{gun:string,until:number,hp:number},weaponCycle?:'needed'|'cycling',weaponFault?:'jammed'|'clearing'|'broken',weaponDef?:string,weaponAmmo?:string,weaponSpread?:number,weaponReserve?:number
 }
-export type GroundItem=Position & {id:string,definitionId:string,count:number,cart?:boolean,meal?:'stew'}
+export type GroundItem=Position & {id:string,definitionId:string,count:number,cart?:boolean,meal?:'stew',storage?:StorageMount & {filled:boolean}}
 export type InventoryView={
  sizes:Record<string,{massG:number,volumeMl:number,useMs?:number,info?:string[]}>,rev:number,roots:Root[],items:Thing[],near:GroundItem[],carry:Carry,personal:string[],money:number,
  quotes?:Record<string,{value:number,buy:boolean}>,trader?:number,
