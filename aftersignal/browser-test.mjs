@@ -147,7 +147,7 @@ try{
  await controlWait(()=>pulses().length>=3,'Удержание клавиши не отправило heartbeat')
  assert.ok(pulses().every((p,i,list)=>!i||list[i-1].inputSeq<p.inputSeq),'Номера управления не возрастают')
  await a.waitForFunction(n=>performance.getEntriesByName('rotline.visual').length>n,beforeVisual,{timeout:3500})
- console.log('Rotline intermediate visual paints during confirmed movement',await a.evaluate(()=>performance.getEntriesByName('rotline.visual').length-beforeVisual))
+ console.log('Rotline intermediate visual paints during confirmed movement',await a.evaluate(n=>performance.getEntriesByName('rotline.visual').length-n,beforeVisual))
  const blurring=pulses().at(-1).inputSeq
  await a.evaluate(()=>window.dispatchEvent(new Event('blur')))
  const neutral=()=>view.controls.find(p=>p.inputSeq>blurring&&!p.x&&!p.y)
