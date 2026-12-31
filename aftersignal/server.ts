@@ -198,6 +198,7 @@ function join(ws:import('ws').WebSocket,req:import('node:http').IncomingMessage)
  try{
  const message=JSON.parse(raw.toString())
  if(!message||typeof message!=='object')return
+ if(message.type==='FrameAck'){flowClients.get(ws)?.acknowledge(message.frameAck);return}
  if(message.type==='SnapshotRefresh'){if(compactClients.has(ws)){snapshotSent.delete(ws);interestSent.delete(ws);flowClients.get(ws)?.refresh()}corpseClients.get(ws)?.projection.reset();return}
  const {x,y,run,slow,key,loot,head,item,serial,door}=message
  if(message.type==='Health'){
@@ -458,7 +459,7 @@ function step(){
   flow?.sent(w.t)
   if(delta)snapshotSent.set(ws,w.t)
  }
- if(profiler)profiler.sample('network',performance.now()-networkStart)
+ if(profiler){profiler.sample('network',performance.now()-networkStart);if(snapshot){profiler.sample('snapshotComparisons',snapshot.stats.comparisons);profiler.sample('snapshotChains',snapshot.stats.chains)}}
  if(motionClientCount)predictionBackoffUntil=predictionBackoff(now,performance.now(),predictionBackoffUntil)
 
 }

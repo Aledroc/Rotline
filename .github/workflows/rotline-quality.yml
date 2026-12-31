@@ -40,11 +40,11 @@ jobs:
           set -o pipefail
           for layout in clustered scattered; do
             for mode in 0 1; do
-              ROTLINE_PROFILE_ARMED=1 ROTLINE_PROFILE_DELTA=1 ROTLINE_PROFILE_SIM=1 ROTLINE_PROFILE_AOI_TEST=1 ROTLINE_PROFILE_LAYOUT="$layout" ROTLINE_PROFILE_COUNTS=32,64 ROTLINE_PROFILE_FLOW="$mode" node tools/profile-live-server.mjs | tee "${RUNNER_TEMP}/rotline-profile-flow-$layout-$mode.log"
+              ROTLINE_PROFILE_ARMED=1 ROTLINE_PROFILE_DELTA=1 ROTLINE_PROFILE_SIM=1 ROTLINE_PROFILE_AOI_TEST=1 ROTLINE_PROFILE_LAYOUT="$layout" ROTLINE_PROFILE_COUNTS=32,64 ROTLINE_PROFILE_FLOW="$mode" ROTLINE_PATCH_CHAIN="$mode" node tools/profile-live-server.mjs | tee "${RUNNER_TEMP}/rotline-profile-flow-$layout-$mode.log"
             done
           done
           for mode in 0 1; do
-            ROTLINE_PROFILE_FLOW="$mode" node tools/profile-multiroom.mjs | tee "${RUNNER_TEMP}/rotline-profile-flow-multiroom-$mode.log"
+            ROTLINE_PROFILE_FLOW="$mode" ROTLINE_PATCH_CHAIN="$mode" node tools/profile-multiroom.mjs | tee "${RUNNER_TEMP}/rotline-profile-flow-multiroom-$mode.log"
           done
       - name: Scenario 3 - route and baseline Chromium regression
         if: success() || failure()

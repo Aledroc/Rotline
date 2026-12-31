@@ -224,7 +224,7 @@ function connectSession(url:string,region:string,epoch:number){
  ac??=new AudioContext();ac.resume()
  const stream=newCues(),fx=contacts(ac)
  const motor=ac.createOscillator(),volume=ac.createGain()
- let welcomed=0,finished=false
+ let welcomed=0,finished=false,hiddenFrameAck=-1
  motor.frequency.value=64
  volume.gain.value=0
  motor.connect(volume).connect(ac.destination)
@@ -294,6 +294,7 @@ function connectSession(url:string,region:string,epoch:number){
   bindScene(w,scene)
  }
  captureVisual()
+ if(flowEnabled&&document.hidden&&(hiddenFrameAck<0||w.t-hiddenFrameAck>=2)){hiddenFrameAck=w.t;socket.send(JSON.stringify({type:'FrameAck',frameAck:w.t}))}
  if(!welcomed){recovery.confirm(epoch);$('cancelReconnect').hidden=true;lockSessionMenu(false)}
  $('start').style.display='none';$('hud').hidden=false
  const actor=w.players[id]

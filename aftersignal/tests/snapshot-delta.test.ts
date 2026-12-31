@@ -66,3 +66,31 @@ test('backpressure, gap, malformed patch, reconnect and periodic keyframes resyn
  assert.deepEqual(start.read(wire(later.full,local(104,'A'))),{...state(104),...local(104,'A')})
 })
 
+test('Consecutive RFC6902 patch chain catches a lagging reader exactly without re-diffing world',()=>{
+ const room=roomSnapshots(),read=snapshotReader(),first=state(1),s1=room.capture(prefix(first),1,true)!;read.read(wire(s1.full,local(1,'A')))
+ for(let t=2;t<=3;t++)room.capture(prefix(state(t)),t,true)
+ const fourth=state(4),s4=room.capture(prefix(fourth),4,true)!,before=s4.stats.comparisons,alt=s4.compactFor(1);assert.ok(alt)
+ assert.deepEqual(read.read(wire(alt,local(4,'A'))),{...fourth,...local(4,'A')});assert.ok(s4.stats.chains>0);assert.equal(s4.stats.comparisons,before)
+})
+
+test('Structural edits are exact when composing repeated primitive replacements',async()=>{
+ const {compactReplacementRuns}=await import('../network/snapshots.ts');const {applyPatch}=await import('../vendor/json-patch/index.mjs')
+ const initial={list:[{x:1},{x:2}],players:{a:{x:1},b:{x:7}},branch:{n:2}},ops=[
+ {op:'replace',path:'/list/0/x',value:3},{op:'replace',path:'/players/a/x',value:2},
+ {op:'add',path:'/list/0',value:{x:9}},{op:'replace',path:'/list/0/x',value:10},
+ {op:'replace',path:'/players/b/x',value:8},{op:'replace',path:'/players/a/x',value:4},
+ {op:'replace',path:'/branch',value:7},{op:'replace',path:'/branch',value:{n:9}},
+ {op:'replace',path:'/branch/n',value:10},{op:'remove',path:'/list/1'},
+ {op:'replace',path:'/list/1/x',value:12},{op:'replace',path:'/players/a/x',value:5}
+ ] as Parameters<typeof compactReplacementRuns>[0]
+ const compact=compactReplacementRuns(ops);assert.ok(compact.length<ops.length)
+ assert.deepEqual((applyPatch(structuredClone(initial),compact,true,true,true) as unknown as {newDocument:unknown}).newDocument,(applyPatch(structuredClone(initial),ops,true,true,true) as unknown as {newDocument:unknown}).newDocument)
+})
+
+test('Bounded exact patch history catches up after the large full baseline was evicted',()=>{
+ const room=roomSnapshots(),read=snapshotReader(),world=(t:number)=>({...state(t),staticBlob:'x'.repeat(380000)})
+ const first=room.capture(prefix(world(1)),1,true)!;read.read(wire(first.full,local(1,'A')))
+ for(let t=2;t<=3;t++)room.capture(prefix(world(t)),t,true)
+ const last=room.capture(prefix(world(4)),4,true)!,slow=last.compactFor(1);assert.ok(slow);assert.ok(last.stats.chains>0)
+ assert.deepEqual(read.read(wire(slow,local(4,'A'))),{...world(4),...local(4,'A')})
+})
