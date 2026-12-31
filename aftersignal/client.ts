@@ -66,6 +66,7 @@ import {bindScene,type Scene} from './worldgen/scene.ts'
 import {decodeTiles,receiveTiles} from './worldgen/sync.ts'
 import {gameMap,mapView,zoomMap} from './cartography.ts'
 import {drawDistrict} from './district-view.ts'
+import {objectiveDefault} from './hud/objective.ts'
 import {weatherSampler} from './survival/weather.ts'
 import {makePrecipitation,underRoofDrop} from './worldgen/weather-render.ts'
 import {infectedRenderer} from './infected/art.ts'
@@ -621,7 +622,7 @@ onkeydown=e=>{
  if(help.shown()){if(raw==='F2'){e.preventDefault();textSize(!document.body.classList.contains('large'))}return}
  // Native Enter/Space activate a focused HUD action button exactly once.
  // Tab inside this region is real keyboard navigation, not bag toggling.
- if((mapInterface.owns(e.target)||field.owns(e.target)||usePrompt.owns(e.target)||help.owns(e.target)||coach.owns(e.target)||e.target===$('leaveSession')||e.target===claimProfile||e.target===$('cancelReconnect')||e.target===$('ambienceStart')||e.target===$('ambienceHud'))&&['Enter','Space','Tab'].includes(raw)){
+ if((mapInterface.owns(e.target)||field.owns(e.target)||usePrompt.owns(e.target)||help.owns(e.target)||coach.owns(e.target)||e.target===$('objectiveTrack')||e.target===$('leaveSession')||e.target===claimProfile||e.target===$('cancelReconnect')||e.target===$('ambienceStart')||e.target===$('ambienceHud'))&&['Enter','Space','Tab'].includes(raw)){
   if(e.repeat&&raw!=='Tab')e.preventDefault()
   return
  }
@@ -827,6 +828,24 @@ function paintPresentation(updateHud:boolean){
   for(const name of ['rotline.draw',tag])if(performance.getEntriesByName(name).length>3000)performance.clearMeasures(name)
  }
 }
+// Free survival keeps the optional story available without a permanent
+// directive or route arrow. Training retains its guided default.
+let objectiveRegion='',objectiveChoice=false
+function trackObjective(){
+ if(!w)return false
+ if(objectiveRegion!==w.region){
+  objectiveRegion=w.region
+  const saved=localStorage.getItem('rotline.objective.'+w.region)
+  objectiveChoice=objectiveDefault(w.region,w.rules.mode,saved)
+ }
+ return objectiveChoice
+}
+$('objectiveTrack').onclick=()=>{
+ if(!w)return
+ objectiveChoice=!trackObjective()
+ localStorage.setItem('rotline.objective.'+w.region,objectiveChoice?'on':'off')
+ routeFrame=undefined;draw()
+}
 function drawFrame(updateHud:boolean){
  const p=w.players[id],W=innerWidth,H=innerHeight,k=zoom
  let muzzleBlocked=false,nearContext:ReturnType<typeof readContext>|undefined
@@ -836,7 +855,7 @@ function drawFrame(updateHud:boolean){
   $('osmCredit').hidden=!(showMap&&(scene?.map.header.kind==='osm'||regions[w.region]))
   nearContext=readContext()
   actions.update(w,id,nearContext.options,nearContext.allowed)
-  const goal=target(w,id),names=localNames(w),f=floorAt(w,p),course=f?guideTo(w,id,f,goal.p):undefined
+  const goal=target(w,id),names=localNames(w),f=floorAt(w,p),course=f&&trackObjective()?guideTo(w,id,f,goal.p):undefined
   routeFrame={goal,names,f,course}
  }
  const {goal,names,f,course}=routeFrame!
@@ -881,7 +900,7 @@ function drawFrame(updateHud:boolean){
   if(!wall)groundDrops.push(drop)
   else if(dist(p,drop)<rad+3&&visible(w,p,drop,false)){const rows=mountedShelves.get(wall)??[];rows.push(drop);mountedShelves.set(wall,rows)}
  }
- if(scene)drawDistrict(w,scene,id,goal.i,{c,xy,k,rad,queue,box,label,glow,highlight:keys.has('AltLeft'),mountedShelves})
+ if(scene)drawDistrict(w,scene,id,trackObjective()?goal.i:-2,{c,xy,k,rad,queue,box,label,glow,highlight:keys.has('AltLeft'),mountedShelves})
  else for(let x=Math.floor(p.x)-rad;x<p.x+rad;x++)for(let y=Math.floor(p.y)-rad;y<p.y+rad;y++){
  const [u,v]=xy(x,y)
  if(u< -100||u>W+100||v< -80||v>H+170)continue
@@ -992,7 +1011,7 @@ function drawFrame(updateHud:boolean){
  }else for(let j=0;j<3;j++)box(x-3+j*2,y+4,.85,.58,2.1,'#778788','#425259','#56646a')
  }
  const [u,v]=xy(x,y,near?3.5:4.7)
- if(i<5||near)label(u,v,(names[i]??"Дом")+(i===0&&w.power?' • 220 В':''),i===goal.i?'#ffbf6a':'#edecd6')
+ if(i<5||near)label(u,v,(names[i]??"Дом")+(i===0&&w.power?' • 220 В':''),trackObjective()&&i===goal.i?'#ffbf6a':'#edecd6')
  if(!near&&matrix.d>0)return
  const [m,n]=xy(x,y-6,.15);oval(m,n,5,3,s.open?'#7b816d':'#886c50')
  })
@@ -1156,7 +1175,7 @@ function drawFrame(updateHud:boolean){
  // World sounds are audible and simulated, never drawn as expanding debug rings.
  const waypoint=course?.path[1]??course?.end??goal.p
  const [gx,gy]=xy(waypoint.x,waypoint.y),theta=Math.atan2(gy-H/2,gx-W/2)
- if(!w.campaign.won&&dist(p,goal.p)>1.3&&(!course?.stairs||dist(p,course.end)>.95)){
+ if(trackObjective()&&!w.campaign.won&&dist(p,goal.p)>1.3&&(!course?.stairs||dist(p,course.end)>.95)){
  c.save();c.translate(W/2,H/2);c.rotate(theta);const len=Math.min(109,Math.max(zoom*1.8,Math.hypot(gx-W/2,gy-H/2)))
  polygon('#ffc065',[len,0],[len-19,-9],[len-14,0],[len-19,9]);c.restore()
  }
@@ -1165,7 +1184,12 @@ function drawFrame(updateHud:boolean){
  const count=Object.values(w.players).filter(a=>a.online).length
  $('clockText').textContent=[Math.floor(minutes/60),minutes%60].map(n=>String(n).padStart(2,'0')).join(':')+'   •   '+(w.roomCapacity?count+'/'+w.roomCapacity:'Игроков: '+count)
  field.update(p)
- $('task').innerHTML='<b>87,4 МГц　/　ЗЕЛЁНАЯ ЛАМПА</b>\n'+bindings.hints(goal.text)+'\n'+(w.sent?(w.spoiled?'«Партия нагрелась. Принимаю здесь».':'«Вижу вашу лампу. Уже иду».'):(names[goal.i]??"Дом")+' · '+Math.round(dist(p,goal.p))+' м')
+ const tracking=trackObjective(),track=$('objectiveTrack')
+ track.setAttribute('aria-pressed',String(tracking));track.textContent=tracking?'Скрыть маршрут':'Показать задания'
+ const taskInfo=$('taskInfo')
+ const heading=document.createElement('b');heading.textContent=tracking?'87,4 МГц　/　ЗЕЛЁНАЯ ЛАМПА':'СВОБОДНОЕ ВЫЖИВАНИЕ'
+ taskInfo.replaceChildren(heading)
+ if(tracking)taskInfo.append('\n'+bindings.hints(goal.text)+'\n'+(w.sent?(w.spoiled?'«Партия нагрелась. Принимаю здесь».':'«Вижу вашу лампу. Уже иду».'):(names[goal.i]??"Дом")+' · '+Math.round(dist(p,goal.p))+' м'))
  const home=p.level===0&&dist(p,w.sites[0])<=2.6
  const watts=loadWatts(w)
  const injuries=p.body.map((z,i)=>z.trauma?zones[i]+' · '+z.wound+' · '+Math.ceil(z.trauma)+(z.bandaged?' · бинт':z.loss?' · −'+z.loss+'/с':''):'').filter(Boolean)
@@ -1206,9 +1230,9 @@ function drawFrame(updateHud:boolean){
  if(choice>=inventory().length)choice=0
  if(p.wake)status.push('Сон · '+(Object.values(w.players).every(a=>!a.online||a.wake)?'×'+(!w.geo?20:Object.values(w.players).filter(a=>a.online).length===1?12:8):'ждём группу')+' · T встать')
  else if(!p.level&&dist(p,bed(w))<=2.4)status.push(canSleep(w,p)?'T · Сон до 4 часов':'Сон недоступен · проверьте угрозы, раны, груз и припасы')
- if(w.sent){
+ if(w.sent&&tracking){
  const run=w.campaign
- $('task').textContent=(w.region.endsWith('~island')?'ДОСТАВКА К ПРИЧАЛУ · ':'ПЕРВЫЙ КОНВОЙ · ')+(run.won?'ДОСТАВЛЕНО':serviceNames(w).join(' / '))+'\n'+bindings.hints(goal.text)
+ $('taskInfo').textContent=(w.region.endsWith('~island')?'ДОСТАВКА К ПРИЧАЛУ · ':'ПЕРВЫЙ КОНВОЙ · ')+(run.won?'ДОСТАВЛЕНО':serviceNames(w).join(' / '))+'\n'+bindings.hints(goal.text)
  if(!run.antenna)status.push(w.spoiled?'Врач остаётся в больнице':'Врач в пути')
  else if(!run.won)status.push('Ответ мастерской · припасы '+run.supplies+'/3 · '+Math.round(dist(p,goal.p))+' м')
  if(run.carrier&&run.deadline)status.push('До срыва рейса '+Math.ceil((run.deadline-w.t)/50)+' игровых мин')
@@ -1224,7 +1248,7 @@ function drawFrame(updateHud:boolean){
  if(p.body.slice(6).some(z=>z.trauma>=45))status.push('Повреждение ноги · движение замедлено')
  if(performance.now()<conflictUntil)status.push(conflictText)
  if(p.track)status.push(p.track.deck<0?'Тоннель · '+p.track.deck:'Эстакада · +'+p.track.deck)
- if(!w.sent&&w.caseTaken)status.push(w.spoiled?'Препараты нагрелись':w.stored&&w.fridge&&w.charge?'Препараты в холоде':'Холод • '+Math.ceil(w.cold/50)+' игровых мин')
+ if(tracking&&!w.sent&&w.caseTaken)status.push(w.spoiled?'Препараты нагрелись':w.stored&&w.fridge&&w.charge?'Препараты в холоде':'Холод • '+Math.ceil(w.cold/50)+' игровых мин')
  if(w.power&&(home||bag||!w.sent)){
  status.push('Блок '+Math.ceil(w.charge/6)+'% · '+watts+' Вт'+(watts?' · '+(w.charge*.9/watts).toFixed(1)+' ч':''))
  if(home)status.push('[1] Холод '+(w.fridge?'ВКЛ':'ВЫКЛ')+'  [2] Радио '+(w.radio?'ВКЛ':'ВЫКЛ')+'  [3] Свет '+(w.lamps?'ВКЛ':'ВЫКЛ'))
@@ -1233,7 +1257,7 @@ function drawFrame(updateHud:boolean){
   const place=document.createElement('span')
   place.className='place'
   place.textContent='Этаж '+(p.level+1)+' · '+zoneAt(f,p).label+(course?.stairs?' · к лестнице':'')
-  $('task').append(place)
+  $('taskInfo').append(place)
  }
  if(w.drops?.some(b=>dist(p,b)<1.4))status.push('I · Рядом есть вещи')
  
@@ -1241,7 +1265,7 @@ function drawFrame(updateHud:boolean){
  if(p.carry?.support)status.push('Поддерживающая рука · '+title(p.carry.support))
  if(p.carry?.cart)status.push('Тележка · проход от 0,9 м')
  if(p.notice&&p.notice.until>w.t)status.push(p.notice.text)
- if(status.length)$('task').append((f?'':'\n')+bindings.hints(status.join('\n')))
+ if(status.length)$('taskInfo').append((f?'':'\n')+bindings.hints(status.join('\n')))
  const near=nearContext??readContext(),busy=p.job??p.packing??p.vital.job
  if(p.vital.down)usePrompt.message('H  Помощь · WASD ползти · осталось '+Math.max(0,Math.ceil((p.vital.down.until-w.t)/20))+' с')
  else if(p.vital.deceased)usePrompt.message('H  Создать нового героя')

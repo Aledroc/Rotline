@@ -122,3 +122,8 @@ body.large #hud #moodleStack #injuryHint{width:48px;height:48px}
 #hud #keys.field-console,body.large #hud #keys.field-console{width:min(205px,43vw);padding:6px 8px;gap:4px}
 #hud #task{left:64px;max-width:min(260px,36vw)}
 @media(max-width:600px){#hud #fieldNav{left:6px;top:6px;width:37px;gap:4px}#hud #fieldNav button{width:37px;height:37px}#hud #fieldNav .field-icon{width:24px;height:24px}#hud #task{left:49px;max-width:48vw}}
+
+#hud #task #objectiveTrack{display:block;width:100%;margin:0 0 5px;padding:4px 5px;min-height:23px;background:#233a2b;border:1px solid #687c5c;color:#ddc99a;font:600 10px/1.2 Arial;text-align:left;white-space:nowrap;cursor:pointer}
+#hud #task #objectiveTrack[aria-pressed=true]{color:#e4c990;border-color:#bb9d61}
+#hud #task #objectiveTrack:focus-visible{outline:2px solid #edcd8b;outline-offset:1px}
+body.large #hud #task #objectiveTrack{font-size:13px;min-height:28px}
