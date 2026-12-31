@@ -7,6 +7,8 @@ import {cells,around} from '../worldgen/spatial.ts'
 import {readyActor} from '../inventory/state.ts'
 import {localMotionGrant} from '../network/local-motion-grant.ts'
 import {playtest} from './playtest.mjs'
+const inputDelay=Number(process.env.ROTLINE_PLAYTEST_LATENCY??120)
+assert.ok(Number.isInteger(inputDelay)&&inputDelay>=0&&inputDelay<=500,'test-only input delay')
 const scene=buildScene('training'),world=district('training',scene)
 const id=randomUUID(),other=randomUUID(),p=world.players[id]=spawnHero(world,'medic',0)
 readyActor(world,id)
@@ -31,19 +33,19 @@ await playtest({world,port:5268},async({open})=>{
    if(new URL(socket.url()).pathname!=='/play')return
    socket.on('framesent',({payload})=>{const frame=JSON.parse(payload.toString());if(Number.isSafeInteger(frame.inputSeq)&&!frame.key)sent.push(frame)})
   })
-  await page.addInitScript(()=>{
+  await page.addInitScript(delay=>{
    const send=WebSocket.prototype.send
    WebSocket.prototype.send=function(data){
     let frame
     try{frame=typeof data==='string'?JSON.parse(data):null}catch{}
     if(frame&&Number.isSafeInteger(frame.inputSeq)&&!frame.key){
      const ws=this
-     setTimeout(()=>{if(ws.readyState===1)send.call(ws,data)},120)
+     setTimeout(()=>{if(ws.readyState===1)send.call(ws,data)},delay)
      return
     }
     return send.call(this,data)
    }
-  })
+  },inputDelay)
  }})
  const legacy=await open('confirmed',other,{query:'&prediction=0'})
  const page=a.page
@@ -73,5 +75,5 @@ await playtest({world,port:5268},async({open})=>{
  assert.equal(a.me.x,frozen.x);assert.equal(a.me.y,frozen.y)
  await page.evaluate(()=>window.dispatchEvent(new Event('blur')))
  assert.ok(await page.locator('#kit .holdings').isVisible());await a.shot('prediction-outdoor-pinned-inventory')
- console.log('Rotline confirmed client prediction before delayed input ACK',JSON.stringify(evidence))
+ console.log('Rotline confirmed client prediction before delayed input ACK',JSON.stringify({inputDelay,evidence}))
 })

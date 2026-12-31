@@ -4,7 +4,7 @@
 | Карточка | Статус | Подтверждено | Осталось |
 |---|---|---|---|
 | Q0.1 | DONE | baseline 20 Hz, измерения, живой сервер | — |
-| Q0.2 | PARTIAL / IN PROGRESS | RFC6902 deltas, AOI, CPU-кеши, повторный baseline 4/32/64 CI53030247997, CPU9 exact verified CI53031121777 | CPU10 hearing paired A/B, стабильный p95 ≤35ms на целевой нагрузке, bandwidth, повторный реальный сервер |
+| Q0.2 | PARTIAL / IN PROGRESS | RFC6902 deltas, AOI, CPU-кеши, повторный baseline 4/32/64 CI53030247997, CPU9 exact verified CI53031121777 | CPU10 hearing rejected CI53032281766; диагностика реальных moving/flow 32/64 (pending), стабильный p95 ≤35ms на целевой нагрузке, bandwidth, повторный реальный сервер |
 | Q0.2a | DONE (допуск) | нет жесткого лимита 4, сценарии 4/16/32/64 | масштабирование отдельно Q0.4 |
 | Q0.3 | PARTIAL / DEFERRED | удержание клавиш, watchdog, интерполяция, guarded prediction | полный проход задержки/reconnect, подтверждение режима по умолчанию |
 | Q0.4 | TODO / DEFERRED | отдельные замеры уже есть | полная сцена 120 заражённых, 12 машин, дождь/огонь, 4/16/32/64 |

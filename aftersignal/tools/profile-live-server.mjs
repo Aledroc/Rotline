@@ -90,6 +90,7 @@ async function run(stress,count=4){
  // while other connections opt in. Sample same ticks only; no extra server
  // actions, test globals or state queries.
  const witness=new Map()
+ const motionEvidence=motionMode?ids.map(()=>({sent:new Map(),lastAck:-1,ackSent:0,ackSamples:[],ackUnknown:0,motionSent:0,grants:0,frames:0,travel:0,lastPoint:null,lastTick:null,lastReceive:null,gaps:[],tickGaps:[]})):undefined
  let coverageChecks=0,coverageErrors=0
  function verifyCoverage(i,packet,projected){
   if(!aoiMode||packet.t%10!==0)return
@@ -141,6 +142,28 @@ async function run(stress,count=4){
     if(projected){t.aoiFrames++;if(groupPatch)t.aoiPatches++}
     verifyCoverage(i,packet,projected)
     if(packet.motionGrant)motionFrames++
+    // Diagnostic-only evidence from authoritative received frames and exact
+    // locally sent control sequence times; no placeholder or synthetic movement.
+    const motion=motionEvidence?.[i]
+    if(motion&&Number.isFinite(movementStart)){
+     const now=performance.now(),actor=packet.players[id],ack=packet.inputAck
+     motion.frames++
+     if(packet.motionGrant)motion.grants++
+     if(motion.lastReceive!==null){motion.gaps.push(now-motion.lastReceive);motion.tickGaps.push(packet.t-motion.lastTick)}
+     motion.lastReceive=now;motion.lastTick=packet.t
+     if(actor){
+      const point={x:actor.x,y:actor.y,level:actor.level??0}
+      if(motion.lastPoint&&motion.lastPoint.level===point.level)motion.travel+=Math.hypot(point.x-motion.lastPoint.x,point.y-motion.lastPoint.y)
+      motion.lastPoint=point
+     }
+     if(Number.isSafeInteger(ack)&&ack>motion.lastAck){
+      const timestamp=motion.sent.get(ack)
+      if(timestamp===undefined)motion.ackUnknown++
+      else if(timestamp>=movementStart)motion.ackSamples.push(now-timestamp)
+      motion.lastAck=ack
+      for(const seq of motion.sent.keys()){if(seq>ack)break;motion.sent.delete(seq)}
+     }
+    }
     if(arm)armedCoverage=Math.max(armedCoverage,Object.values(packet.players).filter(p=>typeof p.weaponReserve==='number').length)
     t.frames++;t.bytes+=Buffer.byteLength(ev.data)
     if(!t.first){t.first=performance.now();t.wireFirst=ws._socket?.bytesRead??0;t.compression=ws.extensions}
@@ -155,7 +178,14 @@ async function run(stress,count=4){
     const pulse=()=>{if(ws.readyState!==WebSocket.OPEN)return
      const phase=Number.isFinite(movementStart)?Math.floor((performance.now()-movementStart)/3000):0
      const x=spread&&Number.isFinite(movementStart)?(phase%2?1:-1):0
-     ws.send(JSON.stringify({x,y:0,run:false,slow:false,viewRadius:256,inputSeq:++seq,...(flowMode&&traffic[i].lastTick!==undefined?{frameAck:traffic[i].lastTick}:{})}))
+     seq++
+     const motion=motionEvidence?.[i]
+     if(motion){
+      motion.sent.set(seq,performance.now())
+      if(motion.sent.size>256)motion.sent.delete(motion.sent.keys().next().value)
+      if(Number.isFinite(movementStart)){motion.ackSent++;if(x)motion.motionSent++}
+     }
+     ws.send(JSON.stringify({x,y:0,run:false,slow:false,viewRadius:256,inputSeq:seq,...(flowMode&&traffic[i].lastTick!==undefined?{frameAck:traffic[i].lastTick}:{})}))
     }
     pulse();heartbeats.push(setInterval(pulse,100))
    }
@@ -168,7 +198,27 @@ async function run(stress,count=4){
   // TCP counts include frame headers and any streamed tiles between the game snapshots; report separately from raw JSON.
   const stats=received.map(t=>({frames:t.frames,maxMobs:t.maxMobs,compression:t.compression,deltaFrames:t.deltaFrames,negotiatedFrames:t.negotiatedFrames,resyncs:t.resyncs,aoiFrames:t.aoiFrames,aoiPatches:t.aoiPatches,rawBytesPerSecond:Math.round(t.bytes/((t.last-t.first)/1000)),wireBytesPerSecond:Math.round((t.wireLast-t.wireFirst)/((t.last-t.first)/1000))}))
   const median=key=>{const values=stats.map(t=>t[key]).sort((a,b)=>a-b);return values[Math.floor(values.length/2)]??0}
-  console.log('ROTLINE_LIVE_BASELINE '+JSON.stringify({stress,count,deltaMode,aoiMode,motionMode,flowMode,layout:spread?'scattered':'clustered',complete,armedCoverage,motionFrames,profiles:records,clientStats:{received:received.length,medianRawBytesPerSecond:median('rawBytesPerSecond'),medianWireBytesPerSecond:median('wireBytesPerSecond'),compression:[...new Set(stats.map(t=>t.compression))],minFrames:stats.length?Math.min(...stats.map(t=>t.frames)):0,maxMobs:stats.length?Math.max(...stats.map(t=>t.maxMobs)):0,deltaFrames:stats.reduce((n,t)=>n+t.deltaFrames,0),negotiatedFrames:stats.reduce((n,t)=>n+t.negotiatedFrames,0),resyncs:stats.reduce((n,t)=>n+t.resyncs,0),aoiFrames:stats.reduce((n,t)=>n+t.aoiFrames,0),aoiPatches:stats.reduce((n,t)=>n+t.aoiPatches,0),coverageChecks,coverageErrors},gameplay:stress?'120 initial zombies, rain, two fire spots, one vehicle':'idle profiles'}))
+  const percentile=(list,p)=>{
+   const sorted=[...list].sort((a,b)=>a-b)
+   return sorted.length?Math.round(sorted[Math.max(0,Math.ceil(sorted.length*p)-1)]*100)/100:null
+  }
+  const motionSummary=motionEvidence?{
+   clients:count,
+   commandedClients:motionEvidence.filter(t=>t.motionSent>0).length,
+   movingClients:motionEvidence.filter(t=>t.travel>=.2).length,
+   grantedClients:motionEvidence.filter(t=>t.grants>0).length,
+   minTravelMetres:percentile(motionEvidence.map(t=>t.travel),0),
+   medianTravelMetres:percentile(motionEvidence.map(t=>t.travel),.5),
+   ackClients:motionEvidence.filter(t=>t.ackSamples.length>0).length,
+   controlsSent:motionEvidence.reduce((n,t)=>n+t.ackSent,0),
+   exactAckSamples:motionEvidence.reduce((n,t)=>n+t.ackSamples.length,0),
+   unmatchedAckAdvances:motionEvidence.reduce((n,t)=>n+t.ackUnknown,0),
+   inputAckMs:{p50:percentile(motionEvidence.flatMap(t=>t.ackSamples),.5),p95:percentile(motionEvidence.flatMap(t=>t.ackSamples),.95),p99:percentile(motionEvidence.flatMap(t=>t.ackSamples),.99),
+    worstClientP95:percentile(motionEvidence.map(t=>percentile(t.ackSamples,.95)).filter(v=>v!==null),1)},
+   frameGapMs:{p95:percentile(motionEvidence.flatMap(t=>t.gaps),.95),p99:percentile(motionEvidence.flatMap(t=>t.gaps),.99),max:percentile(motionEvidence.flatMap(t=>t.gaps),1)},
+   tickGap:{p95:percentile(motionEvidence.flatMap(t=>t.tickGaps),.95),max:percentile(motionEvidence.flatMap(t=>t.tickGaps),1)}
+  }:undefined
+  console.log('ROTLINE_LIVE_BASELINE '+JSON.stringify({stress,count,deltaMode,aoiMode,motionMode,flowMode,layout:spread?'scattered':'clustered',complete,armedCoverage,motionFrames,...(motionSummary?{motionEvidence:motionSummary}:{}),profiles:records,clientStats:{received:received.length,medianRawBytesPerSecond:median('rawBytesPerSecond'),medianWireBytesPerSecond:median('wireBytesPerSecond'),compression:[...new Set(stats.map(t=>t.compression))],minFrames:stats.length?Math.min(...stats.map(t=>t.frames)):0,maxMobs:stats.length?Math.max(...stats.map(t=>t.maxMobs)):0,deltaFrames:stats.reduce((n,t)=>n+t.deltaFrames,0),negotiatedFrames:stats.reduce((n,t)=>n+t.negotiatedFrames,0),resyncs:stats.reduce((n,t)=>n+t.resyncs,0),aoiFrames:stats.reduce((n,t)=>n+t.aoiFrames,0),aoiPatches:stats.reduce((n,t)=>n+t.aoiPatches,0),coverageChecks,coverageErrors},gameplay:stress?'120 initial zombies, rain, two fire spots, one vehicle':'idle profiles'}))
   if(motionMode&&spread)assert.ok(motionFrames>0,'motion grant profile must exercise actual grants')
   if(arm)assert.ok(armedCoverage>=Math.floor(count*.8),'armed fixture did not exercise reserve projection')
   if(deltaMode&&complete)assert.ok(stats.some(t=>t.deltaFrames>0),'expected compact frames')
