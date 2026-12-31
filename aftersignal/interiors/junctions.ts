@@ -3,7 +3,7 @@ import {between,distance,type XY} from '../worldgen/spatial.ts'
 import type {Piece,Plan} from '../worldgen/scene.ts'
 import {local,world} from './geometry.ts'
 import type {Interior,Partition} from './model.ts'
-const margin=.19,halfPier=.20,minPane=.36,eps=1e-5
+const margin=.19,halfPier=.34,minPane=.63,eps=1e-5
 const dot=(a:XY,b:XY)=>a.x*b.x+a.y*b.y
 const cross=(a:XY,b:XY)=>a.x*b.y-a.y*b.x
 const delta=(a:XY,b:XY)=>({x:a.x-b.x,y:a.y-b.y})
@@ -43,15 +43,18 @@ export function joinFacade(plan:Plan,f:Interior){
    const dir=axis(other,p);let best=.38,at=p
    for(const e of plan.walls){if(e.kind==='door'||e.kind==='arch'||distance2(p,e.a,e.b)>margin**2)continue
     const side=axis(e.a,e.b),den=cross(dir,side);if(Math.abs(den)<.20)continue
-    const t=cross(delta(e.a,p),side)/den;if(t< -eps||t>best)continue
+    const t=cross(delta(e.a,p),side)/den;if(t< -margin||Math.abs(t)>best)continue
     const q={x:p.x+dir.x*t,y:p.y+dir.y*t}
     if(distance2(q,e.a,e.b)>eps**2)continue
-    best=t;at=q
+    best=Math.abs(t);at=q
    }
    return at
   }
   const a=snap(w.a,w.b),b=snap(w.b,w.a);if(a!==w.a||b!==w.b)walls[i]=part(f,w,a,b)
  }
+ // A short redundant stub can snap both endpoints to the same joint.
+ // Do not leave a zero-length axis in the collision/camera/render mesh.
+ for(let i=walls.length-1;i>=0;i--)if(walls[i].kind==='inside'&&distance(walls[i].a,walls[i].b)<.025)walls.splice(i,1)
  const effective:Piece[]=[],piers:Partition[]=[]
  for(const e of plan.walls){
   if(e.kind!=='window'){effective.push(e);continue}

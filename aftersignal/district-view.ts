@@ -1,5 +1,5 @@
 import {paintRooms} from './interiors/render.ts'
-import {wallCutHeight} from './district-cut.ts'
+import {wallCutHeight,wallRenderStrips} from './district-cut.ts'
 import {floorOf,layoutMap} from './interiors/layout.ts'
 import {localNames} from './worldgen/scenario.ts'
 import {ready,type World} from './sim.ts'
@@ -150,7 +150,7 @@ export function drawDistrict(w:World,scene:Scene,id:string,goal:number,tools:Dis
   for(let y=Math.floor(dy);y<=v;y+=m)line(xy(dx,y,h),xy(u,y,h),'#534d404c')
   c.restore()
  }
- function wall(p:Plan,s:Piece,cut:boolean){
+ function wall(p:Plan,s:Piece,cut:boolean,paintMounted=true){
   const q=pointOf(s),{a,b}=s
   const [u,v]=pos(a),[x,y]=pos(b)
   if(Math.max(x,u)<-10||Math.min(x,u)>W+10||Math.min(v,y)>H+4*k||Math.max(v,y)<-6)return
@@ -252,7 +252,7 @@ export function drawDistrict(w:World,scene:Scene,id:string,goal:number,tools:Dis
   if(isDoor)line(pos(a),pos(b),open?'#686b5c':'#796044',k*.07)
   // Mounted art belongs to the supporting wall face, not an unrelated floor
   // depth entry: this preserves occlusion by other walls and the hero.
-  if(cut&&p===home)for(const shelf of tools.mountedShelves?.get(s.id)??[]){
+  if(paintMounted&&cut&&p===home)for(const shelf of tools.mountedShelves?.get(s.id)??[]){
    paintStorage(c,shelf,xy)
    if(tools.highlight){const [u,v]=pos(shelf,1.3);label(u,v,'Полка','#99e4c4')}
   }
@@ -289,6 +289,16 @@ export function drawDistrict(w:World,scene:Scene,id:string,goal:number,tools:Dis
    })
   }
  }
+ // Interior, facade and actor all use the SAME per-fragment depth. Render
+ // strips are cached immutable views, not new wall pieces or save IDs.
+ function queueWall(p:Plan,s:Piece){
+  const pieces=wallRenderStrips(s)
+  for(const part of pieces)queue(pointOf(part),()=>wall(p,part,true,pieces.length===1))
+  if(pieces.length>1&&p===home)for(const shelf of tools.mountedShelves?.get(s.id)??[])queue(shelf,()=>{
+   paintStorage(c,shelf,xy)
+   if(tools.highlight){const [u,v]=pos(shelf,1.3);label(u,v,'Полка','#99e4c4')}
+  })
+ }
  const ranked=plans.map(p=>({p,front:Math.max(...p.shape[0].map(([x,y])=>xy(x,y)[1]))})).sort((a,b)=>a.front-b.front)
  for(const {p} of ranked){
   const index=w.sites.findIndex(s=>s.plan===p.id)
@@ -298,9 +308,9 @@ export function drawDistrict(w:World,scene:Scene,id:string,goal:number,tools:Dis
   const floor=w.geo?.interiors?(cut?floorOf(scene,p):layoutMap(scene).results.get(p.id)?.floor):undefined
   const parts=(floor?.facade??p.walls).slice().sort((a,b)=>depth(pointOf(a))-depth(pointOf(b)))
   if(cut){
-   for(const s of parts)queue(nearest(player,s),()=>wall(p,s,true))
+   for(const s of parts)queueWall(p,s)
    if(isHere&&w.geo?.interiors){
-    if(floor)paintRooms(w,id,p,floor,tools,wall)
+    if(floor)paintRooms(w,id,p,floor,tools,queueWall)
     else if(w.geo.legacyHalls?.includes(p.id))fixtures(p,index)
    }else if(!w.geo?.interiors&&(isHere||p.access&&distance(p.access,player)<3))fixtures(p,index)
   }else{

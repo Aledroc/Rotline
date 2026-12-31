@@ -19,3 +19,16 @@ export function wallCutHeight(plan:Plan,wall:Piece,player:XY,depth:(p:XY)=>numbe
  const inward=inShape(offset(midpoint,n,.035),plan.shape)?n:{x:-n.x,y:-n.y}
  return depth(offset(midpoint,inward,-1))>depth(midpoint)+.001?low:full
 }
+
+// Draw-only strips: a long wall cannot have one painter depth at its midpoint
+// or at the player-nearest point. Keep original geometry/IDs and keep complete
+// doors, window frames and openings; split only opaque supporting surfaces.
+const strips=new WeakMap<Piece,readonly Piece[]>()
+export function wallRenderStrips(wall:Piece):readonly Piece[]{
+ if(wall.kind!=='wall'&&wall.kind!=='inside')return [wall]
+ const cached=strips.get(wall);if(cached)return cached
+ const length=Math.hypot(wall.b.x-wall.a.x,wall.b.y-wall.a.y)
+ const n=Math.min(24,Math.max(1,Math.ceil(length/1.35)))
+ const result=n===1?[wall]:Array.from({length:n},(_,i)=>({...wall,a:i===0?wall.a:lerp(wall.a,wall.b,i/n),b:i===n-1?wall.b:lerp(wall.a,wall.b,(i+1)/n)}))
+ strips.set(wall,result);return result
+}

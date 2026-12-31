@@ -273,7 +273,7 @@ function roomMarks(z:Zone){
  }
  floorMarks.set(z,marks);return marks
 }
-export function paintRooms(w:World,id:string,plan:Plan,f:Interior,tools:DistrictTools,wall:(p:Plan,e:Partition,cut:boolean)=>void){
+export function paintRooms(w:World,id:string,plan:Plan,f:Interior,tools:DistrictTools,queueWall:(p:Plan,e:Partition)=>void){
  const {xy,k,c,queue,label}=tools,p=w.players[id],s=sceneOf(w)!
  const visible=(to:Position,skip='')=>traversable(s,w,p,to,'vision',skip)
  const project=(v:XY,h=0)=>xy(v.x,v.y,h)
@@ -324,7 +324,7 @@ export function paintRooms(w:World,id:string,plan:Plan,f:Interior,tools:District
  for(const e of f.walls){
   if(e.facadeJamb)continue
   const q=pointOf(e)
-  queue(q,()=>wall(plan,e,true))
+  queueWall(plan,e)
   if((e.kind==='door'||e.kind==='arch')&&distance(q,p)<8.6){
    const inside=current.id===e.room
    const z=f.zones.find(z=>z.id===e.room)

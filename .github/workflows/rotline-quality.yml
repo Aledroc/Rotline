@@ -33,7 +33,7 @@ jobs:
       - name: Scenario 1 - build
         run: npm run build
       - name: Scenario 2 - focused check
-        run: node --test tests/facility-roles.test.ts tests/district-detail.test.ts
+        run: node --test tests/room-junctions.test.ts tests/camera-cut.test.ts tests/wall-visual-joints.test.ts
       - name: Scenario 3 - actual Chromium
         run: |
           export WEBVIEW=$(node --input-type=module -e "import {chromium} from 'playwright'; console.log(chromium.executablePath())")
