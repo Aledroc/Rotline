@@ -21,7 +21,7 @@ export const verbs:Record<string,string>={
  read:'Прочесть',unlock:'Открыть замок',barter:'Продать',remember:'Рассмотреть',play:'Отвлечься',pry:'Взять рычаг',
  strike:'Взять для боя',shoot:'Взять для стрельбы',chamber:'Зарядить',load:'Вставить магазин',whistle:'Подать свист',
  mark:'Пометить место',smoke:'Поставить дым',throw:'Бросить приманку',flare:'Зажечь сигнал',curtain:'Повесить штору',
- place:'Поставить на пол',coolRoom:'Проветрить'
+ place:'Поставить на пол',coolRoom:'Проветрить',part:'Запчасть для ремесла'
 }
 export function actionName(v:Thing){
  const d=definition(v.definitionId)

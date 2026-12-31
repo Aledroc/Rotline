@@ -3868,5 +3868,15 @@
     "source": "tools/actor-art.mjs + characters/rig.ts + characters/shapes.ts",
     "rights": "original",
     "sha256": "e965bc358629a509543ae85db7488262fb7eb97a3ff4d4d68640db90c7ad1fb9"
+  },
+  "assets/svg/items/cartpart_01/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "99dd82aa05eac2316daa4acdc49d8d3744d9631c53fe694328e58e1dfd36f240"
+  },
+  "assets/svg/items/cartpart_01/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "10b8826b1b6a361bcba6bc7a99add7c60163e0542e6cacd0525f0a3533cf7095"
   }
 }

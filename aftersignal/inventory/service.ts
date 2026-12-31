@@ -16,6 +16,7 @@ import {nearbyFixtures,portalOptions} from '../interiors/actions.ts'
 import {change,localWalls} from '../worldgen/scene.ts'
 import {distance} from '../worldgen/spatial.ts'
 import type {Thing} from './model.ts'
+import {cartId,cartWheel} from './cart-service.ts'
 
 const clamped=(v:number)=>Math.min(100,Math.max(0,v))
 function at(w:World,id:string,i:number){
@@ -23,6 +24,8 @@ function at(w:World,id:string,i:number){
  return (i===1&&w.geo?nearVanHull(w,p):distance(p,site)<=1.4)&&visible(w,p,site,false)
 }
 export function salvage(w:World,id:string,v:Thing){
+ if(v.definitionId===cartId)return 'Оставьте пустую тележку на земле и снимите колесо в ремесле'
+ if(v.definitionId===cartWheel)return 'Колесо предназначено для ремонта тележки'
  if(v.ration)return 'Сначала съешьте или передайте походный набор'
  if(reservedWeapon(w,id,v)||v.contents.length||v.magRounds||v.fluid||v.bound||v.keyOwner||['signal_01','power_05','clinic_05','clinic_12','clinic_06','auto_01'].includes(v.definitionId))return 'RESERVED'
  const d=definition(v.definitionId)
@@ -40,8 +43,9 @@ export function salvage(w:World,id:string,v:Thing){
 export function work(w:World,id:string,v:Thing,other?:Thing):string|undefined{
  const s=w.store!,p=w.players[id],d=definition(v.definitionId),a=d.action
  if(a==='repair'||a==='mend'){
-  const target=other??owned(s,id).find(x=>v!==x&&x.durability<(x.maxDurability??100))
+  const target=other??owned(s,id).find(x=>v!==x&&x.definitionId!==cartId&&x.definitionId!==cartWheel&&x.durability<(x.maxDurability??100))
   if(!target||target===v||target.durability>=(target.maxDurability??100))return 'Выберите изношенный предмет'
+  if(target.definitionId===cartId||target.definitionId===cartWheel)return 'Для тележки нужен отдельный рецепт и донорское колесо'
   const before=target.durability
   let limit=target.maxDurability??100
   if(before<Math.min(35,Math.max(0,limit-5))&&!target.severeRepair){

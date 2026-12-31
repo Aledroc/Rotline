@@ -6,7 +6,8 @@ import {lifeOf,freshness} from './climate.ts'
 import {compatible} from './ledger.ts'
 import {magazineSpec} from './magazine-spec.ts'
 import {thermalItem} from '../survival/thermal.ts'
-import {recipes,recipeId,recipeStock,recipePreview,targetNames,type RecipeId} from './recipes.ts'
+import {recipes,recipeId,recipeStock,recipePreview,targetNames,cartRecipe,type RecipeId} from './recipes.ts'
+import {cartId,cartWheel,cartFloor,cartDonor,cartRepairable,cartRestored,cartSpeedFactor} from './cart-service.ts'
 import {reason} from './reasons.ts'
 import {itemContextMenu,itemContextToken,sameItemContext,itemUsePolicy,contextChoiceIdentity,type ItemContextToken,type ContextChoice} from './item-context.ts'
 import type {Request,Receipt,InventoryView,Thing,Root,Operation,Revision} from './model.ts'
@@ -394,11 +395,12 @@ export function inventoryPanel(send:(packet:object)=>void,toggleCode=()=> 'KeyI'
    const stock=recipeStock(current.roots,current.items,current.personal)
    for(const id of Object.keys(recipes) as RecipeId[]){
     const r=recipes[id]
-    if(query&&!matches(r.name+' '+r.purpose))continue
+    if(query&&!matches(r.name+' '+r.purpose+' '+definition(r.result).name+' '+r.material.map(n=>n.label??definition(n.id).name).join(' ')))continue
     const preview=recipePreview(stock,id,c.hands,craftTarget,current.craftHeat)
     const row=button('',()=>choose(id,true),'line recipe-card');row.dataset.id=id;row.dataset.ready=String(!!preview.plan);order.push(id)
     const label=node('div',r.name,'label');label.append(node('small',r.purpose))
-    row.append(spriteId(id==='stew'?'kitchen_06':r.result),label,node('small',preview.plan?'Готово к работе':r.target&&preview.targets.length?'Выбрать цель':r.heat&&!current.craftHeat?'Нужно тепло':'Нужны материалы'))
+    const status=preview.plan?'Готово к работе':cartRecipe(id)?!preview.target?(preview.targets.length?'Выбрать тележку':'Нет тележки рядом'):preview.code==='NEED_HANDS'?'Освободить руки':!preview.tool?'Нужен ключ':'Нужны детали':r.target&&preview.targets.length?'Выбрать цель':r.heat&&!current.craftHeat?'Нужно тепло':'Нужны материалы'
+    row.append(spriteId(id==='stew'?'kitchen_06':r.result),label,node('small',status))
     list.append(row)
    }
    if(!order.length)list.append(node('div','Рецепты не найдены','hint'))
@@ -451,7 +453,7 @@ export function inventoryPanel(send:(packet:object)=>void,toggleCode=()=> 'KeyI'
  function recipeDetails(){
   if(!recipeId(focus)){detail.append(node('h3','Ремесло'),node('div','Выберите, что нужно сделать.','hint'));return}
   const r=recipes[focus],stock=recipeStock(current!.roots,current!.items,current!.personal),preview=recipePreview(stock,focus,current!.carry.hands,craftTarget,current!.craftHeat)
-  detail.append(node('h3',r.name),node('p',r.description,'hint'),node('div',r.placement?'Материалы · доски допустимо с пола':'Материалы · из личных вещей','sectionHead'))
+  detail.append(node('h3',r.name),node('p',r.description,'hint'),node('div',preview.id==='cartDonor'?'Запчасть из донора':r.placement?'Материалы · доски допустимо с пола':'Материалы · из личных вещей','sectionHead'))
   for(const need of preview.requirements){
    const line=node('div',need.label??definition(need.id).name,'row');line.append(node('strong',(need.personal+need.ground)+'/'+need.count+(need.ground?' · на полу '+need.ground:need.nearby?' · рядом '+need.nearby:''),need.personal+need.ground<need.count?'trouble':''));detail.append(line)
   }
@@ -459,12 +461,13 @@ export function inventoryPanel(send:(packet:object)=>void,toggleCode=()=> 'KeyI'
   if(r.waterMl){const water=node('div','Чистая вода','row');water.append(node('strong',preview.water.personal+'/'+r.waterMl+' мл'+(preview.water.nearby?' · рядом '+preview.water.nearby+' мл':''),preview.water.personal<r.waterMl?'trouble':''));detail.append(water)}
   if(r.heat){const heat=node('div','Очаг / тёплая база','row');heat.append(node('strong',current!.craftHeat?'Есть':'Нет',current!.craftHeat?'':'trouble'));detail.append(heat)}
   if(r.target){
-   const picker=options([['','Выберите '+targetNames[r.target]],...preview.targets.map(v=>[v.id,name(v)+' · '+(v.fluid?v.fluid.ml+' мл · качество '+Math.round(v.fluid.quality)+'%':Math.round(v.durability)+'%')] as [string,string])],'kitCraftTarget','Предмет для рецепта')
+   const picker=options([['','Выберите '+targetNames[r.target]],...preview.targets.map(v=>[v.id,name(v)+' · '+(v.fluid?v.fluid.ml+' мл · качество '+Math.round(v.fluid.quality)+'%':Math.round(v.durability)+'%')+(cartRecipe(preview.id)?' · '+(v.contents.length?'с грузом':'пустая'):'')] as [string,string])],'kitCraftTarget','Предмет для рецепта')
    picker.value=craftTarget;picker.onchange=()=>{craftTarget=picker.value;paint()};detail.append(picker)
   }
+  if(preview.id==='cartRepair'&&preview.target&&preview.plan){const part=preview.plan.materials.find(v=>v.definitionId===cartWheel),wheel=part&&items.get(part.id);if(wheel)detail.append(node('p','Прочность: '+Math.round(preview.target.durability)+' → '+Math.round(cartRestored(preview.target,wheel))+'% · ход '+Math.round(cartSpeedFactor(preview.target.durability)*100)+' → '+Math.round(cartSpeedFactor(cartRestored(preview.target,wheel))*100)+'% · груз остаётся.','hint'))}
   detail.append(node('div','Ориентир '+seconds(r.ms)+' · шум '+r.noise+' м · материалы списываются в конце.','hint'))
   if(preview.code)detail.append(node('p',reason(preview.code),'hint trouble'))
-  detail.append(node('p',r.placement?'Положение проверяет сервер. Длинные доски можно оставить рядом на полу. Esc отменяет работу до расхода.':'Вещи рядом сначала перенесите к себе. Esc отменяет работу до расхода.','hint'))
+  detail.append(node('p',r.placement?'Положение проверяет сервер. Длинные доски можно оставить рядом на полу. Esc отменяет работу до расхода.':cartRecipe(preview.id)?'Тележка должна стоять рядом на земле. Ключ и детали у вас, обе руки свободны. Esc отменяет до расхода.':'Вещи рядом сначала перенесите к себе. Esc отменяет работу до расхода.','hint'))
   const act=button(r.name,()=>{
    const v=preview.target??preview.tool;if(!preview.plan||!v)return
    submit('Craft',parent(v),{option:preview.id,itemId:v.id,itemRev:v.rev})
@@ -502,6 +505,7 @@ export function inventoryPanel(send:(packet:object)=>void,toggleCode=()=> 'KeyI'
    attr('Вместимость',litres(occupied)+' / '+litres(d.capacityMl)+(v.sealed?' · закрыто':''))
    if(v.storage?.wall)attr('Нагрузка полки',grams(Math.max(0,weight(v)-d.massG))+' / 25 кг')
   }
+  if(d.id===cartId){attr('Нагрузка тележки',grams(Math.max(0,weight(v)-d.massG))+' / 70 кг');attr('Ход с тележкой',Math.round(cartSpeedFactor(v.durability)*100)+'% от исправной',v.durability<75)}
   if(v.ration)attr('Порции',v.ration+' / 2 · +24 сытости каждая')
   const bedBase=root.bedYaw!==undefined?state.items.find(x=>x.parent===root.id&&isBedBase(x.definitionId)):undefined
   const bedding=bedBase&&isBedBase(bedBase.definitionId)?{kind:bedBase.definitionId,yaw:root.bedYaw!,blanket:root.contents.some(id=>items.get(id)?.definitionId==='camp_14'),pillow:root.contents.some(id=>items.get(id)?.definitionId==='home_02')}:undefined
@@ -560,7 +564,15 @@ export function inventoryPanel(send:(packet:object)=>void,toggleCode=()=> 'KeyI'
    button(root.rain?'Поднять ведро':v.storage?.kind==='crate'?'Поднять ящик целиком':'Забрать',()=>act('Retrieve',{count:amount()}),'full primary')
   if(self&&isBedAccessory(d.id)){primary.disabled=!beds.length;for(const target of beds.slice(1))detail.append(contextControl(addToBed(target),'bed/'+target.id,true,'','',String(target.rev)));detail.append(node('p','Одна физическая принадлежность каждого вида на постель.','hint'))}
   if(self&&isBedBase(d.id))detail.append(node('p','Разложите на свободном полу или под палаткой. Сон использует настоящую постель, без мгновенного бонуса.','hint'))
-  if(self&&d.action==='barter')primary.hidden=true
+  if(self&&(d.action==='barter'||d.id===cartWheel))primary.hidden=true
+  if(d.id===cartId){
+   const jump=(recipe:RecipeId)=>{craftTarget=v.id;change(3);choose(recipe,true)}
+   if(cartFloor(v,root)){
+    if(cartRepairable(v))detail.append(button('Ремонт тележки · ремесло',()=>jump('cartRepair'),'full secondary'))
+    if(cartDonor(v))detail.append(button('Снять колесо · ремесло',()=>jump('cartDonor'),'full secondary'))
+   }else detail.append(node('p','Для ремонта или разбора оставьте тележку на земле.','hint'))
+  }
+  if(d.id===cartWheel)detail.append(node('p','Запчасть для ремонта складной тележки. Состояние колеса ограничивает результат.','hint'))
   if(self&&d.id==='camp_01')detail.append(node('p','Разворачивается на свободной площадке снаружи. Общая крыша для отдыха и сна, не одноразовое пополнение сил.','hint'))
   if(self&&d.id==='camp_07'){
    const collect=button('Поставить открытое ведро под дождь',()=>act('UseItem',{option:'collect-rain'}),'full secondary')
@@ -661,7 +673,7 @@ export function inventoryPanel(send:(packet:object)=>void,toggleCode=()=> 'KeyI'
   }
   bind(contextControl(button(state.pinned.includes(v.id)?'★ Снять':'☆ Важное',()=>act('Pin'),''),'pin'),
    contextControl(button(compare===v.id?'Отменить сравнение':'Сравнить',()=>{compare=compare===v.id?'':v.id;details()},''),'compare',true))
-  if(self&&!v.contents.length&&!v.magRounds&&!v.fluid&&!['salvage','fresh','snack','pantry','cans'].includes(d.tag)&&d.massG>=40){
+  if(self&&d.id!==cartId&&d.id!==cartWheel&&!v.contents.length&&!v.magRounds&&!v.fluid&&!['salvage','fresh','snack','pantry','cans'].includes(d.tag)&&d.massG>=40){
    const key='scrap/'+v.id
    detail.append(contextControl(button(confirm===key?'Подтвердить разбор':'Разобрать вещь',()=>{
     if(confirm!==key){confirm=key;details();return}

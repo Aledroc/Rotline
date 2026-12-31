@@ -6,9 +6,9 @@ import {catalog,definition} from '../inventory/catalog.ts'
 import {ledger,addRoot,issue,move,mass,pour,verify,load,combine,fluid,bin,touch} from '../inventory/ledger.ts'
 import {stream} from '../worldgen/spatial.ts'
 
-test('Контракт · 382 определения и оригинальные 40 строк, ошибки ссылок и единиц останавливают импорт',()=>{
+test('Контракт · 383 определения и оригинальные 40 строк, ошибки ссылок и единиц останавливают импорт',()=>{
  validate(data)
- assert.equal(catalog.size,382)
+ assert.equal(catalog.size,383)
  for(const d of catalog.values()){
   assert.ok(d.massG>0&&d.volumeMl>0&&d.lengthMm>0&&d.value>0&&d.action)
   const s=ledger('shape'),root=addRoot(s,'store','ground','Пол')

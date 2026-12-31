@@ -72,7 +72,7 @@ export function refresh(w:World,id:string){
  p.clothing=Object.fromEntries(outfit.map(v=>[v.slot,v.definitionId]))
  const carry:Hero['carry']={massG:load(s,id),comfortG:capacityOf(p),
   hands:held.reduce((n,v)=>n+pickupHands(v)-(mag&&v.id===p.gunId&&pickupHands(v)===2?1:0),cart?1:0)+Number(!!mag),packed:true}
- if(cart)carry.cart=true
+ if(cart){carry.cart=true;carry.cartCondition=cart.durability}
  if(held[0])carry.held=held[0].definitionId
  if(mag)carry.support=mag.definitionId
  if(p.gunId&&(!item(s,p.gunId)||rootOf(s,s.items[p.gunId]).owner!==id))delete p.gunId

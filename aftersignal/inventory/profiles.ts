@@ -38,7 +38,7 @@ export const profiles={
  sporting:table(.59,1,2,choice(35,'ranged_06','ranged_09','ranged_10'),choice(45,'ammo_03','ammo_06','ammo_07','ammo_11'),choice(20,'camp')),
  supply:table(.65,1,3,choice(35,'ammo'),choice(30,'guard'),choice(15,'ranged'),choice(20,'utility')),
  garage_bulk:table(.82,1,4,choice(50,'auto'),choice(40,'garage'),choice(10,'tools')),
- warehouse:table(.78,1,4,choice(35,'build'),choice(25,'salvage'),choice(20,'home'),choice(20,'tools')),
+ warehouse:table(.78,1,4,choice(35,'build'),choice(25,'salvage'),choice(15,'home'),choice(5,'carry_12','cartpart_01'),choice(20,'tools')),
  cleaning:table(.76,1,3,choice(75,'wash'),choice(15,'wear'),choice(10,'home_02','home_03')),
  domestic:table(.74,1,3,choice(40,'home'),choice(15,'wash'),choice(15,...personal),choice(15,'wear'),choice(15,'kitchen')),
  neutral:table(.55,1,2,choice(50,'wash_08','home_16','home_13'),choice(25,'paper_02','paper_03'),choice(25,'snack','drink_01')),
@@ -50,7 +50,7 @@ export const profiles={
  dispatch_counter:table(.8,1,3,choice(65,'paper_01','paper_02','paper_06','pocket_10','pocket_13'),choice(20,'pocket_05','pocket_06'),choice(15,'power_01','utility_03')),
  provisions_bulk:table(.82,2,4,choice(35,'pantry'),choice(25,'cans'),choice(20,'drink'),choice(20,'home_05','carry_10')),
  hardware_bulk:table(.8,1,4,choice(40,'build'),choice(25,'salvage'),choice(15,'tools'),choice(20,'home_05','carry_09','carry_10')),
- warehouse_bulk:table(.79,2,4,choice(35,'build'),choice(25,'salvage'),choice(20,'home_05','carry_09','carry_10'),choice(20,'tools','home_02','home_03','home_04')),
+ warehouse_bulk:table(.79,2,4,choice(35,'build'),choice(25,'salvage'),choice(15,'home_05','carry_09','carry_10'),choice(5,'carry_12','cartpart_01'),choice(20,'tools','home_02','home_03','home_04')),
  postal_parcel:table(.78,1,3,choice(45,'carry_06','carry_04','carry_10','home_05'),choice(25,'paper_06','pocket_10','paper_02','paper_04'),choice(20,'wear'),choice(10,'wash_01','snack_06'))
 }
 export type Profile=keyof typeof profiles

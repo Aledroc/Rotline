@@ -4226,6 +4226,17 @@
    ],
    "icon": "assets/svg/items/home_16/icon/main.svg",
    "floor": "assets/svg/items/home_16/floor/main.svg"
+  },
+  "cartpart_01": {
+   "index": 382,
+   "material": "cartpart",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/cartpart_01/icon/main.svg",
+   "floor": "assets/svg/items/cartpart_01/floor/main.svg"
   }
  }
 }

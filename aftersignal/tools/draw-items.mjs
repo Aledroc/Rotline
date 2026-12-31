@@ -321,6 +321,11 @@ export function layers(d){
  if(id==='carry_01'||id==='carry_02'||id==='carry_03')return backpack(n===1?rust:green,n)
  if(id==='ranged_01')return pistol()
  if(id==='carry_12')return cart()
+ if(id==='cartpart_01')return three(
+  C(32,33,23,dark,ink,2.5)+C(32,33,20,'#3d4b4b',ink,1.2),
+  C(32,33,13,steel,ink,2)+C(32,33,9,rim,ink,1.2)+repeat(5,i=>G('rotate('+i*72+' 32 33)',R(29,18,6,7,1,ink,dark,.8))),
+  C(32,33,4,wood,ink,1.4)+repeat(12,i=>G('rotate('+i*30+' 32 33)',L('M29 11L35 14',steel,1.2)))+L('M15 26Q17 20 23 17',rim,1.4)
+ )
  if(id==='clinic_06')return packet(blue,'ice')
  if(id==='clinic_12')return three(R(7,16,50,37,2,white),bands(8,19,48,8,mint)+bands(8,38,48,12,green),medic(32,43,.65)+L('M14 31H39M14 34H31',steel))
  if(id==='snack_01')return packet(wood,'nuts')

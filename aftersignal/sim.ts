@@ -31,6 +31,7 @@ import {baseProfile} from './characters/creation.ts'
 import {equipment,roles,type Role,type Profile} from './characters/catalog.ts'
 import {advanceInventory,stopInventory,shortcut} from './inventory/commands.ts'
 import {definition} from './inventory/catalog.ts'
+import {cartSpeedFactor} from './inventory/cart-service.ts'
 import {weaponInfo,loadWeapon,pistolReloadIssue} from './inventory/loadout.ts'
 import {fillMagazine,loosePistolRounds,looseRounds,magazineSpare,packLoadedMagazine,pistolSpare} from './inventory/magazine.ts'
 import {magazineSpec} from './inventory/magazine-spec.ts'
@@ -769,7 +770,7 @@ export function tick(w:World,inputs:Map<string,Input>,detail?:SimDetail){
  p.motion.quiet=!passenger&&!!d.quiet
  if(passenger){p.aiming=false;p.motion.pace=0}
  const sprint=!p.aiming&&!p.vital.drag&&p.vital.pressure===undefined&&!p.push&&!p.swing&&!d.quiet&&ratio<=1.3&&!p.carry.cart&&leg<70&&d.run&&!d.slow&&!p.winded&&!car&&!passenger&&canSprint(p,w.t)
- const speed=(p.vital.drag?.7:d.quiet?.9:d.slow?1.7:p.carry.cart?2.45:sprint?cfg.run:p.bag.power_05?2.7:cfg.walk)*(ratio>1?.85:1)
+ const speed=(p.vital.drag?.7:d.quiet?.9:d.slow?1.7:p.carry.cart?2.45:sprint?cfg.run:p.bag.power_05?2.7:cfg.walk)*(ratio>1?.85:1)*(p.carry.cart?cartSpeedFactor(p.carry.cartCondition):1)
  const injured=p.body.some(z=>z.loss>=.5)
  const {x,y}=p
  const playerMoveStart=detail?performance.now():0
