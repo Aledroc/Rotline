@@ -22,22 +22,26 @@ export function fleetStorm(w:World){
  }
  throw Error('No actual stable daytime storm found in repeatable OSM district')
 }
-function openCluster(w:World,scene:Scene,feetCount:number){
+function openCluster(w:World,scene:Scene,feetCount:number,entrances:readonly Position[]){
  const clearCar=(p:Position)=>!(w.roadVehicles??[]).some(v=>roadHullContains(v,p,.45))&&!hullOverlap({...p,yaw:0},{halfLength:.45,halfWidth:.45},w.sites[1],vanPhysics)
  const exterior=(p:Position)=>clearCar(p)&&clear(w,p)&&!planAt(scene,p)
  const origins=[scene.map.spawn[0],w.sites[1],...scene.map.places.map(s=>s.outside??s)]
- const candidates=origins.flatMap(origin=>[origin,...[12,24,40].flatMap(r=>Array.from({length:8},(_,i)=>({x:origin.x+Math.cos(i*Math.PI/4)*r,y:origin.y+Math.sin(i*Math.PI/4)*r,level:0})))])
+ const candidates=origins.flatMap(origin=>[origin,...[12,24,40,64,92,128].flatMap(r=>Array.from({length:8},(_,i)=>({x:origin.x+Math.cos(i*Math.PI/4)*r,y:origin.y+Math.sin(i*Math.PI/4)*r,level:0})))])
  for(const c of candidates){
-  if(!exterior(c))continue
+  // A real safe boarding staging area, not invulnerability: keep the
+  // clustered encounters around on-foot survivors and away from every
+  // registered driver entrance. The previous mixed cluster downed the van
+  // driver during actual client loading before the stress even began.
+  if(!exterior(c)||entrances.some(p=>distance(p,c)<35))continue
   const complete=(p:Position)=>exterior(p)&&visible(w,c,p)&&traversable(scene,w,c,p,'walk')
   const feet:Position[]=[]
   for(let dx=-7;dx<=7;dx+=1.3)for(let dy=-7;dy<=7;dy+=1.3){const p={x:c.x+dx,y:c.y+dy,level:0};if(complete(p))feet.push(p)}
-  feet.sort((a,b)=>distance(a,c)-distance(b,c));if(feet.length<feetCount+4)continue
+  feet.sort((a,b)=>distance(a,c)-distance(b,c));if(feet.length<56)continue
   const mobPoints:Position[]=[]
-  for(let dx=-32;dx<=32;dx+=1.6)for(let dy=-32;dy<=32;dy+=1.6){const r=Math.hypot(dx,dy),p={x:c.x+dx,y:c.y+dy,level:0};if(r>=16&&r<=32&&complete(p))mobPoints.push(p)}
+  for(let dx=-32;dx<=32;dx+=1.6)for(let dy=-32;dy<=32;dy+=1.6){const r=Math.hypot(dx,dy),p={x:c.x+dx,y:c.y+dy,level:0};if(r>=16&&r<=32&&entrances.every(e=>distance(e,p)>=30)&&complete(p))mobPoints.push(p)}
   if(mobPoints.length<120)continue
   mobPoints.sort((a,b)=>Math.atan2(a.y-c.y,a.x-c.x)-Math.atan2(b.y-c.y,b.x-c.x)||distance(a,c)-distance(b,c))
-  const foot=feet.slice(0,feetCount),fire=feet.slice(feetCount).filter(p=>distance(p,c)>2.0&&distance(p,c)<8&&foot.every(a=>distance(a,p)>.9))
+  const foot=feet.slice(0,feetCount),reserved=feet.slice(0,52),fire=feet.slice(52).filter(p=>distance(p,c)>2.0&&distance(p,c)<8&&reserved.every(a=>distance(a,p)>.9))
   const f=fire[0],g=f&&fire.find(p=>distance(p,f)>2.5);if(!f||!g)continue
   return {centre:{x:c.x,y:c.y,level:0},foot,mobPoints:Array.from({length:120},(_,i)=>mobPoints[Math.floor(i*mobPoints.length/120)]),fires:[f,g]}
  }
@@ -57,7 +61,7 @@ export function makeFleetStress(base:ReturnType<typeof naturalFleet>,ids:readonl
   const road=w.roadVehicles!.find(v=>v.id===slot.vehicle),input=probeDirection(w,scene,road??w.sites[1],road,true)
   assert.ok(input?.key,'native keyboard path '+slot.vehicle);slot.input=input
  }
- const footIds=ids.slice(driverCount),layout=openCluster(w,scene,footIds.length)
+ const footIds=ids.slice(driverCount),layout=openCluster(w,scene,footIds.length,slots.map(s=>s.point))
  for(const [i,id] of footIds.entries())Object.assign(w.players[id],layout.foot[i])
  const bodies=w.mobs.slice(0,7)
  for(const [i,point] of layout.mobPoints.entries()){
