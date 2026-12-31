@@ -1,5 +1,6 @@
 import type {Position} from '../worldgen/scene.ts'
 import type {Plot} from './garden.ts'
+import type {CraftPlan} from './recipes.ts'
 import type {CorpseLook} from '../infected/corpses.ts'
 
 export type Fluid={type:string,ml:number,quality:number,tempC:number,warm:number}
@@ -27,7 +28,7 @@ export type Ledger={
 }
 export type Revision={id:string,rev:number}
 export type Operation='MoveItem'|'Split'|'Combine'|'Pour'|'UseItem'|'Drop'|'TakeAll'|'Search'|'Dismantle'|'OpenStorage'|
- 'Pin'|'Load'|'Unseal'|'Refill'|'Salvage'|'Retrieve'|'Trade'
+ 'Pin'|'Load'|'Unseal'|'Refill'|'Salvage'|'Retrieve'|'Trade'|'Craft'
 export type Request={
  v:1,type:Operation,commandId:string,inputSeq:number,from:Revision,to?:Revision,
  itemId?:string,itemRev?:number,count?:number,other?:Revision,point?:{x:number,y:number},option?:string
@@ -37,7 +38,7 @@ export type Receipt={
  message:string,moved?:number,slots?:{id:string,contents:string[]}[]
 }
 export type ItemWork={
- intent:Request,start:number,until:number,hp:number,origin:Position,label:string,queue?:string[],moved?:number,target?:number
+ intent:Request,start:number,until:number,hp:number,origin:Position,label:string,craft?:CraftPlan,queue?:string[],moved?:number,target?:number
 }
 export type Carry={
  massG:number,comfortG:number,hands:number,cart?:boolean,held?:string,support?:string,armor?:{index:number,value:number}[],

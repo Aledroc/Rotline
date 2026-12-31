@@ -5,6 +5,8 @@ import {lifeOf,freshness} from './climate.ts'
 import {compatible} from './ledger.ts'
 import {magazineSpec} from './magazine-spec.ts'
 import {thermalItem} from '../survival/thermal.ts'
+import {recipes,recipeId,recipeStock,recipePreview,type RecipeId} from './recipes.ts'
+import {reason} from './reasons.ts'
 import type {Request,Receipt,InventoryView,Thing,Root,Operation,Revision} from './model.ts'
 
 const cells=new Map([...catalog.keys()].map((id,i)=>[id,i]))
@@ -57,7 +59,7 @@ export function inventoryPanel(send:(packet:object)=>void,toggleCode=()=> 'KeyI'
  const buttons=Array.from(el.querySelectorAll<HTMLButtonElement>('[data-rail]'))
  let current:InventoryView|undefined,items=new Map<string,Thing>(),roots=new Map<string,Root>()
  let page=0,focus='',compare='',queue='',pending='',fingerprint='',sequence=0,confirm='',lastHealth=0
- let order:string[]=[],scroll=[0,0,0],memory=['','','']
+ let order:string[]=[],scroll=[0,0,0,0],memory=['','','',''],craftTarget=''
  const weight=(v:Thing)=>current!.sizes[v.id].massG
  const shown=()=>!el.hidden
  function message(text:string,error=false){
@@ -88,7 +90,7 @@ export function inventoryPanel(send:(packet:object)=>void,toggleCode=()=> 'KeyI'
  }
  function change(tab:number){
   scroll[page]=list.scrollTop;memory[page]=focus
-  page=(tab+3)%3;focus=memory[page];find.value='';confirm=''
+  page=(tab+buttons.length)%buttons.length;focus=memory[page];find.value='';confirm=''
   paint();list.scrollTop=scroll[page]
  }
  function choose(id:string){
@@ -162,6 +164,20 @@ export function inventoryPanel(send:(packet:object)=>void,toggleCode=()=> 'KeyI'
   $<HTMLMeterElement>('kitMeter').value=c.massG/c.comfortG
   const query=find.value.trim().toLocaleLowerCase('ru')
   const matches=(s:string)=>s.toLocaleLowerCase('ru').includes(query)
+  if(page===3){
+   const stock=recipeStock(current.roots,current.items,current.personal)
+   for(const id of Object.keys(recipes) as RecipeId[]){
+    const r=recipes[id]
+    if(query&&!matches(r.name+' '+r.purpose))continue
+    const preview=recipePreview(stock,id,c.hands,craftTarget)
+    const row=button('',()=>choose(id),'line');row.dataset.id=id;order.push(id)
+    const label=node('div',r.name,'label');label.append(node('small',r.purpose))
+    row.append(label,node('small',preview.plan?'Готово к работе':id==='jacket'&&preview.targets.length?'Выбрать куртку':'Нужны материалы'))
+    list.append(row)
+   }
+   if(!order.length)list.append(node('div','Рецепты не найдены','hint'))
+   choose(order.includes(previous)?previous:order[0]??'');list.scrollTop=y;return
+  }
   const showHere=(r:Root)=>page===0?current!.personal.includes(r.id):page===1?!current!.personal.includes(r.id)&&r.kind!=='vehicle':r.kind==='vehicle'
   if(page===1&&!query)contacts()
   if(page===2&&!query){
@@ -203,7 +219,28 @@ export function inventoryPanel(send:(packet:object)=>void,toggleCode=()=> 'KeyI'
   choose(order.includes(previous)?previous:order[0]??'')
   list.scrollTop=y
  }
+ function recipeDetails(){
+  if(!recipeId(focus)){detail.append(node('h3','Ремесло'),node('div','Выберите, что нужно сделать.','hint'));return}
+  const r=recipes[focus],stock=recipeStock(current!.roots,current!.items,current!.personal),preview=recipePreview(stock,focus,current!.carry.hands,craftTarget)
+  detail.append(node('h3',r.name),node('p',r.description,'hint'),node('div','Материалы · из личных вещей','sectionHead'))
+  for(const need of preview.requirements){
+   const line=node('div',definition(need.id).name,'row');line.append(node('strong',need.personal+'/'+need.count+(need.nearby?' · рядом '+need.nearby:''),need.personal<need.count?'trouble':''));detail.append(line)
+  }
+  const tool=node('div',definition(r.tool).name+' · инструмент не расходуется','row');tool.append(node('strong',preview.tool?'Есть':preview.nearTool?'Рядом':'Нет',preview.tool?'':'trouble'));detail.append(tool)
+  if(focus==='jacket'){
+   const picker=options([['','Выберите свою снятую куртку'],...preview.targets.map(v=>[v.id,name(v)+' · '+Math.round(v.durability)+'%'] as [string,string])],'kitCraftTarget','Куртка для ремонта')
+   picker.value=craftTarget;picker.onchange=()=>{craftTarget=picker.value;paint()};detail.append(picker)
+  }
+  detail.append(node('div','Ориентир '+seconds(r.ms)+' · шум '+r.noise+' м · материалы списываются в конце.','hint'))
+  if(preview.code)detail.append(node('p',reason(preview.code),'hint trouble'))
+  detail.append(node('p','Вещи рядом сначала перенесите к себе. Esc отменяет работу до расхода.','hint'))
+  const act=button(focus==='curtain'?'Сшить штору':'Починить куртку',()=>{
+   const v=preview.target??preview.tool;if(!preview.plan||!v)return
+   submit('Craft',parent(v),{option:preview.id,itemId:v.id,itemRev:v.rev})
+  });act.id='kitUse';act.disabled=!preview.plan||!!current?.work||!!queue;detail.append(act)
+ }
  function details(){
+  if(page===3){const y=detail.scrollTop;detail.replaceChildren();recipeDetails();detail.scrollTop=y;return}
   const state=current!,v=items.get(focus),y=detail.scrollTop
   detail.replaceChildren()
   if(!v){
@@ -391,7 +428,7 @@ export function inventoryPanel(send:(packet:object)=>void,toggleCode=()=> 'KeyI'
   pending='';queue=''
   if(!shown())return
   message(r.message,r.code!=='OK')
-  if(r.itemId)focus=r.itemId
+  if(r.itemId&&page!==3)focus=r.itemId
   fingerprint=''
   list.querySelector('.pending')?.classList.remove('pending')
  }

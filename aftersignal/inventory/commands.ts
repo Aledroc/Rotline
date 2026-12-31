@@ -14,9 +14,11 @@ import {fillMagazine,looseRounds} from './magazine.ts'
 import {duration} from '../characters/work.ts'
 import {actionName,applyItem,extraItem} from './use.ts'
 import {reason} from './reasons.ts'
+import {recipeId,recipes} from './recipes.ts'
+import {prepareCraft,finishCraft} from './craft.ts'
 
 const operations=new Set(['MoveItem','Split','Combine','Pour','UseItem','Drop','TakeAll','Search','Dismantle',
- 'Pin','Load','Unseal','Refill','Salvage','Retrieve','Trade'])
+ 'Pin','Load','Unseal','Refill','Salvage','Retrieve','Trade','Craft'])
 const stringId=(v:unknown)=>typeof v==='string'&&v.length>0&&v.length<=200
 const positive=(n:number)=>Number.isSafeInteger(n)&&n>=1
 const reference=(b:Revision)=>!!b&&stringId(b.id)&&Number.isSafeInteger(b.rev)&&b.rev>=0
@@ -28,6 +30,7 @@ export function validRequest(c:Request){
  if(c.itemRev!==undefined&&(!Number.isSafeInteger(c.itemRev)||c.itemRev<0))return false
  if(c.point&&(!Number.isFinite(c.point.x)||!Number.isFinite(c.point.y)))return false
  if(['Search','Dismantle','TakeAll'].includes(c.type))return true
+ if(c.type==='Craft')return recipeId(c.option)&&stringId(c.itemId)&&Number.isSafeInteger(c.itemRev)&&!c.to&&!c.other&&!c.count&&!c.point
  if(!c.itemId||c.type==='MoveItem'&&(!c.count||!c.to))return false
  if(['Pour','Combine','Load'].includes(c.type)&&!c.other)return false
  if(['Split','Pour'].includes(c.type)&&!c.count)return false
@@ -61,6 +64,7 @@ type Context=ReturnType<typeof reachables>
 function check(w:World,id:string,c:Request,ctx:Context){
  const p=w.players[id],s=w.store!
  if(!p.online||p.wake||p.job||p.push||p.swing||p.vital.job||p.vital.drag||p.reloading||p.clearJam||p.cycleWeapon||p.singleLoad||p.longReload||p.magPrep||p.hp<=0||w.driver===id)return 'BUSY'
+ if(c.type==='Craft')return '' // exact private materials and target are verified by the craft plan
  if(c.type==='Search'||c.type==='Dismantle'){
   if((w.geo?.changes[c.from.id]?.rev??s.roots[c.from.id]?.rev??0)!==c.from.rev)return 'STALE_CONTAINER'
   const b=ctx.contacts.find(v=>v.id===c.from.id&&!!v.break===(c.type==='Dismantle')&&
@@ -133,8 +137,10 @@ export function beginInventory(w:World,id:string,c:Request):Receipt|undefined{
  if(p.packing)return record(w,id,c,'BUSY')
  const ctx=reachables(w,id),code=check(w,id,c,ctx)
  if(code)return record(w,id,c,code)
- const {ms,label}=info(w,id,c,ctx)
- const job=p.packing={intent:structuredClone(c),label,start:w.t,until:w.t+Math.ceil(ms/50),origin:onFoot(p),hp:p.hp}
+ const craft=c.type==='Craft'?prepareCraft(w,id,c,ctx.roots,ctx.allowed):undefined
+ if(craft&&!craft.plan)return record(w,id,c,craft.code)
+ const {ms,label}=craft?.plan?{ms:craft.ms!,label:craft.label!}:info(w,id,c,ctx)
+ const job=p.packing={intent:structuredClone(c),label,start:w.t,until:w.t+Math.ceil(ms/50),origin:onFoot(p),hp:p.hp,...(craft?.plan?{craft:craft.plan}:{})}
  if(c.type==='UseItem'&&c.option==='pack-magazine'){
   const mag=item(s,c.itemId!),spec=mag&&magazineSpec(mag.definitionId)
   if(spec&&mag)Object.assign(job,{moved:0,target:Math.min(c.count??spec.capacity,spec.capacity-(mag.magRounds??0))})
@@ -178,11 +184,13 @@ export function advanceInventory(w:World,id:string,moving:boolean):Receipt|undef
   return stopInventory(w,id)
  if(w.t<q.until)return
  decay(w)
- const code=check(w,id,c,reachables(w,id))
+ const ctx=reachables(w,id),code=check(w,id,c,ctx)
  if(code)return stopInventory(w,id,code)
  const sound=c.type==='UseItem'?definition(s.items[c.itemId!].definitionId).action:c.type
  let result:{code:string,id?:string,message?:string}
- if(c.type==='Search'||c.type==='Dismantle'){
+ if(c.type==='Craft'){
+  result=q.craft?finishCraft(w,id,q.craft,ctx.allowed):{code:'BAD_COMMAND'}
+ }else if(c.type==='Search'||c.type==='Dismantle'){
   result={code:search(w,id,c),message:c.type==='Search'?'Секция открыта':'Содержимое и материалы на полу'}
  }else if(c.type==='TakeAll'){
   const v=item(s,q.queue!.shift()!)
@@ -211,7 +219,7 @@ export function advanceInventory(w:World,id:string,moving:boolean):Receipt|undef
  }else result=perform(w,id,c,bin(s,c.from.id)!,item(s,c.itemId!)!)
  if(result.code)return stopInventory(w,id,result.code)
  updateCarry(w);refreshStorage(w)
- emit(w,{...onFoot(p),type:'use',action:sound,t:w.t})
+ emit(w,{...onFoot(p),type:'use',action:q.craft?'mend':sound,t:w.t,...(q.craft?{radius:recipes[q.craft.recipe].noise}:{})})
  if(q.queue?.length){
   q.start=w.t;q.until=w.t+8;return
  }

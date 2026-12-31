@@ -27,7 +27,7 @@ body.large #kit{font-size:1.6rem;--width:clamp(370px,36vw,740px)}
 #kit button:hover,#kit button:focus-visible{border-color:var(--accent);background:#3e372a}
 #kit button:disabled{color:#a7b3ad;border-color:#374848;cursor:default;background:#142326}
 #kit #kitClose{font-size:1.3em;padding:0;width:1.9em;min-height:1.9em;text-align:center;line-height:1}
-#kit nav{display:grid;grid-template-columns:repeat(3,1fr);gap:.2em}
+#kit nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.2em}
 #kit nav button{border:0;border-bottom:2px solid var(--edge);text-align:center;padding:.5em .1em}
 #kit nav button[aria-pressed=true]{color:var(--accent);border-color:var(--accent);background:#3e362b}
 #kitSearch{flex:1}
