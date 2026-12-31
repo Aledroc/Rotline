@@ -12,7 +12,7 @@ import {kitchenStove} from '../inventory/stove.ts'
  * an isolated test-save fixture, not a production resource grant. */
 export function stoveFixture(ids:string[]){
  const scene=buildScene('osm-47.141,9.521~map'),world=district(scene.map.header.id,scene)
- const plan=scene.plans.get('osm/way/1056616220@0/0/0')!,floor=floorOf(scene,plan)!
+ const plan=scene.plans.get('osm/way/1057614980@0/0/0')!,floor=floorOf(scene,plan)!
  const stove=floor.fixtures.find(v=>kitchenStove(floor,v))!,[owner,partner]=ids
  assert.ok(stove);world.mobs=[]
  world.players[owner]=spawnHero(world,'mechanic',0);world.players[partner]=spawnHero(world,'medic',1)

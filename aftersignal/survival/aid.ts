@@ -54,7 +54,7 @@ export function available(w:World,id:string,who=id,zone=1):Option[]{
  }
  if(b.drag){if(self)add('drop','Оставить тело',0);return options}
  if(fallen){
-  const strict=usedChance(w,q)?'Шанс стабилизации уже использован до полноценного отдыха':''
+  const strict=usedChance(w,q)?'Стабилизация недоступна — шанс уже использован. Нужен полноценный отдых.':''
   if(self){
    const kit=fallen.loadout.kit?item(s,fallen.loadout.kit):undefined
    add('signal','Тихо позвать на помощь',0,(fallen.signal??-60)>w.t-60?'Подождите 3 с':undefined)

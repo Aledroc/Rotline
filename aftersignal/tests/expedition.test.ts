@@ -7,6 +7,8 @@ import {findRoute} from '../worldgen/route.ts'
 import {distance,type XY} from '../worldgen/spatial.ts'
 import {lerp} from '../worldgen/shape.ts'
 import {planAt} from '../worldgen/scene.ts'
+import {normalizeYaw,vanPhysics} from '../worldgen/van-dynamics.ts'
+import {vanSeatDoorOffset} from '../worldgen/van-seat-door.ts'
 import {restore} from '../persistence.ts'
 
 for(const key of [OSM[0].map.id,OSM[1].fill.id,'55.79,49.12~city','training']){
@@ -59,7 +61,10 @@ for(const key of [OSM[0].map.id,OSM[1].fill.id,'55.79,49.12~city','training']){
   visit(garage,/Обыскать/)
   assert.equal(p.bag.auto_01,1)
   follow(toGarage.slice().reverse())
-  const toVan=findRoute(scene,w,home.outside!,w.sites[1],'cart',1)!
+  // Walk to the actual driver door, including rotated vans.
+  const van=w.sites[1],yaw=normalizeYaw(van.yaw),[u,side]=vanSeatDoorOffset(0),v=side*(vanPhysics.halfWidth+.6)
+  const driver={x:van.x+u*Math.cos(yaw)-v*Math.sin(yaw),y:van.y+u*Math.sin(yaw)+v*Math.cos(yaw)}
+  const toVan=findRoute(scene,w,home.outside!,driver,'cart',1)!
   follow(toVan)
   use(/Установить батарею/)
   assert.ok(w.fixed)
