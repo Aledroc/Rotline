@@ -272,3 +272,6 @@ OpenStreetMap [Overpass API](https://wiki.openstreetmap.org/wiki/Overpass_API), 
 
 ### Q2 PZ two-pane inventory
 [The New UI](https://projectzomboid.com/blog/news/2012/08/the-new-ui-pack-up-undead-troubles-in-an-old-kit-bag/) demonstrates reveal/hide on hover; [Reloaded](https://projectzomboid.com/blog/news/2019/07/reloaded/) describes equipment and bag interactions. Reused Rotline authoritative item/parent/revision transfer, original native icons and CSS; no PZ art or code. Actual two-profile browser evidence as above.
+
+### Q2 ordinary medical supply station
+[CDDA hospital mapgen](https://github.com/CleverRaven/Cataclysm-DDA/blob/master/data/json/mapgen/hospital.json), [item action model](https://github.com/CleverRaven/Cataclysm-DDA/blob/master/doc/JSON/ITEM.md). Concept only; native exact item+revision, care and room logic reused, no copied assets/code.
