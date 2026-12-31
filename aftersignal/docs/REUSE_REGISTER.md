@@ -221,3 +221,7 @@ Existing authoritative client input/receipt/door state and native H/J interfaces
 
 ### Q2.10b device capability
 OWASP [WebSocket Security Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/WebSocket_Security_Cheat_Sheet.html) WSS/secret in message rather than URL, native Node crypto SHA256/timingSafeEqual and browser Crypto.getRandomValues; existing MIT ws/critical checkpoint and public projection retained. No new dependency or external auth provider.
+
+
+### Q2.3b crafting
+CDDA [requirements.cpp](https://github.com/CleverRaven/Cataclysm-DDA/blob/74a0eb1dd613b602df297abce03901c023e20e56/src/requirements.cpp) ingredient/tool separation and crafting.cpp circumstances, CC BY-SA conceptual reference only. Existing native TS ledger, packing, receipt, revisions, original assets; no new dependencies or weight/capacity changes.

@@ -217,6 +217,8 @@ Final opt-in source 5798b4e3, CI52915510852 all 3 groups PASS (486/486 + real op
 
 **Следующий блок:** Q2.4.
 
+**Q2.3b actual crafting tab:** source 3920c6d9, CI52919339075 build, one focused check and actual production Chromium two profiles PASS. Two concrete recipes: real existing curtain home_03 from three rags + thread (reusable needle), repair same-ID removed jacket +18% with existing max durability limits. UI recipe ingredients/available nearby count, exact chosen item/tool, time/noise and unavailable reason; current personal physical materials only, nearby first transfer. Native packing/ledger reservation & rev/count/owner, consume only on completion, cancel/repeat no loss or duplication, output physically on ground if cannot stow; restart and second profile unable to use other's stock. 2/12 recipes, remaining PARTIAL.
+
 ### Q2.4 · Навыки, профессии, прогресс и персонажи (GDD-05) · PARTIAL
 
 **Навыки:** survival-crafting, game-ui-ux, game-docs.
