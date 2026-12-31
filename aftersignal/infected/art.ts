@@ -11,8 +11,8 @@ type Shape={form:Form,coat:string,edge:string,pants:string,detail:number,build:n
 type Pose={shape:Shape,dir:number,phase:number,gait:number,ground:number,reach:number,call:boolean,attack:boolean,wound:number,private:boolean}
 type Joint={hip:Pair,chest:Pair,head:Pair,shoulder:Pair[],elbow:Pair[],hand:Pair[],knee:Pair[],foot:Pair[],side:number,sideScale:number,depth:number,forward:number}
 type Surface=CanvasRenderingContext2D|OffscreenCanvasRenderingContext2D
-const TAU=Math.PI*2,ink='#263036',skin='#a3a088',shadowSkin='#757b68',hair='#443e39'
-const cacheMax=512,cell=64,pivotX=32,pivotY=51
+const TAU=Math.PI*2,ink='#1b282c',skin='#b3aa8d',shadowSkin='#7b806b',hair='#443e39'
+const cacheMax=256,cell=64,density=2,pivotX=32,pivotY=51
 const style:Record<Form,[string,string,string,number,number]>={
  ordinary:['#766759','#ab9575','#49504a',0,1],
  fresh:['#9c5946','#c58362','#384447',1,.84],
@@ -49,11 +49,11 @@ function pose(m:Mob,v:Motion,t:number,camera:number,privacy:boolean):Pose{
  return {shape,dir,phase,gait,ground,reach,call:!!m.callAt,attack:!!m.bashing||elapsed>=0&&elapsed<13,wound,private:privacy}
 }
 function joints(p:Pose):Joint{
- const a=p.dir*Math.PI/4,s=Math.sin(a),d=Math.cos(a),ground=p.ground/4,limp=p.shape.form==='limping',heavy=p.shape.form==='heavy'
+ const a=p.dir*Math.PI/4,s=Math.sin(a),d=Math.cos(a),ground=p.ground/4,limp=p.shape.form==='limping',heavy=p.shape.form==='heavy',fresh=p.shape.form==='fresh',caller=p.shape.form==='caller'
  const step=Math.sin(p.phase*Math.PI/4)*(p.gait?1:0),swing=step*(p.gait===2?5:3)
  const sway=(limp?1.1:.55)*step,bob=Math.abs(step)*(p.gait===2?1.6:.8)
  const hip:Pair=[sway-s*5*ground,-17.5+12*ground-bob]
- const lean=(heavy?2.45:limp?3.1:p.shape.form==='caller'?1.5:2.05)+(p.gait===2?2.45:0)+ground*8+p.reach*.5
+ const lean=(heavy?2.45:limp?3.1:fresh?4.3:caller?1.5:2.05)+(p.gait===2?2.45:0)+ground*8+p.reach*.5
  const chest:Pair=[hip[0]+s*lean,hip[1]-10.5+(heavy?1.5:0)+ground*6+d*ground*1.6]
  const head:Pair=[chest[0]+s*(1.8+ground*4),chest[1]-8+(p.call?-1:0)+ground*4+d*ground*1.6]
  const shoulder:Pair[]=[],elbow:Pair[]=[],hand:Pair[]=[],knee:Pair[]=[],foot:Pair[]=[]
@@ -63,7 +63,7 @@ function joints(p:Pose):Joint{
   const sh:Pair=[chest[0]+d*side,chest[1]+1-s*side*.31+(limp&&i===1?1.6:0)],drag=limp&&i===1?.40:1
   const kt:Pair=[hip[0]+d*hipSide+s*(swing*h*drag*.56-ground*5),hip[1]+8.2-s*hipSide*.31-d*ground*2.7+fo*h*.7-ground*5.5]
   const ft:Pair=[hip[0]+d*hipSide+s*(swing*h*drag-ground*9),-1-Math.max(0,step*h)*2*drag-s*hipSide*.31-d*ground*2]
-  const armReach=2.3+p.reach*2.7+(p.gait===2?2:0),back=p.reach?0:swing*h
+  const armReach=2.3+p.reach*2.7+(p.gait===2?2:0)+(fresh?1.7:caller?.8:0),back=p.reach?0:swing*h
   const el:Pair=[sh[0]+sd*1.8+s*(armReach*.48-back*.45),sh[1]+6.2-Math.abs(back)*.3-ground*.9+d*armReach*.18]
   const ha:Pair=[el[0]+s*(armReach-back)+sd*.45,el[1]+4.3-p.reach*1.7-(p.call?3:0)+d*armReach*.20+ground*1.2]
   shoulder.push(sh);elbow.push(el);hand.push(ha);knee.push(kt);foot.push(ft)
@@ -183,10 +183,10 @@ export function infectedRenderer(){
   const sh=p.shape,key=[sh.form,sh.coat,sh.scar,p.dir,p.phase,p.gait,p.ground,p.reach,+p.call,+p.attack,p.wound,+(p.private&&p.wound>0)].join('|')
   let b=frames.get(key)
   if(b){return b}
-  const image=typeof OffscreenCanvas!=='undefined'?new OffscreenCanvas(cell,cell):Object.assign(document.createElement('canvas'),{width:cell,height:cell}),g=image.getContext('2d') as Surface|null
+  const image=typeof OffscreenCanvas!=='undefined'?new OffscreenCanvas(cell*density,cell*density):Object.assign(document.createElement('canvas'),{width:cell*density,height:cell*density}),g=image.getContext('2d') as Surface|null
   const j=joints(p)
   if(!g)return
-  g.translate(pivotX,pivotY);g.lineJoin='round';g.lineCap='round';inkBody(g,p,j)
+  g.scale(density,density);g.translate(pivotX,pivotY);g.lineJoin='round';g.lineCap='round';inkBody(g,p,j)
   b={image,j}
   if(frames.size>=cacheMax)frames.delete(frames.keys().next().value!)
   frames.set(key,b);return b
@@ -198,7 +198,7 @@ export function infectedRenderer(){
   c.save();c.translate(x,y);c.scale(sc,sc)
   c.fillStyle='#19242270';c.beginPath()
   c.ellipse(0,0,(p.shape.form==='heavy'?9:7)+p.ground,3.3+p.ground*.25,0,0,TAU);c.fill()
-  c.drawImage(b.image,-pivotX,-pivotY)
+  c.drawImage(b.image,-pivotX,-pivotY,cell,cell)
   if(p.call){
    const [hx,hy]=b.j.head;c.strokeStyle='#e4b976';c.lineWidth=1.15
    c.beginPath();c.arc(hx,hy,7.8,Math.PI*1.1,Math.PI*1.88);c.stroke()
