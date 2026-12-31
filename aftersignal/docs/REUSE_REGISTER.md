@@ -337,3 +337,5 @@ PZ [Max Damage](https://projectzomboid.com/blog/news/2017/10/max-damage/), CDDA 
 
 ### Q2.1 soft crowd spacing
 [Reynolds primary steering paper](https://www.red3d.com/cwr/steer/gdc99/), [PZ organic groups](https://projectzomboid.com/blog/news/2014/12/we-said-wed-kill-you/), [CDDA monmove](https://github.com/CleverRaven/Cataclysm-DDA/blob/74a0eb1dd613b602df297abce03901c023e20e56/src/monmove.cpp) design concept, no imported code. Native exact collision and behavior, local hash without heavy dependency. Skills game-ai/performance-optimization.
+
+Q2.12 — PZ Max Damage and Test Track linked above: inspection UI mental model, original interface and existing real vehicle component data, no imported assets or implementation. Skills game-ui-ux, create-game-assets.
