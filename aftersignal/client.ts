@@ -1,3 +1,4 @@
+import {inVan,vanSeat,passengerSeat,vanCount,vanCapacity} from './worldgen/van-seats.ts'
 import {controlHelp} from './controls-help.ts'
 import {inputBindings} from './input/bindings.ts'
 import {trainingCoach} from './tutorial/coach.ts'
@@ -117,7 +118,7 @@ function visualVisible(q:Point){
  const result=visible(w,w.players[id],q);visibleCache.set(q,result);return result
 }
 function canPredictLocal(){
- return predictionEnabled&&!!scene?.warm&&!document.hidden&&!aiming&&!bag&&!showMap&&
+ return predictionEnabled&&!!w&&!inVan(w,id)&&!!scene?.warm&&!document.hidden&&!aiming&&!bag&&!showMap&&
    !actions.visible()&&!reloadChoices.visible()&&!pack.shown()&&!health.shown()&&!career.shown()
 }
 function renderPoint(q:VisualPoint){
@@ -141,9 +142,9 @@ function captureVisual(){
  if(document.hidden||showMap){visuals.reset();predictor.invalidate();return}
  const nearby=(q:VisualPoint)=>dist(p,q)<rad&&(p.level??0)===(q.level??0)&&(p.track?.deck??0)===(q.track?.deck??0)
  for(const [key,a] of Object.entries(w.players))if(key===id||a.online&&nearby(a)&&visualVisible(a)){
-  const car=w.driver===key
+  const car=inVan(w,key)
   items.push({key:'p:'+key,entity:a,local:key===id,kind:car?'vehicle':a.carry?.cart?'cart':'walk',maxSpeed:car?12:6,
-   identity:[a.vital.life,!!a.vital.down,a.vital.deceased,a.online,w.driver===key].join('/'),motion:a.motion,allowExtra:!a.vital.down&&!a.vital.deceased&&!a.vital.drag})
+   identity:[a.vital.life,!!a.vital.down,a.vital.deceased,a.online,vanSeat(w,key)].join('/'),motion:a.motion,allowExtra:!car&&!a.vital.down&&!a.vital.deceased&&!a.vital.drag})
  }
  for(const m of w.mobs){const key=m.uid??m.remains
   if(key&&nearby(m)&&visualVisible(m))items.push({key:'z:'+key,entity:m,kind:'mob',maxSpeed:3.6,identity:[m.form,m.fallUntil!==undefined,!!m.grab].join('/'),allowExtra:!m.fallUntil&&!m.grab&&!m.strike})
@@ -151,7 +152,7 @@ function captureVisual(){
  const resident=residentAt(w)
  if(resident&&nearby(resident)&&visualVisible(resident))items.push({key:'resident:'+resident.home,entity:resident,
   kind:'walk',maxSpeed:residentSpeed,identity:resident.home,motion:resident.motion,allowExtra:false})
- const van=w.sites[1];if(van&&(w.driver===id||nearby(van)))items.push({key:'van',entity:van,kind:'vehicle',local:w.driver===id,maxSpeed:12,identity:w.driver,
+ const van=w.sites[1];if(van&&(inVan(w,id)||nearby(van)))items.push({key:'van',entity:van,kind:'vehicle',local:w.driver===id,maxSpeed:12,identity:w.driver,
   motion:{yaw:van.yaw??0,step:0,pace:Math.abs(van.speed??0),crouch:0}})
  // A door/topology change invalidates every interpolation segment in this view.
  const doors=Object.entries(w.geo?.changes??{}).filter(([,v])=>v.open!==undefined||v.broken!==undefined).map(([k,v])=>[k,v.open??false,v.broken??false]).sort((a,b)=>String(a[0]).localeCompare(String(b[0])))
@@ -444,7 +445,7 @@ function readContext(){
  const p=w.players[id]
  const present=!!(p?.online&&p.hp>0&&!p.vital.down&&!p.vital.deceased&&!contextBusy(p)&&
   !w.mobs.some(z=>z.grab?.target===id)&&!showMap&&!document.hidden&&!pack.shown()&&!health.shown()&&!career.shown())
- const allowed=present&&!!w.geo?.interiors&&w.driver!==id&&!p.track
+ const allowed=present&&!!w.geo?.interiors&&!inVan(w,id)&&!p.track
  // The same nearby list is reused for HUD primary/alternatives and open
  // menu. Do not separately recompute it for each row or render frame.
  const options=allowed?roomOptions(w,id):[]
@@ -778,7 +779,8 @@ function drawFrame(updateHud:boolean){
  const [vx,vy]=xy(x,y)
  paintVehicle(c,vx,vy,k,angle,{powered:w.fixed,yaw:vehiclePose?.motion?.yaw??s.yaw??0})
  const [u,v]=xy(x,y,2.7),speed=s.speed??0
- const vanLabel=w.fixed?(w.geo&&w.driver===id?'Фургон · '+(speed<-.1?'R ':'')+Math.round(Math.abs(speed)*3.6)+' км/ч':'Фургон'):'Фургон • 0 В'
+ const occupancy=w.geo?' · '+vanCount(w)+'/'+vanCapacity:''
+ const vanLabel=w.fixed?(w.geo&&inVan(w,id)?(passengerSeat(w,id)!==undefined?'Пассажир':'Фургон')+' · '+(speed<-.1?'R ':'')+Math.round(Math.abs(speed)*3.6)+' км/ч'+occupancy:'Фургон'+occupancy):'Фургон • 0 В'
  label(u,v,vanLabel,'#ffc373')
  });return}
  if(scene)return
@@ -950,8 +952,8 @@ function drawFrame(updateHud:boolean){
   const [x,y]=actorXY(z)
   queue(z,()=>infectedArt.paint(c,z,x,y,k,w.t,angle,health.privacy()))
  }
- for(const [key,a] of Object.entries(w.players))if(key!==id&&(a.online||a.vital.down)&&key!==w.driver&&visualVisible(a))survivor(key)
- if(id!==w.driver&&p.online)survivor(id)
+ for(const [key,a] of Object.entries(w.players))if(key!==id&&(a.online||a.vital.down)&&!inVan(w,key)&&visualVisible(a))survivor(key)
+ if(!inVan(w,id)&&p.online)survivor(id)
  for(const hero of Object.values(w.players))if(hero.online&&hero.carry?.cart&&visualVisible(hero)){
   const [x,y]=actorXY(hero)
   queue(hero,()=>drawDrop(c,x-k,y+2,'carry_12',k*2))
@@ -959,7 +961,7 @@ function drawFrame(updateHud:boolean){
  objects.sort((a,b)=>a[0]-b[0]).forEach(o=>o[1]())
  const sky=skySample(w.t,w.region,w.geo?.seed)
  if(scene&&w.geo&&sky.precip>=.045)precipitation.paint(c,scene,w.geo.seed,camera,q=>underRoofDrop(scene!,q),
-  !!planAt(scene,p)||w.driver===id||!!(p.track&&p.track.deck<0)||!!p.level&&!p.track,sky,w.t,xy,k)
+  !!planAt(scene,p)||inVan(w,id)||!!(p.track&&p.track.deck<0)||!!p.level&&!p.track,sky,w.t,xy,k)
  paintLabels()
  for(const shot of w.projectiles??[]){
   if((shot.level??0)!==p.level||dist(p,shot)>45||!visible(w,p,shot))continue
@@ -1015,7 +1017,7 @@ function drawFrame(updateHud:boolean){
  const injuries=p.body.map((z,i)=>z.trauma?zones[i]+' · '+z.wound+' · '+Math.ceil(z.trauma)+(z.bandaged?' · бинт':z.loss?' · −'+z.loss+'/с':''):'').filter(Boolean)
  const loss=lossRate(p)
  const status=[]
- if(w.vehicleStatus&&(w.driver===id||dist(p,w.sites[1])<3.2&&visible(w,p,w.sites[1]))){const van=w.vehicleStatus;status.push('Фургон · '+(van.fuelMl/1000).toFixed(1)+' л'+(van.low?' · низкий запас':'')+' · '+Math.round(Math.abs(w.sites[1].speed??0)*3.6)+' км/ч');if(van.tyre!==undefined&&van.tyre<35)status.push('Изношенные шины · '+van.tyre+'%');if(van.lowFluids)status.push('Проверьте жидкости · мощность ограничена')}
+ if(w.vehicleStatus&&(inVan(w,id)||dist(p,w.sites[1])<3.2&&visible(w,p,w.sites[1]))){const van=w.vehicleStatus;status.push((passengerSeat(w,id)!==undefined?'Пассажир · место '+(passengerSeat(w,id)!+1)+'/3 · ':'Фургон · ')+(van.fuelMl/1000).toFixed(1)+' л'+(van.low?' · низкий запас':'')+' · '+Math.round(Math.abs(w.sites[1].speed??0)*3.6)+' км/ч');if(van.tyre!==undefined&&van.tyre<35)status.push('Изношенные шины · '+van.tyre+'%');if(van.lowFluids)status.push('Проверьте жидкости · мощность ограничена')}
  if(w.geo&&(sky.precip>=.045||sky.tempC<6||sky.tempC>=30)){
   const air=(sky.tempC>=0?'+':'')+Math.round(sky.tempC)+' °C'
   status.push((sky.precip<.045?'Воздух':sky.snow?'Снег':sky.precip>.67?'Ливень':'Дождь')+' · '+air)

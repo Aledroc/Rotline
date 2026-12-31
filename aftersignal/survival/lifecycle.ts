@@ -1,3 +1,4 @@
+import {inVan} from '../worldgen/van-seats.ts'
 import {dropReloadHand} from '../inventory/long-reload.ts'
 import {leaveVan} from '../worldgen/van-control.ts'
 import {clear,dist,spawnHero,visible,type World,type Mob} from '../sim.ts'
@@ -36,7 +37,7 @@ export function releaseDrag(w:World,p:Hero){
 }
 export function disconnect(w:World,id:string){
  const p=w.players[id]
- if(w.driver===id)leaveVan(w,id,true)
+ if(inVan(w,id))leaveVan(w,id,true)
  releaseDrag(w,p)
  if(p.vital.job)p.vital.revision++
  delete p.vital.job;delete p.vital.pressure;delete p.vital.restAt;delete p.clearJam;delete p.cycleWeapon;delete p.singleLoad;delete p.longReload;delete p.magPrep;delete p.swing
@@ -45,7 +46,7 @@ export function collapse(w:World,id:string){
  const p=readyActor(w,id),s=w.store!,state=p.vital
  if(state.down||state.deceased)return
  if(w.campaign.carrier===id)dropCargo(w,id)
- if(w.driver===id)leaveVan(w,id,true)
+ if(inVan(w,id))leaveVan(w,id,true)
  if(p.packing)stopInventory(w,id)
  dropReloadHand(w,id)
  disconnect(w,id)

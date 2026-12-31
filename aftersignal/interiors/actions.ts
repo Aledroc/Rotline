@@ -1,3 +1,4 @@
+import {inVan} from '../worldgen/van-seats.ts'
 import {wound} from '../survival/trauma.ts'
 import {armPain,freeHands} from '../survival/model.ts'
 import {emit} from '../sound/events.ts'
@@ -271,7 +272,7 @@ function generatorOptions(w:World,id:string):Option[]{
 }
 export function roomOptions(w:World,id:string){
  const p=w.players[id]
- if(!p||!w.geo?.interiors||w.driver===id||p.track||!p.online)return []
+ if(!p||!w.geo?.interiors||inVan(w,id)||p.track||!p.online)return []
  const f=floorAt(w,p)
  const list=f?nearbyFixtures(w,p).flatMap(v=>fixtureOptions(w,id,f,v)):[]
  list.push(...clinicOptions(w,id))

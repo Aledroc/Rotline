@@ -1,3 +1,4 @@
+import {inVan,passengerSeat,freePassengerSeat,vanCount,type VanPassengers} from './worldgen/van-seats.ts'
 import {advanceAid} from './survival/aid.ts'
 import {attach,collapse,endOfLife,followTurned,movable,releaseDrag} from './survival/lifecycle.ts'
 import {canSprint,grip,metabolism} from './survival/conditions.ts'
@@ -58,8 +59,8 @@ import {bindScene,carFits,onMap,change,doorwayFree,isOpen,nearbyDoor,planAt,scen
  type GeoState,type GeoSite,type Scene,type Position,type Landmark} from './worldgen/scene.ts'
 import type {Track} from './worldgen/transport.ts'
 import {moveInScene,movementTarget,movementHz,ordinaryWalk} from './worldgen/locomotion.ts'
-import {vanHasFuel,type VanStatus} from './worldgen/van-resources.ts'
-import {boardVan,driveVan,leaveVan,parkVan,vanExitPoint} from './worldgen/van-control.ts'
+import {nearVanHull,vanHasFuel,type VanStatus} from './worldgen/van-resources.ts'
+import {boardVan,boardPassenger,passengerReason,driveVan,leaveVan,parkVan,vanExitPoint} from './worldgen/van-control.ts'
 import {roleName} from './worldgen/roles.ts'
 import {stream} from './worldgen/spatial.ts'
 import type {RegionStream} from './worldgen/sync.ts'
@@ -84,7 +85,7 @@ export type Mob=Position & {
  hp:number,cool:number,uid?:string,remains?:string,origin?:Origin,lootRoot?:string,populationGroup?:string,populationSlot?:number,remoteGoal?:GroupGoal,remoteConsumed?:number,form?:Form,rushUntil?:number,rushReady?:number,callAt?:number,callReady?:number,bashing?:boolean,doorAttack?:{id:string,hitAt:number},grasp?:Grasp,grab?:{target:string,locked:boolean},arms?:[number,number],legs?:[number,number],fallUntil?:number,stagger?:number,heardSeq?:number,heard?:Position & {until:number,seq:number,gate?:string,cost?:number,loss?:number,nextLevel?:number,steps?:SoundStep[],finishPortal?:SoundStep},sight?:Sight,strike?:{start:number,target:string,x:number,y:number,hit:boolean}
 }
 export function fresh(){
- return {rules:defaultRules(''),settlement:settlement(),blood:undefined as (Position & {at:number})[]|undefined,fires:undefined as Position[]|undefined,nextMob:0,traces:[] as Trace[],insights:undefined as Insight|undefined,lost:{} as Record<string,Position>,store:undefined as Ledger|undefined,drops:[] as GroundItem[],exchange:0,offers:[] as {from:string,to:string,item:string,instance?:string,itemRev?:number,until:number,serial:number}[],campaign:campaign(),region:"",version:cfg.version,t:0,players:{} as Record<string,ReturnType<typeof hero>>,profileProofs:undefined as Record<string,string>|undefined,driver:'',fixed:false,vehicleStatus:undefined as VanStatus|undefined,power:false,sent:false,caseTaken:false,stored:false,spoiled:false,cold:18000,charge:0,fridge:false,lamps:false,radio:false,
+ return {rules:defaultRules(''),settlement:settlement(),blood:undefined as (Position & {at:number})[]|undefined,fires:undefined as Position[]|undefined,nextMob:0,traces:[] as Trace[],insights:undefined as Insight|undefined,lost:{} as Record<string,Position>,store:undefined as Ledger|undefined,drops:[] as GroundItem[],exchange:0,offers:[] as {from:string,to:string,item:string,instance?:string,itemRev?:number,until:number,serial:number}[],campaign:campaign(),region:"",version:cfg.version,t:0,players:{} as Record<string,ReturnType<typeof hero>>,profileProofs:undefined as Record<string,string>|undefined,driver:'',vanPassengers:undefined as VanPassengers|undefined,fixed:false,vehicleStatus:undefined as VanStatus|undefined,power:false,sent:false,caseTaken:false,stored:false,spoiled:false,cold:18000,charge:0,fridge:false,lamps:false,radio:false,
  geo:undefined as GeoState|undefined,population:undefined as Population|undefined,projectiles:[] as Projectile[],
  sites:data.sites.map((s,i):GeoSite=>({x:s.xM,y:s.yM,id:s.id,open:false,empty:false,...(i===1?{yaw:0,speed:0}:{})})),
  dead:[] as Remains[],
@@ -192,12 +193,14 @@ function extraChest(w:World,p:Position){
  return plan
 }
 export function doorRequest(w:World,id:string){
- const p=w.players[id],door=nearbyDoor(w,p)
+ const p=w.players[id]
+ if(inVan(w,id))return
+ const door=nearbyDoor(w,p)
  if(door&&w.geo)return {id:door.id,open:isOpen(w,door),rev:w.geo.changes[door.id]?.rev??0}
 }
 export function lootRequest(w:World,id:string){
  const p=w.players[id]
- if(w.driver===id)return
+ if(inVan(w,id))return
  if(w.geo&&nearbyDoor(w,p))return
  const s=w.sites.find((s,i)=>i!==1&&!s.empty&&withinReach(w,p,i===4?serviceSpot(w):s))??extraChest(w,p)
  if(!s||dist(p,caseSpot(w))<1.6&&!w.caseTaken)return
@@ -238,8 +241,14 @@ export function interaction(w:World,id:string,options?:Option[]):(PrimaryTicket 
  if(p.hp<=0||p.vital.drag)return
  if(p.packing)return {context:contextId('cancel-inventory',p.packing.start,p.packing.label),label:'Прервать действие',run:()=>stopInventory(w,id)}
  if(p.job)return {context:contextId('cancel-room',p.job.subject,p.job.op,p.job.start,p.job.rev),label:'Прервать действие',run:()=>cancelRoomJob(w,p)}
- if(w.driver===id){const exit=vanExitPoint(w,id)
-  return {context:contextId('exit-vehicle',van.id,!!exit),label:exit?'Выйти':'Нет места для выхода',reason:exit?undefined:'Сначала остановитесь там, где есть свободный проход',run:()=>leaveVan(w,id)}}
+ if(inVan(w,id)){
+  const seat=passengerSeat(w,id),rolling=seat!==undefined&&Math.abs(van.speed??0)>.05,exit=rolling?undefined:vanExitPoint(w,id)
+  return {context:contextId('exit-vehicle',van.id,seat??0,rolling,!!exit),label:rolling?'Выход после остановки':exit?'Выйти':'Нет места для выхода',reason:rolling?'Дождитесь полной остановки':exit?undefined:'Сначала остановитесь там, где есть свободный проход',run:()=>leaveVan(w,id)}
+ }
+ if(w.geo&&w.driver&&nearVanHull(w,p,1.1)&&visible(w,p,van)){
+  const reason=passengerReason(w,id),seat=freePassengerSeat(w)
+  return {context:contextId('board-passenger',van.id,w.driver,seat,reason),label:reason||'Сесть пассажиром · '+vanCount(w)+'/3',reason:reason||undefined,run:()=>boardPassenger(w,id)}
+ }
  const departed=Object.entries(w.players).find(([,a])=>!a.online&&Object.values(a.bag).some(Boolean)&&dist(a,p)<2&&visible(w,p,a,false))
  if(departed)return {context:contextId('recover-offline',departed[0]),label:'Забрать вещи ушедшего героя',run:()=>{
   readyActor(w,id)
@@ -326,7 +335,7 @@ export function matchesPrimaryContext(w:World,id:string,token:unknown){
 }
 export function canGive(w:World,from:string,to:string,item:string){
  const a=w.players[from],b=w.players[to]
- if(!a?.online||!b?.online||a===b||a.hp<=0||b.hp<=0||a.vital.job||b.vital.job||a.wake||b.wake||a.packing||b.packing||w.driver===from||w.driver===to||
+ if(!a?.online||!b?.online||a===b||a.hp<=0||b.hp<=0||a.vital.job||b.vital.job||a.wake||b.wake||a.packing||b.packing||inVan(w,from)||inVan(w,to)||
  !(a.bag[item]>0)||dist(a,b)>2.5||!visible(w,a,b,false))return false
  if(['ranged_01','ammo_01','ammo_08'].includes(item)&&(a.reloading||a.progress||item==='ranged_01'&&(a.inserted||a.ammo)))return false
  if(['clinic_05','clinic_06','clinic_12'].includes(item))return false
@@ -360,6 +369,9 @@ export function action(w:World,id:string,key:string,aim:Point,head=false,zone?:H
  // Recheck after the inventory's authoritative normalization, before a
  // key can cancel a job or execute any newly available primary.
  if(key==='KeyE'&&expectedContext!==undefined&&!matchesPrimaryContext(w,id,expectedContext))return false
+ // Passengers read the map, but cannot move, shoot, loot or operate the
+ // roadside world through the closed cabin. E is the sole boarding exit.
+ if(passengerSeat(w,id)!==undefined){if(key==='KeyE'&&p.hp>0)interaction(w,id)?.run();return}
  if(p.vital.job){delete p.vital.job;p.vital.revision++;if(key!=='hit')return}
  if(p.hp<=0)return
  if(p.swing){if(key==='Escape')delete p.swing;return}
@@ -609,7 +621,7 @@ export function tick(w:World,inputs:Map<string,Input>,detail?:SimDetail){
  if(detail)detail.prepare+=performance.now()-prepareStart
  const playerStart=detail?performance.now():0
  for(const [id,d] of inputs){
- const p=w.players[id],car=w.driver===id
+ const p=w.players[id],car=w.driver===id,passenger=passengerSeat(w,id)!==undefined
  if(p.vital.deceased||!p.online)continue
  if(p.hp<=0){
   if(!p.vital.down)collapse(w,id)
@@ -713,8 +725,9 @@ export function tick(w:World,inputs:Map<string,Input>,detail?:SimDetail){
  if(p.wake&&(d.x||d.y||!canSleep(w,p)))p.wake=0
  p.carry.comfortG=capacityOf(p)
  const ratio=p.carry.massG/p.carry.comfortG
- p.motion.quiet=!!d.quiet
- const sprint=!p.aiming&&!p.vital.drag&&p.vital.pressure===undefined&&!p.push&&!p.swing&&!d.quiet&&ratio<=1.3&&!p.carry.cart&&leg<70&&d.run&&!d.slow&&!p.winded&&!car&&canSprint(p,w.t)
+ p.motion.quiet=!passenger&&!!d.quiet
+ if(passenger){p.aiming=false;p.motion.pace=0}
+ const sprint=!p.aiming&&!p.vital.drag&&p.vital.pressure===undefined&&!p.push&&!p.swing&&!d.quiet&&ratio<=1.3&&!p.carry.cart&&leg<70&&d.run&&!d.slow&&!p.winded&&!car&&!passenger&&canSprint(p,w.t)
  const speed=(p.vital.drag?.7:d.quiet?.9:d.slow?1.7:p.carry.cart?2.45:sprint?cfg.run:p.bag.power_05?2.7:cfg.walk)*(ratio>1?.85:1)
  const injured=p.body.some(z=>z.loss>=.5)
  const {x,y}=p
@@ -723,9 +736,9 @@ export function tick(w:World,inputs:Map<string,Input>,detail?:SimDetail){
  // list for a possible locked grasp unless movement can actually occur.
  if(car&&w.geo){
   if(d.x||d.y||w.sites[1].speed){if(held(w,id))parkVan(w);else driveVan(w,id,d,d.tiles,cfg.drive,cfg.hz)}
- }else if((d.x||d.y)&&!held(w,id))move(w,p,d,car?cfg.drive:speed*(injured?.75:1)*(leg>=45&&(p.support??0)<=w.t?.65:1)*(p.food<25&&p.bag.power_05?.9:1),car,d.tiles,p.carry.cart)
- const moving=!car&&(p.x!==x||p.y!==y)
- trackProgress(w,id,x,y,car,sprint,d.slow)
+ }else if(!passenger&&(d.x||d.y)&&!held(w,id))move(w,p,d,car?cfg.drive:speed*(injured?.75:1)*(leg>=45&&(p.support??0)<=w.t?.65:1)*(p.food<25&&p.bag.power_05?.9:1),car,d.tiles,p.carry.cart)
+ const moving=!car&&!passenger&&(p.x!==x||p.y!==y)
+ if(!passenger)trackProgress(w,id,x,y,car,sprint,d.slow)
  if(detail)detail.playerMove+=performance.now()-playerMoveStart
  if(p.aiming&&!p.swing&&!p.push&&!car){
   p.weaponYaw=turnToward(p.weaponYaw??p.motion.yaw,p.aimYaw??p.motion.yaw,weaponTurnStep)
@@ -786,7 +799,7 @@ export function tick(w:World,inputs:Map<string,Input>,detail?:SimDetail){
  const a=z.strike,elapsed=(w.t-a.start)/cfg.hz
  const victim=w.players[a.target]
  if(elapsed<1.23){
- if(!a.hit&&elapsed>=.42&&elapsed<.58&&victim?.online&&victim.hp>0&&w.driver!==a.target&&dist(z,victim)<=1.25&&visible(w,z,victim,false)){
+ if(!a.hit&&elapsed>=.42&&elapsed<.58&&victim?.online&&victim.hp>0&&!inVan(w,a.target)&&dist(z,victim)<=1.25&&visible(w,z,victim,false)){
  const dx=victim.x-z.x,dy=victim.y-z.y
  if(dx*a.x+dy*a.y>=Math.cos(32.5*Math.PI/180)*Math.hypot(dx,dy)){
  a.hit=true
@@ -808,7 +821,7 @@ export function tick(w:World,inputs:Map<string,Input>,detail?:SimDetail){
  if(!w.geo){
   let nearest=13
   for(const [id,a] of playerEntries){
-   if(!a.online||a.hp<=0||id===w.driver)continue
+   if(!a.online||a.hp<=0||inVan(w,id))continue
    const d=dist(a,z)
    if(d<nearest&&visible(w,z,a)){nearest=d;focus=id}
   }

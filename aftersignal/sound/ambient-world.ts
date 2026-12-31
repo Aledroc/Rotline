@@ -1,3 +1,4 @@
+import {inVan} from '../worldgen/van-seats.ts'
 import {nearest,distance2} from '../worldgen/shape.ts'
 import {isOpen,planAt,waterAt,type Scene} from '../worldgen/scene.ts'
 import {inside,visible,type World} from '../sim.ts'
@@ -13,7 +14,7 @@ export function ambientReader(){
   lastAt=now
   const p=w.players[id],terrain=atmosphereFor(scene?.map.header.terrain??'',w.region)
   const plan=scene?planAt(scene,p):undefined
-  const cover:Cover=p.track&&p.track.deck<0?'tunnel':w.driver===id?'vehicle':
+  const cover:Cover=p.track&&p.track.deck<0?'tunnel':inVan(w,id)?'vehicle':
    plan||!scene&&w.sites.some((a,i)=>i!==1&&inside(p,a,w))?'room':'outside'
   let leak=0
   if(cover==='room'&&plan&&scene){

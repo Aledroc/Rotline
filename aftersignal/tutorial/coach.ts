@@ -1,3 +1,4 @@
+import {inVan} from '../worldgen/van-seats.ts'
 /** Optional training-only UI. It never submits game actions, changes a
  * mission, pauses time, or reads unconfirmed client-side prediction. */
 import type {World} from '../sim.ts'
@@ -65,7 +66,7 @@ export function trainingCoach(profile:string,hud:HTMLElement,kit:HTMLElement,onC
   const p=w.players[profile]
   canLearn=!!p?.online&&p.hp>0&&!p.vital.deceased
   if(model.active()&&p){
-   const foot=canLearn&&!p.vital.down&&!p.vital.drag&&!p.track&&!p.wake&&w.driver!==profile
+   const foot=canLearn&&!p.vital.down&&!p.vital.drag&&!p.track&&!p.wake&&!inVan(w,profile)
    model.observe({x:p.x,y:p.y,level:p.level,t:w.t,life:p.vital.life,total:p.motion.distance,foot},(a,b)=>crossing(scene!,w,a,b))
   }
   paint()

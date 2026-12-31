@@ -1,3 +1,4 @@
+import {type VanPassengers} from './worldgen/van-seats.ts'
 import {validateLives,disconnect} from './survival/lifecycle.ts'
 import {leaveVan,parkVan} from './worldgen/van-control.ts'
 import {validatePopulation} from './infected/population.ts'
@@ -175,6 +176,12 @@ dropCargo(w,w.campaign.carrier)
 parkVan(w)
 if(w.driver)leaveVan(w,w.driver,true)
 w.driver=''
+// Releases passenger seats without reboarding or restoring momentum. Legacy
+// saves have no passenger field. Invalid/duplicate IDs never reserve a seat.
+const seats=Array.isArray(w.vanPassengers)?w.vanPassengers:[]
+const passengers:VanPassengers=[typeof seats[0]==='string'&&Object.hasOwn(w.players,seats[0])?seats[0]:'',typeof seats[1]==='string'&&seats[1]!==seats[0]&&Object.hasOwn(w.players,seats[1])?seats[1]:'']
+w.vanPassengers=passengers
+for(const id of [...passengers])if(id)leaveVan(w,id,true)
 w.lamps??=false
 w.region??=''
 checkLots(w)

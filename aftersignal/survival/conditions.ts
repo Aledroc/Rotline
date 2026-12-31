@@ -1,3 +1,4 @@
+import {inVan} from '../worldgen/van-seats.ts'
 import {dropReloadHand} from '../inventory/long-reload.ts'
 import {day,hour,level,trait,panicFactor,heatLoss,recoveryBoost} from '../characters/growth.ts'
 import {identifyMob} from '../characters/defence.ts'
@@ -62,7 +63,7 @@ export function sharedMeal(w:World,id:string){
 }
 function clothing(w:World,id:string,weather:Environment){
  const s=w.store,p=w.players[id],b=p.vital
- const roof=sheltered(w,p)||w.driver===id
+ const roof=sheltered(w,p)||inVan(w,id)
  const heat=warmth(w,p)
  const protection=thermalOutfit(p.clothing)
  b.wet=clamp(b.wet+(heat?-25:roof?-8:thermalExposure(weather.rain,protection.rain))*20/hour)

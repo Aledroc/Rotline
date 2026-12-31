@@ -1,3 +1,4 @@
+import {inVan} from '../worldgen/van-seats.ts'
 /** Server-only certification of the conservative ordinary walking mode.
  * Grant is sent only to its own opted-in socket, never to the shared frame.
  * No private skill/inventory data is revealed; this is a boolean permission
@@ -25,7 +26,7 @@ function outdoor(scene:Scene,p:Position){
 export function localMotionGrant(w:World,id:string,input:Input,ack:number|undefined,graspTargets:Set<string>):MotionGrant|undefined{
  const p=w.players[id],tiles=input.tiles,scene=sceneOf(w)
  if(!p||!w.geo||!scene||!tiles||tiles.warning||!Number.isSafeInteger(ack)||ack!<=0||
-  !p.online||p.hp<=1||p.vital.deceased||p.vital.down||p.wake||p.track||(p.level??0)!==0||w.driver===id||
+  !p.online||p.hp<=1||p.vital.deceased||p.vital.down||p.wake||p.track||(p.level??0)!==0||inVan(w,id)||
   graspTargets.has(id)||p.vital.drag||p.vital.pressure!==undefined||p.vital.syndrome||
   p.job||p.packing||p.vital.job||p.reloading||p.clearJam||p.cycleWeapon||p.singleLoad||p.longReload||p.magPrep||
   p.push||p.swing||p.aiming||input.run||input.slow||input.quiet||input.resist||p.motion.crouch>.05||

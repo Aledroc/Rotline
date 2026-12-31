@@ -1,3 +1,4 @@
+import {inVan} from '../worldgen/van-seats.ts'
 import {emit} from '../sound/events.ts'
 import {dist,move,visible,type Mob,type Point,type World} from '../sim.ts'
 import {level,practice} from './growth.ts'
@@ -11,7 +12,7 @@ export function identifyMob(w:World,m:Mob){
 }
 export function startPush(w:World,id:string,aim:Point){
  const p=w.players[id],trained=level(p,'melee')
- if(p.push||p.cool||p.hp<=0||w.driver===id||held(w,id))return
+ if(p.push||p.cool||p.hp<=0||inVan(w,id)||held(w,id))return
  if(p.carry.hands>=2){notify(w,id,'Для толчка нужна свободная рука');return}
  const angle=aim.x||aim.y?Math.atan2(aim.y,aim.x):p.motion.yaw
  const cost=trained>=7?7:9
@@ -24,7 +25,7 @@ export function advancePush(w:World,id:string){
  const p=w.players[id],push=p.push
  if(!push)return
  const elapsed=w.t-push.start
- if(elapsed>=push.duration||p.hp<=0||p.hp<push.hp-1||w.driver===id||p.wake||p.job||p.packing){
+ if(elapsed>=push.duration||p.hp<=0||p.hp<push.hp-1||inVan(w,id)||p.wake||p.job||p.packing){
   delete p.push
   return
  }
@@ -56,7 +57,7 @@ export type Avoidance={at:number,x:number,y:number,seen:boolean}
 export function observeThreat(w:World,m:Mob,focus?:string,players=Object.entries(w.players)){
  const uid=identifyMob(w,m)
  for(const [id,p] of players){
-  if(!p.online||p.hp<=0||p.wake||w.driver===id)continue
+  if(!p.online||p.hp<=0||p.wake||inVan(w,id))continue
   const entry=p.book.avoiding?.[uid]
   // Without an existing entry, only focused or crouched actors can create one.
   // A visibility ray for anyone else cannot affect progress, XP or state.
