@@ -7,7 +7,7 @@ import {createScene,type DistrictMap,type Scene} from './scene.ts'
 import type {Road} from './roads.ts'
 import type {Mask} from './osm.ts'
 
-type PackedMap=Pick<DistrictMap,'header'|'places'|'missing'|'cot'|'case'|'spawn'|'routes'> & {plans:PackedPlan[]}
+type PackedMap=Pick<DistrictMap,'header'|'places'|'missing'|'fuelStations'|'cot'|'case'|'spawn'|'routes'> & {plans:PackedPlan[]}
 type PackedRoad=[string,number,number,string,number,number,string,number,number,string,string,number,number,number]
 type PackedMask=[string,Mask['kind'],string,Shape]
 export type Archive={roads:PackedRoad[],masks:PackedMask[],base:PackedMap,fill:PackedMap,remove:string[]}
@@ -20,8 +20,8 @@ function inflateRoad([id,x,y,a,u,v,b,width,level,kind,surface,flags,oneway,clear
   bridge:!!(flags&1),tunnel:!!(flags&2),link:!!(flags&4),foot:!!(flags&8),vehicle:!!(flags&16),oneway,clearance}
 }
 function packMap(m:DistrictMap):PackedMap{
- const {header,places,missing,cot,case:store,spawn,routes}=m
- return {header,places,missing,cot,case:store,spawn,routes,plans:m.plans.map(packPlan)}
+ const {header,places,missing,fuelStations,cot,case:store,spawn,routes}=m
+ return {header,places,missing,fuelStations,cot,case:store,spawn,routes,plans:m.plans.map(packPlan)}
 }
 export function archive(base:DistrictMap,fill:DistrictMap):Archive{
  const primary=packMap(base),extra=packMap(fill)

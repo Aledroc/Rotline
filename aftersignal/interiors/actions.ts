@@ -21,6 +21,8 @@ import {freeHands as clinicHands} from '../survival/model.ts'
 import {clinicKey,supplyKey,clinicCap,clinicSpeech,nearClinic,donateClinic,openClinic,type Supply} from '../community/clinic.ts'
 import {residentAt,residentKey,nearResident,talkResident} from '../community/resident.ts'
 import {bindWindowJob,finishWindowJob,reserveWindow,windowOp,windowReason,windowStrength,boltStrength} from './window-work.ts'
+import {stationStock,type FuelGrade} from '../worldgen/fuel-sites.ts'
+import {reachablePumps,fuelName,fuelLitres,vanPumpReason,refuelParkedVan} from '../inventory/fuel-station.ts'
 
 type Character=World['players'][string]
 export type Intent={subject:string,op:string,rev:number,choice?:string}
@@ -283,6 +285,18 @@ function generatorOptions(w:World,id:string):Option[]{
  }
  return list
 }
+export function pumpOptions(w:World,id:string):Option[]{
+ const p=w.players[id],list:Option[]=[]
+ for(const s of reachablePumps(w,id)){
+  const pick=choice(w,p,s,'АЗС · игровая колонка',s)
+  const stocks=(['petrol','diesel'] as FuelGrade[]).filter(g=>s.kinds[g]).map(g=>fuelName(g)+' '+fuelLitres(stationStock(w,s,g))).join(' · ')
+  list.push(pick('fuel-inspect','Осмотреть колонку · '+stocks,0,()=>note(w,p,stocks+' · Наберите в тару через инвентарь'+(!s.kinds.known?' · игровой тип топлива':''),6),{hands:0}))
+  if(s.kinds.petrol)list.push(pick('refuel','Заправить фургон · до 5 л',3,()=>{const error=refuelParkedVan(w,id,s);if(error)note(w,p,error)},{
+   tool:'Бензин · '+fuelLitres(stationStock(w,s,'petrol'))+' осталось',noise:2,manual:true,reason:vanPumpReason(w,id,s)||undefined
+  }))
+ }
+ return list
+}
 export function roomOptions(w:World,id:string){
  const p=w.players[id]
  if(!p||!w.geo?.interiors||inVan(w,id)||p.track||!p.online)return []
@@ -295,7 +309,7 @@ export function roomOptions(w:World,id:string){
   list.push(talk('resident-talk','Поговорить с Львом',0,()=>{const speech=talkResident(w,id);if(speech)note(w,p,speech,8)},{hands:0}))
  }
  for(const wall of localWalls(w,p))list.push(...portalOptions(w,id,wall))
- list.push(...generatorOptions(w,id))
+ list.push(...generatorOptions(w,id),...pumpOptions(w,id))
  for(const v of list)if(v.hands===2&&!v.reason){
   if(p.vital.pressure!==undefined)v.reason='Рука занята · H'
   else if(armPain(p)>=70)v.reason='Сильная травма руки'

@@ -57,7 +57,7 @@ function remaining(v:Thing){
  const life=lifeOf(v)
  return life?Math.max(0,life-(v.fluid?.warm??v.warm)/tickHour):Infinity
 }
-export function inventoryPanel(send:(packet:object)=>void,toggleCode=()=> 'KeyI',hint=(s:string)=>s){
+export function inventoryPanel(send:(packet:object)=>void,toggleCode=()=> 'KeyI',hint=(s:string)=>s,fuelNearby=():{kinds:{petrol?:boolean,diesel?:boolean}}[]=>[]){
  const el=$('kit'),list=$('kitList'),detail=$('kitDetail'),feedback=$('kitFeedback'),work=$('kitWork')
  const find=$<HTMLInputElement>('kitSearch'),sort=$<HTMLSelectElement>('kitOrder')
  const buttons=Array.from(el.querySelectorAll<HTMLButtonElement>('[data-rail]'))
@@ -419,7 +419,13 @@ export function inventoryPanel(send:(packet:object)=>void,toggleCode=()=> 'KeyI'
     label('Цель действия','kitOther')
     bind(options([['','Автовыбор'],...eligible.map(x=>[x.id,name(x)] as [string,string])],'kitOther','Цель действия'))
    }
-   if(d.liquidMl&&!v.ration)detail.append(button('Набрать из крана',()=>act('Refill')))
+   if(d.liquidMl&&!v.ration){
+    if(d.id!=='garage_07'&&(!v.fluid||v.fluid.type==='drink_01'))detail.append(button('Набрать из крана',()=>act('Refill')))
+    if(fuelNearby().some(s=>s.kinds.petrol)&&(d.id==='garage_07'||d.id==='camp_07')&&(!v.fluid||v.fluid.type==='garage_08')&&(v.fluid?.ml??0)<d.liquidMl)
+     detail.append(button('АЗС · набрать бензин',()=>act('Refill',{option:'station-petrol'})))
+    if(fuelNearby().some(s=>s.kinds.diesel)&&(d.id==='garage_07'||d.id==='camp_07')&&(!v.fluid||v.fluid.type==='garage_09')&&(v.fluid?.ml??0)<d.liquidMl)
+     detail.append(button('АЗС · набрать дизель',()=>act('Refill',{option:'station-diesel'})))
+   }
    if(d.tag==='ranged')detail.append(button('Разрядить',()=>act('UseItem',{option:'empty'})))
    if(magazineSpec(v.definitionId)){
     const spec=magazineSpec(v.definitionId),room=spec.capacity-(v.magRounds??0)

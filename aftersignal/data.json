@@ -362,7 +362,8 @@
       "action": "fill",
       "capacityMl": 10000,
       "accepts": [
-        "garage_08"
+        "garage_08",
+        "garage_09"
       ]
     },
     {

@@ -39,6 +39,9 @@ import {tentAt,underTent,type TentPose} from './inventory/tent-shape.ts'
 import {paintInstalledGenerator} from './inventory/generator-art.ts'
 import {generatorPublic} from './inventory/generator-state.ts'
 import {paintVehicle} from './worldgen/vehicle-art.ts'
+import {paintFuelPump} from './worldgen/fuel-art.ts'
+import {nearbyFuelStations,stationStock} from './worldgen/fuel-sites.ts'
+import {fuelLitres,reachablePumps} from './inventory/fuel-station.ts'
 import {roomMenu} from './interiors/menu.ts'
 import {roomOptions,type Intent} from './interiors/actions.ts'
 import {samePrimary,roomPhase,type PrimaryTicket} from './interiors/context.ts'
@@ -181,7 +184,7 @@ function captureVisual(){
 const actions=roomMenu($('actions'),submitRoomIntent,bindings.hints)
 const usePrompt=contextPrompt($('use'),submitContext,openContextMenu,()=>send('Escape'),()=>bindings.label('KeyE'),bindings.hints)
 const coach=trainingCoach(id,$('hud'),$('kit'),()=>{aiming=false;keys.clear();send()},bindings)
-const pack=inventoryPanel(packet=>{if(ws?.readyState===1){coach.request(packet);ws.send(JSON.stringify(packet))}},()=>bindings.physical('KeyI'),bindings.hints)
+const pack=inventoryPanel(packet=>{if(ws?.readyState===1){coach.request(packet);ws.send(JSON.stringify(packet))}},()=>bindings.physical('KeyI'),bindings.hints,()=>w&&id?reachablePumps(w,id):[])
 const reloadChoices=reloadMenu($('reloadChoices'),()=>{if(ws?.readyState===1)ws.send(JSON.stringify({type:'ReloadOptions'}))},source=>{if(ws?.readyState===1)ws.send(JSON.stringify({x:0,y:0,key:'KeyR',reloadSource:source}))})
 const keys=new Set<string>(),turns=new Map<string,number>()
 const heldMovement=new Set(['KeyW','KeyA','KeyS','KeyD','ShiftLeft','KeyC','KeyZ'])
@@ -952,6 +955,14 @@ function drawFrame(updateHud:boolean){
   else if(drop.rain!==undefined)paintRainBucket(c,drop,xy)
   else drawDrop(c,x,y,drop.meal==='stew'?'kitchen_06':drop.definitionId,drop.cart?k*2:k*1.35)
   if(keys.has('AltLeft'))label(x,y-k*1.6,(drop.bedding?'Разложенная постель':drop.tentYaw!==undefined?'Развёрнутая палатка':drop.rain!==undefined?'Дождевое ведро':drop.meal==='stew'?'Овощная похлёбка':title(drop.definitionId))+' · '+bindings.label('KeyI'),'#99e4c4')
+ })
+ if(scene)for(const station of nearbyFuelStations(scene,p,rad))if(visible(w,p,station))queue(station,()=>{
+  const petrol=stationStock(w,station,'petrol'),diesel=stationStock(w,station,'diesel')
+  paintFuelPump(c,station,xy,box,k,!petrol&&!diesel)
+  if(dist(p,station)<4||keys.has('AltLeft')){
+   const [x,y]=xy(station.x,station.y,1.7)
+   label(x,y,'АЗС · '+[station.kinds.petrol?'Б '+fuelLitres(petrol):'',station.kinds.diesel?'Д '+fuelLitres(diesel):''].filter(Boolean).join(' · '),petrol||diesel?'#ddce9f':'#b5b0a1')
+  }
  })
  const installedGenerator=generatorPublic(w)
  if(installedGenerator&&dist(p,installedGenerator.where)<rad&&visible(w,p,installedGenerator.where))queue(installedGenerator.where,()=>{

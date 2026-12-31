@@ -18,6 +18,7 @@ import {removeShelf} from './storage.ts'
 import {deployRain} from './rain-collector.ts'
 import {attachBed,detachBed,foldBed,sleepBed} from './bedding.ts'
 import {foldTent,sleepTent} from './tent.ts'
+import {refillStation,stationGrade} from './fuel-station.ts'
 export {actionName,actionMs} from './verbs.ts'
 
 function effect(w:World,id:string,v:Thing,other:Thing|undefined,c:Request){
@@ -72,7 +73,7 @@ export function applyItem(w:World,id:string,v:Thing,other:Thing|undefined,c:Requ
 }
 export function extraItem(w:World,id:string,v:Thing,other:Thing|undefined,c:Request){
  if(c.type==='Load')return {code:supplyCharge(w,id,v,other)}
- if(c.type==='Refill')return {code:refill(w,id,v)}
+ if(c.type==='Refill'){const grade=stationGrade(c.option);return {code:grade?refillStation(w,id,v,grade):refill(w,id,v)}}
  if(c.type==='Salvage')return {code:salvage(w,id,v)}
  if(c.type==='Trade'){
   if(c.to?.id!==market&&v.parent!==market)return {code:'NO_TARGET'}

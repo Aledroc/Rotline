@@ -3,6 +3,7 @@ import {worldBounds,byId,grow,touches,contains,cm,clamp,SpatialIndex,type Bounds
 import {inRing,inShape,pair,shapeBounds,surface,type Shape,type Ring} from './shape.ts'
 import {interior,repair,type Feature,type Diagnostic,type FloorSource} from './solids.ts'
 import {roadBox,type Road,type RoadPoint} from './roads.ts'
+import {fuelKinds,type FuelKinds} from './fuel-sites.ts'
 
 export type Tags=Record<string,string>
 export type Node=Location & {type:'node',id:number,tags:Tags}
@@ -10,7 +11,7 @@ export type Way={type:'way',id:number,tags:Tags,refs:number[]}
 export type Relation={type:'relation',id:number,tags:Tags,members:{type:string,id:number,role:string}[]}
 export type Entity=Node|Way|Relation
 export type Mask={id:string,kind:'water'|'green'|'parcel'|'coast'|'forest'|'park'|'buildingZone',usage:string,shape:Shape,bounds:Bounds}
-export type Interest=XY & {id:string,kind:string,level:number,source:string,active:boolean,area?:Shape,building?:string}
+export type Interest=XY & {id:string,kind:string,level:number,source:string,active:boolean,area?:Shape,building?:string,fuel?:FuelKinds}
 export type Entrance=XY & {id:string,level:number,access:string}
 export type Layer={features:Feature[],roads:Road[],masks:Mask[],pois:Interest[],entrances:Entrance[],diagnostics:Diagnostic[]}
 export const osmId=(type:string,id:number)=>'osm/'+type+'/'+id
@@ -156,7 +157,7 @@ export function extractLayer(all:{nodes:Map<number,Node>,ways:Map<number,Way>,re
      shape:p,bounds:shapeBounds(p)})
     if(f.source!=='building'){
      const anchor=interior(p).point
-     pois.push({id:id+'#'+i,...f,level:Math.trunc(num(tags.level,0)),...anchor,area:p,building:building?id:undefined})
+     pois.push({id:id+'#'+i,...f,level:Math.trunc(num(tags.level,0)),...anchor,area:p,building:building?id:undefined,...(f.kind==='fuel'?{fuel:fuelKinds(tags)}:{})})
     }
    }
   }
@@ -171,7 +172,7 @@ export function extractLayer(all:{nodes:Map<number,Node>,ways:Map<number,Way>,re
   if(!contains(buffer,{x,y}))continue
   const id=osmId('node',node.id),level=Math.trunc(num(t.level,0)),f=classify(t)
   if(t.entrance&&t.entrance!=='no')entrances.push({id,x,y,level,access:t.entrance})
-  if(f.source!=='building')pois.push({id,x,y,level,...f})
+  if(f.source!=='building')pois.push({id,x,y,level,...f,...(f.kind==='fuel'?{fuel:fuelKinds(t)}:{})})
  }
  const claimed=new Set<number>(),partParents=new Map<number,string>()
  for(const item of [...relations].sort(order)){

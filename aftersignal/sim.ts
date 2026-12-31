@@ -50,7 +50,7 @@ import {advanceGenerator} from './inventory/generator.ts'
 import {readyActor,initialize,balanceWeapon,spendRound,putCase,takeSite,installSource,recover,recoverOffline} from './inventory/state.ts'
 import {carrying,grant,handover,personal,remove,notify} from './inventory/actors.ts'
 import type {Equipment,Ledger,GroundItem} from './inventory/model.ts'
-import {defaultRoomOption,roomPrompt,portalOptions,cancelRoomJob,workRoom,usableBed,type Option} from './interiors/actions.ts'
+import {defaultRoomOption,roomPrompt,portalOptions,cancelRoomJob,workRoom,usableBed,pumpOptions,type Option} from './interiors/actions.ts'
 import {contextId,type PrimaryTicket} from './interiors/context.ts'
 import {INTERIOR_VERSION,type IndoorHero} from './interiors/model.ts'
 import {weapon,beginReload,interrupt,advanceReload,stripWeapon} from './reload.ts'
@@ -315,6 +315,10 @@ export function interaction(w:World,id:string,options?:Option[]):(PrimaryTicket 
  if(job){
   const goal=mission(w,id).p
   if(visible(w,p,goal,false))return {...job,context:contextId('campaign',job.label,goal.x,goal.y,(goal as Position).level)}
+ }
+ if(w.geo?.interiors){
+  const pump=(options??pumpOptions(w,id)).find(v=>v.subject.startsWith('fuel/')&&v.op==='fuel-inspect')
+  if(pump)return roomPrompt(w,id,pump)
  }
  if(dist(p,van)<3.2&&!w.driver&&visible(w,p,van)){
  const repair=p.bag.auto_01&&p.bag.tools_04,hasFuel=vanHasFuel(w)

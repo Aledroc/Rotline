@@ -8,6 +8,7 @@ import {dirname,resolve,join} from 'node:path'
 import {projector,unwrap,type Location} from './geo.ts'
 import {worldBounds,grow} from './spatial.ts'
 import {extractLayer,type Layer,type Node,type Way,type Relation,type Tags} from './osm.ts'
+import {fuelTag} from './fuel-sites.ts'
 
 export const osmAttribution='© OpenStreetMap contributors',osmLicense='ODbL-1.0',osmCopyright='https://www.openstreetmap.org/copyright'
 const queryVersion='rotline-overpass-v1',margin=48,rawLimit=24*1024*1024,headLimit=4096,elementLimit=250000,refLimit=1500000,timeoutMs=25000
@@ -77,7 +78,7 @@ const integerId=(x:unknown):x is number=>Number.isSafeInteger(x)&&Number(x)>0
 const record=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v)
 function tags(raw:unknown):Tags{
  const result:Tags=Object.create(null)
- if(record(raw))for(const [k,value] of Object.entries(raw))if(keepKeys.has(k)&&typeof value==='string'&&value.length<=4096)result[k]=value
+ if(record(raw))for(const [k,value] of Object.entries(raw))if((keepKeys.has(k)||fuelTag(k))&&typeof value==='string'&&value.length<=4096)result[k]=value
  return result
 }
 const same=(a:unknown,b:unknown)=>JSON.stringify(a)===JSON.stringify(b)

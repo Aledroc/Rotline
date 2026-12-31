@@ -9,6 +9,7 @@ import type {Use} from './roles.ts'
 
 import type {Track} from './transport.ts'
 import type {GeneratorPublic} from '../inventory/generator-state.ts'
+import {makeFuelStations,installFuelStations,type FuelStation,type FuelStock} from './fuel-sites.ts'
 export type Position=XY & {level?:number,track?:Track}
 export type Piece=Edge & {
  id:string,owner:string,kind:'wall'|'window'|'door'|'arch'|'inside'|'glass',level:number,
@@ -28,10 +29,10 @@ export type Header={
 export type MissingPoint=XY & {kind:string,level?:number}
 export type Overview={header:Header,paths:number[][],footprints:Shape[],water:Shape[],green:Shape[],missing?:MissingPoint[]}
 export type DistrictMap={
- header:Header,plans:Plan[],masks:Mask[],roads:Road[],places:Landmark[],missing?:MissingPoint[],
+ header:Header,plans:Plan[],masks:Mask[],roads:Road[],places:Landmark[],missing?:MissingPoint[],fuelStations?:FuelStation[],
  cot:XY,case:XY,service?:XY,spawn:XY[],routes:XY[][],overview:Overview
 }
-export type Patch={cleaned?:boolean,curtain?:boolean,windowBoards?:number,strength?:number,doorDamage?:number,doorWarning?:number,open?:boolean,broken?:boolean,empty?:boolean,stockSection?:number,rev?:number,unlocked?:boolean,water?:number,read?:boolean,lit?:boolean,generator?:GeneratorPublic}
+export type Patch={cleaned?:boolean,curtain?:boolean,windowBoards?:number,strength?:number,doorDamage?:number,doorWarning?:number,open?:boolean,broken?:boolean,empty?:boolean,stockSection?:number,rev?:number,unlocked?:boolean,water?:number,read?:boolean,lit?:boolean,generator?:GeneratorPublic,fuel?:FuelStock}
 export type GeoState={
  version:number,id:string,seed:string,source:string,changes:Record<string,Patch>,blocked:string[],interiors?:number,legacyHalls?:string[]
 }
@@ -42,7 +43,7 @@ type RoadWithBounds=Road & {bounds:Bounds}
 export type Scene={
  map:DistrictMap,plans:Map<string,Plan>,index:SpatialIndex<Plan>,walls:SpatialIndex<Segment>,
  water:SpatialIndex<Mask>,roads:SpatialIndex<RoadWithBounds>,byEntry:Map<string,Piece>,
- obstacles:SpatialIndex<Mask>,warm?:Set<string>
+ obstacles:SpatialIndex<Mask>,fuel:SpatialIndex<FuelStation>,warm?:Set<string>
 }
 const scenes=new WeakMap<object,Scene>()
 export function sceneOf(w:GeoWorld){return scenes.get(w)}
@@ -61,10 +62,12 @@ export function createScene(map:DistrictMap,warm?:Set<string>):Scene{
    if(s.kind==='door'||s.kind==='arch')byEntry.set(s.id,s)
   }
  }
- return {map,plans,index:new SpatialIndex(map.plans,32,128),walls:new SpatialIndex(segments,12,128),
+ const scene:Scene={map,plans,index:new SpatialIndex(map.plans,32,128),walls:new SpatialIndex(segments,12,128),
   water:new SpatialIndex(map.masks.filter(m=>m.kind==='water'),64),
   obstacles:new SpatialIndex(map.masks,64),byEntry,
-  roads:new SpatialIndex(map.roads.map(r=>({...r,bounds:roadBox(r)})),32),warm}
+  roads:new SpatialIndex(map.roads.map(r=>({...r,bounds:roadBox(r)})),32),fuel:new SpatialIndex([],32),warm}
+ installFuelStations(scene,map.fuelStations??makeFuelStations(scene))
+ return scene
 }
 export const pointOf=({a,b}:Edge)=>lerp(a,b,.5)
 export const levelOf=(p:Position)=>p.level??0
@@ -175,6 +178,7 @@ export function carFits(scene:Scene,p:XY,direction:XY,halfLength=2.4,halfWidth=1
  const box=around(p,Math.hypot(halfLength,halfWidth)+.09)
  if(planAt(scene,p)||hull[0].some(([x,y])=>!onMap(scene,{x,y},.09)||waterAt(scene,{x,y},.09)))return false
  const sides=edges(hull)
+ if(scene.fuel.some(box,p=>inShape(p,hull)||sides.some(side=>distance2(p,side.a,side.b)<.27**2)))return false
  for(const s of scene.walls.query(box)){
   if(s.level!==0)continue
   if(inShape(s.a,hull)||sides.some(e=>segmentDistance2(e.a,e.b,s.a,s.b)<.09**2))return false

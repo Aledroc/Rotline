@@ -113,6 +113,7 @@ function info(w:World,id:string,c:Request,ctx:Context){
  }
  switch(c.type){
   case 'UseItem':if(c.option==='bed-add')return {ms:bedAddMs,label:'Добавить к постели'};if(c.option==='bed-detach')return {ms:bedDetachMs,label:'Снять с постели'};if(c.option==='bed-fold')return {ms:bedFoldMs,label:'Собрать постель'};if(c.option==='bed-sleep')return {ms:0,label:'Спать в постели'};if(c.option==='tent-fold')return {ms:tentFoldMs,label:'Сложить палатку'};if(c.option==='tent-sleep')return {ms:0,label:'Спать под тентом'};if(c.option==='collect-rain')return {ms:1400,label:'Поставить ведро под дождь'};if(c.option==='unmount-storage')return {ms:2500,label:'Снять полку'};return {ms:ms+(c.option==='pack-magazine'?500:duration(w.players[id],v!)),label:c.option==='pack-magazine'?(magazineSpec(v!.definitionId)?.clip?'Снарядить обойму':'Снарядить магазин'):c.option==='unpack-magazine'?'Извлечь патроны':actionName(v!)}
+  case 'Refill':if(c.option==='station-petrol'||c.option==='station-diesel')return {ms:ms+2600,label:'Набрать топливо на АЗС'};return {ms:Math.max(ms,400),label:definition(v!.definitionId).name}
   case 'Pin':return {ms:0,label:'Отметка'}
   case 'Pour':return {ms:ms+Math.max(500,(c.count??1)*1.5),label:'Переливание'}
   case 'TakeAll':return {ms:400,label:'Забрать по очереди'}
@@ -198,7 +199,7 @@ export function advanceInventory(w:World,id:string,moving:boolean):Receipt|undef
   for(const root of roots)if(root.rain)collectRain(w,root,true)
  }
  const used=c.type==='UseItem'?s.items[c.itemId!]:undefined
- const sound=c.option==='collect-rain'?'place':c.option==='unmount-storage'?'remove-shelf':used?(used.cooked||used.ration?'eat':definition(used.definitionId).action):c.type
+ const sound=c.type==='Refill'&&c.option?.startsWith('station-')?'refuel':c.option==='collect-rain'?'place':c.option==='unmount-storage'?'remove-shelf':used?(used.cooked||used.ration?'eat':definition(used.definitionId).action):c.type
  let result:{code:string,id?:string,message?:string}
  if(c.type==='Craft'){
   result=q.craft?finishCraft(w,id,q.craft,ctx.allowed):{code:'BAD_COMMAND'}
