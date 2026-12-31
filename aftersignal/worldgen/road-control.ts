@@ -15,13 +15,21 @@ export function roadDoorPoint(v:RoadVehicle,seat:number){
  const spec=roadPrototype(v.kind).seats[seat];if(!spec)throw Error('Несуществующая дверь автомобиля')
  return at(v,spec.doorX,spec.side*(roadBounds(v).halfWidth+.52))
 }
-export function roadDoorSeat(v:RoadVehicle,p:Position):number|undefined{
- if(!sameDeck(v,p))return
+/** Match the actual nearest physical door, then the first free seat assigned
+ * to that same door. Never use a window as a fake entry point or jump to
+ * another door when the selected one is full. */
+export function roadDoorCandidates(v:RoadVehicle,p:Position):number[]{
+ if(!sameDeck(v,p))return []
  const q=localVehiclePoint(v,p),side=Math.abs(q.y),bounds=roadBounds(v)
- if(side<bounds.halfWidth*.86||side>bounds.halfWidth+1.1)return
- const seats=roadPrototype(v.kind).seats;let result:number|undefined,best=Infinity
- for(let n=0;n<seats.length;n++){const seat=seats[n],delta=q.x-seat.doorX;if(seat.side===(q.y>0?1:-1)&&delta>=-.63&&delta<=.67&&Math.abs(delta)<best){result=n;best=Math.abs(delta)}}
- return result
+ if(side<bounds.halfWidth*.86||side>bounds.halfWidth+1.1)return []
+ const seats=roadPrototype(v.kind).seats;let best=Infinity,door:typeof seats[number]|undefined
+ for(const seat of seats){const delta=q.x-seat.doorX;if(seat.side===(q.y>0?1:-1)&&delta>=-.63&&delta<=.67&&Math.abs(delta)<best){door=seat;best=Math.abs(delta)}}
+ const selected=door
+ return selected?seats.flatMap((s,n)=>s.doorX===selected.doorX&&s.side===selected.side?[n]:[]):[]
+}
+export function roadDoorSeat(v:RoadVehicle,p:Position):number|undefined{
+ const candidates=roadDoorCandidates(v,p)
+ return candidates.find(n=>!roadSeatOccupant(v,n))??candidates[0]
 }
 /** Game-density target, not a claim about a real city's vehicle count.
  * Count physical ground footprints rather than levels. Small rural maps
@@ -118,8 +126,13 @@ function outsideClear(w:World,id:string,v:RoadVehicle,q:Position){
 }
 export function roadExitPoint(w:World,id:string){
  const scene=sceneOf(w),seat=roadSeat(w,id);if(!scene||!seat)return
- const v=seat.vehicle,bounds=roadBounds(v),spec=roadPrototype(v.kind).seats[seat.seat],side=spec.side,d=bounds.halfWidth+.52,l=bounds.halfLength+.52
- for(const [x,y] of [[spec.doorX,d*side],[spec.doorX,-d*side],[-.65,d*side],[-.65,-d*side],[l,0],[-l,0]]){
+ const v=seat.vehicle,bounds=roadBounds(v),seats=roadPrototype(v.kind).seats,spec=seats[seat.seat],side=spec.side,d=bounds.halfWidth+.52,l=bounds.halfLength+.52
+ // Legacy sedan keeps its exact saved behavior. New bodies exit through a
+ // genuine registered door, with successive space farther from that same
+ // door; a minibus passenger cannot magically exit through a rear window.
+ const actual=[spec,...seats.filter(s=>s!==spec).sort((a,b)=>Number(b.side===side)-Number(a.side===side)||Math.abs(a.doorX-spec.doorX)-Math.abs(b.doorX-spec.doorX))],doors=[...new Map(actual.map(s=>[s.doorX+'/'+s.side,s])).values()]
+ const candidates=v.kind==='sedan'?[[spec.doorX,d*side],[spec.doorX,-d*side],[-.65,d*side],[-.65,-d*side],[l,0],[-l,0]]:doors.flatMap(s=>[0,.45,.90].map(extra=>[s.doorX,s.side*(d+extra)]))
+ for(const [x,y] of candidates){
   const q=at(v,x,y),track=nextSurface(scene,w,v,q)
   if(track===null||(track?.deck??0)!==(v.track?.deck??0))continue
   q.track=track
@@ -139,7 +152,7 @@ export function roadInteraction(w:World,id:string):(PrimaryTicket&{run:()=>unkno
  if(!v||!p)return
  if(seat){const rolling=Math.abs(v.speed)>.05,exit=rolling?undefined:roadExitPoint(w,id),reason=rolling?'Дождитесь полной остановки':exit?undefined:'Нет свободного прохода';return {context:contextId('road-exit',v.id,v.revision,seat.seat,reason),label:reason??(v.kind==='sedan'?'Выйти из седана '+roadVehicleNumber(v):'Выйти · '+roadVehicleLabel(v)),reason,run:()=>leaveRoad(w,id)}}
  const target=roadDoorSeat(v,p),reason=boardingReason(w,id,v,target),rev=v.revision
- return {context:contextId('road-board',v.id,rev,target,reason),label:reason||((target===0?'Сесть за руль · ':'Сесть пассажиром · ')+roadVehicleLabel(v).toLocaleLowerCase('ru')),reason:reason||undefined,run:()=>target!==undefined&&boardRoad(w,id,v,target,rev)}
+ return {context:contextId('road-board',v.id,rev,target,reason),label:reason||((target===0?'Сесть за руль · ':'Сесть пассажиром · ')+roadVehicleLabel(v).toLocaleLowerCase('ru')+(target!==undefined&&target>1?' · место '+(target+1):'')),reason:reason||undefined,run:()=>target!==undefined&&boardRoad(w,id,v,target,rev)}
 }
 export function roadBlocksVan(w:World,pose:VanPose){return !!w.roadVehicles?.some(v=>hullOverlap(pose,vanPhysics,v,roadBounds(v)))}
 /** Reuse the fixed swept directional integrator; independent geometry,

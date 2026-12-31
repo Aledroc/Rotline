@@ -361,11 +361,15 @@ export function paintSedan(c:CanvasRenderingContext2D,x:number,y:number,zoom:num
 /** Q1.2 native distinct road bodies. The old van/sedan emitters above are
  * intentionally untouched. These are metre-scale authored cross-sections,
  * not colour-swapped sedan sprites. */
-type CivilBody={body:string,shade:string,roof:string,belt:string,bodyZ:number,axle:[number,number],tyre:number,cab:[number,number,number,number],windows:[number,number,number,number][],bed?:true}
+type CivilBody={body:string,shade:string,roof:string,belt:string,bodyZ:number,axle:[number,number],tyre:number,cab:[number,number,number,number],windows:[number,number,number,number][],bed?:true,rowPanes?:number[],doorCuts?:number[],handles?:number[],rails?:true,slider?:'both'|'right',highClearance?:true,coach?:true}
 const civilBodies:Record<Exclude<RoadVehicleKind,'sedan'>,CivilBody>={
  hatchback:{body:'#738d83',shade:'#4b6764',roof:'#a4b3a5',belt:'#344b48',bodyZ:.91,axle:[-1.16,1.18],tyre:.32,cab:[-1.73,-1.45,.52,1.19],windows:[[-1.53,-1.37,-.42,-.45],[-.37,-.38,.47,.94]]},
  coupe:{body:'#8c665b',shade:'#654b45',roof:'#ae9484',belt:'#443b38',bodyZ:.77,axle:[-1.33,1.34],tyre:.35,cab:[-1.34,-.67,.24,.92],windows:[[-1.17,-.62,-.43,-.45],[-.39,-.40,.19,.74]]},
- pickup:{body:'#a09a72',shade:'#777753',roof:'#babb94',belt:'#535b47',bodyZ:1.04,axle:[-1.55,1.50],tyre:.44,cab:[-.58,-.40,.86,1.63],windows:[[-.38,-.27,.78,1.40]],bed:true}
+ pickup:{body:'#a09a72',shade:'#777753',roof:'#babb94',belt:'#535b47',bodyZ:1.04,axle:[-1.55,1.50],tyre:.44,cab:[-.58,-.40,.86,1.63],windows:[[-.38,-.27,.78,1.40]],bed:true},
+ wagon:{body:'#817f8a',shade:'#575b67',roof:'#b0adb5',belt:'#484d55',bodyZ:.91,axle:[-1.43,1.42],tyre:.34,cab:[-2.10,-1.88,.62,1.36],windows:[[-1.92,-1.80,-1.29,-1.29],[-1.23,-1.22,-.39,-.40],[-.32,-.33,.55,1.13]],rowPanes:[2,1],doorCuts:[-1.27,-.37,1.20],handles:[-.68,.51],rails:true},
+ suv:{body:'#78886b',shade:'#4e604d',roof:'#adb69c',belt:'#3c4d42',bodyZ:1.13,axle:[-1.47,1.48],tyre:.45,cab:[-2.11,-1.96,.79,1.46],windows:[[-1.97,-1.88,-1.32,-1.32],[-1.25,-1.24,-.39,-.39],[-.32,-.33,.71,1.27]],rowPanes:[2,1],doorCuts:[-1.31,-.36,1.30],handles:[-.64,.64],rails:true,highClearance:true},
+ minivan:{body:'#a69c89',shade:'#77766a',roof:'#c7c1af',belt:'#5a625b',bodyZ:1.04,axle:[-1.56,1.50],tyre:.38,cab:[-2.27,-2.09,1.04,1.90],windows:[[-2.09,-2.00,-1.28,-1.28],[-1.20,-1.19,-.17,-.18],[-.11,-.11,.96,1.69]],rowPanes:[2,1,0],doorCuts:[-1.46,-.14,1.72],handles:[-.91,.65],slider:'both'},
+ minibus:{body:'#81959a',shade:'#5a7277',roof:'#b7c3bd',belt:'#486064',bodyZ:1.28,axle:[-1.80,1.85],tyre:.43,cab:[-2.72,-2.59,1.52,2.36],windows:[[-2.54,-2.49,-1.63,-1.65],[-1.56,-1.56,-.56,-.57],[-.49,-.49,.45,.44],[.52,.52,1.44,2.15]],rowPanes:[3,2,1,0],doorCuts:[.48,2.20],handles:[1.21],slider:'right',coach:true}
 }
 function civilGeometry(kind:Exclude<RoadVehicleKind,'sedan'>,powered:boolean,damage:number){
  const d=civilBodies[kind],{halfLength:L,halfWidth:W,height:H}=roadPrototype(kind).bounds,Z=d.bodyZ,R=d.tyre,low=R*.78,nose=L-.025,rear=-nose,topWidth=W*.91,sideWidth=W*.965
@@ -400,11 +404,19 @@ function civilGeometry(kind:Exclude<RoadVehicleKind,'sedan'>,powered:boolean,dam
   }
   // Different door cuts follow the real body layouts (hatch has rear pair,
   // coupe one elongated door, pickup an independent cab and cargo bed).
-  const doorCuts=kind==='hatchback'?[-1.42,-.40,1.05]:kind==='coupe'?[-.98,.78]:[-.43,1.44]
+  const doorCuts=d.doorCuts??(kind==='hatchback'?[-1.42,-.40,1.05]:kind==='coupe'?[-.98,.78]:[-.43,1.44])
   for(const x of doorCuts)edge([[x,Z-.03],[x+.035,low+.18]],d.belt,.032)
-  const handles=kind==='hatchback'?[-.66,.47]:kind==='coupe'?[.04]:[.30]
+  const handles=d.handles??(kind==='hatchback'?[-.66,.47]:kind==='coupe'?[.04]:[.30])
   for(const x of handles)side([[x,Z-.15],[x+.22,Z-.15],[x+.22,Z-.095],[x,Z-.095]],'#a7af9c',3,sideWidth+.01,ink,.018)
   side([[cf-.20,Z+.13],[cf+.045,Z+.12],[cf+.045,Z+.22],[cf-.19,Z+.225]],d.belt,3,W-.012,ink,.027)
+  if(d.slider==='both'||d.slider==='right'&&sign===-1){
+   const a=d.coach?-1.28:-1.46,doorEnd=d.coach?.48:-.14
+   edge([[a,Z-.035],[a,low+.20],[doorEnd,low+.20],[doorEnd,Z-.035]],d.belt,.035,sideWidth+.012)
+   side([[a-.15,Z-.065],[doorEnd+.055,Z-.065],[doorEnd+.055,Z-.115],[a-.15,Z-.115]],'#a9b5b1',4,sideWidth+.014,ink,.019)
+   side([[a+.14,Z-.22],[a+.35,Z-.22],[a+.35,Z-.16],[a+.14,Z-.16]],d.belt,4,sideWidth+.014)
+  }
+  if(d.highClearance){for(const x of d.axle)edge(arch(x),d.belt,.075,sideWidth+.012,4);side([[a+R+.1,low+.08],[b-R-.1,low+.08],[b-R-.1,low+.17],[a+R+.1,low+.17]],'#394b43',4,sideWidth+.028)}
+  if(d.coach)side([[rear+.13,Z-.19],[nose-.15,Z-.19],[nose-.15,Z-.29],[rear+.13,Z-.29]],'#c0c6b3',3,sideWidth+.009,'',0)
   if(d.bed){
    const railZ=Z+.16
    side([[rear+.06,Z-.06],[cr-.08,Z-.06],[cr-.08,railZ],[rear+.06,railZ]],d.body,1,sideWidth+.001)
@@ -415,6 +427,7 @@ function civilGeometry(kind:Exclude<RoadVehicleKind,'sedan'>,powered:boolean,dam
  }
  // Distinct enclosed back hatch / sloped fastback deck / truly open bed.
  P([[rr+.10,-roofW,H],[rf-.08,-roofW,H],[rf-.08,roofW,H],[rr+.10,roofW,H]],atop,d.roof)
+ if(d.rails){for(const sign of [-1,1]){const y=sign*(roofW-.12);line(M,[[rr+.23,y,H+.022],[rf-.22,y,H+.022]],atop,d.belt,.052,4);for(const x of [rr+.25,rf-.24])line(M,[[x,y-.055,H+.02],[x,y+.055,H+.02]],atop,d.shade,.055,4)}}
  P([[rf,-roofW,H-.055],[cf,-topWidth,Z],[cf,topWidth,Z],[rf,roofW,H-.055]],[1,0,1],d.body)
  for(const sign of [-1,1])P(frontGlass(sign),[1,0,1],glass,2,ink,.035)
  P([[cf,-topWidth,Z],[nose-.10,-topWidth*.90,Z-.06],[nose-.10,topWidth*.90,Z-.06],[cf,topWidth,Z]],[.05,0,1],d.roof)
@@ -438,7 +451,7 @@ function civilGeometry(kind:Exclude<RoadVehicleKind,'sedan'>,powered:boolean,dam
   bodyFace(rear+.042,[[-topWidth*.68,Z-.06],[topWidth*.68,Z-.06],[topWidth*.68,Z+.09],[-topWidth*.68,Z+.09]],back,d.shade,3,ink,.025)
  }
  // Unique headlamp/grille proportions with dark bumpers and rear lights.
- const lamp=kind==='coupe'?.20:kind==='pickup'?.30:.25,bumper=kind==='pickup'?.23:.14
+ const tallFront=kind==='pickup'||d.highClearance||d.coach, lamp=kind==='coupe'?.20:tallFront?.30:.25,bumper=tallFront?.23:.14
  bodyFace(nose,[[-topWidth,Z-.36],[topWidth,Z-.36],[topWidth,Z-.085],[-topWidth,Z-.085]],front,d.body)
  bodyFace(nose+.013,[[-topWidth*.96,Z-.37],[topWidth*.96,Z-.37],[topWidth*.96,Z-.37+bumper],[-topWidth*.96,Z-.37+bumper]],front,d.belt,2,ink,.038)
  bodyFace(nose+.016,[[-topWidth*.48,Z-.31],[topWidth*.48,Z-.31],[topWidth*.48,Z-.12],[-topWidth*.48,Z-.12]],front,'#303f3c',3,ink,.027)
@@ -463,9 +476,11 @@ function paintCivilOccupants(c:CanvasRenderingContext2D,zoom:number,a:number,yaw
  const frontal=vx>.27&&vx>=Math.abs(vy)*.8
  if(frontal){bust(0,geometry.frontGlass(1));bust(1,geometry.frontGlass(-1))}
  if(Math.abs(vy)>.18){
-  const front=geometry.panes.at(-1)!
-  if(!frontal)bust(side===1?0:1,geometry.pane(front,side,.009))
-  if(model.seats.length>2)bust(side===1?2:3,geometry.pane(geometry.panes[0],side,.009))
+  const rowPanes=geometry.body.rowPanes??(model.seats.length>2?[geometry.panes.length-1,0]:[geometry.panes.length-1])
+  for(const [seat,spec] of model.seats.entries()){
+   if(spec.windowSide!==side||spec.row===0&&frontal)continue
+   const poly=geometry.panes[rowPanes[spec.row]];if(poly)bust(seat,geometry.pane(poly,side,.009))
+  }
  }
 }
 export function paintRoadVehicle(c:CanvasRenderingContext2D,x:number,y:number,zoom:number,camera:number,kind:RoadVehicleKind,visual:{yaw:number,powered:boolean,condition:number,occupants?:Partial<Record<number,OccupantArt>>}){

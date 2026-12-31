@@ -1,5 +1,5 @@
 # Прогресс ROADMAP — 31.12.2026
-Источник: ROADMAP.md, QUALITY_PLAN.md, SESSION_STATE.md; актуальная проверенная база main 2e51fe3, CI 53043397574. DONE — вся карточка принята; PARTIAL — приняты только названные части; DEFERRED — ранее отложено владельцем, остаётся незакрытым. Новое распоряжение: пройти список с Q0 по порядку, не переделывать принятые пункты; выбирать первый фактически незакрытый результат, обновлять эту таблицу и SESSION_STATE после каждого CI и fast-forward main.
+Источник: ROADMAP.md, QUALITY_PLAN.md, SESSION_STATE.md; актуальная проверенная база main 20aea13c, CI 53044936045. DONE — вся карточка принята; PARTIAL — приняты только названные части; DEFERRED — ранее отложено владельцем, остаётся незакрытым. Новое распоряжение: пройти список с Q0 по порядку, не переделывать принятые пункты; выбирать первый фактически незакрытый результат, обновлять эту таблицу и SESSION_STATE после каждого CI и fast-forward main.
 
 | Карточка | Статус | Подтверждено | Осталось |
 |---|---|---|---|
@@ -9,10 +9,10 @@
 | Q0.3 | PARTIAL | удержание клавиш, watchdog, интерполяция, guarded default Q0.3d, actual 150ms prediction CI53032886345; trusted repeat after reconnect/focus regression fixed CI53033935425, soft UI hold preserved | prediction/reconciliation остальных режимов, target-device budget |
 | Q0.4 | PARTIAL | one-van socket diagnostic; 12 физических экземпляров CI53040484096 (не 12 моделей) | по уточнению владельца только после 12 разных типов — real 120/12/rain/2fire 4/16/32/64; draft отдельно |
 | Q1.1 | PARTIAL | 6 форм×8 направлений, травмы, трупы; native identity injury→crawl→corpse/restart CI53034702051; 120-live moving render/pixel exact pool CI53035708881 (p95 21.6→16.1/22.8→16.0ms) | остальные переходы/legacy full visual acceptance |
-| Q1.2 | PARTIAL / IN PROGRESS | 2 настоящих типа van+sedan, 4 wheel bands CI53036440278, per-ID seats/movement CI53038841349, multiple instances CI53040484096 | прямое требование 12 разных моделей; batch hatch/coupe/pickup candidate 5/12; остальные 7, actual cargo и состояния |
+| Q1.2 | PARTIAL / IN PROGRESS | 5/12 native distinct van/sedan/hatch/coupe/pickup CI53044936045; 4 wheel bands CI53036440278, per-ID movement/seat/fuel | batch wagon/SUV/minivan/minibus candidate 9/12; затем ambulance/box/flatbed, real cargo |
 | Q1.3 | PARTIAL | контекстное управление и прерывание, камера | полный игровой маршрут управления/взаимодействий |
 | Q2.1 | PARTIAL | слух, двери, исследование звука, разведение толпы | путь и уровни под нагрузкой |
-| Q2.2 | PARTIAL / IN PROGRESS | ван, V/капот, independent sedan seat/tank/finite station, actual per-ID instances CI53040484096 | 12 distinct bodies/dynamics/rear seats/tanks, physically separate cargo, другие детали и мастерские |
+| Q2.2 | PARTIAL / IN PROGRESS | ван, V/капот, 5 distinct body/seat/tank models CI53044936045 | 12 distinct, common real door rows candidate, physically separate cargo, прочие детали/мастерские |
 | Q2.3 | PARTIAL | реальные конечные контейнеры, лут, тележка | остальная экономика/предметы |
 | Q2.4 | PARTIAL | агрономия, навыки и наставник | остальные навыки/профессии и эффекты |
 | Q2.5 | PARTIAL | лечение, тепловой стресс | недельный цикл потребностей, полный охват травм |
@@ -25,7 +25,7 @@
 | Q2.12 | PARTIAL | HUD, инвентарь, группы, глобус, V, капот | весь UX, обучение и доступность |
 | Q3 | TODO | — | три полных финальных сценария |
 
-Прямая текущая задача 01.01.2027 00:49: владелец уточнил 12 разных моделей вместо 12 седанов. Сначала пять настоящих типов (van/sedan + hatch/coupe/pickup candidate), затем 7 остальных и реальные cargo roots, только затем Q0.4 12 unique stress. OSM bounded retrieval verified CI53043397574, actual owner host retest pending. Непринятые v5 layout и Q0.4 profile сохранены отдельно.
+Прямая текущая задача 01.01.2027 00:49: владелец уточнил 12 разных моделей вместо 12 седанов. Первые 5/12 подтверждены main20aea13c; вторые четыре actual types candidate, затем последние три и реальные cargo roots, только затем Q0.4 12 unique stress. OSM bounded retrieval verified CI53043397574, actual owner host retest pending. Непринятые v5 layout и Q0.4 profile сохранены отдельно.
 
 Предыдущая проверка карты: CI 53028521054 подтверждает реальный импорт Краснодара при выключенном провайдере; Волгоград через маркированный synthetic fixture, не географическое подтверждение; live запрос cloud 403. Q2.6 v4: CI 53029903031 — build PASS, focused PASS, настоящий Chromium 2 профиля, открытая гостиная и проход через дверь спальни, 0 ошибок; main 76a811b. 33 полных SHA прямого prepareBuilding + 36 полных SHA floorOf старых версий совпали с актуальным main до v4; три прежних устаревших SHA восстанавливались только заменой junctions.ts на прежнюю оконную правку. Наружный стек и крыши остаются открыты. Исторический предыдущий блок Q0.2 (не текущая задача): сначала профиль фактического сервера на main 76a811b, без изменений runtime; после результата оптимизация по самому тяжёлому этапу. 4/32/64 сокета, 120 начальных заражённых, дождь и два огня, только одна реализованная машина. 12 машин и Wispbyte этим диагностическим запуском не подтверждаются. Сохранять честные статусы и не менять архитектуру без измерений.
 

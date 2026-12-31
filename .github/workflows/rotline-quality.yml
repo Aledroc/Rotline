@@ -36,14 +36,14 @@ jobs:
           if ! probe; then npx playwright install-deps chromium; probe; fi
       - name: Scenario 1 - build
         run: npm run build
-      - name: Scenario 2 - focused distinct road prototypes, seats, hulls, finite fuel and saved worlds
-        run: node --test tests/road-roster.test.ts tests/road-vehicles.test.ts tests/road-density.test.ts tests/van-passengers.test.ts tests/quick-wheel.test.ts
-      - name: Scenario 3 - actual Chromium three new road types and a rear passenger
+      - name: Scenario 2 - focused eight distinct road prototypes, shared doors, seats, hulls and saved worlds
+        run: node --test tests/road-roster-extended.test.ts tests/road-roster.test.ts tests/road-vehicles.test.ts tests/road-density.test.ts tests/van-passengers.test.ts tests/quick-wheel.test.ts
+      - name: Scenario 3 - actual Chromium four additional road types and shared rear doors
         run: |
           export WEBVIEW=$(node --input-type=module -e "import {chromium} from 'playwright'; console.log(chromium.executablePath())")
           test -x "$WEBVIEW"
           mkdir -p "${RUNNER_TEMP}/rotline-screens"
-          NODE_ENV=production MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-road-roster-browser.mjs
+          NODE_ENV=production MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-road-roster-extended-browser.mjs
       - name: Preserve tracked development source for recovery
         run: git -C .. archive --format=zip --output="${RUNNER_TEMP}/rotline-source.zip" HEAD aftersignal AGENTS.md .agents/skills
       - uses: actions/upload-artifact@v4

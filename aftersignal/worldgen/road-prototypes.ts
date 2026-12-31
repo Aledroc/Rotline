@@ -3,21 +3,29 @@
 export const sedanBounds={halfLength:2.20,halfWidth:.92,height:1.46} as const
 export const sedanPhysics={halfLength:sedanBounds.halfLength,halfWidth:sedanBounds.halfWidth,maxReverse:4.7,accel:8.6,brake:21,idleBrake:24,minTurnRadius:2.5,maxYawRate:2.1,sweep:.12} as const
 export const sedanTank=45000,sedanMaxSpeed=12
-export type SeatPrototype={doorX:number,side:-1|1}
+export type SeatPrototype={doorX:number,side:-1|1,windowSide:-1|1,row:number}
 type Bounds={halfLength:number,halfWidth:number,height:number}
 type Physics={ [K in keyof typeof sedanPhysics]:number }
 export type RoadPrototype={label:string,bounds:Bounds,physics:Physics,tank:number,speed:number,idleMl:number,travelMl:number,impact:number,seats:readonly SeatPrototype[],cargoLitres:number,minRoadWidth:number}
-const front=(x:number):SeatPrototype[]=>[{doorX:x,side:1},{doorX:x,side:-1}]
-const row=(x:number):SeatPrototype[]=>front(x)
+const row=(x:number,n:number,entry?:-1|1):SeatPrototype[]=>[{doorX:x,side:entry??1,windowSide:1,row:n},{doorX:x,side:entry??-1,windowSide:-1,row:n}]
+const front=(x:number)=>row(x,0)
 function prototype(label:string,bounds:Bounds,params:Omit<RoadPrototype,'label'|'bounds'|'physics'>&{physics:Omit<Physics,'halfLength'|'halfWidth'|'sweep'>}):RoadPrototype{
  const {physics,...rest}=params
  return {label,bounds,...rest,physics:{...physics,halfLength:bounds.halfLength,halfWidth:bounds.halfWidth,sweep:.12}}
 }
 export const roadPrototypes={
  sedan:{label:'Седан',bounds:sedanBounds,physics:sedanPhysics,tank:sedanTank,speed:sedanMaxSpeed,idleMl:.20,travelMl:.65,impact:.24,seats:front(.38),cargoLitres:430,minRoadWidth:5},
- hatchback:prototype('Хэтчбек',{halfLength:1.93,halfWidth:.85,height:1.59},{tank:38000,speed:11.2,idleMl:.16,travelMl:.49,impact:.27,seats:[...front(.40),...row(-.70)],cargoLitres:300,minRoadWidth:4.8,physics:{maxReverse:4.4,accel:9.1,brake:22,idleBrake:25,minTurnRadius:2.25,maxYawRate:2.3}}),
+ hatchback:prototype('Хэтчбек',{halfLength:1.93,halfWidth:.85,height:1.59},{tank:38000,speed:11.2,idleMl:.16,travelMl:.49,impact:.27,seats:[...front(.40),...row(-.70,1)],cargoLitres:300,minRoadWidth:4.8,physics:{maxReverse:4.4,accel:9.1,brake:22,idleBrake:25,minTurnRadius:2.25,maxYawRate:2.3}}),
  coupe:prototype('Купе',{halfLength:2.22,halfWidth:.91,height:1.30},{tank:48000,speed:14.4,idleMl:.22,travelMl:.76,impact:.26,seats:front(.12),cargoLitres:250,minRoadWidth:5,physics:{maxReverse:5.0,accel:11.0,brake:23,idleBrake:24,minTurnRadius:2.45,maxYawRate:2.35}}),
- pickup:prototype('Пикап',{halfLength:2.57,halfWidth:1.01,height:1.88},{tank:65000,speed:10.3,idleMl:.27,travelMl:.93,impact:.19,seats:front(.62),cargoLitres:960,minRoadWidth:5.4,physics:{maxReverse:4.3,accel:7.0,brake:18,idleBrake:21,minTurnRadius:3.0,maxYawRate:1.9}})
+ pickup:prototype('Пикап',{halfLength:2.57,halfWidth:1.01,height:1.88},{tank:65000,speed:10.3,idleMl:.27,travelMl:.93,impact:.19,seats:front(.62),cargoLitres:960,minRoadWidth:5.4,physics:{maxReverse:4.3,accel:7.0,brake:18,idleBrake:21,minTurnRadius:3.0,maxYawRate:1.9}}),
+ wagon:prototype('Универсал',{halfLength:2.37,halfWidth:.94,height:1.62},{tank:55000,speed:11.6,idleMl:.21,travelMl:.71,impact:.23,seats:[...front(.43),...row(-.78,1)],cargoLitres:620,minRoadWidth:5.1,physics:{maxReverse:4.5,accel:8.1,brake:21,idleBrake:23,minTurnRadius:2.7,maxYawRate:2.0}}),
+ suv:prototype('Внедорожник',{halfLength:2.42,halfWidth:1.035,height:1.98},{tank:70000,speed:10.7,idleMl:.28,travelMl:.96,impact:.18,seats:[...front(.42),...row(-.81,1)],cargoLitres:720,minRoadWidth:5.4,physics:{maxReverse:4.4,accel:7.4,brake:19,idleBrake:21,minTurnRadius:3.0,maxYawRate:1.9}}),
+ // The two rear rows of the MPV enter via the same real sliding door on
+ // their side; seat window positions remain independent of that door.
+ minivan:prototype('Минивэн',{halfLength:2.52,halfWidth:1.01,height:1.94},{tank:65000,speed:10.6,idleMl:.26,travelMl:.86,impact:.20,seats:[...front(.72),...row(-.50,1),...row(-.50,2)],cargoLitres:490,minRoadWidth:5.4,physics:{maxReverse:4.3,accel:7.1,brake:19,idleBrake:21,minTurnRadius:3.1,maxYawRate:1.86}}),
+ // One actual wide passenger entrance on right. Six rear positions, with
+ // independent left/right glazing, board through this common door.
+ minibus:prototype('Микроавтобус',{halfLength:2.93,halfWidth:1.07,height:2.43},{tank:80000,speed:9.6,idleMl:.33,travelMl:1.16,impact:.16,seats:[...front(.98),...row(-.12,1,-1),...row(-.12,2,-1),...row(-.12,3,-1)],cargoLitres:580,minRoadWidth:5.7,physics:{maxReverse:3.9,accel:5.8,brake:16,idleBrake:19,minTurnRadius:3.5,maxYawRate:1.6}})
 } satisfies Record<string,RoadPrototype>
 export type RoadVehicleKind=keyof typeof roadPrototypes
 export const roadKinds=Object.keys(roadPrototypes) as RoadVehicleKind[]
