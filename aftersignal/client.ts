@@ -10,6 +10,7 @@ import {gameRules} from './survival/rules.ts'
 import {healthPanel} from './survival/panel.ts'
 import {lossRate} from './survival/trauma.ts'
 import {newCues} from './sound/events.ts'
+import {uiAudio,uiStorage,uiVoiceBudget,type UiCue} from './sound/ui.ts'
 import {contacts} from './sound/contact.ts'
 import {ambientAudio} from './sound/ambient.ts'
 import {ambientReader} from './sound/ambient-world.ts'
@@ -176,6 +177,25 @@ const roster=editor(id,()=>selected(),()=>{
 const career=journal(packet=>{if(ws?.readyState===1)ws.send(JSON.stringify(packet))},()=>bindings.physical('KeyJ'))
 const rules=gameRules(()=>selected())
 const health=healthPanel(id,packet=>{if(ws?.readyState===1)ws.send(JSON.stringify(packet))},roster.successor,()=>bindings.physical('KeyH'),()=>bindings.label('KeyH'),bindings.hints)
+let uiFx:ReturnType<typeof uiAudio>|undefined,uiEnabled=true
+try{uiEnabled=localStorage.getItem(uiStorage)!=='1'}catch{}
+const uiMute=$('uiSoundMute') as HTMLInputElement;uiMute.checked=!uiEnabled
+uiMute.onchange=()=>{uiEnabled=!uiMute.checked;try{localStorage.setItem(uiStorage,uiEnabled?'0':'1')}catch{}uiFx?.settings(uiEnabled)}
+function uiPlay(cue:UiCue,gesture=false){
+ if(!uiEnabled||document.hidden)return
+ if(!ac){if(!gesture)return;ac=new AudioContext()}
+ uiFx??=uiAudio(ac,uiEnabled)
+ if(ac.state==='running')uiFx.play(cue)
+ else if(gesture)void ac.resume().then(()=>{if(uiEnabled&&!document.hidden)uiFx?.play(cue)}).catch(()=>{})
+}
+// Native trusted click covers buttons/tabs/checkboxes, never hover or repeated
+// movement events. Keyboard-only modal actions below have equivalent feedback.
+document.addEventListener('click',event=>{
+ if(!event.isTrusted||!(event.target instanceof Element))return
+ const button=event.target.closest('button:not(:disabled), input[type=checkbox], select')
+ if(button&&button!==uiMute)uiPlay('tap',true)
+},true)
+window.addEventListener('pagehide',()=>uiFx?.close())
 let activeAtmosphere:ReturnType<typeof ambientAudio>|undefined
 const ambience=ambienceMenu(prefs=>activeAtmosphere?.settings(prefs))
 function toggleAmbience(){
@@ -278,7 +298,7 @@ function connectSession(url:string,region:string,epoch:number,proof?:string){
  keys.clear();aiming=false;actions.close();bag=false;showMap=showFloor=false;scene=undefined;mapView.zoom=region===TRAINING?6:1;mapView.x=mapView.y=0;mapView.directions=undefined
  $('hud').classList.remove('mapOpen')
  ac??=new AudioContext();ac.resume()
- const stream=newCues(),fx=contacts(ac,32-1-ambientLoopBudget)
+ const stream=newCues(),fx=contacts(ac,32-1-ambientLoopBudget-uiVoiceBudget)
  const atmosphere=ambientAudio(ac,ambience.prefs()),listen=ambientReader()
  activeAtmosphere=atmosphere
  const motor=ac.createOscillator(),volume=ac.createGain()
@@ -291,6 +311,7 @@ function connectSession(url:string,region:string,epoch:number,proof?:string){
  ws=new WebSocket(url)
  const socket=ws,watch=new ReceiveWatch(performance.now())
  if(proof)socket.onopen=()=>{if(!finished&&ws===socket&&recovery.active(epoch))socket.send(JSON.stringify({type:'ProfileProof',token:proof}))}
+ const uiReceipts=new Set<string>()
  const snapshots=snapshotReader(()=>{if(!finished&&socket.readyState===1)socket.send(JSON.stringify({type:'SnapshotRefresh'}))})
  const heartbeat=window.setInterval(()=>{
   if(finished||ws!==socket)return
@@ -339,7 +360,7 @@ function connectSession(url:string,region:string,epoch:number,proof?:string){
  if(packet.sheet){career.receive(packet.sheet);coach.panel('journal',career.shown());return}
  if(packet.inventory){coach.inventory(packet.inventory,pack.shown());pack.receive(packet.inventory);return}
  if(packet.reloadSources){reloadChoices.receive(packet.reloadSources);return}
- if(packet.receipt){coach.receipt(packet.receipt);pack.receipt(packet.receipt);return}
+ if(packet.receipt){const r=packet.receipt;const key=String(r.commandId??r.id??'');if(!key||!uiReceipts.has(key)){if(key){uiReceipts.add(key);while(uiReceipts.size>64)uiReceipts.delete(uiReceipts.values().next().value!)};uiPlay(r.code==='OK'?'confirm':r.code==='INTERRUPTED'?'tap':'deny')}coach.receipt(r);pack.receipt(r);return}
  if(packet.tiles){
   motionSerial=packet.tiles.serial;predictor.invalidate()
   scene=receiveTiles(scene,decodeTiles(packet.tiles))
@@ -349,6 +370,7 @@ function connectSession(url:string,region:string,epoch:number,proof?:string){
  if(packet.boundary){predictor.suspend(performance.now());boundaryUntil=performance.now()+900;return}
  if(packet.directions){mapView.directions=packet.directions;return}
  if(packet.conflict){
+  uiPlay('deny')
   predictor.suspend(performance.now())
   conflictUntil=performance.now()+2400
   conflictText=packet.conflict==='context'?'Действие изменилось · выберите снова':packet.conflict==='room'?'Действие отменено • состояние объекта изменилось':packet.conflict==='door'?'Дверь уже сдвинули':'Обыск отменён • содержимое уже изменилось'
@@ -480,7 +502,7 @@ window.addEventListener('resize',()=>{if(w&&!$('hud').hidden)draw();send()})
 onkeydown=e=>{
  const raw=e.code,code=bindings.canonical(raw)
  if(e.defaultPrevented)return
- if(raw==='F1'){e.preventDefault();if(!e.repeat&&w&&!$('hud').hidden&&!ambience.shown())help.toggle();return}
+ if(raw==='F1'){e.preventDefault();if(!e.repeat&&w&&!$('hud').hidden&&!ambience.shown()){uiPlay('open',true);help.toggle()}return}
  if(help.shown()){if(raw==='F2'){e.preventDefault();textSize(!document.body.classList.contains('large'))}return}
  // Native Enter/Space activate a focused HUD action button exactly once.
  // Tab inside this region is real keyboard navigation, not bag toggling.
@@ -489,7 +511,7 @@ onkeydown=e=>{
   return
  }
  if(e.repeat)return
- if(raw==='F4'&&!e.altKey&&!e.ctrlKey&&!e.metaKey){e.preventDefault();toggleAmbience();return}
+ if(raw==='F4'&&!e.altKey&&!e.ctrlKey&&!e.metaKey){e.preventDefault();uiPlay('open',true);toggleAmbience();return}
  if(ambience.shown()){if(raw==='Escape'){e.preventDefault();ambience.close()}return}
  if(raw==='F2'){e.preventDefault();textSize(!document.body.classList.contains('large'));return}
  if(!w||$('hud').hidden||document.hidden)return
@@ -498,26 +520,26 @@ onkeydown=e=>{
   return
  }
  if(health.shown()){
-  if(health.key(e))e.preventDefault()
+  if(health.key(e)){uiPlay('tap',true);e.preventDefault()}
   return
  }
  if(pack.shown()){
-  if(pack.key(e))e.preventDefault()
+  if(pack.key(e)){uiPlay('tap',true);e.preventDefault()}
   return
  }
  if(!code)return
  if(bindings.assigned(raw)&&!e.ctrlKey&&!e.altKey&&!e.metaKey)e.preventDefault()
  if(code==='KeyH'&&!e.altKey&&!e.ctrlKey&&!e.metaKey){
-  e.preventDefault();openHealth();draw();return
+  e.preventDefault();uiPlay('open',true);openHealth();draw();return
  }
  if(w.players[id].vital.deceased||e.ctrlKey||e.metaKey||e.altKey&&code!=='AltLeft')return
  if(code==='KeyJ'&&!e.altKey&&!e.ctrlKey&&!e.metaKey){
   e.preventDefault();aiming=false;actions.close();reloadChoices.close();bag=false;showFloor=showMap=false;keys.clear();send()
-  career.open(w.t);draw();return
+  uiPlay('open',true);career.open(w.t);draw();return
  }
  if(code==='KeyI'&&!e.altKey&&!e.ctrlKey&&!e.metaKey){
   e.preventDefault();aiming=false;actions.close();reloadChoices.close();bag=false;showFloor=showMap=false;keys.clear();send()
-  pack.open(w.players[id].hp);draw();return
+  uiPlay('open',true);pack.open(w.players[id].hp);draw();return
  }
  if(reloadChoices.input(raw)){e.preventDefault();return}
  if(actions.input(raw===bindings.physical('KeyE')?'KeyE':raw==='KeyE'?'':raw,e.shiftKey)){e.preventDefault();if(!actions.visible())draw();return}
@@ -559,7 +581,7 @@ onkeydown=e=>{
   actions.close();bag=false;showMap=showFloor=false
  }
  if(code==='KeyM'){
-  aiming=false;actions.close();reloadChoices.close();showMap=!showMap;showFloor=false;keys.clear();send();draw();return
+  aiming=false;actions.close();reloadChoices.close();showMap=!showMap;showFloor=false;keys.clear();send();uiPlay('open',true);draw();return
  }
  if(showMap){
   if(!showFloor&&scene&&ws.readyState===1){

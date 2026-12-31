@@ -163,11 +163,12 @@ body.large #keys{max-height:none;padding:0}body.large #openControls{font-size:1.
 <dialog id="controlsWindow" class="personUI" aria-labelledby="controlsHeading"><header><h2 id="controlsHeading">Управление</h2><button id="closeControls" type="button" class="dismiss" aria-label="Закрыть управление">×</button></header><p class="controlNote">Мир продолжает жить. При открытии справки движение прекращается.</p><div id="controlGroups"></div></dialog>
 <button id="injuryHint" hidden type="button" aria-label="Открыть здоровье"></button>
 <dialog id="ambienceWindow" class="personUI" aria-labelledby="ambienceHeading">
- <header><h2 id="ambienceHeading">Звук окружения</h2><button id="ambienceClose" class="dismiss" aria-label="Закрыть настройки звука">×</button></header>
+ <header><h2 id="ambienceHeading">Звук</h2><button id="ambienceClose" class="dismiss" aria-label="Закрыть настройки звука">×</button></header>
  <label for="ambienceVolume">Громкость окружения</label>
  <div class="audio-row"><input id="ambienceVolume" type="range" min="0" max="100" step="5" aria-label="Громкость окружения"><output id="ambienceValue" for="ambienceVolume"></output></div>
  <label class="audio-row"><input id="ambienceMute" type="checkbox">Отключить звук окружения</label>
- <p class="sub">Ветер, дождь, снег и звуки местности. Остальные звуки игры не меняются. Настройки сохраняются на этом устройстве.</p>
+ <label class="audio-row"><input id="uiSoundMute" type="checkbox">Отключить звуки интерфейса</label>
+ <p class="sub">Ветер, дождь, снег и звуки местности. Звуки действий и подтверждения интерфейса независимы. Настройки сохраняются на этом устройстве.</p>
 </dialog>
 <dialog id="rulesWindow" class="personUI" aria-labelledby="rulesHeading">
  <header><h2 id="rulesHeading">Условия мира</h2><button class="dismiss" id="closeRules" aria-label="Закрыть условия">×</button></header>
