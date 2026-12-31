@@ -197,3 +197,7 @@ Existing original interior presets, projected corners/fixture collision and cont
 
 ### Q2.6c room junction geometry
 [CDDA MAPGEN at 74a0eb1d](https://github.com/CleverRaven/Cataclysm-DDA/blob/74a0eb1dd613b602df297abce03901c023e20e56/doc/JSON/MAPGEN.md) (CC BY-SA conceptual room/palette continuity, no code copied); existing Rotline exact shape segments, wall IDs, immutable layout, preserved authoring and native floor renderer. No new dependency. 69 concrete floors sample, same room/fixture/door hash, local actual E pane action. Reuse-first kept original geometry rather than importing a generic dungeon tool.
+
+
+### Q2.8b installed generator art/placement
+Existing Rotline native projected box primitives, existing Q2.8a physical machine/placement/ledger and road clearance reused. Original art, no new dependency or copied image.
