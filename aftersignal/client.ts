@@ -499,7 +499,7 @@ function connectSession(url:string,region:string,epoch:number,proof?:string){
  w=state as unknown as World&{roomCapacity?:number,inputAck?:number,motionGrant?:MotionGrant}
  if(w.geo){
   if(!scene){ws.send(JSON.stringify({type:'MapRefresh'}));return}
-  bindScene(w,scene)
+  scene=bindScene(w,scene)
  }
  captureVisual()
  if(flowEnabled&&document.hidden&&(hiddenFrameAck<0||w.t-hiddenFrameAck>=2)){hiddenFrameAck=w.t;socket.send(JSON.stringify({type:'FrameAck',frameAck:w.t}))}

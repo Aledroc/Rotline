@@ -1,4 +1,5 @@
 import {floorOf} from '../interiors/layout.ts'
+import {INTERIOR_VERSION,LEGACY_INTERIOR_VERSION,validInteriorVersion,type InteriorVersion} from '../interiors/model.ts'
 import {obstructed} from '../interiors/navigation.ts'
 import {byId,cells,around,contains,between,distance,grow,SpatialIndex,type Bounds,type XY} from './spatial.ts'
 import {inShape,segmentDistance2,orientedBox,edges,intersects,lerp,offset,nearest,distance2,type Shape,type Edge} from './shape.ts'
@@ -44,16 +45,32 @@ type RoadWithBounds=Road & {bounds:Bounds}
 export type Scene={
  map:DistrictMap,plans:Map<string,Plan>,index:SpatialIndex<Plan>,walls:SpatialIndex<Segment>,
  water:SpatialIndex<Mask>,roads:SpatialIndex<RoadWithBounds>,byEntry:Map<string,Piece>,
- obstacles:SpatialIndex<Mask>,fuel:SpatialIndex<FuelStation>,warm?:Set<string>
+ obstacles:SpatialIndex<Mask>,fuel:SpatialIndex<FuelStation>,warm?:Set<string>,interiorVersion:InteriorVersion
 }
 const scenes=new WeakMap<object,Scene>()
 export function sceneOf(w:GeoWorld){return scenes.get(w)}
+const interiorVariants=new WeakMap<Scene,Map<InteriorVersion,Scene>>()
+/** A scene's immutable geographic data may be shared; its interior layout
+ * cache may not. Old save and new generation can coexist without mutation. */
+export function sceneWithInteriors(scene:Scene,version:InteriorVersion):Scene{
+ if(scene.interiorVersion===version)return scene
+ let variants=interiorVariants.get(scene)
+ if(!variants){variants=new Map([[scene.interiorVersion,scene]]);interiorVariants.set(scene,variants)}
+ const old=variants.get(version)
+ if(old)return old
+ const variant={...scene,interiorVersion:version}
+ variants.set(version,variant);interiorVariants.set(variant,variants)
+ return variant
+}
 export function bindScene(w:GeoWorld,scene:Scene){
  if(w.geo?.id!==scene.map.header.id||w.geo?.version!==scene.map.header.version||
   w.geo?.source!==scene.map.header.source||w.geo.seed!==scene.map.header.seed)throw Error('Снимок района не соответствует сохранённому плану')
- scenes.set(w,scene)
+ const version=w.geo?.interiors??LEGACY_INTERIOR_VERSION
+ if(!validInteriorVersion(version))throw Error('Версия интерьера не поддерживается')
+ const bound=sceneWithInteriors(scene,version)
+ scenes.set(w,bound);return bound
 }
-export function createScene(map:DistrictMap,warm?:Set<string>):Scene{
+export function createScene(map:DistrictMap,warm?:Set<string>,interiorVersion:InteriorVersion=map.header.terrain==='training'?LEGACY_INTERIOR_VERSION:INTERIOR_VERSION):Scene{
  const plans=new Map<string,Plan>(),segments:Segment[]=[],byEntry=new Map<string,Piece>()
  for(const p of map.plans){
   if(plans.has(p.id))throw Error('Повторный план '+p.id)
@@ -66,7 +83,7 @@ export function createScene(map:DistrictMap,warm?:Set<string>):Scene{
  const scene:Scene={map,plans,index:new SpatialIndex(map.plans,32,128),walls:new SpatialIndex(segments,12,128),
   water:new SpatialIndex(map.masks.filter(m=>m.kind==='water'),64),
   obstacles:new SpatialIndex(map.masks,64),byEntry,
-  roads:new SpatialIndex(map.roads.map(r=>({...r,bounds:roadBox(r)})),32),fuel:new SpatialIndex([],32),warm}
+  roads:new SpatialIndex(map.roads.map(r=>({...r,bounds:roadBox(r)})),32),fuel:new SpatialIndex([],32),warm,interiorVersion}
  installFuelStations(scene,map.fuelStations??makeFuelStations(scene))
  return scene
 }

@@ -2,7 +2,9 @@ import type {Plan} from '../worldgen/scene.ts'
 import {byId,distance,between,touches,grow,type Bounds,type XY} from '../worldgen/spatial.ts'
 import {offset} from '../worldgen/shape.ts'
 import {chooseProgram} from './presets.ts'
-import {axes,box,boxHit,centre,depth,directions,enclosed,grid,local,mid,perimeter,rectangle,shelf,width} from './geometry.ts'
+import {openProgram} from './open-program.ts'
+import {LEGACY_INTERIOR_VERSION,INTERIOR_VERSION} from './model.ts'
+import {axes,box,boxHit,centre,depth,directions,enclosed,grid,local,mid,perimeter,rectangle,shelf,width,unproject} from './geometry.ts'
 import type {Binding,Design,Shaft,SiteContext} from './model.ts'
 
 function ingress(d:Design){
@@ -63,13 +65,23 @@ export function designsFor(plans:Plan[],ctx:SiteContext){
  const sorted=[...plans].sort((a,b)=>a.level-b.level||byId(a,b))
  const base=sorted.find(p=>p.entry)??sorted[0]
  if(!base)return []
- const frame=axes(base)
+ const version=ctx.training?LEGACY_INTERIOR_VERSION:ctx.interiorVersion??LEGACY_INTERIOR_VERSION
+ const programFor=(plan:Plan)=>{
+  const assignment=ctx.roles?.get(plan.id),uses=plan.uses.slice()
+  if(assignment)uses.sort((a,b)=>Number(b.kind===assignment)-Number(a.kind===assignment))
+  return chooseProgram({...plan,uses},ctx.seed)
+ }
+ let frame=axes(base)
+ // v2 rear service bands are perpendicular to the real entrance normal.
+ // Rotate the common building frame once, not individual stair landings.
+ if(version===INTERIOR_VERSION&&openProgram(programFor(base))){
+  const turned={origin:frame.origin,right:{x:-frame.up.x,y:-frame.up.y},up:frame.right}
+  const bounds=perimeter(turned,base).bounds
+  frame={...turned,origin:unproject(turned,{x:bounds.left,y:bounds.bottom})}
+ }
  const designs=sorted.map(plan=>{
   const outline=perimeter(frame,plan)
-  const assignment=ctx.roles?.get(plan.id)
-  const uses=plan.uses.slice()
-  if(assignment)uses.sort((a,b)=>Number(b.kind===assignment)-Number(a.kind===assignment))
-  const program=chooseProgram({...plan,uses},ctx.seed)
+  const program=programFor(plan)
   const points:Design['points']={}
   if(plan.access)points.main=local(frame,plan.access)
   if(ctx.home===plan.id&&ctx.cot)points.bed=local(frame,ctx.cot)
@@ -81,7 +93,7 @@ export function designsFor(plans:Plan[],ctx:SiteContext){
    points.case={x:31,y:15}
   }
   const spawn=ctx.home===plan.id?(ctx.spawn??[]).map(p=>local(frame,p)):[]
-  const d:Design={plan,outline,frame,program,shafts:[],reserved:[],reference,points,spawn,seed:ctx.seed}
+  const d:Design={plan,outline,frame,program,shafts:[],reserved:[],reference,points,spawn,seed:ctx.seed,interiorVersion:version}
   ingress(d)
   return d
  })

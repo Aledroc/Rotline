@@ -11,7 +11,7 @@ import {campaign,dropCargo} from './campaign.ts'
 import {prepareResident} from './community/resident.ts'
 import {cfg,body,needs,checkLots,type World} from './sim.ts'
 import {validateProfileProofs} from './network/profile-auth.ts'
-import {INTERIOR_VERSION} from './interiors/model.ts'
+import {LEGACY_INTERIOR_VERSION,validInteriorVersion} from './interiors/model.ts'
 import {world} from './interiors/geometry.ts'
 import {distance} from './worldgen/spatial.ts'
 import {bindScene,planAt,floorAt,traversable,type Scene,type Position} from './worldgen/scene.ts'
@@ -59,7 +59,7 @@ if(w.version===8&&target>=9){
 if(w.version===9&&target>=10){
  for(const p of Object.values(w.players))p.accessKeys??=[]
  for(const body of [...w.dead,...w.mobs])body.level??=0
- if(w.geo)w.geo.interiors=INTERIOR_VERSION
+ if(w.geo)w.geo.interiors=LEGACY_INTERIOR_VERSION
  w.version=10
 }
 if(w.version===10&&target>=11){
@@ -163,8 +163,8 @@ w.projectiles??=[]
 if(!parseRules(w.rules?.mode,w.rules?.spread)||!w.settlement)throw Error('Повреждены правила сохранения')
 if((w.region??'')!==key||!!scene!==!!w.geo)throw Error('Сохранение относится к другому плану')
 if(scene){
- if(w.geo!.interiors!==INTERIOR_VERSION)throw Error('Версия интерьера не поддерживается')
- bindScene(w,scene)
+ if(!validInteriorVersion(w.geo!.interiors))throw Error('Версия интерьера не поддерживается')
+ scene=bindScene(w,scene)
  for(const patch of Object.values(w.geo!.changes)){
   if(patch.windowBoards!==undefined&&(!Number.isInteger(patch.windowBoards)||patch.windowBoards<0||patch.windowBoards>80))throw Error('Повреждено укрепление окна')
   if(patch.stoveUntil!==undefined&&(!Number.isSafeInteger(patch.stoveUntil)||patch.stoveUntil<0||patch.stoveUntil>w.t+6000))throw Error('Повреждён срок работы кухонной печи')

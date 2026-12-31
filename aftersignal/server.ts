@@ -35,7 +35,7 @@ import {WebSocketServer} from 'ws'
 import {serve} from './http-static.ts'
 import {locationKey,legacyLocationKey} from "./earth.ts"
 import {cfg,give,answer,lootRequest,doorRequest,district,spawnHero,stepRoom,clear,action,visible,matchesPrimaryContext,type Input,type World} from './sim.ts'
-import {traversable,passageRevision} from './worldgen/scene.ts'
+import {traversable,passageRevision,sceneOf} from './worldgen/scene.ts'
 import {advancePopulationClock} from './infected/population.ts'
 import {createTickProfiler} from './profiling/tick.ts'
 import {makeSimDetail,simStages} from './profiling/sim-detail.ts'
@@ -115,6 +115,7 @@ function room(key:string,scene?:Scene,rule?:Rules){
 const {file,journal,latest}=files(key)
 const exists=existsSync(latest)
 const w:World=exists?restore(JSON.parse(readFileSync(latest,'utf8')),key,scene):district(key,scene,rule??defaultRules(key))
+scene=sceneOf(w)
 if(rule&&!exists)w.rules=rule
 initialize(w)
 function spawn(role:string,profile?:Profile,preferred?:import('./worldgen/scene.ts').Position){

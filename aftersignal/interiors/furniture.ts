@@ -3,6 +3,7 @@ import {offset} from '../worldgen/shape.ts'
 import {box,boxInside,centre,depth,directions,enclosed,grid,inBox,local,mid,rectangle,shelf,width,world} from './geometry.ts'
 import {equipment,modules,palette,recipes,type FixtureKind,type RoomKind} from './presets.ts'
 import {reserved} from './design.ts'
+import {openProgram} from './open-program.ts'
 import type {Binding,Design,Fixture,Interior,Zone} from './model.ts'
 
 function free(f:Interior,b:Bounds,approach:Bounds,wallPadding=.05){
@@ -141,10 +142,11 @@ function windowIn(d:Design,z:Zone){
  return d.plan.walls.some(e=>e.kind==='window'&&inBox(local(d.frame,mid(e)),z.bounds,-.31))
 }
 function decorate(d:Design,f:Interior,z:Zone,kind:FixtureKind,slot:string,start:number){
- for(const {b,front} of anchors(z.bounds,kind,start,z.kind!=='hall')){
+ const area=z.kind==='hall'&&f.openBounds?f.openBounds:z.bounds
+ for(const {b,front} of anchors(area,kind,start,z.kind!=='hall')){
   if(reserved(d,b,.05)||z.kind==='hall'&&f.spine&&touches(b,f.spine,.01))continue
   const {approach}=shelf(b,front)
-  if(!boxInside(approach,z.bounds,.06))continue
+  if(!boxInside(approach,area,.06))continue
   if(z.kind==='hall'&&f.zones.some(q=>q!==z&&(touches(q.bounds,b,.06)||touches(q.bounds,approach,.06))))continue
   const v=place(f,z,kind,b,front,slot)
   if(v)return v
@@ -160,6 +162,7 @@ function decorate(d:Design,f:Interior,z:Zone,kind:FixtureKind,slot:string,start:
     const b=rectangle({x:grid(c.x),y:grid(c.y)},front.x?spec.depth:spec.width,front.x?spec.width:spec.depth)
     if(reserved(d,b,.05)||z.kind==='hall'&&f.spine&&touches(b,f.spine,.01))continue
     const {approach}=shelf(b,front)
+    if(f.openBounds&&(!boxInside(b,area,.04)||!boxInside(approach,area,.04)))continue
     if(f.zones.some(q=>q!==z&&(touches(q.bounds,b,.06)||touches(q.bounds,approach,.06))))continue
     const v=place(f,z,kind,b,front,slot)
     if(v)return v
@@ -194,6 +197,51 @@ function shareCounter(f:Interior){
   f.unplaced.splice(f.unplaced.indexOf(use.ref),1)
  }
 }
+/** Real interior islands, not decorative rectangles. Existing place() adds
+ * the physical furniture and accessible stand/goal; final trial validates the
+ * way to each object and the exit. The entry reservation stays unoccupied. */
+function openIsland(d:Design,f:Interior,hall:Zone,kind:FixtureKind,slot:string,start:number){
+ const b=f.openBounds??hall.bounds,spec=palette[kind],candidates:XY[]=[]
+ const distributed=hall.openKind==='wash'||hall.openKind==='groceries'
+ for(const y of distributed?[.22,.42,.62,.82,.32,.72]:[.32,.48,.17,.64,.78])for(const x of distributed?[.18,.34,.66,.82,.5]:[.5,.24,.76,.37,.63])candidates.push({x:grid(b.left+width(b)*x),y:grid(b.bottom+depth(b)*y)})
+ // Spread fixtures across the actual free hall instead of placing every island
+ // at the first viable entrance-side anchor. Common axes form readable rows.
+ const placed=f.fixtures.filter(v=>v.room===hall.id&&v.kind!=='steps').map(v=>centre(v.bounds))
+ const score=(q:XY)=>placed.length?Math.min(...placed.map(v=>distance(v,q))):distance(centre(b),q)*-.1
+ const ranked=candidates.map(q=>({q,score:distributed?score(q):0})).sort((a,b)=>b.score-a.score)
+ for(const {q:c} of ranked)for(let i=0;i<4;i++){
+  const front=directions[(i+start)%4],bounds=rectangle(c,front.x?spec.depth:spec.width,front.x?spec.width:spec.depth),{approach}=shelf(bounds,front)
+  if(!boxInside(bounds,b,.3)||!boxInside(approach,b,.12)||reserved(d,bounds,.12)||f.zones.slice(1).some(z=>touches(z.bounds,bounds,.18)||touches(z.bounds,approach,.05)))continue
+  const object=place(f,hall,kind,bounds,front,slot)
+  if(object)return object
+ }
+}
+function furnishOpen(d:Design,f:Interior,hall:Zone){
+ const spec=openProgram(d.program),kind=hall.openKind
+ if(!kind||!spec)return
+ const area=d.plan.area-f.zones.slice(1).reduce((n,z)=>n+width(z.bounds)*depth(z.bounds),0)
+ const kit=equipment(hall.id,kind,area,windowIn(d,hall),f.zones.slice(1).map(z=>z.kind as RoomKind),d.seed)
+ // A large shop/warehouse can have actual freestanding shelves or pallets.
+ // This is bounded per floor, not per metre and not a new draw/update loop.
+ if(f.attempt<3&&area>80&&spec.style==='retail'&&kind==='groceries')kit.push(...Array.from({length:Math.min(10,Math.floor(area/26))},()=> 'shelf' as FixtureKind))
+ if(f.attempt<3&&area>65&&kind==='office')kit.push('desk','chair')
+ if(f.attempt<3&&area>80&&kind==='living')kit.push('couch','table','chair','chair','shelf')
+ if(f.attempt<3&&area>100&&d.program.kind==='laundry'){
+  kit.push(...Array.from({length:Math.min(8,Math.floor(area/48))},()=> 'dryer' as FixtureKind),'basket','table','bench','table','bench','basket')
+ }
+ if(d.program.kind==='laundry')for(const critical of ['fuse','cold','radio','light'] as FixtureKind[])if(!f.fixtures.some(v=>v.kind===critical)&&!kit.includes(critical))kit.unshift(critical)
+ if(f.attempt<3&&area>105&&spec.style==='work'&&['warehouse','workshop'].includes(kind))kit.push(...Array.from({length:Math.min(6,Math.floor(area/55))},()=> 'pallet' as FixtureKind))
+ let made=0
+ for(const [i,object] of kit.entries()){
+  if(f.attempt>=3&&made>=(f.attempt>=6?2:4))break
+  if(f.fixtures.some(v=>v.binding&&v.room===hall.id&&v.kind===object)){made++;continue}
+  const start=Math.floor(stream(d.seed,'open-fitting-v2',hall.id,i)()*4),slot='open/'+i
+  const island=f.attempt<4&&area>26&&(kind==='living'&&object==='table'||kind==='groceries'&&object==='shelf'||spec.style==='work'&&object==='pallet'||kind==='dining'&&object==='table'||kind==='office'&&object==='desk'||kind==='wash'&&['dryer','table','bench','basket'].includes(object))
+  const rowStart=kind==='groceries'&&object==='shelf'||kind==='wash'&&object==='dryer'?Math.floor(stream(d.seed,'open-row-v2/'+object,hall.id)()*4):start
+  if((island&&openIsland(d,f,hall,object,slot,rowStart))||decorate(d,f,hall,object,slot,start))made++
+ }
+ if(!made&&!f.fixtures.some(v=>v.room===hall.id&&v.kind!=='steps')&&!decorate(d,f,hall,'basket','open/fallback',0))return 'Нет функции общего зала'
+}
 export function furnish(d:Design,f:Interior){
  const hall=f.zones[0],p=f.program
  const roomList=f.zones.slice(1)
@@ -202,6 +250,7 @@ export function furnish(d:Design,f:Interior){
   const neighbors=roomList.filter(t=>z!==t&&touches(t.bounds,z.bounds,.1)).map(t=>t.kind as RoomKind)
   const kind=z.kind as RoomKind
   const kit=equipment(z.id,kind,area,windowIn(d,z),neighbors,d.seed)
+  if(z.open&&kind==='kitchen')kit.sort((a,b)=>Number(b==='table')-Number(a==='table'))
   let made=0
   for(const [i,name] of kit.entries()){
    if((name==='pharmacy'||name==='maintenance')&&f.fixtures.some(v=>v.room===z.id&&v.kind===name&&v.binding)){
@@ -212,11 +261,13 @@ export function furnish(d:Design,f:Interior){
    const obj=decorate(d,f,z,name,'slot/'+i,(start+f.attempt)%4)
    if(obj)made++
   }
+  if(z.open&&kind==='kitchen'&&!f.fixtures.some(v=>v.room===z.id&&v.kind==='table'))return 'Нет места для кухонной столешницы'
   if(!made){
    const fallback=decorate(d,f,z,'basket','store',f.attempt%4)
    if(!fallback)return 'Нет функции комнаты '+z.kind
   }
  }
+ if(hall.openKind){const failure=furnishOpen(d,f,hall);if(failure)return failure}
  // The entrance holds additional bindings in small branches and compact clinics.
  const wanted:FixtureKind[]=[]
  if(p.secure&&!f.fixtures.some(v=>v.kind==='lockbox'))wanted.push('lockbox')
@@ -224,16 +275,17 @@ export function furnish(d:Design,f:Interior){
  if(p.kind==='hospital'&&!f.fixtures.some(v=>v.kind==='pharmacy'||v.binding==='case'))wanted.push('pharmacy')
  for(const v of wanted)if(!decorate(d,f,hall,v,'niche/'+v,0)&&p.secure&&v==='lockbox')return 'Нет места для защищённого шкафа'
  const count=roomList.length?Math.min(f.attempt<3?6:1,Math.floor(d.plan.area/36)):4
- const extra=(extras[p.kind]??['notice']).slice(0,count)
- if(!roomList.length)for(const kind of p.rooms.slice(0,4)){
+ const extra=hall.openKind?(p.kind==='laundry'?(extras[p.kind]??[]).filter(k=>!f.fixtures.some(v=>v.kind===k)):[]):(extras[p.kind]??['notice']).slice(0,count)
+ if(!hall.openKind&&!roomList.length)for(const kind of p.rooms.slice(0,4)){
   const name=modules[kind].objects[0]
   if(!extra.includes(name)&&!f.fixtures.some(v=>v.kind===name))extra.unshift(name)
  }
- if(!f.primary&&!d.reference&&!roomList.length&&!extra.length)extra.push('basket')
+ if(!hall.openKind&&!f.primary&&!d.reference&&!roomList.length&&!extra.length)extra.push('basket')
  for(const [i,v] of extra.entries()){
   if(f.attempt===8&&f.fixtures.length>=4)break
   decorate(d,f,hall,v,'extra/'+i,(i+f.attempt)%4)
  }
+ if(hall.openKind&&p.kind==='laundry'&&(['fuse','cold','radio','light','dryer'] as FixtureKind[]).some(k=>!f.fixtures.some(v=>v.kind===k)))return 'Не помещается оборудование прачечной'
  if(!f.fixtures.some(v=>v.kind!=='steps'))return 'Нет места для функциональной ниши'
  const pickKey=(lock:string,candidates:FixtureKind[],blockedRoom?:string)=>{
   const choices=f.fixtures.filter(v=>v.room!==blockedRoom&&!v.grants&&!v.binding&&!v.key&&

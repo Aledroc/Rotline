@@ -4,8 +4,10 @@ import {reserved} from './design.ts'
 import {box,boxInside,centre,depth,enclosed,grid,inward,below,local,mid,width,world} from './geometry.ts'
 import type {Design,Interior,Partition,Zone} from './model.ts'
 import {modules,type RoomKind} from './presets.ts'
+import {openProgram,type OpenProgram} from './open-program.ts'
+import {INTERIOR_VERSION} from './model.ts'
 
-export type Bay={bounds:Bounds,side:number,door:number,kind?:RoomKind,extra?:number,ref?:string}
+export type Bay={bounds:Bounds,side:number,door:number,kind?:RoomKind,extra?:number,ref?:string,open?:true}
 const point=(x:number,y:number)=>({x,y})
 function hospital(upper:boolean){
  const zones:Bay[]=[]
@@ -31,7 +33,7 @@ function limitsFor(d:Design,b:Bounds,rect:boolean){
  if(!rect)return enclosed(d.outline,b,.105)
  return boxInside(b,d.outline.bounds,-1e-6)
 }
-function split(d:Design,f:Interior,l:number,r:number,y:number,side:number,rect:boolean){
+function split(d:Design,f:Interior,l:number,r:number,y:number,side:number,rect:boolean,open=false){
  const b=d.outline.bounds
  const high=side>0?b.top:b.bottom
  const room=(end:number)=>box(l,Math.min(end,y),r,Math.max(end,y))
@@ -53,7 +55,7 @@ function split(d:Design,f:Interior,l:number,r:number,y:number,side:number,rect:b
   return false
  }
  if(reserved(d,fitting,.1)||f.fixtures.some(v=>intrusion(v.bounds)||intrusion(v.approach)||
-  (v.binding&&touches(v.bounds,fitting,.15))))return
+  ((v.binding||open&&v.kind==='steps')&&touches(v.bounds,fitting,.15))))return
  return fitting
 }
 function gap(d:Design,f:Interior,b:Bounds,side:number,frac:number){
@@ -93,7 +95,7 @@ function chooseSpine(d:Design,attempt:number,suggestion:number){
  return attempt%3===2?ranked.find(v=>Math.abs(picked-v.y)>2.5)?.y??picked:picked
 }
 
-function runs(d:Design,f:Interior,side:number,y:number,start:number,end:number){
+function runs(d:Design,f:Interior,side:number,y:number,start:number,end:number,open=false){
  const spans=[{l:start,r:end}]
  const omit=(b:Bounds)=>{
   if(side>0?b.top<y-.1:b.bottom>y+.1)return
@@ -108,8 +110,117 @@ function runs(d:Design,f:Interior,side:number,y:number,start:number,end:number){
   }
  }
  for(const s of d.reserved)omit(grow(between(s.a,s.b),s.r))
- for(const v of f.fixtures)if(v.binding)omit(v.bounds)
+ for(const v of f.fixtures)if(v.binding||open&&v.kind==='steps')omit(grow(v.bounds,open?.18:0))
  return spans
+}
+/** Narrow oblique OSM wings cannot always take a bank running the full
+ * frontage. Fit one real compact room toward the rear, with a doorway into
+ * the residual open area. Always use exact shell and existing swept gap. */
+function edgeRoom(d:Design,f:Interior,bays:Bay[],side:number,cap:number,wide:number,attempt:number):Bay|undefined{
+ const shell=d.outline.bounds,widthMax=Math.min(wide,width(shell)-.5),heightMax=Math.min(3.4,depth(shell)-3.0)
+ if(widthMax<2.6||heightMax<2.5)return
+ let tested=0
+ for(const h of [heightMax,2.75,2.5])for(const w of [Math.min(widthMax,cap/h),3.25,2.75]){
+  if(w<2.6||w>widthMax||w*h>cap+.001)continue
+  const xs:number[]=[]
+  for(let x=inward(shell.left+.15);x+w<shell.right-.10&&xs.length<28;x+=.5)xs.push(x)
+  if(attempt%2)xs.reverse()
+  const back=side>0?below(shell.top-.15):inward(shell.bottom+.15)
+  for(let i=0;i<13&&tested<300;i++)for(const x of xs){
+   if(++tested>300)break
+   const edge=back-side*i*.5,front=edge-side*h
+   if(side>0?front<shell.bottom+2.65:front>shell.top-2.65)continue
+   const q=box(x,Math.min(edge,front),x+w,Math.max(edge,front))
+   if(!enclosed(d.outline,q,.105)||reserved(d,q,.13)||bays.some(v=>touches(v.bounds,q,.16))||f.fixtures.some(v=>touches(v.bounds,q,.12)||touches(v.approach,q,.12)))continue
+   const door=gap(d,f,q,side,.5)
+   if(door!==undefined)return {bounds:q,side,door}
+  }
+ }
+}
+/** Open kitchen is a real semantic floor region (with furniture), not a
+ * wall-less bedroom or fake door. Reuse the exact same room objects/paths. */
+function openKitchen(d:Design,f:Interior,bays:Bay[],area:Bounds):Bay|undefined{
+ let tested=0
+ for(const [w,h] of [[3.4,3.2],[3.75,2.8],[2.8,3.5],[3.0,2.8],[2.8,2.8]]){
+  const candidates:XY[]=[]
+  for(const y of [area.top-h-.25,area.bottom+.25,centre(area).y-h/2])for(const x of [area.left+.25,area.right-w-.25,centre(area).x-w/2])candidates.push({x:grid(x),y:grid(y)})
+  for(let y=inward(area.bottom+.15);y+h<=area.top-.10&&candidates.length<160;y+=.75)for(let x=inward(area.left+.15);x+w<=area.right-.10&&candidates.length<160;x+=.75)candidates.push({x,y})
+  for(const p of candidates){
+   if(++tested>450)return
+   const q=box(p.x,p.y,p.x+w,p.y+h)
+   if(!boxInside(q,area,.04)||!enclosed(d.outline,q,.105)||bays.some(v=>touches(v.bounds,q,.10))||f.fixtures.some(v=>touches(v.bounds,q,.07)||touches(v.approach,q,.07)))continue
+   return {bounds:q,side:1,door:0,kind:'kitchen',open:true}
+  }
+ }
+}
+/** v2: a real common room plus a bounded rear cluster. The hall is the actual
+ * residual floor area (not a thin strip), with one opening per private bay.
+ * Existing shell/shaft/reserved/door proofs remain the source of truth. */
+function divideOpen(d:Design,f:Interior,attempt:number,spec:OpenProgram):Bay[]{
+ const b=d.outline.bounds,rect=nearFacade(d),hall=f.zones[0],module=modules[spec.kind]
+ hall.openKind=spec.kind;hall.label=d.program.kind==='laundry'?'Зал прачечной':module.label;hall.floor=module.floor
+ if(attempt===8||!spec.rooms.length||width(b)<3||depth(b)<4.8||d.plan.area<22){f.openBounds=b;f.unplaced.push(...d.program.uses.map(u=>u.ref));return []}
+ const rand=stream(d.seed,'open-rear-v2',d.plan.id,attempt),side=attempt===4||attempt===6?-1:1
+ const proportion=spec.style==='domestic'?.43:spec.style==='retail'?.30:spec.style==='work'?.24:.26
+ const cap=d.plan.area*spec.share,desiredDepth=Math.min(depth(b)-2.6,Math.max(2.7,depth(b)*(proportion-(attempt%4)*.035)))
+ if(desiredDepth<2.5)return []
+ const y=side>0?inward(b.top-desiredDepth):below(b.bottom+desiredDepth)
+ const pad=rect?0:.25,spans=runs(d,f,side,y,b.left+pad,b.right-pad,true)
+ const privateRooms=spec.rooms.slice()
+ if(spec.style==='domestic'&&d.plan.area>180)privateRooms.push('bedroom','study')
+ if(spec.style==='domestic'&&d.plan.area>330)privateRooms.push('bedroom','bath','dining')
+ const choices=[...privateRooms,...d.program.uses.map(u=>u.room)],bays:Bay[]=[]
+ let occupied=0
+ // Prefer enough frontage for a kitchen + bedroom in a house; warehouse
+ // office/tool rooms occupy a compact corner rather than the whole wall.
+ const wanted=Math.max(1,Math.min(choices.length,Math.floor(width(b)/(spec.style==='domestic'?2.9:3.5)))-(attempt>=5?1:0))
+ if(attempt%2===1)spans.reverse()
+ for(const span of spans){
+  const count=Math.min(wanted-bays.length,Math.floor((span.r-span.l)/2.65))
+  if(count<1)continue
+  const length=Math.min(span.r-span.l,count*spec.wide,(cap-occupied)/Math.max(2.5,desiredDepth))
+  if(length<2.65)continue
+  const n=Math.min(count,Math.floor(length/2.65)),from=attempt%2?(span.r-length):span.l
+  let l=Math.abs(from-span.l)<.025?span.l:inward(from)
+  for(let i=1;i<=n&&choices.length;i++){
+   const end=i===n?from+length:from+length*i/n+(rand()-.5)*.28
+   const r=Math.abs(end-span.r)<.025?span.r:below(end)
+   if(r-l>=2.6){
+    const bounds=split(d,f,l,r,y,side,rect,true)
+    const area=bounds?width(bounds)*depth(bounds):0
+    if(bounds&&occupied+area<=cap+.001){
+     const door=gap(d,f,bounds,side,.38+rand()*.24)
+     if(door!==undefined){bays.push({bounds,side,door,kind:choices.shift()!});occupied+=area}
+    }
+   }
+   l=r
+  }
+  if(bays.length>=wanted)break
+ }
+ if(choices.length&&!bays.length){
+  const compact=edgeRoom(d,f,bays,side,cap,spec.wide,attempt)
+  if(compact){compact.kind=choices.shift()!;bays.push(compact)}
+ }
+ // Protect real tenant refs in mixed-use laundry: retain one genuine
+ // room per compatible frontage, assign the nearest bay to that tenant.
+ if(d.program.uses.length){
+  const available=bays.slice()
+  for(const tenant of d.program.uses){
+   const entry=d.plan.walls.find(e=>e.id===tenant.frontage)??d.plan.walls.find(e=>e.id===d.plan.entry)
+   const near=entry?local(d.frame,mid(entry)):centre(b)
+   const bay=available.slice().sort((a,b)=>distance(centre(a.bounds),near)-distance(centre(b.bounds),near))[0]
+   if(!bay){f.unplaced.push(tenant.ref);continue}
+   bay.kind=tenant.room;bay.ref=tenant.ref;available.splice(available.indexOf(bay),1)
+  }
+  for(const [i,bay] of available.entries())bay.kind=privateRooms[i]??'utility'
+ }
+ const front=bays.length?(side>0?box(b.left,b.bottom,b.right,Math.min(...bays.map(v=>v.bounds.bottom))):box(b.left,Math.max(...bays.map(v=>v.bounds.top)),b.right,b.top)):b
+ f.openBounds=front
+ if(spec.style==='domestic'&&!bays.some(v=>v.kind==='kitchen')){
+  const kitchen=openKitchen(d,f,bays,front)
+  if(kitchen)bays.push(kitchen)
+ }
+ return bays
 }
 /** Divide strips along the central passage. Irregular wings reduce the usable depth of their own bays. */
 export function divide(d:Design,f:Interior,attempt:number):Bay[]{
@@ -118,6 +229,8 @@ export function divide(d:Design,f:Interior,attempt:number):Bay[]{
   f.spine=box(0,7.5,36,10.5)
   return hospital(d.plan.level>0)
  }
+ const open=d.interiorVersion===INTERIOR_VERSION&&openProgram(p)
+ if(open)return divideOpen(d,f,attempt,open)
  if(attempt===8||width(b)<3||depth(b)<4.8){
   f.unplaced.push(...p.uses.map(u=>u.ref))
   return []
@@ -225,6 +338,7 @@ export function partition(d:Design,f:Interior,bays:Bay[]){
   const z:Zone={id:f.id+'/zone/'+(i+1),kind:kind!,label:m.label,floor:m.floor,bounds:r,
    ref:slot.ref,centre:world(f.frame,centre(r),f.level)}
   f.zones.push(z)
+  if(slot.open){z.open=true;continue}
   const y=s>0?bot:top,back=s>0?top:bot
   if(Math.abs(l-b.left)>.025)vertical(f,z,l,bot,top)
   if(Math.abs(u-b.right)>.025)vertical(f,z,u,bot,top)

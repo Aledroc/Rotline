@@ -128,14 +128,16 @@ export function planMap(c:CanvasRenderingContext2D,w:World,id:string,scene:Scene
   c.beginPath();c.arc(x,y,7,0,7);c.stroke()
  }
  const people=Object.entries(w.players).filter(([,h])=>h.online&&planAt(scene,h)===plan)
- for(const z of f.zones.slice(1)){
-  const {x:cx,y:cy}=centre(z.bounds)
-  const [x,y]=xy(cx,cy),max=width(z.bounds)*k-10
-  if(max<33||depth(z.bounds)*k<size+8)continue
+ const labels=f.zones[0].openKind?[f.zones[0],...f.zones.slice(1)]:f.zones.slice(1)
+ for(const z of labels){
+  const bounds=z.openKind?f.openBounds??z.bounds:z.bounds
+  const {x:cx,y:cy}=z.openKind?local(f.frame,z.centre):centre(bounds)
+  const [x,y]=xy(cx,cy),max=width(bounds)*k-10
+  if(max<33||depth(bounds)*k<size+8)continue
   const words=z.label.split(' '),lines=words.length>1&&max<size*z.label.length*.55?words:[z.label]
   const longest=Math.max(...lines.map(v=>v.length))
   const font=Math.min(size,Math.max(10,max/(longest*.58)))
-  if(lines.length*font*1.23>depth(z.bounds)*k-7)continue
+  if(lines.length*font*1.23>depth(bounds)*k-7)continue
   c.font='600 '+font+'px Arial'
   const span=Math.min(max,Math.max(...lines.map(v=>c.measureText(v).width)))
   const block=font*1.23*lines.length

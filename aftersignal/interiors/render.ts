@@ -278,12 +278,12 @@ type FloorMark={x:number,y:number,w:number,d:number,colour:string}
 const floorMarks=new WeakMap<Zone,FloorMark[]>()
 /** Low-contrast native floor marks stay clipped to the actual room. They
  * never advertise a fake pickup, an extra collider or a fabricated room. */
-function roomMarks(z:Zone){
+function roomMarks(z:Zone,region=z.bounds){
  const prior=floorMarks.get(z);if(prior)return prior
- const b=z.bounds,w=b.right-b.left,d=b.top-b.bottom,r=stream('rotline-room-detail','floor',z.id),marks:FloorMark[]=[]
+ const b=region,w=b.right-b.left,d=b.top-b.bottom,r=stream('rotline-room-detail','floor',z.id),marks:FloorMark[]=[]
  const add=(x:number,y:number,w:number,d:number,colour:string)=>marks.push({x,y,w,d,colour})
  if(w>2&&d>2){
-  if(z.floor==='home'&&['living','dining','bedroom','break','shelter'].includes(z.kind)){
+  if(z.floor==='home'&&['living','dining','bedroom','break','shelter'].includes(z.openKind??z.kind)){
    const ww=Math.min(w*.37,2),dd=Math.min(d*.45,2.4),x=b.left+(w-ww)*.5,y=b.bottom+(d-dd)*.45
    add(x,y,ww,dd,'#6d6f5570');add(x+.10,y+.10,ww-.20,dd-.20,'#b4a57b55');for(let n=0;n<3;n++)add(x+.14,y+.25+n*(dd-.5)/3,ww-.28,.05,'#685b4b55')
   }else if(z.floor==='medical'){
@@ -305,6 +305,7 @@ export function paintRooms(w:World,id:string,plan:Plan,f:Interior,tools:District
  const current=zoneAt(f,p)
  const shown=new Set([current.id])
  const other=f.zones.slice(1)
+ if(current.open)shown.add(f.zones[0].id)
  for(const e of f.walls){
   if(e.kind==='inside'||!isOpen(w,e)&&e.kind!=='glass')continue
   if(visible({...pointOf(e),level:f.level},e.id)){
@@ -314,8 +315,18 @@ export function paintRooms(w:World,id:string,plan:Plan,f:Interior,tools:District
  // Floors never extend over a courtyard, irrespective of how a wing was divided.
  c.save()
  outlinePath(c,plan.shape,xy);c.clip('evenodd')
- if(!shown.has(f.zones[0].id)){
+ const hall=f.zones[0]
+ if(!shown.has(hall.id)){
   outlinePath(c,plan.shape,xy);c.fillStyle='#182a30b0';c.fill('evenodd')
+ }else if(hall.openKind){
+  // Common floor is a real room surface throughout the residual shell.
+  // Private rooms paint over it below; no fake yellow corridor stripes.
+  const [base,dark,pale]=tones[hall.floor],b=hall.bounds,wide=b.right-b.left,deep=b.top-b.bottom
+  outlinePath(c,plan.shape,xy);c.fillStyle=base;c.fill('evenodd')
+  const step=Math.max(hall.floor==='home'?.28:hall.floor==='wet'?.5:1,deep/140),cross=Math.max(hall.floor==='home'?2.9:step,wide/140)
+  for(let y=b.bottom;y<b.top;y+=step)line(c,dark+'4d',1,loc(b.left,y),loc(b.right,y))
+  for(let x=b.left;x<b.right;x+=cross)line(c,dark+'4d',1,loc(x,b.bottom),loc(x,b.top))
+  for(const m of roomMarks(hall,f.openBounds??hall.bounds))rect(c,m.colour,[loc(m.x,m.y),loc(m.x+m.w,m.y),loc(m.x+m.w,m.y+m.d),loc(m.x,m.y+m.d)])
  }
  const spine=f.spine
  if(spine&&shown.has(f.zones[0].id)&&f.program.passage>1.3){
@@ -325,7 +336,7 @@ export function paintRooms(w:World,id:string,plan:Plan,f:Interior,tools:District
   }
  }
  for(const z of other){
-  const [base,dark,pale]=tones[z.floor],b=z.bounds,seen=shown.has(z.id)
+  const [base,dark,pale]=tones[z.floor],b=z.bounds,seen=shown.has(z.id)||z.open&&shown.has(f.zones[0].id)
   c.save()
   const poly=corners(b).map(v=>loc(v.x,v.y))
   rect(c,seen?base:'#243538',poly,'#1c3238',1)

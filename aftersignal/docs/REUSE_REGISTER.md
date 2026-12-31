@@ -319,3 +319,6 @@ PZ [Max Damage](https://projectzomboid.com/blog/news/2017/10/max-damage/), CDDA 
 
 ### Q2.2 front body damage
 [PZ Max Damage](https://projectzomboid.com/blog/news/2017/10/max-damage/), [PZ BaseVehicle crash API](https://projectzomboid.com/modding41/zombie/vehicles/BaseVehicle.html), CDDA [vehicle_move.cpp](https://github.com/CleverRaven/Cataclysm-DDA/blob/master/src/vehicle_move.cpp) and [veh_interact.cpp](https://github.com/CleverRaven/Cataclysm-DDA/blob/master/src/veh_interact.cpp). Native swept guard, ledger, art, resources and tools reused. Original game model, no real-world automotive guidance.
+
+### Q2.6 functional interior topology v2
+[CDDA MAPGEN](https://docs.cataclysmdda.org/JSON/MAPGEN.html) and [pinned intermediate mapgen guide](https://github.com/CleverRaven/Cataclysm-DDA/blob/74a0eb1dd613b602df297abce03901c023e20e56/doc/JSON/JSON_Mapping_Guides/Guide_for_intermediate_mapgen.md) — weighted and nested room variants by building function; CC BY-SA3.0 source reference only, no code/data copied. [PZ Taylorsville](https://projectzomboid.com/blog/news/2024/05/mod-spotlight-taylorsville/) real architecture inspiration. Native partitions, semantic program, furniture, validation and OSM ODbL attribution retained. Project skills procedural-gen/game-visuals/save-systems. v1 exact old hashes retained; v2 new worlds only.

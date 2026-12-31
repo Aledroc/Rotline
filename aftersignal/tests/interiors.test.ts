@@ -12,9 +12,9 @@ import {floorOf,zoneAt,layoutMap,prepareBuilding} from '../interiors/layout.ts'
 import {disconnected,logicalAccess,interiorPath} from '../interiors/navigation.ts'
 import {depth,local,width} from '../interiors/geometry.ts'
 import {chooseProgram,equipment,modules,palette,recipes} from '../interiors/presets.ts'
-import {INTERIOR_VERSION} from '../interiors/model.ts'
+import {LEGACY_INTERIOR_VERSION} from '../interiors/model.ts'
 import {buildScene} from '../worldgen/loader.ts'
-import {isOpen,pointOf,planAt,traversable,floorAt,setOpen} from '../worldgen/scene.ts'
+import {isOpen,pointOf,planAt,traversable,floorAt,setOpen,sceneWithInteriors} from '../worldgen/scene.ts'
 import {distance} from '../worldgen/spatial.ts'
 import {inShape,offset,axis,leftNormal} from '../worldgen/shape.ts'
 import {OSM,TRAINING} from '../worldgen/catalog.ts'
@@ -191,7 +191,7 @@ test('Два обыска • один шкаф, одна выдача и рев
 })
 
 test('Сохранение v9 → v10 • не терять груз, погибшего, обстановку и закрытую ранее дверь',()=>{
- const key=OSM[0].map.id,s=buildScene(key),w=district(key,s)
+ const key=OSM[0].map.id,s=sceneWithInteriors(buildScene(key),LEGACY_INTERIOR_VERSION),w=district(key,s)
  const p=w.players.p=spawnHero(w,'medic')
  const q=w.players.q=spawnHero(w,'mechanic',1)
  const f=floorAt(w,p)!
@@ -208,7 +208,7 @@ test('Сохранение v9 → v10 • не терять груз, погиб
  const before=JSON.stringify(source)
  const after=restore(source,key,s)
  assert.equal(JSON.stringify(source),before)
- assert.equal(after.geo!.interiors,INTERIOR_VERSION)
+ assert.equal(after.geo!.interiors,LEGACY_INTERIOR_VERSION)
  assert.equal(after.version,cfg.version)
  assert.ok(after.fixed&&after.campaign.aid&&after.sites[0].open)
  assert.deepEqual(after.geo!.changes,w.geo!.changes)
@@ -315,7 +315,7 @@ test('Остекление дежурной части пропускает вз
 })
 
 test('Компактная больница • приём, перевязка, аптечный модуль, ключ и двусторонний проход с тележкой',()=>{
- const s=buildScene(OSM[1].fill.id),p=s.plans.get(s.map.places[4].plan!)!
+ const s=sceneWithInteriors(buildScene(OSM[1].fill.id),LEGACY_INTERIOR_VERSION),p=s.plans.get(s.map.places[4].plan!)!
  const f=floorOf(s,p)!
  assert.equal(f.program.variant,'clinic')
  assert.equal(f.zones[1].kind,'reception')
@@ -331,7 +331,7 @@ test('Компактная больница • приём, перевязка, 
 })
 
 test('Упакованная подсказка о попытке сохраняет проверку проходов и прежний результат',()=>{
- const s=buildScene(OSM[0].map.id)
+ const s=sceneWithInteriors(buildScene(OSM[0].map.id),LEGACY_INTERIOR_VERSION)
  const p=s.map.plans.find(p=>p.building==='osm/relation/1252853'&&p.level===0)!
  const map=layoutMap(s),family=map.groups.get(p.building)!
  assert.ok(p.layout&&p.layout.attempt>0&&family.length>1)

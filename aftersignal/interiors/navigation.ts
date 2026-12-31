@@ -147,6 +147,7 @@ export function disconnected(f:Interior,cart=false){
 export function logicalAccess(f:Interior,allowNoise=true){
  const start=f.zones[0].id,keys:Record<string,string[]>={},links:Portal[]=[]
  const targets=f.zones.map(z=>z.id)
+ for(const zone of f.zones)if(zone.open)links.push({a:start,b:zone.id,width:1.2})
  for(const wall of f.walls)if(wall.kind==='door'||wall.kind==='arch')
   links.push({a:start,b:wall.room,width:distance(wall.a,wall.b),lock:wall.key,alternative:allowNoise?'noise':undefined})
  for(const v of f.fixtures){

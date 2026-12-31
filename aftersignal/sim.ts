@@ -53,7 +53,7 @@ import {carrying,grant,handover,personal,remove,notify} from './inventory/actors
 import type {Equipment,Ledger,GroundItem} from './inventory/model.ts'
 import {defaultRoomOption,roomPrompt,portalOptions,cancelRoomJob,workRoom,usableBed,pumpOptions,type Option} from './interiors/actions.ts'
 import {contextId,type PrimaryTicket} from './interiors/context.ts'
-import {INTERIOR_VERSION,type IndoorHero} from './interiors/model.ts'
+import {type IndoorHero} from './interiors/model.ts'
 import {weapon,beginReload,interrupt,advanceReload,stripWeapon} from './reload.ts'
 import {campaign,mission,missionAction,updateCampaign,hour} from './campaign.ts'
 import {prepareResident} from './community/resident.ts'
@@ -960,7 +960,7 @@ export function district(key:string,scene?:Scene,rules?:Rules){
  if(scene){
   const {header:h,places}=scene.map
   if(key!==h.id)throw Error('Неизвестный регион')
-  w.geo={version:h.version,interiors:INTERIOR_VERSION,id:key,seed:h.seed,source:h.source,changes:{},blocked:[]}
+  w.geo={version:h.version,interiors:scene.interiorVersion,id:key,seed:h.seed,source:h.source,changes:{},blocked:[]}
   w.region=key
   bindScene(w,scene)
   places.forEach((s,i)=>Object.assign(w.sites[i],s))

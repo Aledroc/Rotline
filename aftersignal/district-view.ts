@@ -343,7 +343,9 @@ export function drawDistrict(w:World,scene:Scene,id:string,goal:number,tools:Dis
   const index=w.sites.findIndex(s=>s.plan===p.id)
   const isHere=p===home
   const close=p.walls.some(e=>distance2(player,e.a,e.b)<1.9**2)
-  const cut=isHere||close
+  // Nearby exterior is not an entered room. Keep its real roof; the
+  // existing foreground-occluder fade still reveals a hidden actor.
+  const cut=isHere||!w.geo?.interiors&&close
   const floor=w.geo?.interiors?(cut?floorOf(scene,p):layoutMap(scene).results.get(p.id)?.floor):undefined
   const parts=(floor?.facade??p.walls).slice().sort((a,b)=>depth(pointOf(a))-depth(pointOf(b)))
   if(cut){

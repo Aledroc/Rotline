@@ -5,9 +5,10 @@ import {designsFor} from './design.ts'
 import {divide,partition} from './rooms.ts'
 import {joinFacade} from './junctions.ts'
 import {attachEquipment,furnish} from './furniture.ts'
-import {local,mid,inBox} from './geometry.ts'
+import {centre,local,mid,inBox,world} from './geometry.ts'
 import {disconnected,logicalAccess,pass} from './navigation.ts'
-import {INTERIOR_VERSION} from './model.ts'
+import {INTERIOR_VERSION,LEGACY_INTERIOR_VERSION} from './model.ts'
+import {openProgram} from './open-program.ts'
 import type {Design,Interior,SiteContext,Trace,Zone} from './model.ts'
 
 function draft(d:Design,attempt:number,errors:Trace[]):Interior{
@@ -41,11 +42,19 @@ export function trial(d:Design,attempt:number,errors:Trace[]=[]){
  const fail=(cause:string,at?:string)=>({f,error:{attempt,cause,at} as Trace|undefined})
  const equipment=attachEquipment(d,f)
  if(equipment)return fail(equipment)
- const rooms=divide(d,f,attempt)
- if(!rooms.length&&attempt<8)return fail('Нет места для комнат')
+ const rooms=divide(d,f,attempt),hall=f.zones[0]
+ const open=hall.openKind&&openProgram(d.program)
+ if(!rooms.length&&attempt<8&&(!open||open.rooms.length&&d.plan.area>=32&&attempt<5))return fail('Нет места для комнат')
+ if(open&&open.style==='domestic'&&d.plan.area>=62&&rooms.length<2&&attempt<3)return fail('Мало жилых комнат')
  partition(d,f,rooms)
  const furniture=furnish(d,f)
  if(furniture)return fail(furniture)
+ if(open&&d.program.uses.length&&f.unplaced.length)return fail('Не размещён арендатор')
+ if(open){
+  const b=d.outline.bounds,relative=[{x:centre(b).x,y:b.bottom+(b.top-b.bottom)*.3},...f.goals.filter(g=>g.type==='entry'||g.type==='landing').map(g=>g.local),...f.fixtures.filter(v=>v.room===hall.id).map(v=>local(f.frame,v.stand))]
+  const q=relative.find(p=>!f.zones.slice(1).some(z=>inBox(p,z.bounds))&&pass(f,p,p))
+  if(q)hall.centre=world(f.frame,q,f.level)
+ }
  if(d.reference&&f.zones.length!==9)return fail('Неполный учебный корпус')
  joinFacade(d.plan,f)
  for(const path of d.reserved){
@@ -85,6 +94,14 @@ export function prepareBuilding(plans:Plan[],ctx:SiteContext):Result[]{
   obj.link=obj.link.filter(id=>accepted.has(id))
   if(obj.link.length<2){delete obj.link;obj.kind='notice';obj.name='Лестница закрыта'}
  }
+ // A previous playable stair stack must not be lost because its new
+ // rear-wing layout fails on this irregular footprint. Try legacy as a
+ // whole stack so individual storeys never mix incompatible stair frames.
+ if(ctx.interiorVersion===INTERIOR_VERSION&&!ctx.training&&designs.some(d=>openProgram(d.program))&&results.some(r=>r.plan.usable&&!r.floor)){
+  const legacy=prepareBuilding(plans,{...ctx,interiorVersion:LEGACY_INTERIOR_VERSION})
+  const present=new Set(results.filter(r=>r.floor).map(r=>r.plan.id))
+  if(legacy.some(r=>r.floor&&!present.has(r.plan.id))){for(const r of legacy)if(r.floor)r.floor.legacyFallback=true;return legacy}
+ }
  return results
 }
 export function zoneAt(f:Interior,p:XY){
@@ -95,7 +112,7 @@ type LayoutMap={groups:Map<string,Plan[]>,results:Map<string,Result>,context:Sit
 const prepared=new WeakMap<Scene,LayoutMap>()
 export function layoutMap(scene:Scene){
  const old=prepared.get(scene)
- if(old)return old
+ if(old&&old.context.interiorVersion===scene.interiorVersion)return old
  const groups=new Map<string,Plan[]>()
  const {map:m}=scene
  for(const p of m.plans){
@@ -104,7 +121,7 @@ export function layoutMap(scene:Scene){
   else groups.set(p.building,[p])
  }
  const ctx:SiteContext={seed:m.header.seed??'district',home:m.places?.[0]?.plan,clinic:m.places?.[4]?.plan,
-  cot:m.cot,case:m.case,spawn:m.spawn,training:m.header.terrain==='training',
+  cot:m.cot,case:m.case,spawn:m.spawn,training:m.header.terrain==='training',interiorVersion:scene.interiorVersion,
   roles:new Map((m.places??[]).filter(s=>s.plan&&s.kind).map(s=>[s.plan!,s.kind!]))}
  const value={groups,results:new Map<string,Result>(),context:ctx,designs:new Map<string,Design>()}
  prepared.set(scene,value)
@@ -116,16 +133,15 @@ export function inspectLayout(scene:Scene,p:Plan){
   const plans=state.groups.get(p.building)!
   // Static packages record the first successful attempt only for complete, connected stacks.
   // Rebuild this one level and repeat ALL reachability checks on the exact imported shape.
-  if(p.layout&&plans.every(q=>q.layout?.version===INTERIOR_VERSION&&q.layout.attempt>=0&&q.layout.attempt<=8)){
-   if(!state.designs.has(p.id)){
-    for(const d of designsFor(plans,state.context))state.designs.set(d.plan.id,d)
-   }
-   const d=state.designs.get(p.id)!
-   const result=trial(d,p.layout.attempt)
-   if(!result.error){
-    const value={plan:p,errors:result.f.errors,floor:result.f}
-    state.results.set(p.id,value)
-    return value
+  if(p.layout&&plans.every(q=>q.layout&&q.layout.attempt>=0&&q.layout.attempt<=8)){
+   if(!state.designs.has(p.id))for(const d of designsFor(plans,state.context))state.designs.set(d.plan.id,d)
+   // Version 1 receipts are still exact only for v2 families whose geometry
+   // never uses any open program or reoriented shaft. The changed families
+   // must be generated and validated, never reuse old attempt assumptions.
+   const unchanged=scene.interiorVersion===INTERIOR_VERSION&&plans.every(q=>!openProgram(state.designs.get(q.id)!.program))
+   if(plans.every(q=>q.layout!.version===scene.interiorVersion||unchanged&&q.layout!.version===LEGACY_INTERIOR_VERSION)){
+    const d=state.designs.get(p.id)!,result=trial(d,p.layout.attempt)
+    if(!result.error){const value={plan:p,errors:result.f.errors,floor:result.f};state.results.set(p.id,value);return value}
    }
   }
   for(const entry of prepareBuilding(plans,state.context))state.results.set(entry.plan.id,entry)

@@ -61,7 +61,7 @@ const types:Partial<Record<FixtureKind,Profile>>={
  till:'shop_counter',roll:'cleaning',pack:'luggage',pallet:'warehouse',rescue:'camping',dryer:'cleaning',basket:'domestic'
 }
 export function profileOf(f:Interior,v:Fixture):Profile{
- const use=f.program.kind,room=f.zones.find(z=>z.id===v.room)?.kind
+ const use=f.program.kind,zone=f.zones.find(z=>z.id===v.room),room=zone?.openKind??zone?.kind
  if(use==='unknown'||use==='abandoned')return 'neutral'
  if(v.kind==='till'){
   if(use==='pharmacy'||room==='dispensing')return 'pharmacy_counter'

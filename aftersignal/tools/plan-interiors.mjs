@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict'
 import {prepareBuilding,inspectLayout,layoutMap} from '../interiors/layout.ts'
-import {INTERIOR_VERSION} from '../interiors/model.ts'
 import {overview} from '../worldgen/generate.ts'
 
 /** Imports can spend seconds proving paths on the most complex shapes. Store only
@@ -31,7 +30,7 @@ export function preflight(scene,issues){
    totals.fixtures+=f.fixtures.length
    totals.compact+=Number(f.simplified)
    totals.attempts+=f.attempt+1
-   if(complete)p.layout={version:INTERIOR_VERSION,attempt:f.attempt}
+   if(complete&&!f.legacyFallback)p.layout={version:scene.interiorVersion,attempt:f.attempt}
    for(const ref of f.unplaced){
     missing(p,p.uses.find(u=>u.ref===ref)?.kind,'Не хватает места для секции '+ref)
     totals.tenants++
@@ -55,7 +54,7 @@ export function verifyInteriors(scene,totals){
  let approved=0,rooms=0,fixtures=0,compact=0
  for(const p of scene.map.plans){
   const {floor:f}=inspectLayout(scene,p)
-  if(p.layout)assert.equal(f?.attempt,p.layout.attempt,p.id)
+  if(p.layout?.version===scene.interiorVersion&&!f?.legacyFallback)assert.equal(f?.attempt,p.layout.attempt,p.id)
   if(!f)continue
   approved++
   rooms+=f.zones.length

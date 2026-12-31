@@ -7,12 +7,12 @@ import {floorOf} from '../interiors/layout.ts'
 import {axis,leftNormal,offset,segmentDistance2} from '../worldgen/shape.ts'
 import {distance} from '../worldgen/spatial.ts'
 import {district} from '../sim.ts'
-import {pointOf,traversable,type Piece} from '../worldgen/scene.ts'
+import {pointOf,traversable,sceneWithInteriors,type Piece} from '../worldgen/scene.ts'
 
 test('Actual training and both OSM districts: room boundaries do not overlap; no partitions in clear apertures; durable base room/fixture/door identities unchanged',()=>{
  const fingerprints:unknown[]=[];let piers=0,floors=0
  for(const key of [TRAINING,...OSM.map(a=>a.map.id)]){
-  const scene=buildScene(key),all=scene.map.plans,plans=key===TRAINING?all:[...new Set([...scene.map.places.map(q=>q.plan?scene.plans.get(q.plan):undefined).filter(Boolean),...all.filter(p=>p.usable&&p.entry).slice(0,20)])]
+  const scene=sceneWithInteriors(buildScene(key),1),all=scene.map.plans,plans=key===TRAINING?all:[...new Set([...scene.map.places.map(q=>q.plan?scene.plans.get(q.plan):undefined).filter(Boolean),...all.filter(p=>p.usable&&p.entry).slice(0,20)])]
   for(const p of plans){if(!p)continue;const f=floorOf(scene,p);if(!f)continue;floors++
    fingerprints.push([key,p.id,f.attempt,f.zones.map(z=>[z.id,z.bounds]),f.fixtures.map(v=>[v.id,v.bounds]),f.walls.filter(w=>w.kind==='door'||w.kind==='arch').map(w=>[w.id,w.a,w.b])])
    const rooms=f.zones.filter(z=>z.kind!=='hall');for(let i=0;i<rooms.length;i++)for(let j=i+1;j<rooms.length;j++){const a=rooms[i].bounds,b=rooms[j].bounds;assert.ok(Math.min(a.right,b.right)-Math.max(a.left,b.left)<=1e-6||Math.min(a.top,b.top)-Math.max(a.bottom,b.bottom)<=1e-6,p.id+' overlapping rooms')}
