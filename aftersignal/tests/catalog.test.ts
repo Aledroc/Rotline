@@ -80,6 +80,9 @@ function exercise(d:ReturnType<typeof definition>){
  if(['sow','fertilize','irrigate','till'].includes(a)){
   Object.assign(p,{x:900,y:908})
   if(a!=='till')s.plots=[{x:p.x,y:p.y,water:0,nutrients:50,stage:0,last:0}]
+  // The valid-condition catalog test must satisfy the now-functional
+  // seedling skill gate. Novice rejection is separately tested in garden-district.
+  if(d.id==='farm_12')p.skills.farming.level=3
   if(a==='irrigate')v.fluid=fluid('drink_01',1000)
  }
  if(a==='fish'){
