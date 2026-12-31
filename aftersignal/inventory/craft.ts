@@ -1,7 +1,7 @@
 import type {World} from '../sim.ts'
 import {repaired} from '../characters/work.ts'
 import {practice,workTime} from '../characters/growth.ts'
-import {consume,inside,item,rootOf,touch} from './ledger.ts'
+import {bin,consume,inside,item,move,rootOf,touch} from './ledger.ts'
 import {grant,rollDrops,wear} from './actors.ts'
 import {cookingHeat,drain,nourishment} from './care.ts'
 import {freshness} from './climate.ts'
@@ -10,6 +10,7 @@ import {cartRecipe,recipeId,recipePreview,recipes,recipeStock,type CraftPart,typ
 import {buildStorage,findStoragePlacement,validStoragePlacement,storageReason} from './storage.ts'
 import {freeHands} from '../survival/model.ts'
 import {cartFloor,cartDonor,cartWheel,cartRepairable,cartRestored,cartWheelImproves} from './cart-service.ts'
+import {dryable,driedWarm,driedName} from './preservation.ts'
 
 /** Personal resources, exact instance/revision/quantity reservation in the
  * existing busy inventory job. Check entire plan before atomic completion. */
@@ -58,6 +59,16 @@ export function finishCraft(w:World,id:string,plan:CraftPlan,allowed:Set<string>
  if(plan.recipe==='stew'&&materials.some(({v})=>v!.cooked||v!.meal||freshness(v!)==='spoiled'))return {code:'WARM'}
  if(plan.recipe==='jacket'&&(!target||target.durability>=(target.maxDurability??100)||s.roots[target.parent]?.kind==='body'))return {code:'NO_NEED'}
  if(plan.recipe==='receiver'&&(!target||target.durability>=(target.maxDurability??100)))return {code:'NO_NEED'}
+ if(plan.recipe==='dryProduce'){
+  if(!target||!dryable(target))return {code:'Нужна пригодная сырая порция'}
+  // A stack is not a single serving. Split exactly once using the native
+  // ledger and preserve the original birth/age and condition of the lot.
+  let output=target
+  if(target.count>1){const split=move(s,target,bin(s,target.parent)!,1);if(split.code||!split.id)return {code:split.code||'STALE_CONTAINER'};output=item(s,split.id)!}
+  output.warm=driedWarm(output);output.preserved='dried';touch(s,output);wear(s,tool,.5)
+  practice(w,id,{skill:'cooking',op:'dry-preserve',object:output.id,source:'Сухой запас'})
+  return {code:'',id:output.id,message:driedName(output.definitionId)+' · срок продлён, возраст сохранён'}
+ }
  if(plan.recipe==='cartDonor'){
   if(!target||!cartDonor(target)||!cartFloor(target,rootOf(s,target)))return {code:'STALE_CONTAINER'}
   const condition=target.durability

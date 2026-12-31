@@ -8,6 +8,7 @@ import {magazineSpec} from './magazine-spec.ts'
 import {thermalItem} from '../survival/thermal.ts'
 import {recipes,recipeId,recipeStock,recipePreview,targetNames,cartRecipe,type RecipeId} from './recipes.ts'
 import {cartId,cartWheel,cartFloor,cartDonor,cartRepairable,cartRestored,cartSpeedFactor} from './cart-service.ts'
+import {driedName,driedHours,projectedDryHours} from './preservation.ts'
 import {reason} from './reasons.ts'
 import {itemContextMenu,itemContextToken,sameItemContext,itemUsePolicy,contextChoiceIdentity,type ItemContextToken,type ContextChoice} from './item-context.ts'
 import type {Request,Receipt,InventoryView,Thing,Root,Operation,Revision} from './model.ts'
@@ -38,7 +39,7 @@ const grams=(n:number)=>n>=1000?comma(n/1000,n%100?2:1)+' кг':Math.round(n)+' 
 const litres=(n:number)=>n>=1000?comma(n/1000)+' л':Math.round(n)+' мл'
 const seconds=(ms:number)=>comma(ms/1000,ms%100?2:1)+' с'
 const ref=({id,rev}:Revision)=>({id,rev})
-function sprite(v:Thing){return spriteId(v.meal==='stew'?'kitchen_06':v.definitionId)}
+function sprite(v:Thing){const icon=spriteId(v.meal==='stew'?'kitchen_06':v.definitionId);if(v.preserved==='dried')icon.classList.add('driedSprite');return icon}
 function spriteId(id:string){
  const e=node('i','','sprite'),index=cells.get(id)!
  e.style.backgroundImage='url("/sheets/icon.png")'
@@ -50,6 +51,7 @@ function name(v:Thing){
  const d=definition(v.definitionId)
  if(v.ration)return 'Походный набор'
  if(v.meal==='stew')return 'Овощная похлёбка'
+ if(v.preserved==='dried')return driedName(v.definitionId)??d.name
  if(v.cooked)return d.name+' · готово'
  if(d.tag==='drink'&&!v.fluid)return 'Пустая бутылка'
  if(d.tag==='drink'&&v.fluid?.type!==d.id)return 'Бутылка · '+definition(v.fluid!.type).name
@@ -275,6 +277,7 @@ export function inventoryPanel(send:(packet:object)=>void,toggleCode=()=> 'KeyI'
   else if(v.parent===root.id&&root.kind==='sling')description.push('На ремне')
   if(showSource)description.push(labelOf(parent(v)))
   if(v.ration)description.push(v.ration+' из 2 порций')
+  if(v.preserved==='dried')description.push('Сухой запас · '+comma(remaining(v))+' ч')
   if(v.fluid)description.push(litres(v.fluid.ml))
   if(magazineSpec(v.definitionId))description.push('Патроны '+(v.magRounds??0)+'/'+magazineSpec(v.definitionId).capacity)
   if(definition(v.definitionId).capacityMl)description.push(v.sealed?'Закрыто':v.contents.length?'Внутри · '+v.contents.length:'Пусто')
@@ -395,12 +398,12 @@ export function inventoryPanel(send:(packet:object)=>void,toggleCode=()=> 'KeyI'
    const stock=recipeStock(current.roots,current.items,current.personal)
    for(const id of Object.keys(recipes) as RecipeId[]){
     const r=recipes[id]
-    if(query&&!matches(r.name+' '+r.purpose+' '+definition(r.result).name+' '+r.material.map(n=>n.label??definition(n.id).name).join(' ')))continue
+    if(query&&!matches(r.name+' '+r.purpose+' '+definition(r.result).name+' '+(id==='dryProduce'?r.description:'')+' '+r.material.map(n=>n.label??definition(n.id).name).join(' ')))continue
     const preview=recipePreview(stock,id,c.hands,craftTarget,current.craftHeat)
     const row=button('',()=>choose(id,true),'line recipe-card');row.dataset.id=id;row.dataset.ready=String(!!preview.plan);order.push(id)
     const label=node('div',r.name,'label');label.append(node('small',r.purpose))
-    const status=preview.plan?'Готово к работе':cartRecipe(id)?!preview.target?(preview.targets.length?'Выбрать тележку':'Нет тележки рядом'):preview.code==='NEED_HANDS'?'Освободить руки':!preview.tool?'Нужен ключ':'Нужны детали':r.target&&preview.targets.length?'Выбрать цель':r.heat&&!current.craftHeat?'Нужно тепло':'Нужны материалы'
-    row.append(spriteId(id==='stew'?'kitchen_06':r.result),label,node('small',status))
+    const status=preview.plan?'Готово к работе':cartRecipe(id)?!preview.target?(preview.targets.length?'Выбрать тележку':'Нет тележки рядом'):preview.code==='NEED_HANDS'?'Освободить руки':!preview.tool?'Нужен ключ':'Нужны детали':id==='dryProduce'?(!preview.target?(preview.targets.length?'Выбрать порцию':'Нет свежей порции'):!preview.tool?'Нужна сковорода':!current.craftHeat?'Нужно тепло':'Освободить руку'):r.target&&preview.targets.length?'Выбрать цель':r.heat&&!current.craftHeat?'Нужно тепло':'Нужны материалы'
+    const icon=spriteId(id==='stew'?'kitchen_06':r.result);if(id==='dryProduce')icon.classList.add('driedSprite');row.append(icon,label,node('small',status))
     list.append(row)
    }
    if(!order.length)list.append(node('div','Рецепты не найдены','hint'))
@@ -453,7 +456,7 @@ export function inventoryPanel(send:(packet:object)=>void,toggleCode=()=> 'KeyI'
  function recipeDetails(){
   if(!recipeId(focus)){detail.append(node('h3','Ремесло'),node('div','Выберите, что нужно сделать.','hint'));return}
   const r=recipes[focus],stock=recipeStock(current!.roots,current!.items,current!.personal),preview=recipePreview(stock,focus,current!.carry.hands,craftTarget,current!.craftHeat)
-  detail.append(node('h3',r.name),node('p',r.description,'hint'),node('div',preview.id==='cartDonor'?'Запчасть из донора':r.placement?'Материалы · доски допустимо с пола':'Материалы · из личных вещей','sectionHead'))
+  detail.append(node('h3',r.name),node('p',r.description,'hint'),node('div',preview.id==='cartDonor'?'Запчасть из донора':preview.id==='dryProduce'?'Одна порция из личных вещей':r.placement?'Материалы · доски допустимо с пола':'Материалы · из личных вещей','sectionHead'))
   for(const need of preview.requirements){
    const line=node('div',need.label??definition(need.id).name,'row');line.append(node('strong',(need.personal+need.ground)+'/'+need.count+(need.ground?' · на полу '+need.ground:need.nearby?' · рядом '+need.nearby:''),need.personal+need.ground<need.count?'trouble':''));detail.append(line)
   }
@@ -461,9 +464,10 @@ export function inventoryPanel(send:(packet:object)=>void,toggleCode=()=> 'KeyI'
   if(r.waterMl){const water=node('div','Чистая вода','row');water.append(node('strong',preview.water.personal+'/'+r.waterMl+' мл'+(preview.water.nearby?' · рядом '+preview.water.nearby+' мл':''),preview.water.personal<r.waterMl?'trouble':''));detail.append(water)}
   if(r.heat){const heat=node('div','Очаг / тёплая база','row');heat.append(node('strong',current!.craftHeat?'Есть':'Нет',current!.craftHeat?'':'trouble'));detail.append(heat)}
   if(r.target){
-   const picker=options([['','Выберите '+targetNames[r.target]],...preview.targets.map(v=>[v.id,name(v)+' · '+(v.fluid?v.fluid.ml+' мл · качество '+Math.round(v.fluid.quality)+'%':Math.round(v.durability)+'%')+(cartRecipe(preview.id)?' · '+(v.contents.length?'с грузом':'пустая'):'')] as [string,string])],'kitCraftTarget','Предмет для рецепта')
+   const picker=options([['','Выберите '+targetNames[r.target]],...preview.targets.map(v=>[v.id,name(v)+' · '+(v.fluid?v.fluid.ml+' мл · качество '+Math.round(v.fluid.quality)+'%':Math.round(v.durability)+'%')+(cartRecipe(preview.id)?' · '+(v.contents.length?'с грузом':'пустая'):preview.id==='dryProduce'?' · '+v.count+' шт. · '+comma(remaining(v))+' ч':'')] as [string,string])],'kitCraftTarget','Предмет для рецепта')
    picker.value=craftTarget;picker.onchange=()=>{craftTarget=picker.value;paint()};detail.append(picker)
   }
+  if(preview.id==='dryProduce'&&preview.target){const v=preview.target;detail.append(node('p','Остаток срока при обычной температуре: '+comma(remaining(v))+' → '+comma(projectedDryHours(v))+' ч. Доля старения сохранится; из стопки высушится только 1 порция.','hint'))}
   if(preview.id==='cartRepair'&&preview.target&&preview.plan){const part=preview.plan.materials.find(v=>v.definitionId===cartWheel),wheel=part&&items.get(part.id);if(wheel)detail.append(node('p','Прочность: '+Math.round(preview.target.durability)+' → '+Math.round(cartRestored(preview.target,wheel))+'% · ход '+Math.round(cartSpeedFactor(preview.target.durability)*100)+' → '+Math.round(cartSpeedFactor(cartRestored(preview.target,wheel))*100)+'% · груз остаётся.','hint'))}
   detail.append(node('div','Ориентир '+seconds(r.ms)+' · шум '+r.noise+' м · материалы списываются в конце.','hint'))
   if(preview.code)detail.append(node('p',reason(preview.code),'hint trouble'))
@@ -519,6 +523,7 @@ export function inventoryPanel(send:(packet:object)=>void,toggleCode=()=> 'KeyI'
   const protection=thermalItem(d.id)
   if(protection){attr('Тепло',String(protection.warmth));if(protection.rain)attr('Защита от дождя',Math.round(protection.rain*100)+'%');if(protection.wind)attr('Защита от ветра',Math.round(protection.wind*100)+'%')}
   if(v.dirt||v.wet)attr('Грязь и влага',Math.round(v.dirt*10)/10+'% · '+Math.round(v.wet*10)/10+'%')
+  if(v.preserved==='dried')attr('Обработка','Сухой запас · до '+driedHours+' ч без охлаждения')
   if(lifeOf(v))attr('Срок',freshness(v)==='spoiled'?'Испорчено':(freshness(v)==='warning'?'Запах · ':'')+comma(remaining(v))+' ч',freshness(v)!=='fresh')
   if(v.keyOwner)attr('Замок',v.keyOwner==='van'?'Фургон':v.keyOwner.endsWith('/flat')?'Квартира':'Дежурная смена')
   const reference=items.get(compare)

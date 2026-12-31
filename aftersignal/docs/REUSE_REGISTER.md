@@ -304,3 +304,6 @@ Project Zomboid household survival and CDDA item/crafting conceptual references.
 
 ### Q2.2 oil and engine condition
 [PZ Max Damage](https://projectzomboid.com/blog/news/2017/10/max-damage/), [CDDA vehicle.cpp](https://github.com/CleverRaven/Cataclysm-DDA/blob/945e2d7ff9d6b1b961910c018f346a1ccaf99d0e/src/vehicle.cpp) and [veh_interact.cpp](https://github.com/CleverRaven/Cataclysm-DDA/blob/945e2d7ff9d6b1b961910c018f346a1ccaf99d0e/src/veh_interact.cpp) concept of physical parts, damaged power, tool costs; native ledger and timed UseItem retained. No copied source; game balance not real-service advice.
+
+### Q2.3/Q2.8 preservation
+Existing Rotline food, heat, recipe and ledger reused; original game values, no copied code.

@@ -4,8 +4,9 @@ import type {World} from '../sim.ts'
 import type {Root,Thing} from './model.ts'
 import {collectRain} from './rain-collector.ts'
 import {advanceLocalFridges,localColdRunning} from './refrigerator.ts'
+import {driedHours} from './preservation.ts'
 
-export const lifeOf=(v:Thing)=>v.cooked?30:definition(v.fluid?.type??v.definitionId).life
+export const lifeOf=(v:Thing)=>v.preserved==='dried'?driedHours:v.cooked?30:definition(v.fluid?.type??v.definitionId).life
 export function freshness(v:Thing){
  const life=lifeOf(v)
  if(!life)return 'stable'

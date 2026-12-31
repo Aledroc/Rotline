@@ -2,6 +2,7 @@ import {validOilState} from '../worldgen/van-oil.ts'
 import {validInstalledWheels} from '../worldgen/van-wheels.ts'
 import {isBedBase,isBedAccessory} from './bedding-shape.ts'
 import {allowsLiquid,balanceVersion,catalog,definition,fuelTypes,liquidMass} from './catalog.ts'
+import {validPreserved} from './preservation.ts'
 import {magazineSpec} from './magazine-spec.ts'
 import type {Ledger,Root,RootKind,Bin,Thing,Fluid} from './model.ts'
 
@@ -177,7 +178,7 @@ export function move(s:Ledger,v:Thing,dest:Root|Thing,count=v.count,options:Allo
  touch(s,src,changed,v)
  return {code:'',id:changed.id}
 }
-export const stackFields=['definitionId','durability','dirt','wet','tempC','warm','charge','keyOwner','sealed','bound','active','cooked','meal','ration','prepared','jammed','needsCycle','magRounds'] as const
+export const stackFields=['definitionId','durability','dirt','wet','tempC','warm','charge','keyOwner','sealed','bound','active','cooked','meal','preserved','ration','prepared','jammed','needsCycle','magRounds'] as const
 export function compatible(a:Thing,b:Thing){
  return a!==b&&!a.fluid&&!b.fluid&&!a.contents.length&&!b.contents.length&&
   (a.maxDurability??100)===(b.maxDurability??100)&&!!a.severeRepair===!!b.severeRepair&&stackFields.every(k=>a[k]===b[k])&&
@@ -239,6 +240,7 @@ export function verify(s:Ledger){
     const m=b.storage,r=rootOf(s,b)
     if(!Number.isFinite(m.yaw)||!(m.kind==='crate'&&d.id==='home_05'&&!m.wall||m.kind==='shelf'&&d.id==='home_06'&&typeof m.wall==='string'&&m.wall&&r.kind==='ground'&&r.object==='built-storage'&&b.bound==='mounted-storage'))throw Error('Размещение мебели '+id)
    }
+   if(b.preserved!==undefined&&!validPreserved(b))throw Error('Сушёная порция '+id)
    if(b.meal!==undefined&&(b.meal!=='stew'||b.definitionId!=='fresh_01'||b.cooked!==true))throw Error('Приготовленная порция '+id)
    if(b.ration!==undefined&&(d.id!=='kitchen_12'||b.ration!==1&&b.ration!==2||b.fluid||b.count!==1))throw Error('Походный набор '+id)
    if(b.maxDurability!==undefined&&(!integer(b.maxDurability)||b.maxDurability<5||b.maxDurability>100||b.durability>b.maxDurability))throw Error('Предел прочности '+id)
