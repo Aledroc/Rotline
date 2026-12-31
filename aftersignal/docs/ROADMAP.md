@@ -74,6 +74,8 @@
 
 **AOI VERIFIED opt-in (CI 52893640189):** shared mob projection only for dispersed groups, clustered no projection; actual moving 32 wire48,87→30,13KB/s (−38,3%), tick7,57→8,99, 64 wire48,23→37,63 (−22,0%), tick16,72→23,71, minFrames38→43. 304/252 coverage checks, errors/resync0, 448/448 plus real two-cohort Chromium. Bandwidth tradeoff, CPU cost increases; default global remains and total stable scale not proven.
 
+**CPU5 VERIFIED (CI 52894801866):** exact 24m broad phase only for dispersed players; same ordered progress/HP/dense fallback. 449/449. 64 scattered perception2,51→0,70ms (−72,1%), simulation7,22→5,73, full tick22,86→17,14; 32 perception1,73→0,55, tick11,96→10,26. Cluster simulation essentially unchanged due dense fallback, 64 dense target still open. CPU4 local interior grid rejected after measured cluster regression; no source in main.
+
 ### Q0.2a · Вместимость одного мира без фиксированного лимита 4 · DONE (допуск, масштабирование открыто)
 
 **Навыки:** performance-optimization, save-systems, game-ui-ux.
