@@ -19,6 +19,7 @@ import {advanceGrasp,beginGrasp,clearGrasp,held,type Grasp} from './infected/gra
 import {falling,hitBody,type HitZone} from './infected/body.ts'
 import {populationDeath,populationStep,preparePopulation,type GroupGoal,type Population} from './infected/population.ts'
 import {search as searchLastSeen,reachedSound,searchHeard} from './infected/search.ts'
+import {crowdGrid,crowdHeading,type CrowdGrid} from './infected/crowd.ts'
 import {alertGroup} from './infected/alert.ts'
 import {advanceStair,cancelStair} from './infected/stairs.ts'
 import {soundRoute} from './infected/sound-route.ts'
@@ -819,6 +820,7 @@ export function tick(w:World,inputs:Map<string,Input>,detail?:SimDetail){
  // HP/online/driver conditions are still read for every body after each attack.
  const playerEntries=Object.entries(w.players)
  const senseRoster=w.geo?createSenseRoster(playerEntries):undefined
+ let crowd:CrowdGrid|undefined
  for(const z of w.mobs){
  const stockStart=detail?performance.now():0
  if(z.lootRoot)followStock(w,z)
@@ -902,7 +904,14 @@ export function tick(w:World,inputs:Map<string,Input>,detail?:SimDetail){
   const beforeX=z.x,beforeY=z.y
   const pathStart=detail?performance.now():0
   const heading=infectedDirection(w,z,q)
-  if(heading)move(w,z,heading,pace(w,z,!!p))
+  if(heading){
+   // Build once, only when ordinary movement needs the local neighborhood.
+   // Physical window/stair/door routes, tracked lanes and single bodies retain
+   // the original heading; dynamic crowd spacing never changes their state.
+   const separate=w.geo&&w.mobs.length>1&&!z.track&&!passage?.point&&!(z.heard?.gate&&z.heard.until>w.t)
+   if(separate)crowd??=crowdGrid(w.mobs)
+   move(w,z,separate&&crowd?crowdHeading(w,crowd,z,heading):heading,pace(w,z,!!p))
+  }
   if(detail)detail.mobMove+=performance.now()-pathStart
   const stockStart=detail?performance.now():0
   if(z.lootRoot)followStock(w,z)

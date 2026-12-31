@@ -334,3 +334,6 @@ PZ [Max Damage](https://projectzomboid.com/blog/news/2017/10/max-damage/), CDDA 
 
 ### Q2.6/Q2.2 precise vehicle facade occlusion
 [PZ Play Your Cardz Right](https://projectzomboid.com/blog/news/2023/02/play-your-cardz-right/) depth/cache concept, [WHATWG Canvas clipping](https://html.spec.whatwg.org/multipage/canvas.html) exact evenodd/complement clipping. Existing Rotline ground projection and hull reused; no third-party renderer or code. Skills camera-systems/game-visuals/physics-tuning/performance-optimization.
+
+### Q2.1 soft crowd spacing
+[Reynolds primary steering paper](https://www.red3d.com/cwr/steer/gdc99/), [PZ organic groups](https://projectzomboid.com/blog/news/2014/12/we-said-wed-kill-you/), [CDDA monmove](https://github.com/CleverRaven/Cataclysm-DDA/blob/74a0eb1dd613b602df297abce03901c023e20e56/src/monmove.cpp) design concept, no imported code. Native exact collision and behavior, local hash without heavy dependency. Skills game-ai/performance-optimization.
