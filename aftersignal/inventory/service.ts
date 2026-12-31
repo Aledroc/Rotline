@@ -8,6 +8,7 @@ import {nearVanHull} from '../worldgen/van-resources.ts'
 import {coolingTemperature} from '../worldgen/van-cooling.ts'
 import {installGenerator,fuelGenerator} from './generator.ts'
 import {boostBattery} from '../worldgen/van-electrical.ts'
+import {brakeService} from './van-brake-service.ts'
 import {wheelService} from './van-wheel-service.ts'
 import {inspectVanStartingGear} from './van-workshop.ts'
 import {install} from './state.ts'
@@ -138,6 +139,7 @@ export function garage(w:World,id:string,v:Thing,option?:string):string|undefine
   return ''
  }
  if(!at(w,id,1)||w.driver)return 'Нужен остановленный фургон рядом'
+ if(w.geo&&d.id==='auto_11')return brakeService(w,id,v,option)
  if(w.geo&&(d.tag==='auto'&&d.number>=14&&d.number<=16||d.id==='garage_06')){
   return wheelService(w,id,v,option)
  }

@@ -7,6 +7,7 @@ import {canAdvance,type RegionStream} from './sync.ts'
 import {vanHasFuel,vanSpeedLimit,nearVanHull,starterFailed,wearStarter} from './van-resources.ts'
 import {oilFailure,oilStalled,clearOilStall} from './van-oil.ts'
 import {batteryFailure,electricalStalled,drawStartup,clearElectricalStall} from './van-electrical.ts'
+import {brakeFactor,flushBrakeWear,wearBrakes} from './van-brakes.ts'
 import {flushWheelWear} from './van-wheels.ts'
 import {vanHeatLocked} from './van-cooling.ts'
 import {freePassengerSeat,inVan,passengerSeat} from './van-seats.ts'
@@ -14,7 +15,7 @@ import {advanceVan,normalizeYaw,vanFitsLane,vanPhysics,type VanPose,type VanSurf
 const radius=Math.hypot(vanPhysics.halfLength,vanPhysics.halfWidth)+.09
 const position=(p:Position)=>({x:p.x,y:p.y,level:p.level??0,track:p.track?{...p.track}:undefined})
 export function parkVan(w:World){
- if(w.geo&&w.store&&w.store.van.wheelWear)flushWheelWear(w.store)
+ if(w.geo&&w.store){if(w.store.van.wheelWear)flushWheelWear(w.store);if(w.store.van.brakeWear)flushBrakeWear(w.store)}
  const van=w.sites[1];let yaw=van.yaw
  // Old raised-road saves had only a centre/deck, no physical facing. Initialise
  // their missing angle along the saved lane, not across the railing.
@@ -38,7 +39,7 @@ export function driveVan(w:World,id:string,d:Point,tiles:RegionStream|undefined,
  const scene=sceneOf(w),van=w.sites[1],p=w.players[id]
  if(!p||w.driver!==id)return
  if(!scene||!vanHasFuel(w)||vanHeatLocked(w)||electricalStalled(w)||oilStalled(w)){parkVan(w);return}
- const next=advanceVan(van,d,(from,to)=>surface(scene,w,from,to,tiles),vanSpeedLimit(w,maxSpeed),hz)
+ const next=advanceVan(van,d,(from,to)=>surface(scene,w,from,to,tiles),vanSpeedLimit(w,maxSpeed),hz,brakeFactor(w),w.geo&&w.store?energy=>wearBrakes(w.store!,energy):undefined)
  Object.assign(van,next);Object.assign(p,position(next));syncVanPassengers(w)
 }
 export function boardVan(w:World,id:string){

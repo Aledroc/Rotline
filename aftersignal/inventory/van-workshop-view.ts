@@ -3,6 +3,7 @@ import {visible} from '../sim.ts'
 import {nearVanHood} from '../worldgen/van-resources.ts'
 import {coolingTemperature,vanHeatLocked,radiatorLeakRate} from '../worldgen/van-cooling.ts'
 import {inVan} from '../worldgen/van-seats.ts'
+import {brakeCondition,brakeFactor,brakeOption} from '../worldgen/van-brakes.ts'
 import {engineHealth,oilFilter,oilPressure,oilLeakRate,oilFailure} from '../worldgen/van-oil.ts'
 import {batteryFailure,beltCondition,batteryCapacity} from '../worldgen/van-electrical.ts'
 import {wheelSlots,wheelAt,wheelLabel,wheelDef,wheelOption} from '../worldgen/van-wheels.ts'
@@ -20,7 +21,7 @@ export function vehicleWorkshopView(w:World,id:string):VanWorkshopView|undefined
  const s=w.store;if(!s||!canOpenVanWorkshop(w,id))return
  const v=s.van,rows:WorkshopRow[]=[]
  const real=(key:string)=>{const item=s.items[s.equipment[key]];return item?.definitionId===key&&item.parent==='van/installed'?item:undefined}
- const known=['auto_01','auto_04','auto_05','auto_03','auto_08']
+ const known=['auto_01','auto_04','auto_05','auto_03','auto_08','auto_11']
  const other=Object.keys(s.equipment).filter(key=>/^auto_\d\d$/.test(key)&&catalog.has(key)&&!known.includes(key)&&!!real(key)).sort()
  for(const key of [...known,...other]){
   const item=real(key),row:WorkshopRow={key,label:definition(key).name,kind:'part'}
@@ -31,6 +32,7 @@ export function vehicleWorkshopView(w:World,id:string):VanWorkshopView|undefined
   if(key==='auto_05'&&item&&radiatorLeakRate(w)>0)row.symptom='Течь под капотом'
   if(key==='auto_03'&&item&&beltCondition(w)<15)row.symptom='Нет зарядки АКБ при работе мотора'
   if(key==='auto_08'&&item&&oilLeakRate(w)>0)row.symptom='Течь масла · нарушена смазка'
+  if(key==='auto_11'&&item){row.value=clamp(brakeCondition(s)!);row.option=brakeOption(s);if(brakeFactor(w)<1)row.symptom='Тормозное усилие '+Math.round(brakeFactor(w)*100)+'%'}
   rows.push(row)
  }
  const wheels:WorkshopRow[]=wheelSlots.map(slot=>{
@@ -38,7 +40,8 @@ export function vehicleWorkshopView(w:World,id:string):VanWorkshopView|undefined
   return {key:'wheel-'+slot,label:wheelLabel[slot]+' · '+v.tyre,kind:'wheel',definitionId:wheelDef(s),option:wheelOption(slot,v.wheelGeneration?.[slot]??0),repairCap:part?Math.min(85,part.maxDurability??100):undefined,value,
    symptom:value===undefined?'Неизвестно':value===0?'Разрушено':value<35?'Снижает скорость':undefined}
  })
- rows.splice(known.length,0,{key:'engine',label:'Двигатель',kind:'engine',value:Math.floor(engineHealth(w)),symptom:oilFailure(w)==='engine'?'Не запускается':engineHealth(w)<65?'Ограничивает скорость':undefined},...wheels)
+ const brakes=rows.splice(known.indexOf('auto_11'),1)[0]
+ rows.splice(known.length-1,0,{key:'engine',label:'Двигатель',kind:'engine',value:Math.floor(engineHealth(w)),symptom:oilFailure(w)==='engine'?'Не запускается':engineHealth(w)<65?'Ограничивает скорость':undefined},...wheels,brakes)
  rows.push({key:'garage_08',label:'Бензин',kind:'fluid',value:v.fuel,maximum:55000},
   {key:'garage_10',label:'Моторное масло',kind:'fluid',value:v.oil,maximum:4500,symptom:oilPressure(w)<.6?'Низкое давление масла':oilLeakRate(w)>0?'Течь масла':undefined},
   {key:'garage_11',label:'Охлаждающая жидкость',kind:'fluid',value:v.coolant,maximum:6000})

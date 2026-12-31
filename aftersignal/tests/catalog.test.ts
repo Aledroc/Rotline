@@ -100,6 +100,7 @@ function exercise(d:ReturnType<typeof definition>){
   at(1)
   if(a==='install'){
    make('tools_04')
+   if(d.id==='auto_11')make('garage_01')
    if(d.tag==='auto'&&d.number>=14&&d.number<=16){make('garage_01');s.van.tyre=(['S','M','L'] as const)[d.number-14];for(const key of Object.values(s.van.wheels??{}))s.items[key].definitionId=d.id}
   }
   if(d.id==='garage_06'){make('garage_01');make('tools_04');if(s.van.wheels)s.items[s.van.wheels.fl].durability=40}

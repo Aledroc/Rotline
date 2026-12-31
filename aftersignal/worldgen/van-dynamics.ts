@@ -30,7 +30,7 @@ export function vanVelocity(v:VanMotion):XY{
  const yaw=normalizeYaw(v.yaw),speed=Number.isFinite(v.speed)?v.speed!:0
  return {x:Math.cos(yaw)*speed,y:Math.sin(yaw)*speed}
 }
-export function advanceVan(state:Position&VanMotion,input:XY,guard:VanGuard,maxSpeed=12,hz=20):VanPose{
+export function advanceVan(state:Position&VanMotion,input:XY,guard:VanGuard,maxSpeed=12,hz=20,brakeFactor=1,onBraking?:(energy:number)=>void):VanPose{
  const dt=1/hz,maxReverse=Math.min(vanPhysics.maxReverse,maxSpeed*.45)
  let current:VanPose={x:state.x,y:state.y,level:state.level??0,track:state.track,
   yaw:normalizeYaw(state.yaw),speed:clamp(Number.isFinite(state.speed)?state.speed!:0,-maxReverse,maxSpeed)}
@@ -47,8 +47,10 @@ export function advanceVan(state:Position&VanMotion,input:XY,guard:VanGuard,maxS
  }
  const changingGear=current.speed*target<0
  if(changingGear)target=0
- const acceleration=!hasInput?vanPhysics.idleBrake:
-  changingGear||Math.abs(target)<Math.abs(current.speed)?vanPhysics.brake:vanPhysics.accel
+ const braking=!hasInput||changingGear||Math.abs(target)<Math.abs(current.speed)
+ const grip=clamp(Number.isFinite(brakeFactor)?brakeFactor:1,.28,1)
+ const acceleration=braking?(!hasInput?vanPhysics.idleBrake:vanPhysics.brake)*grip:vanPhysics.accel
+ const previous=current.speed
  let speed=approach(current.speed,target,acceleration*dt)
  if(Math.abs(speed)<1e-7)speed=0
  const metres=(current.speed+speed)*dt*.5
@@ -69,5 +71,8 @@ export function advanceVan(state:Position&VanMotion,input:XY,guard:VanGuard,maxS
   if(!surface)return {...current,speed:0}
   current={...next,level:surface.level,track:surface.track}
  }
+ // Apply pad wear only for a completed, deliberately braked sweep. Hard
+ // geometry/stream stops return above and never impersonate a normal brake.
+ if(braking&&onBraking){const energy=previous*previous-speed*speed;if(energy>0)onBraking(energy)}
  return current
 }

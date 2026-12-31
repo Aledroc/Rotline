@@ -307,3 +307,6 @@ Project Zomboid household survival and CDDA item/crafting conceptual references.
 
 ### Q2.3/Q2.8 preservation
 Existing Rotline food, heat, recipe and ledger reused; original game values, no copied code.
+
+### Q2.2 physical brakes
+PZ [Max Damage](https://projectzomboid.com/blog/news/2017/10/max-damage/), CDDA [vehicle_move.cpp](https://github.com/CleverRaven/Cataclysm-DDA/blob/945e2d7ff9d6b1b961910c018f346a1ccaf99d0e/src/vehicle_move.cpp) and [veh_interact.cpp](https://github.com/CleverRaven/Cataclysm-DDA/blob/945e2d7ff9d6b1b961910c018f346a1ccaf99d0e/src/veh_interact.cpp) concept of actual deceleration and physical parts. Native swept motion, ledger and timed UseItem retained; fictional gameplay, no external code copied.

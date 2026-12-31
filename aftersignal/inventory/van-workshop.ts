@@ -1,6 +1,7 @@
 import type {World} from '../sim.ts'
 import type {Thing} from './model.ts'
 import {owned,wear,notify} from './actors.ts'
+import {brakeCondition,brakeFactor} from '../worldgen/van-brakes.ts'
 import {engineHealth,oilFilter,oilLeakRate,oilPressure} from '../worldgen/van-oil.ts'
 import {batteryFailure,beltCondition} from '../worldgen/van-electrical.ts'
 import {coolingTemperature,radiatorLeakRate} from '../worldgen/van-cooling.ts'
@@ -42,4 +43,13 @@ export function inspectVanOil(w:World,id:string){
  const hint=oilLeakRate(w)>0?' Течь.':oilPressure(w)<.6?' Давление низкое.':' Смазка в норме.'
  notify(w,id,summary+hint,9)
  const prefix='Осмотр смазки: ';p.notes=[...(p.notes??[]).filter(x=>!x.startsWith(prefix)),prefix+summary+hint].slice(-30)
+}
+
+export function inspectVanBrakes(w:World,id:string){
+ const s=w.store,p=w.players[id];if(!s||!p)return
+ const condition=brakeCondition(s)
+ const summary='Колодки '+(condition===undefined?'неизвестно':Math.floor(condition)+'%')+' · усилие '+Math.round(brakeFactor(w)*100)+'%.'
+ const hint=brakeFactor(w)<1?' Увеличен тормозной путь.':' Тормоза в норме.'
+ notify(w,id,summary+hint,9)
+ const prefix='Осмотр тормозов: ';p.notes=[...(p.notes??[]).filter(x=>!x.startsWith(prefix)),prefix+summary+hint].slice(-30)
 }
