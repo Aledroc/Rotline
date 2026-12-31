@@ -347,6 +347,8 @@ Final opt-in source 5798b4e3, CI52915510852 all 3 groups PASS (486/486 + real op
 
 **Q2.11d UI sound feedback:** source 393767b4, CI52920044947 build, 1 focused bounded-cue test and actual Chromium PASS. Four original short non-musical mechanical cues (tap/open/receipt OK/conflict), one shared existing AudioContext, max two local voices reserved from total32, cache four buffers, no world event/packet/server load. Native trusted clicks and actual keyboard modal actions, bounded dedup receipt, local separate F4 interface mute persisted; actual WebAudio analyser nonzero on keyboard and receipt, mute no sources. Digital measurement only, not physical listening. Owner requests full gameplay sounds; helper doing broad SFX after real base save bug; next remove debug sound rings while preserving audible events and correct camera cuts at wall/clear pane.
 
+**Q2.11e owner sound-wave correction:** source f44459be, CI52920577044 build, focused script check and real walking in Chromium PASS. Removed expanding debug ellipses for world sound events, not player identity ring, actual audio, damage/HUD, or AI hearing. Actual movement with live step event and zero sound-ring draw calls captured. No authority/network change. Owner 10:02 camera cut discontinuity priority next.
+
 ### Q2.12 · Меню, HUD, обучение, доступность (GDD-15) · PARTIAL
 
 **Навыки:** game-ui-ux, input-systems, game-feel, web-game-playtest.
