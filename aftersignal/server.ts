@@ -29,9 +29,11 @@ import {cfg,give,answer,lootRequest,doorRequest,district,spawnHero,stepRoom,clea
 import {traversable} from './worldgen/scene.ts'
 import {advancePopulationClock} from './infected/population.ts'
 import {createTickProfiler} from './profiling/tick.ts'
+import {makeSimDetail,simStages} from './profiling/sim-detail.ts'
 import {roomSnapshots} from './network/snapshots.ts'
 import {periodicCheckpoints} from './persistence/checkpoints.ts'
 const profiler=createTickProfiler()
+const profileSim=process.env.ROTLINE_PROFILE_SIM==='1'
 // 0/omitted means no fixed admission cap. A host may impose a measured capacity.
 const roomCapacity=Number(process.env.ROTLINE_ROOM_LIMIT??0)
 if(!Number.isSafeInteger(roomCapacity)||roomCapacity<0)throw Error('ROTLINE_ROOM_LIMIT must be a non-negative integer')
@@ -314,8 +316,12 @@ function step(){
  const hasWork=Object.values(w.players).filter(p=>p.job||p.packing||p.vital.job)
  const version=w.store!.rev,life=w.settlement.changes
  const simulationStart=profiler?performance.now():0
- stepRoom(w,inputs)
- if(profiler)profiler.sample('simulation',performance.now()-simulationStart)
+ const detail=profiler&&profileSim?makeSimDetail():undefined
+ stepRoom(w,inputs,detail)
+ if(profiler){
+  profiler.sample('simulation',performance.now()-simulationStart)
+  if(detail)for(const name of simStages)profiler.sample(`sim.${name}`,detail[name])
+ }
  if(hadProjectiles||life!==w.settlement.changes||hasWork.some(p=>!p.job&&!p.packing&&!p.vital.job)||version!==w.store!.rev)dirty=true
  if(dirty){
   const saveStart=profiler?performance.now():0

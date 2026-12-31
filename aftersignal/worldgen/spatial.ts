@@ -35,20 +35,27 @@ export function expand(b:Bounds,side:'north'|'south'|'east'|'west'){
   right:b.right+(side==='east'?n:0),top:b.top+(side==='north'?n:0)}
 }
 export type Traveller=XY & {vx?:number,vy?:number,driving?:boolean}
-export function interest(players:Traveller[],bounds:Bounds=worldBounds){
+export function interest(players:Traveller[],bounds:Bounds=worldBounds,includeWarm=true){
  const active=new Set<string>(),warm=new Set<string>()
- const add=(p:XY,r:number,target:Set<string>)=>{
-  const x=Math.floor(p.x/CELL),y=Math.floor(p.y/CELL)
+ // Exact union of the same cell windows, preserving first insertion order.
+ // Nearby peers and lead samples often share a centre: each window need only
+ // be enumerated once. Population uses active only and does not request tiles.
+ const activeCentres=new Set<string>(),warmCentres=new Set<string>()
+ const add=(p:XY,r:number,target:Set<string>,centres:Set<string>)=>{
+  const x=Math.floor(p.x/CELL),y=Math.floor(p.y/CELL),key=x+','+y
+  if(centres.has(key))return
+  centres.add(key)
   for(let i=x-r;i<=x+r;i++)for(let j=y-r;j<=y+r;j++)
    if(contains(bounds,{x:i*CELL,y:j*CELL}))target.add(i+','+j)
  }
  for(const p of players){
-  add(p,2,active)
-  add(p,4,warm)
+  add(p,2,active,activeCentres)
+  if(!includeWarm)continue
+  add(p,4,warm,warmCentres)
   const speed=Math.hypot(p.vx||0,p.vy||0)
   if(p.driving&&speed>0){
    const lead=Math.max(128,speed*6)
-   for(let d=0;d<=lead;d+=CELL/2)add({x:p.x+d*(p.vx||0)/speed,y:p.y+d*(p.vy||0)/speed},4,warm)
+   for(let d=0;d<=lead;d+=CELL/2)add({x:p.x+d*(p.vx||0)/speed,y:p.y+d*(p.vy||0)/speed},4,warm,warmCentres)
   }
  }
  return {active,warm}
@@ -104,3 +111,4 @@ export class SpatialIndex<T extends {bounds:Bounds}> {
   return [...found]
  }
 }
+

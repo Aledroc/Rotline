@@ -1,7 +1,8 @@
 import {monitorEventLoopDelay,performance} from 'node:perf_hooks'
+import type {SimStage} from './sim-detail.ts'
 
 type Metric = {count:number,p50:number,p95:number,p99:number,max:number}
-export type ProfileStage = 'tick'|'simulation'|'checkpoint'|'serialize'|'write'|'frame'|'network'|'checkpointAsync'
+export type ProfileStage = 'tick'|'simulation'|'checkpoint'|'serialize'|'write'|'frame'|'network'|'checkpointAsync'|`sim.${SimStage}`
 const round=(n:number)=>Math.round(n*100)/100
 function summarize(values:number[]):Metric {
  const list=values.slice().sort((a,b)=>a-b)

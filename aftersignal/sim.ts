@@ -1,6 +1,7 @@
 import {advanceAid} from './survival/aid.ts'
 import {attach,collapse,endOfLife,followTurned,movable,releaseDrag} from './survival/lifecycle.ts'
 import {canSprint,grip,metabolism} from './survival/conditions.ts'
+import type {SimDetail} from './profiling/sim-detail.ts'
 import {body,zones,vital,settlement,defaultRules,type Remains,type Rules} from './survival/model.ts'
 import {wound,bleed} from './survival/trauma.ts'
 import {emit,type Cue} from './sound/events.ts'
@@ -556,14 +557,14 @@ export function action(w:World,id:string,key:string,aim:Point,head=false,zone?:H
  }}
 export type Input=Point & {run:boolean,slow:boolean,quiet?:boolean,resist?:boolean,autoResist?:boolean,viewRadius?:number,tiles?:RegionStream}
 type Hero=ReturnType<typeof hero>
-export function stepRoom(w:World,inputs:Map<string,Input>){
+export function stepRoom(w:World,inputs:Map<string,Input>,detail?:SimDetail){
  if(!inputs.size)return
  const scale=!w.geo?20:inputs.size===1?12:8
  for(let i=0;i<scale;i++){
  const asleep=[...inputs.keys()].every(id=>w.players[id].wake>0)
  const preparing=w.campaign.uptime<4*hour
  const powered=w.charge>0,spoiled=w.spoiled
- tick(w,inputs)
+ tick(w,inputs,detail)
  if(!asleep||Object.values(w.players).some(p=>p.vital.down))return
  if((powered&&!w.charge)||spoiled!==w.spoiled||preparing&&w.campaign.uptime===4*hour||w.campaign.scheduled===w.t){
  for(const id of inputs.keys())w.players[id].wake=0
@@ -572,7 +573,8 @@ export function stepRoom(w:World,inputs:Map<string,Input>){
  if([...inputs.keys()].some(id=>!w.players[id].wake))return
  }
 }
-export function tick(w:World,inputs:Map<string,Input>){
+export function tick(w:World,inputs:Map<string,Input>,detail?:SimDetail){
+ const prepareStart=detail?performance.now():0
  if(w.power){
  w.charge-=loadWatts(w)/(3000*.9)
  if(w.charge<1e-8)w.charge=0
@@ -583,9 +585,13 @@ export function tick(w:World,inputs:Map<string,Input>){
  }
  w.t++
  advanceProjectiles(w)
- if(w.store&&w.t%20===0){decay(w);caravan(w)}
+ if(w.store&&w.t%20===0){const decayStart=detail?performance.now():0;decay(w);caravan(w);if(detail)detail.inventoryDecay+=performance.now()-decayStart}
  if(w.offers.length)w.offers=w.offers.filter(o=>o.until>w.t&&canGive(w,o.from,o.to,o.item))
+ const campaignStart=detail?performance.now():0
  updateCampaign(w);w.events=w.events.filter(e=>w.t-e.t<8)
+ if(detail)detail.campaign+=performance.now()-campaignStart
+ if(detail)detail.prepare+=performance.now()-prepareStart
+ const playerStart=detail?performance.now():0
  for(const [id,d] of inputs){
  const p=w.players[id],car=w.driver===id
  if(p.vital.deceased||!p.online)continue
@@ -680,8 +686,12 @@ export function tick(w:World,inputs:Map<string,Input>){
   if([450,750,1000,1350].some(at=>previous<at&&p.progress>=at))balanceWeapon(w,id,previous,oldHand)
  }
  if(p.notice&&p.notice.until<=w.t)delete p.notice
+ const gripPlayerStart=detail?performance.now():0
  grip(w,id)
+ if(detail)detail.playerGrip+=performance.now()-gripPlayerStart
+ const bleedStart=detail?performance.now():0
  bleed(w,id)
+ if(detail)detail.playerBleed+=performance.now()-bleedStart
  if(p.hp<=0){collapse(w,id);continue}
  const leg=Math.max(...p.body.slice(6).map(z=>z.trauma))
  if(p.wake&&(d.x||d.y||!canSleep(w,p)))p.wake=0
@@ -692,9 +702,13 @@ export function tick(w:World,inputs:Map<string,Input>){
  const speed=(p.vital.drag?.7:d.quiet?.9:d.slow?1.7:p.carry.cart?2.45:sprint?cfg.run:p.bag.power_05?2.7:cfg.walk)*(ratio>1?.85:1)
  const injured=p.body.some(z=>z.loss>=.5)
  const {x,y}=p
- if(!held(w,id))move(w,p,d,car?cfg.drive:speed*(injured?.75:1)*(leg>=45&&(p.support??0)<=w.t?.65:1)*(p.food<25&&p.bag.power_05?.9:1),car,d.tiles,p.carry.cart)
+ const playerMoveStart=detail?performance.now():0
+ // move() itself immediately returns for zero input; do not scan the mob
+ // list for a possible locked grasp unless movement can actually occur.
+ if((d.x||d.y)&&!held(w,id))move(w,p,d,car?cfg.drive:speed*(injured?.75:1)*(leg>=45&&(p.support??0)<=w.t?.65:1)*(p.food<25&&p.bag.power_05?.9:1),car,d.tiles,p.carry.cart)
  const moving=!car&&(p.x!==x||p.y!==y)
  trackProgress(w,id,x,y,car,sprint,d.slow)
+ if(detail)detail.playerMove+=performance.now()-playerMoveStart
  if(p.aiming&&!p.swing&&!p.push&&!car){
   p.weaponYaw=turnToward(p.weaponYaw??p.motion.yaw,p.aimYaw??p.motion.yaw,weaponTurnStep)
   p.motion.yaw=p.weaponYaw
@@ -710,7 +724,9 @@ export function tick(w:World,inputs:Map<string,Input>){
   if(p.torchId&&w.store?.items[p.torchId]){w.store.items[p.torchId].active=false;delete p.torchId}
  }
  if(p.mark&&p.mark.until<=w.t)delete p.mark
+ const metabolismStart=detail?performance.now():0
  metabolism(w,id,moving,moving&&sprint)
+ if(detail)detail.metabolism+=performance.now()-metabolismStart
  if(p.wake&&w.t>=p.wake)p.wake=0
  if(p.hp<=0){collapse(w,id);continue}
  if(p.vital.drag){
@@ -720,12 +736,17 @@ export function tick(w:World,inputs:Map<string,Input>){
  }
  if(car)Object.assign(w.sites[1],{x:p.x,y:p.y,track:p.track})
  }
+ if(detail)detail.players+=performance.now()-playerStart
+ const mobStart=detail?performance.now():0
  // The synchronous mob loop cannot add or remove a player; keep ordered actor references.
  // HP/online/driver conditions are still read for every body after each attack.
  const playerEntries=Object.entries(w.players)
  for(const z of w.mobs){
+ const stockStart=detail?performance.now():0
  if(z.lootRoot)followStock(w,z)
+ if(detail)detail.stock+=performance.now()-stockStart
  if(z.cool)z.cool--
+ const hearingStart=detail?performance.now():0
  for(const event of w.events){
   if(event.seq<=(z.heardSeq??0))continue
   z.heardSeq=event.seq
@@ -733,9 +754,13 @@ export function tick(w:World,inputs:Map<string,Input>){
   const arrival=hear(w,event,z)
   if(arrival)z.heard={...arrival,until:w.t+160,seq:event.seq}
  }
+ if(detail)detail.mobHearing+=performance.now()-hearingStart
  if(falling(w,z)){cancelStair(z);continue}
  if(z.stagger&&w.t<z.stagger){cancelStair(z);clearGrasp(w,z);continue}
- if(advanceGrasp(w,z,inputs)||z.stagger&&w.t<z.stagger){cancelStair(z);continue}
+ const gripStart=detail?performance.now():0
+ const grasping=advanceGrasp(w,z,inputs)||z.stagger&&w.t<z.stagger
+ if(detail)detail.mobGrasp+=performance.now()-gripStart
+ if(grasping){cancelStair(z);continue}
  if(z.callAt&&w.t>=z.callAt)call(w,z,false)
  if(z.strike){
  cancelStair(z)
@@ -759,6 +784,7 @@ export function tick(w:World,inputs:Map<string,Input>){
  }
  z.strike=undefined
  }
+ const perceptionStart=detail?performance.now():0
  let focus=w.geo?detect(w,z,playerEntries):undefined
  if(!w.geo){
   let nearest=13
@@ -768,33 +794,48 @@ export function tick(w:World,inputs:Map<string,Input>){
    if(d<nearest&&visible(w,z,a)){nearest=d;focus=id}
   }
  }
+ if(detail)detail.mobPerception+=performance.now()-perceptionStart
  const p=focus?w.players[focus]:undefined
+ const passageStart=detail?performance.now():0
  if(p){cancelStair(z);call(w,z,true);alertGroup(w,z)}
- if(!p&&bashHeardDoor(w,z)){cancelStair(z);continue}
+ if(!p&&bashHeardDoor(w,z)){if(detail)detail.mobPassage+=performance.now()-passageStart;cancelStair(z);continue}
  if(p)delete z.doorAttack
- if(!p&&advanceStair(w,z))continue
+ if(!p&&advanceStair(w,z)){if(detail)detail.mobPassage+=performance.now()-passageStart;continue}
  const passage=!p?soundRoute(w,z):undefined
+ if(detail)detail.mobPassage+=performance.now()-passageStart
  if(passage?.advanced)continue
  const remembered=z.heard&&z.heard.until>w.t&&dist(z,z.heard)>.85?z.heard:undefined
  const legacy=!w.geo&&w.noise.end>w.t&&(w.noise.level??0)===(z.level??0)&&dist(w.noise,z)<28?w.noise:undefined
  const search=!p&&!remembered&&w.geo?searchLastSeen(w,z):undefined
  const q=w.geo?p??passage?.point??remembered??search:legacy??p
+ const threatStart=detail?performance.now():0
  observeThreat(w,z,q===p?focus:undefined,playerEntries)
+ if(detail)detail.mobThreat+=performance.now()-threatStart
  if(!q)continue
  if(q===p&&!z.cool&&!z.arms?.every(damage=>damage>=45)&&dist(z,p)<=1.25&&visible(w,z,p,false)){
  const dx=p.x-z.x,dy=p.y-z.y,len=Math.hypot(dx,dy)
  z.strike={start:w.t,target:focus!,x:len?dx/len:1,y:len?dy/len:0,hit:false}
  }else if(dist(z,q)>(passage?.point===q ? .16 : .85)){
-  const before={...z}
+  const beforeX=z.x,beforeY=z.y
+  const pathStart=detail?performance.now():0
   const heading=infectedDirection(w,z,q)
   if(heading)move(w,z,heading,pace(w,z,!!p))
+  if(detail)detail.mobMove+=performance.now()-pathStart
+  const stockStart=detail?performance.now():0
   if(z.lootRoot)followStock(w,z)
-  if(z.sight&&dist(z,before)>.001)z.sight.yaw=Math.atan2(z.y-before.y,z.x-before.x)
-  if(w.t%20===0&&dist(z,before)>.02)recordTrace(w,z)
+  if(detail)detail.stock+=performance.now()-stockStart
+  const moved=Math.hypot(z.x-beforeX,z.y-beforeY)
+  if(z.sight&&moved>.001)z.sight.yaw=Math.atan2(z.y-beforeY,z.x-beforeX)
+  if(w.t%20===0&&moved>.02)recordTrace(w,z)
  }
  }
+ if(detail)detail.mobs+=performance.now()-mobStart
+ const populationStart=detail?performance.now():0
  populationStep(w,inputs)
+ if(detail)detail.population+=performance.now()-populationStart
+ const lifeStart=detail?performance.now():0
  endOfLife(w)
+ if(detail)detail.lifecycle+=performance.now()-lifeStart
 }
 
 
@@ -891,3 +932,4 @@ export function district(key:string,scene?:Scene,rules?:Rules){
  checkLots(w)
  return w
 }
+

@@ -1,6 +1,7 @@
 import type {Input,Mob,World} from '../sim.ts'
 import {clear,dist,visible} from '../sim.ts'
 import {followStock,populate} from './origin.ts'
+import {rankPopulationGroups} from './population-rank.ts'
 import {floorOf} from '../interiors/layout.ts'
 import {world as worldPoint} from '../interiors/geometry.ts'
 import {between,cells,cellId,CELL,grow,interest,stream,type Bounds} from '../worldgen/spatial.ts'
@@ -515,7 +516,7 @@ export function populationStep(w:World,inputs?:Map<string,Input>){
  if(!players.length)return
  const nearScreen=(point:Position)=>observers.some(({player,radius})=>dist(player,point)<=radius+64)
  const nearSegment=(a:Position,b:Position)=>observers.some(({player,radius})=>distance2(player,a,b)<=(radius+64)**2)
- const {active}=interest(players,scene.map.header.bounds)
+ const {active}=interest(players,scene.map.header.bounds,false)
  advanceGroups(w,population,active,nearScreen,nearSegment)
  let changed=false
  const live:Mob[]=[]
@@ -530,14 +531,9 @@ export function populationStep(w:World,inputs?:Map<string,Input>){
  }
  if(changed)w.mobs=live
  let allowance=4
- const groups=Object.values(population.groups).filter(g=>
+ const groups=rankPopulationGroups(Object.values(population.groups).filter(g=>
   (active.has(g.cell)&&g.pending.length)||Object.values(g.pendingMembers??{}).some(m=>active.has(cellId(m))||nearScreen(m))||
-  g.dormant.some(m=>active.has(cellId(m))||nearScreen(m)))
-  .sort((a,b)=>{
-   const center=(g:PopulationGroup)=>{const box=cellBounds(g.cell);return {x:box.left+32,y:box.bottom+32}}
-   const nearest=(g:PopulationGroup)=>Math.min(...players.map(p=>dist(p,center(g))))
-   return nearest(a)-nearest(b)||a.id.localeCompare(b.id)
-  })
+  g.dormant.some(m=>active.has(cellId(m))||nearScreen(m))),players)
  const start=groups.length?(cursors.get(w)??0)%groups.length:0
  let examined=0
  for(let i=0;i<Math.min(groups.length,8);i++){
@@ -701,3 +697,4 @@ export function validatePopulation(w:World){
   }
  }
 }
+
