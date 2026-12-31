@@ -27,6 +27,8 @@ import {createServer as vite} from 'vite'
 import {locationKey,legacyLocationKey} from "./earth.ts"
 import {cfg,give,answer,lootRequest,doorRequest,district,spawnHero,stepRoom,action,type Input,type World} from './sim.ts'
 import {advancePopulationClock} from './infected/population.ts'
+import {createTickProfiler} from './profiling/tick.ts'
+const profiler=createTickProfiler()
 const app=process.env.SIM_ONLY?undefined:await vite({server:{fs:{deny:['**/*.osm.pbf','**/*world.json*','**/.env*','**/.git/**']},middlewareMode:true,hmr:false,ws:{port:Number(process.env.PORT||5173)+10000,host:'127.0.0.1'}},appType:'spa'})
 const points=directory(process.env.SAVE||'world.json')
 const server=createServer(async (req,res)=>{
@@ -89,8 +91,13 @@ function spawn(role:string,profile?:Profile){
 }
 const inputs=new Map<string,Input>()
 function commit(path:string){
- writeFileSync(path+'.tmp',JSON.stringify(w),{flush:true})
+ const started=profiler?performance.now():0
+ const data=JSON.stringify(w)
+ if(profiler)profiler.sample('serialize',performance.now()-started)
+ const writing=profiler?performance.now():0
+ writeFileSync(path+'.tmp',data,{flush:true})
  renameSync(path+'.tmp',path)
+ if(profiler)profiler.sample('write',performance.now()-writing)
 }
 function save(){
  commit(file)
@@ -255,10 +262,19 @@ function step(){
  const prev=w.t,hadProjectiles=w.projectiles.length>0
  const hasWork=Object.values(w.players).filter(p=>p.job||p.packing||p.vital.job)
  const version=w.store!.rev,life=w.settlement.changes
+ const simulationStart=profiler?performance.now():0
  stepRoom(w,inputs)
+ if(profiler)profiler.sample('simulation',performance.now()-simulationStart)
  if(hadProjectiles||life!==w.settlement.changes||hasWork.some(p=>!p.job&&!p.packing&&!p.vital.job)||version!==w.store!.rev)dirty=true
- if(dirty||Math.floor(prev/20)!==Math.floor(w.t/20)){save();dirty=false}
+ if(dirty||Math.floor(prev/20)!==Math.floor(w.t/20)){
+  const saveStart=profiler?performance.now():0
+  save();dirty=false
+  if(profiler)profiler.sample('checkpoint',performance.now()-saveStart)
+ }
+ const commonStart=profiler?performance.now():0
  const msg=commonFrame(w)
+ if(profiler)profiler.sample('frame',performance.now()-commonStart)
+ const networkStart=profiler?performance.now():0
  for(const [ws,id] of clients){
   if(ws.readyState!==1||ws.bufferedAmount>=65536)continue
   const input=inputs.get(id)!
@@ -286,11 +302,15 @@ function step(){
    ws.send(JSON.stringify({inventory:inventoryView(w,id)}))
    screen.rev=w.store!.rev
   }
-  ws.send(worldFrame(w,id,msg,applied.get(ws)))
+  const frameStart=profiler?performance.now():0
+  const frame=worldFrame(w,id,msg,applied.get(ws))
+  if(profiler){profiler.sample('frame',performance.now()-frameStart);profiler.wire(Buffer.byteLength(frame))}
+  ws.send(frame)
  }
+ if(profiler)profiler.sample('network',performance.now()-networkStart)
 
 }
-return {join,step,rules:w.rules}
+return {join,step,rules:w.rules,load:()=>({clients:clients.size,mobs:w.mobs.length})}
 }
 
 const rooms=new Map<string,ReturnType<typeof room>>()
@@ -313,5 +333,13 @@ sockets.on('connection',async(ws,req)=>{
   ws.close(4003,'Region unavailable')
  }
 })
-setInterval(()=>{for(const r of rooms.values())r.step()},process.env.SIM_ONLY && process.env.FAST_TEST ? 6 : 1000/cfg.hz)
+setInterval(()=>{
+ const started=profiler?performance.now():0
+ let clients=0,mobs=0
+ for(const r of rooms.values()){
+  r.step()
+  if(profiler){const load=r.load();clients+=load.clients;mobs+=load.mobs}
+ }
+ if(profiler&&rooms.size){profiler.population(rooms.size,clients,mobs);profiler.tick(performance.now()-started)}
+},process.env.SIM_ONLY && process.env.FAST_TEST ? 6 : 1000/cfg.hz)
 server.listen(Number(process.env.PORT||5173),'127.0.0.1',()=>console.log('После сигнала • http://127.0.0.1:'+ (process.env.PORT||5173)))
