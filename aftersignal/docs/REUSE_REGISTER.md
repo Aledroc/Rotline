@@ -269,3 +269,6 @@ OpenStreetMap [Overpass API](https://wiki.openstreetmap.org/wiki/Overpass_API), 
 
 ### Q2 OSM vertical geometry
 [OSM building:levels](https://wiki.openstreetmap.org/wiki/Key:building:levels), [min_level](https://wiki.openstreetmap.org/wiki/Key:building:min_level), [Simple 3D Buildings](https://wiki.openstreetmap.org/wiki/Simple_3D_Buildings). Native solid stacking/stair layout; metadata differentiates explicit tag, height estimate, default, legacy and model. Existing packed plans preserved, true tagged underground structures not invented above ground.
+
+### Q2 PZ two-pane inventory
+[The New UI](https://projectzomboid.com/blog/news/2012/08/the-new-ui-pack-up-undead-troubles-in-an-old-kit-bag/) demonstrates reveal/hide on hover; [Reloaded](https://projectzomboid.com/blog/news/2019/07/reloaded/) describes equipment and bag interactions. Reused Rotline authoritative item/parent/revision transfer, original native icons and CSS; no PZ art or code. Actual two-profile browser evidence as above.
