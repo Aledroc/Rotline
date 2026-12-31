@@ -1,0 +1,217 @@
+/** Rotline Q1.1. Original local-space ink shapes; no external artwork.
+ * Units are artwork pixels (20 per screen metre). Each actor is placed by
+ * the ordinary world depth queue. No rendering state is sent to the server. */
+import type {Mob} from '../sim.ts'
+import type {HitZone} from './body.ts'
+import type {Form} from './forms.ts'
+
+type Pair=[number,number]
+type Motion={x:number,y:number,level:number,yaw:number,travel:number,speed:number,seed:number,t:number}
+type Shape={form:Form,coat:string,edge:string,pants:string,detail:number,build:number,scar:number}
+type Pose={shape:Shape,dir:number,phase:number,gait:number,ground:number,reach:number,call:boolean,attack:boolean,wound:number,private:boolean}
+type Joint={hip:Pair,chest:Pair,head:Pair,shoulder:Pair[],elbow:Pair[],hand:Pair[],knee:Pair[],foot:Pair[],side:number,sideScale:number,depth:number,forward:number}
+type Surface=CanvasRenderingContext2D|OffscreenCanvasRenderingContext2D
+const TAU=Math.PI*2,ink='#263036',skin='#a3a088',shadowSkin='#757b68',hair='#443e39'
+const cacheMax=512,cell=64,pivotX=32,pivotY=51
+const style:Record<Form,[string,string,string,number,number]>={
+ ordinary:['#766759','#ab9575','#49504a',0,1],
+ fresh:['#9c5946','#c58362','#384447',1,.84],
+ limping:['#69737d','#a6aaa2','#554c45',2,.91],
+ heavy:['#776449','#b39764','#424847',3,1.27],
+ crawling:['#67786a','#9ca68c','#514d40',4,.94],
+ caller:['#805f61','#b99886','#454951',5,.88]
+}
+const kits=new Map<string,Shape>()
+const clamp=(n:number,lo:number,hi:number)=>Math.min(hi,Math.max(lo,n))
+function hash(key:string){let n=2166136261;for(let i=0;i<key.length;i++)n=Math.imul(n^key.charCodeAt(i),16777619);return n>>>0}
+function kit(m:Mob,seed:number):Shape{
+ const form=m.form&&Object.hasOwn(style,m.form)?m.form:'ordinary',scar=seed%2
+ const role=m.origin==='medical'||m.origin==='patient'?1:m.origin==='technician'?2:m.origin==='officer'?3:0
+ const key=form+':'+role+':'+scar
+ let s=kits.get(key)
+ if(!s){const [coat,edge,pants,detail,build]=style[form];s={form,coat,edge,pants,detail,build,scar}
+  if(role===1){s.coat='#82958c';s.edge='#b4c6b7'}else if(role===2){s.coat='#716346';s.edge='#b99a61'}else if(role===3){s.coat='#576c77';s.edge='#96a7a5'}
+  kits.set(key,s)
+ }
+ return s
+}
+function pose(m:Mob,v:Motion,t:number,camera:number,privacy:boolean):Pose{
+ let yaw=v.yaw
+ if(m.strike){const dx=m.strike.x,dy=m.strike.y;if(dx*dx+dy*dy>.001)yaw=Math.atan2(dy,dx)}
+ const shape=kit(m,v.seed),dir=(Math.round((yaw+Math.PI/4+camera*Math.PI/2)*4/Math.PI)%8+8)%8
+ const rush=(m.rushUntil??0)>t,move=v.speed>.045,gait=move?(rush?2:1):0
+ const phase=move?Math.floor(v.travel*8+(v.seed%8))%8:0
+ const ground=m.fallUntil!=null?Math.round(4*clamp(1-(m.fallUntil-t)/14,0,1)):m.form==='crawling'?4:0
+ const elapsed=m.strike?t-m.strike.start:-1
+ const reach=m.grab?3:elapsed<0?m.bashing?2:0:elapsed<7?1:elapsed<13?3:elapsed<20?2:0
+ const level=(d:number)=>d>=45?2:d>0?1:0
+ const wound=level(m.arms?.[0]??0)+3*level(m.arms?.[1]??0)+9*level(m.legs?.[0]??0)+27*level(m.legs?.[1]??0)
+ return {shape,dir,phase,gait,ground,reach,call:!!m.callAt,attack:!!m.bashing||elapsed>=0&&elapsed<13,wound,private:privacy}
+}
+function joints(p:Pose):Joint{
+ const a=p.dir*Math.PI/4,s=Math.sin(a),d=Math.cos(a),ground=p.ground/4,limp=p.shape.form==='limping',heavy=p.shape.form==='heavy'
+ const step=Math.sin(p.phase*Math.PI/4)*(p.gait?1:0),swing=step*(p.gait===2?5:3)
+ const sway=(limp?1.1:.55)*step,bob=Math.abs(step)*(p.gait===2?1.6:.8)
+ const hip:Pair=[sway-s*5*ground,-17.5+12*ground-bob]
+ const lean=(heavy?2.45:limp?3.1:p.shape.form==='caller'?1.5:2.05)+(p.gait===2?2.45:0)+ground*8+p.reach*.5
+ const chest:Pair=[hip[0]+s*lean,hip[1]-10.5+(heavy?1.5:0)+ground*6+d*ground*1.6]
+ const head:Pair=[chest[0]+s*(1.8+ground*4),chest[1]-8+(p.call?-1:0)+ground*4+d*ground*1.6]
+ const shoulder:Pair[]=[],elbow:Pair[]=[],hand:Pair[]=[],knee:Pair[]=[],foot:Pair[]=[]
+ for(let i=0;i<2;i++){
+  const h=i?-1:1,sd=h*d,fo=d*step,hipSide=h*3.1
+  const side=h*5.7*p.shape.build
+  const sh:Pair=[chest[0]+d*side,chest[1]+1-s*side*.31+(limp&&i===1?1.6:0)],drag=limp&&i===1?.40:1
+  const kt:Pair=[hip[0]+d*hipSide+s*(swing*h*drag*.56-ground*5),hip[1]+8.2-s*hipSide*.31-d*ground*2.7+fo*h*.7-ground*5.5]
+  const ft:Pair=[hip[0]+d*hipSide+s*(swing*h*drag-ground*9),-1-Math.max(0,step*h)*2*drag-s*hipSide*.31-d*ground*2]
+  const armReach=2.3+p.reach*2.7+(p.gait===2?2:0),back=p.reach?0:swing*h
+  const el:Pair=[sh[0]+sd*1.8+s*(armReach*.48-back*.45),sh[1]+6.2-Math.abs(back)*.3-ground*.9+d*armReach*.18]
+  const ha:Pair=[el[0]+s*(armReach-back)+sd*.45,el[1]+4.3-p.reach*1.7-(p.call?3:0)+d*armReach*.20+ground*1.2]
+  shoulder.push(sh);elbow.push(el);hand.push(ha);knee.push(kt);foot.push(ft)
+ }
+ return {hip,chest,head,shoulder,elbow,hand,knee,foot,side:s<0?-1:1,sideScale:s,depth:Math.abs(d),forward:d}
+}
+function poly(c:Surface,color:string,xy:number[],line=0){
+ c.beginPath();c.moveTo(xy[0],xy[1]);for(let i=2;i<xy.length;i+=2)c.lineTo(xy[i],xy[i+1]);c.closePath()
+ c.fillStyle=color;c.fill();if(line){c.lineWidth=line;c.strokeStyle=ink;c.stroke()}
+}
+function limb(c:Surface,a:Pair,b:Pair,wa:number,wb:number,color:string){
+ const dx=b[0]-a[0],dy=b[1]-a[1],l=Math.sqrt(dx*dx+dy*dy)||1,nx=dy/l,ny=-dx/l
+ poly(c,color,[a[0]-nx*wa,a[1]-ny*wa,a[0]+nx*wa,a[1]+ny*wa,b[0]+nx*wb,b[1]+ny*wb,b[0]-nx*wb,b[1]-ny*wb],.75)
+}
+function inkBody(c:Surface,p:Pose,j:Joint){
+ const {hip,chest,head,side,sideScale:s,forward:f}=j,{coat,edge,pants,detail,build,scar}=p.shape
+ const front=f>=0,far=s>=0?0:1,near=1-far
+ const leg=(i:number)=>{
+  const sign=i?-1:1,injury=Math.floor(p.wound/(i?27:9))%3
+  const root:Pair=[hip[0]+f*sign*2.7,hip[1]-s*sign*.85],k=j.knee[i],foot=j.foot[i]
+  limb(c,root,k,2.1*build,1.8*build,pants)
+  limb(c,k,foot,1.85*build,i===0&&detail===2?1.3:1.55,far===i?'#394242':pants)
+  const x=foot[0],y=foot[1]
+  poly(c,'#373937',[x-2.3,y-2.6,x+1.6,y-2.5,x+2.6+s*2.1,y-.6+f*.8,x+s*2.5,y+1.3+f*.65,x-2.6,y+.7],.78)
+  if(detail===2&&i===1||injury){
+   limb(c,k,[k[0]+(x-k[0])*.34,k[1]+(y-k[1])*.34],2.1,1.9,injury&&!p.private?(injury===2?'#803e37':'#a35a4b'):'#b5aa8b')
+  }
+ }
+ const arm=(i:number)=>{
+  const sh=j.shoulder[i],el=j.elbow[i],ha=j.hand[i],injury=Math.floor(p.wound/(i?3:1))%3
+  limb(c,sh,el,build*(detail===3?2.9:2),detail===1?1.45:1.8,i===far?'#585a50':coat)
+  const sleeve:Pair=[el[0]+(ha[0]-el[0])*.43,el[1]+(ha[1]-el[1])*.43]
+  limb(c,el,ha,1.6,1.06,injury&&!p.private?'#965346':i===far?shadowSkin:skin)
+  if(detail!==1&&detail!==4)limb(c,el,sleeve,1.78,1.55,coat)
+  if(p.attack&&i===near)limb(c,sh,[sh[0]*.5+el[0]*.5,sh[1]*.5+el[1]*.5],1.2,.92,'#c38c52')
+  if(injury&&p.private)limb(c,el,sleeve,1.75,1.45,'#c6ba9b')
+  const x=ha[0],y=ha[1]
+  poly(c,i===far?shadowSkin:skin,[x-1.6,y-.9,x+1.2,y-1.3,x+2.2+s,y+.8,x+1.8+s,y+2.1,x+.3,y+1.2,x-.7,y+2,x-1.6,y+1.4],.65)
+ }
+ leg(far);leg(near);arm(far)
+ const w=build*(4.4+2.15*j.depth),[x,y]=chest,[hx,hy]=hip
+ // Independent cuts: split rain shell, rolled singlet, asymmetrical long coat,
+ // dockworker's apron, torn smock and a high-necked caller's shawl.
+ limb(c,[head[0],head[1]+2.9],[x,y+.4],1.9,2.45,shadowSkin)
+ if(detail===3)poly(c,'#635a4a',[x-w-1.6,y+1.6,x-w+1.7,y-3.05,x+w*.63,y-3.3,x+w+1.75,y+.95,x+w*.78,y+3,x-w*.58,y+2.6],.78)
+ const long=[1,0,3.8,2.6,1.7,2.4][detail],collar=detail===5?2.8:0
+ poly(c,coat,[x-w,y+1.2,x-w*.62,y-1.85,x-1-s,y-2.35-collar,x+2,y-1.6-collar,x+w*.75,y-1,x+w+1,y+2.2,hx+w*.85,hy+long,hx+w*.25,hy+long+.9,hx-.3,hy+long-1.2,hx-w*.54,hy+long+2*(detail===2?1:0),hx-w*.79,hy+long-.4],1)
+ poly(c,'#26373855',[x-w,y+1.6,x-w*.48,y+2.7,hx-w*.12,hy+long-.7,hx-w*.75,hy+long-.2])
+ if(detail===0){ // unbuttoned cardigan, contrasting edge/pocket
+  poly(c,edge,[x+s*1.1,y-.5,x+s*1.1+2,y+.2,hx+1,hy-.4,hx-.6,hy+1]);poly(c,pants,[x-w*.6,y+5,x-1.8,y+5.5,x-2,y+7.5,x-w*.66,y+7])
+ }else if(detail===1){ // high shoulder straps and torn runner's sash
+  poly(c,edge,[x-w+1,y+1,x-w+3,y,x+w-1,y+6,x+w-1,y+8]);poly(c,'#4c6059',[hx-3,hy-2,hx+w*.86,hy-1,hx+w*.7,hy+1,hx-3,hy+.2])
+ }else if(detail===2){
+  poly(c,edge,[x-w*.4,y-.6,x+1,y+.3,hx-.6,hy+long,hx-2.35,hy+long-1.3]);poly(c,'#4d5055',[hx-4,hy-.4,hx-.1,hy-1.1,hx-1,hy+long-1.1,hx-4.1,hy+long])
+ }else if(detail===3){
+  poly(c,edge,[x-w*.55,y,x-w*.23,y,x-w*.03,y+3,x+w*.43,y+2.4,x+w*.54,y,hx+w*.7,hy+long,hx-w*.53,hy+long]);poly(c,'#6e563c',[x-w*.18,y+6,x+w*.41,y+5.7,x+w*.34,y+8.8,x-w*.2,y+8.7])
+ }else if(detail===4){
+  poly(c,edge,[x-w,y+2,x-1,y-.8,x+w*.75,y+2.3,x+w*.42,y+4.4,x-2,y+1.8,x-w+1,y+4])
+ }else{
+  poly(c,edge,[x-w-1,y+1.1,x-1,y-2.4,x+w*.8,y-.8,x+w+1.1,y+3.1,x+w*.13,y+1.6,hx+2.5,hy-1.2,x-2,y+1.5,x-w*.8,y+4])
+ }
+ const [xx,yy]=head,hw=(detail===3?4.7:4.15)*(1-.11*Math.abs(s)),hh=detail===5?5.25:4.7
+ poly(c,front?skin:shadowSkin,[xx-hw,yy-hh*.48,xx-hw*.7,yy-hh,xx+hw*.46,yy-hh*1.07,xx+hw,yy-hh*.42,xx+hw,yy+1.5,xx+hw*.4+s*.6,yy+hh,xx-hw*.38+s*.5,yy+hh*.88,xx-hw,yy+1.2],.88)
+ if(detail!==1)poly(c,hair,[xx-hw,yy-1,xx-hw+.5,yy-hh+.6,xx-1.7,yy-hh-.9,xx+hw-.9,yy-hh+.1,xx+hw+.3,yy-2,xx+hw*(s<0?.85:.35),yy-1.9+(front?0:2),xx-s,yy-3+(front?0:3),xx-hw*.6,yy-.9+(front?0:2)])
+ if(detail===0||detail===4){ // loose, hanging locks below the crown
+  poly(c,hair,[xx-hw*.7,yy-hh*.48,xx+hw*.3,yy-hh*.78,xx+hw*.64,yy-hh*.32,xx+hw*.3,yy+.5,xx,yy-.85,xx-1.35,yy+.95,xx-1.45,yy-1.3,xx-hw*.75,yy-.45])
+ }else if(detail===1){ // closely cropped hair, with a bare temple
+  poly(c,'#747565',[xx-hw*.81,yy-hh*.57,xx-2,yy-hh*1.03,xx+hw*.49,yy-hh,xx+hw*.78,yy-hh*.62,xx+s,yy-hh*.48])
+ }else if(detail===2){ // displaced knitted cap
+  poly(c,'#555b62',[xx-hw-1,yy-2.1,xx-hw+.1,yy-hh-.9,xx+1,yy-hh-1.75,xx+hw,yy-hh*.74,xx+hw+1,yy-1.85,xx+s*1.35,yy-2.65,xx-hw*.51,yy-.75],.65)
+ }else if(detail===3){ // broad weathered brow
+  poly(c,'#625f50',[xx-hw-.2,yy-1.1,xx-hw+.1,yy-2.7,xx+hw*.78,yy-2.4,xx+hw+.3,yy-.9,xx,yy-1.7])
+ }
+ if(f>-.6){
+  poly(c,shadowSkin,[xx-hw*.6,yy+.85,xx-hw*.06,yy+.9,xx+s*.5,yy+2.5,xx-hw*.39,yy+3.1])
+  if(scar&&p.shape.form!=='heavy')poly(c,'#816c63',[xx+hw*.6,yy-.9,xx+hw*.79,yy-.45,xx+hw*.4,yy+2.1,xx+hw*.29,yy+1.2])
+
+  poly(c,'#574d40',[xx+s*1.7-1.25,yy-.9,xx+s*1.7+1.7,yy-.7,xx+s*2+.7,yy+.5,xx+s*2-1.1,yy+.5])
+  if(j.depth>.6&&front)poly(c,'#655746',[xx-2.85,yy-1.05,xx-1.35,yy-.9,xx-1.4,yy+.1,xx-2.7,yy+.3])
+  if(p.call||detail===5)poly(c,'#5b463e',[xx+s-1.35,yy+1.8,xx+s+1.65,yy+1.7,xx+s+.9,yy+(p.call?4.4:3.1),xx+s-1,yy+3.2])
+ }else if(scar){
+  poly(c,'#777260',[xx-1,yy-3.1,xx+1,yy-3.4,xx+2.4,yy-1.2,xx+.4,yy-1.4])
+ }
+ arm(near)
+}
+function offsets(p:Pose,j:Joint){
+ const lerp=(a:Pair,b:Pair,f:number):Pair=>[a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f]
+ return [j.head,lerp(j.chest,j.hip,.43),lerp(j.elbow[0],j.shoulder[0],.25),lerp(j.elbow[1],j.shoulder[1],.25),j.knee[0],j.knee[1]]
+}
+const zones:HitZone[]=['head','torso','leftArm','rightArm','leftLeg','rightLeg']
+type Tile={image:HTMLCanvasElement|OffscreenCanvas,j:Joint}
+export function infectedRenderer(){
+ let tracks=new Map<string,Motion>(),current=new WeakMap<Mob,Motion>(),prevTick=-1
+ const frames=new Map<string,Tile>()
+ function reset(){tracks.clear();current=new WeakMap();prevTick=-1}
+ /** Only public motion is observed. Offscreen/dormant removals are never
+  * misinterpreted as deaths; they are simply forgotten on the next snapshot. */
+ function observe(mobs:Mob[],t:number){
+  if(t<prevTick)reset()
+  const next=new Map<string,Motion>(),fresh=new WeakMap<Mob,Motion>()
+  for(let i=0;i<mobs.length;i++){
+   const m=mobs[i],key=m.uid??m.remains??('legacy:'+i),last=tracks.get(key),level=m.level??0
+   const dt=last?t-last.t:0,dx=last?m.x-last.x:0,dy=last?m.y-last.y:0,dist=Math.hypot(dx,dy)
+   const clean=!!last&&last.level===level&&dt>=0&&dt<=16&&dist<=Math.max(.35,dt*.35)
+   const seed=last?.seed??hash(key),travel=clean?last!.travel+dist*(m.form==='crawling'?.91:m.form==='limping'?.86:.72):0
+   const v={x:m.x,y:m.y,level,t,seed,travel,speed:clean&&dt>0?dist*20/dt:clean?last!.speed:0,yaw:clean&&dist>.0005?Math.atan2(dy,dx):clean?last!.yaw:(seed%8)*Math.PI/4}
+   next.set(key,v);fresh.set(m,v)
+  }
+  tracks=next;current=fresh;prevTick=t
+ }
+ function get(m:Mob,t:number,camera:number,privacy:boolean){
+  const v=current.get(m)
+  if(!v)return undefined
+  return pose(m,v,t,camera,privacy)
+ }
+ function tile(p:Pose){
+  const sh=p.shape,key=[sh.form,sh.coat,sh.scar,p.dir,p.phase,p.gait,p.ground,p.reach,+p.call,+p.attack,p.wound,+(p.private&&p.wound>0)].join('|')
+  let b=frames.get(key)
+  if(b){return b}
+  const image=typeof OffscreenCanvas!=='undefined'?new OffscreenCanvas(cell,cell):Object.assign(document.createElement('canvas'),{width:cell,height:cell}),g=image.getContext('2d') as Surface|null
+  const j=joints(p)
+  if(!g)return
+  g.translate(pivotX,pivotY);g.lineJoin='round';g.lineCap='round';inkBody(g,p,j)
+  b={image,j}
+  if(frames.size>=cacheMax)frames.delete(frames.keys().next().value!)
+  frames.set(key,b);return b
+ }
+ function paint(c:CanvasRenderingContext2D,m:Mob,x:number,y:number,k:number,t:number,camera:number,privacy:boolean){
+  const p=get(m,t,camera,privacy);if(!p)return
+  const b=tile(p);if(!b)return
+  const sc=k/20
+  c.save();c.translate(x,y);c.scale(sc,sc)
+  c.fillStyle='#19242270';c.beginPath()
+  c.ellipse(0,0,(p.shape.form==='heavy'?9:7)+p.ground,3.3+p.ground*.25,0,0,TAU);c.fill()
+  c.drawImage(b.image,-pivotX,-pivotY)
+  if(p.call){
+   const [hx,hy]=b.j.head;c.strokeStyle='#e4b976';c.lineWidth=1.15
+   c.beginPath();c.arc(hx,hy,7.8,Math.PI*1.1,Math.PI*1.88);c.stroke()
+  }
+  c.restore()
+ }
+ /** Match visible anatomy, especially a prone body or a north-facing left
+  * arm. The server still owns damage and reach; offsets are only UI metres. */
+ function parts(m:Mob,t:number,camera:number){
+  const p=get(m,t,camera,false);if(!p)return []
+  const j=joints(p),points=offsets(p,j),r=[.38,.42,.23,.23,.21,.21],size=Math.max(.7,1-p.ground/8)
+  return zones.map((zone,i)=>({zone,x:points[i][0]/20,y:points[i][1]/20,r:r[i]*size}))
+ }
+ return {observe,paint,parts,reset}
+}
+

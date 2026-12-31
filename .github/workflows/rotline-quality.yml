@@ -34,24 +34,19 @@ jobs:
         run: |
           npm run build
           if [[ "$GITHUB_EVENT_NAME" != push ]] || ! git log -1 --format=%s | grep -Fq '[browser retry]'; then npm test; fi
-      - name: Scenario 2 - exact perception A/B 32/64 and microbench
-        if: (success() || failure()) && !contains(github.event.head_commit.message, '[browser retry]')
-        run: |
-          set -o pipefail
-          baseline="${RUNNER_TEMP}/rotline-before"
-          git worktree add --detach "$baseline" HEAD^
-          ln -s "$PWD/node_modules" "$baseline/aftersignal/node_modules"
-          (cd "$baseline/aftersignal" && ROTLINE_PROFILE_COUNTS=32,64 ROTLINE_PROFILE_DELTA=1 ROTLINE_PROFILE_SIM=1 node tools/profile-live-server.mjs) | tee "${RUNNER_TEMP}/rotline-profile-before.log"
-          ROTLINE_PROFILE_COUNTS=32,64 ROTLINE_PROFILE_DELTA=1 ROTLINE_PROFILE_SIM=1 node tools/profile-live-server.mjs | tee "${RUNNER_TEMP}/rotline-profile.log"
-          node tools/benchmark-vision-candidates.mjs | tee "${RUNNER_TEMP}/rotline-profile-detail.log"
-      - name: Scenario 3 - cooperative route and Chromium
+      - name: Scenario 2 - cooperative route and recovery
+        if: success() || failure()
+        run: npm run test:route
+      - name: Scenario 3 - infected original art, body state and Chromium
         if: success() || failure()
         run: |
-          if ! git log -1 --format=%s | grep -Fq '[browser retry]'; then npm run test:route; fi
           export WEBVIEW=$(node --input-type=module -e "import {chromium} from 'playwright'; console.log(chromium.executablePath())")
           test -x "$WEBVIEW"
           mkdir -p "${RUNNER_TEMP}/rotline-screens"
           MAP_OUT="${RUNNER_TEMP}/rotline-screens" npm run test:browser
+          MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/render-infected-forms.mjs
+          MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-infected-art.mjs
+          MAP_OUT="${RUNNER_TEMP}/rotline-screens" npm run test:infected-body
           MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-prediction-visual.mjs
           host_root=$(node tools/wispbyte.mjs | tail -1)
           test -d "$host_root"
@@ -62,9 +57,6 @@ jobs:
         with:
           name: rotline-quality-evidence
           path: |
-            ${{ runner.temp }}/rotline-profile.log
-            ${{ runner.temp }}/rotline-profile-before.log
-            ${{ runner.temp }}/rotline-profile-detail.log
             ${{ runner.temp }}/rotline-screens
           if-no-files-found: warn
           retention-days: 7

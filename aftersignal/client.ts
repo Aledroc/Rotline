@@ -28,7 +28,7 @@ import {bindScene,type Scene} from './worldgen/scene.ts'
 import {decodeTiles,receiveTiles} from './worldgen/sync.ts'
 import {gameMap,mapView,zoomMap} from './cartography.ts'
 import {drawDistrict} from './district-view.ts'
-import {aimParts} from './infected/aim.ts'
+import {infectedRenderer} from './infected/art.ts'
 import {shotClear} from './combat/raycast.ts'
 import type {HitZone} from './infected/body.ts'
 // Explicit archive keys include the empty string. First-time profiles start in the authored district.
@@ -36,7 +36,7 @@ const previousHero=sessionStorage.player||localStorage.getItem('after-'+new URLS
 if(localStorage.getItem('district')===null&&!previousHero)localStorage.setItem('district',TRAINING)
 let selected=()=>localStorage.getItem('district')??''
 import {Matrix} from 'pixi.js'
-import {bed,canSleep,zones,lootRequest,doorRequest,cooling,ready,caseSpot,loadWatts,dist,interaction,target,title,inside,door,visible,type World,type Point,type Mob} from './sim.ts'
+import {bed,canSleep,zones,lootRequest,doorRequest,cooling,ready,caseSpot,loadWatts,dist,interaction,target,title,inside,door,visible,type World,type Point} from './sim.ts'
 const $=(id:string)=>document.getElementById(id)!
 $('sources').onclick=()=>($('credits') as HTMLDialogElement).showModal()
 const saved=selected()
@@ -73,6 +73,7 @@ let scene:Scene|undefined
 let conflictText=''
 let showMap=false,showFloor=false
 const visuals=visualHistory()
+const infectedArt=infectedRenderer()
 const predictionEnabled=new URLSearchParams(location.search).get('prediction')==='1'
 const predictor=localPrediction()
 let motionSerial=0
@@ -99,12 +100,13 @@ function renderPoint(q:VisualPoint){
 }
 function resetPresentation(){
  if(visualFrame)cancelAnimationFrame(visualFrame)
- visualFrame=0;visuals.reset();predictor.invalidate();routeFrame=undefined;shownOrigin=undefined;lastPaintAt=-Infinity
+ visualFrame=0;visuals.reset();infectedArt.reset();predictor.invalidate();routeFrame=undefined;shownOrigin=undefined;lastPaintAt=-Infinity
  visibleCache=new WeakMap()
 }
 function captureVisual(){
  const p=w.players[id],rad=Math.ceil((innerWidth+innerHeight*2)/zoom/4)+12
  const items:VisualEntity[]=[];visibleCache=new WeakMap()
+ infectedArt.observe(w.mobs,w.t)
  if(document.hidden||showMap){visuals.reset();predictor.invalidate();return}
  const nearby=(q:VisualPoint)=>dist(p,q)<rad&&(p.level??0)===(q.level??0)&&(p.track?.deck??0)===(q.track?.deck??0)
  for(const [key,a] of Object.entries(w.players))if(key===id||a.online&&nearby(a)&&visualVisible(a)){
@@ -236,7 +238,7 @@ function aimZone(){
  const x=m.x-p.x,y=m.y-p.y
  const pose=renderPoint(m),origin=shownOrigin??p
  const screen=matrix.apply({x:pose.x-origin.x,y:pose.y-origin.y})
- for(const part of aimParts(m,w.t)){
+ for(const part of infectedArt.parts(m,w.t,angle)){
  const delta=Math.hypot(mouse.x-innerWidth/2-screen.x-part.x*zoom,mouse.y-innerHeight/2-screen.y-part.y*zoom)/(part.r*zoom)
  if(delta<best&&delta<1&&visualVisible(m)){
  best=delta;match={x,y,zone:part.zone,dx:part.x,dy:part.y,r:part.r,viewX:pose.x,viewY:pose.y}
@@ -655,35 +657,10 @@ function drawFrame(updateHud:boolean){
    c.restore()
   })
  }
- function person(q:Point,color:string,enemy=false,form?:string,calling=false,fallUntil?:number,body?:Mob){
- const [x,y]=actorXY(q)
- queue(q,()=>{
- c.save();c.translate(x,y);c.scale(k/20,k/20)
- oval(0,0,16,6,'#10191788')
- if(form==='heavy')c.scale(1.25,1)
- if(form==='crawling')c.scale(1.15,.5)
- else if(fallUntil!==undefined)c.scale(1,Math.max(.5,Math.min(1,.5+(fallUntil-w.t)/28)))
- if(q===p){c.strokeStyle='#ffcb74';c.beginPath();c.ellipse(0,0,18,8,0,0,7);c.stroke()}
- const step=q===p&&['KeyW','KeyS','KeyA','KeyD'].some(code=>keys.has(code))?Math.sin(w.t*.8)*3:0
- for(const j of [-1,1]){c.fillStyle='#1d282c';c.fillRect(j*5-3,-20,7,19+j*step)}
- polygon(color,[-10,-32],[8,-35],[11,-17],[-5,-14],[-10,-20])
- polygon('#101e2588',[-10,-32],[-3,-29],[-3,-15],[-10,-20])
- oval(0,-36,7,8,enemy?'#97a185':'#e5af7e');oval(-1,-40,8,5,enemy?'#4f493c':'#26383a')
- if(enemy)oval(3,-36,3,1,'#ff583f')
- if(calling){c.strokeStyle='#ffcb74';c.lineWidth=2;c.beginPath();c.arc(0,-38,12,Math.PI,Math.PI*2);c.stroke()}
- c.fillStyle='#303c38';c.fillRect(-12,-29,7,13)
- c.fillStyle=color;c.fillRect(7,-30,6,enemy?7:13)
- if(body){
-  c.fillStyle=health.privacy()?'#d8c8a9':'#d8523e'
-  for(let i=0;i<2;i++){
-   if((body.arms?.[i]??0)>0)c.fillRect(i?8:-10,-26,4,(body.arms![i]>=45?5:3))
-   if((body.legs?.[i]??0)>0)c.fillRect(i?3:-7,-10,4,(body.legs![i]>=45?5:3))
-  }
+ for(const z of w.mobs)if(dist(p,z)<rad&&visualVisible(z)){
+  const [x,y]=actorXY(z)
+  queue(z,()=>infectedArt.paint(c,z,x,y,k,w.t,angle,health.privacy()))
  }
- if(q===p&&p.ammo){c.translate(0,-22);c.rotate(Math.atan2(mouse.y-H/2,mouse.x-W/2));c.translate(0,22);c.fillStyle='#172327';c.fillRect(9,-24,14,4)}
- c.restore()})
- }
- for(const z of w.mobs)if(dist(p,z)<rad&&visualVisible(z))person(z,z.bashing||z.strike&&w.t-z.strike.start<12?'#ff9b42':z.form==='fresh'?'#bc6b52':z.form==='limping'?'#877a5c':z.form==='caller'?'#aa7865':'#a24e3d',true,z.form,!!z.callAt,z.fallUntil,z)
  for(const [key,a] of Object.entries(w.players))if(key!==id&&(a.online||a.vital.down)&&key!==w.driver&&visualVisible(a))survivor(key)
  if(id!==w.driver&&p.online)survivor(id)
  for(const hero of Object.values(w.players))if(hero.online&&hero.carry?.cart&&visualVisible(hero)){
