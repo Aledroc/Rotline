@@ -5,7 +5,7 @@ import {localNames} from './worldgen/scenario.ts'
 import {ready,type World} from './sim.ts'
 import {around,byId,distance,type XY} from './worldgen/spatial.ts'
 import {outlinePath,lerp,offset,nearest,distance2,inShape,type Shape} from './worldgen/shape.ts'
-import {isOpen,planAt,pointOf,siteFor,traversable,waterAt,type Scene,type Piece,type Plan} from './worldgen/scene.ts'
+import {isOpen,planAt,pointOf,siteFor,traversable,waterAt,windowBoardHealth,type Scene,type Piece,type Plan} from './worldgen/scene.ts'
 import {approachFor,entrySign,paintApproach,paintFacadeDetail,paintRoofDetail} from './district-detail.ts'
 import {floraForView,isCanopy,paintCanopy,paintGroundFlora} from './district-flora.ts'
 import {roleName} from './worldgen/roles.ts'
@@ -154,7 +154,7 @@ export function drawDistrict(w:World,scene:Scene,id:string,goal:number,tools:Dis
   if(Math.max(x,u)<-10||Math.min(x,u)>W+10||Math.min(v,y)>H+4*k||Math.max(v,y)<-6)return
   const shade=(x-u)*(v-y)>0
   const colour=s.interior?(shade?'#677878':'#a0a997'):shade?'#6a736b':fronts[p.colour]
-  const isDoor=s.kind==='door',isWindow=s.kind==='window'||s.kind==='glass',open=isOpen(w,s)
+  const isDoor=s.kind==='door',isWindow=s.kind==='window'||s.kind==='glass',boards=windowBoardHealth(w,s),open=!boards&&isOpen(w,s)
   // One common cut plane for the entire supporting wall, including panes.
   const h=wallCutHeight(p,s,player,depth,cut)
   const quad=(low:number,high:number,colour:string,l=a,r=b)=>{
@@ -197,9 +197,22 @@ export function drawDistrict(w:World,scene:Scene,id:string,goal:number,tools:Dis
      line(pos(a,1.78),pos(b,1.78),'#a6a996',k*.05)
      line(pos(a,.92),pos(b,.92),'#d0d1b3',k*.14)
     }else line(pos(a,h),pos(b,h),'#81c7cd',k*.21)
+    if(boards){
+     // Paint only this effective pane segment; no solid junction pier is
+     // a window and no board extends beyond its original clipped aperture.
+     const l=lerp(a,b,.025),r=lerp(a,b,.975)
+     if(h>1){
+      for(let i=0;i<4;i++){const low=.97+i*.335,high=low+.322
+       quad(low,Math.min(high,h),shade?i%2?'#826044':'#92704d':i%2?'#aa8052':'#bd9461',l,r)
+       if(high<h)line(pos(l,high),pos(r,high),'#e0bb81',k*.045)
+       if(low+.13<h){line(pos(lerp(l,r,.12),low+.13),pos(lerp(l,r,.82),low+.13),'#644c37',k*.025)}
+      }
+      if(boards<=40){line(pos(l,1.08),pos(lerp(l,r,.45),1.85),'#4c4031',k*.07);line(pos(lerp(l,r,.55),2.28),pos(r,1.65),'#4c4031',k*.06)}
+     }else line(pos(l,h),pos(r,h),'#b88d5a',k*.3)
+    }
    }
   }
-  if(!open||h>2.5)line(pos(a,h),pos(b,h),isDoor&&h<1?'#8f7655':isWindow&&h<1?'#97ddd9':'#d7cfae',k*.1)
+  if(!open||h>2.5)line(pos(a,h),pos(b,h),isDoor&&h<1?'#8f7655':isWindow&&h<1?boards?'#cba273':'#97ddd9':'#d7cfae',k*.1)
   if(isDoor&&p.entry===s.id&&h>=2.9){
    const sign=entrySign(p),l=lerp(a,b,.12),r=lerp(a,b,.88)
    quad(2.51,2.88,'#303a37',a,b)

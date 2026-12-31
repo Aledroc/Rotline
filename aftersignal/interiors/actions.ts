@@ -8,7 +8,7 @@ import {beginSleep,canSleep,type World} from '../sim.ts'
 import {choiceKey} from './context.ts'
 import {distance,byId} from '../worldgen/spatial.ts'
 import {axis,offset,nearest,leftNormal,lerp} from '../worldgen/shape.ts'
-import {change,doorwayFree,floorAt,isOpen,localWalls,planAt,pointOf,sceneOf,setOpen,traversable,type Piece,type Position} from '../worldgen/scene.ts'
+import {change,doorwayFree,floorAt,isOpen,localWalls,planAt,pointOf,sceneOf,setOpen,traversable,windowBoardHealth,type Piece,type Position} from '../worldgen/scene.ts'
 import {floorOf} from './layout.ts'
 import {quickTake,activateHistory,fixtureLid,sections} from './supplies.ts'
 import {readyActor} from '../inventory/state.ts'
@@ -20,6 +20,7 @@ import type {Fixture,Interior} from './model.ts'
 import {freeHands as clinicHands} from '../survival/model.ts'
 import {clinicKey,supplyKey,clinicCap,clinicSpeech,nearClinic,donateClinic,openClinic,type Supply} from '../community/clinic.ts'
 import {residentAt,residentKey,nearResident,talkResident} from '../community/resident.ts'
+import {bindWindowJob,finishWindowJob,reserveWindow,windowOp,windowReason,windowStrength} from './window-work.ts'
 
 type Character=World['players'][string]
 export type Intent={subject:string,op:string,rev:number,choice?:string}
@@ -99,6 +100,16 @@ export function portalOptions(w:World,id:string,e:Piece){
     tool:p.role==='carpenter'?state.strength?'Прочность креплений '+state.strength:'Слабое крепление · можно укрепить':
      p.role==='keeper'?e.heavy?'Громкая · 12 м':'Тихая · 3 м':undefined}))
  }else if(e.kind==='window'||e.kind==='glass'){
+  if(e.kind==='window'&&!e.interior){
+   const hp=windowBoardHealth(w,e)
+   if(hp){
+    const title='Укрепление · '+hp+'/'+windowStrength
+    list.push(pick('inspect',title,0,()=>note(w,p,title),{hands:0}))
+    list.push(pick('remove-window-boards','Снять доски',4,()=>{}, {manual:true,hands:2,noise:10,tool:'Молоток · возврат до одной доски',reason:windowReason(w,id,e,'remove-window-boards')||undefined}))
+    return list // no opening, smashing or climbing through an intact board layer
+   }
+   list.push(pick('board-window','Заколотить окно',9,()=>{}, {manual:true,hands:2,noise:20,tool:'2 доски рядом / 4 гвоздя / молоток',reason:windowReason(w,id,e,'board-window')||undefined}))
+  }
   if(!state.broken&&!e.interior)list.push(pick('window',state.open?'Закрыть окно':'Открыть окно',.5,
    ()=>change(w,e.id,{open:!state.open}),{noise:2}))
   if(!state.broken)list.push(pick('smash','Разбить стекло',.6,()=>{
@@ -307,10 +318,14 @@ export function useRoom(w:World,id:string,intent:Intent){
  const option=match(w,id,intent)
  if(!option)return false
  if(option.reason){note(w,p,option.reason);return true}
+ const window=windowOp(option.op)?localWalls(w,p).find(e=>e.id===option.subject&&e.kind==='window'):undefined
+ const reservation=window&&windowOp(option.op)?reserveWindow(w,id,window,option.op):undefined
+ if(windowOp(option.op)&&(!reservation||typeof reservation==='string')){note(w,p,typeof reservation==='string'?reservation:'Окно недоступно');return true}
  const {x,y,level}=p
  if(option.seconds){
   p.job={...intentOf(option),until:w.t+Math.ceil(option.seconds*20),start:w.t,origin:{x,y,level},damage:p.hp}
   if(intent.choice!==undefined)selectedJobs.set(p.job,intent.choice)
+  if(reservation&&typeof reservation!=='string')bindWindowJob(p.job,reservation)
   if(option.op==='force')event(w,p,'scrape',option.noise)
  }else{
   option.execute()
@@ -330,6 +345,11 @@ export function workRoom(w:World,id:string,moving:boolean){
  if(w.t<job.until)return false
  const option=match(w,id,{...job,choice:selectedJobs.get(job)})
  if(!option||option.reason){cancelRoomJob(w,p,option?.reason??'До цели не дотянуться');return true}
+ if(windowOp(job.op)){
+  const result=finishWindowJob(w,id,job)
+  if(result){cancelRoomJob(w,p,result);return true}
+  delete p.job;event(w,option.point,'use',option.noise);return true
+ }
  delete p.job
  option.execute()
  event(w,option.point,'use',option.noise)

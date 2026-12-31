@@ -4,7 +4,7 @@ import {floorOf,layoutMap} from '../interiors/layout.ts'
 import {Frontier} from '../worldgen/roads.ts'
 import {around,between,distance,type XY} from '../worldgen/spatial.ts'
 import {axis,inShape,intersects,leftNormal,offset,turn} from '../worldgen/shape.ts'
-import {isOpen,levelOf,planAt,pointOf,sceneOf,type Piece,type Plan,type Position,type Scene} from '../worldgen/scene.ts'
+import {windowBoardHealth,isOpen,levelOf,planAt,pointOf,sceneOf,type Piece,type Plan,type Position,type Scene} from '../worldgen/scene.ts'
 import type {Cue} from './events.ts'
 
 export const radii:Record<string,number>={
@@ -18,6 +18,7 @@ export type SoundStep=Position & {gate:string,nextLevel?:number,toward?:XY,finis
 export type Arrival=Position & {cost:number,gate?:string,loss:number,nextLevel?:number,steps?:SoundStep[],finishPortal?:SoundStep}
 export function toll(w:World,e:Piece){
  if(e.kind==='wall'||e.kind==='inside')return Infinity
+ if(windowBoardHealth(w,e)>0)return 9
  if(isOpen(w,e)||w.geo?.changes[e.id]?.open)return 0
  return e.kind==='door'?e.heavy?15:7:4
 }

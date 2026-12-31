@@ -1,7 +1,7 @@
 import type {World} from '../sim.ts'
 import {distance,type XY} from '../worldgen/spatial.ts'
 import {outlinePath} from '../worldgen/shape.ts'
-import {isOpen,planAt,pointOf,sceneOf,traversable,type Scene,type Piece,type Position} from '../worldgen/scene.ts'
+import {windowBoardHealth,isOpen,planAt,pointOf,sceneOf,traversable,type Scene,type Piece,type Position} from '../worldgen/scene.ts'
 import {roleName} from '../worldgen/roles.ts'
 import {centre,depth,local,width,world} from './geometry.ts'
 import {interiorPath,pass} from './navigation.ts'
@@ -101,7 +101,7 @@ export function planMap(c:CanvasRenderingContext2D,w:World,id:string,scene:Scene
    const key=!!e.key&&!w.geo?.changes[e.id]?.unlocked
    pen(open?'#92edb9':key?'#f69274':'#ffb65c',open?2:5,points)
    if(!e.interior)exits.push(screen(pointOf(e)))
-  }else pen(e.kind==='window'||e.kind==='glass'?'#65bfd6':'#b0c1ae',e.interior?2.5:4,points)
+  }else pen(windowBoardHealth(w,e)>0?'#c89a64':e.kind==='window'||e.kind==='glass'?'#65bfd6':'#b0c1ae',e.interior?2.5:4,points)
  }
  for(const v of f.fixtures){
   if(w.geo?.changes[v.id]?.broken)continue

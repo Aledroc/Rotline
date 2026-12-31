@@ -31,7 +31,7 @@ export type DistrictMap={
  header:Header,plans:Plan[],masks:Mask[],roads:Road[],places:Landmark[],missing?:MissingPoint[],
  cot:XY,case:XY,service?:XY,spawn:XY[],routes:XY[][],overview:Overview
 }
-export type Patch={cleaned?:boolean,curtain?:boolean,strength?:number,doorDamage?:number,doorWarning?:number,open?:boolean,broken?:boolean,empty?:boolean,stockSection?:number,rev?:number,unlocked?:boolean,water?:number,read?:boolean,lit?:boolean,generator?:GeneratorPublic}
+export type Patch={cleaned?:boolean,curtain?:boolean,windowBoards?:number,strength?:number,doorDamage?:number,doorWarning?:number,open?:boolean,broken?:boolean,empty?:boolean,stockSection?:number,rev?:number,unlocked?:boolean,water?:number,read?:boolean,lit?:boolean,generator?:GeneratorPublic}
 export type GeoState={
  version:number,id:string,seed:string,source:string,changes:Record<string,Patch>,blocked:string[],interiors?:number,legacyHalls?:string[]
 }
@@ -90,7 +90,7 @@ export const geometryRevision=(w:GeoWorld)=>geometryRevisions.get(w)??0
 export const passageRevision=(w:GeoWorld)=>passageRevisions.get(w)??0
 export function change(w:GeoWorld,id:string,value:Patch){
  const entry=w.geo!.changes[id]??={}
- if(passageKeys.some(key=>
+ if(Object.hasOwn(value,'windowBoards')&&!!value.windowBoards!==!!entry.windowBoards||passageKeys.some(key=>
   Object.hasOwn(value,key)&&entry[key]!==value[key]))
   passageRevisions.set(w,passageRevision(w)+1)
  Object.assign(entry,value)
@@ -123,10 +123,12 @@ export function onMap(scene:Scene,p:XY,r=0){
  return true
 }
 
+export function windowBoardHealth(w:GeoWorld,p:Piece){return p.kind==='window'&&!p.interior?Math.max(0,w.geo?.changes[p.id]?.windowBoards??0):0}
 export type Passage='walk'|'cart'|'car'|'vision'|'shot'|'projectile'|'hand'|'unlocked'
 export const blocking=(w:GeoWorld,p:Piece,kind:Passage,scene:Scene)=>{
  if(p.kind==='arch')return false
  if(p.kind==='glass')return kind!=='vision'&&kind!=='shot'&&kind!=='projectile'&&!w.geo?.changes[p.id]?.broken
+ if(windowBoardHealth(w,p)>0&&(kind==='hand'||kind==='vision'))return true
  if(p.kind==='window')return kind!=='shot'&&kind!=='projectile'&&(!!w.geo?.changes[p.id]?.curtain&&kind==='vision'||kind!=='vision'&&(kind!=='hand'||!(w.geo?.changes[p.id]?.broken||w.geo?.changes[p.id]?.open)))
  if(p.kind==='door')return kind==='car'||(kind==='unlocked'?!(!p.key||isOpen(w,p,scene)):!isOpen(w,p,scene))
  return true

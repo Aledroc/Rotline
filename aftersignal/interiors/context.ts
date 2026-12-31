@@ -74,7 +74,7 @@ export function samePrimary(a:PrimaryTicket|undefined,b:PrimaryTicket|undefined)
 }
 const roomPhases:Record<string,string>={
  take:'Обыск',open:'Открытие двери',close:'Закрытие двери',unlock:'Открытие ключом',force:'Вскрытие',
- window:'Работа с окном',smash:'Стекло',clearGlass:'Уборка осколков',climb:'Переход через окно',
+ window:'Работа с окном','board-window':'Укрепление окна','remove-window-boards':'Снятие досок',smash:'Стекло',clearGlass:'Уборка осколков',climb:'Переход через окно',
  up:'Подъём на этаж',down:'Спуск на этаж',shut:'Работа с контейнером',read:'Чтение',
  'clinic-water':'Передача воды','clinic-dressing':'Передача бинта','clinic-open':'Подготовка перевязочной',
  wash:'Умывание',light:'Свет',listen:'Радио',chill:'Холодильник',screen:'Ширма',rest:'Отдых',inspect:'Осмотр'

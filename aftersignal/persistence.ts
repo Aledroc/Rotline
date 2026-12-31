@@ -165,6 +165,7 @@ if((w.region??'')!==key||!!scene!==!!w.geo)throw Error('Сохранение о�
 if(scene){
  if(w.geo!.interiors!==INTERIOR_VERSION)throw Error('Версия интерьера не поддерживается')
  bindScene(w,scene)
+ for(const patch of Object.values(w.geo!.changes))if(patch.windowBoards!==undefined&&(!Number.isInteger(patch.windowBoards)||patch.windowBoards<0||patch.windowBoards>80))throw Error('Повреждено укрепление окна')
  if(raw.version<10)for(const p of [...Object.values(w.players),...w.dead,...w.mobs])fitExisting(w,scene,p)
  prepareResident(w)
 }

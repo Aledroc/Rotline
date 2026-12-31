@@ -155,7 +155,7 @@ function captureVisual(){
  const van=w.sites[1];if(van&&(inVan(w,id)||nearby(van)))items.push({key:'van',entity:van,kind:'vehicle',local:w.driver===id,maxSpeed:12,identity:w.driver,
   motion:{yaw:van.yaw??0,step:0,pace:Math.abs(van.speed??0),crouch:0}})
  // A door/topology change invalidates every interpolation segment in this view.
- const doors=Object.entries(w.geo?.changes??{}).filter(([,v])=>v.open!==undefined||v.broken!==undefined).map(([k,v])=>[k,v.open??false,v.broken??false]).sort((a,b)=>String(a[0]).localeCompare(String(b[0])))
+ const doors=Object.entries(w.geo?.changes??{}).filter(([,v])=>v.open!==undefined||v.broken!==undefined||v.windowBoards!==undefined).map(([k,v])=>[k,v.open??false,v.broken??false,!!v.windowBoards]).sort((a,b)=>String(a[0]).localeCompare(String(b[0])))
  const topology=JSON.stringify([w.region,w.version,w.geo?.blocked??[],w.sites.map(s=>s.open),doors])
  const capturedAt=performance.now()
  visuals.capture(items,capturedAt,topology,(a,b,spec,extra)=>{

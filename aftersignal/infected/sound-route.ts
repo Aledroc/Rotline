@@ -1,6 +1,6 @@
 import type {Mob,World} from '../sim.ts'
 import type {SoundStep} from '../sound/propagation.ts'
-import {isOpen,localWalls,pointOf,sceneOf,traversable,type Position} from '../worldgen/scene.ts'
+import {isOpen,localWalls,pointOf,sceneOf,traversable,windowBoardHealth,type Position} from '../worldgen/scene.ts'
 import {distance} from '../worldgen/spatial.ts'
 
 type RouteMemory=Position & {until:number,gate?:string,nextLevel?:number,steps?:SoundStep[],finishPortal?:SoundStep}
@@ -14,7 +14,7 @@ export function soundPortal(w:World,step:SoundStep){
   Math.abs(Math.hypot(unit.x,unit.y)-1)>1e-6)return
  const gate=localWalls(w,step,1.8).find(e=>e.id===step.gate&&e.level===(step.level??0))
  if(!gate||!['door','arch','window','glass'].includes(gate.kind))return
- if(gate.kind==='door'&&!isOpen(w,gate))return
+ if(gate.kind==='door'&&!isOpen(w,gate)||windowBoardHealth(w,gate)>0)return
  const mid=pointOf(gate),dx=gate.b.x-gate.a.x,dy=gate.b.y-gate.a.y,length=Math.hypot(dx,dy)
  const offset=(mid.x-step.x)*unit.x+(mid.y-step.y)*unit.y
  if(!length||distance(mid,step)>.01||offset<.001||offset>.003||
