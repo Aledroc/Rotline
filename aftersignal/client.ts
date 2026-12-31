@@ -10,6 +10,7 @@ import {nearVanHood} from './worldgen/van-resources.ts'
 import {inVan,vanSeat,passengerSeat,vanCount,vanCapacity,vanSeatShort,seatOccupant,type VanSeat} from './worldgen/van-seats.ts'
 import {controlHelp} from './controls-help.ts'
 import {inputBindings} from './input/bindings.ts'
+import {heldRepeatEpoch} from './input/held-repeat.ts'
 import {trainingCoach} from './tutorial/coach.ts'
 import {newId} from './uuid.ts'
 import {snapshotReader} from './network/snapshots.ts'
@@ -241,6 +242,7 @@ function openQuickWheel(){
 const reloadChoices=reloadMenu($('reloadChoices'),()=>{if(ws?.readyState===1)ws.send(JSON.stringify({type:'ReloadOptions'}))},source=>{if(ws?.readyState===1)ws.send(JSON.stringify({x:0,y:0,key:'KeyR',reloadSource:source}))})
 const keys=new Set<string>(),turns=new Map<string,number>()
 const heldMovement=new Set(['KeyW','KeyA','KeyS','KeyD','ShiftLeft','KeyC','KeyZ'])
+const heldRepeats=heldRepeatEpoch(heldMovement)
 const roster=editor(id,()=>selected(),()=>{
  ac??=new AudioContext();ac.resume();return ac
 })
@@ -416,7 +418,7 @@ function connectSession(url:string,region:string,epoch:number,proof?:string){
  enter.disabled=true;enter.textContent=recovery.established(epoch)?'Восстанавливаем связь…':'Входим в мир…'
  $('cancelReconnect').textContent=recovery.established(epoch)?'Отменить повторный вход':'Отменить вход'
  $('cancelReconnect').hidden=false;lockSessionMenu(true)
- keys.clear();aiming=false;actions.close();bag=false;showMap=showFloor=false;scene=undefined;mapView.zoom=region===TRAINING?6:1;mapView.x=mapView.y=0;mapView.directions=undefined
+ keys.clear();heldRepeats.reset();aiming=false;actions.close();bag=false;showMap=showFloor=false;scene=undefined;mapView.zoom=region===TRAINING?6:1;mapView.x=mapView.y=0;mapView.directions=undefined
  $('hud').classList.remove('mapOpen')
  ac??=new AudioContext();ac.resume()
  const stream=newCues(),fx=contacts(ac,32-2-ambientLoopBudget-uiVoiceBudget),localSfx=sceneSfx(ac,(w,key,ang,cue)=>fx.play(w,key,ang,cue))
@@ -452,7 +454,7 @@ function connectSession(url:string,region:string,epoch:number,proof?:string){
   coach.disconnect()
   // Existing queued/held actions and prediction never cross transports. The
   // server's close path decides whether a previously sent action committed.
-  keys.clear();aiming=false;lastControlPacket=undefined;corpseVisuals=[];resetPresentation();predictor.reset();motionSerial=0
+  keys.clear();heldRepeats.reset();aiming=false;lastControlPacket=undefined;corpseVisuals=[];resetPresentation();predictor.reset();motionSerial=0
   bag=false;showMap=showFloor=false;actions.close();usePrompt.clear();reloadChoices.close()
   quickWheel.close();help.hide();health.reset();roster.reset();career.close();vanWorkshop.close();pack.reset()
   $('start').style.display='flex';$('hud').hidden=true;mapInterface.hide();$('osmCredit').hidden=true;$('injuryHint').hidden=true
@@ -650,8 +652,9 @@ onkeydown=e=>{
  if(e.repeat){
   // Native key repeat is not a new action. But an explicit UI transition
   // clears movement; the continuing physical hold must recover on its next
-  // native repeat once the gameplay surface is active again.
-  if(!code||!heldMovement.has(code)||keys.has(code)||!w||$('hud').hidden||document.hidden||
+  // native repeat once gameplay is active again only if this physical key
+  // had a fresh accepted press in the current focus/transport epoch.
+  if(!code||!heldRepeats.mayResume(raw,code)||keys.has(code)||!w||$('hud').hidden||document.hidden||
    document.querySelector('dialog[open]')||showMap||actions.visible()||reloadChoices.visible()||
    career.shown()||health.shown()||help.shown()||e.ctrlKey||e.altKey||e.metaKey||
    pack.contextShown()||(pack.shown()&&document.activeElement instanceof HTMLElement&&['INPUT','SELECT','TEXTAREA'].includes(document.activeElement.tagName))||
@@ -673,7 +676,7 @@ onkeydown=e=>{
  }
  if(code==='KeyV'&&!e.ctrlKey&&!e.altKey&&!e.metaKey&&!showMap&&!(document.activeElement instanceof HTMLElement&&['INPUT','SELECT','TEXTAREA'].includes(document.activeElement.tagName))){e.preventDefault();openQuickWheel();return}
  if(pack.shown()){
-  if(!pack.contextShown()&&code&&heldMovement.has(code)&&!(code==='KeyZ'&&inVan(w,id))&&!e.ctrlKey&&!e.altKey&&!e.metaKey&&!(document.activeElement instanceof HTMLElement&&['INPUT','SELECT','TEXTAREA'].includes(document.activeElement.tagName))&&!raw.startsWith('Arrow')){e.preventDefault();keys.add(code);send();return}
+  if(!pack.contextShown()&&code&&heldMovement.has(code)&&!(code==='KeyZ'&&inVan(w,id))&&!e.ctrlKey&&!e.altKey&&!e.metaKey&&!(document.activeElement instanceof HTMLElement&&['INPUT','SELECT','TEXTAREA'].includes(document.activeElement.tagName))&&!raw.startsWith('Arrow')){e.preventDefault();heldRepeats.fresh(raw,code);keys.add(code);send();return}
   if(pack.fieldBlocked()||raw==='Escape'&&!actions.visible()&&!reloadChoices.visible()||code==='KeyI'){if(pack.key(e)){uiPlay('tap',true);e.preventDefault()}return}
  }
  if(!code)return
@@ -750,12 +753,13 @@ onkeydown=e=>{
  if(code==='KeyX')angle++
  if(code==='KeyQ'||code==='KeyX')draw()
  if(actions.pending()&&['KeyP','KeyY','KeyN','Digit1','Digit2','Digit3','Digit4','Digit5','KeyT','KeyF','KeyG','KeyH','KeyV','KeyB','KeyL','Space'].includes(code))actions.cancelPending()
- keys.add(code)
+ heldRepeats.fresh(raw,code);keys.add(code)
  if(['KeyP','KeyY','KeyN','Digit1','Digit2','Digit3','Digit4','Digit5','KeyT','KeyE','KeyF','KeyR','KeyG','KeyH','KeyB','KeyL','Space'].includes(code)){send(code);if(code==='Space')send()}
  else send()
 }
 onkeyup=e=>{
  const code=bindings.canonical(e.code),held=!!code&&keys.has(code)
+ heldRepeats.release(e.code)
  if(code)keys.delete(code)
  if(pack.shown()&&held){send();return}
  if(quickWheel.shown()||vanWorkshop.shown()||help.shown()||pack.fieldBlocked()||career.shown()||health.shown()||ambience.shown()||party.shown())return
@@ -766,9 +770,9 @@ onkeyup=e=>{
  if(code==='KeyR'&&reloadChoices.release())send('KeyR')
  send()
 }
-onblur=()=>{quickWheel.close();predictor.suspend(performance.now());aiming=false;actions.close();reloadChoices.close();keys.clear();send()}
+onblur=()=>{heldRepeats.reset();quickWheel.close();predictor.suspend(performance.now());aiming=false;actions.close();reloadChoices.close();keys.clear();send()}
 document.addEventListener('visibilitychange',()=>{
- quickWheel.close();aiming=false;actions.close();reloadChoices.close();keys.clear();send()
+ heldRepeats.reset();quickWheel.close();aiming=false;actions.close();reloadChoices.close();keys.clear();send()
  if(document.hidden){resetPresentation();ac?.suspend()}
  else {ac?.resume();if(w&&!$('hud').hidden){captureVisual();draw()}}
 })
