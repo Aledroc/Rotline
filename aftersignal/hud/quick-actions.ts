@@ -1,5 +1,5 @@
 import {nearRoadVehicle} from '../worldgen/road-control.ts'
-import {roadSeat,roadVehicleLabel,sedanTank} from '../worldgen/road-vehicle-state.ts'
+import {roadSeat,roadVehicleLabel,roadPrototype} from '../worldgen/road-vehicle-state.ts'
 /** Read-only options. No gameplay mutation, fake fuel, or hidden item lookup.
  * Requests use only the most recent authorized private inventory projection
  * and the same existing protocol/room revisions as the full panels. */
@@ -45,8 +45,8 @@ export function quickOptions(w:World,id:string,view:InventoryView|undefined,hood
   const inside=!!roadSeat(w,id),ticket=quickVehicleInteraction(w,id)
   const seat:QuickOption=ticket?{id:'seat',icon:inside?'exit':'seat',label:inside?'Выйти':ticket.label.includes('пассажиром')?'Пассажир':'За руль',detail:ticket.label,reason:ticket.reason,action:ticket.reason?undefined:{kind:'vehicle',ticket}}:unavailable('Сесть','seat','seat','Подойдите к двери')
   const refuel=pumpOptions(w,id).find(o=>o.op==='road-refuel:'+road.id)
-  const station:QuickOption=refuel?{id:'station',icon:'pump',label:'Заправка АЗС',detail:refuel.tool??refuel.label,reason:refuel.reason,action:!refuel.reason?{kind:'room',intent:exactIntentOf(refuel)}:undefined}:unavailable('Заправка АЗС','pump','station',inside?'Сначала выйдите':'Подгоните седан к колонке')
-  return {title:roadVehicleLabel(road).toUpperCase(),subtitle:'Бензин '+fuelLitres(road.fuelMl)+' / '+fuelLitres(sedanTank)+' · состояние '+road.condition+'%',options:[seat,station]}
+  const station:QuickOption=refuel?{id:'station',icon:'pump',label:'Заправка АЗС',detail:refuel.tool??refuel.label,reason:refuel.reason,action:!refuel.reason?{kind:'room',intent:exactIntentOf(refuel)}:undefined}:unavailable('Заправка АЗС','pump','station',inside?'Сначала выйдите':'Подгоните машину к колонке')
+  return {title:roadVehicleLabel(road).toUpperCase(),subtitle:'Бензин '+fuelLitres(road.fuelMl)+' / '+fuelLitres(roadPrototype(road.kind).tank)+' · состояние '+road.condition+'%',options:[seat,station]}
  }
  const privateItems=quickPersonal(view),hands=p.carry.hands
  const water=privateItems.find(x=>!!x.v.fluid&&waterTypes.includes(x.v.fluid.type)&&x.v.fluid.ml>0&&x.v.fluid.quality>=80&&freshness(x.v)!=='spoiled')

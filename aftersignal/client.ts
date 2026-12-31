@@ -1,4 +1,4 @@
-import {roadSeat,roadCount,roadRunning,roadVehicleLabel,sedanBounds,sameDeck} from './worldgen/road-vehicle-state.ts'
+import {roadSeat,roadCount,roadRunning,roadVehicleLabel,roadBounds,roadPrototype,roadSeats,roadSeatCount,sameDeck} from './worldgen/road-vehicle-state.ts'
 import {nearRoadVehicle} from './worldgen/road-control.ts'
 import {bedAt} from './inventory/bedding-shape.ts'
 import {paintBedding,paintBedSleeper} from './inventory/bedding-art.ts'
@@ -46,7 +46,7 @@ import {paintTent} from './inventory/tent-art.ts'
 import {tentAt,underTent,type TentPose} from './inventory/tent-shape.ts'
 import {paintInstalledGenerator} from './inventory/generator-art.ts'
 import {generatorPublic} from './inventory/generator-state.ts'
-import {paintSedan,paintVehicle,vanBounds} from './worldgen/vehicle-art.ts'
+import {paintRoadVehicle,paintVehicle,vanBounds} from './worldgen/vehicle-art.ts'
 import {frontDepthPoint,clipVehicleBehindExteriors} from './district-cut.ts'
 import {paintFuelPump} from './worldgen/fuel-art.ts'
 import {nearbyFuelStations,stationStock} from './worldgen/fuel-sites.ts'
@@ -183,7 +183,7 @@ function captureVisual(){
   kind:'walk',maxSpeed:residentSpeed,identity:resident.home,motion:resident.motion,allowExtra:false})
  const van=w.sites[1];if(van&&(inVan(w,id)||nearby(van)))items.push({key:'van',entity:van,kind:'vehicle',local:w.driver===id,maxSpeed:12,identity:w.driver,
   motion:{yaw:van.yaw??0,step:0,pace:Math.abs(van.speed??0),crouch:0}})
- for(const v of w.roadVehicles??[])if(roadSeat(w,id)?.vehicle===v||nearby(v))items.push({key:v.id,entity:v,kind:'vehicle',local:v.driver===id,maxSpeed:12,identity:v.driver,motion:{yaw:v.yaw,step:0,pace:Math.abs(v.speed),crouch:0}})
+ for(const v of w.roadVehicles??[])if(roadSeat(w,id)?.vehicle===v||nearby(v))items.push({key:v.id,entity:v,kind:'vehicle',local:v.driver===id,maxSpeed:roadPrototype(v.kind).speed,identity:v.driver,motion:{yaw:v.yaw,step:0,pace:Math.abs(v.speed),crouch:0}})
  // A door/topology change invalidates every interpolation segment in this view.
  const doors=Object.entries(w.geo?.changes??{}).filter(([,v])=>v.open!==undefined||v.broken!==undefined||v.windowBoards!==undefined).map(([k,v])=>[k,v.open??false,v.broken??false,!!v.windowBoards]).sort((a,b)=>String(a[0]).localeCompare(String(b[0])))
  const topology=JSON.stringify([w.region,w.version,w.geo?.blocked??[],w.sites.map(s=>s.open),doors])
@@ -960,14 +960,14 @@ function drawFrame(updateHud:boolean){
  for(const v of w.roadVehicles??[]){
  if(dist(v,p)>rad+12||!sameDeck(v,p))continue
  const pose=renderPoint(v),{x,y}=pose,yaw=pose.motion?.yaw??v.yaw
- const front=frontDepthPoint(orientedBox({x,y},{x:Math.cos(yaw),y:Math.sin(yaw)},sedanBounds.halfLength,sedanBounds.halfWidth),xy)
+ const front=frontDepthPoint(orientedBox({x,y},{x:Math.cos(yaw),y:Math.sin(yaw)},roadBounds(v).halfLength,roadBounds(v).halfWidth),xy)
  queue(front,()=>{
   const [vx,vy]=xy(x,y);c.save()
   const clipped=clipVehicleBehindExteriors(c,vehicleOccluders,xy,{x:vx,y:vy,frontDepth:xy(front.x,front.y)[1]},k)
-  const occupants=Object.fromEntries([v.driver,v.passenger].flatMap((key,seat)=>{const a=w.players[key];return a?.online&&!a.vital.deceased?[[seat,{look:a.profile.look,clothing:a.clothing}]]:[]}))
-  paintSedan(c,vx,vy,k,angle,{yaw,powered:roadRunning(v),condition:v.condition,occupants});c.restore()
-  const own=roadSeat(w,id)?.vehicle===v,[u,z]=xy(x,y,2.1)
-  if((!clipped.hidesBody||own)&& (own||dist(p,v)<8||keys.has('AltLeft')))label(u,z,(own?(v.driver===id?'Водитель':'Пассажир')+' · '+Math.round(Math.abs(v.speed)*3.6)+' км/ч':roadVehicleLabel(v))+' · '+roadCount(v)+'/2','#ffc373')
+  const occupants=Object.fromEntries(roadSeats(v).flatMap((key,seat)=>{const a=w.players[key];return a?.online&&!a.vital.deceased?[[seat,{look:a.profile.look,clothing:a.clothing}]]:[]}))
+  paintRoadVehicle(c,vx,vy,k,angle,v.kind,{yaw,powered:roadRunning(v),condition:v.condition,occupants});c.restore()
+  const own=roadSeat(w,id)?.vehicle===v,[u,z]=xy(x,y,roadBounds(v).height+.63)
+  if((!clipped.hidesBody||own)&& (own||dist(p,v)<8||keys.has('AltLeft')))label(u,z,(own?(v.driver===id?'Водитель':'Пассажир')+' · '+Math.round(Math.abs(v.speed)*3.6)+' км/ч':roadVehicleLabel(v))+' · '+roadCount(v)+'/'+roadSeatCount(v),'#ffc373')
  })
  }
  w.sites.forEach((s,i)=>{

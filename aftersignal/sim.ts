@@ -682,7 +682,7 @@ export function tick(w:World,inputs:Map<string,Input>,detail?:SimDetail){
  if(detail)detail.prepare+=performance.now()-prepareStart
  const playerStart=detail?performance.now():0
  for(const [id,d] of inputs){
- const p=w.players[id],road=roadSeat(w,id),car=w.driver===id||road?.seat===0,passenger=passengerSeat(w,id)!==undefined||road?.seat===1
+ const p=w.players[id],road=roadSeat(w,id),car=w.driver===id||road?.seat===0,passenger=passengerSeat(w,id)!==undefined||!!road&&road.seat>0
  if(p.vital.deceased||!p.online)continue
  if(p.hp<=0){
   if(!p.vital.down)collapse(w,id)

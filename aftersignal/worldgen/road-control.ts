@@ -7,15 +7,21 @@ import {nextSurface,streetsOf} from './transport.ts'
 import {canAdvance,type RegionStream} from './sync.ts'
 import {advanceVan,normalizeYaw,vanFitsLane,vanPhysics,type VanPose} from './van-dynamics.ts'
 import {inAnyVehicle} from './van-seats.ts'
-import {hullOverlap,localVehiclePoint,nearRoadHull,roadCount,roadHullContains,roadRunning,roadSeat,roadVehicleLabel,roadVehicleNumber,roadVehicleLimit,sameDeck,sedanBounds,sedanMaxSpeed,sedanPhysics,sedanTank,type RoadVehicle} from './road-vehicle-state.ts'
-const radius=Math.hypot(sedanBounds.halfLength,sedanBounds.halfWidth)+.09
+import {hullOverlap,localVehiclePoint,nearRoadHull,roadBounds,roadCount,roadHullContains,roadRunning,roadSeat,roadVehicleLabel,roadVehicleNumber,roadVehicleLimit,sameDeck,roadPrototype,roadKinds,validRoadKind,roadSeats,roadSeatOccupant,roadSeatCount,setRoadSeat,type RoadVehicle,type RoadVehicleKind} from './road-vehicle-state.ts'
+const radius=(v:RoadVehicle)=>Math.hypot(roadBounds(v).halfLength,roadBounds(v).halfWidth)+.09
 const position=(p:Position)=>({x:p.x,y:p.y,level:p.level??0,track:p.track?{...p.track}:undefined})
 const at=(q:RoadVehicle,x:number,y:number):Position=>({x:q.x+Math.cos(q.yaw)*x-Math.sin(q.yaw)*y,y:q.y+Math.sin(q.yaw)*x+Math.cos(q.yaw)*y,level:q.level??0,track:q.track})
-export const roadDoorPoint=(v:RoadVehicle,seat:0|1)=>at(v,.38,(seat===0?1:-1)*(sedanBounds.halfWidth+.52))
-export function roadDoorSeat(v:RoadVehicle,p:Position):0|1|undefined{
+export function roadDoorPoint(v:RoadVehicle,seat:number){
+ const spec=roadPrototype(v.kind).seats[seat];if(!spec)throw Error('Несуществующая дверь автомобиля')
+ return at(v,spec.doorX,spec.side*(roadBounds(v).halfWidth+.52))
+}
+export function roadDoorSeat(v:RoadVehicle,p:Position):number|undefined{
  if(!sameDeck(v,p))return
- const q=localVehiclePoint(v,p),side=Math.abs(q.y)
- if(q.x>=-.25&&q.x<=1.05&&side>=sedanBounds.halfWidth*.86&&side<=sedanBounds.halfWidth+1.1)return q.y>0?0:1
+ const q=localVehiclePoint(v,p),side=Math.abs(q.y),bounds=roadBounds(v)
+ if(side<bounds.halfWidth*.86||side>bounds.halfWidth+1.1)return
+ const seats=roadPrototype(v.kind).seats;let result:number|undefined,best=Infinity
+ for(let n=0;n<seats.length;n++){const seat=seats[n],delta=q.x-seat.doorX;if(seat.side===(q.y>0?1:-1)&&delta>=-.63&&delta<=.67&&Math.abs(delta)<best){result=n;best=Math.abs(delta)}}
+ return result
 }
 /** Game-density target, not a claim about a real city's vehicle count.
  * Count physical ground footprints rather than levels. Small rural maps
@@ -26,32 +32,34 @@ export function roadParkingTarget(scene:Scene){
  return Math.min(roadVehicleLimit-1,Math.ceil(Math.sqrt(buildings)*.75))
 }
 const parkingRoad=(r:Road)=>r.vehicle&&!r.bridge&&!r.tunnel&&!r.link&&!r.level&&r.width>=5&&!/motorway|trunk/.test(r.kind)&&Math.hypot(r.b.x-r.a.x,r.b.y-r.a.y)>=8
-function parkingPose(r:Road,fraction:number,side:number,id:string,fuelMl:number,condition:number):RoadVehicle|undefined{
+function parkingPose(r:Road,fraction:number,side:number,id:string,fuelMl:number,condition:number,kind:RoadVehicleKind='sedan'):RoadVehicle|undefined{
  const dx=r.b.x-r.a.x,dy=r.b.y-r.a.y,length=Math.hypot(dx,dy),u=length*fraction
- if(u<3||u>length-3)return
- const c=dx/length,s=dy/length,offset=(r.width/2-sedanBounds.halfWidth-.19)*side
- return {id,kind:'sedan',x:r.a.x+c*u-s*offset,y:r.a.y+s*u+c*offset,level:0,yaw:Math.atan2(dy,dx),speed:0,driver:'',passenger:'',revision:0,fuelMl,fuelRemainder:0,condition}
+ const model=roadPrototype(kind),bounds=model.bounds,end=bounds.halfLength+.80
+ if(u<end||u>length-end||r.width<model.minRoadWidth)return
+ const c=dx/length,s=dy/length,offset=(r.width/2-bounds.halfWidth-.19)*side
+ return {id,kind,x:r.a.x+c*u-s*offset,y:r.a.y+s*u+c*offset,level:0,yaw:Math.atan2(dy,dx),speed:0,driver:'',passenger:'',...(model.seats.length>2?{rearPassengers:Array(model.seats.length-2).fill('')}:{}),revision:0,fuelMl,fuelRemainder:0,condition}
 }
 /** Only new worlds. A bounded, seeded pass selects actual valid road-edge
  * poses and side access near built places, not decorative off-map cars.
  * `requested` is an isolated developer stress-fixture target, never a
  * client request or a save migration; even that must pass real geometry. */
-export function spawnRoadVehicles(w:World,scene:Scene,requested=roadParkingTarget(scene)){
+export function spawnRoadVehicles(w:World,scene:Scene,requested=roadParkingTarget(scene),kinds:readonly RoadVehicleKind[]=roadKinds){
+ if(!kinds.length||!kinds.every(validRoadKind))throw Error('Неверный состав дорожных машин')
  if(!Number.isInteger(requested)||requested<0||requested>=roadVehicleLimit)throw Error('Неверная плотность дорожных машин')
- if(w.roadVehicles?.some(v=>v.driver||v.passenger||v.speed))throw Error('Нельзя переставлять занятые автомобили')
+ if(w.roadVehicles?.some(v=>roadCount(v)||v.speed))throw Error('Нельзя переставлять занятые автомобили')
  if(!requested)return
  const origin=scene.map.spawn[0]??w.sites[0],choices:{vehicle:RoadVehicle,score:number}[]=[],parked:RoadVehicle[]=[]
  const valid=(v:RoadVehicle)=>Math.hypot(v.x-w.sites[1].x,v.y-w.sites[1].y)>=10&&Math.hypot(v.x-origin.x,v.y-origin.y)>=9&&
-  !parked.some(q=>Math.hypot(q.x-v.x,q.y-v.y)<22||hullOverlap(q,sedanBounds,v,sedanBounds))&&
-  carObstruction(scene,v,{x:Math.cos(v.yaw),y:Math.sin(v.yaw)},sedanBounds.halfLength,sedanBounds.halfWidth)===undefined&&
-  ([0,1] as const).every(seat=>{const p=roadDoorPoint(v,seat);return onMap(scene,p,.41)&&traversable(scene,w,v,p,'walk')})&&
-  [-1,1].some(sign=>[.35,.70,1.05].every(m=>{const q=at(v,m*sign,0);return carObstruction(scene,q,{x:Math.cos(v.yaw),y:Math.sin(v.yaw)},sedanBounds.halfLength,sedanBounds.halfWidth)===undefined}))
+  !parked.some(q=>Math.hypot(q.x-v.x,q.y-v.y)<22||hullOverlap(q,roadBounds(q),v,roadBounds(v)))&&
+  carObstruction(scene,v,{x:Math.cos(v.yaw),y:Math.sin(v.yaw)},roadBounds(v).halfLength,roadBounds(v).halfWidth)===undefined&&
+  roadPrototype(v.kind).seats.every((_,seat)=>{const p=roadDoorPoint(v,seat);return onMap(scene,p,.41)&&traversable(scene,w,v,p,'walk')})&&
+  [-1,1].some(sign=>[.35,.70,1.05].every(m=>{const q=at(v,m*sign,0);return carObstruction(scene,q,{x:Math.cos(v.yaw),y:Math.sin(v.yaw)},roadBounds(v).halfLength,roadBounds(v).halfWidth)===undefined}))
  // Preserve the known useful nearest starter, when a real valid lane exists.
  for(const r of scene.roads.query(around(origin,110))){
   if(!parkingRoad(r))continue
   const dx=r.b.x-r.a.x,dy=r.b.y-r.a.y,length=Math.hypot(dx,dy),along=((origin.x-r.a.x)*dx+(origin.y-r.a.y)*dy)/(length*length)
   for(const fraction of [Math.min(.8,Math.max(.2,along)),.35,.65])for(const side of [-1,1]){
-   const v=parkingPose(r,fraction,side,'road/sedan/1',12000,83);if(!v)continue
+   const kind=kinds[0],v=parkingPose(r,fraction,side,'road/'+kind+'/1',Math.min(12000,roadPrototype(kind).tank),83,kind);if(!v)continue
    const score=Math.hypot(v.x-origin.x,v.y-origin.y)
    if(score<=100&&valid(v))choices.push({vehicle:v,score})
   }
@@ -68,9 +76,9 @@ export function spawnRoadVehicles(w:World,scene:Scene,requested=roadParkingTarge
   const random=stream(seed,'road-pose',r.id),side=random()<.5?1:-1
   for(const fraction of [.25+random()*.12,.48+random()*.12,.70+random()*.12]){
    if(parked.length>=requested)break
-   const n=parked.length+1,id='road/sedan/'+n,stock=stream(seed,'road-stock',id)
+   const n=parked.length+1,kind=kinds[(n-1)%kinds.length],id='road/'+kind+'/'+n,stock=stream(seed,'road-stock',id)
    for(const sign of [side,-side]){
-    const v=parkingPose(r,fraction,sign,id,n===1?12000:3000+Math.floor(stock()*15000),n===1?83:55+Math.floor(stock()*41));if(!v)continue
+    const v=parkingPose(r,fraction,sign,id,n===1?12000:3000+Math.floor(stock()*15000),n===1?83:55+Math.floor(stock()*41),kind);if(!v)continue
     // Not isolated empty roads; one car per built vicinity, no fake
     // parking markers. Building query only during generation, not tick.
     if(!scene.index.query(around(v,45)).some(b=>b.level===0)||!valid(v))continue
@@ -85,20 +93,20 @@ export function nearRoadVehicle(w:World,id:string){
  if(!p||inAnyVehicle(w,id))return
  return (w.roadVehicles??[]).filter(v=>nearRoadHull(v,p)&&visible(w,p,v,false)).sort((a,b)=>Math.hypot(a.x-p.x,a.y-p.y)-Math.hypot(b.x-p.x,b.y-p.y)||a.id.localeCompare(b.id))[0]
 }
-function boardingReason(w:World,id:string,v:RoadVehicle,seat:0|1|undefined){
+function boardingReason(w:World,id:string,v:RoadVehicle,seat:number|undefined){
  const p=w.players[id]
  if(!p?.online||p.hp<=0||p.vital.down||p.vital.deceased||p.vital.drag||p.wake||p.job||p.packing||p.reloading||p.clearJam||p.cycleWeapon||p.singleLoad||p.longReload||p.magPrep||p.push||p.swing||inAnyVehicle(w,id))return 'Действие недоступно'
  if(p.carry.cart)return 'Сначала оставьте тележку'
- if(seat===undefined||roadDoorSeat(v,p)!==seat||!visible(w,p,v,false))return 'Подойдите к передней боковой двери'
+ if(seat===undefined||roadDoorSeat(v,p)!==seat||!visible(w,p,v,false))return 'Подойдите к боковой двери нужного места'
  if(Math.abs(v.speed)>.05)return 'Дождитесь остановки машины'
- if(seat===0?v.driver:v.passenger)return 'Это место занято'
+ if(roadSeatOccupant(v,seat))return 'Это место занято'
  if(seat===0&&!v.fuelMl)return 'Нет топлива'
  if(seat===0&&!v.condition)return 'Двигатель не работает'
  return ''
 }
-export function boardRoad(w:World,id:string,v:RoadVehicle,seat:0|1,revision:number){
+export function boardRoad(w:World,id:string,v:RoadVehicle,seat:number,revision:number){
  if(!w.roadVehicles?.includes(v)||v.revision!==revision||boardingReason(w,id,v,seat))return false
- if(seat===0){v.driver=id;v.speed=0}else v.passenger=id
+ setRoadSeat(v,seat,id);if(seat===0)v.speed=0
  v.revision++;const p=w.players[id];Object.assign(p,position(v));p.aiming=false;p.motion.pace=0;p.motion.quiet=false
  return true
 }
@@ -110,8 +118,8 @@ function outsideClear(w:World,id:string,v:RoadVehicle,q:Position){
 }
 export function roadExitPoint(w:World,id:string){
  const scene=sceneOf(w),seat=roadSeat(w,id);if(!scene||!seat)return
- const v=seat.vehicle,side=seat.seat===0?1:-1,d=sedanBounds.halfWidth+.52,l=sedanBounds.halfLength+.52
- for(const [x,y] of [[.38,d*side],[.38,-d*side],[-.65,d*side],[-.65,-d*side],[l,0],[-l,0]]){
+ const v=seat.vehicle,bounds=roadBounds(v),spec=roadPrototype(v.kind).seats[seat.seat],side=spec.side,d=bounds.halfWidth+.52,l=bounds.halfLength+.52
+ for(const [x,y] of [[spec.doorX,d*side],[spec.doorX,-d*side],[-.65,d*side],[-.65,-d*side],[l,0],[-l,0]]){
   const q=at(v,x,y),track=nextSurface(scene,w,v,q)
   if(track===null||(track?.deck??0)!==(v.track?.deck??0))continue
   q.track=track
@@ -123,35 +131,35 @@ export function leaveRoad(w:World,id:string,forced=false){
  const seat=roadSeat(w,id);if(!seat)return false
  const v=seat.vehicle;if(!forced&&Math.abs(v.speed)>.05)return false
  const p=w.players[id],q=roadExitPoint(w,id);if(!forced&&(!q||!p))return false
- parkRoad(v);if(p)Object.assign(p,q??position(v));if(seat.seat===0)v.driver='';else v.passenger='';v.revision++
+ parkRoad(v);if(p)Object.assign(p,q??position(v));setRoadSeat(v,seat.seat,'');v.revision++
  return true
 }
 export function roadInteraction(w:World,id:string):(PrimaryTicket&{run:()=>unknown})|undefined{
  const seat=roadSeat(w,id),v=seat?.vehicle??nearRoadVehicle(w,id),p=w.players[id]
  if(!v||!p)return
- if(seat){const rolling=Math.abs(v.speed)>.05,exit=rolling?undefined:roadExitPoint(w,id),reason=rolling?'Дождитесь полной остановки':exit?undefined:'Нет свободного прохода';return {context:contextId('road-exit',v.id,v.revision,seat.seat,reason),label:reason??('Выйти из седана '+roadVehicleNumber(v)),reason,run:()=>leaveRoad(w,id)}}
+ if(seat){const rolling=Math.abs(v.speed)>.05,exit=rolling?undefined:roadExitPoint(w,id),reason=rolling?'Дождитесь полной остановки':exit?undefined:'Нет свободного прохода';return {context:contextId('road-exit',v.id,v.revision,seat.seat,reason),label:reason??(v.kind==='sedan'?'Выйти из седана '+roadVehicleNumber(v):'Выйти · '+roadVehicleLabel(v)),reason,run:()=>leaveRoad(w,id)}}
  const target=roadDoorSeat(v,p),reason=boardingReason(w,id,v,target),rev=v.revision
- return {context:contextId('road-board',v.id,rev,target,reason),label:reason||((target===0?'Сесть за руль · седан ':'Сесть пассажиром · седан ')+roadVehicleNumber(v)),reason:reason||undefined,run:()=>target!==undefined&&boardRoad(w,id,v,target,rev)}
+ return {context:contextId('road-board',v.id,rev,target,reason),label:reason||((target===0?'Сесть за руль · ':'Сесть пассажиром · ')+roadVehicleLabel(v).toLocaleLowerCase('ru')),reason:reason||undefined,run:()=>target!==undefined&&boardRoad(w,id,v,target,rev)}
 }
-export function roadBlocksVan(w:World,pose:VanPose){return !!w.roadVehicles?.some(v=>hullOverlap(pose,vanPhysics,v,sedanBounds))}
+export function roadBlocksVan(w:World,pose:VanPose){return !!w.roadVehicles?.some(v=>hullOverlap(pose,vanPhysics,v,roadBounds(v)))}
 /** Reuse the fixed swept directional integrator; independent geometry,
  * finite tank, condition and seat ownership. No campaign ledger mutation. */
 export function driveRoad(w:World,id:string,v:RoadVehicle,d:Point,tiles:RegionStream|undefined,hz:number){
  const scene=sceneOf(w),p=w.players[id];if(!scene||!p||v.driver!==id)return
  if(!roadRunning(v)){parkRoad(v);return}
- const start={x:v.x,y:v.y};let impact=0
+ const model=roadPrototype(v.kind),bounds=model.bounds,reach=radius(v),start={x:v.x,y:v.y};let impact=0
  const next=advanceVan(v,d,(from,to)=>{
-  if(tiles&&!canAdvance(tiles,to,radius))return
-  const track=nextSurface(scene,w,from,to,true,sedanBounds.halfWidth);if(track===null)return
-  if(track){const lane=streetsOf(scene).byLane.get(track.lane);if(!lane||!onMap(scene,to,radius)||!vanFitsLane(to,lane,sedanPhysics))return}
-  else {const blocked=carObstruction(scene,to,{x:Math.cos(to.yaw),y:Math.sin(to.yaw)},sedanBounds.halfLength,sedanBounds.halfWidth);if(blocked){if(blocked==='solid')impact=to.speed;return}}
-  const checked={...to,track};if(hullOverlap(checked,sedanBounds,w.sites[1],vanPhysics)||(w.roadVehicles??[]).some(q=>q!==v&&hullOverlap(checked,sedanBounds,q,sedanBounds))){impact=to.speed;return}
+  if(tiles&&!canAdvance(tiles,to,reach))return
+  const track=nextSurface(scene,w,from,to,true,bounds.halfWidth);if(track===null)return
+  if(track){const lane=streetsOf(scene).byLane.get(track.lane);if(!lane||!onMap(scene,to,reach)||!vanFitsLane(to,lane,model.physics))return}
+  else {const blocked=carObstruction(scene,to,{x:Math.cos(to.yaw),y:Math.sin(to.yaw)},roadBounds(v).halfLength,roadBounds(v).halfWidth);if(blocked){if(blocked==='solid')impact=to.speed;return}}
+  const checked={...to,track};if(hullOverlap(checked,bounds,w.sites[1],vanPhysics)||(w.roadVehicles??[]).some(q=>q!==v&&hullOverlap(checked,bounds,q,roadBounds(q)))){impact=to.speed;return}
   return {level:from.level??0,track}
- },sedanMaxSpeed*Math.max(.28,v.condition/100),hz,1,undefined,sedanPhysics)
+ },model.speed*Math.max(.28,v.condition/100),hz,1,undefined,model.physics)
  Object.assign(v,next);Object.assign(p,position(v))
- if(v.passenger&&w.players[v.passenger]?.online){const q=w.players[v.passenger];Object.assign(q,position(v));q.motion.pace=0;q.aiming=false}
- if(Math.abs(impact)>=3){v.condition=Math.max(0,v.condition-Math.max(1,Math.round(impact*impact*.24)));v.revision++}
- const use=(v.fuelRemainder??0)+.20/hz+Math.hypot(v.x-start.x,v.y-start.y)*.65,amount=Math.floor(use)
+ for(let seat=1;seat<model.seats.length;seat++){const rider=roadSeatOccupant(v,seat);if(rider&&w.players[rider]?.online){const q=w.players[rider];Object.assign(q,position(v));q.motion.pace=0;q.aiming=false}}
+ if(Math.abs(impact)>=3){v.condition=Math.max(0,v.condition-Math.max(1,Math.round(impact*impact*model.impact)));v.revision++}
+ const use=(v.fuelRemainder??0)+model.idleMl/hz+Math.hypot(v.x-start.x,v.y-start.y)*model.travelMl,amount=Math.floor(use)
  v.fuelRemainder=use-amount;v.fuelMl=Math.max(0,v.fuelMl-amount)
  if(!v.fuelMl||!v.condition){parkRoad(v);if(!v.fuelMl)v.fuelRemainder=0}
 }
@@ -162,12 +170,14 @@ export function restoreRoadVehicles(w:World,scene?:Scene){
  if(!scene||!Array.isArray(w.roadVehicles)||w.roadVehicles.length>roadVehicleLimit)throw Error('Повреждены дорожные машины')
  const ids=new Set<string>(),actors=new Set<string>(),checked:RoadVehicle[]=[]
  for(const v of w.roadVehicles){
-  if(typeof v.id!=='string'||!/^road\/sedan\/[1-9][0-9]?$/.test(v.id)||ids.has(v.id)||v.kind!=='sedan'||![v.x,v.y,v.yaw,v.speed,v.condition,v.fuelMl,v.revision].every(Number.isFinite)||!onMap(scene,v,radius)||v.level!==0||!Number.isSafeInteger(v.revision)||v.revision<0||!Number.isInteger(v.condition)||v.condition<0||v.condition>100||!Number.isInteger(v.fuelMl)||v.fuelMl<0||v.fuelMl>sedanTank||v.fuelRemainder!==undefined&&(!Number.isFinite(v.fuelRemainder)||v.fuelRemainder<0||v.fuelRemainder>=1)||typeof v.driver!=='string'||typeof v.passenger!=='string')throw Error('Повреждён транспорт '+v.id)
-  if(v.track){const lane=streetsOf(scene).byLane.get(v.track.lane);if(!lane||!Number.isFinite(v.track.deck)||!vanFitsLane(v,lane,sedanPhysics))throw Error('Повреждён уровень автомобиля')}
-  else if(carObstruction(scene,v,{x:Math.cos(v.yaw),y:Math.sin(v.yaw)},sedanBounds.halfLength,sedanBounds.halfWidth))throw Error('Автомобиль внутри препятствия')
-  if(hullOverlap(v,sedanBounds,w.sites[1],vanPhysics)||checked.some(a=>hullOverlap(v,sedanBounds,a,sedanBounds)))throw Error('Перекрываются сохранённые автомобили')
+  if(!validRoadKind(v.kind))throw Error('Неизвестный тип автомобиля '+v.kind)
+  const model=roadPrototype(v.kind),bounds=model.bounds,rear=model.seats.length-2
+  if(typeof v.id!=='string'||!new RegExp('^road/'+v.kind+'/[1-9][0-9]?$').test(v.id)||ids.has(v.id)||![v.x,v.y,v.yaw,v.speed,v.condition,v.fuelMl,v.revision].every(Number.isFinite)||!onMap(scene,v,radius(v))||v.level!==0||!Number.isSafeInteger(v.revision)||v.revision<0||!Number.isInteger(v.condition)||v.condition<0||v.condition>100||!Number.isInteger(v.fuelMl)||v.fuelMl<0||v.fuelMl>model.tank||v.fuelRemainder!==undefined&&(!Number.isFinite(v.fuelRemainder)||v.fuelRemainder<0||v.fuelRemainder>=1)||typeof v.driver!=='string'||typeof v.passenger!=='string'||rear>0&&(!Array.isArray(v.rearPassengers)||v.rearPassengers.length!==rear||!v.rearPassengers.every(id=>typeof id==='string'))||rear===0&&v.rearPassengers!==undefined)throw Error('Повреждён транспорт '+v.id)
+  if(v.track){const lane=streetsOf(scene).byLane.get(v.track.lane);if(!lane||!Number.isFinite(v.track.deck)||!vanFitsLane(v,lane,model.physics))throw Error('Повреждён уровень автомобиля')}
+  else if(carObstruction(scene,v,{x:Math.cos(v.yaw),y:Math.sin(v.yaw)},roadBounds(v).halfLength,roadBounds(v).halfWidth))throw Error('Автомобиль внутри препятствия')
+  if(hullOverlap(v,bounds,w.sites[1],vanPhysics)||checked.some(a=>hullOverlap(v,bounds,a,roadBounds(a))))throw Error('Перекрываются сохранённые автомобили')
   checked.push(v);ids.add(v.id);if(v.yaw< -Math.PI||v.yaw>Math.PI)v.yaw=normalizeYaw(v.yaw);parkRoad(v)
-  for(const id of [v.driver,v.passenger])if(id){if(!Object.hasOwn(w.players,id)||actors.has(id)||w.driver===id||w.vanPassengers?.includes(id))throw Error('Повреждены места автомобиля');actors.add(id)}
+  for(const id of roadSeats(v))if(id){if(!Object.hasOwn(w.players,id)||actors.has(id)||w.driver===id||w.vanPassengers?.includes(id))throw Error('Повреждены места автомобиля');actors.add(id)}
  }
  for(const id of actors)leaveRoad(w,id,true)
 }

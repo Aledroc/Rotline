@@ -3,7 +3,7 @@ import {randomUUID} from 'node:crypto'
 import {spawnHero} from '../sim.ts'
 import {readyActor} from '../inventory/state.ts'
 import {roadDoorPoint} from '../worldgen/road-control.ts'
-import {roadVehicleNumber} from '../worldgen/road-vehicle-state.ts'
+import {roadVehicleNumber,roadVehicleLabel,roadCount} from '../worldgen/road-vehicle-state.ts'
 import {verify} from '../inventory/ledger.ts'
 import {naturalFleet,probeDirection,distance} from '../tests/road-density-fixture.ts'
 import {playtest} from './playtest.mjs'
@@ -18,7 +18,7 @@ await playtest({world,port:5371,production:true},async({open,read,restart})=>{
  const views=[]
  for(const [i,o] of chosen.entries()){
   const a=await open('fleet-'+i,o.id);views.push(a);await a.page.bringToFront()
-  await a.page.locator('#use').filter({hasText:'Сесть за руль · седан '+roadVehicleNumber(o.v)}).waitFor()
+  await a.page.locator('#use').filter({hasText:'Сесть за руль · '+roadVehicleLabel(o.v).toLocaleLowerCase('ru')}).waitFor()
   for(let n=0;n<5;n++){await a.page.mouse.wheel(0,-100);await a.page.waitForTimeout(20)}
   await a.shot('fleet-natural-'+roadVehicleNumber(o.v));await a.page.keyboard.press('e');await a.wait((p,w)=>w.roadVehicles.find(v=>v.id===o.v.id)?.driver===o.id,'own actual car')
  }
@@ -34,8 +34,8 @@ await playtest({world,port:5371,production:true},async({open,read,restart})=>{
  for(const old of initialFleet.filter(v=>!selected.has(v.id)))assert.deepEqual(parked.find(v=>v.id===old.id),old,'unoccupied parked car remains untouched')
  for(const o of chosen)assert.ok(parked.find(v=>v.id===o.v.id).fuelMl<o.fuel)
  await Promise.all(views.map(v=>v.page.goto('about:blank')));await restart()
- const c=await open('fleet-restored',chosen[1].id);await c.wait((p,w)=>w.roadVehicles.length===initialFleet.length&&w.roadVehicles.every(v=>!v.driver&&!v.passenger&&!v.speed),'real restart keeps all cars empty')
+ const c=await open('fleet-restored',chosen[1].id);await c.wait((p,w)=>w.roadVehicles.length===initialFleet.length&&w.roadVehicles.every(v=>!roadCount(v)&&!v.speed),'real restart keeps all cars empty')
  const final=read().roadVehicles.map(v=>({id:v.id,x:v.x,y:v.y,fuelMl:v.fuelMl,condition:v.condition}));assert.deepEqual(final,parked);assert.ok(verify(read().store))
  for(let n=0;n<5;n++){await c.page.mouse.wheel(0,-100);await c.page.waitForTimeout(20)}await c.shot('fleet-natural-restored')
- console.log('Actual OSM Vaduz native '+initialFleet.length+' seeded road sedans, three distinct physical E boarding and simultaneous keyboard drivers '+chosen.map(o=>o.v.id).join(',')+', every other car exact untouched, restart retained all IDs/positions/tanks/condition. This is naturally generated density, not a 12-car server performance result.')
+ console.log('Actual OSM Vaduz native '+initialFleet.length+' seeded road vehicles, three distinct physical E boarding and simultaneous keyboard drivers '+chosen.map(o=>o.v.id).join(',')+', every other car exact untouched, restart retained all IDs/positions/tanks/condition. This is naturally generated density, not a 12-car server performance result.')
 })

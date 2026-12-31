@@ -36,14 +36,14 @@ jobs:
           if ! probe; then npx playwright install-deps chromium; probe; fi
       - name: Scenario 1 - build
         run: npm run build
-      - name: Scenario 2 - focused OSM timeout subdivision and exact immutable cache
-        run: node --test tests/osm-provider.test.ts tests/osm-import.test.ts
-      - name: Scenario 3 - actual Chromium OSM HTTP504 recovery and provider-off restart (TEST fixture only)
+      - name: Scenario 2 - focused distinct road prototypes, seats, hulls, finite fuel and saved worlds
+        run: node --test tests/road-roster.test.ts tests/road-vehicles.test.ts tests/road-density.test.ts tests/van-passengers.test.ts tests/quick-wheel.test.ts
+      - name: Scenario 3 - actual Chromium three new road types and a rear passenger
         run: |
           export WEBVIEW=$(node --input-type=module -e "import {chromium} from 'playwright'; console.log(chromium.executablePath())")
           test -x "$WEBVIEW"
           mkdir -p "${RUNNER_TEMP}/rotline-screens"
-          NODE_ENV=production MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-osm-subdivision-browser.mjs
+          NODE_ENV=production MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-road-roster-browser.mjs
       - name: Preserve tracked development source for recovery
         run: git -C .. archive --format=zip --output="${RUNNER_TEMP}/rotline-source.zip" HEAD aftersignal AGENTS.md .agents/skills
       - uses: actions/upload-artifact@v4

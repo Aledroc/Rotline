@@ -2,19 +2,26 @@
  * existing mission identity and physical ledger. No borrowed van state. */
 import type {Position} from './scene.ts'
 export const roadVehicleLimit=12
-export const sedanBounds={halfLength:2.20,halfWidth:.92,height:1.46} as const
-export const sedanPhysics={halfLength:sedanBounds.halfLength,halfWidth:sedanBounds.halfWidth,maxReverse:4.7,accel:8.6,brake:21,idleBrake:24,minTurnRadius:2.5,maxYawRate:2.1,sweep:.12} as const
-export const sedanTank=45000,sedanMaxSpeed=12
-export type RoadVehicle=Position&{id:string,kind:'sedan',yaw:number,speed:number,driver:string,passenger:string,revision:number,fuelMl:number,fuelRemainder?:number,condition:number}
+import {roadPrototype,type RoadVehicleKind} from './road-prototypes.ts'
+export {sedanBounds,sedanPhysics,sedanTank,sedanMaxSpeed,roadPrototype,roadKinds,validRoadKind,type RoadVehicleKind} from './road-prototypes.ts'
+export type RoadVehicle=Position&{id:string,kind:RoadVehicleKind,yaw:number,speed:number,driver:string,passenger:string,rearPassengers?:string[],revision:number,fuelMl:number,fuelRemainder?:number,condition:number}
 export type RoadVehicleWorld={roadVehicles?:readonly RoadVehicle[]}
-export function roadSeat(w:RoadVehicleWorld,id:string):{vehicle:RoadVehicle,seat:0|1}|undefined{
+export const roadBounds=(v:RoadVehicle)=>roadPrototype(v.kind).bounds
+export const roadSeatCount=(v:RoadVehicle)=>roadPrototype(v.kind).seats.length
+export const roadSeats=(v:RoadVehicle)=>[v.driver,v.passenger,...(v.rearPassengers??[])]
+export const roadSeatOccupant=(v:RoadVehicle,seat:number)=>seat===0?v.driver:seat===1?v.passenger:v.rearPassengers?.[seat-2]??''
+export function setRoadSeat(v:RoadVehicle,seat:number,id:string){
+ if(seat===0)v.driver=id;else if(seat===1)v.passenger=id;else if(v.rearPassengers&&seat>=2&&seat<roadSeatCount(v))v.rearPassengers[seat-2]=id
+ else throw Error('Несуществующее место автомобиля')
+}
+export function roadSeat(w:RoadVehicleWorld,id:string):{vehicle:RoadVehicle,seat:number}|undefined{
  if(!id)return
- for(const vehicle of w.roadVehicles??[]){if(vehicle.driver===id)return {vehicle,seat:0};if(vehicle.passenger===id)return {vehicle,seat:1}}
+ for(const vehicle of w.roadVehicles??[]){if(vehicle.driver===id)return {vehicle,seat:0};if(vehicle.passenger===id)return {vehicle,seat:1};const rear=vehicle.rearPassengers?.indexOf(id)??-1;if(rear>=0)return {vehicle,seat:rear+2}}
 }
 export function roadDriver(w:RoadVehicleWorld,id:string){const s=roadSeat(w,id);return s?.seat===0?s.vehicle:undefined}
 export const roadVehicleNumber=(v:RoadVehicle)=>v.id.split('/').at(-1)!.padStart(2,'0')
-export const roadVehicleLabel=(v:RoadVehicle)=>'Седан '+roadVehicleNumber(v)
-export const roadCount=(v:RoadVehicle)=>Number(!!v.driver)+Number(!!v.passenger)
+export const roadVehicleLabel=(v:RoadVehicle)=>roadPrototype(v.kind).label+' '+roadVehicleNumber(v)
+export const roadCount=(v:RoadVehicle)=>Number(!!v.driver)+Number(!!v.passenger)+(v.rearPassengers?.reduce((n,id)=>n+Number(!!id),0)??0)
 export const roadRunning=(v:RoadVehicle)=>!!v.driver&&v.fuelMl>0&&v.condition>0
 export const sameDeck=(a:Position,b:Position)=>(a.level??0)===(b.level??0)&&(a.track?.deck??0)===(b.track?.deck??0)
 /** OBB separating-axis test with broadphase. Ground-car and bridge-car
@@ -36,11 +43,11 @@ export function hullOverlap(a:Hull,as:Extent,b:Hull,bs:Extent){
 export function localVehiclePoint(v:Hull,p:Position){const c=Math.cos(v.yaw??0),s=Math.sin(v.yaw??0),dx=p.x-v.x,dy=p.y-v.y;return {x:dx*c+dy*s,y:-dx*s+dy*c}}
 export function roadHullContains(v:RoadVehicle,p:Position,padding=.32){
  if(!sameDeck(v,p))return false
- const q=localVehiclePoint(v,p)
- return Math.abs(q.x)<sedanBounds.halfLength+padding&&Math.abs(q.y)<sedanBounds.halfWidth+padding
+ const q=localVehiclePoint(v,p),bounds=roadBounds(v)
+ return Math.abs(q.x)<bounds.halfLength+padding&&Math.abs(q.y)<bounds.halfWidth+padding
 }
 export function nearRoadHull(v:RoadVehicle,p:Position,padding=1.1){
  if(!sameDeck(v,p))return false
- const q=localVehiclePoint(v,p),dx=Math.max(0,Math.abs(q.x)-sedanBounds.halfLength),dy=Math.max(0,Math.abs(q.y)-sedanBounds.halfWidth)
+ const q=localVehiclePoint(v,p),bounds=roadBounds(v),dx=Math.max(0,Math.abs(q.x)-bounds.halfLength),dy=Math.max(0,Math.abs(q.y)-bounds.halfWidth)
  return Math.hypot(dx,dy)<=padding
 }

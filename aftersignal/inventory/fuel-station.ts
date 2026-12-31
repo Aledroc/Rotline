@@ -1,4 +1,4 @@
-import {nearRoadHull,sedanTank,type RoadVehicle} from '../worldgen/road-vehicle-state.ts'
+import {nearRoadHull,roadPrototype,type RoadVehicle} from '../worldgen/road-vehicle-state.ts'
 import {allowsLiquid,definition} from './catalog.ts'
 import {freeHands,awake} from '../survival/model.ts'
 import {fluid,isItem,limits,line,load,rootOf,item,touch} from './ledger.ts'
@@ -78,15 +78,15 @@ export function roadPumpReason(w:World,id:string,s:FuelStation,v:RoadVehicle){
  if(!scene||!p||!s.kinds.petrol||!w.roadVehicles?.includes(v))return 'Нужен бензин'
  if(!stationStock(w,s,'petrol'))return 'Колонка пуста'
  if(!freeHands(p)||inAnyVehicle(w,id))return 'Выйдите и освободите руку'
- if(v.driver||Math.abs(v.speed)>.05)return 'Остановите седан и выйдите'
- if(!nearRoadHull(v,s,1.9)||!nearRoadHull(v,p,2.2)||!traversable(scene,w,p,v,'hand')||!traversable(scene,w,s,v,'hand'))return 'Подгоните седан к колонке'
- if(v.fuelMl>=sedanTank)return 'Бак заполнен'
+ if(v.driver||Math.abs(v.speed)>.05)return 'Остановите машину и выйдите'
+ if(!nearRoadHull(v,s,1.9)||!nearRoadHull(v,p,2.2)||!traversable(scene,w,p,v,'hand')||!traversable(scene,w,s,v,'hand'))return 'Подгоните машину к колонке'
+ if(v.fuelMl>=roadPrototype(v.kind).tank)return 'Бак заполнен'
  return ''
 }
 export function refuelParkedRoad(w:World,id:string,s:FuelStation,v:RoadVehicle){
  if(!w.store||!reachablePumps(w,id).includes(s))return 'Колонка недоступна'
  const reason=roadPumpReason(w,id,s,v);if(reason)return reason
- const amount=Math.min(stationStock(w,s,'petrol'),sedanTank-v.fuelMl,5000)
+ const amount=Math.min(stationStock(w,s,'petrol'),roadPrototype(v.kind).tank-v.fuelMl,5000)
  if(!amount)return 'NO_VOLUME'
  spend(w,s,'petrol',amount);v.fuelMl+=amount;v.revision++;w.store.rev++
  return ''

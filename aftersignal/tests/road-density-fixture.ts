@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import {district,spawnHero,interaction,type World} from '../sim.ts'
 import {readyActor} from '../inventory/state.ts'
 import {roadDoorPoint,spawnRoadVehicles} from '../worldgen/road-control.ts'
-import {hullOverlap,sedanBounds,sedanMaxSpeed,sedanPhysics,type RoadVehicle} from '../worldgen/road-vehicle-state.ts'
+import {hullOverlap,roadBounds,roadPrototype,type RoadVehicle} from '../worldgen/road-vehicle-state.ts'
 import {advanceVan,normalizeYaw,vanPhysics,type VanPose} from '../worldgen/van-dynamics.ts'
 import {carObstruction,onMap,traversable,type Scene,type Position} from '../worldgen/scene.ts'
 import {nextSurface} from '../worldgen/transport.ts'
@@ -13,7 +13,7 @@ export const actualKeys=[{key:'d',x:1,y:1},{key:'s',x:1,y:-1},{key:'a',x:-1,y:-1
 /** Find a safe actual input on the existing swept kernel/scene. This only
  * selects a starting route; all movement itself must be by real authority. */
 export function probeDirection(w:World,scene:Scene,vehicle:Position&{yaw?:number,speed?:number},road?:RoadVehicle,keysOnly=false):{key:string,x:number,y:number}|undefined{
- const physics=road?sedanPhysics:vanPhysics,cap=road?sedanMaxSpeed*Math.max(.28,road.condition/100):12,originalYaw=normalizeYaw(vehicle.yaw)
+ const physics=road?roadPrototype(road.kind).physics:vanPhysics,cap=road?roadPrototype(road.kind).speed*Math.max(.28,road.condition/100):12,originalYaw=normalizeYaw(vehicle.yaw)
  const candidates=keysOnly?actualKeys:[{key:'',x:Math.cos(originalYaw),y:Math.sin(originalYaw)},{key:'',x:-Math.cos(originalYaw),y:-Math.sin(originalYaw)},...actualKeys]
  const valid=candidates.map(input=>{
   let pose:VanPose={...vehicle,yaw:originalYaw,speed:0},ok=true
@@ -21,7 +21,7 @@ export function probeDirection(w:World,scene:Scene,vehicle:Position&{yaw?:number
    pose=advanceVan(pose,input,(from,to)=>{
     const track=nextSurface(scene,w,from,to,true,physics.halfWidth)
     if(track!==undefined||carObstruction(scene,to,{x:Math.cos(to.yaw),y:Math.sin(to.yaw)},physics.halfLength,physics.halfWidth)||
-     (road?hullOverlap(to,sedanBounds,w.sites[1],vanPhysics):false)||(w.roadVehicles??[]).some(v=>v!==road&&hullOverlap(to,physics,v,sedanBounds))){ok=false;return}
+     (road?hullOverlap(to,roadBounds(road),w.sites[1],vanPhysics):false)||(w.roadVehicles??[]).some(v=>v!==road&&hullOverlap(to,physics,v,roadBounds(v)))){ok=false;return}
     return {level:0}
    },cap,20,1,undefined,physics)
    if(!ok)break
@@ -34,7 +34,7 @@ export function probeDirection(w:World,scene:Scene,vehicle:Position&{yaw?:number
  * No fake rectangles, direct driver assignments, or production density
  * override. The same normal placement algorithm must genuinely fit them. */
 export function prepareFleet(w:World,scene:Scene,ids:readonly string[]){
- spawnRoadVehicles(w,scene,11);assert.equal(w.roadVehicles?.length,11,'11 real road poses required for representative 12-car scene')
+ spawnRoadVehicles(w,scene,11,['sedan']);assert.equal(w.roadVehicles?.length,11,'11 real road poses required for representative 12-car scene')
  const van=w.sites[1],s=w.store!;w.fixed=true;s.van.fuel=8000;s.items[s.equipment.auto_01].charge=80
  // Validate original van's existing authored spawn first. If necessary use
  // a nearby actually checked parking point; never overlap the new fleet.
@@ -43,7 +43,7 @@ export function prepareFleet(w:World,scene:Scene,ids:readonly string[]){
   if(door)break
   for(const yaw of [normalizeYaw(van.yaw),0,Math.PI/2,Math.PI/4]){
    const q={x:start.x+dx,y:start.y+dy,level:0,yaw,speed:0,track:undefined},p={x:q.x+.65*Math.cos(yaw)-1.56*Math.sin(yaw),y:q.y+.65*Math.sin(yaw)+1.56*Math.cos(yaw),level:0}
-   if(carObstruction(scene,q,{x:Math.cos(yaw),y:Math.sin(yaw)})||!onMap(scene,p,.41)||!traversable(scene,w,q,p,'walk')||w.roadVehicles!.some(v=>distance(v,q)<6||hullOverlap(v,sedanBounds,q,vanPhysics)))continue
+   if(carObstruction(scene,q,{x:Math.cos(yaw),y:Math.sin(yaw)})||!onMap(scene,p,.41)||!traversable(scene,w,q,p,'walk')||w.roadVehicles!.some(v=>distance(v,q)<6||hullOverlap(v,roadBounds(v),q,vanPhysics)))continue
    Object.assign(van,q);const input=probeDirection(w,scene,van)
    if(!input)continue
    originalInput=input;door=p;break
