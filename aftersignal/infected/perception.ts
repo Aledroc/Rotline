@@ -72,7 +72,8 @@ export function createSenseRoster(players:PlayerEntry[]){
 export type SenseRoster=NonNullable<ReturnType<typeof createSenseRoster>>
 
 export type Sight={yaw:number,progress:Record<string,number>,last?:Position & {until:number},
- search?:{until:number,points:Position[],next:number},alertReady?:number}
+ search?:{until:number,points:Position[],next:number},alertReady?:number,
+ investigatedSeq?:number,soundSearch?:{seq:number,origin:Position,until:number,points:Position[],next:number}}
 
 /** Detection and last-seen position belong to this body, including across saves. */
 export function detect(w:World,m:Mob,players=Object.entries(w.players),roster?:SenseRoster){
@@ -112,7 +113,7 @@ export function detect(w:World,m:Mob,players=Object.entries(w.players),roster?:S
  }
  if(focus){
   const p=w.players[focus]
-  delete state.search
+  delete state.search;delete state.soundSearch
   state.last={x:p.x,y:p.y,level:p.level,until:w.t+200}
  }
  return focus

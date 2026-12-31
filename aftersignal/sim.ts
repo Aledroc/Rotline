@@ -18,7 +18,7 @@ import {advanceWindow,cancelWindow} from './infected/window-route.ts'
 import {advanceGrasp,beginGrasp,clearGrasp,held,type Grasp} from './infected/grapple.ts'
 import {falling,hitBody,type HitZone} from './infected/body.ts'
 import {populationDeath,populationStep,preparePopulation,type GroupGoal,type Population} from './infected/population.ts'
-import {search as searchLastSeen} from './infected/search.ts'
+import {search as searchLastSeen,reachedSound,searchHeard} from './infected/search.ts'
 import {alertGroup} from './infected/alert.ts'
 import {advanceStair,cancelStair} from './infected/stairs.ts'
 import {soundRoute} from './infected/sound-route.ts'
@@ -830,7 +830,10 @@ export function tick(w:World,inputs:Map<string,Input>,detail?:SimDetail){
   z.heardSeq=event.seq
   if(event.emitter&&event.emitter===z.uid)continue
   const arrival=hear(w,event,z,true)
-  if(arrival)z.heard={...arrival,until:w.t+160,seq:event.seq}
+  if(arrival){
+   z.heard={...arrival,until:w.t+160,seq:event.seq}
+   if(z.sight?.soundSearch)delete z.sight.soundSearch
+  }
  }
  if(detail)detail.mobHearing+=performance.now()-hearingStart
  if(falling(w,z)){cancelStair(z);cancelWindow(z);continue}
@@ -883,9 +886,10 @@ export function tick(w:World,inputs:Map<string,Input>,detail?:SimDetail){
  const passage=!p?soundRoute(w,z):undefined
  if(detail)detail.mobPassage+=performance.now()-passageStart
  if(passage?.advanced)continue
- const remembered=z.heard&&z.heard.until>w.t&&dist(z,z.heard)>.85?z.heard:undefined
+ if(!p&&!passage?.point&&w.geo)reachedSound(w,z)
+ const remembered=z.heard&&z.heard.until>w.t&&(z.heard.seq!==z.sight?.investigatedSeq||z.heard.gate||z.heard.steps||z.heard.finishPortal||z.heard.nextLevel!==undefined)&&dist(z,z.heard)>.85?z.heard:undefined
  const legacy=!w.geo&&w.noise.end>w.t&&(w.noise.level??0)===(z.level??0)&&dist(w.noise,z)<28?w.noise:undefined
- const search=!p&&!remembered&&w.geo?searchLastSeen(w,z):undefined
+ const search=!p&&!remembered&&w.geo?(searchLastSeen(w,z)??(!passage?.point?searchHeard(w,z):undefined)):undefined
  const q=w.geo?p??passage?.point??remembered??search:legacy??p
  const threatStart=detail?performance.now():0
  observeThreat(w,z,q===p?focus:undefined,playerEntries)

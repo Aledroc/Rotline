@@ -325,3 +325,6 @@ PZ [Max Damage](https://projectzomboid.com/blog/news/2017/10/max-damage/), CDDA 
 
 ### Q2.5 heat stress
 [PZ Like, Sew Cool](https://projectzomboid.com/blog/news/2019/11/like-sew-cool/) and [CDDA character_body.cpp](https://github.com/CleverRaven/Cataclysm-DDA/blob/master/src/character_body.cpp), heat/clothing/activity concept, original Rotline simplified rate and stats. No copied source or asset, no medical claims. Existing thermalOutfit, one-second update, HUD and validation retained. Skills survival-crafting/game-ui-ux/save-systems.
+
+### Q2.1 investigate heard location
+[PZ Camp GigaMart](https://projectzomboid.com/blog/news/2022/08/camp-gigamart/) concept of sound-origin uncertainty (development discussion); [PZ Slay Bells Ring](https://projectzomboid.com/blog/news/2017/12/slay-bells-ring/) cheap sound follow. [CDDA SOUND flags](https://github.com/CleverRaven/Cataclysm-DDA/blob/74a0eb1dd613b602df297abce03901c023e20e56/doc/JSON/JSON_FLAGS.md), [monmove](https://github.com/CleverRaven/Cataclysm-DDA/blob/74a0eb1dd613b602df297abce03901c023e20e56/src/monmove.cpp) hearing/wandering concept. Existing Rotline private perception, sound propagation and search reused, no external code. Skills game-ai/performance-optimization.
