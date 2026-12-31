@@ -265,3 +265,7 @@ OpenStreetMap [Overpass API](https://wiki.openstreetmap.org/wiki/Overpass_API), 
 
 ### Q2 facility semantics
 [OSM amenity roles](https://wiki.openstreetmap.org/wiki/Key:amenity), [hospital grounds](https://wiki.openstreetmap.org/wiki/Tag:amenity%3Dhospital), [police grounds](https://wiki.openstreetmap.org/wiki/Tag:amenity%3Dpolice), [CDDA MAPGEN](https://github.com/CleverRaven/Cataclysm-DDA/blob/master/doc/JSON/MAPGEN.md). Reuse Rotline native role binding and interior programs, original signage, no copied assets/closed PZ code. Actual real OSM Vaduz browser evidence.
+
+
+### Q2 OSM vertical geometry
+[OSM building:levels](https://wiki.openstreetmap.org/wiki/Key:building:levels), [min_level](https://wiki.openstreetmap.org/wiki/Key:building:min_level), [Simple 3D Buildings](https://wiki.openstreetmap.org/wiki/Simple_3D_Buildings). Native solid stacking/stair layout; metadata differentiates explicit tag, height estimate, default, legacy and model. Existing packed plans preserved, true tagged underground structures not invented above ground.
