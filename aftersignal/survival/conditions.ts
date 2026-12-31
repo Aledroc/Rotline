@@ -1,27 +1,23 @@
 import {dropReloadHand} from '../inventory/long-reload.ts'
 import {day,hour,level,trait,panicFactor,heatLoss,recoveryBoost} from '../characters/growth.ts'
 import {identifyMob} from '../characters/defence.ts'
-import {roomTemp,freshness} from '../inventory/climate.ts'
+import {freshness} from '../inventory/climate.ts'
 import {waterTypes} from '../inventory/catalog.ts'
 import {ground,notify,owned,personal,refresh,updateCarry,type Hero} from '../inventory/actors.ts'
 import {children,inside as contents,touch,pickupHands,move} from '../inventory/ledger.ts'
 import {dist,inside,visible,type World} from '../sim.ts'
 import {sceneOf,planAt} from '../worldgen/scene.ts'
-import {stream} from '../worldgen/spatial.ts'
 import {wound} from './trauma.ts'
 import {weapon} from '../reload.ts'
 import {armPain,clamp,type Environment} from './model.ts'
+import {exposureRate,weatherSampler} from './weather.ts'
 
-const weatherCache=new WeakMap<World,{at:number,weather:Environment}>()
+const weatherCache=new WeakMap<World,ReturnType<typeof weatherSampler>>()
 export function conditions(w:World):Environment{
  if(w.settlement.day)return w.settlement.day
- const at=Math.floor(w.t/(3*hour))
- const last=weatherCache.get(w)
- if(last?.at===at)return last.weather
- const random=stream(w.geo?.seed??w.region,'weather','rain',at)
- const weather={tempC:roomTemp(w),rain:!w.geo||at<2?0:random()<.3?1:0}
- weatherCache.set(w,{at,weather})
- return weather
+ let sample=weatherCache.get(w)
+ if(!sample){sample=weatherSampler();weatherCache.set(w,sample)}
+ return sample(w.t,w.region,w.geo?.seed)
 }
 export function sheltered(w:World,p:Hero){
  const scene=sceneOf(w)
@@ -68,7 +64,7 @@ function clothing(w:World,id:string,weather:Environment){
  const roof=sheltered(w,p)||w.driver===id
  const heat=warmth(w,p)
  const shell=p.clothing.coat==='wear_06'
- b.wet=clamp(b.wet+(heat?-25:roof?-8:weather.rain?12*(shell?.35:1):-2)*20/hour)
+ b.wet=clamp(b.wet+(heat?-25:roof?-8:exposureRate(weather.rain,shell))*20/hour)
  const insulate=['wear_04','wear_05','wear_08','wear_14'].some(d=>Object.values(p.clothing).includes(d))
  const rate=weather.tempC<6?(roof?1:5)*(insulate?.45:1):weather.tempC<17&&b.wet>60?1:-3
  b.cold=clamp(b.cold+(heat?-18:rate<=0?rate:rate*(b.wet>60?1.5:1)*heatLoss(p))*20/hour)
@@ -78,7 +74,7 @@ function clothing(w:World,id:string,weather:Environment){
  const changed=[]
  for(const v of children(s,kit)){
   if(!['wear','guard','carry','wash'].includes(v.definitionId.split('_')[0]))continue
-  const wet=clamp(v.wet+(heat?-25:roof?-8:weather.rain?12*(shell&&v.definitionId!=='wear_06'?.35:1):-2)*100/hour)
+  const wet=clamp(v.wet+(heat?-25:roof?-8:exposureRate(weather.rain,shell&&v.definitionId!=='wear_06'))*100/hour)
   if(wet!==v.wet){v.wet=wet;changed.push(v)}
  }
  if(changed.length){touch(s,...changed);refresh(w,id)}

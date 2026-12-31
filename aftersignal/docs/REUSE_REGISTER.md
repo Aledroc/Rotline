@@ -146,3 +146,7 @@ CDDA [MAPGEN.md at 74a0eb1d](https://github.com/CleverRaven/Cataclysm-DDA/blob/7
 
 Accepted [CI 52904527346](https://github.com/Aledroc/Rotline/actions/runs/52904527346): 470/470, actual native three building views and paired draw cost +0.6–1.4ms p95, real routes unchanged, no server work/extra dependency. Visual details only, full rich world remains open.
 CPU7 exact early detection rejection investigated locally; no measurable win, source not published. Existing algorithm retained.
+
+
+### Q2.7a weather fronts and actual shelter
+CDDA [weather_gen.cpp at 74a0eb1d](https://github.com/CleverRaven/Cataclysm-DDA/blob/74a0eb1dd613b602df297abce03901c023e20e56/src/weather_gen.cpp), weather.cpp (CC BY-SA conceptual reference only). PZ [climate change](https://projectzomboid.com/blog/news/2018/03/climate-change/), [build40](https://projectzomboid.com/blog/news/2018/10/build-40-released/). PixiJS MIT v8.24.0 ParticleContainer at faa85b9d; original Canvas batch and native seeded climate/state retained instead of introducing renderer. Full local tsc + 13/13 weather/survival tests successful; actual two-client and paired render pending.

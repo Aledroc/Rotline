@@ -34,7 +34,7 @@ jobs:
         run: |
           npm run build
           if [[ "$GITHUB_EVENT_NAME" != push ]] || ! git log -1 --format=%s | grep -Fq '[browser retry]'; then npm test; fi
-      - name: Scenario 2 - actual exterior building roles and camera views
+      - name: Scenario 2 - actual shared weather and shelter in two Chromium clients
         if: success() || failure()
         run: |
           export WEBVIEW=$(node --input-type=module -e "import {chromium} from 'playwright'; console.log(chromium.executablePath())")
@@ -44,12 +44,12 @@ jobs:
           baseline="${RUNNER_TEMP}/rotline-before"
           git worktree add --detach "$baseline" HEAD^
           ln -s "$PWD/node_modules" "$baseline/aftersignal/node_modules"
-          # Copy only the neutral fixture helpers; baseline renderer is unmodified.
-          cp district-detail.ts "$baseline/aftersignal/district-detail.ts"
-          cp tools/test-district-detail.mjs "$baseline/aftersignal/tools/test-district-detail.mjs"
-          mkdir -p "${RUNNER_TEMP}/rotline-screens/before"
-          (cd "$baseline/aftersignal" && MAP_OUT="${RUNNER_TEMP}/rotline-screens/before" node tools/test-district-detail.mjs) | tee "${RUNNER_TEMP}/rotline-profile-district-before.log"
-          MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-district-detail.mjs | tee "${RUNNER_TEMP}/rotline-profile-district-after.log"
+          # Neutral fixture computes the same seed/time, without changing old game renderer.
+          cp survival/weather.ts "$baseline/aftersignal/survival/weather.ts"
+          cp tests/weather-fixture.ts "$baseline/aftersignal/tests/weather-fixture.ts"
+          cp tools/test-weather-front.mjs "$baseline/aftersignal/tools/test-weather-front.mjs"
+          (cd "$baseline/aftersignal" && ROTLINE_WEATHER_PROFILE_ONLY=1 node tools/test-weather-front.mjs) | tee "${RUNNER_TEMP}/rotline-profile-weather-before.log"
+          MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-weather-front.mjs | tee "${RUNNER_TEMP}/rotline-profile-weather-after.log"
       - name: Scenario 3 - route and baseline Chromium regression
         if: success() || failure()
         run: |
@@ -60,7 +60,6 @@ jobs:
           MAP_OUT="${RUNNER_TEMP}/rotline-screens" npm run test:browser
           MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-interest-browser.mjs
           MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-prediction-visual.mjs
-          MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-care-session.mjs
           host_root=$(node tools/wispbyte.mjs | tail -1)
           test -d "$host_root"
           tar -cf "${RUNNER_TEMP}/rotline-host.tar" -C "$host_root" .

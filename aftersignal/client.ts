@@ -19,7 +19,7 @@ import {roomOptions,type Intent} from './interiors/actions.ts'
 import {samePrimary,roomPhase,type PrimaryTicket} from './interiors/context.ts'
 import {contextPrompt} from './interiors/context-prompt.ts'
 import {zoneAt} from './interiors/layout.ts'
-import {floorAt,traversable} from './worldgen/scene.ts'
+import {floorAt,planAt,traversable} from './worldgen/scene.ts'
 import {visualHistory,type VisualEntity,type VisualPoint} from './network/visual-history.ts'
 import {localPrediction,type MotionGrant} from './network/local-prediction.ts'
 import {previewWalk} from './network/preview-walk.ts'
@@ -33,6 +33,8 @@ import {bindScene,type Scene} from './worldgen/scene.ts'
 import {decodeTiles,receiveTiles} from './worldgen/sync.ts'
 import {gameMap,mapView,zoomMap} from './cartography.ts'
 import {drawDistrict} from './district-view.ts'
+import {weatherSampler} from './survival/weather.ts'
+import {makePrecipitation,underRoofDrop} from './worldgen/weather-render.ts'
 import {infectedRenderer} from './infected/art.ts'
 import {shotClear} from './combat/raycast.ts'
 import type {HitZone} from './infected/body.ts'
@@ -69,6 +71,7 @@ textSize(localStorage.getItem('large')==='true')
 $('scale').onclick=()=>textSize(!document.body.classList.contains('large'))
 const slot=new URLSearchParams(location.search).get('player')
 const id=slot?(localStorage['after-'+slot]??=newId()):(sessionStorage.player??=newId())
+const skySample=weatherSampler(),precipitation=makePrecipitation()
 let w:World&{roomCapacity?:number,inputAck?:number,motionGrant?:MotionGrant},ws:WebSocket,ac:AudioContext,angle=0,bag=false,zoom=21
 let mouse={x:0,y:0},aiming=false,lastAimSent=0
 let controlSeq=0,lastControlPacket:object|undefined
@@ -744,6 +747,9 @@ function drawFrame(updateHud:boolean){
   queue(hero,()=>drawDrop(c,x-k,y+2,'carry_12',k*2))
  }
  objects.sort((a,b)=>a[0]-b[0]).forEach(o=>o[1]())
+ const sky=skySample(w.t,w.region,w.geo?.seed)
+ if(scene&&w.geo&&sky.precip>=.045)precipitation.paint(c,scene,w.geo.seed,camera,q=>underRoofDrop(scene!,q),
+  !!planAt(scene,p)||w.driver===id||!!(p.track&&p.track.deck<0)||!!p.level&&!p.track,sky,w.t,xy,k)
  paintLabels()
  for(const shot of w.projectiles??[]){
   if((shot.level??0)!==p.level||dist(p,shot)>45||!visible(w,p,shot))continue
@@ -802,6 +808,10 @@ function drawFrame(updateHud:boolean){
  const injuries=p.body.map((z,i)=>z.trauma?zones[i]+' · '+z.wound+' · '+Math.ceil(z.trauma)+(z.bandaged?' · бинт':z.loss?' · −'+z.loss+'/с':''):'').filter(Boolean)
  const loss=lossRate(p)
  const status=[]
+ if(w.geo&&(sky.precip>=.045||sky.tempC<6||sky.tempC>=30)){
+  const air=(sky.tempC>=0?'+':'')+Math.round(sky.tempC)+' °C'
+  status.push((sky.precip<.045?'Воздух':sky.snow?'Снег':sky.precip>.67?'Ливень':'Дождь')+' · '+air)
+ }
  if(aiming&&p.weaponSpread!==undefined)status.push(muzzleBlocked?'Ствол упёрся · выстрел заблокирован':'Прицел · разброс ±'+p.weaponSpread.toFixed(1)+'°')
  if(p.weaponFault==='jammed')status.push('Задержка оружия · R устранить')
  if(p.weaponFault==='clearing')status.push('Устранение задержки · стойте на месте')
