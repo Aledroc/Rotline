@@ -188,6 +188,14 @@ export function drawDistrict(w:World,scene:Scene,id:string,goal:number,tools:Dis
     if(cap>1){
      quad(1.42,2.06,'#5d6151',lerp(l,r,.18),lerp(l,r,.82))
      quad(.96,1.05,'#f3d9a1',lerp(a,b,.66),lerp(a,b,.86))
+     const strength=w.geo?.changes[s.id]?.strength??0
+     if(strength>0&&cap>1.3){
+      const l=lerp(a,b,.08),r=lerp(a,b,.80),m=lerp(a,b,.39)
+      quad(1.16,1.31,'#4f594d',l,r);quad(1.20,1.27,'#a5a593',lerp(a,b,.13),lerp(a,b,.74))
+      quad(1.14,1.34,'#787866',lerp(a,b,.06),lerp(a,b,.19))
+      quad(1.15,1.33,'#777768',m,lerp(a,b,.48))
+      if(strength<30)line(pos(m,1.31),pos(lerp(a,b,.55),1.16),'#3c4438',.06*k)
+     }
     }
     line(pos(a,cap),pos(b,cap),'#97795a',k*.10)
    }

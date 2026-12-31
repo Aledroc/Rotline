@@ -20,7 +20,7 @@ import type {Fixture,Interior} from './model.ts'
 import {freeHands as clinicHands} from '../survival/model.ts'
 import {clinicKey,supplyKey,clinicCap,clinicSpeech,nearClinic,donateClinic,openClinic,type Supply} from '../community/clinic.ts'
 import {residentAt,residentKey,nearResident,talkResident} from '../community/resident.ts'
-import {bindWindowJob,finishWindowJob,reserveWindow,windowOp,windowReason,windowStrength} from './window-work.ts'
+import {bindWindowJob,finishWindowJob,reserveWindow,windowOp,windowReason,windowStrength,boltStrength} from './window-work.ts'
 
 type Character=World['players'][string]
 export type Intent={subject:string,op:string,rev:number,choice?:string}
@@ -97,8 +97,10 @@ export function portalOptions(w:World,id:string,e:Piece){
   if(key&&!open)lockOptions(w,p,list,pick,key,toggle)
   else list.push(pick(open?'close':'open',open?'Закрыть дверь':'Открыть дверь',0,toggle,
    {reason:state.broken?'Сломана':open&&!canClose?'Проход занят':undefined,noise:open&&(level(p,'stealth')>=3||(w.insights?.skills[1]??0)>=3)?1:e.heavy?12:3,
-    tool:p.role==='carpenter'?state.strength?'Прочность креплений '+state.strength:'Слабое крепление · можно укрепить':
+    tool:state.strength?'Крепления · '+state.strength+' HP':p.role==='carpenter'?'Слабое крепление · можно укрепить':
      p.role==='keeper'?e.heavy?'Громкая · 12 м':'Тихая · 3 м':undefined}))
+  if(!state.broken)list.push(pick('install-door-bolt','Установить засов',10,()=>{},{
+   manual:true,hands:2,noise:12,tool:'Металлолом / засов / 4 шурупа · +'+boltStrength+' прочности',reason:windowReason(w,id,e,'install-door-bolt')||undefined}))
  }else if(e.kind==='window'||e.kind==='glass'){
   if(e.kind==='window'&&!e.interior){
    const hp=windowBoardHealth(w,e)
@@ -318,9 +320,9 @@ export function useRoom(w:World,id:string,intent:Intent){
  const option=match(w,id,intent)
  if(!option)return false
  if(option.reason){note(w,p,option.reason);return true}
- const window=windowOp(option.op)?localWalls(w,p).find(e=>e.id===option.subject&&e.kind==='window'):undefined
+ const window=windowOp(option.op)?localWalls(w,p).find(e=>e.id===option.subject&&e.kind===(option.op==='install-door-bolt'?'door':'window')):undefined
  const reservation=window&&windowOp(option.op)?reserveWindow(w,id,window,option.op):undefined
- if(windowOp(option.op)&&(!reservation||typeof reservation==='string')){note(w,p,typeof reservation==='string'?reservation:'Окно недоступно');return true}
+ if(windowOp(option.op)&&(!reservation||typeof reservation==='string')){note(w,p,typeof reservation==='string'?reservation:'Преграда недоступна');return true}
  const {x,y,level}=p
  if(option.seconds){
   p.job={...intentOf(option),until:w.t+Math.ceil(option.seconds*20),start:w.t,origin:{x,y,level},damage:p.hp}

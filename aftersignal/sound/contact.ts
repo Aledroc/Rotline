@@ -20,7 +20,7 @@ export function texture(e:Cue):FoleyKind{
  switch(action){
   case 'open':return 'doorOpen'
   case 'close':return 'doorClose'
-  case 'unlock':return 'lock'
+  case 'unlock':case 'install-door-bolt':return 'lock'
   case 'window-open':case 'window':return 'windowOpen'
   case 'window-close':return 'windowClose'
   case 'clearGlass':case 'smash':return 'glass'

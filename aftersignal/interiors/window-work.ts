@@ -4,12 +4,13 @@ import {consume,inside,issue,item,line,rootOf} from '../inventory/ledger.ts'
 import type {Thing} from '../inventory/model.ts'
 import {visible,type World} from '../sim.ts'
 import {distance} from '../worldgen/spatial.ts'
-import {doorwayFree,localWalls,sceneOf,change,traversable,windowBoardHealth,type Piece,type Position} from '../worldgen/scene.ts'
+import {doorwayFree,localWalls,sceneOf,change,traversable,isOpen,windowBoardHealth,type Piece,type Position} from '../worldgen/scene.ts'
 import {floorOf} from './layout.ts'
 import {freeHands} from '../survival/model.ts'
 
 export const windowStrength=80
-export const windowOps=['board-window','remove-window-boards'] as const
+export const boltStrength=60
+export const windowOps=['board-window','remove-window-boards','install-door-bolt'] as const
 export type WindowOp=typeof windowOps[number]
 export const windowOp=(op:unknown):op is WindowOp=>windowOps.includes(op as WindowOp)
 type Reserved={id:string,rev:number,parent:string,count:number}
@@ -30,6 +31,16 @@ export function occupiedWindow(w:World,piece:Piece){
 export function windowReason(w:World,id:string,piece:Piece,op:WindowOp){
  const p=w.players[id],health=windowBoardHealth(w,piece)
  if(p.carry.cart||freeHands(p)<2)return 'Освободите обе руки'
+ if(op==='install-door-bolt'){
+  const state=w.geo!.changes[piece.id]??{}
+  if(piece.kind!=='door'||state.broken)return 'Нужна целая дверь'
+  if(isOpen(w,piece))return 'Сначала закройте дверь'
+  if((state.strength??0)>60)return 'Крепления уже усилены'
+  if(!p.bag.tools_02)return 'Нужна отвёртка в личных вещах'
+  if(!p.bag.salvage_11||!p.bag.build_09||(p.bag.build_07??0)<4)return 'Нужны металлолом, засов и 4 шурупа'
+  if(!doorwayFree(piece,[...Object.values(w.players).filter(v=>v.online),...w.mobs]))return 'Дверной проём занят'
+  return ''
+ }
  if(!p.bag.tools_01)return 'Нужен молоток в личных вещах'
  if(op==='board-window'){
   if(health)return 'Окно уже укреплено'
@@ -55,8 +66,17 @@ function accessible(w:World,id:string,v:Thing,boardGround=false){
 export function reserveWindow(w:World,id:string,piece:Piece,op:WindowOp):WorkPlan|string{
  const s=w.store!,p=w.players[id],reason=windowReason(w,id,piece,op)
  if(reason)return reason
- const personal=owned(s,id).filter(v=>accessible(w,id,v)),tool=personal.find(v=>v.definitionId==='tools_01')
- if(!tool)return 'Молоток недоступен · достаньте из личной сумки'
+ const personal=owned(s,id).filter(v=>accessible(w,id,v)),tool=personal.find(v=>v.definitionId===(op==='install-door-bolt'?'tools_02':'tools_01'))
+ if(!tool)return 'Инструмент недоступен · достаньте из личной сумки'
+ if(op==='install-door-bolt'){
+  const pieces:Reserved[]=[]
+  for(const [definitionId,count] of [['salvage_11',1],['build_09',1],['build_07',4]] as const){
+   let left=count
+   for(const v of personal)if(left&&v.definitionId===definitionId){const n=Math.min(left,v.count);pieces.push(ref(v,n));left-=n}
+   if(left)return 'Материалы недоступны · проверьте личные вещи'
+  }
+  return {op,pieces,tool:ref(tool)}
+ }
  if(op==='remove-window-boards')return {op,pieces:[],tool:ref(tool)}
  const nearby=Object.values(s.roots).filter(b=>b.kind==='ground'&&!b.unavailable&&b.where&&groundReach(w,id,b.where)).flatMap(b=>inside(s,b).filter(v=>v.definitionId==='build_01'&&accessible(w,id,v,true)))
  const boards=[...personal.filter(v=>v.definitionId==='build_01'),...nearby].slice(0,2)
@@ -68,17 +88,21 @@ export function reserveWindow(w:World,id:string,piece:Piece,op:WindowOp):WorkPla
 }
 export function bindWindowJob(job:object,plan:WorkPlan){plans.set(job,plan)}
 export function finishWindowJob(w:World,id:string,job:NonNullable<World['players'][string]['job']>){
- const s=w.store!,p=w.players[id],plan=plans.get(job),piece=localWalls(w,p).find(e=>e.id===job.subject&&e.kind==='window')
- if(!plan||!piece||plan.op!==job.op)return 'Окно или материалы изменились'
+ const s=w.store!,p=w.players[id],plan=plans.get(job),piece=localWalls(w,p).find(e=>e.id===job.subject&&e.kind===(job.op==='install-door-bolt'?'door':'window'))
+ if(!plan||!piece||plan.op!==job.op)return 'Преграда или материалы изменились'
  const reason=windowReason(w,id,piece,plan.op)
  if(reason)return reason
  const proof=(part:Reserved,groundAllowed=false)=>{const v=item(s,part.id);return v&&v.rev===part.rev&&v.parent===part.parent&&v.count>=part.count&&accessible(w,id,v,groundAllowed)?v:undefined}
- const tool=proof(plan.tool),items=plan.pieces.map(part=>({part,v:proof(part,true)}))
+ const tool=proof(plan.tool),items=plan.pieces.map(part=>({part,v:proof(part,plan.op!=='install-door-bolt')}))
  if(!tool||items.some(x=>!x.v))return 'Материалы изменились · ничего не потрачено'
  // Single synchronous completion after all IDs, amounts, reach and geometry
  // have been rechecked, including the shared ground boards. No partial charge.
  for(const {part,v} of items)if(!consume(s,v!,part.count))throw Error('Window reservation changed during transaction')
- if(plan.op==='board-window'){
+ if(plan.op==='install-door-bolt'){
+  const strength=w.geo!.changes[piece.id]?.strength??0
+  change(w,piece.id,{strength:strength+boltStrength});wear(s,tool,2)
+  practice(w,id,{skill:'building',op:'install-door-bolt',object:piece.id,source:'Усилен засов'})
+ }else if(plan.op==='board-window'){
   change(w,piece.id,{windowBoards:windowStrength});wear(s,tool,2)
   practice(w,id,{skill:'building',op:'board-window',object:piece.id,source:'Закрыто окно'})
  }else{
