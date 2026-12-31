@@ -1,17 +1,58 @@
 import {dist,visible,type Mob,type World} from '../sim.ts'
 import type {Position} from '../worldgen/scene.ts'
 
+type PlayerEntry=[string,World['players'][string]]
+const cellWidth=24
+/** Exact player broad phase for a single synchronous mob pass. Entries retain
+ * original roster order and live vitality. Player movement is completed before
+ * the pass; mob attacks may change HP/status but do not reposition players. */
+export function createSenseRoster(players:PlayerEntry[]){
+ if(players.length<24)return
+ let minX=Infinity,minY=Infinity,maxX=-Infinity,maxY=-Infinity
+ for(const [,p] of players){
+  if(!Number.isFinite(p.x)||!Number.isFinite(p.y))return
+  minX=Math.min(minX,p.x);maxX=Math.max(maxX,p.x);minY=Math.min(minY,p.y);maxY=Math.max(maxY,p.y)
+ }
+ if(maxX-minX<48&&maxY-minY<48)return
+ const cells=new Map<string,Array<{entry:PlayerEntry,order:number}>>(),members=new Map<string,PlayerEntry[1]>()
+ for(const [order,entry] of players.entries()){
+  const [id,p]=entry
+  members.set(id,p)
+  const key=Math.floor(p.x/cellWidth)+','+Math.floor(p.y/cellWidth),bucket=cells.get(key)
+  if(bucket)bucket.push({entry,order});else cells.set(key,[{entry,order}])
+ }
+ if(cells.size<=1)return
+ function nearby(m:Position,range:number):PlayerEntry[]|undefined{
+  if(!Number.isFinite(m.x)||!Number.isFinite(m.y))return
+  const x0=Math.floor((m.x-range)/cellWidth),x1=Math.floor((m.x+range)/cellWidth)
+  const y0=Math.floor((m.y-range)/cellWidth),y1=Math.floor((m.y+range)/cellWidth)
+  const bucketsFound:Array<Array<{entry:PlayerEntry,order:number}>>=[]
+  let count=0
+  for(let x=x0;x<=x1;x++)for(let y=y0;y<=y1;y++){
+   const bucket=cells.get(x+','+y)
+   if(bucket){count+=bucket.length;bucketsFound.push(bucket)}
+  }
+  // Dense rooms retain the original simple ordered loop, avoiding sort/dedup.
+  if(count*4>=players.length*3)return
+  if(bucketsFound.length===1)return bucketsFound[0].map(v=>v.entry)
+  return bucketsFound.flat().sort((a,b)=>a.order-b.order).map(v=>v.entry)
+ }
+ return {nearby,members}
+}
+export type SenseRoster=NonNullable<ReturnType<typeof createSenseRoster>>
+
 export type Sight={yaw:number,progress:Record<string,number>,last?:Position & {until:number},
  search?:{until:number,points:Position[],next:number},alertReady?:number}
 
 /** Detection and last-seen position belong to this body, including across saves. */
-export function detect(w:World,m:Mob,players=Object.entries(w.players)){
+export function detect(w:World,m:Mob,players=Object.entries(w.players),roster?:SenseRoster){
  const state=m.sight??={yaw:0,progress:{}}
  const minutes=(1100+Math.floor(w.t/50))%1440
  const range=minutes<360||minutes>=1200?8:24
  const facingX=Math.cos(state.yaw),facingY=Math.sin(state.yaw),cone=Math.cos(55*Math.PI/180)
  let focus:string|undefined,nearest=Infinity
- for(const [id,p] of players){
+ const candidates=roster?.nearby(m,range)
+ for(const [id,p] of candidates??players){
   if(!p.online||p.hp<=0||id===w.driver){delete state.progress[id];continue}
   const d=dist(m,p),dx=p.x-m.x,dy=p.y-m.y
   const crouch=p.motion.crouch>.5?.7:1
@@ -24,6 +65,19 @@ export function detect(w:World,m:Mob,players=Object.entries(w.players)){
   if(value)state.progress[id]=value
   else delete state.progress[id]
   if(seen&&value>=1&&d<nearest){focus=id;nearest=d}
+ }
+ // Outside broad-phase cells cannot be seen (even standing at max range).
+ // Decay only existing progress entries for roster members skipped above;
+ // absent player keys remain untouched exactly as the original loop does.
+ if(candidates){
+  const tested=new Set(candidates.map(([id])=>id))
+  for(const id of Object.keys(state.progress)){
+   const p=roster!.members.get(id)
+   if(tested.has(id)||!p)continue
+   if(!p.online||p.hp<=0||id===w.driver){delete state.progress[id];continue}
+   const value=Math.max(0,(state.progress[id]??0)-1/60)
+   if(value)state.progress[id]=value;else delete state.progress[id]
+  }
  }
  if(focus){
   const p=w.players[focus]

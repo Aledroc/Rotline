@@ -7,7 +7,7 @@ import {wound,bleed} from './survival/trauma.ts'
 import {emit,type Cue} from './sound/events.ts'
 import {hear,type SoundStep} from './sound/propagation.ts'
 import {direction as infectedDirection} from './infected/navigation.ts'
-import {detect,type Sight} from './infected/perception.ts'
+import {detect,createSenseRoster,type Sight} from './infected/perception.ts'
 import {followStock,populate,releaseStock,type Origin} from './infected/origin.ts'
 import {call,pace,type Form} from './infected/forms.ts'
 import {bashHeardDoor} from './infected/barrier.ts'
@@ -750,6 +750,7 @@ export function tick(w:World,inputs:Map<string,Input>,detail?:SimDetail){
  // The synchronous mob loop cannot add or remove a player; keep ordered actor references.
  // HP/online/driver conditions are still read for every body after each attack.
  const playerEntries=Object.entries(w.players)
+ const senseRoster=w.geo?createSenseRoster(playerEntries):undefined
  for(const z of w.mobs){
  const stockStart=detail?performance.now():0
  if(z.lootRoot)followStock(w,z)
@@ -794,7 +795,7 @@ export function tick(w:World,inputs:Map<string,Input>,detail?:SimDetail){
  z.strike=undefined
  }
  const perceptionStart=detail?performance.now():0
- let focus=w.geo?detect(w,z,playerEntries):undefined
+ let focus=w.geo?detect(w,z,playerEntries,senseRoster):undefined
  if(!w.geo){
   let nearest=13
   for(const [id,a] of playerEntries){

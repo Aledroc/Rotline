@@ -1,5 +1,5 @@
 import type {GeoWorld,Passage,Position} from '../worldgen/scene.ts'
-import {between,distance,touches,type Bounds,type XY} from '../worldgen/spatial.ts'
+import {between,distance,touches,grow,SpatialIndex,type Bounds,type XY} from '../worldgen/spatial.ts'
 import {intersects,segmentDistance2} from '../worldgen/shape.ts'
 import {Frontier,checkAccess,type Portal} from '../worldgen/roads.ts'
 import {palette} from './presets.ts'
@@ -11,7 +11,8 @@ import {externalWall,internalWall,type Interior,type Goal} from './model.ts'
 // Filter only material classes that cannot ever occlude ordinary vision;
 // retain object references, exact geometry and all mutable patch checks.
 type SightGeometry={sourceWalls:Interior['walls'],sourceFixtures:Interior['fixtures'],
- wallCount:number,fixtureCount:number,walls:Interior['walls'],fixtures:Interior['fixtures']}
+ wallCount:number,fixtureCount:number,walls:Interior['walls'],fixtures:Interior['fixtures'],
+ wallIndex?:SpatialIndex<Interior['walls'][number]>,fixtureIndex?:SpatialIndex<Interior['fixtures'][number]>}
 const sightGeometry=new WeakMap<Interior,SightGeometry>()
 function visibleObstacles(f:Interior){
  let g=sightGeometry.get(f)
@@ -20,13 +21,23 @@ function visibleObstacles(f:Interior){
   g={sourceWalls:f.walls,sourceFixtures:f.fixtures,wallCount:f.walls.length,fixtureCount:f.fixtures.length,
    walls:f.walls.filter(w=>w.kind!=='arch'&&w.kind!=='glass'),
    fixtures:f.fixtures.filter(v=>!(palette[v.kind].height<1.38))}
+  // Small rooms are cheaper as contiguous arrays. Large interiors query only
+  // the exact expanded local ray bounds using the existing immutable grid.
+  if(g.walls.length>=12)g.wallIndex=new SpatialIndex(g.walls,4,16)
+  if(g.fixtures.length>=12)g.fixtureIndex=new SpatialIndex(g.fixtures,4,16)
   sightGeometry.set(f,g)
  }
  return g
 }
 function blocked(f:Interior,a:XY,b:XY,r:number,kind:Passage,area:Bounds,w?:GeoWorld,skip=''){
- const geometry=w&&kind==='vision'&&!r?visibleObstacles(f):f
- for(const wall of geometry.walls){
+ const geometry=w&&kind==='vision'&&!r?visibleObstacles(f):undefined
+ if(geometry?.wallIndex){
+  if(geometry.wallIndex.some(grow(area,internalWall/2+1e-8),wall=>{
+   if(wall.id===skip||!touches(area,wall.bounds,internalWall/2)||!intersects(a,b,wall.local.a,wall.local.b))return false
+   const patch=w?.geo?.changes[wall.id]
+   return !patch?.broken&&(wall.kind!=='door'||!patch?.open)
+  }))return true
+ }else for(const wall of geometry?.walls??f.walls){
   if(wall.id===skip||wall.kind==='arch'||!touches(area,wall.bounds,r+internalWall/2))continue
   const e=wall.local
   if(!r&&!intersects(a,b,e.a,e.b))continue
@@ -36,7 +47,13 @@ function blocked(f:Interior,a:XY,b:XY,r:number,kind:Passage,area:Bounds,w?:GeoWo
   if(wall.kind==='glass'&&(kind==='vision'||kind==='shot'||kind==='projectile'))continue
   if(!r||segmentDistance2(a,b,e.a,e.b)<(r+internalWall/2)**2-1e-8)return true
  }
- for(const v of geometry.fixtures){
+ if(geometry?.fixtureIndex){
+  if(geometry.fixtureIndex.some(area,v=>{
+   if(v.id===skip||!touches(area,v.bounds))return false
+   const patch=w?.geo?.changes[v.id]
+   return !patch?.broken&&!(v.kind==='partition'&&patch?.open)&&boxHit(a,b,area,v.bounds,0)
+  }))return true
+ }else for(const v of geometry?.fixtures??f.fixtures){
   if(v.id===skip||!touches(area,v.bounds,r))continue
   const change=w?.geo?.changes[v.id]
   if(change?.broken||v.kind==='partition'&&change?.open)continue

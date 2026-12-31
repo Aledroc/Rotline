@@ -3,7 +3,8 @@ import assert from 'node:assert/strict'
 import {buildScene} from '../worldgen/loader.ts'
 import {district} from '../sim.ts'
 import {floorOf} from '../interiors/layout.ts'
-import {boxHit,local} from '../interiors/geometry.ts'
+import {boxHit,local,world as fromLocal} from '../interiors/geometry.ts'
+import {obstructed} from '../interiors/navigation.ts'
 import {palette} from '../interiors/presets.ts'
 import {internalWall,type Interior} from '../interiors/model.ts'
 import {cells,around,between,touches,grow,distance,SpatialIndex,type Bounds,type XY} from '../worldgen/spatial.ts'
@@ -128,4 +129,31 @@ test('Real training geometry · rays, door/curtain/fixture edits, floor and tile
  // Exercise onMap's streamed-cache guard without altering plan membership.
  scene.warm=new Set(cells(around({x:1013.7,y:971},8)))
  compare('broken and streamed')
+})
+
+
+test('Large interior local sight index · dense exact geometry and changing blocker state',()=>{
+ const scene=buildScene('training'),w=district('training',scene)
+ const plans=scene.map.plans.map(p=>floorOf(scene,p)).filter((f):f is Interior=>!!f)
+ const original=plans.sort((a,b)=>b.walls.length+b.fixtures.length-a.walls.length-a.fixtures.length)[0]
+ assert.ok(original)
+ // Extra independent references preserve the same shapes while exercising dense buckets.
+ // Use multiple distinct ids so that changes target only one physical candidate.
+ const f:Interior={...original,walls:[...original.walls,...original.walls.map((v,i)=>({...v,id:v.id+'-index-test-'+i}))],
+   fixtures:[...original.fixtures,...original.fixtures.map((v,i)=>({...v,id:v.id+'-index-test-'+i}))]}
+ assert.ok(f.walls.filter(v=>v.kind!=='glass'&&v.kind!=='arch').length>=12||f.fixtures.filter(v=>palette[v.kind].height>=1.38).length>=12)
+ const box=f.outline.bounds,rays:[XY,XY][]=[]
+ for(let i=0;i<20;i++)for(let j=0;j<20;j++){
+  const a=fromLocal(f.frame,{x:box.left+(box.right-box.left)*i/19,y:box.bottom+(box.top-box.bottom)*j/19})
+  const b=fromLocal(f.frame,{x:box.right-(box.right-box.left)*j/19,y:box.top-(box.top-box.bottom)*i/19})
+  rays.push([a,b])
+ }
+ const compare=()=>{for(const [a,b] of rays)assert.equal(obstructed(f,w,a,b,0,'vision'),oldObstructed(f,w,a,b,0,'vision'))}
+ compare()
+ for(const wall of f.walls.filter(v=>v.kind==='door'))change(w,wall.id,{open:true})
+ for(const v of f.fixtures.filter(v=>v.kind==='partition'))change(w,v.id,{open:true})
+ compare()
+ for(const wall of f.walls.slice(0,12))change(w,wall.id,{broken:true})
+ for(const v of f.fixtures.slice(0,12))change(w,v.id,{broken:true})
+ compare()
 })
