@@ -60,7 +60,7 @@ export function createScene(map:DistrictMap,warm?:Set<string>):Scene{
    if(s.kind==='door'||s.kind==='arch')byEntry.set(s.id,s)
   }
  }
- return {map,plans,index:new SpatialIndex(map.plans,32),walls:new SpatialIndex(segments,12),
+ return {map,plans,index:new SpatialIndex(map.plans,32,128),walls:new SpatialIndex(segments,12,128),
   water:new SpatialIndex(map.masks.filter(m=>m.kind==='water'),64),
   obstacles:new SpatialIndex(map.masks,64),byEntry,
   roads:new SpatialIndex(map.roads.map(r=>({...r,bounds:roadBox(r)})),32),warm}
@@ -149,22 +149,22 @@ export function traversable(scene:Scene,w:GeoWorld,a:Position,b:Position,kind:Pa
    if(kind==='car'&&planAt(scene,b))return false
   }
  }
- for(const s of scene.walls.query(area)){
-  if(s.level!==level||s.id===ignore||!blocking(w,s,kind,scene))continue
-  if(!r){
-   if(intersects(a,b,s.a,s.b))return false
-  }else if(segmentDistance2(a,b,s.a,s.b)<(r+(s.kind==='inside'?.05:.09))**2-1e-8)return false
- }
- if(w.geo?.interiors&&kind!=='car'){
-  for(const plan of scene.index.query(area)){
-   if(plan.level!==level)continue
-   const inA=inShape(a,plan.shape),inB=inShape(b,plan.shape)
-   if(!inA&&!inB&&!plan.walls.some(e=>e.kind!=='wall'&&intersects(a,b,e.a,e.b)))continue
-   const floor=floorOf(scene,plan)
-   if(!floor){if(inB&&!w.geo.legacyHalls?.includes(plan.id))return false;continue}
-   if(obstructed(floor,w,a,b,r,kind,ignore))return false
-  }
- }
+ // For a ray, an exact intersection is cheaper than reading mutable
+ // door/site state. A non-intersecting candidate cannot block. Do not
+ // materialize a result list or visit candidates after the first blocker.
+ if(scene.walls.some(area,s=>{
+  if(s.level!==level||s.id===ignore)return false
+  if(!r)return intersects(a,b,s.a,s.b)&&blocking(w,s,kind,scene)
+  return blocking(w,s,kind,scene)&&segmentDistance2(a,b,s.a,s.b)<(r+(s.kind==='inside'?.05:.09))**2-1e-8
+ }))return false
+ if(w.geo?.interiors&&kind!=='car'&&scene.index.some(area,plan=>{
+  if(plan.level!==level)return false
+  const inA=inShape(a,plan.shape),inB=inShape(b,plan.shape)
+  if(!inA&&!inB&&!plan.walls.some(e=>e.kind!=='wall'&&intersects(a,b,e.a,e.b)))return false
+  const floor=floorOf(scene,plan)
+  if(!floor)return inB&&!w.geo!.legacyHalls?.includes(plan.id)
+  return obstructed(floor,w,a,b,r,kind,ignore)
+ }))return false
  return true
 }
 export function carFits(scene:Scene,p:XY,direction:XY,halfLength=2.4,halfWidth=1.04){
@@ -206,3 +206,4 @@ export function doorwayPoint(plan:Plan,depth=0){
  const entry=plan.walls.find(w=>w.id===plan.entry)
  return entry?offset(pointOf(entry),entry.normal!,depth):plan.anchor
 }
+

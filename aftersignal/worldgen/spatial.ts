@@ -78,19 +78,79 @@ export function stream(seed:string,system:string,owner:string,slot=0){
 export class SpatialIndex<T extends {bounds:Bounds}> {
  size:number
  buckets=new Map<string,T[]>()
- constructor(values:T[]=[],size=16){
+ /** Optional bounded cache of the stable broad-phase union. Only static scene
+  * indexes opt in; incremental generation retains the original direct query.
+  * Cache membership, never a hit or occlusion result: bounds are read again
+  * on every query. add() invalidates membership before inserting. */
+ private unionLimit:number
+ private unions=new Map<string,T[]>()
+ private minCellX=Infinity
+ private minCellY=Infinity
+ private maxCellX=-Infinity
+ private maxCellY=-Infinity
+ constructor(values:T[]=[],size=16,unionLimit=0){
   this.size=size
+  this.unionLimit=Math.max(0,Math.min(256,Math.floor(unionLimit)||0))
   for(const v of values)this.add(v)
  }
  add(v:T){
+  if(this.unions.size)this.unions.clear()
   // Include touching edges on both sides for shared walls and segment queries.
-  for(const k of cells(grow(v.bounds,.001),this.size)){
+  const expanded=grow(v.bounds,.001)
+  if(this.unionLimit){
+   const x0=Math.floor(expanded.left/this.size),y0=Math.floor(expanded.bottom/this.size)
+   const x1=Math.max(x0,Math.ceil(expanded.right/this.size)-1),y1=Math.max(y0,Math.ceil(expanded.top/this.size)-1)
+   this.minCellX=Math.min(this.minCellX,x0);this.minCellY=Math.min(this.minCellY,y0)
+   this.maxCellX=Math.max(this.maxCellX,x1);this.maxCellY=Math.max(this.maxCellY,y1)
+  }
+  for(const k of cells(expanded,this.size)){
    const bucket=this.buckets.get(k)
    if(bucket)bucket.push(v)
    else this.buckets.set(k,[v])
   }
  }
+ /** Avoid retaining a huge streaming/map-generation query. 25 cells and
+  * at most 512 references per window keep the cache bounded even for dense
+  * imported multi-storey buildings. FIFO avoids Map churn on every hit. */
+ private candidateUnion(b:Bounds):T[]|undefined{
+  if(!this.unionLimit)return
+  const x0=Math.floor(b.left/this.size),y0=Math.floor(b.bottom/this.size)
+  const x1=Math.max(x0,Math.ceil(b.right/this.size)-1),y1=Math.max(y0,Math.ceil(b.top/this.size)-1)
+  if(x1<this.minCellX||x0>this.maxCellX||y1<this.minCellY||y0>this.maxCellY)return []
+  if(!Number.isFinite(x0+y0+x1+y1)||(x1-x0+1)*(y1-y0+1)>25)return
+  const key=x0===x1&&y0===y1?x0+','+y0:x0+','+y0+';'+x1+','+y1
+  const cached=this.unions.get(key)
+  if(cached)return cached
+  // Do not fill the cache with empty open-world windows. Allocate a
+  // deduplication set only when a bucket actually contains geometry.
+  let found:Set<T>|undefined
+  for(let x=x0;x<=x1;x++)for(let y=y0;y<=y1;y++){
+   const bucket=this.buckets.get(x+','+y)
+   if(bucket?.length)for(const v of bucket)(found??=new Set<T>()).add(v)
+  }
+  if(!found)return []
+  const result=[...found]
+  if(result.length<=512){
+   if(this.unions.size>=this.unionLimit)this.unions.delete(this.unions.keys().next().value!)
+   this.unions.set(key,result)
+  }
+  return result
+ }
+ /** Pure predicates can exit on the first exact hit without materializing a
+  * query result. Never exposes the mutable cached candidate array. */
+ some(b:Bounds,predicate:(v:T)=>boolean){
+  const candidates=this.candidateUnion(b)
+  if(!candidates)return this.query(b).some(predicate)
+  for(const v of candidates)if(touches(b,v.bounds)&&predicate(v))return true
+  return false
+ }
  query(b:Bounds){
+  const candidates=this.candidateUnion(b)
+  if(candidates){
+   const result:T[]=[]
+   for(const v of candidates)if(touches(b,v.bounds))result.push(v)
+   return result
+  }
   const x0=Math.floor(b.left/this.size),y0=Math.floor(b.bottom/this.size)
   const x1=Math.max(x0,Math.ceil(b.right/this.size)-1),y1=Math.max(y0,Math.ceil(b.top/this.size)-1)
   // Most collision and sound queries stay in one bucket. Preserve the same
@@ -111,4 +171,5 @@ export class SpatialIndex<T extends {bounds:Bounds}> {
   return [...found]
  }
 }
+
 
