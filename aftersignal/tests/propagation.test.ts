@@ -56,12 +56,17 @@ test('Слух заражённого · доходит до бокового в
  const z:Mob={x:1010,y:966,hp:100,cool:0}
  w.mobs=[z]
  emit(w,{x:p.x,y:p.y,type:'shot',t:w.t,radius:58})
+ let visited=false
  for(let i=0;i<120;i++){
   const before={...z}
   tick(w,inputs)
+  if(i===0)assert.equal(z.heard?.gate,side.id)
   assert.ok(traversable(scene,w,before,z),'перемещение пересекает стену')
+  // Investigation now continues after the first actual opening instead
+  // of waiting forever beside it. Require the original reachable waypoint.
+  if(distance(z,pointOf(side))<1)visited=true
  }
- assert.ok(distance(z,pointOf(side))<1)
+ assert.ok(visited,'заражённый достиг бокового входа')
 })
 
 test('Слух заражённого · память и обработанное событие сохраняются при перезапуске',()=>{

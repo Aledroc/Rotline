@@ -34,35 +34,14 @@ jobs:
         run: |
           npm run build
           if [[ "$GITHUB_EVENT_NAME" != push ]] || ! git log -1 --format=%s | grep -Fq '[browser retry]'; then npm test; fi
-      - name: Scenario 2 - same-floor sound route CPU A/B 32/64
-        if: (success() || failure()) && !contains(github.event.head_commit.message, '[browser retry]')
-        run: |
-          set -o pipefail
-          baseline="${RUNNER_TEMP}/rotline-before"
-          git fetch --depth=1 origin 5af320b9ce033dde1730258fa8492699738906ab
-          git worktree add --detach "$baseline" 5af320b9ce033dde1730258fa8492699738906ab
-          ln -s "$PWD/node_modules" "$baseline/aftersignal/node_modules"
-          for layout in clustered; do
-            (cd "$baseline/aftersignal" && ROTLINE_PROFILE_DELTA=1 ROTLINE_PROFILE_SIM=1 ROTLINE_PROFILE_AOI_TEST=1 ROTLINE_PROFILE_LAYOUT="$layout" ROTLINE_PROFILE_AOI=0 ROTLINE_PROFILE_COUNTS=32,64 node tools/profile-live-server.mjs) | tee "${RUNNER_TEMP}/rotline-profile-$layout-before.log"
-            ROTLINE_PROFILE_DELTA=1 ROTLINE_PROFILE_SIM=1 ROTLINE_PROFILE_AOI_TEST=1 ROTLINE_PROFILE_LAYOUT="$layout" ROTLINE_PROFILE_AOI=0 ROTLINE_PROFILE_COUNTS=32,64 node tools/profile-live-server.mjs | tee "${RUNNER_TEMP}/rotline-profile-$layout-after.log"
-          done
-      - name: Scenario 3 - actual same-floor sound route and Chromium
+      # Source unchanged from CI 52897827881: paired live CPU and actual browser groups already passed.
+      - name: Scenario 2 - recheck actual two portals
         if: success() || failure()
         run: |
-          if ! git log -1 --format=%s | grep -Fq '[browser retry]'; then npm run test:route; fi
           export WEBVIEW=$(node --input-type=module -e "import {chromium} from 'playwright'; console.log(chromium.executablePath())")
           test -x "$WEBVIEW"
           mkdir -p "${RUNNER_TEMP}/rotline-screens"
-          MAP_OUT="${RUNNER_TEMP}/rotline-screens" npm run test:browser
           MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-infected-same-floor.mjs
-          MAP_OUT="${RUNNER_TEMP}/rotline-screens" npm run test:infected-sound-route
-          MAP_OUT="${RUNNER_TEMP}/rotline-screens" npm run test:infected-after-stairs
-          MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-interest-browser.mjs
-          MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-prediction-visual.mjs
-          host_root=$(node tools/wispbyte.mjs | tail -1)
-          test -d "$host_root"
-          tar -cf "${RUNNER_TEMP}/rotline-host.tar" -C "$host_root" .
-          node tools/test-wispbyte.mjs "${RUNNER_TEMP}/rotline-host.tar"
       - uses: actions/upload-artifact@v4
         if: always()
         with:

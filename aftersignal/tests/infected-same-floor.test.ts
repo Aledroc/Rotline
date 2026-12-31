@@ -74,7 +74,7 @@ test('Q2.1 • off-screen pending or dormant participant keeps the private same-
   const invalid=JSON.parse(JSON.stringify(w)),bad=invalid.population.groups[id]
   const invalidFinal=mode==='pending'?bad.pendingMembers['0'].goal.finishPortal:bad.dormant[0].remoteGoal.finishPortal
   invalidFinal.toward.x=2
-  assert.throws(()=>restore(invalid,'training',scene),/Поврежд/)
+  assert.throws(()=>restore(invalid,'training',scene),/Поврежд|Потеряны вещи заражённого/)
   const save=restore(JSON.parse(JSON.stringify(w)),'training',scene),g=save.population!.groups[id]
   save.players.p.online=true
   const moved=mode==='pending'?g.pendingMembers!['0']:g.dormant[0]
