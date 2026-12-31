@@ -51,7 +51,7 @@ test('Q1.1 • a confirmed death preserves one stock, original artwork and persi
 test('Q1.1 • private spatial projection, 120 visible bodies, bounded dense work and unchanged packets',()=>{
  const ledger={roots:{}} as unknown as Ledger
  const add=(uid:string,x:number,y:number,at:number,level=0,unavailable=false)=>{
-  ledger.roots['infected/'+uid]={id:'infected/'+uid,kind:'remains',where:{x,y,level},unavailable,contents:[],
+  ledger.roots['infected/'+uid]={id:'infected/'+uid,kind:'remains',label:'Fixture remains',rev:0,capacityMl:1000,lengthMm:500,maxLoadG:1000,where:{x,y,level},unavailable,contents:[],
    infectedCorpse:{uid,at,yaw:0,form:'ordinary'}} as Root
  }
  for(let i=0;i<10000;i++)add('far'+i,1000+i*19,1000,i)
@@ -80,7 +80,7 @@ test('Q1.1 • private spatial projection, 120 visible bodies, bounded dense wor
 test('Q1.1 • local death invalidation is immediate, far death ignored, moving refresh staggered',()=>{
  const ledger={roots:{}} as unknown as Ledger
  const add=(uid:string,x:number,at:number)=>{
-  const root={id:'infected/'+uid,kind:'remains',where:{x,y:0,level:0},unavailable:false,contents:[]} as Root
+  const root={id:'infected/'+uid,kind:'remains',label:'Fixture remains',rev:0,capacityMl:1000,lengthMm:500,maxLoadG:1000,where:{x,y:0,level:0},unavailable:false,contents:[]} as Root
   ledger.roots[root.id]=root
   recordCorpse(ledger,root,{uid,x,y:0,level:0,hp:0,cool:0,form:'ordinary'},at)
  }
