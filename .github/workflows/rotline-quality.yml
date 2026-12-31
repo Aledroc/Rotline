@@ -37,7 +37,28 @@ jobs:
       - name: Scenario 1 - build
         run: npm run build
       - name: Scenario 2 - focused check
-        run: node --test tests/acoustic-version-isolation.test.ts tests/infected-acoustic-route.test.ts tests/infected-acoustic-after-stairs.test.ts
+        run: |
+          node --test tests/acoustic-version-isolation.test.ts tests/infected-acoustic-route.test.ts tests/infected-acoustic-after-stairs.test.ts
+          BASELINE_SHA=c909ff09ecfd8bf92e786355d11f9bf1df2fcebc
+          BASELINE_DIR="${RUNNER_TEMP}/rotline-hearing-baseline"
+          git -C "$GITHUB_WORKSPACE" cat-file -e "${BASELINE_SHA}^{commit}" || git -C "$GITHUB_WORKSPACE" fetch --no-tags --depth=1 origin "$BASELINE_SHA"
+          git -C "$GITHUB_WORKSPACE" worktree add --detach "$BASELINE_DIR" "$BASELINE_SHA"
+          test "$(git -C "$BASELINE_DIR" rev-parse HEAD)" = "$BASELINE_SHA"
+          cmp "$BASELINE_DIR/aftersignal/package-lock.json" "$GITHUB_WORKSPACE/aftersignal/package-lock.json"
+          ln -s "$GITHUB_WORKSPACE/aftersignal/node_modules" "$BASELINE_DIR/aftersignal/node_modules"
+          cp tools/benchmark-hearing-pass.mjs "$BASELINE_DIR/aftersignal/tools/"
+          (cd "$BASELINE_DIR/aftersignal" && node tools/benchmark-hearing-pass.mjs) | tee "${RUNNER_TEMP}/rotline-profile-hearing-digest-old.log"
+          node tools/benchmark-hearing-pass.mjs | tee "${RUNNER_TEMP}/rotline-profile-hearing-digest-new.log"
+          node --input-type=module -e "import assert from 'node:assert/strict'; import {readFileSync} from 'node:fs'; const parse=f=>JSON.parse(readFileSync(f,'utf8').split('\n').find(l=>l.startsWith('ROTLINE_HEARING_EXACT ')).slice('ROTLINE_HEARING_EXACT '.length));const a=parse(process.argv[1]),b=parse(process.argv[2]);assert.equal(a.digest,b.digest);assert.equal(a.pairs,b.pairs);assert.equal(a.hits,b.hits);console.log('Full exact sound arrivals/provenance equal:',a.digest,a.pairs)" "${RUNNER_TEMP}/rotline-profile-hearing-digest-old.log" "${RUNNER_TEMP}/rotline-profile-hearing-digest-new.log"
+          sample() {
+            local label="$1" dir="$2"
+            echo "HEARING $label $(git -C "$dir" rev-parse HEAD) counts=32,64"
+            (cd "$dir/aftersignal" && ROTLINE_VISION_EXACT=1 ROTLINE_PROFILE_DELTA=1 ROTLINE_PROFILE_ARMED=1 ROTLINE_PROFILE_SIM=1 ROTLINE_PROFILE_COUNTS=32,64 node tools/profile-live-server.mjs) | tee "${RUNNER_TEMP}/rotline-profile-hearing-$label.log"
+          }
+          sample old-ab "$BASELINE_DIR"
+          sample new-ab "$GITHUB_WORKSPACE"
+          sample new-ba "$GITHUB_WORKSPACE"
+          sample old-ba "$BASELINE_DIR"
       - name: Scenario 3 - actual Chromium
         run: |
           export WEBVIEW=$(node --input-type=module -e "import {chromium} from 'playwright'; console.log(chromium.executablePath())")

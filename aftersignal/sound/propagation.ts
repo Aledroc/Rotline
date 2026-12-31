@@ -118,16 +118,16 @@ function free(scene:Scene,sceneCache:WeakMap<Node,WeakMap<Node,boolean>>,a:Node,
  // shared cache cannot help later listeners and creates short-lived entries.
  if(!a.stable||!b.stable){
   const plan=scene.plans.get(a.space)
-  const walls=plan?section(scene,plan,true).walls:scene.walls.query(between(a,b))
-  return !walls.some(e=>e.level===levelOf(a)&&intersects(a,b,e.a,e.b))
+  const blocks=(e:Piece)=>e.level===levelOf(a)&&intersects(a,b,e.a,e.b)
+  return plan?!section(scene,plan,true).walls.some(blocks):!scene.walls.some(between(a,b),blocks)
  }
  let row=sceneCache.get(a)
  if(!row)sceneCache.set(a,row=new WeakMap())
  const cached=row.get(b)
  if(cached!==undefined)return cached
  const plan=scene.plans.get(a.space)
- const walls=plan?section(scene,plan,true).walls:scene.walls.query(between(a,b))
- const clear=!walls.some(e=>e.level===levelOf(a)&&intersects(a,b,e.a,e.b))
+ const blocks=(e:Piece)=>e.level===levelOf(a)&&intersects(a,b,e.a,e.b)
+ const clear=plan?!section(scene,plan,true).walls.some(blocks):!scene.walls.some(between(a,b),blocks)
  row.set(b,clear)
  return clear
 }
@@ -164,7 +164,7 @@ function direct(w:World,scene:Scene,a:Node,b:Node,rain:number,traceSameFloor=fal
   loss+=penalty
   return true
  }
- for(const e of scene.walls.query(box))if(!cross(e))return
+ if(scene.walls.some(box,e=>!cross(e)))return
  for(const id of plans){
   const p=scene.plans.get(id)
   if(p&&w.geo?.interiors){
@@ -186,7 +186,9 @@ type Step={point:Node,cost:number,loss:number,street:boolean,via?:Node,gate?:str
 /** Search in metres. A listener learns the last opening on the path, never a
  * target ID or the coordinates of a source concealed behind that opening. */
 export function propagate(w:World,source:Position,listener:Position,radius:number,origin?:Node,followSameFloor=false):Arrival|undefined{
- const d=distance(source,listener)
+ return propagateMeasured(w,source,listener,radius,origin,followSameFloor,distance(source,listener))
+}
+function propagateMeasured(w:World,source:Position,listener:Position,radius:number,origin:Node|undefined,followSameFloor:boolean,d:number):Arrival|undefined{
  if(d>=radius||radius<=0)return
  const scene=sceneOf(w),rain=conditions(w).rain?3:0
  if(!scene){
@@ -286,14 +288,16 @@ function archived(w:World,source:Position,target:Position,radius:number):Arrival
 
 const sources=new WeakMap<Cue,{scene:Scene,origin:Node}>()
 export function hear(w:World,cue:Cue,listener:Position,followSameFloor=false){
+ const radius=loudness(cue),d=distance(cue,listener)
+ if(d>=radius||radius<=0)return
  const scene=sceneOf(w)
- if(!scene)return propagate(w,cue,listener,loudness(cue))
+ if(!scene)return propagateMeasured(w,cue,listener,radius,undefined,false,d)
  let source=sources.get(cue)
  if(!source||source.scene!==scene||source.origin.x!==cue.x||source.origin.y!==cue.y||source.origin.level!==levelOf(cue)){
   source={scene,origin:{x:cue.x,y:cue.y,level:levelOf(cue),space:planAt(scene,cue)?.id??'',stable:true}}
   sources.set(cue,source)
  }
- return propagate(w,cue,listener,loudness(cue),source.origin,followSameFloor)
+ return propagateMeasured(w,cue,listener,radius,source.origin,followSameFloor,d)
 }
 const arrivals=new WeakMap<Cue,Map<string,Cue|null>>()
 export function audible(w:World,id:string){

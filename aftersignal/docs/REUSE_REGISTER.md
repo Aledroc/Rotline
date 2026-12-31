@@ -1,5 +1,7 @@
 # REUSE_REGISTER · повторное использование открытого кода
 
+Q0.2 CPU9/CPU10: reused project-native exact `SpatialIndex.some` (bounded static union), existing ray and sound propagation, Node `perf_hooks`, ws, existing map/floor data; no imported third-party implementation or asset. CPU9 accepted CI53031121777; separate hearing section correctness accepted CI53031692289; CPU10 profile pending. Primary reference Node https://nodejs.org/api/perf_hooks.html and ws https://github.com/websockets/ws#websocket-compression.
+
 Владелец 31.12.2026: перед новой механикой искать уже реализованные аналогичные механики в GitHub; **не писать всё самостоятельно**. Порядок принятия решения:
 1. Проверить уже существующие Rotline модули и зависимости; найти аналог в CDDA и 1–2 подходящих живых open-source репозиториях (или доказать, что их нет). Прочитать исходник/тест/лицензию конкретной версии, не только README.
 2. Если компонент совместим: взять зависимость установленной версии или аккуратно адаптировать минимальный лицензированный фрагмент, сохранив атрибуцию и NOTICE. Если качество/нагрузка хуже, несовместимы лицензия/сеть/движок/сервер либо предлагается переписать рабочую систему, не копировать слепо. Доказать на конкретных критериях и выбрать следующий вариант. CDDA CC BY-SA 3.0 и GPL-системы требуют особого внимания к правам при прямом изменении/распространении; не считать доступный GitHub-код автоматически свободным. Закрытый Zomboid — референс поведения и визуала, не источник файлов.

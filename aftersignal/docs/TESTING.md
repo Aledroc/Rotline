@@ -1,5 +1,9 @@
 # Воспроизводимая проверка
 
+**Acoustic cache version isolation VERIFIED main c909ff09 / CI53031692289.** Actual loaded Vaduz v3/v4 cost20.231 /16.572; both orders shared-Plan worlds give their independent acoustic paths. 19/19 focused actual route+stairs tests, 1 real Chromium with two doors/staircase, physical passage and saved stock/hidden memory, no errors. Section keyed Scene→Plan, no perf claim.
+
+CPU10 gate: 1) build; 2) acoustic version/routes/stairs + exact full Arrival SHA old/new from same real OSM fixtures including doors/windows/rain/stairs + same-runner AB/BA32/64 logs; 3) actual Chromium test-infected-sound-route.mjs. Compare real hearing p95/p99/max/tick/minFrames; no results until CI.
+
 CPU9 CI53031121777 accepted exact live paired A/B and actual 2-profile AOI real door. Separate acoustic version isolation regression candidate: 1) npm run build; 2) node --test tests/acoustic-version-isolation.test.ts tests/infected-acoustic-route.test.ts tests/infected-acoustic-after-stairs.test.ts; 3) actual Chromium tools/test-infected-sound-route.mjs. Performance claim deferred; check both ordering of v3/v4 actual packed family with shared Plan.
 
 Q0.2 CPU9 provisional: 1) npm run build; 2) exact-vision-pass, stationary-sight, perception-scale-exact + microbench + paired actual load profiles (`old-ab`, `new-ab`, `new-ba`, `old-ba` logs); 3) actual Chromium test-interest-browser native door and 48 mobs across 2 cohorts. Comparison baseline fixed SHA 48377b9326aef4bd3f9c3701cdafef09e45ac602. Local geometry PASS; actual performance pending.
