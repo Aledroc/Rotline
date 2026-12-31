@@ -1,3 +1,4 @@
+import {controlHelp} from './controls-help.ts'
 import {newId} from './uuid.ts'
 import {snapshotReader} from './network/snapshots.ts'
 import {RecoveryPlan,ReceiveWatch} from './network/recovery.ts'
@@ -188,6 +189,7 @@ function openHealth(){
  health.open()
 }
 $('injuryHint').onclick=openHealth
+const help=controlHelp($('openControls'),$('controlsWindow') as HTMLDialogElement,$('closeControls'),$('controlGroups'),()=>{aiming=false;actions.close();reloadChoices.close();keys.clear();send()})
 const recovery=new RecoveryPlan()
 let retryTimer:number|undefined,finishSession:((code:number,refreshRules?:boolean)=>void)|undefined,pageLeaving=false
 function lockSessionMenu(locked:boolean){
@@ -274,7 +276,7 @@ function connectSession(url:string,region:string,epoch:number){
   // server's close path decides whether a previously sent action committed.
   keys.clear();aiming=false;lastControlPacket=undefined;corpseVisuals=[];resetPresentation();predictor.reset();motionSerial=0
   bag=false;showMap=showFloor=false;actions.close();usePrompt.clear();reloadChoices.close()
-  health.reset();roster.reset();career.close();pack.reset()
+  help.hide();health.reset();roster.reset();career.close();pack.reset()
   $('start').style.display='flex';$('hud').hidden=true;$('osmCredit').hidden=true;$('injuryHint').hidden=true
   const retry=recovery.lost(epoch,code)
   if(!retry){showSessionMenu(code,refreshRules);return}
@@ -431,9 +433,11 @@ function send(key='',ticket?:PrimaryTicket){
 window.addEventListener('rotline-resist-mode',()=>send())
 window.addEventListener('resize',()=>{if(w&&!$('hud').hidden)draw();send()})
 onkeydown=e=>{
+ if(e.code==='F1'){e.preventDefault();if(!e.repeat&&w&&!$('hud').hidden&&!ambience.shown())help.toggle();return}
+ if(help.shown()){if(e.code==='F2'){e.preventDefault();textSize(!document.body.classList.contains('large'))}return}
  // Native Enter/Space activate a focused HUD action button exactly once.
  // Tab inside this region is real keyboard navigation, not bag toggling.
- if((usePrompt.owns(e.target)||e.target===$('leaveSession')||e.target===$('cancelReconnect')||e.target===$('ambienceStart')||e.target===$('ambienceHud'))&&['Enter','Space','Tab'].includes(e.code)){
+ if((usePrompt.owns(e.target)||help.owns(e.target)||e.target===$('leaveSession')||e.target===$('cancelReconnect')||e.target===$('ambienceStart')||e.target===$('ambienceHud'))&&['Enter','Space','Tab'].includes(e.code)){
   if(e.repeat&&e.code!=='Tab')e.preventDefault()
   return
  }
@@ -529,7 +533,7 @@ onkeydown=e=>{
 }
 onkeyup=e=>{
  keys.delete(e.code)
- if(pack.shown()||career.shown()||health.shown()||ambience.shown())return
+ if(help.shown()||pack.shown()||career.shown()||health.shown()||ambience.shown())return
  if(e.code==='KeyE'){
   const tap=actions.release()
   if(tap?.value)submitContext(tap.value)
