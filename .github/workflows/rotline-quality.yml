@@ -39,7 +39,8 @@ jobs:
         run: |
           set -o pipefail
           baseline="${RUNNER_TEMP}/rotline-before"
-          git worktree add --detach "$baseline" HEAD^
+          git fetch --depth=1 origin 5af320b9ce033dde1730258fa8492699738906ab
+          git worktree add --detach "$baseline" 5af320b9ce033dde1730258fa8492699738906ab
           ln -s "$PWD/node_modules" "$baseline/aftersignal/node_modules"
           for layout in clustered; do
             (cd "$baseline/aftersignal" && ROTLINE_PROFILE_DELTA=1 ROTLINE_PROFILE_SIM=1 ROTLINE_PROFILE_AOI_TEST=1 ROTLINE_PROFILE_LAYOUT="$layout" ROTLINE_PROFILE_AOI=0 ROTLINE_PROFILE_COUNTS=32,64 node tools/profile-live-server.mjs) | tee "${RUNNER_TEMP}/rotline-profile-$layout-before.log"

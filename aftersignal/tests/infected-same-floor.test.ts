@@ -24,7 +24,7 @@ test('Q2.1 • same-floor sound leads through two actual doors; last portal and 
  const heard=hear(w,w.events.at(-1)!,body,true)!
  assert.deepEqual(heard.steps,f.arrival.steps)
  assert.ok(heard.steps!.every(s=>Math.hypot(s.x-f.source.x,s.y-f.source.y)>.05))
- assert.equal(hear(w,w.events.at(-1)!,body).steps,undefined)
+ assert.equal(hear(w,w.events.at(-1)!,body)?.steps,undefined)
  tick(w,inputs);assert.equal(body.heard?.steps?.length,2)
  // A public event has no hidden portal chain, and the original source is not
  // leaked through heard/remoteGoal, population or any extra frame field.

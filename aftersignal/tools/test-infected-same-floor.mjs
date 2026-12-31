@@ -11,7 +11,10 @@ import {playtest} from './playtest.mjs'
 const scene=buildScene('training'),world=district('training',scene),id=randomUUID()
 world.settlement.day={rain:0,tempC:16}
 const f=sameFloorFixture(world,scene),player=world.players[id]=spawnHero(world,'mechanic')
-Object.assign(player,f.source)
+// The noise is environmental, not an exposed player; a visible live target
+// can legitimately pre-empt sound investigation. Observe the actual server
+// from the valid ground-level hospital entrance, not through an AI test switch.
+Object.assign(player,{...world.sites[4].outside,level:0})
 const body={...f.listener,hp:73,cool:0,populationSlot:0,arms:[12,0]}
 const cell=cellId(body);body.populationGroup=cell;populate(world,body,'resident');body.form='ordinary'
 world.mobs=[body];world.population={version:1,groups:{[cell]:{id:cell,cell,kind:'residential',budget:1,pending:[],dormant:[],dead:[],heading:0,fatigue:0}},last:0}
@@ -31,8 +34,10 @@ await playtest({world,port:5275},async({open,read})=>{
  await view.shot('same-floor-before')
  await view.wait(()=>read().geo.changes[f.gates[0].id]?.broken===true,'первый действительный проём',25000)
  await view.shot('same-floor-first-door')
- await view.wait((me,w)=>w.mobs.some(m=>m.uid===uid&&m.level===1&&crossed(m))&&
-   read().geo.changes[f.gates[1].id]?.broken===true,'перешёл через второй проём без новой подсказки',30000)
+ try{await view.wait((me,w)=>w.mobs.some(m=>m.uid===uid&&m.level===1&&crossed(m))&&
+   read().geo.changes[f.gates[1].id]?.broken===true,'перешёл через второй проём без новой подсказки',30000)}catch(error){
+  const state=read();console.log('ROUTE_DIAGNOSTIC',JSON.stringify({t:state.t,actor:state.mobs.find(m=>m.uid===uid),group:state.population?.groups[cell],gates:f.gates.map(e=>({id:e.id,change:state.geo.changes[e.id]})),steps:f.arrival.steps}));throw error
+ }
  const saved=read(),z=saved.mobs.find(m=>m.uid===uid)
  assert.ok(z);assert.equal(z.level,1);assert.deepEqual(saved.store.roots[root].contents,items);assert.equal(saved.store.roots[root].where.level,1)
  assert.equal(saved.mobs.filter(m=>m.uid===uid).length,1);assert.equal(saved.population.groups[cell].dead.length,0)
