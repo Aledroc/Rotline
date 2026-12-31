@@ -34,24 +34,28 @@ jobs:
         run: |
           npm run build
           if [[ "$GITHUB_EVENT_NAME" != push ]] || ! git log -1 --format=%s | grep -Fq '[browser retry]'; then npm test; fi
-      - name: Scenario 2 - actual 120-body raster and live 32/64 corpse projection cost
+      - name: Scenario 2 - same-floor sound route CPU A/B 32/64
         if: (success() || failure()) && !contains(github.event.head_commit.message, '[browser retry]')
         run: |
           set -o pipefail
-          mkdir -p "${RUNNER_TEMP}/rotline-screens"
-          MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-corpse-art.mjs
-          for mode in 0 1; do
-            ROTLINE_PROFILE_DELTA=1 ROTLINE_PROFILE_SIM=1 ROTLINE_PROFILE_CORPSES="$mode" ROTLINE_PROFILE_COUNTS=32,64 node tools/profile-corpses-live.mjs | tee "${RUNNER_TEMP}/rotline-corpse-profile-$mode.log"
+          baseline="${RUNNER_TEMP}/rotline-before"
+          git worktree add --detach "$baseline" HEAD^
+          ln -s "$PWD/node_modules" "$baseline/aftersignal/node_modules"
+          for layout in clustered; do
+            (cd "$baseline/aftersignal" && ROTLINE_PROFILE_DELTA=1 ROTLINE_PROFILE_SIM=1 ROTLINE_PROFILE_AOI_TEST=1 ROTLINE_PROFILE_LAYOUT="$layout" ROTLINE_PROFILE_AOI=0 ROTLINE_PROFILE_COUNTS=32,64 node tools/profile-live-server.mjs) | tee "${RUNNER_TEMP}/rotline-profile-$layout-before.log"
+            ROTLINE_PROFILE_DELTA=1 ROTLINE_PROFILE_SIM=1 ROTLINE_PROFILE_AOI_TEST=1 ROTLINE_PROFILE_LAYOUT="$layout" ROTLINE_PROFILE_AOI=0 ROTLINE_PROFILE_COUNTS=32,64 node tools/profile-live-server.mjs | tee "${RUNNER_TEMP}/rotline-profile-$layout-after.log"
           done
-      - name: Scenario 3 - confirmed corpse in-game lifecycle and Chromium
+      - name: Scenario 3 - actual same-floor sound route and Chromium
         if: success() || failure()
         run: |
-          npm run test:route
+          if ! git log -1 --format=%s | grep -Fq '[browser retry]'; then npm run test:route; fi
           export WEBVIEW=$(node --input-type=module -e "import {chromium} from 'playwright'; console.log(chromium.executablePath())")
           test -x "$WEBVIEW"
           mkdir -p "${RUNNER_TEMP}/rotline-screens"
           MAP_OUT="${RUNNER_TEMP}/rotline-screens" npm run test:browser
-          MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-infected-corpses.mjs
+          MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-infected-same-floor.mjs
+          MAP_OUT="${RUNNER_TEMP}/rotline-screens" npm run test:infected-sound-route
+          MAP_OUT="${RUNNER_TEMP}/rotline-screens" npm run test:infected-after-stairs
           MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-interest-browser.mjs
           MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-prediction-visual.mjs
           host_root=$(node tools/wispbyte.mjs | tail -1)
@@ -63,7 +67,8 @@ jobs:
         with:
           name: rotline-quality-evidence
           path: |
+            ${{ runner.temp }}/rotline-profile-*.log
+            ${{ runner.temp }}/rotline-profile-detail.log
             ${{ runner.temp }}/rotline-screens
-            ${{ runner.temp }}/rotline-corpse-profile-*.log
           if-no-files-found: warn
           retention-days: 7

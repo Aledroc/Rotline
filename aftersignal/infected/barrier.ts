@@ -18,7 +18,7 @@ export function bashHeardDoor(w:World,m:Mob){
  }
  // Continue investigating this one heard route while physically working on
  // its blocked door, including doors whose destruction takes over eight seconds.
- if(memory.steps&&memory.until-w.t<40){
+ if((memory.steps||memory.finishPortal)&&memory.until-w.t<40){
   memory.until=w.t+80
   if(m.remoteGoal?.seq===memory.seq)m.remoteGoal.until=Math.max(m.remoteGoal.until,memory.until)
   w.settlement.changes++
@@ -53,3 +53,4 @@ export function bashHeardDoor(w:World,m:Mob){
  w.settlement.changes++
  return true
 }
+

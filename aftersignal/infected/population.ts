@@ -13,7 +13,7 @@ import {cancelStair,stairLanding} from './stairs.ts'
 import {nextSoundGoal,soundPortal} from './sound-route.ts'
 
 export type Density='residential'|'commercial'|'transport'|'sparse'
-export type GroupGoal=Position & {until:number,gate?:string,seq?:number,nextLevel?:number,steps?:SoundStep[]}
+export type GroupGoal=Position & {until:number,gate?:string,seq?:number,nextLevel?:number,steps?:SoundStep[],finishPortal?:SoundStep}
 export type PendingMember=Position & {place:number|'resident'|'shopper',goal?:GroupGoal,entry?:{plan:string,stamp:string}}
 export type PopulationGroup={
  id:string,cell:string,kind:Density,budget:number,pending:number[],dormant:Mob[],dead:number[],heading:number,fatigue:number,
@@ -182,14 +182,14 @@ function groupArrivals(w:World,cue:Cue,population:Population){
  const usable=(a:Arrival)=>a.x>=bounds.left&&a.x<bounds.right&&a.y>=bounds.bottom&&a.y<bounds.top
  const remembered=(arrival:Arrival):GroupGoal=>({x:arrival.x,y:arrival.y,level:arrival.level??0,
   until:Math.max(w.t+160,population.last+1500),seq:cue.seq,...(arrival.gate?{gate:arrival.gate}:{}),
-  ...(arrival.nextLevel===undefined?{}:{nextLevel:arrival.nextLevel}),...(arrival.steps?{steps:arrival.steps}:{})})
+  ...(arrival.nextLevel===undefined?{}:{nextLevel:arrival.nextLevel}),...(arrival.steps?{steps:arrival.steps}:arrival.finishPortal?{finishPortal:arrival.finishPortal}:{})})
  // Exact positions share the same graph query. The cache lasts only for this
  // event, so a later door or weather change is always evaluated again.
  const cached=new Map<string,Arrival|null>()
  const listen=(point:Position)=>{
   const key=JSON.stringify([point.x,point.y,point.level??0,!!point.track])
   if(cached.has(key))return cached.get(key)??undefined
-  const arrival=hear(w,cue,point)
+  const arrival=hear(w,cue,point,true)
   cached.set(key,arrival??null)
   return arrival
  }
@@ -207,7 +207,7 @@ function groupArrivals(w:World,cue:Cue,population:Population){
   if(!group||memory?.seq!==cue.seq)continue
   const arrival:Arrival={x:memory.x,y:memory.y,level:memory.level??0,
    cost:memory.cost??dist(mob,cue),loss:memory.loss??0,...(memory.gate?{gate:memory.gate}:{}),
-   ...(memory.nextLevel===undefined?{}:{nextLevel:memory.nextLevel}),...(memory.steps?{steps:memory.steps}:{})}
+   ...(memory.nextLevel===undefined?{}:{nextLevel:memory.nextLevel}),...(memory.steps?{steps:memory.steps}:memory.finishPortal?{finishPortal:memory.finishPortal}:{})}
   member(group,mob,arrival)
  }
  for(const group of Object.values(population.groups)){
@@ -298,7 +298,7 @@ function advanceGroups(w:World,population:Population,active:Set<string>,nearScre
    const arrival=select(signal)
    if(arrival)return {x:arrival.x,y:arrival.y,level:arrival.level??0,until:w.t+1000,
     seq:signal.seq,...(arrival.gate?{gate:arrival.gate}:{}),
-    ...(arrival.nextLevel===undefined?{}:{nextLevel:arrival.nextLevel}),...(arrival.steps?{steps:arrival.steps}:{})}
+    ...(arrival.nextLevel===undefined?{}:{nextLevel:arrival.nextLevel}),...(arrival.steps?{steps:arrival.steps}:arrival.finishPortal?{finishPortal:arrival.finishPortal}:{})}
   }
  }
  function steps(origin:Position,goal:Position){
@@ -376,14 +376,16 @@ function advanceGroups(w:World,population:Population,active:Set<string>,nearScre
    if(pending.goal&&pending.goal.until<=w.t){delete pending.goal;changed=true}
    const target=pending.goal
    if(!target||active.has(cellId(pending))||nearScreen(pending))continue
-   if(target.steps&&target.nextLevel===undefined){
-    const first=target.steps[0]
+   if((target.steps||target.finishPortal)&&target.nextLevel===undefined){
+    const first=target.finishPortal??target.steps?.[0]
     if(!first||first.gate!==target.gate||(first.level??0)!==(pending.level??0)||dist(first,target)>1e-6)continue
     const portal=portalFor(first)
     if(!portal||!inBounds(portal.far)||taken(portal.far,pending)||!safeSegment(pending,portal.far))continue
-    const next=nextSoundGoal(target,w.t+1000)
-    if(!next||!traversable(scene,w,pending,portal.far))continue
-    Object.assign(pending,portal.far);recordPendingEntry(w,pending);pending.goal=next;moved=true;continue
+    const next=nextSoundGoal(target,w.t+1000),finished=target.finishPortal===first&&first.finish===true
+    if(!next&&!finished||!traversable(scene,w,pending,portal.far))continue
+    Object.assign(pending,portal.far);recordPendingEntry(w,pending)
+    if(next)pending.goal=next;else delete pending.goal
+    moved=true;continue
    }
    if(target.nextLevel!==undefined){
     if(active.has(cellId(target))||nearScreen(target)||!safeSegment(pending,target))continue
@@ -423,14 +425,15 @@ function advanceGroups(w:World,population:Population,active:Set<string>,nearScre
    if(body.remoteGoal&&body.remoteGoal.until<=w.t){delete body.remoteGoal;changed=true}
    const target=body.remoteGoal
    if(!target||activeMembers.includes(body)||active.has(cellId(body))||nearScreen(body))continue
-   if(target.steps&&target.nextLevel===undefined){
-    const first=target.steps[0]
+   if((target.steps||target.finishPortal)&&target.nextLevel===undefined){
+    const first=target.finishPortal??target.steps?.[0]
     if(!first||first.gate!==target.gate||(first.level??0)!==(body.level??0)||dist(first,target)>1e-6)continue
     const portal=portalFor(first)
     if(!portal||!inBounds(portal.far)||taken(portal.far,body)||!safeSegment(body,portal.far))continue
-    const next=nextSoundGoal(target,w.t+1000)
-    if(!next||!traversable(scene,w,body,portal.far))continue
-    Object.assign(body,portal.far);followStock(w,body);body.remoteGoal=next
+    const next=nextSoundGoal(target,w.t+1000),finished=target.finishPortal===first&&first.finish===true
+    if(!next&&!finished||!traversable(scene,w,body,portal.far))continue
+    Object.assign(body,portal.far);followStock(w,body)
+    if(next)body.remoteGoal=next;else{delete body.remoteGoal;if(target.seq!==undefined)body.remoteConsumed=Math.max(body.remoteConsumed??0,target.seq)}
     moved=true;continue
    }
    if(target.nextLevel!==undefined){
@@ -479,7 +482,7 @@ function applyGroupStimulus(w:World,group:PopulationGroup,mob:Mob,pending=false)
  if(pending&&!mob.remoteGoal)mob.remoteGoal={...goal}
  mob.heard={x:goal.x,y:goal.y,level:goal.level??0,until:Math.min(goal.until,w.t+160),
   seq:goal.seq??0,...(goal.gate?{gate:goal.gate}:{}),
-  ...(goal.nextLevel===undefined?{}:{nextLevel:goal.nextLevel}),...(goal.steps?{steps:goal.steps}:{})}
+  ...(goal.nextLevel===undefined?{}:{nextLevel:goal.nextLevel}),...(goal.steps?{steps:goal.steps}:goal.finishPortal?{finishPortal:goal.finishPortal}:{})}
 }
 
 /** Move bodies between live simulation and persistent groups. A failed placement
@@ -616,6 +619,7 @@ export function validatePopulation(w:World){
    if(!step||!Number.isFinite(step.x)||!Number.isFinite(step.y)||!Number.isSafeInteger(step.level)||
     step.level!==level||typeof step.gate!=='string'||!step.gate||step.gate.length>1000)return false
    if(i===0&&(step.gate!==first.gate||dist(step,first)>1e-6||step.nextLevel!==(first as {nextLevel?:number}).nextLevel))return false
+   if(step.finish!==undefined&&(step.finish!==true||i!==value.length-1||step.nextLevel!==undefined||value.some(s=>s.nextLevel!==undefined)))return false
    if(step.nextLevel!==undefined){
     if(step.toward!==undefined||!Number.isSafeInteger(step.nextLevel)||Math.abs(step.nextLevel-level)!==1)return false
     level=step.nextLevel;return true
@@ -624,11 +628,18 @@ export function validatePopulation(w:World){
     Math.abs(Math.hypot(step.toward.x,step.toward.y)-1)<1e-6
   })
  }
+ const validFinish=(goal:Position&{gate?:string,nextLevel?:number,steps?:SoundStep[],finishPortal?:SoundStep})=>{
+  const step=goal.finishPortal
+  return step===undefined||!!step&&goal.steps===undefined&&goal.nextLevel===undefined&&step.finish===true&&step.nextLevel===undefined&&
+   Number.isFinite(step.x)&&Number.isFinite(step.y)&&Number.isSafeInteger(step.level)&&step.level===(goal.level??0)&&
+   typeof step.gate==='string'&&step.gate.length>0&&step.gate.length<=1000&&step.gate===goal.gate&&dist(step,goal)<=1e-6&&
+   !!step.toward&&Number.isFinite(step.toward.x)&&Number.isFinite(step.toward.y)&&Math.abs(Math.hypot(step.toward.x,step.toward.y)-1)<1e-6
+ }
  const validArrival=(a:Arrival)=>!!a&&Number.isFinite(a.x)&&Number.isFinite(a.y)&&
   Number.isFinite(a.cost)&&a.cost>=0&&Number.isFinite(a.loss)&&a.loss>=0&&
   (a.level===undefined||Number.isSafeInteger(a.level))&&
   (a.nextLevel===undefined||Number.isSafeInteger(a.nextLevel)&&Math.abs(a.nextLevel-(a.level??0))===1&&typeof a.gate==='string')&&
-  (a.gate===undefined||typeof a.gate==='string'&&a.gate.length<=1000)&&validSteps(a.steps,a)
+  (a.gate===undefined||typeof a.gate==='string'&&a.gate.length<=1000)&&validSteps(a.steps,a)&&validFinish(a)
  if(population.lastSignal!==undefined&&(!Number.isSafeInteger(population.lastSignal)||population.lastSignal<0||population.lastSignal>w.eventSerial)||
   population.signals!==undefined&&(!Array.isArray(population.signals)||population.signals.length>32||population.signals.some(s=>
    !Number.isSafeInteger(s.seq)||s.seq<1||s.seq>(population.lastSignal??0)||!Number.isSafeInteger(s.t)||s.t<0||s.t>w.t||
@@ -657,7 +668,7 @@ export function validatePopulation(w:World){
   goal.until>=0&&validCell(cellId(goal))&&(goal.level===undefined||Number.isSafeInteger(goal.level))&&
   (goal.nextLevel===undefined||Number.isSafeInteger(goal.nextLevel)&&Math.abs(goal.nextLevel-(goal.level??0))===1&&typeof goal.gate==='string')&&
   (goal.seq===undefined||Number.isSafeInteger(goal.seq)&&goal.seq>=0&&goal.seq<=w.eventSerial)&&
-  (goal.gate===undefined||typeof goal.gate==='string'&&goal.gate.length<=1000)&&validSteps(goal.steps,goal)
+  (goal.gate===undefined||typeof goal.gate==='string'&&goal.gate.length<=1000)&&validSteps(goal.steps,goal)&&validFinish(goal)
  const active=new Map<string,Mob[]>()
  for(const mob of w.mobs)if(mob.populationGroup){
   if(!population.groups[mob.populationGroup])throw Error('Потеряна группа заражённого')
@@ -697,4 +708,5 @@ export function validatePopulation(w:World){
   }
  }
 }
+
 
