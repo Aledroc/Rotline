@@ -1,5 +1,7 @@
 # Воспроизводимая проверка
 
+OSM · npm run build прошёл. В tools/test-osm-live.mjs добавлено ожидание инициализации нового профиля после первой гонки загрузки. Повтор в Chromium 161 с реальным сервером данных прошёл, osm-47.142,9.522~map от 2026-12-31T12:05:51Z, 1303 точки высадки. Онлайн-сценарий только по ручному запуску.
+
 Windows · replace-save, periodic-checkpoint и infected-acoustic-route-network 4/4. Сборка прошла. В Chromium 161 два профиля сохранили предмет на полке через рестарт и забрали его без дублирования (test-built-storage-browser).
 
 Q2.12 · npm run build, node tools/test-party-browser.mjs (два профиля, Enter, Escape, вход рядом и выход без отключения), node tools/test-field-hud.mjs (Tab, Shift+Tab, Enter, геометрия инвентаря). PASS Chromium 161, 1280×720 и 800×600 с F2. До правок базовый npm test 569/578, ошибки district, expedition ×4, infected-acoustic-route-network (Windows EPERM), rescue, stove, window-reinforce. Ожидания сохранены.

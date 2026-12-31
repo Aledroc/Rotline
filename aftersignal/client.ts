@@ -62,7 +62,7 @@ import {localNames} from './worldgen/scenario.ts'
 import {reloadLabel} from './reload.ts'
 import {serviceNames} from './campaign.ts'
 import {regions,roadDistance} from './regions.ts'
-import {identify,known,TRAINING} from './worldgen/catalog.ts'
+import {identify,known,OSM,TRAINING} from './worldgen/catalog.ts'
 import {bindScene,type Scene,type Plan} from './worldgen/scene.ts'
 import {decodeTiles,receiveTiles} from './worldgen/sync.ts'
 import {gameMap,mapView,zoomMap} from './cartography.ts'
@@ -76,9 +76,9 @@ import {corners,world as interiorWorld} from './interiors/geometry.ts'
 import {infectedRenderer} from './infected/art.ts'
 import {shotClear} from './combat/raycast.ts'
 import type {HitZone} from './infected/body.ts'
-// Explicit archive keys include the empty string. First-time profiles start in the authored district.
+// Explicit archive keys include the empty string. New profiles start on a bundled real map even offline.
 const previousHero=sessionStorage.player||localStorage.getItem('after-'+new URLSearchParams(location.search).get('player'))
-if(localStorage.getItem('district')===null&&!previousHero)localStorage.setItem('district',TRAINING)
+if(localStorage.getItem('district')===null&&!previousHero)localStorage.setItem('district',OSM[0].map.id)
 let selected=()=>localStorage.getItem('district')??''
 import {Matrix} from 'pixi.js'
 import {bed,canSleep,zones,lootRequest,doorRequest,cooling,ready,caseSpot,loadWatts,dist,interaction,target,title,inside,door,visible,type World,type Point} from './sim.ts'

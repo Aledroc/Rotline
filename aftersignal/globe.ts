@@ -101,6 +101,7 @@ export function globe(){
   const seq=++request
   const loaded=cache.get(key)
   if(loaded){loadedPreview(loaded);return}
+  $('zoomDistrict').hidden=true
   $('mapHelp').textContent='Загружаем контуры и дороги…'
   try{
    const res=await fetch('/region-preview?region='+encodeURIComponent(key))
@@ -109,6 +110,8 @@ export function globe(){
    cache.set(key,data);if(cache.size>3)cache.delete(cache.keys().next().value!)
    if(seq===request&&pending===key)loadedPreview(data)
   }catch(error){if(seq===request){
+   $('zoomDistrict').hidden=false
+   $('zoomDistrict').textContent='Повторить загрузку'
    $('mapHelp').textContent=error instanceof Error?error.message:'Предпросмотр недоступен.'
    if(identify(key)?.dynamic){accept.disabled=true;$('details').textContent='Реальные данные сейчас недоступны. Повторите запрос или явно выберите игровую модель.'}
   }}
@@ -133,6 +136,7 @@ export function globe(){
  }
  function clear(){
   request++
+  $('zoomDistrict').textContent='Приблизить район до домов'
   pending='';notice.textContent='';$('details').textContent=''
   $('choices').replaceChildren()
   $('shore').hidden=$('synthetic').hidden=mode.hidden=terrain.hidden=$('pointTools').hidden=accept.disabled=true
@@ -268,7 +272,7 @@ export function globe(){
  }
  $('synthetic').onclick=()=>select(point,identify(pending)?.mapped?locationKey(point[1],point[0])+'~'+terrain.value:'')
  $('backEarth').onclick=()=>{request++;if(previewTimer!==undefined)window.clearTimeout(previewTimer);setPreview()}
- $('zoomDistrict').onclick=()=>{if(pending)void preview(pending)}
+ $('zoomDistrict').onclick=()=>{if(previewTimer!==undefined)window.clearTimeout(previewTimer);if(pending)void preview(pending)}
  $('turnPreview').onclick=()=>{quarter=(quarter+1)%4;draw()}
  mode.onchange=()=>select(point,pending.split('~')[0]+'~'+mode.value)
  terrain.onchange=()=>select(point,pending.split('~')[0]+'~'+terrain.value)

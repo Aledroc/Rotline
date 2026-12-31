@@ -122,7 +122,8 @@ const sha=(raw:Uint8Array|string)=>createHash('sha256').update(raw).digest('hex'
 const cachePath=()=>resolve(process.env.ROTLINE_OSM_CACHE||join(dirname(resolve(process.env.SAVE||'world.json')),'.rotline-osm-cache'))
 const loopback=(u:URL)=>['localhost','127.0.0.1','[::1]'].includes(u.hostname)
 function configuredEndpoint(){
- const configured=process.env.ROTLINE_OSM_ENDPOINT;if(!configured)throw err('NOT_CONFIGURED','Провайдер OpenStreetMap не настроен на сервере')
+ const configured=process.env.ROTLINE_OSM_ENDPOINT?.trim()??'https://overpass.private.coffee/api/interpreter'
+ if(!configured||configured==='off')throw err('NOT_CONFIGURED','Провайдер OpenStreetMap не настроен на сервере')
  let u:URL;try{u=new URL(configured)}catch{throw err('NOT_CONFIGURED','Неверный адрес настроенного провайдера OSM')}
  if(!(u.protocol==='https:'||u.protocol==='http:'&&loopback(u)&&/^http:\/\/(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?\//i.test(configured))||u.username||u.password||u.search||u.hash||!u.hostname||!u.pathname.endsWith('/interpreter'))throw err('NOT_CONFIGURED','Провайдер OSM должен быть доверенным HTTPS /interpreter (HTTP только loopback)')
  return u
@@ -162,7 +163,7 @@ async function budget(dir:string){
 async function download(centre:Location){
  const endpoint=configuredEndpoint(),control=new AbortController(),timer=setTimeout(()=>control.abort(),timeoutMs);timer.unref?.()
  try{
-  const response=await fetch(endpoint,{method:'POST',redirect:'error',signal:control.signal,headers:{'Content-Type':'application/x-www-form-urlencoded;charset=UTF-8','Accept':'application/json','User-Agent':'Rotline-OSM/1.0 (configured Overpass; OpenStreetMap attribution)'},body:new URLSearchParams({data:osmQuery(centre)})})
+  const response=await fetch(endpoint,{method:'POST',redirect:'error',signal:control.signal,headers:{'Content-Type':'application/x-www-form-urlencoded;charset=UTF-8','Accept':'application/json','User-Agent':'Rotline-OSM/1.0 (https://github.com/Aledroc/Rotline; OpenStreetMap attribution)'},body:new URLSearchParams({data:osmQuery(centre)})})
   if(!response.ok){await response.body?.cancel();throw err('HTTP','Провайдер OSM отказал (HTTP '+response.status+')',response.status)}
   const declared=Number(response.headers.get('content-length')??0);if(declared>rawLimit){await response.body?.cancel();throw err('LIMIT','Ответ OSM превышает 24 МиБ')}
   const reader=response.body?.getReader();if(!reader)throw err('INVALID','Пустой ответ провайдера OSM')
