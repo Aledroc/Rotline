@@ -459,6 +459,7 @@ function connectSession(url:string,region:string,epoch:number,proof?:string){
  const fresh=stream(w.events)
  const attacked=fresh.some(a=>a.type==='hurt'&&dist(a,actor)<.5&&a.level===actor.level)
  pack.update(actor.hp,w.t,attacked)
+ pack.dock(!showMap&&!help.shown()&&!health.shown()&&!career.shown()&&!ambience.shown()&&!party.shown()&&!actor.vital.deceased,actor.hp,actor.carry.massG,actor.carry.comfortG)
  if(attacked)career.close()
  for(const a of fresh)fx.play(w,id,angle,a)
  localSfx.update(w,id,angle,performance.now(),document.hidden)
@@ -579,7 +580,8 @@ onkeydown=e=>{
   // native repeat once the gameplay surface is active again.
   if(!code||!heldMovement.has(code)||keys.has(code)||!w||$('hud').hidden||document.hidden||
    document.querySelector('dialog[open]')||showMap||actions.visible()||reloadChoices.visible()||
-   pack.shown()||career.shown()||health.shown()||help.shown()||e.ctrlKey||e.altKey||e.metaKey||
+   career.shown()||health.shown()||help.shown()||e.ctrlKey||e.altKey||e.metaKey||
+   (pack.shown()&&document.activeElement instanceof HTMLElement&&['INPUT','SELECT','TEXTAREA'].includes(document.activeElement.tagName))||
    w.players[id].vital.deceased)return
   e.preventDefault();keys.add(code);send();return
  }
@@ -597,6 +599,7 @@ onkeydown=e=>{
   return
  }
  if(pack.shown()){
+  if(code&&heldMovement.has(code)&&!e.ctrlKey&&!e.altKey&&!e.metaKey&&!(document.activeElement instanceof HTMLElement&&['INPUT','SELECT','TEXTAREA'].includes(document.activeElement.tagName))&&!raw.startsWith('Arrow')){e.preventDefault();keys.add(code);send();return}
   if(pack.key(e)){uiPlay('tap',true);e.preventDefault()}
   return
  }
@@ -678,8 +681,9 @@ onkeydown=e=>{
  else send()
 }
 onkeyup=e=>{
- const code=bindings.canonical(e.code)
+ const code=bindings.canonical(e.code),held=!!code&&keys.has(code)
  if(code)keys.delete(code)
+ if(pack.shown()&&held){send();return}
  if(help.shown()||pack.shown()||career.shown()||health.shown()||ambience.shown()||party.shown())return
  if(code==='KeyE'){
   const tap=actions.release()

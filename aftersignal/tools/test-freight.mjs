@@ -23,7 +23,7 @@ await playtest({world,port:5257},async({open,read,restart})=>{
   await v.wait(()=>!!v.inventory,'inventory')
  }
  const click=(v,label)=>v.page.locator('#kit button').filter({hasText:label}).first().click()
- const pick=(v,id)=>v.page.locator('#kitList [data-id="'+id+'"]').click()
+ const pick=(v,id)=>v.page.locator('#kit [data-id="'+id+'"]').click()
  await bag(a);await bag(b)
  // The physical shelves are in the real Nearby tab, not personal inventory.
  for(const v of [a,b])await v.page.getByRole('button',{name:'Рядом',exact:true}).click()

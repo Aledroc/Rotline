@@ -23,7 +23,7 @@ await playtest({world,port:5274},async({open,read,restart})=>{
  const close=async v=>{await v.page.bringToFront();await v.page.keyboard.press('Escape')}
  const use=async(v,item,expect='OK')=>{
   await v.page.bringToFront()
-  await v.page.locator('#kitList [data-id="'+item.id+'"]').click()
+  await v.page.locator('#kit [data-id="'+item.id+'"]').click()
   const n=v.receipts.length
   await v.page.locator('#kitUse').click()
   await v.wait(()=>v.receipts.length>n,'generator inventory command',12000)

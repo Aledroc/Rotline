@@ -49,14 +49,14 @@ await playtest({world,port:5288},async({open,read,restart})=>{
  await page.keyboard.press('F1');await page.keyboard.press('o');await page.locator('#kitList .line').first().waitFor();await page.locator('[data-rail="1"]').click()
  const pickup=a.receipts.length;await page.locator('[data-take="'+stock.id+'"]').click();await a.wait(()=>a.receipts.length>pickup&&!a.inventory?.work&&inputs.every(v=>{const state=read().store;return state.items[v.id]&&rootOf(state,state.items[v.id]).owner===ids[0]}),'physical supplies picked from shared floor');assert.equal(a.receipts.at(-1).code,'OK')
  for(const v of inputs)assert.equal(rootOf(read().store,read().store.items[v.id]).owner,ids[0])
- await page.locator('[data-rail="3"]').click();await page.locator('#kitList [data-id="curtain"]').click();await page.locator('#kitUse:enabled').waitFor();const before=a.receipts.length
+ await page.locator('[data-rail="3"]').click();await page.locator('#kit [data-id="curtain"]').click();await page.locator('#kitUse:enabled').waitFor();const before=a.receipts.length
  await page.locator('#kitUse').click();await a.wait(()=>a.receipts.length>before,'real craft job',16000);assert.equal(a.receipts.at(-1).code,'OK')
  const curtain=a.receipts.at(-1).itemId;await a.wait(()=>a.inventory?.items.some(v=>v.id===curtain)&&!a.inventory.work,'physical result')
  assert.ok(inputs.slice(0,2).every(v=>!read().store.items[v.id]));await a.shot('base-craft')
- await page.locator('[data-rail="0"]').click();await page.locator('#kitList [data-id="'+curtain+'"]').click();const dropAt=a.receipts.length
+ await page.locator('[data-rail="0"]').click();await page.locator('#kit [data-id="'+curtain+'"]').click();const dropAt=a.receipts.length
  await page.locator('#kitDetail button').filter({hasText:'На землю'}).click();await a.wait(()=>a.receipts.length>dropAt,'drop for teammate');assert.equal(a.receipts.at(-1).code,'OK');await page.keyboard.press('o')
  // The partner physically collects the same instance, without the builder's custom keys.
- await b.page.bringToFront();await b.page.keyboard.press('i');await b.page.locator('#kitList .line').first().waitFor();await b.page.locator('[data-rail="1"]').click();await b.page.locator('#kitList [data-id="'+curtain+'"]').click();await b.page.locator('#kitUse').click();await b.wait(()=>b.inventory?.items.some(v=>v.id===curtain)&&!b.inventory.work&&rootOf(read().store,read().store.items[curtain]).owner===ids[1],'one shared result transferred')
+ await b.page.bringToFront();await b.page.keyboard.press('i');await b.page.locator('#kitList .line').first().waitFor();await b.page.locator('[data-rail="1"]').click();await b.page.locator('#kit [data-id="'+curtain+'"]').click();await b.page.locator('#kitUse').click();await b.wait(()=>b.inventory?.items.some(v=>v.id===curtain)&&!b.inventory.work&&rootOf(read().store,read().store.items[curtain]).owner===ids[1],'one shared result transferred')
  await b.page.keyboard.press('i');await a.page.bringToFront()
  await page.locator('#use').filter({hasText:'Открыть дверь'}).waitFor();await page.keyboard.press('k');await a.wait((_,w)=>w.sites[0].open,'remapped interaction opens real door')
  await approach(a,{x:900,y:911.4,level:0},()=>page.locator('#use').filter({hasText:'Сесть за руль'}).isVisible());await page.keyboard.press('k');await b.wait((_,w)=>w.driver===ids[0],'builder boards')

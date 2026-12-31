@@ -16,7 +16,7 @@ assert.equal(stow(s,ids[0],coat,1,limit(hero)).code,'');refresh(world,ids[0]);as
 await playtest({world,port:5291,production:true},async({open,read,restart})=>{
  const a=await open('thermal-a',ids[0]),b=await open('thermal-b',ids[1]);await a.page.bringToFront()
  await a.page.keyboard.press('i');await a.wait(()=>!!a.inventory,'physical wardrobe')
- const row=a.page.locator('#kitList [data-id="'+coat.id+'"]');await row.click();await a.page.locator('#kitDetail').filter({hasText:'Защита от ветра'}).waitFor();await a.page.evaluate(async()=>{const image=new Image();image.src='/sheets/icon.png';await image.decode()});await a.shot('thermal-item-before')
+ const row=a.page.locator('#kit [data-id="'+coat.id+'"]');await row.click();await a.page.locator('#kitDetail').filter({hasText:'Защита от ветра'}).waitFor();await a.page.evaluate(async()=>{const image=new Image();image.src='/sheets/icon.png';await image.decode()});await a.shot('thermal-item-before')
  const n=a.receipts.length;await a.page.locator('#kitUse').click();await a.wait(()=>a.receipts.length>n,'actual equip',12000);assert.equal(a.receipts.at(-1).code,'OK');await a.wait(p=>p.clothing.coat==='wear_08','worn coat from actual inventory');await b.wait((p,w)=>w.players[ids[0]].clothing.coat==='wear_08','second peer sees same coat')
  await a.page.keyboard.press('Escape');await a.page.keyboard.press('h');const label=thermalLabel(thermalOutfit(a.me.clothing));await a.page.locator('#conditionList').filter({hasText:label}).waitFor();await a.page.getByText(label,{exact:false}).first().scrollIntoViewIfNeeded();await a.shot('thermal-health-worn')
  await a.page.keyboard.press('Escape');const startA=a.me.vital.cold,startB=b.me.vital.cold,t=a.world.t

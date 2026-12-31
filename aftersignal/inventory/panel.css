@@ -165,3 +165,133 @@ body.large #kit .stats .row,body.large #kit .full,body.large #kit .bind button{f
 body.large #kit .recipe-card{min-height:114px;align-content:start;overflow:visible}
 body.large #kit nav button{font-size:14px;white-space:nowrap;overflow-wrap:normal;padding:7px 3px}
 body.large #kit .hotkeys{font-size:11px}
+
+/* PZ-inspired field inventory: two real independent container rails above
+   the player, not one scrolling catalogue and a permanent giant inspector. */
+#kit,body.large #kit{--gap:10px;--width:min(46vw,560px);background:transparent;font-size:14px}
+#kit .rail{top:var(--gap);bottom:auto;height:min(350px,48vh);padding:8px;gap:5px;overflow:hidden}
+#kit .holdings{left:var(--gap)}
+#kit .loot{right:var(--gap);border-top-color:#8ba387}
+#kit .rail header{padding:2px 2px 4px;min-height:28px}
+#kit h2{font:700 17px/1 Arial}
+#kit #kitClose,#kit #kitDetailClose{min-height:24px;width:25px;padding:0;text-align:center;font:20px/1 Arial}
+#kit #kitWeight{font-size:11px}
+#kit #kitMeter{height:5px}
+#kit nav{grid-template-columns:repeat(4,minmax(0,1fr));gap:3px}
+#kit nav button{font:600 11px/1.15 Arial;min-height:24px;padding:4px}
+#kit .filters input,#kit .filters select{padding:3px 7px;font-size:11px;min-height:25px}
+#kit #kitEquipped{display:flex;align-items:center;gap:4px;min-height:31px;max-height:46px;overflow:auto;scrollbar-width:thin;border-bottom:1px solid #526b56;padding-bottom:3px}
+#kit #kitEquipped>small{flex:0 0 auto;color:#d2bc90;font-size:10px}
+#kit .equipMini{display:grid;place-items:center;grid-template-columns:25px 1fr;gap:3px;padding:1px 4px;min-height:28px;flex:0 0 94px;text-align:left;background:#2b4133;border-color:#687b62}
+#kit .equipMini .sprite{width:25px;height:25px}
+#kit .equipMini small{font:10px/1.05 Arial;overflow:hidden;max-height:23px}
+#kit .containerTabs{display:flex;gap:4px;overflow-x:auto;overflow-y:hidden;min-height:46px;max-height:52px;padding-bottom:2px;scrollbar-width:thin;align-items:stretch}
+#kit .containerTab{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:1px;flex:0 0 64px;max-width:94px;min-width:60px;min-height:40px;padding:2px 3px;text-align:center;background:#263e31;border-color:#647962}
+#kit .containerTab[aria-pressed=true]{background:#514f35;border-color:#debd83;color:#f1dcad;box-shadow:inset 0 -2px #d6b57f}
+#kit .containerTab small{font:10px/1.05 Arial;max-height:22px;overflow:hidden;width:100%;word-break:break-word}
+#kit .containerTab .sprite{width:24px;height:24px}
+#kit .containerGlyph{font:20px/1 Arial;color:#c8cda8}
+#kit .containerTab.groundTab{color:#edcb93;border-style:dashed;font:10px/1.1 Arial}
+#kit #kitNearbyWeight{font:11px/1.25 monospace;color:#bccda9}
+#kit #kitList,#kit #kitNearbyList,#kit .indent{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-content:start;gap:4px;min-height:0;overflow:auto}
+#kit #kitList,#kit #kitNearbyList{flex:1}
+#kit #kitNearbyList>*:not(.line){grid-column:1/-1}
+#kit .sectionHead{font:600 11px/1.05 Arial;min-height:22px;padding:4px 4px 2px;margin:2px 0 0}
+#kit .sectionHead>div{font:10px/1 monospace}
+#kit .line{display:grid;grid-template-columns:29px minmax(0,1fr);grid-template-rows:auto auto;min-height:43px;gap:0 4px;align-content:center;text-align:left;padding:3px;border-radius:1px}
+#kit .line .sprite{grid-row:1/3;width:28px;height:28px}
+#kit .line .label{font:600 11px/1.1 Arial;text-align:left;grid-column:2}
+#kit .line .label small{font-size:9px;line-height:1.1;max-height:22px;overflow:hidden;text-align:left}
+#kit .line .amount{grid-column:2;font:9px/1 monospace;color:#d2c399;margin-top:2px}
+#kit .line.selected{padding:2px}
+#kit .dropReady{outline:2px solid #cde6af!important;outline-offset:-2px;background:#496044!important}
+#kit .dragging{opacity:.55}
+#kit .indent{grid-template-columns:1fr;padding:2px;margin:0}
+#kit .hotkeys{font-size:10px;padding-top:3px}
+#kit .info{position:fixed;left:50%;right:auto;top:auto;bottom:10px;transform:translateX(-50%);width:min(440px,94vw);height:min(300px,42vh);border-top-color:#aac18f;z-index:12;background:#162b23fa}
+#kit .info header{flex:0 0 auto}
+#kit .info header h3{font-size:14px}
+#kit .info #kitDetail{flex:1;min-height:0}
+#kitFeedback{position:fixed;bottom:8px;left:50%;transform:translateX(-50%);max-width:85vw;background:#1d342ae8;border-left:2px solid #d2bb83;padding:5px 10px;color:#dfdab9;z-index:15;pointer-events:none}
+#kitFeedback:empty{display:none}
+#kit:has(#kitInspector:not([hidden])) #kitFeedback{bottom:min(310px,43vh)}
+#kit[data-mode=craft] .info{top:var(--gap);right:var(--gap);left:auto;bottom:auto;transform:none;width:var(--width);height:min(420px,58vh)}
+#kit[data-mode=craft] .holdings{height:min(420px,58vh)}
+#kit[data-mode=craft] #kitFeedback{bottom:8px}
+#kit[data-mode=craft] .recipe-card{min-height:65px;grid-template-columns:30px 1fr;padding:5px;grid-template-rows:auto auto}
+#kit[data-mode=craft] .recipe-card>small{grid-column:2}
+body.large #kit{font-size:16px}
+body.large #kit #kitList,body.large #kit #kitNearbyList{grid-template-columns:1fr}
+body.large #kit .line .label{font-size:13px}
+body.large #kit .line .amount,body.large #kit .line .label small{font-size:11px}
+body.large #kit .containerTab small{font-size:11px}
+@media(max-width:680px){#kit,body.large #kit{--gap:5px;--width:48vw}#kit .rail{width:var(--width);height:min(325px,48vh);padding:5px}#kit .holdings{left:5px}#kit .loot{right:5px}#kit #kitList,#kit #kitNearbyList{grid-template-columns:1fr}#kit .info{width:94vw;left:50%;right:auto;bottom:8px;top:auto;height:44vh}#kit[data-mode=craft] .info{right:5px;width:48vw;left:auto;top:5px;bottom:auto;height:55vh}}
+#kit .containerGlyph{width:23px;height:23px;color:#bccaab;flex:none}
+#kit .containerTab small{font-size:10px;max-height:none;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
+@media(max-width:980px){
+ #kit .rail,body.large #kit .rail{height:min(350px,calc(58vh - 10px));gap:4px;padding:6px}
+ #kit #kitEquipped{min-height:28px;max-height:32px}
+ #kit .containerTabs{min-height:41px;max-height:44px}
+ #kit .containerTab{min-height:36px;max-height:40px;flex-basis:56px;min-width:52px}
+ #kit .containerGlyph,#kit .containerTab .sprite{width:19px;height:19px}
+ body.large #kit nav button{font-size:12px;min-height:24px;padding:3px}
+ body.large #kit .filters input,body.large #kit .filters select{min-height:25px;padding:3px 6px;font-size:12px}
+ body.large #kit .line{min-height:39px}
+ #kit .info,body.large #kit .info{height:min(300px,42vh)}
+}
+#kit .containerTabs{align-items:flex-start;min-height:52px;max-height:52px;padding-bottom:0}
+#kit .containerTab,body.large #kit .containerTab{flex:0 0 64px;height:42px;min-height:42px;max-height:42px}
+#kit .containerTab small,body.large #kit .containerTab small{flex:none;line-height:11px;font-size:10px;height:11px;max-height:11px}
+@media(max-width:980px){#kit .containerTabs{min-height:48px;max-height:48px}#kit .containerTab,body.large #kit .containerTab{height:38px;min-height:38px;max-height:38px;flex-basis:56px}}
+
+/* Zomboid-style compact dock with hover-expanded independent inventory lists.
+   Only the headers remain in play when collapsed. No full-screen veil. */
+#kitDock{position:fixed;inset:0;pointer-events:none;z-index:13;color:#e0d7b8}
+#kitDock[hidden],#kitDock [hidden],#kit .rail.folded{display:none!important}
+#kitDock>button{position:absolute;pointer-events:auto;top:9px;width:min(40vw,505px);height:28px;padding:3px 8px;border:1px solid #9e906c;background:#20352be8;color:#e0d7bb;
+ font:600 12px/1.15 Arial;text-align:left;box-shadow:1px 2px #172a21;cursor:pointer}
+#kitDockPersonal{left:60px}#kitDockNearby{right:60px}
+#kitDockLoad{float:right;font:11px/1.2 monospace;color:#b8bc9e}
+body.inventoryDock #hud #task{top:44px}
+body.inventoryDock.stockOpen #hud:not(.mapOpen):not([hidden]){display:block!important}
+#kit,body.large #kit{--width:min(40vw,505px);--gap:9px;z-index:14;pointer-events:none;background:none}
+#kit .holdings{left:60px}#kit .loot{right:60px}
+#kit .rail{height:min(315px,44vh);border:1px solid #948762;border-top:1px solid #b6a273;box-shadow:2px 2px #182b22a8;background:#192c24f7;padding:5px;gap:4px}
+#kit .rail header{min-height:25px;height:25px;flex:0 0 25px;margin:0 0 2px;padding:0 3px 3px;border-bottom:1px solid #68775b}
+#kit h2{font:600 14px/1 Arial;color:#e7d5ac}
+#kit .railButtons{display:flex;gap:3px;margin-left:auto}
+#kit .railButtons button,#kit #kitPinPersonal,#kit #kitPinNearby,#kit #kitNearClose,#kit #kitClose{width:23px;height:22px;min-height:22px;padding:0;text-align:center;font:16px/1 Arial;background:#2e4335;border:1px solid #6d7e61;color:#e2d2ab}
+#kit .railButtons button[aria-pressed=true]{background:#55543b;color:#f2d1a0;border-color:#b7a16d}
+#kit .kitInventoryBody{display:grid;grid-template-columns:minmax(0,1fr) 38px;gap:4px;min-height:0;flex:1}
+#kit #kitList,#kit #kitNearbyList,#kit .indent{display:flex;flex-direction:column;gap:1px;min-height:0;align-content:start}
+#kit #kitList,#kit #kitNearbyList{overflow:auto;padding-right:2px}
+#kit .containerTabs{display:flex;align-items:center;flex-direction:column;gap:3px;max-height:100%;min-height:0;height:100%;overflow-y:auto;overflow-x:hidden;padding:0 1px;scrollbar-width:thin}
+#kit .containerTab,body.large #kit .containerTab{flex:0 0 32px;min-width:0;width:32px;max-width:32px;min-height:32px;height:32px;max-height:32px;padding:2px;display:grid;place-items:center;gap:0}
+#kit .containerTab small{display:none}
+#kit .containerTab .sprite,#kit .containerGlyph{width:23px;height:23px}
+#kit .line,#kit .line.selected{display:grid;grid-template-columns:23px minmax(0,1fr) 54px;grid-template-rows:minmax(20px,auto);min-height:27px;align-items:center;align-content:center;gap:4px;border:1px solid #435b48;border-left-width:2px;padding:2px 4px;background:#263d30;box-shadow:none;text-align:left;overflow:visible}
+#kit .line.selected{background:#444a34;border-color:#c6ac76}
+#kit .line .sprite{grid-column:1;grid-row:1;width:21px;height:21px}
+#kit .line .label{grid-column:2;grid-row:1;text-align:left;font:600 12px/1.15 Arial;min-width:0}
+#kit .line .label small{font:10px/1.1 Arial;color:#aeba9e;display:inline;margin-left:5px;white-space:normal}
+#kit .line .amount{grid-column:3;grid-row:1;font:11px/1 monospace;text-align:right;color:#c4bb9f}
+#kit .sectionHead{margin:2px 0;font:600 10px/1.1 Arial;min-height:18px;padding:2px 3px}
+#kit .full{min-height:26px;font-size:11px;padding:3px 5px}
+#kit .indent{padding:2px;margin:0 0 0 8px;border-left:1px solid #74896a}
+#kit .hint{font-size:11px;margin:3px 0}
+#kit #kitEquipped{flex:0 0 auto;min-height:28px;max-height:32px;padding:0}
+#kit .equipMini{flex:0 0 78px;min-height:25px;grid-template-columns:22px 1fr}
+#kit .equipMini .sprite{width:22px;height:22px}
+#kit nav button{min-height:23px;font-size:11px;padding:3px}
+#kit .filters input,#kit .filters select{min-height:23px;padding:2px 5px}
+#kit .hotkeys{font-size:10px}
+#kit .info{width:min(440px,92vw);height:min(300px,42vh);bottom:9px;top:auto;left:50%;right:auto;transform:translateX(-50%)}
+#kit[data-mode=craft] .info{top:9px;left:auto;right:60px;bottom:auto;transform:none;width:var(--width);height:min(400px,54vh)}
+#kit[data-mode=craft] .holdings{height:min(400px,54vh)}
+#kit[data-mode=craft] .recipe-card{display:grid;grid-template-columns:23px minmax(0,1fr);grid-template-rows:auto auto;min-height:44px;padding:3px 4px}
+#kit[data-mode=craft] .recipe-card>small{grid-column:2;grid-row:2}
+body.large #kit .line{min-height:32px}
+body.large #kit .line .label{font-size:14px}
+body.large #kit .line .amount{font-size:11px}
+body.large #kit .line .label small{font-size:11px}
+@media(max-width:900px){#kit,body.large #kit{--width:calc((100vw - 72px)/2)}#kit .rail{height:min(340px,53vh)}#kit .holdings,#kitDockPersonal{left:43px}#kit .loot,#kitDockNearby{right:6px}#kitDock>button{width:calc((100vw - 72px)/2)}#kit .line,#kit .line.selected{grid-template-columns:20px minmax(0,1fr) 44px}#kit .line .sprite{width:19px;height:19px}#kit[data-mode=craft] .info{right:6px}#kit .kitInventoryBody{grid-template-columns:minmax(0,1fr) 33px}}

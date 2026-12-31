@@ -77,7 +77,7 @@ await playtest({world,port:5278},async({open,read})=>{
  await a.page.locator('#kit:not([hidden])').waitFor()
  await a.page.locator('#trainingInventoryHint').waitFor()
  await a.page.locator('#kit button[data-rail="1"]').click()
- await a.page.locator('#kitList [data-id="'+cup.id+'"]').click()
+ await a.page.locator('#kit [data-id="'+cup.id+'"]').click()
  await a.page.evaluate(async()=>{const image=new Image();image.src='/sheets/icon.png';await image.decode()})
  await a.shot('coach-real-item')
  const n=a.receipts.length

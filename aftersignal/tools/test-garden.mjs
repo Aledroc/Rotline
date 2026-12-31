@@ -19,7 +19,7 @@ await playtest({world,port:5262},async({open,read,restart})=>{
  }
  const use=async(v,item)=>{
   await v.page.bringToFront()
-  await v.page.locator('#kitList [data-id="'+item.id+'"]').click()
+  await v.page.locator('#kit [data-id="'+item.id+'"]').click()
   const n=v.receipts.length
   await v.page.locator('#kitUse').click()
   await v.wait(()=>v.receipts.length>n,'garden action completed')

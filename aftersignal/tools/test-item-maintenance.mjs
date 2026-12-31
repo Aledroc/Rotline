@@ -16,7 +16,7 @@ await playtest({world,port:5284},async({open,read})=>{
  await page.keyboard.press('i')
  await page.locator('#kitList .line').first().waitFor()
  await view.wait(()=>view.inventory?.items.some(v=>v.id===gun.id),'снаряжение')
- const choose=async item=>page.locator('#kitList [data-id="'+item.id+'"]').click()
+ const choose=async item=>page.locator('#kit [data-id="'+item.id+'"]').click()
  const use=async item=>{
   await choose(item)
   await page.locator('#kitOther').selectOption(gun.id)

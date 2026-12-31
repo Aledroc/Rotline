@@ -229,20 +229,27 @@ body.large #keys{max-height:none;padding:0}body.large #openControls{font-size:1.
  <div class="bar"><div id="healthReturn">H вернуться · Q / X сменить зону · время идёт</div>
  <button id="autoResist" aria-pressed="false">Автосопротивление выключено</button><button id="gore" aria-pressed="false">Скрыть кровь</button></div>
 </dialog>
+<div id="kitDock" hidden aria-label="Свернутые инвентари"><button id="kitDockPersonal" type="button">▣ Инвентарь <span id="kitDockLoad"></span> ▾</button><button id="kitDockNearby" type="button">▤ Рядом ▾</button></div>
 <div id="kit" hidden role="region" aria-label="Инвентарь">
  <div class="rail holdings">
-  <header><h2>Инвентарь</h2><button id="kitClose" aria-label="Закрыть инвентарь">×</button></header>
+  <header><h2>Инвентарь</h2><div class="railButtons"><button id="kitPinPersonal" title="Закрепить окно" aria-label="Закрепить инвентарь" aria-pressed="false">⌖</button><button id="kitClose" aria-label="Закрыть инвентарь">−</button></div></header>
   <div id="kitWeight"></div><meter id="kitMeter" min="0" max="1.6" high="1.0" optimum=".7" aria-label="Нагрузка"></meter>
   <nav aria-label="Инвентарь и ремесло"><button data-rail="0">На мне</button><button data-rail="1">Рядом</button><button data-rail="2">Груз</button><button data-rail="3">Ремесло</button></nav>
   <div class="filters"><input id="kitSearch" type="search" placeholder="Поиск" aria-label="Фильтр вещей" autocomplete="off">
   <select id="kitOrder" aria-label="Сортировка"><option value="section">По месту</option><option value="name">А — Я</option><option value="mass">По массе</option><option value="life">По сроку</option></select></div>
-  <div id="kitList" class="scrollable" aria-label="Вещи и отделения"></div>
+  <div id="kitEquipped" aria-label="Надето на персонаже"></div>
+  <div class="kitInventoryBody"><div id="kitList" class="scrollable" aria-label="Личные вещи"></div><div id="kitPersonalTabs" class="containerTabs" aria-label="Личные контейнеры"></div></div>
   <div class="hotkeys">Q / X · Раздел　↑ ↓ · Выбор　Enter · Действие</div>
  </div>
- <div class="rail info">
-  <div id="kitDetail" class="scrollable"></div>
-  <div id="kitFeedback" role="status" aria-live="polite"></div>
+ <div class="rail loot" id="kitLoot">
+  <header><h2>Рядом</h2><span id="kitNearbyWeight"></span><div class="railButtons"><button id="kitPinNearby" title="Закрепить окно" aria-label="Закрепить ближайшие контейнеры" aria-pressed="false">⌖</button><button id="kitNearClose" aria-label="Свернуть ближайшие контейнеры">−</button></div></header>
+  <div class="kitInventoryBody"><div id="kitNearbyList" class="scrollable" aria-label="Содержимое ближайшего контейнера"></div><div id="kitNearbyTabs" class="containerTabs" aria-label="Ближайшие контейнеры"></div></div>
  </div>
+ <div class="rail info" id="kitInspector" hidden>
+  <header><h3>Действия с предметом</h3><button id="kitDetailClose" aria-label="Скрыть сведения">×</button></header>
+  <div id="kitDetail" class="scrollable"></div>
+ </div>
+ <div id="kitFeedback" role="status" aria-live="polite"></div>
  <div id="kitWork" hidden></div>
 </div>
 <a id="osmCredit" hidden href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors · ODbL 1.0</a>

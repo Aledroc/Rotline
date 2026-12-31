@@ -66,7 +66,7 @@ await playtest({world,port:5289,production:true},async({open,read})=>{
  measured.infected=await heard('zgroan',0)
  await page.keyboard.press('i');await page.locator('#kitList .line').first().waitFor();await page.locator('[data-rail="1"]').click()
  let off=await start();await page.locator('[data-take="'+stock.id+'"]').click();await a.wait(()=>!a.inventory?.work&&inputs.every(v=>{const state=read().store;return state.items[v.id]&&rootOf(state,state.items[v.id]).owner===id}),'physical supplies picked from shared floor');measured.pickup=await heard('pickup',off)
- await page.locator('[data-rail="3"]').click();await page.locator('#kitList [data-id="curtain"]').click();await page.locator('#kitUse:enabled').waitFor();off=await start();const before=a.receipts.length
+ await page.locator('[data-rail="3"]').click();await page.locator('#kit [data-id="curtain"]').click();await page.locator('#kitUse:enabled').waitFor();off=await start();const before=a.receipts.length
  await page.locator('#kitUse').click();await a.wait(()=>a.receipts.length>before,'real craft job',16000);assert.equal(a.receipts.at(-1).code,'OK');measured.sew=await heard('stitch',off)
  await page.keyboard.press('i');await page.locator('#use').filter({hasText:'Открыть дверь'}).waitFor();off=await start();await page.keyboard.press('e');await a.wait((_,w)=>w.sites[0].open,'real door opens');measured.door=await heard('doorOpen',off)
  off=await start();await approach(a,{x:900,y:911.4,level:0},()=>page.locator('#use').filter({hasText:'Сесть за руль'}).isVisible());const walk=await snapshot();assert.ok(walk.buffers.length>off);measured.steps=walk.rms;assert.ok(measured.steps>.00015)

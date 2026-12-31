@@ -17,7 +17,7 @@ const clip=grant(world,id,'ammo_11');grant(world,id,'ammo_03',4)
 await playtest({world,port:5290},async({open})=>{
  const view=await open('rifle-clip',id),page=view.page
  await page.keyboard.press('i')
- await page.locator('#kitList [data-id="'+clip.id+'"]').click()
+ await page.locator('#kit [data-id="'+clip.id+'"]').click()
  await page.locator('#kitDetail').filter({hasText:'0 / 5'}).waitFor()
  const before=view.receipts.length
  await page.getByRole('button',{name:'Снарядить обойму'}).click()
@@ -33,7 +33,7 @@ await playtest({world,port:5290},async({open})=>{
  assert.equal(view.me.inserted,false)
  await page.keyboard.press('i')
  await view.wait(()=>view.inventory.items.find(v=>v.id===clip.id)?.magRounds===2,'обойма сохранила два патрона')
- await page.locator('#kitList [data-id="'+clip.id+'"]').click()
+ await page.locator('#kit [data-id="'+clip.id+'"]').click()
  await page.locator('#kitDetail').filter({hasText:'2 / 5'}).waitFor()
  const emptied=view.receipts.length
  await page.getByRole('button',{name:'Извлечь патроны'}).click()

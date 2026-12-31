@@ -58,12 +58,50 @@ function remaining(v:Thing){
  return life?Math.max(0,life-(v.fluid?.warm??v.warm)/tickHour):Infinity
 }
 export function inventoryPanel(send:(packet:object)=>void,toggleCode=()=> 'KeyI',hint=(s:string)=>s,fuelNearby=():{kinds:{petrol?:boolean,diesel?:boolean}}[]=>[]){
- const el=$('kit'),list=$('kitList'),detail=$('kitDetail'),feedback=$('kitFeedback'),work=$('kitWork')
+ const el=$('kit'),list=$('kitList'),nearList=$('kitNearbyList'),detail=$('kitDetail'),inspector=$('kitInspector'),loot=$('kitLoot'),feedback=$('kitFeedback'),work=$('kitWork')
  const find=$<HTMLInputElement>('kitSearch'),sort=$<HTMLSelectElement>('kitOrder')
  const buttons=Array.from(el.querySelectorAll<HTMLButtonElement>('[data-rail]'))
  let current:InventoryView|undefined,items=new Map<string,Thing>(),roots=new Map<string,Root>()
  let page=0,focus='',compare='',queue='',pending='',fingerprint='',sequence=0,confirm='',lastHealth=0
- let order:string[]=[],scroll=[0,0,0,0],memory=['','','',''],craftTarget=''
+ let order:string[]=[],scroll=[0,0,0,0],memory=['','','',''],craftTarget='',personalKey='',nearKey='',nearScroll=0
+ let dragged:{id:string,rev:number,from:Revision,count:number}|undefined,deferPaint=false
+ const dock=$('kitDock'),rails=[el.querySelector<HTMLElement>('.holdings')!,loot],dockButtons=[$('kitDockPersonal'),$('kitDockNearby')],pins=[$('kitPinPersonal'),$('kitPinNearby')]
+ let dockActive=false,expanded=[false,false],pinned=[false,false],hovered=[false,false],timers=[0,0]
+ function syncRails(){
+  for(let i=0;i<2;i++){rails[i].classList.toggle('folded',!expanded[i]);dockButtons[i].hidden=!dockActive||expanded[i];pins[i].setAttribute('aria-pressed',String(pinned[i]));pins[i].title=pinned[i]?'Открепить окно':'Закрепить окно'}
+  dock.hidden=!dockActive
+  document.body.classList.toggle('inventoryDock',dockActive)
+ }
+ function deferCollapse(i:number){
+  if(timers[i])window.clearTimeout(timers[i])
+  timers[i]=window.setTimeout(()=>{
+   if(pinned[i]||hovered[i]||dragged||queue||current?.work||!inspector.hidden)return
+   expanded[i]=false;syncRails();if(!expanded.some(Boolean))close(false)
+  },180)
+ }
+ function dockState(active:boolean,hp:number,mass?:number,comfort?:number){
+  dockActive=active
+  if(!shown())lastHealth=hp
+  if(mass!==undefined&&comfort!==undefined)$('kitDockLoad').textContent=grams(mass)+' / '+grams(comfort)
+  if(!active&&shown())close(false)
+  syncRails()
+ }
+ function hover(i:number){
+  if(!dockActive)return
+  if(timers[i])window.clearTimeout(timers[i])
+  hovered[i]=true
+  if(!shown())startSession(lastHealth,0)
+  expanded[i]=true;syncRails()
+ }
+ for(let i=0;i<2;i++){
+  dockButtons[i].onpointerenter=()=>hover(i)
+  dockButtons[i].onclick=()=>{hover(i);pinned[i]=true;syncRails()}
+  dockButtons[i].onpointerleave=()=>{hovered[i]=false;deferCollapse(i)}
+  rails[i].onpointerenter=()=>{hovered[i]=true;if(timers[i])window.clearTimeout(timers[i])}
+  rails[i].onpointerleave=()=>{hovered[i]=false;deferCollapse(i)}
+  pins[i].onclick=()=>{pinned[i]=!pinned[i];syncRails();if(!pinned[i]&&!hovered[i])deferCollapse(i)}
+ }
+
  const weight=(v:Thing)=>current!.sizes[v.id].massG
  const shown=()=>!el.hidden
  function message(text:string,error=false){
@@ -73,7 +111,7 @@ export function inventoryPanel(send:(packet:object)=>void,toggleCode=()=> 'KeyI'
   if(queue||current?.work){message('Идёт действие · Esc прервать',true);return}
   queue=newId();pending=fields.itemId??''
   send({v:1,type,commandId:queue,inputSeq:++sequence,from:ref(from),...fields})
-  if(pending)list.querySelector('[data-id="'+pending+'"]')?.classList.add('pending')
+  if(pending)el.querySelector('[data-id="'+pending+'"]')?.classList.add('pending')
   message('Ожидаем подтверждения')
   confirm=''
  }
@@ -81,27 +119,34 @@ export function inventoryPanel(send:(packet:object)=>void,toggleCode=()=> 'KeyI'
   if(interrupt&&(current?.work||queue))send({key:'Escape',x:0,y:0})
   if(!shown())return
   scroll[page]=list.scrollTop;memory[page]=focus
-  el.hidden=true;document.body.classList.remove('stockOpen')
-  send({type:'Inventory',open:false})
+  el.hidden=true;inspector.hidden=true;dragged=undefined;expanded=[false,false];pinned=[false,false];hovered=[false,false];document.body.classList.remove('stockOpen')
+  syncRails();send({type:'Inventory',open:false})
  }
- function open(hp:number,tab=page){
-  if(shown()){close(true);return}
+ function startSession(hp:number,tab=page){
   current=undefined;fingerprint='';confirm='';pending='';queue='';lastHealth=hp;page=tab;focus=memory[tab]
   el.hidden=false;document.body.classList.add('stockOpen')
-  list.replaceChildren(node('div','Читаем отделения…','hint'));detail.replaceChildren();message('')
+  list.replaceChildren(node('div','Читаем отделения…','hint'));nearList.replaceChildren();detail.replaceChildren();inspector.hidden=tab!==3;loot.hidden=tab===3;message('')
   work.hidden=true
   send({type:'Inventory',open:true})
  }
+ function open(hp:number,tab=page){
+  if(shown()){close(true);return}
+  dockActive=true;startSession(hp,tab);expanded=[true,true];pinned=[true,true];syncRails()
+ }
  function change(tab:number){
   scroll[page]=list.scrollTop;memory[page]=focus
-  page=(tab+buttons.length)%buttons.length;focus=memory[page];find.value='';confirm=''
+  page=(tab+buttons.length)%buttons.length;focus=memory[page];find.value='';confirm='';inspector.hidden=page!==3;loot.hidden=page===3
+  if(page===3)expanded=[true,true]
+  else if(page===1||page===2)expanded[1]=true
+  syncRails()
   if(!queue&&!current?.work)message('')
   paint();list.scrollTop=scroll[page]
  }
- function choose(id:string){
+ function choose(id:string,show=false){
+  if(show)inspector.hidden=false
   const next=focus!==id
   focus=id
-  for(const row of list.querySelectorAll<HTMLElement>('[data-id]')){
+  for(const row of el.querySelectorAll<HTMLElement>('[data-id]')){
    const active=row.dataset.id===id
    row.classList.toggle('selected',active)
    row.setAttribute('aria-pressed',String(active))
@@ -109,9 +154,9 @@ export function inventoryPanel(send:(packet:object)=>void,toggleCode=()=> 'KeyI'
   if(next){detail.scrollTop=0;confirm=''}
   details()
  }
- function contacts(){
+ function contacts(body:HTMLElement,filter?:(b:InventoryView['contacts'][number])=>boolean){
   const target=node('div')
-  for(const b of current!.contacts){
+  for(const b of current!.contacts.filter(b=>!filter||filter(b))){
    const label=b.label+(b.ms?' · '+seconds(b.ms):'')
    if(b.reason){target.append(node('div',label+' · '+hint(b.reason),'hint'));continue}
    const sure='dismantle/'+b.id
@@ -121,7 +166,7 @@ export function inventoryPanel(send:(packet:object)=>void,toggleCode=()=> 'KeyI'
    },'full '+(b.break?'danger':'secondary'))
    control.dataset.search=b.id;target.append(control)
   }
-  if(target.childElementCount)list.append(node('div','В пределах 1,4 м','sectionHead'),target)
+  if(target.childElementCount)body.append(node('div','В пределах 1,4 м','sectionHead'),target)
  }
  function rootFor(v:Thing):Root{
   let id=v.parent
@@ -132,12 +177,19 @@ export function inventoryPanel(send:(packet:object)=>void,toggleCode=()=> 'KeyI'
  function parent(v:Thing){return (roots.get(v.parent)??items.get(v.parent))!}
  function renderLine(v:Thing,body:HTMLElement,showSource=false){
   order.push(v.id)
-  const line=button('',()=>choose(v.id),'line')
+  const line=button('',()=>choose(v.id,true),'line')
+  draggable(line,v)
+  line.oncontextmenu=e=>{e.preventDefault();choose(v.id,true)}
+  if(definition(v.definitionId).capacityMl&&!v.sealed)dropTarget(line,v.id)
   line.dataset.id=v.id
   const label=node('div',(current!.pinned.includes(v.id)?'★ ':'')+name(v)+(v.count>1?' × '+v.count:''),'label')
   const description:string[]=[]
   if(rootFor(v).tentYaw!==undefined)description.push('Развёрнута')
   if(rootFor(v).bedYaw!==undefined)description.push('На постели')
+  const root=rootFor(v)
+  if(v.parent===root.id&&root.kind==='body')description.push('Надето')
+  else if(v.parent===root.id&&root.kind==='hands')description.push('В руке')
+  else if(v.parent===root.id&&root.kind==='sling')description.push('На ремне')
   if(showSource)description.push(labelOf(parent(v)))
   if(v.ration)description.push(v.ration+' из 2 порций')
   if(v.fluid)description.push(litres(v.fluid.ml))
@@ -160,9 +212,93 @@ export function inventoryPanel(send:(packet:object)=>void,toggleCode=()=> 'KeyI'
   for(const k of v.contents)tree(items.get(k)!,nest)
   body.append(nest)
  }
+ function draggable(node:HTMLElement,v:Thing){
+  node.draggable=true
+  node.ondragstart=e=>{if(queue||current?.work){e.preventDefault();return}
+   const item=items.get(v.id);if(!item){e.preventDefault();return}
+   const from=parent(item);dragged={id:item.id,rev:item.rev,from:ref(from),count:item.count};expanded=[true,true];syncRails()
+   e.dataTransfer?.setData('application/x-rotline-item',item.id);e.dataTransfer?.setData('text/plain',name(item));if(e.dataTransfer)e.dataTransfer.effectAllowed='move';node.classList.add('dragging')
+  }
+  node.ondragend=()=>{dragged=undefined;node.classList.remove('dragging');if(deferPaint){deferPaint=false;paint()}for(let i=0;i<2;i++)if(!hovered[i]&&!pinned[i])deferCollapse(i)}
+ }
+ type Choice={id:string;label:string;icon:string;container?:Root|Thing;contact?:InventoryView['contacts'][number]}
+ function isRoot(b:Root|Thing):b is Root{return 'kind' in b}
+ function contentsOf(b:Root|Thing){return b.contents.map(id=>items.get(id)).filter((v):v is Thing=>!!v)}
+ function eligibleTarget(b:Root|Thing){
+  if(isRoot(b))return !['market','overflow'].includes(b.kind)&&!b.rain&&b.tentYaw===undefined&&b.bedYaw===undefined&&b.object!=='built-storage'
+  const d=definition(b.definitionId);return !!d.capacityMl&&!b.sealed&&(!d.accepts||d.id==='clinic_05')
+ }
+ function dropTarget(el:HTMLElement,id:string){
+  el.dataset.drop=id
+  const valid=()=>{
+   if(!dragged||queue||current?.work)return false
+   const v=items.get(dragged.id);if(!v||v.storage?.wall)return false
+   if(id==='@ground')return current!.personal.includes(rootFor(v).id)
+   const b=roots.get(id)??items.get(id)
+   if(!b||!eligibleTarget(b)||b.id===v.id||b.id===v.parent)return false
+   // Avoid intentionally impossible self nesting; authority still checks
+   // depth, measured capacity, sealed boxes, owner and exact revisions.
+   let cursor:Root|Thing|undefined=b
+   while(cursor&&!isRoot(cursor)){if(cursor.id===v.id)return false;cursor=roots.get(cursor.parent)??items.get(cursor.parent)}
+   return true
+  }
+  el.ondragover=e=>{if(!valid())return;e.preventDefault();e.stopPropagation();el.classList.add('dropReady');if(e.dataTransfer)e.dataTransfer.dropEffect='move'}
+  el.ondragleave=()=>el.classList.remove('dropReady')
+  el.ondrop=e=>{
+   if(!valid()||!dragged)return
+   e.preventDefault();e.stopPropagation();el.classList.remove('dropReady')
+   const token=dragged;dragged=undefined
+   const v=items.get(token.id),from=v&&parent(v)
+   if(!v||!from||v.rev!==token.rev||from.id!==token.from.id||from.rev!==token.from.rev){message('Содержимое изменилось · повторите перенос',true);return}
+   if(id==='@ground')submit('Drop',from,{itemId:v.id,itemRev:v.rev,count:token.count})
+   else {const b=roots.get(id)??items.get(id)!;submit('MoveItem',from,{itemId:v.id,itemRev:v.rev,count:token.count,to:ref(b)})}
+   if(deferPaint){deferPaint=false;paint()}
+  }
+ }
+ const glyph=(kind:string)=>{
+  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('class','containerGlyph');svg.setAttribute('aria-hidden','true')
+  const paths:Record<string,string>={pocket:'M5 4h14v16H5z M5 8h14 M8 4v4 M16 4v4',belt:'M3 8h18v8H3z M10 8v8 M14 8v8',body:'M8 5l-6 4 3 6 3-2v8h8v-8l3 2 3-6-6-4-2 3h-4z',hands:'M6 13V7q0-2 2-2v7V4q2-2 3 0v8V5q2-2 3 0v8V8q2-2 3 0v7l2-2q2 0 1 3l-5 6H9l-5-5z',sling:'M3 18L18 3l3 3L6 21z M10 11l3 3',ground:'M3 17h18 M6 21h12 M12 3v10 M8 9l4 4 4-4',furniture:'M4 3h16v18H4z M4 10h16 M4 15h16 M10 6h4 M10 12h4 M10 18h4',remains:'M7 4h10l3 3v10l-3 3H7l-3-3V7z M9 9h1 M14 9h1 M10 14h4',vehicle:'M3 16V9l4-5h10l4 5v7z M3 11h18 M6 16v3 M18 16v3 M6 12h3 M15 12h3',fridge:'M6 2h12v20H6z M6 10h12 M9 6v2 M9 13v3',site:'M3 5h18v14H3z M3 9h18 M10 12h4',market:'M4 8l4-4 4 4 4-4 4 4v12H4z M6 12h12 M9 16h6',all:'M4 4h6v6H4z M14 4h6v6h-6z M4 14h6v6H4z M14 14h6v6h-6z',search:'M10 3a7 7 0 1 0 0 14 7 7 0 1 0 0-14 M15 15l6 6'}
+  const path=document.createElementNS(svg.namespaceURI,'path');path.setAttribute('d',paths[kind]??paths.site);path.setAttribute('fill','none');path.setAttribute('stroke','currentColor');path.setAttribute('stroke-width','1.6');path.setAttribute('stroke-linejoin','round');path.setAttribute('stroke-linecap','round');svg.append(path);return svg
+ }
+ function iconOf(b:Root|Thing){return isRoot(b)?glyph(b.kind):sprite(b)}
+ function choiceTab(c:Choice,active:string,fn:()=>void){
+  const b=button('',fn,'containerTab')
+  b.dataset.container=c.id;b.setAttribute('aria-label',c.label);b.title=c.label;b.setAttribute('aria-pressed',String(active===c.id))
+  const caption=c.label.includes(' · ')?c.label.split(' · ').at(-1)!:c.label.replace('Ремень для оружия','Ремень').replace('Экипировка','Надето');b.append(c.container?iconOf(c.container):glyph(c.contact?'search':'all'),node('small',caption))
+  if(c.container&&eligibleTarget(c.container))dropTarget(b,c.container.id)
+  if(c.container&&!isRoot(c.container))draggable(b,c.container)
+  return b
+ }
+ function containerHead(b:Root|Thing,body:HTMLElement){
+  const title=isRoot(b)?b.label:name(b)
+  const head=node('div',title,'sectionHead')
+  const cap=isRoot(b)?b.capacityMl:definition(b.definitionId).capacityMl
+  const used=isRoot(b)?current!.sizes[b.id]?.volumeMl??0:b.contents.reduce((n,id)=>n+(current!.sizes[id]?.volumeMl??0),0)
+  if(cap>0&&cap<=600000)head.append(node('div',litres(used)+' / '+litres(cap)))
+  if(eligibleTarget(b))dropTarget(head,b.id)
+  body.append(head)
+  if(!b.contents.length)body.append(node('div','Пусто','hint'))
+  if(isRoot(b)){const actual=b.object==='built-storage'?items.get(b.contents[0])??b:b
+   if(!b.owner&&b.kind!=='market'&&!b.rain&&b.tentYaw===undefined&&b.bedYaw===undefined&&actual.contents.length){
+    const take=button('Взять всё · '+actual.contents.length,()=>submit('TakeAll',actual),'full secondary');take.dataset.take=actual.id;body.append(take)
+   }
+  }
+ }
+ function renderContents(b:Root|Thing,body:HTMLElement,query:string){
+  containerHead(b,body)
+  const rows=contentsOf(b)
+  if(sort.value!=='section'||query){
+   const hits:Thing[]=[];const walk=(v:Thing)=>{if(!query||(name(v)+' '+definition(v.definitionId).name+' '+(groups.get(definition(v.definitionId).tag)?.source??'')).toLocaleLowerCase('ru').includes(query))hits.push(v);for(const child of contentsOf(v))walk(child)}
+   for(const v of rows)walk(v)
+   hits.sort((a,b)=>sort.value==='mass'?weight(b)-weight(a):sort.value==='life'?remaining(a)-remaining(b):name(a).localeCompare(name(b),'ru'))
+   for(const v of hits)renderLine(v,body,true)
+  }else for(const v of rows)tree(v,body)
+ }
  function paint(){
   if(!current||!shown())return
-  const y=list.scrollTop,previous=focus
+  const y=list.scrollTop,previous=focus;nearScroll=nearList.scrollTop
+  el.dataset.mode=page===3?'craft':'carry';loot.hidden=page===3;$('kitEquipped').hidden=$('kitPersonalTabs').hidden=page===3
+  if(page===3)inspector.hidden=false
   list.replaceChildren();list.dataset.page=String(page);order=[]
   buttons.forEach((v,i)=>v.setAttribute('aria-pressed',String(page===i)))
   const {carry:c}=current
@@ -178,7 +314,7 @@ export function inventoryPanel(send:(packet:object)=>void,toggleCode=()=> 'KeyI'
     const r=recipes[id]
     if(query&&!matches(r.name+' '+r.purpose))continue
     const preview=recipePreview(stock,id,c.hands,craftTarget,current.craftHeat)
-    const row=button('',()=>choose(id),'line recipe-card');row.dataset.id=id;row.dataset.ready=String(!!preview.plan);order.push(id)
+    const row=button('',()=>choose(id,true),'line recipe-card');row.dataset.id=id;row.dataset.ready=String(!!preview.plan);order.push(id)
     const label=node('div',r.name,'label');label.append(node('small',r.purpose))
     row.append(spriteId(id==='stew'?'kitchen_06':r.result),label,node('small',preview.plan?'Готово к работе':r.target&&preview.targets.length?'Выбрать цель':r.heat&&!current.craftHeat?'Нужно тепло':'Нужны материалы'))
     list.append(row)
@@ -186,49 +322,49 @@ export function inventoryPanel(send:(packet:object)=>void,toggleCode=()=> 'KeyI'
    if(!order.length)list.append(node('div','Рецепты не найдены','hint'))
    choose(order.includes(previous)?previous:order[0]??'');list.scrollTop=y;return
   }
-  const showHere=(r:Root)=>page===0?current!.personal.includes(r.id):page===1?!current!.personal.includes(r.id)&&r.kind!=='vehicle':r.kind==='vehicle'
-  if(page===1&&!query)contacts()
-  if(page===2&&!query){
-   for(const b of current.contacts.filter(b=>b.id.startsWith('van/')))
-    list.append(button('Осмотреть · '+b.label+' · '+seconds(b.ms),()=>submit('Search',b)))
+  const personal=current.roots.filter(r=>current!.personal.includes(r.id))
+  const equipped=personal.filter(r=>['body','hands','sling'].includes(r.kind)).flatMap(r=>contentsOf(r))
+  const gear=$('kitEquipped');gear.replaceChildren(node('small','На персонаже'))
+  for(const v of equipped){
+   const b=button('',()=>choose(v.id,true),'equipMini');b.title=name(v)+' · '+labelOf(parent(v));b.setAttribute('aria-label',b.title);b.dataset.gear=v.id;b.append(sprite(v),node('small',name(v)));draggable(b,v)
+   if(definition(v.definitionId).capacityMl)dropTarget(b,v.id)
+   gear.append(b)
   }
-  if(page===1&&current.trader!==undefined)
-   list.append(node('div','Баланс '+current.money+' · у каравана '+current.trader,'hint'))
-  if(sort.value!=='section'||query){
-   const hits=current.items.filter(v=>{
-    const d=definition(v.definitionId),root=rootFor(v)
-    return (showHere(root)||page===2&&root.owner&&['carry_12','carry_06'].includes(items.get(v.parent)?.definitionId??''))&&
-     matches(name(v)+' '+d.name+' '+d.id+' '+groups.get(d.tag)?.source)
-   })
-   hits.sort((a,b)=>sort.value==='life'?remaining(a)-remaining(b):sort.value==='mass'?weight(b)-weight(a):name(a).localeCompare(name(b),'ru'))
-   for(const v of hits)renderLine(v,list,true)
+  if(!equipped.length)gear.append(node('small','Ничего не надето'))
+  const own:Choice[]=[{id:'',label:'Все вещи',icon:'▣'},...personal.map(r=>({id:r.id,label:r.label,icon:'▣',container:r}))]
+  for(const v of current.items.filter(v=>current!.personal.includes(rootFor(v).id)&&definition(v.definitionId).capacityMl&&!v.sealed))own.push({id:v.id,label:name(v),icon:'▣',container:v})
+  if(!own.some(c=>c.id===personalKey))personalKey=''
+  const ownTabs=$('kitPersonalTabs');ownTabs.replaceChildren(...own.map(c=>choiceTab(c,personalKey,()=>{personalKey=c.id;paint()})))
+  if(personalKey){const b=roots.get(personalKey)??items.get(personalKey);if(b)renderContents(b,list,query)}
+  else for(const r of personal){if(r.contents.length||!['body','hands','sling'].includes(r.kind))renderContents(r,list,query)}
+  const nearRoots=current.roots.filter(r=>!current!.personal.includes(r.id)&&(page!==2||r.kind==='vehicle'))
+  const nearContacts=current.contacts.filter(c=>page!==2||c.id.startsWith('van/'))
+  const contactKey=(c:InventoryView['contacts'][number])=>'contact/'+c.id+'/'+(c.break?'break':c.section??0)
+  const near:Choice[]=[{id:'',label:'Всё рядом',icon:'▤'},...nearRoots.map(r=>({id:r.id,label:r.label,icon:'▣',container:r})),
+   ...nearContacts.filter(c=>!c.break).map(c=>({id:contactKey(c),label:c.label,icon:'▧',contact:c}))]
+  for(const v of current.items.filter(v=>nearRoots.some(r=>r.id===rootFor(v).id)&&definition(v.definitionId).capacityMl&&!v.sealed))near.push({id:v.id,label:name(v),icon:'▣',container:v})
+  if(!near.some(c=>c.id===nearKey))nearKey=''
+  const nearTabs=$('kitNearbyTabs');nearTabs.replaceChildren(...near.map(c=>choiceTab(c,nearKey,()=>{nearKey=c.id;paint()})))
+  const ground=button('',()=>{nearKey='';paint()},'containerTab groundTab');ground.append(glyph('ground'),node('small','На землю'));ground.title='Перетащите вещь сюда, чтобы положить на землю';dropTarget(ground,'@ground');nearTabs.append(ground)
+  nearList.replaceChildren()
+  if(nearKey){
+   const c=near.find(x=>x.id===nearKey)
+   if(c?.container)renderContents(c.container,nearList,query)
+   else if(c?.contact)contacts(nearList,b=>contactKey(b)===nearKey)
   }else{
-   for(const root of current.roots){
-    if(!showHere(root))continue
-    if(!root.contents.length&&page===0&&['hands','sling','body'].includes(root.kind))continue
-    const head=node('div',root.label,'sectionHead')
-    const built=root.object==='built-storage'?items.get(root.contents[0]):undefined
-    if(built){const used=built.contents.reduce((sum,id)=>sum+(current!.sizes[id]?.volumeMl??0),0);head.append(node('div',litres(used)+' / '+litres(definition(built.definitionId).capacityMl)))}
-    else if(root.capacityMl<=600000&&root.kind!=='body')head.append(node('div',litres(current.sizes[root.id].volumeMl)+' / '+litres(root.capacityMl)))
-    list.append(head)
-    if(!root.contents.length)list.append(node('div','Пусто','hint'))
-    const takeFrom=built??root
-    if(!root.owner&&root.kind!=='market'&&!root.rain&&root.tentYaw===undefined&&root.bedYaw===undefined&&takeFrom.contents.length){
-     const take=button((built?'Забрать содержимое · ':'Взять всё · ')+takeFrom.contents.length,()=>submit('TakeAll',takeFrom),'full secondary')
-     take.dataset.take=takeFrom.id
-     list.append(take)
-    }
-    for(const k of root.contents)tree(items.get(k)!,list)
-   }
-   if(page===2)for(const v of current.items.filter(v=>v.definitionId==='carry_12'||v.definitionId==='carry_06')){
-    if(rootFor(v).owner)tree(v,list)
-   }
+   for(const r of nearRoots)renderContents(r,nearList,query)
+   if(!query)contacts(nearList,b=>nearContacts.includes(b))
   }
-  if(!list.childElementCount)list.append(node('div',query?'Ничего не найдено':page===2?
-   'Подойдите к фургону или возьмите тележку у западного входа больницы.':
-   'Подойдите к мебели лицом. Секции, предметы на полу и вещи напарника доступны на одном этаже.','hint'))
+  if(!nearList.childElementCount)nearList.append(node('div',page===2?'Подойдите к фургону.':'Рядом нет доступных контейнеров.','hint'))
+  if(!list.childElementCount)list.append(node('div','Нет вещей','hint'))
+  const selected=nearKey&&(roots.get(nearKey)??items.get(nearKey))
+  $('kitNearbyWeight').textContent=selected?grams(current.sizes[selected.id]?.massG??0):nearRoots.length+' конт. · '+nearContacts.filter(c=>!c.break).length+' осмотр.'
+  const selectOwn=personalKey&&(roots.get(personalKey)??items.get(personalKey))
+  list.ondragover=list.ondrop=null;nearList.ondragover=nearList.ondrop=null
+  if(selectOwn&&eligibleTarget(selectOwn))dropTarget(list,selectOwn.id)
+  if(selected&&eligibleTarget(selected))dropTarget(nearList,selected.id)
   choose(order.includes(previous)?previous:order[0]??'')
-  list.scrollTop=y
+  list.scrollTop=y;nearList.scrollTop=nearScroll
  }
  function recipeDetails(){
   if(!recipeId(focus)){detail.append(node('h3','Ремесло'),node('div','Выберите, что нужно сделать.','hint'));return}
@@ -456,6 +592,8 @@ export function inventoryPanel(send:(packet:object)=>void,toggleCode=()=> 'KeyI'
  for(const [i,b] of buttons.entries())b.onclick=()=>change(i)
  find.oninput=()=>paint();sort.onchange=()=>paint()
  $('kitClose').onclick=()=>close(true)
+ $('kitDetailClose').onclick=()=>{if(page===3)change(0);else inspector.hidden=true;for(let i=0;i<2;i++)if(!hovered[i]&&!pinned[i])deferCollapse(i)}
+ $('kitNearClose').onclick=()=>{pinned[1]=hovered[1]=false;expanded[1]=false;syncRails();if(!expanded[0])close(false)}
  function key(e:KeyboardEvent){
   if(!shown()||e.ctrlKey||e.altKey||e.metaKey)return false
   if(e.code==='Escape'){
@@ -470,23 +608,23 @@ export function inventoryPanel(send:(packet:object)=>void,toggleCode=()=> 'KeyI'
   if(e.code==='Slash'){find.focus();return true}
   if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code)){
    if(order.length){
-    const currentRow=list.querySelector<HTMLElement>('[data-id="'+CSS.escape(focus)+'"]'),origin=currentRow?.getBoundingClientRect()
+    const currentRow=el.querySelector<HTMLElement>('[data-id="'+CSS.escape(focus)+'"]'),origin=currentRow?.getBoundingClientRect()
     const dx=e.code==='ArrowLeft'?-1:e.code==='ArrowRight'?1:0,dy=e.code==='ArrowUp'?-1:e.code==='ArrowDown'?1:0
     let targetId='',best=Infinity
-    if(origin)for(const row of list.querySelectorAll<HTMLElement>('[data-id]')){
+    if(origin)for(const row of el.querySelectorAll<HTMLElement>('[data-id]')){
      if(row===currentRow)continue
      const r=row.getBoundingClientRect(),x=r.x+r.width/2-origin.x-origin.width/2,y=r.y+r.height/2-origin.y-origin.height/2
      const forward=x*dx+y*dy,side=Math.abs(x*dy-y*dx)
      if(forward>8&&side<Math.max(90,origin.width*.75)&&forward+side*3<best){best=forward+side*3;targetId=row.dataset.id!}
     }
     const i=order.indexOf(focus)
-    choose(targetId||order[(i+((dx||dy)<0?-1:1)+order.length)%order.length])
-    const next=list.querySelector<HTMLElement>('[data-id="'+CSS.escape(focus)+'"]')
+    choose(targetId||order[(i+((dx||dy)<0?-1:1)+order.length)%order.length],true)
+    const next=el.querySelector<HTMLElement>('[data-id="'+CSS.escape(focus)+'"]')
     next?.focus({preventScroll:true});next?.scrollIntoView({block:'nearest'})
    }
    return true
   }
-  if(e.code==='Enter'&&(!target||target.tagName!=='BUTTON'||list.contains(target)&&target.hasAttribute('data-id'))){
+  if(e.code==='Enter'&&(!target||target.tagName!=='BUTTON'||el.contains(target)&&target.hasAttribute('data-id'))){
    ;($('kitUse')??list.querySelector<HTMLButtonElement>('[data-search]'))?.click();return true
   }
   if(e.code==='KeyD'&&$('kitSplit')){$('kitSplit').click();return true}
@@ -503,6 +641,7 @@ export function inventoryPanel(send:(packet:object)=>void,toggleCode=()=> 'KeyI'
   items=new Map(snapshot.items.map(v=>[v.id,v]))
   if(stamp===fingerprint)return
   fingerprint=stamp
+  if(dragged){deferPaint=true;return}
   const active=document.activeElement as HTMLElement|undefined,quickFocus=active?.dataset.store,focusPrimary=active?.id==='kitUse'
   paint()
   if(quickFocus)detail.querySelector<HTMLButtonElement>('[data-store="'+CSS.escape(quickFocus)+'"]:enabled')?.focus({preventScroll:true})
@@ -516,7 +655,8 @@ export function inventoryPanel(send:(packet:object)=>void,toggleCode=()=> 'KeyI'
   message(r.message,r.code!=='OK')
   if(r.itemId&&page!==3)focus=r.itemId
   fingerprint=''
-  list.querySelector('.pending')?.classList.remove('pending')
+  el.querySelector('.pending')?.classList.remove('pending')
+  for(let i=0;i<2;i++)if(!pinned[i]&&!hovered[i])deferCollapse(i)
  }
  function update(hp:number,t:number,attacked:boolean){
   if(!shown())return
@@ -529,5 +669,5 @@ export function inventoryPanel(send:(packet:object)=>void,toggleCode=()=> 'KeyI'
    work.textContent=j.label+' · '+seconds(Math.max(0,j.until-t)*50)
   }
  }
- return {open,close,shown,key,receive,receipt,update,reset:()=>{close();sequence=0;queue=''}}
+ return {open,close,shown,key,receive,receipt,update,dock:dockState,reset:()=>{dockActive=false;close();syncRails();sequence=0;queue=''}}
 }

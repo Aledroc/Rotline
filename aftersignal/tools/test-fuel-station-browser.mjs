@@ -21,7 +21,7 @@ assert.ok(pool.length>=2);Object.assign(world.players[ids[0]],pool[0]);Object.as
 await playtest({world,port:5317,production:true},async({open,read,restart})=>{
  const a=await open('station-cans',ids[0]),b=await open('station-van',ids[1]);await a.page.bringToFront()
  await a.page.locator('#use').filter({hasText:'Осмотреть колонку'}).waitFor();await a.shot('vaduz-station-world')
- await a.page.keyboard.press('i');await a.page.locator('#kitList .line').first().waitFor();await a.page.locator('[data-rail="0"]').click();await a.page.locator('#kitList [data-id="'+can.id+'"]').click()
+ await a.page.keyboard.press('i');await a.page.locator('#kitList .line').first().waitFor();await a.page.locator('[data-rail="0"]').click();await a.page.locator('#kit [data-id="'+can.id+'"]').click()
  const fill=a.page.locator('#kitDetail button').filter({hasText:'АЗС · набрать бензин'});await fill.waitFor();await a.shot('vaduz-station-canister')
  const t=a.receipts.length;await fill.click();await a.wait(()=>a.receipts.length>t&&read().store.items[can.id].fluid?.ml===5000,'same physical canister 5 L');assert.equal(a.receipts.at(-1).code,'OK')
  await b.wait((p,w)=>w.geo.changes[station.id].fuel.petrol===3000,'shared remaining 3 L');await a.page.keyboard.press('Escape')
