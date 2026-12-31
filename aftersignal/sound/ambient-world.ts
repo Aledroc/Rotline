@@ -1,3 +1,4 @@
+import {cabinWindowLeak} from '../worldgen/van-windows.ts'
 import {inVan} from '../worldgen/van-seats.ts'
 import {nearest,distance2} from '../worldgen/shape.ts'
 import {isOpen,planAt,waterAt,type Scene} from '../worldgen/scene.ts'
@@ -16,7 +17,7 @@ export function ambientReader(){
   const plan=scene?planAt(scene,p):undefined
   const cover:Cover=p.track&&p.track.deck<0?'tunnel':inVan(w,id)?'vehicle':
    plan||!scene&&w.sites.some((a,i)=>i!==1&&inside(p,a,w))?'room':'outside'
-  let leak=0
+  let leak=cover==='vehicle'?cabinWindowLeak(w,id):0
   if(cover==='room'&&plan&&scene){
    // A real open exterior doorway near the listener admits some outside
    // ambience; a wall/closed portal remains filtered. No per-entity query.

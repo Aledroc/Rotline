@@ -40,7 +40,7 @@ export const ambientLoopBudget=4
  * uses a separate roof texture. Open real exterior doors leak some air. */
 export function ambientTargets(s:AmbientState):Layer[]{
  const p=profile[s.terrain],w=s.weather,wind=bound(Math.hypot(w.windX,w.windY)),wet=bound(w.precip)
- const leak=s.cover==='outside'?1:s.cover==='tunnel'?.025:s.cover==='vehicle'?.32:.13+.55*bound(s.leak)
+ const leak=s.cover==='outside'?1:s.cover==='tunnel'?.025:s.cover==='vehicle'?.32+.6*bound(s.leak):.13+.55*bound(s.leak)
  const roof=s.cover==='room'?1:s.cover==='vehicle'?.45:0
  const pan=stereo(w.windX,w.windY,s.angle)*.54*leak
  const daylight=1-.28*bound(s.night)

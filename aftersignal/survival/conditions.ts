@@ -1,5 +1,6 @@
 import {bedAt,bedComfort,bedWarmth} from '../inventory/bedding-shape.ts'
 import {tentAt} from '../inventory/tent-shape.ts'
+import {cabinWindowLeak} from '../worldgen/van-windows.ts'
 import {stoveHeat} from '../inventory/stove.ts'
 import {inVan} from '../worldgen/van-seats.ts'
 import {dropReloadHand} from '../inventory/long-reload.ts'
@@ -66,13 +67,15 @@ export function sharedMeal(w:World,id:string){
 }
 function clothing(w:World,id:string,weather:Environment,moving:boolean,running:boolean){
  const s=w.store,p=w.players[id],b=p.vital
- const roof=sheltered(w,p)||inVan(w,id)
+ const shelter=sheltered(w,p),seated=inVan(w,id),roof=shelter||seated,leak=!shelter&&seated?cabinWindowLeak(w,id):0
  const heat=warmth(w,p)
  const protection=thermalOutfit(p.clothing)
  const bedding=p.wake?bedAt(w,p):undefined
  if(bedding&&(roof||weather.rain<.35))protection.warmth+=bedWarmth(bedding.bedding)
- b.wet=clamp(b.wet+(heat?-25:roof?-8:thermalExposure(weather.rain,protection.rain))*20/hour)
- const rate=thermalColdRate(weather.tempC,b.wet,roof,Math.hypot(weather.windX??0,weather.windY??0),protection)
+ const wetRate=(rainProtection:number)=>heat?-25:roof?leak?(-8*(1-leak)+thermalExposure(weather.rain,rainProtection)*leak):-8:thermalExposure(weather.rain,rainProtection)
+ b.wet=clamp(b.wet+wetRate(protection.rain)*20/hour)
+ const wind=Math.hypot(weather.windX??0,weather.windY??0),covered=thermalColdRate(weather.tempC,b.wet,roof,wind,protection)
+ const rate=leak?covered*(1-leak)+thermalColdRate(weather.tempC,b.wet,false,wind,protection)*leak:covered
  b.cold=clamp(b.cold+(heat?-18:rate<=0?rate:rate*heatLoss(p))*20/hour)
  const hot=heatStressRate(weather.tempC,roof,Math.hypot(weather.windX??0,weather.windY??0),weather.rain,protection,moving,running,!!heat)
  b.heat=clamp((b.heat??0)+hot*20/hour)
@@ -82,7 +85,7 @@ function clothing(w:World,id:string,weather:Environment,moving:boolean,running:b
  const changed=[]
  for(const v of children(s,kit)){
   if(!['wear','guard','carry','wash'].includes(v.definitionId.split('_')[0]))continue
-  const wet=clamp(v.wet+(heat?-25:roof?-8:thermalExposure(weather.rain,Math.max(0,protection.rain-(thermalItem(v.definitionId)?.rain??0))))*100/hour)
+  const wet=clamp(v.wet+wetRate(Math.max(0,protection.rain-(thermalItem(v.definitionId)?.rain??0)))*100/hour)
   if(wet!==v.wet){v.wet=wet;changed.push(v)}
  }
  if(changed.length){touch(s,...changed);refresh(w,id)}

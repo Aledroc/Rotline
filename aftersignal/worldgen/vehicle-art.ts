@@ -2,11 +2,12 @@
  * Coordinates are metres, local +X toward nose, +Z above ground.
  * Van extents match worldgen/scene.ts carFits(2.4,1.04).
  * No external geometry, brands or server state. */
+import {vanWindowLook,type VanWindowsRead} from './van-windows.ts'
 type V=[number,number,number]
 type S=[number,number]
 type Facet={pts:V[],normal:V,color:string,edge:string,weight:number,group:number,closed:boolean}
 type Surface=CanvasRenderingContext2D|OffscreenCanvasRenderingContext2D
-export type VehicleVisualState={powered:boolean,yaw?:number,cargoOpen?:boolean,frontBody?:number}
+export type VehicleVisualState={powered:boolean,yaw?:number,cargoOpen?:boolean,frontBody?:number,windows?:VanWindowsRead}
 export const vanBounds={halfLength:2.4,halfWidth:1.04,height:2.08} as const
 const ink='#263336',rubber='#242b2b',glass='#334f54'
 const faceA='#8c9a8b',faceB='#697972',roof='#c6c6b3',trim='#4d5e59'
@@ -16,7 +17,7 @@ const add=(list:Facet[],pts:V[],normal:V,color:string,group=1,edge=ink,weight=.0
 const line=(list:Facet[],pts:V[],normal:V,color=ink,weight=.026,group=3)=>add(list,pts,normal,'',group,color,weight,false)
 const atop:V=[0,0,1],front:V=[1,0,0],back:V=[-1,0,0]
 const f3=(x:number,y:number,z:number):V=>[x,y,z]
-function model(powered:boolean,cargoOpen=false,damage=0):Facet[]{
+function model(powered:boolean,cargoOpen=false,damage=0,panes:[number,number]=[0,0]):Facet[]{
  const M:Facet[]=[],P=(p:V[],n:V,col:string,g=1,e=ink,w=.045)=>add(M,p,n,col,g,e,w)
  // Closed chassis with separate rubber tyres and bumper/valance. Front/rear
  // taper inside the same authoritative collision rectangle.
@@ -50,11 +51,22 @@ function model(powered:boolean,cargoOpen=false,damage=0):Facet[]{
   // Recesses in cargo doors, separate cabin windows, darker inside frames.
   p([[-2.16,1.25],[-2.13,1.79],[-1.93,1.87],[-.39,1.87],[-.33,1.25]],1.001,faceB,2,ink,.028)
   p([[-2.08,1.31],[-2.03,1.78],[-1.92,1.81],[-.45,1.81],[-.39,1.32]],1.005,'#87958a',3,'#a4aa98',.023)
-  p([[.04,1.27],[.02,1.90],[.66,1.91],[.91,1.80],[1.39,1.25]],1.004,glass,2,ink,.045)
-  p([[.09,1.32],[.09,1.85],[.57,1.86],[.8,1.76],[1.24,1.32]],1.006,'#4e6d70',3,'#466164',.018)
-  p([[.12,1.80],[.22,1.85],[.72,1.82],[.80,1.75],[.79,1.48]],1.008,'#79918c',4,'',0)
-  p([[.60,1.33],[.92,1.33],[.85,1.46],[.67,1.48]],1.009,'#273b3e',4,'',0)
-  l([[.47,1.84],[.47,1.33]],1.010,'#2c4246',.022)
+  const pane=panes[side===1?0:1]
+  p([[.04,1.27],[.02,1.90],[.66,1.91],[.91,1.80],[1.39,1.25]],1.004,pane>=2?'#263632':glass,2,ink,.045)
+  if(pane<2){
+   p([[.09,1.32],[.09,1.85],[.57,1.86],[.8,1.76],[1.24,1.32]],1.006,'#4e6d70',3,'#466164',.018)
+   p([[.12,1.80],[.22,1.85],[.72,1.82],[.80,1.75],[.79,1.48]],1.008,'#79918c',4,'',0)
+   p([[.60,1.33],[.92,1.33],[.85,1.46],[.67,1.48]],1.009,'#273b3e',4,'',0)
+   l([[.47,1.84],[.47,1.33]],1.010,'#2c4246',.022)
+   if(pane===1){l([[.62,1.5],[.50,1.68],[.65,1.86]],1.013,'#b2c4b8',.018,4);l([[.62,1.50],[.88,1.51],[1.16,1.34]],1.013,'#b2c4b8',.018,4);l([[.62,1.50],[.55,1.33]],1.013,'#b2c4b8',.017,4)}
+  }else{
+   p([[.10,1.32],[.12,1.64],[.42,1.65],[.48,1.32]],1.006,'#47584c',3,'#293832',.023)
+   p([[.12,1.68],[.15,1.79],[.35,1.80],[.37,1.68]],1.007,'#617263',3,'#34443b',.019)
+   if(pane===3){
+    p([[.09,1.33],[.09,1.68],[.17,1.52],[.23,1.57],[.28,1.40],[.38,1.48],[.47,1.33]],1.013,'#6e9290',4,'#b0c3b9',.018)
+    p([[.72,1.33],[.79,1.49],[.85,1.41],[.91,1.44],[1.12,1.33]],1.013,'#527573',4,'#9fb7af',.018)
+   }
+  }
   l([[-.14,1.94],[-.14,.55]],1.013,'#465b57',.033)
   l([[1.61,1.26],[1.67,.88]],1.013,'#536260',.033)
   l([[-.30,1.91],[-.24,.57],[-2.10,.57],[-2.15,1.09]],1.013,'#4b5c55',.028)
@@ -156,7 +168,7 @@ function model(powered:boolean,cargoOpen=false,damage=0):Facet[]{
  return M
 }
 const models=[model(false),model(true),model(false,true),model(true,true)]
-const damagedModels=new Map<number,Facet[]>()
+const damagedModels=new Map<string,Facet[]>()
 const width=336,openWidth=384,height=304,oy=200,density=40
 const sprites=new Map<string,HTMLCanvasElement|OffscreenCanvas>()
 // Same approved component model, including its original eight canonical
@@ -182,17 +194,17 @@ function renderView(g:Surface,facets:Facet[],view:number){
   if(f.weight>0&&f.edge){g.strokeStyle=f.edge;g.lineWidth=f.weight;g.stroke()}
  }
 }
-function sprite(view:number,powered:boolean,cargoOpen:boolean,damage:number){
- const key=view+':'+Number(powered)+':'+Number(cargoOpen)+':'+damage,stored=sprites.get(key)
+function sprite(view:number,powered:boolean,cargoOpen:boolean,damage:number,panes:[number,number]){
+ const key=view+':'+Number(powered)+':'+Number(cargoOpen)+':'+damage+':'+panes.join(''),stored=sprites.get(key)
  if(stored){sprites.delete(key);sprites.set(key,stored);return stored}
  const w=cargoOpen?openWidth:width
  const b=typeof OffscreenCanvas!=='undefined'?new OffscreenCanvas(w,height):Object.assign(document.createElement('canvas'),{width:w,height})
  const g=b.getContext('2d') as Surface|null
  if(!g)return
  g.translate(w/2,oy);g.scale(density,density)
- const index=(cargoOpen?2:0)+Number(powered),variant=index+4*damage
- let geometry=damage?damagedModels.get(variant):models[index]
- if(!geometry){geometry=model(powered,cargoOpen,damage);damagedModels.set(variant,geometry)}
+ const index=(cargoOpen?2:0)+Number(powered),variant=index+':'+damage+':'+panes.join('')
+ let geometry=damage||panes[0]||panes[1]?damagedModels.get(variant):models[index]
+ if(!geometry){geometry=model(powered,cargoOpen,damage,panes);if(damagedModels.size>=16)damagedModels.delete(damagedModels.keys().next().value!);damagedModels.set(variant,geometry)}
  renderView(g,geometry,view)
  if(sprites.size>=cacheMax)sprites.delete(sprites.keys().next().value!)
  sprites.set(key,b)
@@ -203,7 +215,7 @@ function sprite(view:number,powered:boolean,cargoOpen:boolean,damage:number){
 export function paintVehicle(c:CanvasRenderingContext2D,x:number,y:number,zoom:number,camera:number,visual:VehicleVisualState){
  const view=turnIndex(visual.yaw??0,camera)
  const condition=visual.frontBody??100,damage=condition<80?2:condition<95?1:0
- const b=sprite(view,visual.powered,!!visual.cargoOpen,damage)
+ const b=sprite(view,visual.powered,!!visual.cargoOpen,damage,[vanWindowLook(visual.windows?.left),vanWindowLook(visual.windows?.right)])
  if(!b)return
  const off=zoom/density,a=view*tau/viewCount,s=Math.sin(a),v=Math.cos(a)
  const ground=(x:number,y:number):S=>[zoom*((v+s)*x+(v-s)*y),zoom*((v-s)*x-(v+s)*y)*.5]

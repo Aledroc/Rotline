@@ -100,6 +100,7 @@ function exercise(d:ReturnType<typeof definition>){
   at(1)
   if(a==='install'){
    make('tools_04')
+   if(d.id==='auto_20'){make('tools_02');Object.assign(p,{x:w.sites[1].x+.65,y:w.sites[1].y+1.45,level:w.sites[1].level??0})}
    if(d.id==='auto_11')make('garage_01')
    if(d.tag==='auto'&&d.number>=14&&d.number<=16){make('garage_01');s.van.tyre=(['S','M','L'] as const)[d.number-14];for(const key of Object.values(s.van.wheels??{}))s.items[key].definitionId=d.id}
   }

@@ -1,6 +1,7 @@
 import type {InventoryView,Operation,Receipt,Request,Revision,Thing} from '../inventory/model.ts'
 import type {WorkshopRow} from '../inventory/van-workshop-view.ts'
 import {definition} from '../inventory/catalog.ts'
+import {vanWindowLook,type VanWindowsRead} from '../worldgen/van-windows.ts'
 import {frontServicePrice} from '../worldgen/van-body.ts'
 import {engineServicePrice} from '../worldgen/van-oil.ts'
 import {paintVehicle} from '../worldgen/vehicle-art.ts'
@@ -36,8 +37,8 @@ export function vanWorkshopPanel(send:(packet:object)=>void,quick:Quick,diagnose
  header.append(lead,engine,closeButton)
  const shell=el('div','','vehicle-shell'),sketch=el('div','','sketch'),sprite=document.createElement('canvas');sprite.width=172;sprite.height=104;sprite.setAttribute('aria-label','Фургон из игры');sprite.style.width='100%'
  // The miniature uses exactly the same mesh, palette, and cached render as the world.
- const g=sprite.getContext('2d');let miniBand=-1
- function mini(condition=100){const band=condition<80?2:condition<95?1:0;if(!g||band===miniBand)return;miniBand=band;g.clearRect(0,0,sprite.width,sprite.height);paintVehicle(g,86,73,13,0,{powered:false,yaw:-.4,frontBody:condition})}
+ const g=sprite.getContext('2d');let miniBand=''
+ function mini(condition=100,windows?:VanWindowsRead){const band=(condition<80?2:condition<95?1:0)+':'+vanWindowLook(windows?.left)+':'+vanWindowLook(windows?.right);if(!g||band===miniBand)return;miniBand=band;g.clearRect(0,0,sprite.width,sprite.height);paintVehicle(g,86,73,13,0,{powered:false,yaw:-.4,frontBody:condition,windows})}
  mini()
  const figure=el('figure');figure.innerHTML=planArt
  const pinLayer=el('div','','pins');figure.append(pinLayer)
@@ -95,13 +96,14 @@ export function vanWorkshopPanel(send:(packet:object)=>void,quick:Quick,diagnose
  function paintList(){
   if(!view?.workshop)return
   const rows=view.workshop.rows
-  mini(rows.find(r=>r.key==='front-body')?.value)
+  const left=rows.find(r=>r.key==='glass-left'),right=rows.find(r=>r.key==='glass-right')
+  mini(rows.find(r=>r.key==='front-body')?.value,left&&right?{left:{condition:left.value??100,open:!!left.open,generation:0},right:{condition:right.value??100,open:!!right.open,generation:0}}:undefined)
   pinLayer.replaceChildren(...markers.flatMap(([which,label,x,y])=>{
    const row=rows.find(r=>r.key===which)
    return row?[makePin(row,label,x,y)]:[]
   }))
   const parts=rows.map(row=>{
-   const b=button('',()=>select(row),'part-row');b.dataset.part=row.key;b.dataset.state=level(row);if(row.kind==='wheel')b.dataset.wheel='yes';b.setAttribute('aria-pressed',String(row.key===key))
+   const b=button('',()=>select(row),'part-row');b.dataset.part=row.key;b.dataset.state=level(row);if(row.kind==='wheel')b.dataset.wheel='yes';if(row.kind==='window')b.dataset.window='yes';b.setAttribute('aria-pressed',String(row.key===key))
    const line=el('div','','part-line');line.append(el('strong',row.label),el('span',value(row),'reading'))
    const bar=el('div','','part-track'),fill=el('i');if(ratio(row)!==undefined)fill.style.width=ratio(row)+'%'
    bar.append(fill);b.append(line,bar);if(row.symptom)b.append(el('small',row.symptom,'part-symptom'))
@@ -155,6 +157,7 @@ export function vanWorkshopPanel(send:(packet:object)=>void,quick:Quick,diagnose
    if(!allowed)info.append(el('span','Не хватает: '+missing.join(', ')+'.','node-sub'));else if(row.value!>=price.cap)info.append(el('span','Такое обслуживание пока не требуется.','node-sub'))
    if(gasket){const b=button('Обслужить двигатель · 18 с',()=>use(gasket,'van-engine-service'),'vehicle-action primary');b.dataset.engineService=gasket.id;b.disabled=busy||!!pending||!allowed||thermal||row.value!>=price.cap;buttons.push(b)}
   }
+  if(row.kind==='window'){info.append(el('span','Открытое или разбитое стекло пропускает ветер и дождь. Подойдите к соответствующей двери: удерживайте E для осмотра, закрытия или замены. Нужны дверное стекло, отвёртка и ключ.','node-sub'))}
   if(row.kind==='body'){
    const price=frontServicePrice,metal=items.find(v=>v.definitionId==='salvage_11'&&v.durability>0&&v.count>=price.metal),fix=items.some(v=>v.definitionId==='salvage_12'&&v.durability>0&&v.count>=price.fastener),hammer=items.some(v=>v.definitionId==='tools_01'&&v.durability>0)
    const missing=[!metal?'металлолом':'',!fix?'крепёж':'',!hammer?'молоток':'',!wrench?'гаечный ключ':'',s.carry.hands>=2?'свободные руки':''].filter(Boolean)
@@ -172,7 +175,7 @@ export function vanWorkshopPanel(send:(packet:object)=>void,quick:Quick,diagnose
   if(row.key==='auto_11'){info.append(el('span','Износ колодок увеличивает тормозной путь. Замена: домкрат и гаечный/баллонный ключ.','node-sub'));if(s.carry.hands>=2)info.append(el('span','Освободите руки.','node-sub'))}
   if(row.kind==='part'&&row.key!=='auto_11'&&!wrench)info.append(el('span','Для замены нужен гаечный ключ.','node-sub'))
   if(thermal)info.append(el('span','Сначала дайте мотору остыть.','node-sub'))
-  if(!candidates.length&&row.kind!=='engine'&&row.kind!=='body')info.append(el('span',row.kind!=='fluid'?'Нет подходящей запасной детали.':'Нет подходящей жидкости в личной таре.','node-sub'))
+  if(!candidates.length&&row.kind!=='engine'&&row.kind!=='body'&&row.kind!=='window')info.append(el('span',row.kind!=='fluid'?'Нет подходящей запасной детали.':'Нет подходящей жидкости в личной таре.','node-sub'))
   const observations=(s.alerts??[]).filter(t=>row.key==='auto_01'||row.key==='auto_04'?t.startsWith('Осмотр фургона:')||t.startsWith('Замер фургона:'):row.key==='auto_05'||row.key==='garage_11'?t.startsWith('Осмотр охлаждения:'):['engine','garage_10','auto_08'].includes(row.key)?t.startsWith('Осмотр смазки:'):row.key==='auto_11'?t.startsWith('Осмотр тормозов:'):row.key==='front-body'?t.startsWith('Осмотр кузова:'):false)
   if(observations.length)info.append(el('small','ПОСЛЕДНЕЕ НАБЛЮДЕНИЕ · '+observations.at(-1)!.replace(/^[^:]+: /,''),'observation'))
   commands.replaceChildren(...buttons)

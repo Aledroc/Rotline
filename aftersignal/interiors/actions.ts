@@ -24,6 +24,8 @@ import {bindWindowJob,finishWindowJob,reserveWindow,windowOp,windowReason,window
 import {kitchenStove,stoveTicks,stoveReason,stoveStatus,reserveStove,bindStoveJob,finishStove,extinguishStove} from '../inventory/stove.ts'
 import {ordinaryFridge,mountColdPower,switchColdPower,removeColdPower} from '../inventory/refrigerator.ts'
 import {medicalRoom,isMedicalStorage} from "../survival/medical-station.ts"
+import {reachableVanWindow,inspectVanWindow,replaceSelectedVanWindow} from '../inventory/van-window-service.ts'
+import {vanWindowRead,vanWindowLabel,vanWindowPoint,damageVanWindow,toggleVanWindow} from '../worldgen/van-windows.ts'
 import {canReachVehicleBay,closeVehicleBay} from '../inventory/van-cargo.ts'
 import {nearVanHull,nearVanRear} from '../worldgen/van-resources.ts'
 import {inspectVanStartingGear,inspectVanCooling,inspectVanOil,inspectVanBrakes,inspectVanBody} from '../inventory/van-workshop.ts'
@@ -334,7 +336,16 @@ export function roomOptions(w:World,id:string){
  const f=floorAt(w,p)
  const list=f?nearbyFixtures(w,p).flatMap(v=>fixtureOptions(w,id,f,v)):[]
  list.push(...clinicOptions(w,id))
- const van=w.sites[1]
+ const van=w.sites[1],pane=reachableVanWindow(w,id)
+ if(pane){
+  const row=vanWindowRead(w,pane),label=vanWindowLabel[pane],point=vanWindowPoint(w,pane),pick=choice(w,p,{id:'workshop/van-glass/'+pane+'/'+row.generation},label,point)
+  list.push(pick('van-window-inspect',label+' · '+row.condition+'%',1,()=>inspectVanWindow(w,id,pane),{manual:true,hands:0}))
+  if(row.condition>0){
+   list.push(pick('van-window-toggle',row.open?'Закрыть стекло':'Открыть стекло',.5,()=>toggleVanWindow(w,pane),{manual:true}))
+   if(!row.open)list.push(pick('van-window-smash','Разбить стекло',.6,()=>damageVanWindow(w,pane,100),{manual:true,hands:2,noise:26}))
+  }
+  list.push(pick('van-window-replace','Заменить стекло',12,()=>replaceSelectedVanWindow(w,id,pane,row.generation),{manual:true,hands:1,tool:'Стекло двери · отвёртка · гаечный ключ',reason:p.bag.auto_20&&p.bag.tools_02&&p.bag.tools_04?undefined:'Нужны стекло, отвёртка и ключ'}))
+ }
  if(!w.driver&&nearVanRear(w,p)&&visible(w,p,van,false)&&(w.store?w.store.roots['van/trunk']?.open:w.vehicleStatus?.cargoOpen)){
   const cargo=choice(w,p,{id:'workshop/van-cargo'},'Фургон · задние двери',van)
   list.push(cargo('van-trunk-close','Закрыть багажник',.5,()=>{if(canReachVehicleBay(w,id,'van/trunk'))closeVehicleBay(w,'van/trunk')},{manual:true}))
