@@ -257,3 +257,7 @@ Official Project Zomboid Moodles public documentation (link above), UI levels an
 
 ### Q2.1b infected window passage
 CDDA [monmove.cpp pinned](https://github.com/CleverRaven/Cataclysm-DDA/blob/74a0eb1dd613b602df297abce03901c023e20e56/src/monmove.cpp#L1329) — climbing eligibility, terrain support and obstacle bash prior to movement. Native Rotline timed passage and exact actual window geometry reused instead of porting turn-based C++; no direct copied code. Actual focused and Chromium verified.
+
+
+### Global OSM data layer (Q2.12n)
+OpenStreetMap [Overpass API](https://wiki.openstreetmap.org/wiki/Overpass_API), [OSMF attribution](https://osmfoundation.org/wiki/Attribution_Guidelines), [planet extracts](https://wiki.openstreetmap.org/wiki/Downloading_data). Use existing Rotline parser `extractLayer`, no new dependency or third-party game assets. Explicit admin endpoint, stable source digest and persistent raw data, ODbL-1.0. Live external 403, offline fixture NOT OSM. Actual real OSM only prepared existing snapshots until configured provider returns real data.
