@@ -167,3 +167,7 @@
 
 ## Q0.2 · CPU · точное сокращение лишней работы
 [CI 52882523294](https://github.com/Aledroc/Rotline/actions/runs/52882523294), SHA 53573d66, сравнение с ace63ef на одном runner, 100 тиков на пару/размер, 120 мобов, дождь/2 очага/1 машина. 32 игрока: p95 тика 45,49→28,54мс, max 100,43→50,27, >50мс 3→1, minFrames 90→97. 64: p95 69,52→57,38мс, max 111,7→95,04, >50мс 22→11, minFrames 28→39, simulation p95 46,15→34,65мс. Wire 32 124→130КБ/с; 64 57→81КБ/с, доставка улучшилась, не уменьшилась цена трафика. 428/428 тестов включая эталонный цикл detection/stealth 64 профилей; Chromium p95 12,6/4,6мс, standalone Wispbyte PASS. Норматив 64 не достигнут, следующее — репликация. Нет измерений физического Wispbyte.
+
+
+## Q0.3a · контроль непрерывного ввода
+[CI 52883083348](https://github.com/Aledroc/Rotline/actions/runs/52883083348), 7ab1a0da. Build, 429/429, focused WS 2,04с, watchdog 250мс, устаревшие/пустые sequence отклонены, fresh heartbeat сохраняет движение, neutral останавливает, дискретное событие не повторяется, legacy клиент совместим. Real Chromium: down/hold 350мс, возрастающие heartbeat, blur отправляет neutral и server ACK, 4 тика позиция неизменна. Маршрут и Wispbyte PASS. 4 клиента/120 заражённых p95 1,49–4,11, wire 58,95КБ/с, render p95 9,5/5,0мс. Не считать prediction/interpolation закрытыми.
