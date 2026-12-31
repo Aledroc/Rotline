@@ -4,7 +4,8 @@ import {localNames} from './worldgen/scenario.ts'
 import {ready,type World} from './sim.ts'
 import {around,byId,distance,type XY} from './worldgen/spatial.ts'
 import {outlinePath,lerp,offset,nearest,distance2,inShape,type Shape} from './worldgen/shape.ts'
-import {isOpen,planAt,pointOf,siteFor,type Scene,type Piece,type Plan} from './worldgen/scene.ts'
+import {isOpen,planAt,pointOf,siteFor,traversable,waterAt,type Scene,type Piece,type Plan} from './worldgen/scene.ts'
+import {approachFor,entrySign,paintApproach,paintFacadeDetail,paintRoofDetail} from './district-detail.ts'
 import {roleName} from './worldgen/roles.ts'
 
 export type DistrictTools={
@@ -70,6 +71,11 @@ export function drawDistrict(w:World,scene:Scene,id:string,goal:number,tools:Dis
    c.fill()
   }
   c.lineCap='round';c.lineJoin='round'
+  if(level===0)for(const p of plans){
+   const path=approachFor(scene,p,(a,b)=>!planAt(scene,a)&&!planAt(scene,b)&&
+    !waterAt(scene,a,.32)&&!waterAt(scene,b,.32)&&traversable(scene,{sites:[]},a,b,'walk'))
+   if(path)paintApproach(c,path)
+  }
   for(const layer of [-1,0,1]){
    const roads=streets.filter(r=>Math.sign(r.level)===layer)
    for(let pass=0;pass<3;pass++)for(const r of roads){
@@ -135,21 +141,22 @@ export function drawDistrict(w:World,scene:Scene,id:string,goal:number,tools:Dis
  function paving(p:Plan,h:number,roof:boolean){
   const tone=roof?(snow?'#b1bdbc':roofs[p.colour]):p.kind==='garage'?'#686f6c':'#918d79'
   polygon(p.shape,h,tone,roof?'#273a3b':'#303e3a',roof?k*.22:1.6)
+  if(roof){
+   paintRoofDetail(c,p,xy,k,h)
+   outlinePath(c,p.shape,(x,y)=>xy(x,y,h))
+   c.strokeStyle='#b9bca962';c.lineWidth=k*.08;c.stroke()
+   return
+  }
   c.save()
   c.clip('evenodd')
-  const m=roof?1.2:1,box=p.bounds
+  const m=1,box=p.bounds
   const dx=Math.max(box.left,area.left),dy=Math.max(box.bottom,area.bottom)
   const u=Math.min(box.right,area.right),v=Math.min(box.top,area.top)
   for(let x=Math.floor(dx/m)*m;x<=u;x+=m){
-   line(xy(x,dy,h),xy(x,v,h),roof?'#14262765':'#534d404c',roof?2:1)
-   if(roof)line(xy(x+.08,dy,h),xy(x+.08,v,h),'#fafbc02c')
+   line(xy(x,dy,h),xy(x,v,h),'#534d404c',1)
   }
-  for(let y=Math.floor(dy);y<=v;y+=roof?6:m)line(xy(dx,y,h),xy(u,y,h),roof?'#2634355a':'#534d404c')
+  for(let y=Math.floor(dy);y<=v;y+=m)line(xy(dx,y,h),xy(u,y,h),'#534d404c')
   c.restore()
-  if(roof){
-   outlinePath(c,p.shape,(x,y)=>xy(x,y,h))
-   c.strokeStyle='#b9bca962';c.lineWidth=k*.08;c.stroke()
-  }
  }
  function wall(p:Plan,s:Piece,cut:boolean){
   const q=pointOf(s),{a,b}=s
@@ -174,6 +181,7 @@ export function drawDistrict(w:World,scene:Scene,id:string,goal:number,tools:Dis
   }else{
    quad(0,h,colour)
    quad(0,Math.min(.27,h),shade?'#43504d':'#5a6157')
+   if(!s.interior)paintFacadeDetail(c,p,a,b,h,xy,k)
    if(s.interior&&s.kind==='inside'&&h>1){
     quad(.28,.92,shade?'#4b6263':'#627f7b')
     quad(.92,.99,'#d7c99f')
@@ -200,6 +208,18 @@ export function drawDistrict(w:World,scene:Scene,id:string,goal:number,tools:Dis
    }
   }
   if(!open||h>2.5)line(pos(a,h),pos(b,h),isDoor&&h<1?'#ffc475':isWindow&&h<1?'#97ddd9':'#d7cfae',k*.1)
+  if(isDoor&&p.entry===s.id&&h>=2.9){
+   const sign=entrySign(p),l=lerp(a,b,.12),r=lerp(a,b,.88)
+   quad(2.51,2.88,'#303a37',a,b)
+   quad(2.56,2.83,sign.colour,l,r)
+   if(sign.glyph==='cross'){
+    quad(2.66,2.72,'#e1ddc2',lerp(l,r,.28),lerp(l,r,.72))
+    quad(2.59,2.80,'#e1ddc2',lerp(l,r,.43),lerp(l,r,.57))
+   }else if(sign.glyph==='bars'||sign.glyph==='awning'){
+    quad(2.64,2.72,'#d7c8a4',lerp(l,r,.18),lerp(l,r,.82))
+    if(sign.glyph==='awning')quad(2.75,2.79,'#d7c8a4',lerp(l,r,.18),lerp(l,r,.82))
+   }
+  }
   if(isDoor){
    const [dx,dy]=pos(q,.14)
    glow(dx,dy,1.65*k,open?'#c1ffbd66':'#ffb35588')

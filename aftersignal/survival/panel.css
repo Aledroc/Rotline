@@ -34,7 +34,9 @@
 #health .local{color:var(--amber)}
 #health .woundDetails .warning{margin:.65em 0 0}
 #health #currentCare{color:var(--teal);display:grid;gap:.6em}
-#currentCare progress{width:100%;height:.65em;accent-color:var(--teal)}
+#currentCare progress,#incomingCare progress{width:100%;height:.65em;accent-color:var(--teal)}
+#incomingCare progress{display:block;margin:.45em 0}
+#incomingCare button{max-width:100%}
 #careActions:not(:empty){margin-top:1em;padding-top:1em;border-top:1px solid var(--edge)}
 #careActions button{width:100%;margin:.5em 0 0}
 #careActions button:disabled{opacity:1;background:#122428;color:#b1c1c1}
