@@ -70,6 +70,8 @@
 
 **Следующий блок:** Q0.2a.
 
+**CPU3 VERIFIED (CI 52888314392):** exact static wall/plan candidate membership cache + dynamic blocker checks; 443/443. Same-runner 64 perception p95 32,52→29,20, simulation41,51→36,27, tick59,43→53,45; 32 tick34,34→36,01 despite sim reduction; min frames64 35→33, 9 ticks over 50 unchanged. Not stable 64 yet. No reduction in sight/AI rules; next exact optimization and representative load.
+
 ### Q0.2a · Вместимость одного мира без фиксированного лимита 4 · DONE (допуск, масштабирование открыто)
 
 **Навыки:** performance-optimization, save-systems, game-ui-ux.
