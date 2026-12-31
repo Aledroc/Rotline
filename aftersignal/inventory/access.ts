@@ -1,3 +1,4 @@
+import {vehicleWorkshopView} from './van-workshop-view.ts'
 import {cookingHeat} from './care.ts'
 import {armPain} from '../survival/conditions.ts'
 import {emit} from '../sound/events.ts'
@@ -80,7 +81,7 @@ export function view(w:World,id:string):InventoryView{
   const {profile,misses,infectedCorpse,...visible}=b
   return {...visible,contents:b.contents.slice()}
  }),items,near:w.drops.filter(b=>inReach(w,id,b)),carry:p.carry,personal:roots.filter(b=>b.owner===id).map(b=>b.id),
- craftHeat:cookingHeat(w,id),quotes,trader:trader?s.market?.cash:undefined,money:p.marketCredit??0,pinned:p.pinned??[],alerts:(p.notes??[]).slice(-4),contacts,
+ workshop:vehicleWorkshopView(w,id),craftHeat:cookingHeat(w,id),quotes,trader:trader?s.market?.cash:undefined,money:p.marketCredit??0,pinned:p.pinned??[],alerts:(p.notes??[]).slice(-4),contacts,
  ...(q?{work:{commandId:q.intent.commandId,label:q.label,start:q.start,until:q.until}}:{})}
 }
 export function search(w:World,id:string,intent:Request){

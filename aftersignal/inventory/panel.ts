@@ -107,13 +107,14 @@ export function inventoryPanel(send:(packet:object)=>void,toggleCode=()=> 'KeyI'
  function message(text:string,error=false){
   feedback.textContent=hint(text);feedback.classList.toggle('error',error)
  }
- function submit(type:Operation,from:Revision,fields:Partial<Request>={}){
-  if(queue||current?.work){message('Идёт действие · Esc прервать',true);return}
+ function submit(type:Operation,from:Revision,fields:Partial<Request>={},external=false){
+  if(queue||!external&&current?.work){message('Идёт действие · Esc прервать',true);return}
   queue=newId();pending=fields.itemId??''
   send({v:1,type,commandId:queue,inputSeq:++sequence,from:ref(from),...fields})
   if(pending)el.querySelector('[data-id="'+pending+'"]')?.classList.add('pending')
   message('Ожидаем подтверждения')
   confirm=''
+  return queue
  }
  function close(interrupt=false){
   if(interrupt&&(current?.work||queue))send({key:'Escape',x:0,y:0})
@@ -669,5 +670,5 @@ export function inventoryPanel(send:(packet:object)=>void,toggleCode=()=> 'KeyI'
    work.textContent=j.label+' · '+seconds(Math.max(0,j.until-t)*50)
   }
  }
- return {open,close,shown,key,receive,receipt,update,dock:dockState,reset:()=>{dockActive=false;close();syncRails();sequence=0;queue=''}}
+ return {open,close,shown,key,receive,receipt,update,dock:dockState,quick:(type:Operation,from:Revision,fields:Partial<Request>={})=>!shown()?submit(type,from,fields,true):undefined,reset:()=>{dockActive=false;close();syncRails();sequence=0;queue=''}}
 }

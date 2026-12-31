@@ -13,6 +13,13 @@ export function vanStatus(w:World):VanStatus|undefined{
  return {...coolingStatus(w),...(starterFailed(w)?{starterFault:true as const}:{}),fuelMl:Math.ceil(s.van.fuel/100)*100,oilMl:Math.ceil(s.van.oil/100)*100,coolantMl:Math.ceil(s.van.coolant/100)*100,service:Math.ceil(s.van.service),tyre:tyre?Math.ceil(tyre.durability):undefined,low:s.van.fuel<=500,lowFluids:s.van.oil<300||s.van.coolant<500}
 }
 export function nearVanHull(w:World,p:Position,reach=.85){const v=w.sites[1];if((p.level??0)!==(v.level??0)||(p.track?.deck??0)!==(v.track?.deck??0))return false;const yaw=normalizeYaw(v.yaw),dx=p.x-v.x,dy=p.y-v.y;const forward=Math.abs(dx*Math.cos(yaw)+dy*Math.sin(yaw)),side=Math.abs(-dx*Math.sin(yaw)+dy*Math.cos(yaw));return Math.hypot(Math.max(0,forward-vanPhysics.halfLength),Math.max(0,side-vanPhysics.halfWidth))<=reach}
+/** Nose-only reach. The native art and physics both use local +X as front. */
+export function nearVanHood(w:World,p:Position){
+ const van=w.sites[1]
+ if(!w.geo||w.driver||!nearVanHull(w,p))return false
+ const yaw=normalizeYaw(van.yaw),dx=p.x-van.x,dy=p.y-van.y
+ return dx*Math.cos(yaw)+dy*Math.sin(yaw)>=vanPhysics.halfLength*.72
+}
 export function starterFailed(w:World){
  if(!w.geo)return false
  if(!w.store)return !!w.vehicleStatus?.starterFault

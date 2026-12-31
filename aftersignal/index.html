@@ -1,5 +1,6 @@
 <!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="data:,"><title>После сигнала • Зелёная лампа</title>
 <link rel="stylesheet" href="/inventory/panel.css">
+<link rel="stylesheet" href="/hud/van-workshop.css">
 <link rel="stylesheet" href="/characters/interface.css">
 <link rel="stylesheet" href="/survival/panel.css">
 <link rel="stylesheet" href="/tutorial/coach.css">
@@ -180,6 +181,7 @@ body.large #keys{max-height:none;padding:0}body.large #openControls{font-size:1.
   <p id="partyNotice" role="status"></p>
  </div>
 </dialog>
+<aside id="vanWorkshop" hidden aria-labelledby="vehicleTitle"></aside>
 <aside id="mapPanel" hidden aria-label="Маршрут по району">
  <header><div><small>ПОЛЕВАЯ КАРТА</small><h2 id="mapTitle"></h2><p id="mapSubtitle"></p></div><button id="mapClose" type="button" aria-label="Закрыть карту">×</button></header>
  <div id="mapMain"><div class="map-mode" aria-label="Способ пути"><button id="mapFoot" type="button" aria-pressed="true">Пешком</button><button id="mapCar" type="button" aria-pressed="false">На фургоне</button></div>

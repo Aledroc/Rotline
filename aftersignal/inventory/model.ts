@@ -1,3 +1,4 @@
+import type {VanWorkshopView} from './van-workshop-view.ts'
 import type {Position} from '../worldgen/scene.ts'
 import type {Plot} from './garden.ts'
 import type {CraftPlan} from './recipes.ts'
@@ -63,7 +64,7 @@ export type GroundItem=Position & {id:string,definitionId:string,count:number,ca
 export type InventoryView={
  sizes:Record<string,{massG:number,volumeMl:number,useMs?:number,info?:string[]}>,rev:number,roots:Root[],items:Thing[],near:GroundItem[],carry:Carry,personal:string[],money:number,
  quotes?:Record<string,{value:number,buy:boolean}>,trader?:number,
- craftHeat?:boolean,work?:{start:number,until:number,label:string,commandId:string},pinned:string[],alerts:string[],
+ workshop?:VanWorkshopView,craftHeat?:boolean,work?:{start:number,until:number,label:string,commandId:string},pinned:string[],alerts:string[],
  contacts:{id:string,rev:number,label:string,ms:number,reason?:string,section?:number,break?:boolean}[]
 }
 

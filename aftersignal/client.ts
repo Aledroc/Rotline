@@ -30,6 +30,8 @@ import {jobs,defaultLook} from './characters/catalog.ts'
 import {cameraTurn,paintPerson} from './characters/rig.ts'
 import {residentAt,residentActivity,residentWork,residentSpeed} from './community/resident.ts'
 import {inventoryPanel} from './inventory/panel.ts'
+import {vanWorkshopPanel} from './hud/van-workshop.ts'
+import {canOpenVanWorkshop} from './inventory/van-workshop-view.ts'
 import {reloadMenu} from './inventory/reload-menu.ts'
 import {drawDrop} from './inventory/sprites.ts'
 import {paintStorage} from './inventory/storage-art.ts'
@@ -43,8 +45,8 @@ import {paintFuelPump} from './worldgen/fuel-art.ts'
 import {nearbyFuelStations,stationStock} from './worldgen/fuel-sites.ts'
 import {fuelLitres,reachablePumps} from './inventory/fuel-station.ts'
 import {roomMenu} from './interiors/menu.ts'
-import {roomOptions,fieldRoomOptions,type Intent} from './interiors/actions.ts'
-import {samePrimary,roomPhase,type PrimaryTicket} from './interiors/context.ts'
+import {roomOptions,fieldRoomOptions,exactIntentOf,type Intent} from './interiors/actions.ts'
+import {samePrimary,roomPhase,contextId,type PrimaryTicket} from './interiors/context.ts'
 import {contextPrompt} from './interiors/context-prompt.ts'
 import {zoneAt} from './interiors/layout.ts'
 import {floorAt,planAt,traversable} from './worldgen/scene.ts'
@@ -134,7 +136,7 @@ function visualVisible(q:Point){
 }
 function canPredictLocal(){
  return predictionEnabled&&!!w&&!inVan(w,id)&&!!scene?.warm&&!document.hidden&&!aiming&&!bag&&!showMap&&
-   !actions.visible()&&!reloadChoices.visible()&&!pack.shown()&&!health.shown()&&!career.shown()
+   !actions.visible()&&!reloadChoices.visible()&&!vanWorkshop.shown()&&!pack.shown()&&!health.shown()&&!career.shown()
 }
 function renderPoint(q:VisualPoint){
  const view=visuals.pose(q,pictureAt,q===w.players[id]&&aiming)
@@ -185,6 +187,20 @@ const actions=roomMenu($('actions'),submitRoomIntent,bindings.hints)
 const usePrompt=contextPrompt($('use'),submitContext,openContextMenu,()=>send('Escape'),()=>bindings.label('KeyE'),bindings.hints)
 const coach=trainingCoach(id,$('hud'),$('kit'),()=>{aiming=false;keys.clear();send()},bindings)
 const pack=inventoryPanel(packet=>{if(ws?.readyState===1){coach.request(packet);ws.send(JSON.stringify(packet))}},()=>bindings.physical('KeyI'),bindings.hints,()=>w&&id?reachablePumps(w,id):[])
+const vanWorkshop=vanWorkshopPanel(packet=>{if(ws?.readyState===1)ws.send(JSON.stringify(packet))},(type,from,fields)=>pack.quick(type,from,fields),op=>{
+ if(!w||!canOpenVanWorkshop(w,id))return false
+ const option=roomOptions(w,id).find(v=>v.op===op&&!v.reason)
+ if(!option)return false
+ submitRoomIntent(exactIntentOf(option));return true
+})
+function openVanWorkshop(){
+ if(!w||!canOpenVanWorkshop(w,id)||contextBusy(w.players[id])||$('hud').hidden||document.hidden)return
+ if(vanWorkshop.shown())return
+ aiming=false;actions.close();reloadChoices.close();bag=false;showMap=showFloor=false;keys.clear();send()
+ if(pack.shown())pack.close()
+ if(health.shown()||career.shown())return
+ vanWorkshop.open(w.players[id].hp);uiPlay('open',true);draw()
+}
 const reloadChoices=reloadMenu($('reloadChoices'),()=>{if(ws?.readyState===1)ws.send(JSON.stringify({type:'ReloadOptions'}))},source=>{if(ws?.readyState===1)ws.send(JSON.stringify({x:0,y:0,key:'KeyR',reloadSource:source}))})
 const keys=new Set<string>(),turns=new Map<string,number>()
 const heldMovement=new Set(['KeyW','KeyA','KeyS','KeyD','ShiftLeft','KeyC','KeyZ'])
@@ -226,6 +242,7 @@ $('ambienceHud').onclick=toggleAmbience
 function openHealth(){
  if(!w||ws?.readyState!==1||$('hud').hidden)return
  aiming=false;actions.close();reloadChoices.close();bag=false;showFloor=showMap=false;keys.clear();send()
+ if(vanWorkshop.shown())vanWorkshop.close(true)
  if(pack.shown())pack.reset()
  if(career.shown())career.close()
  health.open()
@@ -235,7 +252,7 @@ const help=controlHelp($('openControls'),$('controlsWindow') as HTMLDialogElemen
 // The clickable field belt and the remappable physical keys use the same
 // actual panel transitions, including neutral input and clearing aim.
 function openFieldPanel(panel:FieldPanel){
- if(!w||$('hud').hidden||document.hidden||document.querySelector('dialog[open]')||pack.shown()||career.shown())return
+ if(!w||$('hud').hidden||document.hidden||document.querySelector('dialog[open]')||vanWorkshop.shown()||pack.shown()||career.shown())return
  if(panel==='health'){uiPlay('open',true);openHealth();draw();return}
  if(panel==='group'){aiming=false;actions.close();reloadChoices.close();keys.clear();send();uiPlay('open',true);party.open();return}
  if(w.players[id].vital.deceased)return
@@ -394,7 +411,7 @@ function connectSession(url:string,region:string,epoch:number,proof?:string){
   // server's close path decides whether a previously sent action committed.
   keys.clear();aiming=false;lastControlPacket=undefined;corpseVisuals=[];resetPresentation();predictor.reset();motionSerial=0
   bag=false;showMap=showFloor=false;actions.close();usePrompt.clear();reloadChoices.close()
-  help.hide();health.reset();roster.reset();career.close();pack.reset()
+  help.hide();health.reset();roster.reset();career.close();vanWorkshop.close();pack.reset()
   $('start').style.display='flex';$('hud').hidden=true;mapInterface.hide();$('osmCredit').hidden=true;$('injuryHint').hidden=true
   const retry=recovery.lost(epoch,code)
   if(!retry){showSessionMenu(code,refreshRules);return}
@@ -420,9 +437,9 @@ function connectSession(url:string,region:string,epoch:number,proof?:string){
  if(Array.isArray(packet.corpseVisuals)){corpseVisuals=packet.corpseVisuals;return}
  if(packet.health){health.receive(packet.health,packet.viewSeq);coach.panel('health',health.shown());return}
  if(packet.sheet){career.receive(packet.sheet);coach.panel('journal',career.shown());return}
- if(packet.inventory){coach.inventory(packet.inventory,pack.shown());pack.receive(packet.inventory);return}
+ if(packet.inventory){coach.inventory(packet.inventory,pack.shown());if(vanWorkshop.shown())vanWorkshop.receive(packet.inventory);else pack.receive(packet.inventory);return}
  if(packet.reloadSources){reloadChoices.receive(packet.reloadSources);return}
- if(packet.receipt){const r=packet.receipt;const key=String(r.commandId??r.id??'');if(!key||!uiReceipts.has(key)){if(key){uiReceipts.add(key);while(uiReceipts.size>64)uiReceipts.delete(uiReceipts.values().next().value!)};uiPlay(r.code==='OK'?'confirm':r.code==='INTERRUPTED'?'tap':'deny')}coach.receipt(r);pack.receipt(r);return}
+ if(packet.receipt){const r=packet.receipt;const key=String(r.commandId??r.id??'');if(!key||!uiReceipts.has(key)){if(key){uiReceipts.add(key);while(uiReceipts.size>64)uiReceipts.delete(uiReceipts.values().next().value!)};uiPlay(r.code==='OK'?'confirm':r.code==='INTERRUPTED'?'tap':'deny')}coach.receipt(r);vanWorkshop.receipt(r);pack.receipt(r);return}
  if(packet.tiles){
   motionSerial=packet.tiles.serial;predictor.invalidate()
   scene=receiveTiles(scene,decodeTiles(packet.tiles))
@@ -436,6 +453,7 @@ function connectSession(url:string,region:string,epoch:number,proof?:string){
   predictor.suspend(performance.now())
   conflictUntil=performance.now()+2400
   conflictText=packet.conflict==='context'?'Действие изменилось · выберите снова':packet.conflict==='room'?'Действие отменено • состояние объекта изменилось':packet.conflict==='door'?'Дверь уже сдвинули':'Обыск отменён • содержимое уже изменилось'
+  if(vanWorkshop.shown())vanWorkshop.fail(conflictText)
   return
  }
  const state=snapshots.read(packet)
@@ -459,7 +477,8 @@ function connectSession(url:string,region:string,epoch:number,proof?:string){
  const fresh=stream(w.events)
  const attacked=fresh.some(a=>a.type==='hurt'&&dist(a,actor)<.5&&a.level===actor.level)
  pack.update(actor.hp,w.t,attacked)
- pack.dock(!showMap&&!help.shown()&&!health.shown()&&!career.shown()&&!ambience.shown()&&!party.shown()&&!actor.vital.deceased,actor.hp,actor.carry.massG,actor.carry.comfortG)
+ vanWorkshop.update(w,id,attacked)
+ pack.dock(!vanWorkshop.shown()&&!showMap&&!help.shown()&&!health.shown()&&!career.shown()&&!ambience.shown()&&!party.shown()&&!actor.vital.deceased,actor.hp,actor.carry.massG,actor.carry.comfortG)
  if(attacked)career.close()
  for(const a of fresh)fx.play(w,id,angle,a)
  localSfx.update(w,id,angle,performance.now(),document.hidden)
@@ -507,7 +526,7 @@ function contextBusy(p:World['players'][string]){
 function readContext(){
  const p=w.players[id]
  const present=!!(p?.online&&p.hp>0&&!p.vital.down&&!p.vital.deceased&&!contextBusy(p)&&
-  !w.mobs.some(z=>z.grab?.target===id)&&!showMap&&!document.hidden&&!pack.shown()&&!health.shown()&&!career.shown())
+  !w.mobs.some(z=>z.grab?.target===id)&&!showMap&&!document.hidden&&!vanWorkshop.shown()&&!pack.shown()&&!health.shown()&&!career.shown())
  const allowed=present&&!!w.geo?.interiors&&!inVan(w,id)&&!p.track
  // The same nearby list is reused for HUD primary/alternatives and open
  // menu. Do not separately recompute it for each row or render frame.
@@ -547,6 +566,7 @@ function submitContext(ticket:PrimaryTicket){
   else contextFeedback(ticket.reason)
   return
  }
+ if(ticket.context===contextId('van-hood',w.sites[1].id)){openVanWorkshop();return}
  if(ticket.intent){submitRoomIntent(ticket.intent);return}
  send('KeyE',ticket)
 }
@@ -572,6 +592,11 @@ onkeydown=e=>{
  // Tab inside this region is real keyboard navigation, not bag toggling.
  if((mapInterface.owns(e.target)||field.owns(e.target)||usePrompt.owns(e.target)||help.owns(e.target)||coach.owns(e.target)||e.target===$('leaveSession')||e.target===claimProfile||e.target===$('cancelReconnect')||e.target===$('ambienceStart')||e.target===$('ambienceHud'))&&['Enter','Space','Tab'].includes(raw)){
   if(e.repeat&&raw!=='Tab')e.preventDefault()
+  return
+ }
+ if(vanWorkshop.shown()){
+  if(raw==='Escape'||code==='KeyE'){e.preventDefault();if(!e.repeat)vanWorkshop.close(true)}
+  else if(!['Tab','Enter','Space','ArrowUp','ArrowDown'].includes(raw))e.preventDefault()
   return
  }
  if(e.repeat){
@@ -684,7 +709,7 @@ onkeyup=e=>{
  const code=bindings.canonical(e.code),held=!!code&&keys.has(code)
  if(code)keys.delete(code)
  if(pack.shown()&&held){send();return}
- if(help.shown()||pack.shown()||career.shown()||health.shown()||ambience.shown()||party.shown())return
+ if(vanWorkshop.shown()||help.shown()||pack.shown()||career.shown()||health.shown()||ambience.shown()||party.shown())return
  if(code==='KeyE'){
   const tap=actions.release()
   if(tap?.value)submitContext(tap.value)
@@ -708,7 +733,7 @@ canvas.onmousemove=e=>{
 canvas.oncontextmenu=e=>e.preventDefault()
 canvas.onmousedown=e=>{
  mouse={x:e.clientX,y:e.clientY}
- if(document.hidden||showMap||actions.visible()||reloadChoices.visible()||pack.shown()||career.shown()||health.shown()||ambience.shown()||party.shown())return
+ if(document.hidden||showMap||vanWorkshop.shown()||actions.visible()||reloadChoices.visible()||pack.shown()||career.shown()||health.shown()||ambience.shown()||party.shown())return
  if(e.button===2){actions.cancelPending();e.preventDefault();aiming=true;send()}
  else if(e.button===0){actions.cancelPending();send('hit')}
 }
