@@ -42,7 +42,15 @@ export async function playtest({world,port,viewport={width:1280,height:720}},run
     // Killing the actual dev server intentionally interrupts its running HTTP
     // resources. Only the exact reset message during this explicit test window
     // is expected; all application exceptions and other console errors fail.
-    if((restartInProgress||performance.now()<restartWindow)&&text==='Failed to load resource: net::ERR_CONNECTION_RESET'){expectedDisconnects++;return}
+    const restarting=restartInProgress||performance.now()<restartWindow
+    // Reconnecting browsers can briefly try the same local game endpoint
+    // while this intentional restart has no listener. Suppress only these
+    // transport-level Chromium errors, never application exceptions.
+    const expectedSocket=text.startsWith("WebSocket connection to 'ws://127.0.0.1:"+port+"/play?")&&
+      (text.endsWith("failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED")||
+       text.endsWith("failed: Error in connection establishment: net::ERR_CONNECTION_RESET")||
+       text.endsWith("failed: WebSocket is closed before the connection is established."))
+    if(restarting&&(text==='Failed to load resource: net::ERR_CONNECTION_RESET'||expectedSocket)){expectedDisconnects++;return}
     errors.push(text)
    })
    if(id)await page.addInitScript(({slot,id,region,large})=>{
@@ -95,7 +103,7 @@ export async function playtest({world,port,viewport={width:1280,height:720}},run
    if(options.enter!==false)await view.enter()
    return view
   }
-  await run({open,read:()=>JSON.parse(readFileSync(file,'utf8')),restart:async()=>{check();restartInProgress=true;try{await stop();await start()}finally{restartWindow=performance.now()+1500;restartInProgress=false}}})
+  await run({open,read:()=>JSON.parse(readFileSync(file,'utf8')),restart:async(during)=>{check();restartInProgress=true;try{await stop();if(during)await during();await start()}finally{restartWindow=performance.now()+1500;restartInProgress=false}}})
   check()
   if(expectedDisconnects)console.log('Intentional server restart resource resets:',expectedDisconnects)
   console.log('Chromium '+browser.version()+' • профилей '+pages.length+' • исключений и ошибок консоли нет')

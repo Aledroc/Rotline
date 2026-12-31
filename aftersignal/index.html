@@ -25,6 +25,15 @@ footer{position:absolute;bottom:4%;right:4%;font:13px monospace;letter-spacing:2
 #place{display:block;min-height:44px;margin:14px 0}#earth p{font-size:14px;margin:12px 0}
 @media(max-height:760px){h1{font-size:58px;margin:12px 0}p{margin:8px 0}}
 #hud.mapOpen{display:none}
+#clock{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:.45em;max-width:48vw;pointer-events:auto}
+#leaveSession{padding:.42em .6em;font:600 .78em/1.1 Arial;letter-spacing:normal;color:#e4d8ba;background:#203438;border-color:#58736b;white-space:nowrap}
+#leaveSession:hover,#leaveSession:focus-visible{color:#fff3d4;border-color:#ffbf6a}
+#start [inert]{opacity:.64;pointer-events:none}
+#cancelReconnect{margin-top:5px;color:#d9cbaa}
+#cancelReconnect[hidden]{display:none}
+body.large #clock{max-width:48vw}
+body.large #bag{top:155px}
+@media(max-width:700px){#clock{padding:10px 12px;max-width:46vw;font-size:12px}#leaveSession{font-size:12px}#bag{top:135px}}
 #start{overflow:auto;align-items:safe center}
 #earth{max-height:92vh;overflow:auto}
 #earth[open]{align-items:safe center}
@@ -119,9 +128,10 @@ body.large #keys{font-size:1.31rem;padding:10px 24px}
 <button id="choose"></button>
 <button id="survivalRules" aria-haspopup="dialog">Условия мира</button>
 <button id="enter">Войти в мир &nbsp; →</button>
+<button id="cancelReconnect" hidden>Отменить повторный вход</button>
 <p id="info">Учебный район · Тестовая геометрия · Совместный мир</p></section>
 <footer><button id="sources">Авторы и источники</button>18:20 &nbsp; // &nbsp; ДЕНЬ 01</footer></div>
-<div id="hud" hidden><aside id="task"></aside><aside id="clock"></aside><aside id="keys">WASD движение · Shift бег · E действие / удержать — выбор · Alt подсветка · G шум · ПКМ прицел · ЛКМ бой · Пробел толчок · R зарядить / удержать — выбор · H здоровье · 5 бинт · T сон · F свет · Q/X камера · I инвентарь · J навыки · Z тихий шаг · Tab сводка · M карта · F2 текст</aside><aside id="use" aria-label="Действие рядом"></aside><aside id="bag"></aside><aside id="actions" aria-label="Действия рядом" hidden></aside><aside id="reloadChoices" aria-label="Источник перезарядки" hidden></aside></div>
+<div id="hud" hidden><aside id="task"></aside><aside id="clock"><span id="clockText"></span><button id="leaveSession" type="button" aria-label="Выйти в главное меню" title="Выйти в главное меню">Меню</button></aside><aside id="keys">WASD движение · Shift бег · E действие / удержать — выбор · Alt подсветка · G шум · ПКМ прицел · ЛКМ бой · Пробел толчок · R зарядить / удержать — выбор · H здоровье · 5 бинт · T сон · F свет · Q/X камера · I инвентарь · J навыки · Z тихий шаг · Tab сводка · M карта · F2 текст</aside><aside id="use" aria-label="Действие рядом"></aside><aside id="bag"></aside><aside id="actions" aria-label="Действия рядом" hidden></aside><aside id="reloadChoices" aria-label="Источник перезарядки" hidden></aside></div>
 <button id="injuryHint" hidden type="button" aria-label="Открыть здоровье"></button>
 <dialog id="rulesWindow" class="personUI" aria-labelledby="rulesHeading">
  <header><h2 id="rulesHeading">Условия мира</h2><button class="dismiss" id="closeRules" aria-label="Закрыть условия">×</button></header>

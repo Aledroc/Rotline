@@ -1,5 +1,6 @@
 import {newId} from './uuid.ts'
 import {snapshotReader} from './network/snapshots.ts'
+import {RecoveryPlan,ReceiveWatch} from './network/recovery.ts'
 import type {CorpseVisual} from './infected/corpses.ts'
 import {gameRules} from './survival/rules.ts'
 import {healthPanel} from './survival/panel.ts'
@@ -165,6 +166,36 @@ function openHealth(){
  health.open()
 }
 $('injuryHint').onclick=openHealth
+const recovery=new RecoveryPlan()
+let retryTimer:number|undefined,finishSession:((code:number)=>void)|undefined,pageLeaving=false
+function lockSessionMenu(locked:boolean){
+ for(const id of ['choose','customize','survivalRules','mechanic','medic'])$(id).toggleAttribute('inert',locked)
+}
+function showSessionMenu(code:number){
+ const enter=$('enter') as HTMLButtonElement
+ enter.disabled=false;enter.textContent='Войти в мир  →'
+ $('cancelReconnect').hidden=true;lockSessionMenu(false)
+ $('start').style.display='flex';$('hud').hidden=true;$('osmCredit').hidden=true;$('injuryHint').hidden=true
+ $('info').textContent=code===1000?'Сеанс завершён. Можно войти снова.':code===4005?'Проверьте условия мира. Их уже задал другой игрок.':code===4004?'Проверьте профессию и код сборки.':code===4006?'Нет безопасной свободной точки появления. Попробуйте позже.':code===4001?'Герой уже в игре или достигнут предел сервера. Попробуйте позже.':
+  code===4002?'Район не найден. Проверьте точку на суше.':
+  code===4003?'Не удалось загрузить сохранение или снимок. Попробуйте позже.':'Связь потеряна. Войдите снова.'
+ if(!pageLeaving&&!document.hidden)void rules.refresh()
+}
+function cancelSession(){
+ recovery.cancel()
+ if(retryTimer!==undefined){window.clearTimeout(retryTimer);retryTimer=undefined}
+ const finish=finishSession
+ if(finish)finish(1000)
+ else showSessionMenu(1000)
+}
+$('leaveSession').onclick=cancelSession
+$('cancelReconnect').onclick=cancelSession
+window.addEventListener('pagehide',()=>{
+ // Navigation/exit opts out; a back-forward-cache page does not silently rejoin.
+ pageLeaving=true
+ if(finishSession||retryTimer!==undefined)cancelSession()
+})
+window.addEventListener('pageshow',()=>{pageLeaving=false})
 $('enter').onclick=async()=>{
  const enter=$('enter') as HTMLButtonElement
  if(enter.disabled)return
@@ -174,25 +205,64 @@ $('enter').onclick=async()=>{
   $('info').textContent='Условия недоступны. Проверьте район и соединение.'
   return
  }
- keys.clear();actions.close();bag=false;showMap=showFloor=false;scene=undefined;mapView.zoom=selected()===TRAINING?6:1;mapView.x=mapView.y=0;mapView.directions=undefined
+ const region=selected(),epoch=recovery.begin()
+ // Capture the exact world/profile once. A retry never changes region, role or
+ // permissions and never resends an old action/receipt/held input.
+ const url=(location.protocol==='https:'?'wss://':'ws://')+location.host+'/play?region='+encodeURIComponent(region)+'&id='+id+'&build='+roster.code()+rules.query()+'&control=2&snapshot=1'+(predictionEnabled?'&motion=1':'')+(interestEnabled?'&aoi=1':'')+(corpseEnabled?'&corpses=1':'')
+ connectSession(url,region,epoch)
+}
+function connectSession(url:string,region:string,epoch:number){
+ if(!recovery.active(epoch))return
+ const enter=$('enter') as HTMLButtonElement
+ enter.disabled=true;enter.textContent=recovery.established(epoch)?'Восстанавливаем связь…':'Входим в мир…'
+ $('cancelReconnect').textContent=recovery.established(epoch)?'Отменить повторный вход':'Отменить вход'
+ $('cancelReconnect').hidden=false;lockSessionMenu(true)
+ keys.clear();aiming=false;actions.close();bag=false;showMap=showFloor=false;scene=undefined;mapView.zoom=region===TRAINING?6:1;mapView.x=mapView.y=0;mapView.directions=undefined
  $('hud').classList.remove('mapOpen')
  ac??=new AudioContext();ac.resume()
  const stream=newCues(),fx=contacts(ac)
  const motor=ac.createOscillator(),volume=ac.createGain()
- let welcomed=0
+ let welcomed=0,finished=false
  motor.frequency.value=64
  volume.gain.value=0
  motor.connect(volume).connect(ac.destination)
  motor.start()
  controlSeq=0;lastControlPacket=undefined;corpseVisuals=[];resetPresentation();predictor.reset();motionSerial=0
- ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/play?region='+encodeURIComponent(selected())+'&id='+id+'&build='+roster.code()+rules.query()+'&control=2&snapshot=1'+(predictionEnabled?'&motion=1':'')+(interestEnabled?'&aoi=1':'')+(corpseEnabled?'&corpses=1':''))
- const socket=ws
- const snapshots=snapshotReader(()=>{if(socket.readyState===1)socket.send(JSON.stringify({type:'SnapshotRefresh'}))})
+ ws=new WebSocket(url)
+ const socket=ws,watch=new ReceiveWatch(performance.now())
+ const snapshots=snapshotReader(()=>{if(!finished&&socket.readyState===1)socket.send(JSON.stringify({type:'SnapshotRefresh'}))})
  const heartbeat=window.setInterval(()=>{
-  if(ws===socket&&socket.readyState===1&&!document.hidden&&socket.bufferedAmount===0&&lastControlPacket)sendControl(lastControlPacket)
+  if(finished||ws!==socket)return
+  if(watch.pulse(performance.now(),document.hidden,recovery.established(epoch)?12000:30000)){finish(4000);return}
+  if(socket.readyState===1&&!document.hidden&&socket.bufferedAmount===0&&lastControlPacket)sendControl(lastControlPacket)
  },100)
+ function finish(code:number){
+  if(finished)return
+  finished=true;window.clearInterval(heartbeat)
+  if(socket.readyState<2)try{socket.close(code===1000?1000:4000,code===1000?'Leaving':'Receive timeout')}catch{}
+  motor.stop();volume.disconnect();fx.close()
+  if(ws!==socket)return
+  finishSession=undefined
+  // Existing queued/held actions and prediction never cross transports. The
+  // server's close path decides whether a previously sent action committed.
+  keys.clear();aiming=false;lastControlPacket=undefined;corpseVisuals=[];resetPresentation();predictor.reset();motionSerial=0
+  bag=false;showMap=showFloor=false;actions.close();usePrompt.clear();reloadChoices.close()
+  health.reset();roster.reset();career.close();pack.reset()
+  $('start').style.display='flex';$('hud').hidden=true;$('osmCredit').hidden=true;$('injuryHint').hidden=true
+  const retry=recovery.lost(epoch,code)
+  if(!retry){showSessionMenu(code);return}
+  enter.disabled=true;enter.textContent='Восстанавливаем связь…'
+  $('cancelReconnect').textContent='Отменить повторный вход';$('cancelReconnect').hidden=false;lockSessionMenu(true)
+  $('info').textContent='Связь потеряна · повторный вход '+retry.attempt+'/'+retry.total+'. Состояние придёт с сервера.'
+  retryTimer=window.setTimeout(()=>{
+   retryTimer=undefined
+   if(recovery.active(epoch))connectSession(url,region,epoch)
+  },retry.delay)
+ }
+ finishSession=finish
  ws.onmessage=e=>{
- if(ws!==socket)return
+ if(finished||ws!==socket||!recovery.active(epoch))return
+ watch.received(performance.now())
  const packet=JSON.parse(e.data)
  if(Array.isArray(packet.corpseVisuals)){corpseVisuals=packet.corpseVisuals;return}
  if(packet.health){health.receive(packet.health,packet.viewSeq);return}
@@ -222,6 +292,7 @@ $('enter').onclick=async()=>{
   bindScene(w,scene)
  }
  captureVisual()
+ if(!welcomed){recovery.confirm(epoch);$('cancelReconnect').hidden=true;lockSessionMenu(false)}
  $('start').style.display='none';$('hud').hidden=false
  const actor=w.players[id]
  if(welcomed!==actor.vital.life){roster.sync(actor.profile);welcomed=actor.vital.life;send()}
@@ -235,16 +306,7 @@ $('enter').onclick=async()=>{
  volume.gain.setTargetAtTime(cooling(w)?.045*proximity:0,ac.currentTime,.12)
  draw()
  }
- ws.onclose=e=>{
-  window.clearInterval(heartbeat);lastControlPacket=undefined;corpseVisuals=[];resetPresentation();predictor.reset();motionSerial=0
-  health.reset();roster.reset();career.close();pack.reset();actions.close();usePrompt.clear();reloadChoices.close();motor.stop();volume.disconnect();fx.close();$('start').style.display='flex'
-  $('hud').hidden=true;$('osmCredit').hidden=true
-  enter.disabled=false;enter.textContent='Войти в мир  →'
-  void rules.refresh()
-  $('info').textContent=e.code===4005?'Проверьте условия мира. Их уже задал другой игрок.':e.code===4004?'Проверьте профессию и код сборки.':e.code===4006?'Нет безопасной свободной точки появления. Попробуйте позже.':e.code===4001?'Герой уже в игре или достигнут предел сервера. Откройте новую вкладку.':
-   e.code===4002?'Район не найден. Проверьте точку на суше.':
-   e.code===4003?'Не удалось загрузить сохранение или снимок. Попробуйте позже.':'Связь потеряна. Войдите снова.'
- }
+ ws.onclose=e=>finish(e.code)
 }
 const matrix=new Matrix()
 function vector(x:number,y:number){return matrix.applyInverse({x,y})}
@@ -341,7 +403,7 @@ window.addEventListener('resize',()=>{if(w&&!$('hud').hidden)draw();send()})
 onkeydown=e=>{
  // Native Enter/Space activate a focused HUD action button exactly once.
  // Tab inside this region is real keyboard navigation, not bag toggling.
- if(usePrompt.owns(e.target)&&['Enter','Space','Tab'].includes(e.code)){
+ if((usePrompt.owns(e.target)||e.target===$('leaveSession')||e.target===$('cancelReconnect'))&&['Enter','Space','Tab'].includes(e.code)){
   if(e.repeat&&e.code!=='Tab')e.preventDefault()
   return
  }
@@ -826,7 +888,7 @@ function drawFrame(updateHud:boolean){
  if(updateHud){
  const minutes=(1100+Math.floor(w.t/50))%1440
  const count=Object.values(w.players).filter(a=>a.online).length
- $('clock').textContent=[Math.floor(minutes/60),minutes%60].map(n=>String(n).padStart(2,'0')).join(':')+'   •   ♥ '+Math.ceil(p.hp)+'   •   '+(w.roomCapacity?count+'/'+w.roomCapacity:'Игроков: '+count)
+ $('clockText').textContent=[Math.floor(minutes/60),minutes%60].map(n=>String(n).padStart(2,'0')).join(':')+'   •   ♥ '+Math.ceil(p.hp)+'   •   '+(w.roomCapacity?count+'/'+w.roomCapacity:'Игроков: '+count)
  $('task').innerHTML='<b>87,4 МГц　/　ЗЕЛЁНАЯ ЛАМПА</b>\n'+goal.text+'\n'+(w.sent?(w.spoiled?'«Партия нагрелась. Принимаю здесь».':'«Вижу вашу лампу. Уже иду».'):(names[goal.i]??"Дом")+' · '+Math.round(dist(p,goal.p))+' м')
  const home=p.level===0&&dist(p,w.sites[0])<=2.6
  const watts=loadWatts(w)

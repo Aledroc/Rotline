@@ -38,6 +38,7 @@ import {makeSimDetail,simStages} from './profiling/sim-detail.ts'
 import {roomSnapshots} from './network/snapshots.ts'
 import {interestGroups,roomInterests,selectInterest,type InterestViewer} from './network/interest.ts'
 import {periodicCheckpoints} from './persistence/checkpoints.ts'
+import {installSocketLeases,leaseOptions,defaultLease} from './network/socket-lease.ts'
 const profiler=createTickProfiler()
 const profileSim=process.env.ROTLINE_PROFILE_SIM==='1'
 // 0/omitted means no fixed admission cap. A host may impose a measured capacity.
@@ -78,6 +79,8 @@ const server=createServer(async (req,res)=>{
  else res.writeHead(404).end()
 })
 const sockets=new WebSocketServer({server,path:'/play',maxPayload:1024,perMessageDeflate:{threshold:1024,serverNoContextTakeover:true}})
+installSocketLeases(sockets,leaseOptions(Number(process.env.ROTLINE_WS_LEASE_PROBE_MS??defaultLease.probeMs),
+ Number(process.env.ROTLINE_WS_LEASE_TIMEOUT_MS??defaultLease.timeoutMs)))
 function validPlace(key:string){
  if(!key||Object.hasOwn(regions,key))return true
  if(!/^[a-z0-9.,~-]{1,60}$/.test(key))return false
@@ -187,6 +190,7 @@ function join(ws:import('ws').WebSocket,req:import('node:http').IncomingMessage)
  if(predicts){motionClients.add(ws);motionClientCount++}
  let last=-1,lastRoute=-5
  ws.on('message',raw=>{
+ if(clients.get(ws)!==id)return
  try{
  const message=JSON.parse(raw.toString())
  if(!message||typeof message!=='object')return
@@ -326,7 +330,7 @@ function join(ws:import('ws').WebSocket,req:import('node:http').IncomingMessage)
   return
  }
  })
- ws.on('close',()=>{interestClients.delete(ws);interestSent.delete(ws);if(interestClients.size<2)interests.reset();if(motionClients.delete(ws))motionClientCount--;stopInventory(w,id);disconnect(w,id);clients.delete(ws);inputs.delete(id);p.online=false;p.aiming=false;p.wake=0;delete p.job;delete p.push;w.offers=w.offers.filter(o=>o.from!==id&&o.to!==id);dropCargo(w,id);if(w.driver===id)w.driver='';save();if(!clients.size)rooms.delete(key)})
+ ws.once('close',()=>{if(clients.get(ws)!==id)return;interestClients.delete(ws);interestSent.delete(ws);if(interestClients.size<2)interests.reset();if(motionClients.delete(ws))motionClientCount--;stopInventory(w,id);disconnect(w,id);clients.delete(ws);inputs.delete(id);p.online=false;p.aiming=false;p.wake=0;delete p.job;delete p.push;w.offers=w.offers.filter(o=>o.from!==id&&o.to!==id);dropCargo(w,id);if(w.driver===id)w.driver='';save();if(!clients.size)rooms.delete(key)})
 }
 function step(){
  if(!inputs.size)return
