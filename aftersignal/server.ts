@@ -5,6 +5,7 @@ import {decodeProfile} from './characters/creation.ts'
 import {pickBonus,staffInfo} from './characters/growth.ts'
 import {limited,type Profile} from './characters/catalog.ts'
 import {commonFrame,worldFrame} from './inventory/public.ts'
+import {localMotionGrant} from './network/local-motion-grant.ts'
 import {isHitZone} from './infected/body.ts'
 import {beginInventory,byCommand,stopInventory,validRequest} from './inventory/commands.ts'
 import {view as inventoryView} from './inventory/access.ts'
@@ -136,6 +137,9 @@ let dirty=false
 let lastWall=performance.now()
 const clients=new Map<import('ws').WebSocket,string>()
 const compactClients=new WeakSet<import('ws').WebSocket>()
+const motionClients=new WeakSet<import('ws').WebSocket>()
+const noGraspTargets=new Set<string>()
+let motionClientCount=0
 const snapshotSent=new WeakMap<import('ws').WebSocket,number>()
 const snapshots=roomSnapshots()
 // Номера команд относятся только к текущему соединению и никогда не попадают в мир.
@@ -165,7 +169,9 @@ function join(ws:import('ws').WebSocket,req:import('node:http').IncomingMessage)
  const tiles=scene?streamState():undefined
  inputs.set(id,{x:0,y:0,run:false,slow:false,tiles})
  const heartbeat=url.searchParams.get('control')==='2'
+ const predicts=heartbeat&&url.searchParams.get('motion')==='1'&&process.env.ROTLINE_LOCAL_PREDICTION!=='0'
  if(heartbeat)heartbeatAt.set(ws,performance.now())
+ if(predicts){motionClients.add(ws);motionClientCount++}
  let last=-1,lastRoute=-5
  ws.on('message',raw=>{
  try{
@@ -297,7 +303,7 @@ function join(ws:import('ws').WebSocket,req:import('node:http').IncomingMessage)
   return
  }
  })
- ws.on('close',()=>{stopInventory(w,id);disconnect(w,id);clients.delete(ws);inputs.delete(id);p.online=false;p.aiming=false;p.wake=0;delete p.job;delete p.push;w.offers=w.offers.filter(o=>o.from!==id&&o.to!==id);dropCargo(w,id);if(w.driver===id)w.driver='';save();if(!clients.size)rooms.delete(key)})
+ ws.on('close',()=>{if(motionClients.delete(ws))motionClientCount--;stopInventory(w,id);disconnect(w,id);clients.delete(ws);inputs.delete(id);p.online=false;p.aiming=false;p.wake=0;delete p.job;delete p.push;w.offers=w.offers.filter(o=>o.from!==id&&o.to!==id);dropCargo(w,id);if(w.driver===id)w.driver='';save();if(!clients.size)rooms.delete(key)})
 }
 function step(){
  if(!inputs.size)return
@@ -343,6 +349,8 @@ function step(){
  const snapshot=snapshots.capture(msg,w.t,compactEnabled)
  if(profiler)profiler.sample('frame',performance.now()-commonStart)
  const networkStart=profiler?performance.now():0
+ const graspTargets=motionClientCount?new Set<string>():noGraspTargets
+ if(motionClientCount)for(const m of w.mobs)if(m.grasp)graspTargets.add(m.grasp.target)
  for(const [ws,id] of clients){
   if(ws.readyState!==1||ws.bufferedAmount>=65536)continue
   const input=inputs.get(id)!
@@ -373,7 +381,8 @@ function step(){
   const frameStart=profiler?performance.now():0
   const delta=compactClients.has(ws)&&snapshot
   const prefix=delta?(delta.compactFor(snapshotSent.get(ws))??delta.full):msg
-  const frame=worldFrame(w,id,prefix,applied.get(ws),roomCapacity)
+  const ack=applied.get(ws),motion=motionClients.has(ws)&&performance.now()-(heartbeatAt.get(ws)??-Infinity)<250?localMotionGrant(w,id,input,ack,graspTargets):undefined
+  const frame=worldFrame(w,id,prefix,ack,roomCapacity,motion)
   if(profiler){profiler.sample('frame',performance.now()-frameStart);profiler.wire(Buffer.byteLength(frame))}
   ws.send(frame)
   if(delta)snapshotSent.set(ws,w.t)
@@ -416,3 +425,4 @@ setInterval(()=>{
 const port=Number(process.env.PORT||process.env.SERVER_PORT||(production?10178:5173))
 const host=process.env.BIND_HOST||(production?'0.0.0.0':'127.0.0.1')
 server.listen(port,host,()=>console.log('Rotline • http://'+host+':'+port))
+

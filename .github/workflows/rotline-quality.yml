@@ -37,13 +37,14 @@ jobs:
       - name: Scenario 2 - cooperative route and recovery
         if: success() || failure()
         run: npm run test:route
-      - name: Scenario 3 - confirmed interpolation in Chromium and Wispbyte
+      - name: Scenario 3 - bounded local prediction in Chromium and Wispbyte
         if: success() || failure()
         run: |
           export WEBVIEW=$(node --input-type=module -e "import {chromium} from 'playwright'; console.log(chromium.executablePath())")
           test -x "$WEBVIEW"
           mkdir -p "${RUNNER_TEMP}/rotline-screens"
           MAP_OUT="${RUNNER_TEMP}/rotline-screens" npm run test:browser
+          MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-prediction-visual.mjs
           host_root=$(node tools/wispbyte.mjs | tail -1)
           test -d "$host_root"
           tar -cf "${RUNNER_TEMP}/rotline-host.tar" -C "$host_root" .

@@ -53,12 +53,13 @@ import {regions,layout} from './regions.ts'
 import {intersection} from './geometry.ts'
 import {bindScene,carFits,onMap,change,doorwayFree,isOpen,nearbyDoor,planAt,sceneOf,setOpen,siteFor,traversable,
  type GeoState,type GeoSite,type Scene,type Position,type Landmark} from './worldgen/scene.ts'
-import {nextSurface,type Track} from './worldgen/transport.ts'
+import type {Track} from './worldgen/transport.ts'
+import {moveInScene,movementTarget,movementHz,ordinaryWalk} from './worldgen/locomotion.ts'
 import {roleName} from './worldgen/roles.ts'
 import {stream} from './worldgen/spatial.ts'
-import {canAdvance,type RegionStream} from './worldgen/sync.ts'
+import type {RegionStream} from './worldgen/sync.ts'
 import data from './data.json' with {type:'json'}
-export const cfg={version:20,hz:20,walk:3.6,run:6,drive:12,reach:2.6,attack:12}
+export const cfg={version:20,hz:movementHz,walk:ordinaryWalk,run:6,drive:12,reach:2.6,attack:12}
 export type Point={x:number,y:number}
 export const dist=(a:Point,b:Point)=>Math.hypot(a.x-b.x,a.y-b.y)
 import {localNames,fieldSupplies} from './worldgen/scenario.ts'
@@ -119,23 +120,12 @@ export function visible(w:World,a:Position,b:Position,windows=true){
 }
 export function move(w:World,p:Position,d:Point,speed:number,car=false,tiles?:RegionStream,cart=false){
  if(!d.x&&!d.y)return
- const k=speed/cfg.hz/(Math.hypot(d.x,d.y)||1)
- const x=p.x+d.x*k,y=p.y+d.y*k
  if(w.geo){
   const scene=sceneOf(w)
-  if(!scene||tiles&&!canAdvance(tiles,{x,y},car?2.7:.41))return
-  const attempt=(x:number,y:number)=>{
-   const next={x,y,level:p.level}
-   const track=nextSurface(scene,w,p,next,car)
-   if(track===null)return false
-   if(track){
-    if(!onMap(scene,next,car?2.7:.41))return false
-   }else if(car?!carFits(scene,next,{x:1,y:0}):!traversable(scene,w,p.track?next:p,next,cart?'cart':'walk'))return false
-   p.track=track;p.x=x;p.y=y;return true
-  }
-  if(!attempt(x,y)){attempt(x,p.y);attempt(p.x,y)}
+  if(scene)moveInScene(scene,w,p,d,speed,car,cart,tiles,undefined,cfg.hz)
   return
  }
+ const {x,y}=movementTarget(p,d,speed,cfg.hz)
  if(clear(w,{x,y:p.y},car))p.x=x
  if(clear(w,{x:p.x,y},car))p.y=y
 }
@@ -932,4 +922,5 @@ export function district(key:string,scene?:Scene,rules?:Rules){
  checkLots(w)
  return w
 }
+
 

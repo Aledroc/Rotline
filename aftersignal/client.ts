@@ -16,6 +16,8 @@ import {roomMenu} from './interiors/menu.ts'
 import {zoneAt} from './interiors/layout.ts'
 import {floorAt,traversable} from './worldgen/scene.ts'
 import {visualHistory,type VisualEntity,type VisualPoint} from './network/visual-history.ts'
+import {localPrediction,type MotionGrant} from './network/local-prediction.ts'
+import {previewWalk} from './network/preview-walk.ts'
 import {planMap,guideTo} from './interiors/map.ts'
 import {localNames} from './worldgen/scenario.ts'
 import {reloadLabel} from './reload.ts'
@@ -62,7 +64,7 @@ textSize(localStorage.getItem('large')==='true')
 $('scale').onclick=()=>textSize(!document.body.classList.contains('large'))
 const slot=new URLSearchParams(location.search).get('player')
 const id=slot?(localStorage['after-'+slot]??=newId()):(sessionStorage.player??=newId())
-let w:World&{roomCapacity?:number},ws:WebSocket,ac:AudioContext,angle=0,bag=false,zoom=21
+let w:World&{roomCapacity?:number,inputAck?:number,motionGrant?:MotionGrant},ws:WebSocket,ac:AudioContext,angle=0,bag=false,zoom=21
 let mouse={x:0,y:0},aiming=false,lastAimSent=0
 let controlSeq=0,lastControlPacket:object|undefined
 let choice=0
@@ -71,6 +73,9 @@ let scene:Scene|undefined
 let conflictText=''
 let showMap=false,showFloor=false
 const visuals=visualHistory()
+const predictionEnabled=new URLSearchParams(location.search).get('prediction')==='1'
+const predictor=localPrediction()
+let motionSerial=0
 let pictureAt=0,visualFrame=0,lastPaintAt=-Infinity,lastPaintCost=0
 let shownOrigin:Point|undefined
 let visibleCache=new WeakMap<object,boolean>()
@@ -80,16 +85,27 @@ function visualVisible(q:Point){
  if(value!==undefined)return value
  const result=visible(w,w.players[id],q);visibleCache.set(q,result);return result
 }
-function renderPoint(q:VisualPoint){return visuals.pose(q,pictureAt,q===w.players[id]&&aiming)}
+function canPredictLocal(){
+ return predictionEnabled&&!!scene?.warm&&!document.hidden&&!aiming&&!bag&&!showMap&&
+   !actions.visible()&&!reloadChoices.visible()&&!pack.shown()&&!health.shown()&&!career.shown()
+}
+function renderPoint(q:VisualPoint){
+ const view=visuals.pose(q,pictureAt,q===w.players[id]&&aiming)
+ if(q!==w.players[id]||!predictionEnabled)return view
+ const confirmed=visuals.pose(q,pictureAt,true)
+ if(!canPredictLocal())return confirmed
+ const position=predictor.pose(pictureAt,(from,control,ms)=>previewWalk(scene!,w,q,from,control,ms))
+ return position?{x:position.x,y:position.y,motion:confirmed.motion}:confirmed
+}
 function resetPresentation(){
  if(visualFrame)cancelAnimationFrame(visualFrame)
- visualFrame=0;visuals.reset();routeFrame=undefined;shownOrigin=undefined;lastPaintAt=-Infinity
+ visualFrame=0;visuals.reset();predictor.invalidate();routeFrame=undefined;shownOrigin=undefined;lastPaintAt=-Infinity
  visibleCache=new WeakMap()
 }
 function captureVisual(){
  const p=w.players[id],rad=Math.ceil((innerWidth+innerHeight*2)/zoom/4)+12
  const items:VisualEntity[]=[];visibleCache=new WeakMap()
- if(document.hidden||showMap){visuals.reset();return}
+ if(document.hidden||showMap){visuals.reset();predictor.invalidate();return}
  const nearby=(q:VisualPoint)=>dist(p,q)<rad&&(p.level??0)===(q.level??0)&&(p.track?.deck??0)===(q.track?.deck??0)
  for(const [key,a] of Object.entries(w.players))if(key===id||a.online&&nearby(a)&&visualVisible(a)){
   const car=w.driver===key
@@ -103,12 +119,14 @@ function captureVisual(){
  // A door/topology change invalidates every interpolation segment in this view.
  const doors=Object.entries(w.geo?.changes??{}).filter(([,v])=>v.open!==undefined||v.broken!==undefined).map(([k,v])=>[k,v.open??false,v.broken??false]).sort((a,b)=>String(a[0]).localeCompare(String(b[0])))
  const topology=JSON.stringify([w.region,w.version,w.geo?.blocked??[],w.sites.map(s=>s.open),doors])
- visuals.capture(items,performance.now(),topology,(a,b,spec,extra)=>{
+ const capturedAt=performance.now()
+ visuals.capture(items,capturedAt,topology,(a,b,spec,extra)=>{
   // Van and raised road physics have no client-authoritative swept test;
   // interpolate confirmed endpoints only, never extrapolate them.
   if(!scene||!w.geo||spec.kind==='vehicle'||a.track||b.track)return !extra
   return traversable(scene,w,a,b,spec.kind==='cart'?'cart':'walk')
  })
+ if(predictionEnabled)predictor.accept({point:p,tick:w.t,ack:w.inputAck,serial:motionSerial,life:p.vital.life,topology},w.motionGrant,capturedAt)
 }
 const actions=roomMenu($('actions'),intent=>{
  if(ws?.readyState===1)ws.send(JSON.stringify({x:0,y:0,key:'RoomUse',intent}))
@@ -149,8 +167,8 @@ $('enter').onclick=async()=>{
  volume.gain.value=0
  motor.connect(volume).connect(ac.destination)
  motor.start()
- controlSeq=0;lastControlPacket=undefined;resetPresentation()
- ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/play?region='+encodeURIComponent(selected())+'&id='+id+'&build='+roster.code()+rules.query()+'&control=2&snapshot=1')
+ controlSeq=0;lastControlPacket=undefined;resetPresentation();predictor.reset();motionSerial=0
+ ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/play?region='+encodeURIComponent(selected())+'&id='+id+'&build='+roster.code()+rules.query()+'&control=2&snapshot=1'+(predictionEnabled?'&motion=1':''))
  const socket=ws
  const snapshots=snapshotReader(()=>{if(socket.readyState===1)socket.send(JSON.stringify({type:'SnapshotRefresh'}))})
  const heartbeat=window.setInterval(()=>{
@@ -164,20 +182,22 @@ $('enter').onclick=async()=>{
  if(packet.reloadSources){reloadChoices.receive(packet.reloadSources);return}
  if(packet.receipt){pack.receipt(packet.receipt);return}
  if(packet.tiles){
+  motionSerial=packet.tiles.serial;predictor.invalidate()
   scene=receiveTiles(scene,decodeTiles(packet.tiles))
   ws.send(JSON.stringify({type:'MapReady',serial:packet.tiles.serial}))
   return
  }
- if(packet.boundary){boundaryUntil=performance.now()+900;return}
+ if(packet.boundary){predictor.suspend(performance.now());boundaryUntil=performance.now()+900;return}
  if(packet.directions){mapView.directions=packet.directions;return}
  if(packet.conflict){
+  predictor.suspend(performance.now())
   conflictUntil=performance.now()+2400
   conflictText=packet.conflict==='room'?'Действие отменено • состояние объекта изменилось':packet.conflict==='door'?'Дверь уже сдвинули':'Обыск отменён • содержимое уже изменилось'
   return
  }
  const state=snapshots.read(packet)
  if(!state)return
- w=state as unknown as World&{roomCapacity?:number}
+ w=state as unknown as World&{roomCapacity?:number,inputAck?:number,motionGrant?:MotionGrant}
  if(w.geo){
   if(!scene){ws.send(JSON.stringify({type:'MapRefresh'}));return}
   bindScene(w,scene)
@@ -197,7 +217,7 @@ $('enter').onclick=async()=>{
  draw()
  }
  ws.onclose=e=>{
-  window.clearInterval(heartbeat);lastControlPacket=undefined;resetPresentation()
+  window.clearInterval(heartbeat);lastControlPacket=undefined;resetPresentation();predictor.reset();motionSerial=0
   health.reset();roster.reset();career.close();pack.reset();actions.close();reloadChoices.close();motor.stop();volume.disconnect();fx.close();$('start').style.display='flex'
   $('hud').hidden=true;$('osmCredit').hidden=true
   enter.disabled=false;enter.textContent='Войти в мир  →'
@@ -231,10 +251,14 @@ function inventory(){
 function sendControl(packet:object){
  if(ws?.readyState!==1)return
  lastControlPacket=packet
- ws.send(JSON.stringify({...packet,inputSeq:++controlSeq}))
+ const seq=++controlSeq
+ const changed=predictionEnabled&&predictor.record(seq,packet,performance.now())
+ ws.send(JSON.stringify({...packet,inputSeq:seq}))
+ if(changed)schedulePresentation(true)
 }
 function send(key=''){
  if(ws?.readyState!==1||!w||$('hud').hidden)return
+ if(key&&predictionEnabled){predictor.suspend(performance.now());schedulePresentation(true)}
  if(key==='KeyE'&&w.geo?.interiors){
   const option=interaction(w,id)
   if(option&&'intent' in option&&option.intent){
@@ -339,7 +363,7 @@ onkeyup=e=>{
  if(e.code==='KeyR'&&reloadChoices.release())send('KeyR')
  send()
 }
-onblur=()=>{aiming=false;actions.close();reloadChoices.close();keys.clear();send()}
+onblur=()=>{predictor.suspend(performance.now());aiming=false;actions.close();reloadChoices.close();keys.clear();send()}
 document.addEventListener('visibilitychange',()=>{
  aiming=false;actions.close();reloadChoices.close();keys.clear();send()
  if(document.hidden){resetPresentation();ac?.suspend()}
@@ -388,14 +412,15 @@ function paintLabels(){
  c.restore()
 }
 const profile=new URLSearchParams(location.search).has('profile')
-function schedulePresentation(){
- if(visualFrame||document.hidden||showMap||$('hud').hidden||!visuals.active(performance.now()))return
+function presentationActive(now:number){return visuals.active(now)||canPredictLocal()&&predictor.active(now)}
+function schedulePresentation(force=false){
+ if(visualFrame||document.hidden||showMap||$('hud').hidden||!force&&!presentationActive(performance.now()))return
  visualFrame=requestAnimationFrame(now=>{
   visualFrame=0
   if(document.hidden||showMap||$('hud').hidden)return
   // Prefer 60 Hz. A heavy Canvas frame never triggers a busy loop.
   const budget=Math.max(16,Math.min(50,lastPaintCost*1.45))
-  if(now-lastPaintAt>=budget||!visuals.active(now))paintPresentation(false)
+  if(now-lastPaintAt>=budget||!presentationActive(now))paintPresentation(false)
   schedulePresentation()
  })
 }
@@ -408,6 +433,11 @@ function paintPresentation(updateHud:boolean){
   performance.measure('rotline.draw',{start})
   const tag=updateHud?'rotline.snapshot':'rotline.visual'
   performance.measure(tag,{start})
+  const p=w.players[id]
+  if(predictionEnabled&&w.motionGrant&&shownOrigin&&Math.hypot(shownOrigin.x-p.x,shownOrigin.y-p.y)>.001){
+   performance.mark('rotline.predicted',{detail:{x:shownOrigin.x,y:shownOrigin.y,authoritativeX:p.x,authoritativeY:p.y,ack:w.inputAck,seq:controlSeq}})
+   if(performance.getEntriesByName('rotline.predicted').length>3000)performance.clearMarks('rotline.predicted')
+  }
   for(const name of ['rotline.draw',tag])if(performance.getEntriesByName(name).length>3000)performance.clearMeasures(name)
  }
 }
@@ -835,4 +865,5 @@ function drawFrame(updateHud:boolean){
  c.restore()
  }
 }
+
 

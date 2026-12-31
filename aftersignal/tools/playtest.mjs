@@ -28,7 +28,7 @@ export async function playtest({world,port,viewport={width:1280,height:720}},run
  try{
   if(world)writeFileSync(file,JSON.stringify(world))
   await start()
-  browser=await chromium.launch({executablePath,headless:true,timeout:14000})
+  browser=await chromium.launch({executablePath,headless:true,timeout:30000})
   const open=async(slot,id,options={})=>{
    const page=await browser.newPage({viewport,locale:'ru-RU'})
    pages.push(page)
@@ -79,7 +79,8 @@ export async function playtest({world,port,viewport={width:1280,height:720}},run
     await page.keyboard.up('e')
     return page.locator('#actions button')
    }
-   await page.goto('http://127.0.0.1:'+port+'/?profile=1&player='+encodeURIComponent(slot))
+   if(options.beforeGoto)await options.beforeGoto(page)
+   await page.goto('http://127.0.0.1:'+port+'/?profile=1&player='+encodeURIComponent(slot)+(options.query??''))
    if(options.enter!==false)await view.enter()
    return view
   }
@@ -96,3 +97,4 @@ export async function playtest({world,port,viewport={width:1280,height:720}},run
   rmSync(dir,{recursive:true,force:true})
  }
 }
+

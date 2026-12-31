@@ -1,7 +1,7 @@
 /** Version-1 optional snapshot transport. Only the already-sanitized common frame participates in RFC 6902. Per-client data remains ordinary JSON. RFC operations use vendored fast-json-patch 3.1.1 (MIT) without modification. Old clients/servers retain full-snapshot contract. */
 import {compare,applyPatch} from '../vendor/json-patch/index.mjs'
 type JsonObject=Record<string,any>
-const localKeys=['projectiles','events','fires','blood','insights','drops','inputAck','roomCapacity'] as const
+const localKeys=['projectiles','events','fires','blood','insights','drops','inputAck','roomCapacity','motionGrant'] as const
 const metaKeys=['snapshotV1','snapshotTick','snapshotBase','snapshotPatch'] as const
 const own=(o:object,k:string)=>Object.hasOwn(o,k)
 const keyframeTicks=100
@@ -83,3 +83,4 @@ export function snapshotReader(requestRefresh:()=>void=()=>{}){
  }
  return {read}
 }
+
