@@ -1,3 +1,4 @@
+import {newId} from '../uuid.ts'
 import {practice,level,talent} from '../characters/growth.ts'
 import {logistical} from '../characters/work.ts'
 import {freshness} from './climate.ts'
@@ -57,7 +58,7 @@ export function legacyRemains(w:World,body:World['dead'][number]){
 }
 export function initialize(w:World,secret?:string){
  if(!w.store){
-  w.store=ledger(secret??globalThis.crypto.randomUUID())
+  w.store=ledger(secret??newId())
   initialSupplies(w,w.store)
  }
  caravan(w)

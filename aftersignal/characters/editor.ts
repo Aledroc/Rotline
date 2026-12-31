@@ -1,3 +1,4 @@
+import {newId} from '../uuid.ts'
 import {equipment,fields,jobs,limited,look,opposites,palette,points,roles,skillKeys,skills,styles,traitKeys,traits,tutorial,
  type Look,type Profile,type Role} from './catalog.ts'
 import {baseProfile,decodeProfile,encodeProfile,forecast,randomized,rank,validateProfile} from './creation.ts'
@@ -219,7 +220,7 @@ export function editor(id:string,place:()=>string,audio:()=>AudioContext){
  link.onclick=()=>open()
  get('exitCreator').onclick=()=>panel.close()
  panel.onclose=()=>{cancelAnimationFrame(frame);drag=undefined}
- get('randomize').onclick=()=>{draft=randomized(crypto.randomUUID(),lesson());change(tab)}
+ get('randomize').onclick=()=>{draft=randomized(newId(),lesson());change(tab)}
  get('shareBuild').onclick=()=>{
   share.hidden=!share.hidden
   if(share.hidden){summary();return}

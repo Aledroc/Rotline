@@ -23,16 +23,18 @@ import {regions,revision} from './regions.ts'
 import {createServer} from 'node:http'
 import {existsSync,readFileSync,writeFileSync,renameSync,unlinkSync} from 'node:fs'
 import {WebSocketServer} from 'ws'
-import {createServer as vite} from 'vite'
+import {serve} from './http-static.ts'
 import {locationKey,legacyLocationKey} from "./earth.ts"
 import {cfg,give,answer,lootRequest,doorRequest,district,spawnHero,stepRoom,action,type Input,type World} from './sim.ts'
 import {advancePopulationClock} from './infected/population.ts'
 import {createTickProfiler} from './profiling/tick.ts'
 const profiler=createTickProfiler()
-const app=process.env.SIM_ONLY?undefined:await vite({server:{fs:{deny:['**/*.osm.pbf','**/*world.json*','**/.env*','**/.git/**']},middlewareMode:true,hmr:false,ws:{port:Number(process.env.PORT||5173)+10000,host:'127.0.0.1'}},appType:'spa'})
+const production=process.env.NODE_ENV==='production'
+const app=production||process.env.SIM_ONLY?undefined:await (await import('vite')).createServer({server:{fs:{deny:['**/*.osm.pbf','**/*world.json*','**/.env*','**/.git/**']},middlewareMode:true,hmr:false,ws:{port:Number(process.env.PORT||5173)+10000,host:'127.0.0.1'}},appType:'spa'})
 const points=directory(process.env.SAVE||'world.json')
 const server=createServer(async (req,res)=>{
- const url=new URL(req.url||'/','http://localhost')
+ let url:URL
+ try{url=new URL(req.url||'/','http://localhost')}catch{res.writeHead(400).end();return}
  if(url.pathname==='/world-point'){await points(req,res,url);return}
  if(url.pathname==='/world-rules'){
   const key=url.searchParams.get('region')||''
@@ -57,6 +59,7 @@ const server=createServer(async (req,res)=>{
   }catch(error){console.error('Не загружена обзорная карта',error);res.writeHead(503).end()}
   return
  }
+ if(production){serve(req,res,url.pathname);return}
  if(app)app.middlewares(req,res)
  else res.writeHead(404).end()
 })
@@ -342,4 +345,6 @@ setInterval(()=>{
  }
  if(profiler&&rooms.size){profiler.population(rooms.size,clients,mobs);profiler.tick(performance.now()-started)}
 },process.env.SIM_ONLY && process.env.FAST_TEST ? 6 : 1000/cfg.hz)
-server.listen(Number(process.env.PORT||5173),'127.0.0.1',()=>console.log('После сигнала • http://127.0.0.1:'+ (process.env.PORT||5173)))
+const port=Number(process.env.PORT||process.env.SERVER_PORT||(production?10178:5173))
+const host=process.env.BIND_HOST||(production?'0.0.0.0':'127.0.0.1')
+server.listen(port,host,()=>console.log('Rotline • http://'+host+':'+port))
