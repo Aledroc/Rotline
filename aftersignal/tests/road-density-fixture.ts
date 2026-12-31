@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import {district,spawnHero,interaction,type World} from '../sim.ts'
 import {readyActor} from '../inventory/state.ts'
 import {roadDoorPoint,spawnRoadVehicles} from '../worldgen/road-control.ts'
-import {hullOverlap,roadBounds,roadPrototype,type RoadVehicle} from '../worldgen/road-vehicle-state.ts'
+import {hullOverlap,roadBounds,roadPrototype,type RoadVehicle,type RoadVehicleKind} from '../worldgen/road-vehicle-state.ts'
 import {advanceVan,normalizeYaw,vanPhysics,type VanPose} from '../worldgen/van-dynamics.ts'
 import {carObstruction,onMap,traversable,type Scene,type Position} from '../worldgen/scene.ts'
 import {nextSurface} from '../worldgen/transport.ts'
@@ -33,8 +33,8 @@ export function probeDirection(w:World,scene:Scene,vehicle:Position&{yaw?:number
 /** Test/diagnostic ONLY: actual 11 ground-road vehicles plus original van.
  * No fake rectangles, direct driver assignments, or production density
  * override. The same normal placement algorithm must genuinely fit them. */
-export function prepareFleet(w:World,scene:Scene,ids:readonly string[]){
- spawnRoadVehicles(w,scene,11,['sedan']);assert.equal(w.roadVehicles?.length,11,'11 real road poses required for representative 12-car scene')
+export function prepareFleet(w:World,scene:Scene,ids:readonly string[],kinds:readonly RoadVehicleKind[]=['sedan']){
+ spawnRoadVehicles(w,scene,11,kinds);assert.equal(w.roadVehicles?.length,11,'11 real road poses required for representative 12-car scene')
  const van=w.sites[1],s=w.store!;w.fixed=true;s.van.fuel=8000;s.items[s.equipment.auto_01].charge=80
  // Validate original van's existing authored spawn first. If necessary use
  // a nearby actually checked parking point; never overlap the new fleet.
@@ -52,7 +52,7 @@ export function prepareFleet(w:World,scene:Scene,ids:readonly string[]){
  assert.ok(door&&originalInput,'real original van has a clear driving direction')
  const seats=[{id:ids[0],vehicle:'van',point:door,input:originalInput,initial:{x:van.x,y:van.y},fuel:s.van.fuel}]
  for(const [i,v] of w.roadVehicles!.entries()){
-  const input=probeDirection(w,scene,v,v);assert.ok(input,'parked sedan has a real route '+v.id)
+  const input=probeDirection(w,scene,v,v);assert.ok(input,'parked model has a real route '+v.id)
   seats.push({id:ids[i+1],vehicle:v.id,point:roadDoorPoint(v,0),input,initial:{x:v.x,y:v.y},fuel:v.fuelMl})
  }
  for(const slot of seats){if(!slot.id)continue;const p=w.players[slot.id];assert.ok(p);Object.assign(p,slot.point,{track:undefined});assert.match(interaction(w,slot.id)!.label,/Сесть за руль/)}

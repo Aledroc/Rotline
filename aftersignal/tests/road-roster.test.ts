@@ -11,6 +11,7 @@ import {probeDirection,naturalFleet,distance} from './road-density-fixture.ts'
 import {roadFuelFixture} from './road-vehicle-fixture.ts'
 import {roadPumpReason,refuelParkedRoad} from '../inventory/fuel-station.ts'
 import {verify} from '../inventory/ledger.ts'
+import {roomOptions} from '../interiors/actions.ts'
 
 test('four native road prototypes plus the campaign van; actual hatch rear seats, distinct swept bodies and finite independent tanks',()=>{
  const {world:w,scene}=naturalFleet();w.mobs=[];const vehicles=w.roadVehicles!
@@ -34,6 +35,6 @@ test('four native road prototypes plus the campaign van; actual hatch rear seats
 })
 test('hatchback actual OSM fuel pump respects smaller finite tank, not sedan capacity',()=>{
  const {world:w,scene,road:v,station,owner}=roadFuelFixture(['owner','partner']),h={...v,id:'road/hatchback/2',kind:'hatchback' as const,rearPassengers:['',''],fuelMl:roadPrototype('hatchback').tank-1200};w.roadVehicles=[h]
- assert.equal(carObstruction(scene,h,{x:Math.cos(h.yaw),y:Math.sin(h.yaw)},roadBounds(h).halfLength,roadBounds(h).halfWidth),undefined);assert.equal(roadPumpReason(w,owner,station,h),'');const old=w.store!.van.fuel
+ assert.equal(carObstruction(scene,h,{x:Math.cos(h.yaw),y:Math.sin(h.yaw)},roadBounds(h).halfLength,roadBounds(h).halfWidth),undefined);assert.equal(roadPumpReason(w,owner,station,h),'');assert.match(roomOptions(w,owner).find(o=>o.op==='road-refuel:'+h.id)!.label,/Хэтчбек/);const old=w.store!.van.fuel
  assert.equal(refuelParkedRoad(w,owner,station,h),'');assert.equal(h.fuelMl,38000);assert.equal(w.geo!.changes[station.id].fuel?.petrol,6800);assert.equal(roadPumpReason(w,owner,station,h),'Бак заполнен');assert.equal(w.store!.van.fuel,old)
 })

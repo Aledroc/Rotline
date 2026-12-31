@@ -61,7 +61,7 @@ export function spawnRoadVehicles(w:World,scene:Scene,requested=roadParkingTarge
   !parked.some(q=>Math.hypot(q.x-v.x,q.y-v.y)<22||hullOverlap(q,roadBounds(q),v,roadBounds(v)))&&
   carObstruction(scene,v,{x:Math.cos(v.yaw),y:Math.sin(v.yaw)},roadBounds(v).halfLength,roadBounds(v).halfWidth)===undefined&&
   roadPrototype(v.kind).seats.every((_,seat)=>{const p=roadDoorPoint(v,seat);return onMap(scene,p,.41)&&traversable(scene,w,v,p,'walk')})&&
-  [-1,1].some(sign=>[.35,.70,1.05].every(m=>{const q=at(v,m*sign,0);return carObstruction(scene,q,{x:Math.cos(v.yaw),y:Math.sin(v.yaw)},roadBounds(v).halfLength,roadBounds(v).halfWidth)===undefined}))
+  [-1,1].some(sign=>(roadBounds(v).halfLength>2.65?[.35,.70,1.05,1.4,1.75,2.1]:[.35,.70,1.05]).every(m=>{const q={...at(v,m*sign,0),yaw:v.yaw};return carObstruction(scene,q,{x:Math.cos(v.yaw),y:Math.sin(v.yaw)},roadBounds(v).halfLength,roadBounds(v).halfWidth)===undefined&&!parked.some(a=>hullOverlap(a,roadBounds(a),q,roadBounds(v)))&&!hullOverlap(q,roadBounds(v),w.sites[1],vanPhysics)}))
  // Preserve the known useful nearest starter, when a real valid lane exists.
  for(const r of scene.roads.query(around(origin,110))){
   if(!parkingRoad(r))continue
@@ -74,25 +74,39 @@ export function spawnRoadVehicles(w:World,scene:Scene,requested=roadParkingTarge
  }
  choices.sort((a,b)=>a.score-b.score||a.vehicle.x-b.vehicle.x||a.vehicle.y-b.vehicle.y||a.vehicle.yaw-b.vehicle.yaw)
  if(choices[0])parked.push(choices[0].vehicle)
- // The remaining cars are distributed deterministically by road ID, not
- // array iteration order; no parking on motorway/raised/water or in houses.
- // At most 320 road candidates, six poses each; stop as soon as quota met.
+ // Each actual body is entitled to a bounded scan of compatible roads.
+ // A long late truck must not lose all wider roads just because earlier
+ // sedans passed them. Seeded ordering remains stable; role proximity is a
+ // real OSM footprint preference only, never invented facilities/vehicles.
  const seed=scene.map.header.seed,roads=scene.map.roads.filter(parkingRoad).map(r=>({r,score:stream(seed,'road-parking',r.id)()}))
  roads.sort((a,b)=>a.score-b.score||byId(a.r,b.r))
- for(const {r} of roads.slice(0,320)){
-  if(parked.length>=requested)break
-  const random=stream(seed,'road-pose',r.id),side=random()<.5?1:-1
-  for(const fraction of [.25+random()*.12,.48+random()*.12,.70+random()*.12]){
-   if(parked.length>=requested)break
-   const n=parked.length+1,kind=kinds[(n-1)%kinds.length],id='road/'+kind+'/'+n,stock=stream(seed,'road-stock',id)
-   for(const sign of [side,-side]){
-    const v=parkingPose(r,fraction,sign,id,n===1?12000:3000+Math.floor(stock()*15000),n===1?83:55+Math.floor(stock()*41),kind);if(!v)continue
-    // Not isolated empty roads; one car per built vicinity, no fake
-    // parking markers. Building query only during generation, not tick.
-    if(!scene.index.query(around(v,45)).some(b=>b.level===0)||!valid(v))continue
-    parked.push(v);break
+ const nearRole=(r:Road,k:RoadVehicleKind)=>{
+  const roles=k==='ambulance'?['hospital','clinic','pharmacy']:k==='boxtruck'||k==='flatbed'?['warehouse','industrial','garage','car_repair','hardware','factory']:undefined
+  if(!roles)return 0
+  const p={x:(r.a.x+r.b.x)/2,y:(r.a.y+r.b.y)/2}
+  return scene.index.query(around(p,85)).some(b=>b.level===0&&(roles.includes(b.kind)||b.uses.some(u=>roles.includes(u.kind))))?0:1
+ }
+ // Quota is a per-district density budget. Try every selected model once
+ // even if an earlier type has no legal position; never fake a fit or turn
+ // a failed model into another colour of sedan. Old saved poses aren't run.
+ const offset=parked.length
+ for(let slot=offset;slot<requested;slot++){
+  const kind=kinds[slot%kinds.length],model=roadPrototype(kind),n=slot+1,id='road/'+kind+'/'+n
+  const eligible=roads.filter(({r})=>r.width>=model.minRoadWidth&&Math.hypot(r.b.x-r.a.x,r.b.y-r.a.y)>=2*(model.bounds.halfLength+.80))
+   .map(({r,score})=>({r,score,role:nearRole(r,kind)})).sort((a,b)=>a.role-b.role||a.score-b.score||byId(a.r,b.r))
+  let found=false
+  outer:for(const {r} of eligible.slice(0,320)){
+   const random=stream(seed,'road-pose',r.id),side=random()<.5?1:-1
+   for(const fraction of [.25+random()*.12,.48+random()*.12,.70+random()*.12]){
+    const stock=stream(seed,'road-stock',id)
+    for(const sign of [side,-side]){
+     const v=parkingPose(r,fraction,sign,id,n===1?12000:3000+Math.floor(stock()*15000),n===1?83:55+Math.floor(stock()*41),kind);if(!v)continue
+     if(!scene.index.query(around(v,45)).some(b=>b.level===0)||!valid(v))continue
+     parked.push(v);found=true;break outer
+    }
    }
   }
+  if(!found&&kinds.length===1)break
  }
  if(parked.length)w.roadVehicles=parked
 }

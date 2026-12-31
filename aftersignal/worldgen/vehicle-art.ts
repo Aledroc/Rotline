@@ -361,7 +361,7 @@ export function paintSedan(c:CanvasRenderingContext2D,x:number,y:number,zoom:num
 /** Q1.2 native distinct road bodies. The old van/sedan emitters above are
  * intentionally untouched. These are metre-scale authored cross-sections,
  * not colour-swapped sedan sprites. */
-type CivilBody={body:string,shade:string,roof:string,belt:string,bodyZ:number,axle:[number,number],tyre:number,cab:[number,number,number,number],windows:[number,number,number,number][],bed?:true,rowPanes?:number[],doorCuts?:number[],handles?:number[],rails?:true,slider?:'both'|'right',highClearance?:true,coach?:true}
+type CivilBody={body:string,shade:string,roof:string,belt:string,bodyZ:number,axle:[number,number],tyre:number,cab:[number,number,number,number],windows:[number,number,number,number][],bed?:true,rowPanes?:number[],doorCuts?:number[],handles?:number[],rails?:true,slider?:'both'|'right',highClearance?:true,coach?:true,cabHeight?:number,loadBody?:'ambulance'|'box'|'flatbed'}
 const civilBodies:Record<Exclude<RoadVehicleKind,'sedan'>,CivilBody>={
  hatchback:{body:'#738d83',shade:'#4b6764',roof:'#a4b3a5',belt:'#344b48',bodyZ:.91,axle:[-1.16,1.18],tyre:.32,cab:[-1.73,-1.45,.52,1.19],windows:[[-1.53,-1.37,-.42,-.45],[-.37,-.38,.47,.94]]},
  coupe:{body:'#8c665b',shade:'#654b45',roof:'#ae9484',belt:'#443b38',bodyZ:.77,axle:[-1.33,1.34],tyre:.35,cab:[-1.34,-.67,.24,.92],windows:[[-1.17,-.62,-.43,-.45],[-.39,-.40,.19,.74]]},
@@ -369,10 +369,13 @@ const civilBodies:Record<Exclude<RoadVehicleKind,'sedan'>,CivilBody>={
  wagon:{body:'#817f8a',shade:'#575b67',roof:'#b0adb5',belt:'#484d55',bodyZ:.91,axle:[-1.43,1.42],tyre:.34,cab:[-2.10,-1.88,.62,1.36],windows:[[-1.92,-1.80,-1.29,-1.29],[-1.23,-1.22,-.39,-.40],[-.32,-.33,.55,1.13]],rowPanes:[2,1],doorCuts:[-1.27,-.37,1.20],handles:[-.68,.51],rails:true},
  suv:{body:'#78886b',shade:'#4e604d',roof:'#adb69c',belt:'#3c4d42',bodyZ:1.13,axle:[-1.47,1.48],tyre:.45,cab:[-2.11,-1.96,.79,1.46],windows:[[-1.97,-1.88,-1.32,-1.32],[-1.25,-1.24,-.39,-.39],[-.32,-.33,.71,1.27]],rowPanes:[2,1],doorCuts:[-1.31,-.36,1.30],handles:[-.64,.64],rails:true,highClearance:true},
  minivan:{body:'#a69c89',shade:'#77766a',roof:'#c7c1af',belt:'#5a625b',bodyZ:1.04,axle:[-1.56,1.50],tyre:.38,cab:[-2.27,-2.09,1.04,1.90],windows:[[-2.09,-2.00,-1.28,-1.28],[-1.20,-1.19,-.17,-.18],[-.11,-.11,.96,1.69]],rowPanes:[2,1,0],doorCuts:[-1.46,-.14,1.72],handles:[-.91,.65],slider:'both'},
- minibus:{body:'#81959a',shade:'#5a7277',roof:'#b7c3bd',belt:'#486064',bodyZ:1.28,axle:[-1.80,1.85],tyre:.43,cab:[-2.72,-2.59,1.52,2.36],windows:[[-2.54,-2.49,-1.63,-1.65],[-1.56,-1.56,-.56,-.57],[-.49,-.49,.45,.44],[.52,.52,1.44,2.15]],rowPanes:[3,2,1,0],doorCuts:[.48,2.20],handles:[1.21],slider:'right',coach:true}
+ minibus:{body:'#81959a',shade:'#5a7277',roof:'#b7c3bd',belt:'#486064',bodyZ:1.28,axle:[-1.80,1.85],tyre:.43,cab:[-2.72,-2.59,1.52,2.36],windows:[[-2.54,-2.49,-1.63,-1.65],[-1.56,-1.56,-.56,-.57],[-.49,-.49,.45,.44],[.52,.52,1.44,2.15]],rowPanes:[3,2,1,0],doorCuts:[.48,2.20],handles:[1.21],slider:'right',coach:true},
+ ambulance:{body:'#c0bfae',shade:'#888f83',roof:'#d4d1bd',belt:'#63716a',bodyZ:1.14,axle:[-1.67,1.73],tyre:.42,cab:[-.12,.04,1.42,2.30],windows:[[.08,.14,1.32,2.10]],cabHeight:2.06,doorCuts:[.0,2.16],handles:[.65],loadBody:'ambulance'},
+ boxtruck:{body:'#6d8a98',shade:'#4b626c',roof:'#a4b7b9',belt:'#334b51',bodyZ:1.20,axle:[-1.78,2.10],tyre:.48,cab:[.61,.80,1.88,2.83],windows:[[.83,.90,1.80,2.60]],cabHeight:2.27,doorCuts:[.74,2.68],handles:[1.28],loadBody:'box',highClearance:true},
+ flatbed:{body:'#9c8c69',shade:'#6b6852',roof:'#bcb292',belt:'#4b5548',bodyZ:1.21,axle:[-2.02,2.12],tyre:.48,cab:[.73,.91,2.02,2.95],windows:[[.94,1.01,1.94,2.72]],doorCuts:[.88,2.80],handles:[1.43],bed:true,loadBody:'flatbed',highClearance:true}
 }
 function civilGeometry(kind:Exclude<RoadVehicleKind,'sedan'>,powered:boolean,damage:number){
- const d=civilBodies[kind],{halfLength:L,halfWidth:W,height:H}=roadPrototype(kind).bounds,Z=d.bodyZ,R=d.tyre,low=R*.78,nose=L-.025,rear=-nose,topWidth=W*.91,sideWidth=W*.965
+ const d=civilBodies[kind],{halfLength:L,halfWidth:W,height:fullHeight}=roadPrototype(kind).bounds,H=d.cabHeight??fullHeight,Z=d.bodyZ,R=d.tyre,low=R*.78,nose=L-.025,rear=-nose,topWidth=W*.91,sideWidth=W*.965
  const [cr,rr,rf,cf]=d.cab,M:Facet[]=[],P=(p:V[],n:V,col:string,g=1,e=ink,w=.039)=>add(M,p,n,col,g,e,w)
  const bodyFace=(x:number,yz:number[][],n:V,col:string,g=1,e=ink,w=.032)=>P(yz.map(([y,z])=>[x,y,z]),n,col,g,e,w)
  const cabinWidth=(z:number)=>topWidth-(z-Z)*.19
@@ -418,8 +421,8 @@ function civilGeometry(kind:Exclude<RoadVehicleKind,'sedan'>,powered:boolean,dam
   if(d.highClearance){for(const x of d.axle)edge(arch(x),d.belt,.075,sideWidth+.012,4);side([[a+R+.1,low+.08],[b-R-.1,low+.08],[b-R-.1,low+.17],[a+R+.1,low+.17]],'#394b43',4,sideWidth+.028)}
   if(d.coach)side([[rear+.13,Z-.19],[nose-.15,Z-.19],[nose-.15,Z-.29],[rear+.13,Z-.29]],'#c0c6b3',3,sideWidth+.009,'',0)
   if(d.bed){
-   const railZ=Z+.16
-   side([[rear+.06,Z-.06],[cr-.08,Z-.06],[cr-.08,railZ],[rear+.06,railZ]],d.body,1,sideWidth+.001)
+   const railZ=Z+(d.loadBody==='flatbed'?.045:.16)
+   side([[rear+.06,Z-.06],[cr-.08,Z-.06],[cr-.08,railZ],[rear+.06,railZ]],d.loadBody==='flatbed'?d.shade:d.body,1,sideWidth+.001)
    side([[rear+.04,railZ-.045],[cr-.07,railZ-.045],[cr-.07,railZ+.015],[rear+.04,railZ+.015]],d.shade,3,sideWidth+.006)
    edge([[rear+.15,Z-.28],[cr-.12,Z-.28]],d.belt,.037)
   }
@@ -433,25 +436,66 @@ function civilGeometry(kind:Exclude<RoadVehicleKind,'sedan'>,powered:boolean,dam
  P([[cf,-topWidth,Z],[nose-.10,-topWidth*.90,Z-.06],[nose-.10,topWidth*.90,Z-.06],[cf,topWidth,Z]],[.05,0,1],d.roof)
  line(M,[[cf+.15,-topWidth*.73,Z+.004],[nose-.19,-topWidth*.69,Z-.055],[nose-.19,topWidth*.69,Z-.055],[cf+.15,topWidth*.73,Z+.004]],[.05,0,1],d.belt,.026,3)
  P([[rr,-roofW,H-.055],[cr,-topWidth,Z],[cr,topWidth,Z],[rr,roofW,H-.055]],[-1,0,1],d.body)
- if(!d.bed){
+ if(!d.bed&&!d.loadBody){
   const g:[[number,number,number],[number,number,number],[number,number,number],[number,number,number]]=[[rr-.02,-roofW+.10,H-.12],[cr+.08,-topWidth+.10,Z+.10],[cr+.08,topWidth-.10,Z+.10],[rr-.02,roofW-.10,H-.12]]
   P(g,[-1,0,1],glass,2,ink,.036)
   P([[cr,-topWidth,Z],[rear+.07,-topWidth*.92,Z-.04],[rear+.07,topWidth*.92,Z-.04],[cr,topWidth,Z]],[-.05,0,1],d.roof)
   if(kind==='hatchback')bodyFace(rear+.018,[[-.55,Z-.24],[.55,Z-.24],[.55,Z-.09],[-.55,Z-.09]],back,d.shade,3,ink,.024)
- }else{
+ }else if(d.bed){
   // Bed floor, inner walls, separate tailgate and lengthwise pressed ribs.
-  const bedBack=rear+.105,bedFront=cr-.08,bedW=topWidth-.13,bedZ=Z-.16,rail=Z+.16
-  P([[bedBack,-bedW,bedZ],[bedFront,-bedW,bedZ],[bedFront,bedW,bedZ],[bedBack,bedW,bedZ]],atop,'#596459',2,ink,.033)
+  // Flatbed has a raised deck and low curb, not a rescaled pickup box.
+  const flat=d.loadBody==='flatbed',bedBack=rear+.105,bedFront=cr-.08,bedW=flat?topWidth-.075:topWidth-.13,bedZ=flat?Z+.005:Z-.16,rail=flat?Z+.045:Z+.16
+  P([[bedBack,-bedW,bedZ],[bedFront,-bedW,bedZ],[bedFront,bedW,bedZ],[bedBack,bedW,bedZ]],atop,flat?'#776f5a':'#596459',2,ink,.033)
   for(let i=-3;i<=3;i++)line(M,[[bedBack+.035,i*bedW/4,bedZ+.005],[bedFront-.04,i*bedW/4,bedZ+.005]],atop,'#859085',.032,3)
   for(const sign of [-1,1]){
    P([[bedBack,sign*bedW,bedZ],[bedFront,sign*bedW,bedZ],[bedFront,sign*bedW,rail],[bedBack,sign*bedW,rail]],[0,-sign,0],d.shade,2,ink,.034)
    P([[bedBack,sign*bedW,rail],[bedFront,sign*bedW,rail],[bedFront,sign*sideWidth,rail],[bedBack,sign*sideWidth,rail]],atop,d.roof,3,ink,.032)
   }
   bodyFace(rear+.055,[[-topWidth,bedZ],[topWidth,bedZ],[topWidth,rail],[-topWidth,rail]],back,d.body,2)
-  bodyFace(rear+.042,[[-topWidth*.68,Z-.06],[topWidth*.68,Z-.06],[topWidth*.68,Z+.09],[-topWidth*.68,Z+.09]],back,d.shade,3,ink,.025)
+  if(!flat)bodyFace(rear+.042,[[-topWidth*.68,Z-.06],[topWidth*.68,Z-.06],[topWidth*.68,Z+.09],[-topWidth*.68,Z+.09]],back,d.shade,3,ink,.025)
+  if(flat){for(const x of [bedBack+.22,bedBack+.9,bedFront-.42])for(const sign of [-1,1])line(M,[[x,sign*sideWidth,bedZ-.015],[x,sign*sideWidth,bedZ+.10]],[0,sign,0],d.belt,.045,4)}
+ }
+ // Distinct truck/ambulance cargo module: independently shaped from
+ // the cab. The ambulance has a higher medical compartment and subdued
+ // medical markings; box truck is a separate tall industrial cargo box.
+ if(d.loadBody==='ambulance'||d.loadBody==='box'){
+  const medical=d.loadBody==='ambulance',bx=rear+.055,fx=cr-.14,bottom=Z-.13,top=fullHeight,Wb=sideWidth-.012,Rb=Wb-.07,body=medical?'#d5d2c0':'#b9c0b4',shade=medical?'#a1a89b':'#87988f',rail=medical?'#925b50':'#586c6c'
+  for(const sign of [-1,1]){
+   const n:V=[0,sign,0],py=(points:number[][],width=Wb)=>points.map(([x,z])=>[x,sign*width,z] as V)
+   P(py([[bx,bottom],[fx,bottom],[fx,top-.10],[fx-.11,top-.03],[bx+.11,top-.03],[bx,top-.12]]),n,body,1,ink,.043)
+   P(py([[bx+.065,bottom+.035],[fx-.065,bottom+.035],[fx-.065,bottom+.19],[bx+.065,bottom+.19]],Wb+.003),n,shade,2,ink,.024)
+   if(medical){
+    const cx=(bx+fx)/2,cz=bottom+(top-bottom)*.55,r=.31,t=.105
+    P(py([[bx+.08,bottom+.29],[fx-.08,bottom+.29],[fx-.08,bottom+.41],[bx+.08,bottom+.41]],Wb+.005),n,rail,3,'',0)
+    P(py([[cx-t,cz-r],[cx+t,cz-r],[cx+t,cz-t],[cx+r,cz-t],[cx+r,cz+t],[cx+t,cz+t],[cx+t,cz+r],[cx-t,cz+r],[cx-t,cz+t],[cx-r,cz+t],[cx-r,cz-t],[cx-t,cz-t]],Wb+.007),n,'#a24e45',4,'#81443a',.017)
+    P(py([[fx-.61,top-.59],[fx-.19,top-.59],[fx-.19,top-.22],[fx-.61,top-.22]],Wb+.006),n,glass,3,ink,.028)
+    line(M,py([[fx-.58,top-.27],[fx-.23,top-.27]],Wb+.007),n,'#819d99',.032,4)
+    line(M,py([[fx-.72,bottom+.17],[fx-.72,top-.15]],Wb+.006),n,'#92998b',.025,3)
+   }else{
+    // Real corrugated closed cargo module, not a high roof on the old cab.
+    for(let i=1;i<=5;i++){const x=bx+(fx-bx)*i/6;line(M,py([[x,bottom+.19],[x,top-.14]],Wb+.004),n,'#9aa89b',.022,2)}
+    P(py([[bx+.09,top-.25],[fx-.09,top-.25],[fx-.09,top-.14],[bx+.09,top-.14]],Wb+.006),n,'#d0d3bd',3,'',0)
+   }
+  }
+  P([[bx+.11,-Rb,top],[fx-.11,-Rb,top],[fx-.11,Rb,top],[bx+.11,Rb,top]],atop,'#d4d7c5',1,ink,.043)
+  bodyFace(fx,[[-Wb,bottom],[Wb,bottom],[Wb,top-.10],[-Wb,top-.10]],front,shade)
+  bodyFace(bx,[[-Wb,bottom],[Wb,bottom],[Wb,top-.12],[-Wb,top-.12]],back,body)
+  if(medical){
+   for(const sign of [-1,1])bodyFace(bx-.009,[[sign*.10,top-.69],[sign*(Wb-.12),top-.69],[sign*(Wb-.12),top-.26],[sign*.10,top-.26]],back,glass,3,ink,.036)
+   bodyFace(bx-.011,[[-Wb+.06,bottom+.29],[Wb-.06,bottom+.29],[Wb-.06,bottom+.41],[-Wb+.06,bottom+.41]],back,rail,3,'',0)
+   line(M,[[bx-.013,0,bottom+.08],[bx-.013,0,top-.18]],back,'#718077',.037,4)
+   for(const sign of [-1,1])bodyFace(bx-.014,[[sign*.05,bottom+.67],[sign*.22,bottom+.67],[sign*.22,bottom+.76],[sign*.05,bottom+.76]],back,'#59675e',4,ink,.018)
+   // Static red marker on the cab roof: decorative emergency identity,
+   // not a fake flashing siren or an unsupported gameplay function.
+   P([[rf-.23,-roofW*.65,H+.03],[rf-.08,-roofW*.65,H+.03],[rf-.08,roofW*.65,H+.03],[rf-.23,roofW*.65,H+.03]],atop,'#854b45',4,ink,.022)
+  }else{
+   const w=Wb-.13;bodyFace(bx-.012,[[-w,bottom+.13],[w,bottom+.13],[w,top-.17],[-w,top-.17]],back,'#87988f',2,ink,.035)
+   for(let z=bottom+.22;z<top-.19;z+=.15)line(M,[[bx-.016,-w+.025,z],[bx-.016,w-.025,z]],back,'#657a73',.025,3)
+   bodyFace(bx-.019,[[-.18,bottom+.19],[.18,bottom+.19],[.18,bottom+.31],[-.18,bottom+.31]],back,'#c6cbb9',4,ink,.027)
+  }
  }
  // Unique headlamp/grille proportions with dark bumpers and rear lights.
- const tallFront=kind==='pickup'||d.highClearance||d.coach, lamp=kind==='coupe'?.20:tallFront?.30:.25,bumper=tallFront?.23:.14
+ const tallFront=kind==='pickup'||d.highClearance||d.coach||!!d.loadBody, lamp=kind==='coupe'?.20:tallFront?.30:.25,bumper=tallFront?.23:.14
  bodyFace(nose,[[-topWidth,Z-.36],[topWidth,Z-.36],[topWidth,Z-.085],[-topWidth,Z-.085]],front,d.body)
  bodyFace(nose+.013,[[-topWidth*.96,Z-.37],[topWidth*.96,Z-.37],[topWidth*.96,Z-.37+bumper],[-topWidth*.96,Z-.37+bumper]],front,d.belt,2,ink,.038)
  bodyFace(nose+.016,[[-topWidth*.48,Z-.31],[topWidth*.48,Z-.31],[topWidth*.48,Z-.12],[-topWidth*.48,Z-.12]],front,'#303f3c',3,ink,.027)

@@ -25,7 +25,10 @@ export const roadPrototypes={
  minivan:prototype('Минивэн',{halfLength:2.52,halfWidth:1.01,height:1.94},{tank:65000,speed:10.6,idleMl:.26,travelMl:.86,impact:.20,seats:[...front(.72),...row(-.50,1),...row(-.50,2)],cargoLitres:490,minRoadWidth:5.4,physics:{maxReverse:4.3,accel:7.1,brake:19,idleBrake:21,minTurnRadius:3.1,maxYawRate:1.86}}),
  // One actual wide passenger entrance on right. Six rear positions, with
  // independent left/right glazing, board through this common door.
- minibus:prototype('Микроавтобус',{halfLength:2.93,halfWidth:1.07,height:2.43},{tank:80000,speed:9.6,idleMl:.33,travelMl:1.16,impact:.16,seats:[...front(.98),...row(-.12,1,-1),...row(-.12,2,-1),...row(-.12,3,-1)],cargoLitres:580,minRoadWidth:5.7,physics:{maxReverse:3.9,accel:5.8,brake:16,idleBrake:19,minTurnRadius:3.5,maxYawRate:1.6}})
+ minibus:prototype('Микроавтобус',{halfLength:2.93,halfWidth:1.07,height:2.43},{tank:80000,speed:9.6,idleMl:.33,travelMl:1.16,impact:.16,seats:[...front(.98),...row(-.12,1,-1),...row(-.12,2,-1),...row(-.12,3,-1)],cargoLitres:580,minRoadWidth:5.7,physics:{maxReverse:3.9,accel:5.8,brake:16,idleBrake:19,minTurnRadius:3.5,maxYawRate:1.6}}),
+ ambulance:prototype('Скорая помощь',{halfLength:2.78,halfWidth:1.10,height:2.58},{tank:75000,speed:10.0,idleMl:.32,travelMl:1.06,impact:.17,seats:front(1.18),cargoLitres:1250,minRoadWidth:5.9,physics:{maxReverse:4.1,accel:6.6,brake:17.5,idleBrake:20,minTurnRadius:3.4,maxYawRate:1.65}}),
+ boxtruck:prototype('Фургон-грузовик',{halfLength:3.13,halfWidth:1.18,height:2.95},{tank:105000,speed:9.0,idleMl:.40,travelMl:1.45,impact:.13,seats:front(1.90),cargoLitres:3350,minRoadWidth:6.3,physics:{maxReverse:3.6,accel:5.1,brake:15.5,idleBrake:18,minTurnRadius:4.1,maxYawRate:1.45}}),
+ flatbed:prototype('Бортовой грузовик',{halfLength:3.28,halfWidth:1.18,height:2.35},{tank:100000,speed:9.3,idleMl:.38,travelMl:1.32,impact:.14,seats:front(2.04),cargoLitres:4100,minRoadWidth:6.2,physics:{maxReverse:3.7,accel:5.6,brake:16,idleBrake:18,minTurnRadius:3.9,maxYawRate:1.5}})
 } satisfies Record<string,RoadPrototype>
 export type RoadVehicleKind=keyof typeof roadPrototypes
 export const roadKinds=Object.keys(roadPrototypes) as RoadVehicleKind[]
