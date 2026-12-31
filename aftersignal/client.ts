@@ -1,3 +1,5 @@
+import {bedAt} from './inventory/bedding-shape.ts'
+import {paintBedding,paintBedSleeper} from './inventory/bedding-art.ts'
 import {partyPanel} from './hud/party.ts'
 import {readLanding} from './worldgen/landing.ts'
 import {mapPanel} from './hud/map-panel.ts'
@@ -944,11 +946,12 @@ function drawFrame(updateHud:boolean){
  }
  for(const drop of groundDrops)if(visible(w,p,drop))queue(drop,()=>{
   const [x,y]=xy(drop.x,drop.y)
-  if(drop.tentYaw!==undefined)paintTent(c,drop as typeof drop & TentPose,xy,underTent(drop as typeof drop & TentPose,p))
+  if(drop.bedding)paintBedding(c,{...drop,bedding:drop.bedding},xy)
+  else if(drop.tentYaw!==undefined)paintTent(c,drop as typeof drop & TentPose,xy,underTent(drop as typeof drop & TentPose,p))
   else if(drop.storage)paintStorage(c,drop,xy)
   else if(drop.rain!==undefined)paintRainBucket(c,drop,xy)
   else drawDrop(c,x,y,drop.meal==='stew'?'kitchen_06':drop.definitionId,drop.cart?k*2:k*1.35)
-  if(keys.has('AltLeft'))label(x,y-k*1.6,(drop.tentYaw!==undefined?'Развёрнутая палатка':drop.rain!==undefined?'Дождевое ведро':drop.meal==='stew'?'Овощная похлёбка':title(drop.definitionId))+' · '+bindings.label('KeyI'),'#99e4c4')
+  if(keys.has('AltLeft'))label(x,y-k*1.6,(drop.bedding?'Разложенная постель':drop.tentYaw!==undefined?'Развёрнутая палатка':drop.rain!==undefined?'Дождевое ведро':drop.meal==='stew'?'Овощная похлёбка':title(drop.definitionId))+' · '+bindings.label('KeyI'),'#99e4c4')
  })
  const installedGenerator=generatorPublic(w)
  if(installedGenerator&&dist(p,installedGenerator.where)<rad&&visible(w,p,installedGenerator.where))queue(installedGenerator.where,()=>{
@@ -978,6 +981,8 @@ function drawFrame(updateHud:boolean){
   const actor=w.players[key],self=key===id,pose=renderPoint(actor),m=pose.motion??actor.motion
   if(actor.vital.deceased)return
   const [x,y]=xy(pose.x,pose.y)
+  const resting=actor.wake&&!actor.vital.down?bedAt(w,actor):undefined
+  if(resting){queue(resting,()=>{paintBedSleeper(c,resting,xy,actor.profile.look,actor.clothing,w.t*.05);if(!self||keys.has('AltLeft'))label(x,y-k*.9,actor.profile.call+' · сон','#d3cba8')});return}
   const turn=cameraTurn(m.yaw,angle,turns.get(key))
   turns.set(key,turn)
   queue(actor,()=>{

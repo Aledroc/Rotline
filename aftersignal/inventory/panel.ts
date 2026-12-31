@@ -1,3 +1,4 @@
+import {bedComfort,bedWarmth,isBedBase,isBedAccessory} from './bedding-shape.ts'
 import {newId} from '../uuid.ts'
 import {catalog,definition,groups,tickHour} from './catalog.ts'
 import {actionName,actionMs} from './verbs.ts'
@@ -136,6 +137,7 @@ export function inventoryPanel(send:(packet:object)=>void,toggleCode=()=> 'KeyI'
   const label=node('div',(current!.pinned.includes(v.id)?'★ ':'')+name(v)+(v.count>1?' × '+v.count:''),'label')
   const description:string[]=[]
   if(rootFor(v).tentYaw!==undefined)description.push('Развёрнута')
+  if(rootFor(v).bedYaw!==undefined)description.push('На постели')
   if(showSource)description.push(labelOf(parent(v)))
   if(v.ration)description.push(v.ration+' из 2 порций')
   if(v.fluid)description.push(litres(v.fluid.ml))
@@ -211,7 +213,7 @@ export function inventoryPanel(send:(packet:object)=>void,toggleCode=()=> 'KeyI'
     list.append(head)
     if(!root.contents.length)list.append(node('div','Пусто','hint'))
     const takeFrom=built??root
-    if(!root.owner&&root.kind!=='market'&&!root.rain&&root.tentYaw===undefined&&takeFrom.contents.length){
+    if(!root.owner&&root.kind!=='market'&&!root.rain&&root.tentYaw===undefined&&root.bedYaw===undefined&&takeFrom.contents.length){
      const take=button((built?'Забрать содержимое · ':'Взять всё · ')+takeFrom.contents.length,()=>submit('TakeAll',takeFrom),'full secondary')
      take.dataset.take=takeFrom.id
      list.append(take)
@@ -283,6 +285,9 @@ export function inventoryPanel(send:(packet:object)=>void,toggleCode=()=> 'KeyI'
    if(v.storage?.wall)attr('Нагрузка полки',grams(Math.max(0,weight(v)-d.massG))+' / 25 кг')
   }
   if(v.ration)attr('Порции',v.ration+' / 2 · +24 сытости каждая')
+  const bedBase=root.bedYaw!==undefined?state.items.find(x=>x.parent===root.id&&isBedBase(x.definitionId)):undefined
+  const bedding=bedBase&&isBedBase(bedBase.definitionId)?{kind:bedBase.definitionId,yaw:root.bedYaw!,blanket:root.contents.some(id=>items.get(id)?.definitionId==='camp_14'),pillow:root.contents.some(id=>items.get(id)?.definitionId==='home_02')}:undefined
+  if(bedding){attr('Восстановление сна',Math.round(bedComfort(bedding)*100)+'% от обычной кровати');attr('Тепло при сне',comma(bedWarmth(bedding)));attr('Принадлежности',(bedding.blanket?'Плед':'Без пледа')+' · '+(bedding.pillow?'Подушка':'Без подушки'))}
   if(root.tentYaw!==undefined&&d.id==='camp_01')attr('Укрытие','Развёрнуто · общая защита от дождя')
   if(d.liquidMl&&!v.ration)attr('Тара',litres(v.fluid?.ml??0)+' / '+litres(d.liquidMl))
   if(root.rain&&d.id==='camp_07'){attr('Дождесбор',litres(v.fluid?.ml??0)+' / 10 л');attr('Источник','Открытое ведро на улице')}
@@ -320,13 +325,23 @@ export function inventoryPanel(send:(packet:object)=>void,toggleCode=()=> 'KeyI'
    const other=items.get($<HTMLSelectElement>('kitOther')?.value)
    act('UseItem',other?{other:ref(other)}:{})
   }
+  if(bedding){
+   const base=isBedBase(d.id),primary=button(base?'Собрать постель · 2,4 с':'Снять с постели',()=>act('UseItem',{option:base?'bed-fold':'bed-detach'}),'full primary');primary.id='kitUse';primary.disabled=state.carry.hands>(base?0:1);detail.append(primary)
+   if(base){const sleep=button('Спать в постели · до 4 ч',()=>act('UseItem',{option:'bed-sleep'}),'full secondary');sleep.dataset.bedSleep='true';detail.append(sleep)}
+   detail.append(node('p','Постель не защищает от дождя. Войдите в центр и спите при безопасных условиях. Для сборки или снятия принадлежностей освободите место.','hint'))
+   for(const text of state.alerts.slice(-2))detail.append(node('div',hint(text),'hint'));detail.scrollTop=y;return
+  }
   if(root.tentYaw!==undefined&&d.id==='camp_01'){
    const fold=button('Сложить палатку · 2,8 с',()=>act('UseItem',{option:'tent-fold'}),'full primary');fold.id='kitUse';fold.disabled=state.carry.hands>0;detail.append(fold)
    const sleep=button('Спать под тентом · до 4 ч',()=>act('UseItem',{option:'tent-sleep'}),'full secondary');sleep.dataset.tentSleep='true';detail.append(sleep,node('p','Войдите под тент, чтобы защититься от дождя и спать. Перед складыванием все должны выйти. Ткань не защищает от угроз.','hint'))
    for(const text of state.alerts.slice(-2))detail.append(node('div',hint(text),'hint'));detail.scrollTop=y;return
   }
-  const primary=v.storage?.wall?button('Снять пустую полку · 2,5 с',()=>act('UseItem',{option:'unmount-storage'}),'full primary'):self?button(actionName(v)+' · '+seconds(state.sizes[v.id].useMs??actionMs(v)),submitUse,'full primary'):
+  const beds=self&&isBedAccessory(d.id)?state.items.filter(b=>isBedBase(b.definitionId)&&rootFor(b).bedYaw!==undefined&&!rootFor(b).contents.some(id=>items.get(id)?.definitionId===d.id)):[]
+  const addToBed=(target:Thing)=>button('Добавить к '+name(target),()=>act('UseItem',{option:'bed-add',other:ref(target)}),'full primary')
+  const primary=self&&isBedAccessory(d.id)?beds.length?addToBed(beds[0]):button('Нужна свободная разложенная постель',()=>{},'full primary'):v.storage?.wall?button('Снять пустую полку · 2,5 с',()=>act('UseItem',{option:'unmount-storage'}),'full primary'):self?button(actionName(v)+' · '+seconds(state.sizes[v.id].useMs??actionMs(v)),submitUse,'full primary'):
    button(root.rain?'Поднять ведро':v.storage?.kind==='crate'?'Поднять ящик целиком':'Забрать',()=>act('Retrieve',{count:amount()}),'full primary')
+  if(self&&isBedAccessory(d.id)){primary.disabled=!beds.length;for(const target of beds.slice(1))detail.append(addToBed(target));detail.append(node('p','Одна физическая принадлежность каждого вида на постель.','hint'))}
+  if(self&&isBedBase(d.id))detail.append(node('p','Разложите на свободном полу или под палаткой. Сон использует настоящую постель, без мгновенного бонуса.','hint'))
   if(self&&d.action==='barter')primary.hidden=true
   if(self&&d.id==='camp_01')detail.append(node('p','Разворачивается на свободной площадке снаружи. Общая крыша для отдыха и сна, не одноразовое пополнение сил.','hint'))
   if(self&&d.id==='camp_07'){
@@ -375,7 +390,7 @@ export function inventoryPanel(send:(packet:object)=>void,toggleCode=()=> 'KeyI'
   const targets:[string,string][]=[]
   for(const b of state.roots){
    if(['overflow','market'].includes(b.kind))continue
-   if(b.id!==from.id&&b.object!=='built-storage'&&!b.rain&&b.tentYaw===undefined&&!v.storage?.wall)targets.push([b.id,b.label])
+   if(b.id!==from.id&&b.object!=='built-storage'&&!b.rain&&b.tentYaw===undefined&&b.bedYaw===undefined&&!v.storage?.wall)targets.push([b.id,b.label])
    for(const t of state.items){
     const type=definition(t.definitionId)
     if(v.storage?.wall||t.id===v.id||t.id===v.parent||rootFor(t).id!==b.id||!type.capacityMl||t.sealed||type.accepts&&type.id!=='clinic_05')continue

@@ -1,3 +1,4 @@
+import {bedAt,bedComfort,bedWarmth} from '../inventory/bedding-shape.ts'
 import {tentAt} from '../inventory/tent-shape.ts'
 import {inVan} from '../worldgen/van-seats.ts'
 import {dropReloadHand} from '../inventory/long-reload.ts'
@@ -67,6 +68,8 @@ function clothing(w:World,id:string,weather:Environment){
  const roof=sheltered(w,p)||inVan(w,id)
  const heat=warmth(w,p)
  const protection=thermalOutfit(p.clothing)
+ const bedding=p.wake?bedAt(w,p):undefined
+ if(bedding&&(roof||weather.rain<.35))protection.warmth+=bedWarmth(bedding.bedding)
  b.wet=clamp(b.wet+(heat?-25:roof?-8:thermalExposure(weather.rain,protection.rain))*20/hour)
  const rate=thermalColdRate(weather.tempC,b.wet,roof,Math.hypot(weather.windX??0,weather.windY??0),protection)
  b.cold=clamp(b.cold+(heat?-18:rate<=0?rate:rate*heatLoss(p))*20/hour)
@@ -136,7 +139,8 @@ export function metabolism(w:World,id:string,moving:boolean,running:boolean){
  danger(w,p)
  const quality=p.body.some(z=>z.kind==='burn'&&z.trauma&&!z.bandaged)?.6:1
  const crowded=p.wake&&w.dead.some(v=>!v.down&&dist(v,p)<4&&visible(w,v,p,false))
- const comfort=crowded?.75:tentAt(w,p)?.75:1
+ const restingBed=p.wake?bedAt(w,p):undefined
+ const comfort=(crowded?.75:1)*(restingBed?bedComfort(restingBed.bedding):p.wake&&tentAt(w,p)? .75:1)
  p.alertness=clamp(p.alertness+(p.wake?11*recoveryBoost(p)*quality*comfort:withdrawal?-5:-4)/hour)
  if(p.wake){
   b.restAt??=t

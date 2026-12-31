@@ -1,3 +1,4 @@
+import {isBedBase,isBedAccessory} from './bedding-shape.ts'
 import {allowsLiquid,balanceVersion,catalog,definition,fuelTypes,liquidMass} from './catalog.ts'
 import {magazineSpec} from './magazine-spec.ts'
 import type {Ledger,Root,RootKind,Bin,Thing,Fluid} from './model.ts'
@@ -137,7 +138,8 @@ export function move(s:Ledger,v:Thing,dest:Root|Thing,count=v.count,options:Allo
  const src=bin(s,v.parent)
  if(!src||bin(s,dest.id)!==dest||item(s,v.id)!==v||!src.contents.includes(v.id))return {code:'NOT_FOUND'}
  if(!Number.isSafeInteger(count)||count<=0||count>v.count||src===dest&&count===v.count)return {code:'BAD_COUNT'}
- if(v.storage?.wall||!isItem(src)&&src.tentYaw!==undefined)return {code:'RESERVED'} // unmount empty shelf before transport
+ if(v.storage?.wall||!isItem(src)&&(src.tentYaw!==undefined||src.bedYaw!==undefined&&!(options.internal&&isBedAccessory(v.definitionId)&&!isItem(dest)&&dest.kind==='ground'&&!dest.object)))return {code:'RESERVED'} // unmount empty shelf before transport
+ if(!isItem(dest)&&dest.bedYaw!==undefined&&!(options.internal&&isBedAccessory(v.definitionId)))return {code:'NO_SLOT'}
  if(!isItem(dest)&&['built-storage','rain-collector','camp-shelter'].includes(dest.object??'')&&dest.contents.length)return {code:'NO_SLOT'}
  const chain=line(s,dest)
  if(chain.includes(v))return {code:'CYCLE'}
@@ -248,6 +250,7 @@ export function verify(s:Ledger){
     !Number.isFinite(f.tempC)||!valid(f.warm)||!valid(f.quality)||f.quality>100))throw Error('Жидкость '+id)
   }else{
    if(![b.capacityMl,b.lengthMm,b.maxLoadG].every(integer))throw Error('Ёмкость '+id)
+   if(b.bedYaw!==undefined){const rows=children(s,b);if(!Number.isFinite(b.bedYaw)||b.kind!=='ground'||b.object!=='portable-bed'||!b.where||b.where.track||!rows[0]||!isBedBase(rows[0].definitionId)||rows.length>3||rows.some((v,i)=>!v||v.bound!=='deployed-bed'||i>0&&!isBedAccessory(v.definitionId))||new Set(rows.map(v=>v.definitionId)).size!==rows.length)throw Error('Разложенная постель '+id)}
    if(b.tentYaw!==undefined){const v=s.items[b.contents[0]];if(!Number.isFinite(b.tentYaw)||b.kind!=='ground'||b.object!=='camp-shelter'||!b.where||b.where.level||b.where.track||b.contents.length!==1||v?.definitionId!=='camp_01'||v?.bound!=='deployed-tent')throw Error('Развёрнутая палатка '+id)}
    if(b.rain){const r=b.rain,v=s.items[b.contents[0]];if(b.kind!=='ground'||b.object!=='rain-collector'||!b.where||b.contents.length!==1||v?.definitionId!=='camp_07'||!integer(r.sampled)||!integer(r.published)||r.published>r.sampled||!valid(r.pending)||r.pending>10000)throw Error('Дождевое ведро '+id)}
   }

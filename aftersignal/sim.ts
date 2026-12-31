@@ -1,8 +1,9 @@
+import {bedAt} from './inventory/bedding-shape.ts'
 import {tentAt} from './inventory/tent-shape.ts'
 import {inVan,passengerSeat,freePassengerSeat,vanCount,type VanPassengers} from './worldgen/van-seats.ts'
 import {advanceAid} from './survival/aid.ts'
 import {attach,collapse,endOfLife,followTurned,movable,releaseDrag} from './survival/lifecycle.ts'
-import {canSprint,grip,metabolism} from './survival/conditions.ts'
+import {canSprint,grip,metabolism,conditions,sheltered} from './survival/conditions.ts'
 import type {SimDetail} from './profiling/sim-detail.ts'
 import {body,zones,vital,settlement,defaultRules,type Remains,type Rules} from './survival/model.ts'
 import {wound,bleed} from './survival/trauma.ts'
@@ -362,7 +363,8 @@ export function answer(w:World,id:string,serial:number,accept:boolean){
 }
 export function bed(w:World){return sceneOf(w)?.map.cot??{x:w.sites[0].x+3,y:w.sites[0].y+3}}
 export function canSleep(w:World,p:Hero){
- return p.hp>0&&!p.vital.drag&&(withinReach(w,p,bed(w),2.4)||!!usableBed(w,p)||!!tentAt(w,p))&&!p.body.some(b=>b.loss)&&p.food>5&&p.water>5&&
+ const portable=bedAt(w,p),site=portable?dist(p,portable)<=.4&&!Object.values(w.players).some(other=>other!==p&&other.online&&other.wake>0&&bedAt(w,other)?.id===portable.id)&&(sheltered(w,p)||conditions(w).rain<.35):withinReach(w,p,bed(w),2.4)||!!usableBed(w,p)||!!tentAt(w,p)
+ return p.hp>0&&!p.vital.drag&&site&&!p.body.some(b=>b.loss)&&p.food>5&&p.water>5&&
  !w.mobs.some(z=>dist(z,p)<10&&visible(w,z,p))&&!w.campaign.carrier
 }
 export function beginSleep(w:World,id:string){const p=w.players[id];if(!p||!canSleep(w,p))return false;p.wake=w.t+4*hour;return true}

@@ -1,3 +1,4 @@
+import {isBedBase,isBedAccessory} from './bedding-shape.ts'
 import {definition} from './catalog.ts'
 import type {Thing} from './model.ts'
 
@@ -23,6 +24,8 @@ export const verbs:Record<string,string>={
 }
 export function actionName(v:Thing){
  const d=definition(v.definitionId)
+ if(isBedBase(d.id))return 'Разложить постель'
+ if(isBedAccessory(d.id))return 'Добавить к постели'
  if(d.id==='camp_01')return 'Развернуть палатку'
  if(v.ration)return 'Съесть порцию набора'
  if(d.id==='power_15')return 'Смонтировать генератор снаружи'
@@ -36,4 +39,4 @@ export function actionName(v:Thing){
  if(d.action==='drink'&&!v.fluid)return 'Набрать воды'
  return verbs[d.action]
 }
-export const actionMs=(v:Thing)=>v.cooked||v.ration?1250:v.definitionId==='camp_01'?4200:v.definitionId==='power_15'?3600:v.fluid?.type==='garage_09'?1800:definition(v.definitionId).durationMs
+export const actionMs=(v:Thing)=>v.cooked||v.ration?1250:isBedBase(v.definitionId)?2600:v.definitionId==='camp_01'?4200:v.definitionId==='power_15'?3600:v.fluid?.type==='garage_09'?1800:definition(v.definitionId).durationMs

@@ -16,6 +16,7 @@ import {actionName} from './verbs.ts'
 import {inReach} from './access.ts'
 import {removeShelf} from './storage.ts'
 import {deployRain} from './rain-collector.ts'
+import {attachBed,detachBed,foldBed,sleepBed} from './bedding.ts'
 import {foldTent,sleepTent} from './tent.ts'
 export {actionName,actionMs} from './verbs.ts'
 
@@ -50,6 +51,10 @@ function effect(w:World,id:string,v:Thing,other:Thing|undefined,c:Request){
 export function applyItem(w:World,id:string,v:Thing,other:Thing|undefined,c:Request){
  const p=w.players[id],s=w.store!
  const name=actionName(v),last=p.notes?.at(-1)
+ if(c.option==='bed-add'){const code=attachBed(w,id,v,other);return {code,message:code?undefined:'Добавлено к настоящей постели'}}
+ if(c.option==='bed-detach'){const code=detachBed(w,id,v);return {code,message:code?undefined:'Снято · тот же предмет на земле'}}
+ if(c.option==='bed-fold'){const code=foldBed(w,id,v);return {code,message:code?undefined:'Постель собрана · предметы на земле'}}
+ if(c.option==='bed-sleep'){const code=sleepBed(w,id,v);return {code,message:code?undefined:'Сон в постели'}}
  if(c.option==='tent-fold'){const code=foldTent(w,id,v);return {code,message:code?undefined:'Палатка сложена · заберите тот же комплект'}}
  if(c.option==='tent-sleep'){const code=sleepTent(w,id,v);return {code,message:code?undefined:'Сон под тентом'}}
  if(c.option==='unmount-storage'){const code=removeShelf(w,id,v);return {code,message:code?undefined:'Полка снята · тот же предмет на земле'}}
