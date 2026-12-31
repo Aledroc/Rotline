@@ -170,6 +170,12 @@ body.large #keys{max-height:none;padding:0}body.large #openControls{font-size:1.
  <div id="moodleStack" aria-label="Состояние героя"><div id="fieldVitals" aria-label="Активные состояния"></div><button id="injuryHint" hidden type="button" aria-label="Открыть здоровье"></button></div>
  <aside id="use" aria-label="Действие рядом"></aside><aside id="actions" aria-label="Действия рядом" hidden></aside><aside id="reloadChoices" aria-label="Источник перезарядки" hidden></aside>
 </div>
+<aside id="mapPanel" hidden aria-label="Маршрут по району">
+ <header><div><small>ПОЛЕВАЯ КАРТА</small><h2 id="mapTitle"></h2><p id="mapSubtitle"></p></div><button id="mapClose" type="button" aria-label="Закрыть карту">×</button></header>
+ <div id="mapMain"><div class="map-mode" aria-label="Способ пути"><button id="mapFoot" type="button" aria-pressed="true">Пешком</button><button id="mapCar" type="button" aria-pressed="false">На фургоне</button></div>
+ <div id="mapSites" aria-label="Места назначения"></div><div id="mapRouteText" role="status"></div><div class="map-tools"><button id="mapAvoid" type="button">Обойти участок</button><button id="mapReset" type="button">Сбросить путь</button></div></div>
+ <div class="map-footer"><button id="mapFloor" type="button">План этажа</button><span id="mapHints"></span></div>
+</aside>
 <dialog id="controlsWindow" class="personUI" aria-labelledby="controlsHeading"><header><h2 id="controlsHeading">Управление</h2><button id="closeControls" type="button" class="dismiss" aria-label="Закрыть управление">×</button></header><p class="controlNote">Мир продолжает жить. При открытии справки движение прекращается.</p><div id="controlGroups"></div></dialog>
 <dialog id="ambienceWindow" class="personUI" aria-labelledby="ambienceHeading">
  <header><h2 id="ambienceHeading">Звук</h2><button id="ambienceClose" class="dismiss" aria-label="Закрыть настройки звука">×</button></header>

@@ -68,13 +68,14 @@ export function planMap(c:CanvasRenderingContext2D,w:World,id:string,scene:Scene
   c.fillStyle=color;c.textAlign=align;c.font='600 '+font+'px Arial';c.fillText(value,x,y,max)
  }
  c.save()
- c.fillStyle='#0c191c';c.fillRect(0,0,W,H)
- c.fillStyle='#152628';c.fillRect(left,top,wide,tall)
+ c.fillStyle='#17291f';c.fillRect(0,0,W,H)
+ c.fillStyle='#2b4032';c.fillRect(left,top,wide,tall)
+ c.strokeStyle='#ac9669';c.lineWidth=1;c.strokeRect(left,top,wide,tall)
  const zone=zoneAt(f,p)
  text(left,40,roleName(f.program.kind)+'    /    Этаж '+(f.level+1),size*1.35,'#f3edcd',W*.57)
  text(left,78,'Сейчас   ·   '+zone.label+(f.simplified?'    /    Открытая планировка':''),size,'#8bdcc5',W*.55)
  text(W-left,40,'ПЛАН ЭТАЖА     /     '+Math.round(width(b))+' × '+Math.round(depth(b))+' м',size*.84,'#94b6ae',W*.41,'right')
- text(W-left,78,'Tab   Карта района      '+mapKey+'   Закрыть',size,'#ffcb87',W*.41,'right')
+ // Native map-panel buttons occupy the top-right action row.
  c.save()
  c.beginPath();c.rect(left,top,wide,tall);c.clip()
  c.lineCap='round'
@@ -131,13 +132,16 @@ export function planMap(c:CanvasRenderingContext2D,w:World,id:string,scene:Scene
   const {x:cx,y:cy}=centre(z.bounds)
   const [x,y]=xy(cx,cy),max=width(z.bounds)*k-10
   if(max<33||depth(z.bounds)*k<size+8)continue
-  const name=z.label
-  const font=Math.min(size,Math.max(size*.81,max/(name.length*.55)))
+  const words=z.label.split(' '),lines=words.length>1&&max<size*z.label.length*.55?words:[z.label]
+  const longest=Math.max(...lines.map(v=>v.length))
+  const font=Math.min(size,Math.max(10,max/(longest*.58)))
+  if(lines.length*font*1.23>depth(z.bounds)*k-7)continue
   c.font='600 '+font+'px Arial'
-  const span=Math.min(max,c.measureText(name).width)
-  if(people.some(([,h])=>{const [u,v]=screen(h);return Math.abs(u-x)<span/2+12&&Math.abs(v-y)<font}))continue
-  c.fillStyle='#122327db';c.fillRect(x-span*.5-4,y-font*.66,span+8,font*1.35)
-  text(x,y+font*.33,name,font,z===zone?'#85ffdc':'#e4e9d8',span,'center')
+  const span=Math.min(max,Math.max(...lines.map(v=>c.measureText(v).width)))
+  const block=font*1.23*lines.length
+  if(people.some(([,h])=>{const [u,v]=screen(h);return Math.abs(u-x)<span/2+12&&Math.abs(v-y)<block/2+4}))continue
+  c.fillStyle='#172b24db';c.fillRect(x-span*.5-4,y-block/2,span+8,block)
+  for(const [i,line] of lines.entries())text(x,y-block/2+font*(i*1.23+.94),line,font,z===zone?'#b5ddba':'#e4e9d8',span,'center')
  }
  for(const [x,y] of exits){
   c.strokeStyle='#f6d69d';c.lineWidth=2;c.strokeRect(x-6,y-6,12,12)
@@ -149,7 +153,12 @@ export function planMap(c:CanvasRenderingContext2D,w:World,id:string,scene:Scene
   if(key===id){c.strokeStyle='#ffdfa8';c.beginPath();c.arc(x,y,12,0,7);c.stroke()}
  }
  c.restore()
- text(left,H-44,'□  Выход      ┄  Путь к цели      ▥  Лестница',size,'#ffca85',W*.48)
- text(W-left,H-44,'Голубой — стекло    ·    Зелёный — открыто    ·    Красный — замок',size*.9,'#b3d2c4',W*.45,'right')
+ if(W<1000){
+  text(left,H-53,'□  Выход     ┄  Путь к цели     ▥  Лестница',Math.min(16,size),'#ffca85',W-2*left)
+  text(left,H-28,'Голубой — стекло · Зелёный — открыто · Красный — замок',Math.min(15,size),'#b3d2c4',W-2*left)
+ }else{
+  text(left,H-44,'□  Выход      ┄  Путь к цели      ▥  Лестница',size,'#ffca85',(W-2*left)*.47)
+  text(W-left,H-44,'Голубой — стекло    ·    Зелёный — открыто    ·    Красный — замок',size*.9,'#b3d2c4',(W-2*left)*.50,'right')
+ }
  c.restore()
 }

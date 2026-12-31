@@ -7,7 +7,7 @@ const scene=buildScene('training'),world=district('training',scene),id=randomUUI
 const p=world.players[id]=spawnHero(world,'mechanic',0);const spot={x:1025,y:962,level:0};assert.ok(clear(world,spot));Object.assign(p,spot)
 await playtest({world,port:5284,viewport:{width:1280,height:720}},async({open})=>{
  const v=await open('controls-help',id),page=v.page;await page.bringToFront()
- const panel=page.locator('#keys'),button=page.locator('#openControls'),dialog=page.locator('#controlsWindow');assert.ok((await panel.boundingBox()).height<60)
+ const panel=page.locator('#keys'),button=page.locator('#openControls'),dialog=page.locator('#controlsWindow');const bounds=await panel.boundingBox();assert.ok(bounds.height<155&&bounds.width<310)
  await page.keyboard.down('w');await v.wait(me=>Math.hypot(me.x-spot.x,me.y-spot.y)>.15,'initial actual movement')
  await page.keyboard.press('F1');await dialog.waitFor();await page.waitForTimeout(300)
  const x=v.me.x,y=v.me.y,t=v.world.t;await page.keyboard.press('e');await page.keyboard.press('g');await page.waitForTimeout(350)

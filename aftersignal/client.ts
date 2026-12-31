@@ -1,3 +1,4 @@
+import {mapPanel} from './hud/map-panel.ts'
 import {fieldHud,type FieldPanel} from './hud/field.ts'
 import {inVan,vanSeat,passengerSeat,vanCount,vanCapacity} from './worldgen/van-seats.ts'
 import {controlHelp} from './controls-help.ts'
@@ -235,6 +236,8 @@ function openFieldPanel(panel:FieldPanel){
  uiPlay('open',true);draw()
 }
 const field=fieldHud($('fieldVitals'),$('fieldNav'),bindings,openFieldPanel)
+const routeRequest=(target:number,mode:string,avoid?:string)=>{if(ws?.readyState===1)ws.send(JSON.stringify({type:'Route',target,mode,avoid}))}
+const mapInterface=mapPanel(routeRequest,()=>{showMap=showFloor=false;draw()},()=>{if(w&&floorAt(w,w.players[id])){showFloor=!showFloor;draw()}},draw)
 const recovery=new RecoveryPlan()
 const claimProfile=$('claimProfile') as HTMLButtonElement,profileProtection=$('profileProtection')
 let profileAccess:ProfileAccess|undefined
@@ -265,7 +268,7 @@ function showSessionMenu(code:number,refreshRules=code===1000||code===4005||code
  const enter=$('enter') as HTMLButtonElement
  enter.disabled=false;enter.textContent='Войти в мир  →'
  $('cancelReconnect').hidden=true;lockSessionMenu(false);claimProfile.hidden=true
- $('start').style.display='flex';$('hud').hidden=true;$('osmCredit').hidden=true;$('injuryHint').hidden=true
+ $('start').style.display='flex';$('hud').hidden=true;mapInterface.hide();$('osmCredit').hidden=true;$('injuryHint').hidden=true
  $('info').textContent=code===1000?'Сеанс завершён. Можно войти снова.':code===4005?'Проверьте условия мира. Их уже задал другой игрок.':code===4004?'Проверьте профессию и код сборки.':code===4006?'Нет безопасной свободной точки появления. Попробуйте позже.':code===4001?'Герой уже в игре или достигнут предел сервера. Попробуйте позже.':
   code===4002?'Район не найден. Проверьте точку на суше.':
   code===4003?'Не удалось загрузить сохранение или снимок. Попробуйте позже.':code===4007?'Ключ профиля района отсутствует или неверен. Используйте исходный браузер и HTTPS (или localhost); UUID не даёт доступ.':'Связь потеряна. Войдите снова.'
@@ -354,7 +357,7 @@ function connectSession(url:string,region:string,epoch:number,proof?:string){
   keys.clear();aiming=false;lastControlPacket=undefined;corpseVisuals=[];resetPresentation();predictor.reset();motionSerial=0
   bag=false;showMap=showFloor=false;actions.close();usePrompt.clear();reloadChoices.close()
   help.hide();health.reset();roster.reset();career.close();pack.reset()
-  $('start').style.display='flex';$('hud').hidden=true;$('osmCredit').hidden=true;$('injuryHint').hidden=true
+  $('start').style.display='flex';$('hud').hidden=true;mapInterface.hide();$('osmCredit').hidden=true;$('injuryHint').hidden=true
   const retry=recovery.lost(epoch,code)
   if(!retry){showSessionMenu(code,refreshRules);return}
   enter.disabled=true;enter.textContent='Восстанавливаем связь…'
@@ -527,7 +530,7 @@ onkeydown=e=>{
  if(help.shown()){if(raw==='F2'){e.preventDefault();textSize(!document.body.classList.contains('large'))}return}
  // Native Enter/Space activate a focused HUD action button exactly once.
  // Tab inside this region is real keyboard navigation, not bag toggling.
- if((field.owns(e.target)||usePrompt.owns(e.target)||help.owns(e.target)||coach.owns(e.target)||e.target===$('leaveSession')||e.target===claimProfile||e.target===$('cancelReconnect')||e.target===$('ambienceStart')||e.target===$('ambienceHud'))&&['Enter','Space','Tab'].includes(raw)){
+ if((mapInterface.owns(e.target)||field.owns(e.target)||usePrompt.owns(e.target)||help.owns(e.target)||coach.owns(e.target)||e.target===$('leaveSession')||e.target===claimProfile||e.target===$('cancelReconnect')||e.target===$('ambienceStart')||e.target===$('ambienceHud'))&&['Enter','Space','Tab'].includes(raw)){
   if(e.repeat&&raw!=='Tab')e.preventDefault()
   return
  }
@@ -606,7 +609,7 @@ onkeydown=e=>{
   if(!showFloor&&scene&&ws.readyState===1){
    const dirs=mapView.directions
    const target=Number(raw.slice(5))-1
-   const request=(target:number,mode:string,avoid?:string)=>ws.send(JSON.stringify({type:'Route',target,mode,avoid}))
+   const request=routeRequest
    if(/^Digit[1-5]$/.test(raw))request(target,e.shiftKey?'car':'foot')
    if(raw==='KeyR'&&dirs?.path){
     const road=dirs.path.lanes[Math.floor(dirs.path.lanes.length/2)]
@@ -729,10 +732,12 @@ function drawFrame(updateHud:boolean){
  const {goal,names,f,course}=routeFrame!
  tags.length=0
  if(showMap&&scene){
+  mapInterface.update(w,scene,id,goal.i,showFloor&&!!f,bindings.label('KeyM'))
   if(showFloor&&f)planMap(c,w,id,scene,f,course,bindings.label('KeyM'))
   else gameMap(c,w,scene,id,goal.i,bindings.label('KeyM'))
   return
  }
+ mapInterface.hide()
  const a=Math.PI*angle/2,cs=Math.cos(a),sn=Math.sin(a)
  matrix.set(k*(cs+sn),k*(cs-sn)/2,k*(cs-sn),-k*(cs+sn)/2,0,0)
  const camera=renderPoint(p)
@@ -1164,7 +1169,6 @@ function drawFrame(updateHud:boolean){
  c.restore()
  }
 }
-
 
 
 
