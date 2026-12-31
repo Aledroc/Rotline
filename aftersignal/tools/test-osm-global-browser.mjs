@@ -42,10 +42,13 @@ try{
   assert.equal(await p.evaluate(()=>localStorage.getItem('district')),before)
   assert.ok(await p.locator('#retryDistrict').isHidden())
   await p.locator('#search').fill('Краснодар')
+  assert.ok(await p.locator('#accept').isDisabled())
+  assert.ok(await p.locator('#previewButtons').isHidden())
+  assert.equal(await p.evaluate(()=>localStorage.getItem('district')),before)
   // A captive portal can return HTML instead of a map. No wrong district
   // may be accepted, and a retry must reuse the selected coordinates.
   await p.route('**/region-preview?*',route=>route.fulfill({contentType:'text/html',body:'<html></html>'}),{times:1})
-  await p.locator('#find').click()
+  await p.locator('#search').press('Enter')
   await p.locator('#retryDistrict').waitFor()
   assert.ok(await p.locator('#accept').isDisabled())
   assert.match(await p.locator('#details').innerText(),/Не удалось прочитать карту/)

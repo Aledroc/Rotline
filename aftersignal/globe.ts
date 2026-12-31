@@ -303,7 +303,17 @@ export function globe(){
  $('tutorial').onclick=()=>commit(TRAINING)
  $('legacyTutorial').onclick=()=>commit('')
  $('cancel').onclick=()=>dialog.close()
- search.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();find()}}
+ search.oninput=()=>{
+  // Invalidate both the displayed selection and any in-flight world code.
+  if(pending||!$('shore').hidden||$('choices').childElementCount)clear()
+  else request++
+  $('place').textContent='Введите место и нажмите «Найти»'
+ }
+ search.onkeydown=e=>{
+  if(e.key!=='Enter'||e.isComposing)return
+  e.preventDefault()
+  if(!e.repeat)find()
+ }
  $('find').onclick=find
  let drag:number[]=[]
  canvas.onpointerdown=e=>{
