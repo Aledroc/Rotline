@@ -15,7 +15,7 @@ import {wound} from './trauma.ts'
 import {weapon} from '../reload.ts'
 import {armPain,clamp,type Environment} from './model.ts'
 import {weatherSampler} from './weather.ts'
-import {thermalOutfit,thermalExposure,thermalColdRate,thermalItem} from './thermal.ts'
+import {thermalOutfit,thermalExposure,thermalColdRate,thermalItem,heatStressRate,heatWaterFactor,heatRecoveryFactor} from './thermal.ts'
 
 const weatherCache=new WeakMap<World,ReturnType<typeof weatherSampler>>()
 export function conditions(w:World):Environment{
@@ -64,7 +64,7 @@ export function sharedMeal(w:World,id:string){
   q.notice={text:'Горячая еда вместе · мораль +4',until:w.t+60}
  }
 }
-function clothing(w:World,id:string,weather:Environment){
+function clothing(w:World,id:string,weather:Environment,moving:boolean,running:boolean){
  const s=w.store,p=w.players[id],b=p.vital
  const roof=sheltered(w,p)||inVan(w,id)
  const heat=warmth(w,p)
@@ -74,6 +74,8 @@ function clothing(w:World,id:string,weather:Environment){
  b.wet=clamp(b.wet+(heat?-25:roof?-8:thermalExposure(weather.rain,protection.rain))*20/hour)
  const rate=thermalColdRate(weather.tempC,b.wet,roof,Math.hypot(weather.windX??0,weather.windY??0),protection)
  b.cold=clamp(b.cold+(heat?-18:rate<=0?rate:rate*heatLoss(p))*20/hour)
+ const hot=heatStressRate(weather.tempC,roof,Math.hypot(weather.windX??0,weather.windY??0),weather.rain,protection,moving,running,!!heat)
+ b.heat=clamp((b.heat??0)+hot*20/hour)
  if(!s||w.t%100!==0||p.packing||b.job)return
  const kit=personal(s,id,'body')
  if(!kit)return
@@ -123,7 +125,7 @@ export function metabolism(w:World,id:string,moving:boolean,running:boolean){
  const withdrawal=trait(p,'coffee')&&t-p.book.coffeeAt>=day&&t-p.book.coffeeAt<day+hour*4
  const weather=conditions(w)
  if(t%20===0){
-  clothing(w,id,weather)
+  clothing(w,id,weather,moving,running)
   if(besideFire(w,p,.33)){
    wound(w,id,10+w.t/20%2,6,'burn')
    p.wake=0;notify(w,id,'Ожог · отойдите от огня')
@@ -152,7 +154,8 @@ export function metabolism(w:World,id:string,moving:boolean,running:boolean){
   b.away=false;b.selfUsed=false
  }
  const working=running||moving&&!!(p.bag.power_05||p.bag.auto_01||b.drag||p.carry.massG>p.carry.comfortG)
- const drain=3*(working?1.4:1)*(weather.tempC>=30?1.3:1)
+ const hot=b.heat??0
+ const drain=3*(working?1.4:1)*(weather.tempC>=30?1.3:1)*heatWaterFactor(hot)
  b.waterCost+=drain*25/hour
  if(w.t-b.lastSample>=hour){
   b.drain.push(Math.round(b.waterCost*10)/10)
@@ -162,10 +165,10 @@ export function metabolism(w:World,id:string,moving:boolean,running:boolean){
  p.water=clamp(p.water-drain/hour)
  p.food=clamp(p.food-2/hour)
  p.rest=moving?0:Math.min(21,p.rest+1)
- const recovery=(moving?3:p.rest>20?level(p,'endurance')>=3?10.35:9:0)*(p.water<30?.7:1)*(withdrawal?.8:1)
+ const recovery=(moving?3:p.rest>20?level(p,'endurance')>=3?10.35:9:0)*(p.water<30?.7:1)*(withdrawal?.8:1)*heatRecoveryFactor(hot)
  const exertion=p.carry.massG>p.carry.comfortG?1.4:1
  const climb=p.track&&level(p,'endurance')>=7?.85:1
- p.energy=clamp(p.energy+(running?-11*exertion*climb:recovery)/20)
+ p.energy=clamp(p.energy+(running?-11*exertion*climb*(1+(1-heatRecoveryFactor(hot))*.65):recovery)/20)
  if(p.energy<20)p.winded=true
  if(p.energy>=30)p.winded=false
  p.damage+=((p.water?0:4)+(p.food?0:2)+(b.cold>85?1:0))/hour

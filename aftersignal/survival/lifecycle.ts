@@ -221,7 +221,7 @@ export function validateLives(w:World){
  for(const [id,p] of Object.entries(w.players)){
   const v=p.vital,d=v.down
   const valid=(n:number)=>Number.isFinite(n)&&n>=0&&n<=100
-  if(!Number.isSafeInteger(v.life)||v.life<1||!valid(p.hp)||!valid(v.cold)||!valid(v.wet)||
+  if(!Number.isSafeInteger(v.life)||v.life<1||!valid(p.hp)||!valid(v.cold)||!valid(v.wet)||!valid(v.heat??0)||
    p.body.length!==12||p.body.some(z=>!valid(z.trauma)||!valid(z.pain)||!valid(z.function)||!valid(z.loss))||
    v.deceased&&!w.settlement.records.some(m=>m.key===v.deceased&&m.owner===id))throw Error('Повреждены сведения о здоровье')
   if(v.deceased&&p.hp||!Number.isSafeInteger(v.revision)||v.revision<0||

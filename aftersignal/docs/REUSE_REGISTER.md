@@ -322,3 +322,6 @@ PZ [Max Damage](https://projectzomboid.com/blog/news/2017/10/max-damage/), CDDA 
 
 ### Q2.6 functional interior topology v2
 [CDDA MAPGEN](https://docs.cataclysmdda.org/JSON/MAPGEN.html) and [pinned intermediate mapgen guide](https://github.com/CleverRaven/Cataclysm-DDA/blob/74a0eb1dd613b602df297abce03901c023e20e56/doc/JSON/JSON_Mapping_Guides/Guide_for_intermediate_mapgen.md) — weighted and nested room variants by building function; CC BY-SA3.0 source reference only, no code/data copied. [PZ Taylorsville](https://projectzomboid.com/blog/news/2024/05/mod-spotlight-taylorsville/) real architecture inspiration. Native partitions, semantic program, furniture, validation and OSM ODbL attribution retained. Project skills procedural-gen/game-visuals/save-systems. v1 exact old hashes retained; v2 new worlds only.
+
+### Q2.5 heat stress
+[PZ Like, Sew Cool](https://projectzomboid.com/blog/news/2019/11/like-sew-cool/) and [CDDA character_body.cpp](https://github.com/CleverRaven/Cataclysm-DDA/blob/master/src/character_body.cpp), heat/clothing/activity concept, original Rotline simplified rate and stats. No copied source or asset, no medical claims. Existing thermalOutfit, one-second update, HUD and validation retained. Skills survival-crafting/game-ui-ux/save-systems.

@@ -7,6 +7,7 @@ const art={
  food:'<path fill="#ab9670" d="M4 7 8 4h10l3 4v11l-4 3H7l-4-4Z"/><path fill="#ddc39a" d="M8 5h10l2 3-5 3H5Z"/><path fill="#73866f" d="M8 13h9v5H8Z"/>',
  alertness:'<path fill="#a5ab91" d="M2 12 8 6h8l6 6-6 6H8Z"/><path fill="#4d706c" d="M9 8h6l3 4-3 4H9l-3-4Z"/><path fill="#e3d2a4" d="M11 9h2v6h-2Z"/>',
  cold:'<path fill="#b4c7c1" d="M10 2h4v7l5-4 3 4-6 3 6 3-3 4-5-4v7h-4v-7l-5 4-3-4 6-3-6-3 3-4 5 4Z"/>',
+ hot:'<path fill="#c88b55" d="M10 3h4v11l3 3v3l-5 2-5-2v-3l3-3Z"/><path fill="#e7bc87" d="M11 5h2v11l2 2-3 2-3-2 2-2Z"/><path fill="none" d="M17 5l3-2m-3 6h4m-4 4 3 2"/>',
  wet:'<path fill="#8eaaa1" d="M3 10 6 5h10l5 5v4H3Z"/><path fill="#b7d1ca" d="m7 15-3 5 3 2 3-2Zm10 0-3 5 3 2 3-2Z"/>',
  pain:'<path fill="#b7836c" d="m4 8 5-5 5 5 6-2-1 7 3 5-7 2-5-3-6 1 2-6Z"/><path fill="none" d="m10 6 3 5-3 3 3 4"/>',
  panic:'<path fill="#d0b27d" d="M11 2h2l9 18H2Z"/><path fill="#3e5147" d="M11 8h2v6h-2Zm0 8h2v2h-2Z"/>',

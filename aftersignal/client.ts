@@ -275,23 +275,23 @@ function toggleAmbience(){
 }
 $('ambienceStart').onclick=toggleAmbience
 $('ambienceHud').onclick=toggleAmbience
-function openHealth(){
+function openHealth(tab:'wounds'|'stats'='wounds',reading?:string){
  quickWheel.close()
  if(!w||ws?.readyState!==1||$('hud').hidden)return
  aiming=false;actions.close();reloadChoices.close();bag=false;showFloor=showMap=false;keys.clear();send()
  if(vanWorkshop.shown())vanWorkshop.close(true)
  if(pack.shown())pack.reset()
  if(career.shown())career.close()
- health.open()
+ health.open(tab,reading)
 }
-$('injuryHint').onclick=openHealth
+$('injuryHint').onclick=()=>openHealth()
 const help=controlHelp($('openControls'),$('controlsWindow') as HTMLDialogElement,$('closeControls'),$('controlGroups'),()=>{aiming=false;actions.close();reloadChoices.close();keys.clear();send()},bindings,()=>{coach.refresh();if(w&&!$('hud').hidden)draw()})
 // The clickable field belt and the remappable physical keys use the same
 // actual panel transitions, including neutral input and clearing aim.
-function openFieldPanel(panel:FieldPanel){
+function openFieldPanel(panel:FieldPanel,healthTab:'wounds'|'stats'='wounds',reading?:string){
  quickWheel.close()
  if(!w||$('hud').hidden||document.hidden||document.querySelector('dialog[open]')||vanWorkshop.shown()||pack.shown()||career.shown())return
- if(panel==='health'){uiPlay('open',true);openHealth();draw();return}
+ if(panel==='health'){uiPlay('open',true);openHealth(healthTab,reading);draw();return}
  if(panel==='group'){aiming=false;actions.close();reloadChoices.close();keys.clear();send();uiPlay('open',true);party.open();return}
  if(w.players[id].vital.deceased)return
  aiming=false;actions.close();reloadChoices.close();bag=false;keys.clear();send()

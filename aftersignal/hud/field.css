@@ -127,3 +127,11 @@ body.large #hud #moodleStack #injuryHint{width:48px;height:48px}
 #hud #task #objectiveTrack[aria-pressed=true]{color:#e4c990;border-color:#bb9d61}
 #hud #task #objectiveTrack:focus-visible{outline:2px solid #edcd8b;outline-offset:1px}
 body.large #hud #task #objectiveTrack{font-size:13px;min-height:28px}
+
+/* Inventory docks are independent fixed panels. Keep the moodle tooltip
+   above their text; the first badge's popup starts below the dock row. */
+#hud #moodleStack{z-index:16}
+#hud .moodle:hover,#hud .moodle:focus-visible{z-index:2}
+#hud #fieldVitals>.moodle:first-child .moodle-tip,
+#hud #fieldVitals[data-dense=true]>.moodle:nth-child(7) .moodle-tip{top:32px}
+@media(max-width:900px){#hud #moodleStack{top:max(46px,env(safe-area-inset-top))}#hud #fieldVitals>.moodle:first-child .moodle-tip,#hud #fieldVitals[data-dense=true]>.moodle:nth-child(7) .moodle-tip{top:0}}

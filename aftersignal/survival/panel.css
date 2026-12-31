@@ -217,3 +217,6 @@ body.large #health{font-size:clamp(17px,2.2vw,25px)}body.large #careMain>div{pad
 body.large #health.personUI{font-size:16px;width:min(650px,calc(100vw - 72px));height:min(530px,calc(100vh - 90px))}
 body.large #health.personUI #careMain{grid-template-columns:174px minmax(0,1fr)}
 @media(max-width:600px){#health.personUI{left:47px;top:48px;width:calc(100vw - 52px);height:min(500px,calc(100vh - 78px));max-width:calc(100vw - 52px)}#health.personUI #careMain,body.large #health.personUI #careMain{grid-template-columns:minmax(112px,34%) minmax(0,1fr)}#healthTabs{padding:3px}#healthTabs button{padding:3px 4px}}
+#health.personUI .healthVitalHead{gap:4px}
+#health.personUI .healthVitalHead strong{min-width:0;word-break:normal;overflow-wrap:normal;font-size:.88em}
+#health.personUI .healthVitalHead span{font-size:1em;flex:none}

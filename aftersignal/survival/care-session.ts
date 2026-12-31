@@ -23,14 +23,16 @@ export function declineKey(patient:string,helper:string,job:Pick<Treatment,'vict
 }
 /** A single glanceable existing-H alert; the detailed panel is still the
  * source of all readings. Exact current-game thresholds, no new physiology. */
-export function needWarning(p:{water:number,food:number,alertness:number,energy:number,winded?:boolean,vital:{cold:number,wet:number}}){
+export function needWarning(p:{water:number,food:number,alertness:number,energy:number,winded?:boolean,vital:{cold:number,wet:number,heat?:number}}){
  if(p.water<=0)return 'Нет воды'
  if(p.food<=0)return 'Нет еды'
  if(p.vital.cold>85)return 'Сильный холод'
+ if((p.vital.heat??0)>85)return 'Сильный перегрев'
  if(p.water<30)return 'Жажда'
  if(p.food<25)return 'Голод'
  if(p.alertness<10)return 'Сильная усталость'
  if(p.vital.cold>60)return 'Холод'
+ if((p.vital.heat??0)>55)return 'Перегрев'
  if(p.winded||p.energy<20)return 'Нет сил'
  if(p.alertness<25)return 'Недосып'
  if(p.vital.wet>60)return 'Промокание'

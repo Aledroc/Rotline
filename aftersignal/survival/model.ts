@@ -37,14 +37,14 @@ export type Down={at:number,until:number,root:string,loadout:Loadout,signal?:num
 export type Episode={at:number,zone:number,episode:number,kind:Injury,chance:number,roll:number,affected:boolean}
 export type Syndrome={at:number,symptoms:number,end:number,strict:boolean,zone:number}
 export type Vital={
- life:number,revision:number,wet:number,cold:number,falls:number,selfUsed:boolean,saved:boolean,neighbour:boolean,
+ life:number,revision:number,wet:number,cold:number,heat?:number,falls:number,selfUsed:boolean,saved:boolean,neighbour:boolean,
  restAt?:number,away?:boolean,meal?:number,mealDay?:number,fastUntil?:number,
  pressure?:number,drag?:string,exposures:Episode[],syndrome?:Syndrome,
  jumps:Record<string,number>,unsafeUntil:number,drain:number[],waterCost:number,lastSample:number,
  down?:Down,deceased?:string,job?:Treatment,deathReason?:string,lastHit?:number
 }
 export function vital(life=1,t=0):Vital{
- return {life,revision:0,wet:0,cold:0,falls:0,selfUsed:false,saved:false,neighbour:false,
+ return {life,revision:0,wet:0,cold:0,heat:0,falls:0,selfUsed:false,saved:false,neighbour:false,
   exposures:[],jumps:{},unsafeUntil:0,drain:[],waterCost:0,lastSample:t}
 }
 export const operations=['pressure','release','help','self','signal','neighbour','clinic','medic','treat','drag','drop','wash','settle'] as const

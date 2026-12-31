@@ -36,3 +36,13 @@ export function thermalColdRate(temp:number,wet:number,roof:boolean,windSpeed:nu
  return base*insulation*chill*(1+Math.max(0,soaked-35)/130)
 }
 export function thermalLabel(p:Protection){return `Тепло ${Math.round(p.warmth)} · от ветра ${Math.round(p.wind*100)}%`}
+
+/** Fictional heat-load points per game hour. Use the existing outfit and
+ * authoritative weather/one-second update; no second body or weather simulation. */
+export function heatStressRate(temp:number,roof:boolean,windSpeed:number,precip:number,outfit:Protection,moving:boolean,running:boolean,heatSource:boolean){
+ if(temp<24&&!heatSource)return -13
+ const effective=temp+Math.min(7,outfit.warmth*.16)+(running?5:moving?1.6:0)+(heatSource?4:0)-(roof?5.5:0)-Math.min(2.5,Math.max(0,windSpeed)*2.5*(1-outfit.wind))-(roof?0:Math.min(1.7,Math.max(0,precip)*1.7))
+ return effective<29?-Math.min(14,(29-effective)*2.5+3):Math.min(26,(effective-29)*2.5)
+}
+export const heatWaterFactor=(heat:number)=>1+Math.max(0,Math.min(1,(heat-25)/75))*.5
+export const heatRecoveryFactor=(heat:number)=>1-Math.max(0,Math.min(1,(heat-25)/75))*.38

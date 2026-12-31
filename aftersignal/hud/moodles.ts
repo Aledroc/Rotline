@@ -1,6 +1,6 @@
 import type {FieldIcon} from './icons.ts'
 export type Moodle={key:FieldIcon;level:1|2|3;label:string;detail:string;value:number}
-export type Readings={hp:number;energy:number;water:number;food:number;alertness:number;winded?:boolean;panic?:number;morale?:number;cleanliness?:number;body?:{pain:number}[];bag?:Record<string,number>;vital?:{cold:number;wet:number};carry?:{massG:number;comfortG:number}}
+export type Readings={hp:number;energy:number;water:number;food:number;alertness:number;winded?:boolean;panic?:number;morale?:number;cleanliness?:number;body?:{pain:number}[];bag?:Record<string,number>;vital?:{cold:number;wet:number;heat?:number};carry?:{massG:number;comfortG:number}}
 const severity=(v:number,warn:number,bad:number,critical:number):1|2|3|0=>v<=critical?3:v<=bad?2:v<=warn?1:0
 /** Presentation only: real authoritative needs are interpreted as situational
  * moodles. Zero-level badges do not occupy the screen. */
@@ -16,6 +16,7 @@ export function activeMoodles(p:Readings):Moodle[]{
  add('alertness',severity(p.alertness,30,10,0),'Недосып','Найдите безопасное место для сна.',p.alertness)
  if(p.vital){
   add('cold',severity(100-p.vital.cold,39,20,10),'Холод','Найдите укрытие и тёплую одежду.',p.vital.cold)
+  add('hot',severity(100-(p.vital.heat??0),75,45,15),'Перегрев','Жара увеличивает жажду и замедляет восстановление сил. Отдохните в укрытии, снимите лишние слои.',p.vital.heat??0)
   add('wet',severity(100-p.vital.wet,39,20,0),'Промокание','Укройтесь от дождя и высохните.',p.vital.wet)
  }
  const pain=Math.max(0,...(p.body??[]).map(z=>z.pain))

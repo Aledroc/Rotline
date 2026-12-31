@@ -39,7 +39,7 @@ export function healthPanel(id:string,send:(packet:object)=>void,create:(fn:(cod
  get('bodyArt').after(legend)
  injured.append(hint.svg,hudText)
  const shown=()=>popup.open
- let healthTab:'wounds'|'stats'='wounds'
+ let healthTab:'wounds'|'stats'='wounds',pendingReading:string|undefined
  function showTab(tab:'wounds'|'stats'){
   healthTab=tab;popup.dataset.healthTab=tab
   selected(get('healthWounds'),tab==='wounds');selected(get('healthStats'),tab==='stats')
@@ -62,9 +62,9 @@ export function healthPanel(id:string,send:(packet:object)=>void,create:(fn:(cod
   if(!shown())return
   sendChoice(who,zone)
  }
- function open(){
+ function open(tab:'wounds'|'stats'='wounds',reading?:string){
   if(shown())return
-  display();showTab('wounds')
+  display();showTab(tab);pendingReading=reading
   get('healthReturn').textContent=toggleLabel()+' вернуться · Q / X сменить зону · время идёт'
   state.clear();view=undefined;lastPaint=-1
   get('patients').replaceChildren();get('careActions').replaceChildren()
@@ -193,6 +193,7 @@ export function healthPanel(id:string,send:(packet:object)=>void,create:(fn:(cod
    el.append(tag('div','САМОЧУВСТВИЕ','caption healthConditionHeading'))
    for(const {label,num,bad,note} of stats){
     const row=tag('div','','reading'+((bad?num>60:num<25)?' urgent':''))
+    row.dataset.reading=label
     const bar=tag('i')
     bar.style.setProperty('--value',num+'%')
     bar.setAttribute('role','meter');bar.setAttribute('aria-label',label);bar.setAttribute('aria-valuemin','0');bar.setAttribute('aria-valuemax','100');bar.setAttribute('aria-valuenow',String(num))
@@ -200,6 +201,10 @@ export function healthPanel(id:string,send:(packet:object)=>void,create:(fn:(cod
     el.append(row)
    }
   })
+  if(pendingReading&&healthTab==='stats'){
+   const row=Array.from(get('conditionList').querySelectorAll<HTMLElement>('[data-reading]')).find(el=>el.dataset.reading===pendingReading)
+   if(row){pendingReading=undefined;row.scrollIntoView({block:'nearest'})}
+  }
   refresh('memories',v.journal,el=>el.replaceChildren(memories(v)))
  }
  function update(w:World){
