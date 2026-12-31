@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import {mkdtempSync,writeFileSync,rmSync} from 'node:fs'
+import {mkdtempSync,writeFileSync,readFileSync,rmSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {spawn} from 'node:child_process'
@@ -15,42 +15,48 @@ const aoiFixture=process.env.ROTLINE_PROFILE_AOI_TEST==='1'||aoiMode||spread
 if(aoiMode&&!deltaMode)throw Error('AOI diagnostic requires ROTLINE_PROFILE_DELTA=1')
 const centres=Array.from({length:16},(_,i)=>({x:160+(i%4)*512,y:160+Math.floor(i/4)*512,level:0}))
 import {buildScene} from '../worldgen/loader.ts'
-import {clear,district,spawnHero} from '../sim.ts'
+import {clear,district,spawnHero,interaction} from '../sim.ts'
 import {followStock,populate} from '../infected/origin.ts'
 import {chooseForm} from '../infected/forms.ts'
 import {readyActor} from '../inventory/state.ts'
 import {grant} from '../inventory/actors.ts'
+import {naturalFleet} from '../tests/road-density-fixture.ts'
+import {makeFleetStress,fleetRegion} from '../tests/fleet-stress-fixture.ts'
+import {weatherAt} from '../survival/weather.ts'
+import {bindScene} from '../worldgen/scene.ts'
+import {roadKinds} from '../worldgen/road-vehicle-state.ts'
 const arm=process.env.ROTLINE_PROFILE_ARMED==='1'
 const flowMode=process.env.ROTLINE_PROFILE_FLOW==='1'
 const motionMode=process.env.ROTLINE_PROFILE_MOTION==='1'
+const fleetMode=process.env.ROTLINE_PROFILE_VEHICLES==='12'
+if(fleetMode&&(spread||aoiMode||flowMode))throw Error('Representative 12-car benchmark uses dense default delivery, no experimental protocol options')
 
-/** Actual 20 Hz server, four WebSocket clients, ordinary durable checkpoints.
- * The current game only implements one vehicle; this is NOT GDD-21 acceptance. */
+/** Actual 20 Hz server and real WebSocket clients, ordinary durable checkpoints.
+ * Explicit legacy one-van fixture remains comparable with earlier diagnostics.
+ * ROTLINE_PROFILE_VEHICLES=12 uses eleven genuine seeded road cars + van;
+ * at least two clients stay on foot near the crowd. No presentation or AI
+ * feature is disabled, and four clients cannot be twelve simultaneous drivers. */
 const root=mkdtempSync(join(tmpdir(),'rotline-profile-'))
-const base=join(root,'world.json'),port=5204,key='training'
-const scene=buildScene(key),centre={x:1013.7,y:971,level:0}
+const base=join(root,'world.json'),port=5204,key=fleetMode?fleetRegion:'training'
+const source=fleetMode?naturalFleet():undefined,scene=source?.scene??buildScene(key),centre={x:1013.7,y:971,level:0}
+const saveFile=base+'.'+key+'.world.json'
 async function run(stress,count=4){
  const ids=Array.from({length:count},(_,i)=>'00000000-0000-4000-8000-'+String(i+1).padStart(12,'0'))
- const w=district(key,scene)
- w.store.seed='rotline-quality-profile-v1'
- for(const [i,id] of ids.entries()){
-  const p=w.players[id]=spawnHero(w,i%2?'medic':'mechanic',i)
-  // Same four-player fixture for comparable baseline. Spread large groups in reachable terrain.
-  let position={x:centre.x+i*.15,y:centre.y,level:0}
-  if(spread){
-   const c=centres[i%16],n=Math.floor(i/16)
-   position={x:c.x+n*1.1,y:c.y+(n%2)*1.1,level:0}
-   assert.ok(clear(w,position),'scattered player location must be walkable')
-  }else if(count>4){
-   const candidates=[]
-   for(let y=centre.y-7;y<=centre.y+7;y+=.8)for(let x=centre.x-7;x<=centre.x+7;x+=.8){const q={x,y,level:0};if(clear(w,q))candidates.push(q)}
-   assert.ok(candidates.length>=count);position=candidates[i]
+ const fixture=fleetMode?makeFleetStress(source,ids,arm):undefined,w=fixture?.world??district(key,scene)
+ const driverCount=fixture?.driverCount??0,fleetSlots=fixture?.slots??[],assigned=new Map(fleetSlots.filter(v=>v.id).map(v=>[v.id,v]))
+ if(!fleetMode){
+  w.store.seed='rotline-quality-profile-v1'
+  // Retain original one-van fixture for the historical A/B protocol diagnostics.
+  delete w.roadVehicles
+  for(const [i,id] of ids.entries()){
+   const p=w.players[id]=spawnHero(w,i%2?'medic':'mechanic',i)
+   let position={x:centre.x+i*.15,y:centre.y,level:0}
+   if(spread){const c=centres[i%16],n=Math.floor(i/16);position={x:c.x+n*1.1,y:c.y+(n%2)*1.1,level:0};assert.ok(clear(w,position),'scattered location walkable')}
+   else if(count>4){const candidates=[];for(let y=centre.y-7;y<=centre.y+7;y+=.8)for(let x=centre.x-7;x<=centre.x+7;x+=.8){const q={x,y,level:0};if(clear(w,q))candidates.push(q)}assert.ok(candidates.length>=count);position=candidates[i]}
+   Object.assign(p,position);readyActor(w,id);if(arm){grant(w,id,'ranged_01');grant(w,id,'ammo_08')}
   }
-  Object.assign(p,position)
-  readyActor(w,id)
-  if(arm){grant(w,id,'ranged_01');grant(w,id,'ammo_08')}
  }
- if(stress){
+ if(stress&&!fleetMode){
   const positions=[]
   if(spread){
    for(let i=0;i<120;i++){
@@ -83,7 +89,8 @@ async function run(stress,count=4){
    {x:centres[8].x+3,y:centres[8].y+4,level:0,kind:'fire',until:1000}]:
    [{x:1015,y:970,level:0,kind:'fire',until:1000},{x:1009,y:966,level:0,kind:'fire',until:1000}]
  }
- writeFileSync(base+'.training.world.json',JSON.stringify(w))
+ writeFileSync(saveFile,JSON.stringify(w))
+ if(fixture)console.log('ROTLINE_FLEET_SETUP '+JSON.stringify({count,region:key,types:['van',...w.roadVehicles.map(v=>v.kind)],driverCount,foot:fixture.footIds.length,actualRain:fixture.storm.rain,weatherTick:w.t,fireStates:w.store.spots,initialMobs:w.mobs.length,centre:fixture.layout.centre}))
  const server=spawn(process.execPath,['server.ts'],{env:{...process.env,SIM_ONLY:'1',FAST_TEST:'',ROTLINE_PROFILE:'1',ROTLINE_ROOM_LIMIT:'0',PORT:String(port),SAVE:base},stdio:['ignore','pipe','inherit']})
  const sockets=[],heartbeats=[],profiles=[],traffic=ids.map(()=>({frames:0,bytes:0,first:0,last:0,wireFirst:0,wireLast:0,maxMobs:0,compression:'',deltaFrames:0,negotiatedFrames:0,resyncs:0,aoiFrames:0,aoiPatches:0}))
  // One default-protocol recipient witnesses the authoritative common mobs
@@ -110,7 +117,22 @@ async function run(stress,count=4){
   }
   while(witness.size>24)witness.delete(witness.keys().next().value)
  }
- let movementStart=Infinity,armedCoverage=0,motionFrames=0
+ let movementStart=Infinity,sampleStart=Infinity,armedCoverage=0,motionFrames=0
+ const boarded=new Set(),boardingRequests=new Map(),vehicles=new Map(),maxVehicles={present:0,drivers:0,moving:0},initialVanFuel=w.store.van.fuel,initialRoadFuel=Object.fromEntries((w.roadVehicles??[]).map(v=>[v.id,v.fuelMl]));let vehicleWitnessTick=-1,liveWeather={min:1,max:0},maxVisibleFires=0,liveMobs={min:Infinity,max:0},minAlive=Infinity,maxAlive=0
+ function fleetEvidence(packet){
+  if(!fleetMode||!Number.isFinite(sampleStart)||packet.t<=vehicleWitnessTick)return
+  vehicleWitnessTick=packet.t
+  const rain=weatherAt(packet.t,key,w.geo.seed).rain;liveWeather.min=Math.min(liveWeather.min,rain);liveWeather.max=Math.max(liveWeather.max,rain)
+  liveMobs.min=Math.min(liveMobs.min,packet.mobs?.length??0);liveMobs.max=Math.max(liveMobs.max,packet.mobs?.length??0)
+  const alive=Object.values(packet.players).filter(p=>p.online&&p.hp>0&&!p.vital.deceased).length;minAlive=Math.min(minAlive,alive);maxAlive=Math.max(maxAlive,alive)
+  const all=[{...packet.sites[1],id:'van',driver:packet.driver,fuelMl:packet.vehicleStatus?.fuelMl},...(packet.roadVehicles??[])]
+  maxVehicles.present=Math.max(maxVehicles.present,all.length);maxVehicles.drivers=Math.max(maxVehicles.drivers,all.filter(v=>!!v.driver).length);maxVehicles.moving=Math.max(maxVehicles.moving,all.filter(v=>Math.abs(v.speed??0)>.40).length)
+  for(const v of all){
+   let record=vehicles.get(v.id);if(!record){record={id:v.id,kind:v.kind??'van',travel:0,maxSpeed:0,owners:new Set(),frames:0,fuelStart:v.fuelMl,fuelEnd:v.fuelMl};vehicles.set(v.id,record)}
+   if(record.last)record.travel+=Math.hypot(v.x-record.last.x,v.y-record.last.y)
+   record.last={x:v.x,y:v.y};record.fuelEnd=v.fuelMl;record.maxSpeed=Math.max(record.maxSpeed,Math.abs(v.speed??0));record.frames++;if(v.driver)record.owners.add(v.driver)
+  }
+ }
  let buffer=''
  const ready=new Promise((resolve,reject)=>{
   server.stdout.on('data',chunk=>{
@@ -127,7 +149,7 @@ async function run(stress,count=4){
  try{
   await Promise.race([ready,delay(15000,undefined,{ref:false}).then(()=>{throw Error('server startup timeout')})])
   for(const [i,id] of ids.entries()){
-   const ws=new WebSocket('ws://127.0.0.1:'+port+'/play?region=training&id='+id+(deltaMode?'&snapshot=1':'')+(aoiMode&&i!==0?'&aoi=1':'')+(aoiFixture||motionMode?'&control=2':'')+(motionMode?'&motion=1':'')+(flowMode?'&flow=1':''),{perMessageDeflate:true})
+   const ws=new WebSocket('ws://127.0.0.1:'+port+'/play?region='+encodeURIComponent(key)+'&id='+id+(deltaMode?'&snapshot=1':'')+(aoiMode&&i!==0?'&aoi=1':'')+(aoiFixture||motionMode||fleetMode?'&control=2':'')+(motionMode?'&motion=1':'')+(flowMode?'&flow=1':''),{perMessageDeflate:true})
    sockets.push(ws)
    const reader=snapshotReader(()=>{traffic[i].resyncs++;ws.send(JSON.stringify({type:'SnapshotRefresh'}))})
    ws.addEventListener('message',ev=>{
@@ -138,14 +160,26 @@ async function run(stress,count=4){
     if(packet.snapshotV1===1){t.negotiatedFrames++;if(Array.isArray(packet.snapshotPatch))t.deltaFrames++;packet=reader.read(packet)}
     if(!packet?.players)return
     traffic[i].lastTick=packet.t
+    // Real native E authority, not assigning a server driver ID. Use the
+    // same authorized current public context and bound geometry as the client.
+    const seat=assigned.get(id)
+    if(seat&&!boarded.has(id)){
+     const owner=seat.vehicle==='van'?packet.driver:packet.roadVehicles?.find(v=>v.id===seat.vehicle)?.driver
+     if(owner===id)boarded.add(id)
+     else if(!Number.isFinite(movementStart)&&performance.now()-(boardingRequests.get(id)??-Infinity)>350&&packet.players[id]?.online){
+      bindScene(packet,scene);const option=interaction(packet,id)
+      if(option&&!option.reason&&option.label.includes('Сесть за руль')){boardingRequests.set(id,performance.now());ws.send(JSON.stringify({x:0,y:0,key:'KeyE',context:option.context}))}
+     }
+    }
     if(Object.values(packet.players).filter(p=>p.online).length!==count)return
+    if(fleetMode&&Number.isFinite(sampleStart)){fleetEvidence(packet);maxVisibleFires=Math.max(maxVisibleFires,packet.fires?.length??0)}
     if(projected){t.aoiFrames++;if(groupPatch)t.aoiPatches++}
     verifyCoverage(i,packet,projected)
     if(packet.motionGrant)motionFrames++
     // Diagnostic-only evidence from authoritative received frames and exact
     // locally sent control sequence times; no placeholder or synthetic movement.
     const motion=motionEvidence?.[i]
-    if(motion&&Number.isFinite(movementStart)){
+    if(motion&&Number.isFinite(sampleStart)){
      const now=performance.now(),actor=packet.players[id],ack=packet.inputAck
      motion.frames++
      if(packet.motionGrant)motion.grants++
@@ -159,12 +193,13 @@ async function run(stress,count=4){
      if(Number.isSafeInteger(ack)&&ack>motion.lastAck){
       const timestamp=motion.sent.get(ack)
       if(timestamp===undefined)motion.ackUnknown++
-      else if(timestamp>=movementStart)motion.ackSamples.push(now-timestamp)
+      else if(timestamp>=sampleStart)motion.ackSamples.push(now-timestamp)
       motion.lastAck=ack
       for(const seq of motion.sent.keys()){if(seq>ack)break;motion.sent.delete(seq)}
      }
     }
     if(arm)armedCoverage=Math.max(armedCoverage,Object.values(packet.players).filter(p=>typeof p.weaponReserve==='number').length)
+    if(fleetMode&&!Number.isFinite(sampleStart))return
     t.frames++;t.bytes+=Buffer.byteLength(ev.data)
     if(!t.first){t.first=performance.now();t.wireFirst=ws._socket?.bytesRead??0;t.compression=ws.extensions}
     t.last=performance.now();t.wireLast=ws._socket?.bytesRead??0
@@ -173,27 +208,51 @@ async function run(stress,count=4){
    await Promise.race([once(ws,'open'),delay(10000,undefined,{ref:false}).then(()=>{throw Error('websocket connect timeout')})])
    // Both arms of the AOI A/B use the same reported viewport radius.
    // Preserve the original baseline behavior unless explicitly profiling AOI.
-   if(aoiFixture||motionMode){
+   if(aoiFixture||motionMode||fleetMode){
     let seq=0
     const pulse=()=>{if(ws.readyState!==WebSocket.OPEN)return
      const phase=Number.isFinite(movementStart)?Math.floor((performance.now()-movementStart)/3000):0
-     const x=spread&&Number.isFinite(movementStart)?(phase%2?1:-1):0
+     let x=spread&&Number.isFinite(movementStart)?(phase%2?1:-1):0,y=0
+     if(fleetMode&&Number.isFinite(movementStart)){
+      const slot=assigned.get(id)
+      if(slot&&boarded.has(id)){
+       // Actual drive, stop, reverse and stop on a verified route. Small
+       // sweeps and the ordinary collision kernel own every pose.
+       const at=(performance.now()-movementStart)%2600,dir=at<850?1:at<1150?0:at<2000?-1:0
+       x=slot.input.x*dir;y=slot.input.y*dir
+      }else if(!slot)x=(i%2?1:-1)*(phase%2?-.7:.7)
+     }
      seq++
      const motion=motionEvidence?.[i]
      if(motion){
       motion.sent.set(seq,performance.now())
       if(motion.sent.size>256)motion.sent.delete(motion.sent.keys().next().value)
-      if(Number.isFinite(movementStart)){motion.ackSent++;if(x)motion.motionSent++}
+      if(Number.isFinite(sampleStart)){motion.ackSent++;if(x||y)motion.motionSent++}
      }
-     ws.send(JSON.stringify({x,y:0,run:false,slow:false,viewRadius:256,inputSeq:seq,...(flowMode&&traffic[i].lastTick!==undefined?{frameAck:traffic[i].lastTick}:{})}))
+     ws.send(JSON.stringify({x,y,run:false,slow:false,viewRadius:256,inputSeq:seq,...(flowMode&&traffic[i].lastTick!==undefined?{frameAck:traffic[i].lastTick}:{})}))
     }
     pulse();heartbeats.push(setInterval(pulse,100))
    }
   }
-  movementStart=performance.now()
-  const deadline=Date.now()+90000,windows=count===4?2:1
-  while(profiles.filter(p=>p.activeClients===count).length<windows&&Date.now()<deadline)await delay(100)
-  const records=profiles.filter(p=>p.activeClients===count)
+  if(fleetMode){
+   const limit=Date.now()+25000
+   while(boarded.size<driverCount&&Date.now()<limit)await delay(50)
+   if(boarded.size!==driverCount){console.log('ROTLINE_FLEET_SETUP_INCOMPLETE '+JSON.stringify({count,boarded:boarded.size,driverCount,ids:[...boarded]}));if(count===4)throw Error('Four-client actual boarding incomplete');return}
+  }
+  let profileStart=fleetMode?profiles.length:0
+  movementStart=performance.now();if(!fleetMode)sampleStart=movementStart
+  const deadline=Date.now()+120000,windows=count===4?2:1
+  if(fleetMode){
+   // Drop one possibly partial post-boarding window. Align client traffic
+   // and ACK sampling with receipt of the actual server warmup boundary.
+   while(!profiles.slice(profileStart).some(p=>p.activeClients===count)&&Date.now()<deadline)await delay(100)
+   profileStart=profiles.length;sampleStart=performance.now();armedCoverage=motionFrames=0
+   for(const t of traffic)Object.assign(t,{frames:0,bytes:0,first:0,last:0,wireFirst:0,wireLast:0,maxMobs:0,compression:'',deltaFrames:0,negotiatedFrames:0,resyncs:0,aoiFrames:0,aoiPatches:0})
+   for(const m of motionEvidence??[]){m.ackSent=0;m.ackSamples=[];m.ackUnknown=0;m.motionSent=0;m.grants=0;m.frames=0;m.travel=0;m.lastPoint=null;m.lastTick=null;m.lastReceive=null;m.gaps=[];m.tickGaps=[]}
+   vehicles.clear();maxVehicles.present=maxVehicles.drivers=maxVehicles.moving=0;vehicleWitnessTick=-1
+  }
+  while(profiles.slice(profileStart).filter(p=>p.activeClients===count).length<windows&&Date.now()<deadline)await delay(100)
+  const records=profiles.slice(profileStart).filter(p=>p.activeClients===count)
   const received=traffic.filter(t=>t.frames>5&&t.last>t.first),complete=records.length>=windows&&received.length===count
   // TCP counts include frame headers and any streamed tiles between the game snapshots; report separately from raw JSON.
   const stats=received.map(t=>({frames:t.frames,maxMobs:t.maxMobs,compression:t.compression,deltaFrames:t.deltaFrames,negotiatedFrames:t.negotiatedFrames,resyncs:t.resyncs,aoiFrames:t.aoiFrames,aoiPatches:t.aoiPatches,rawBytesPerSecond:Math.round(t.bytes/((t.last-t.first)/1000)),wireBytesPerSecond:Math.round((t.wireLast-t.wireFirst)/((t.last-t.first)/1000))}))
@@ -218,9 +277,21 @@ async function run(stress,count=4){
    frameGapMs:{p95:percentile(motionEvidence.flatMap(t=>t.gaps),.95),p99:percentile(motionEvidence.flatMap(t=>t.gaps),.99),max:percentile(motionEvidence.flatMap(t=>t.gaps),1)},
    tickGap:{p95:percentile(motionEvidence.flatMap(t=>t.tickGaps),.95),max:percentile(motionEvidence.flatMap(t=>t.tickGaps),1)}
   }:undefined
-  console.log('ROTLINE_LIVE_BASELINE '+JSON.stringify({stress,count,deltaMode,aoiMode,motionMode,flowMode,layout:spread?'scattered':'clustered',complete,armedCoverage,motionFrames,...(motionSummary?{motionEvidence:motionSummary}:{}),profiles:records,clientStats:{received:received.length,medianRawBytesPerSecond:median('rawBytesPerSecond'),medianWireBytesPerSecond:median('wireBytesPerSecond'),compression:[...new Set(stats.map(t=>t.compression))],minFrames:stats.length?Math.min(...stats.map(t=>t.frames)):0,maxMobs:stats.length?Math.max(...stats.map(t=>t.maxMobs)):0,deltaFrames:stats.reduce((n,t)=>n+t.deltaFrames,0),negotiatedFrames:stats.reduce((n,t)=>n+t.negotiatedFrames,0),resyncs:stats.reduce((n,t)=>n+t.resyncs,0),aoiFrames:stats.reduce((n,t)=>n+t.aoiFrames,0),aoiPatches:stats.reduce((n,t)=>n+t.aoiPatches,0),coverageChecks,coverageErrors},gameplay:stress?'120 initial zombies, rain, two fire spots, one vehicle':'idle profiles'}))
+  let fleetSummary
+  if(fleetMode){
+   const durable=JSON.parse(readFileSync(saveFile,'utf8')),byRoad=new Map(durable.roadVehicles.map(v=>[v.id,v]))
+   fleetSummary={present:maxVehicles.present,kinds:[...new Set([...vehicles.values()].map(v=>v.kind))],rain:liveWeather,maxVisibleFires,liveMobs,minAlive,maxAlive,driverTarget:driverCount,actuallyBoarded:boarded.size,maxDrivers:maxVehicles.drivers,maxMovingSameFrame:maxVehicles.moving,moved:[...vehicles.values()].filter(v=>v.travel>.2).length,parkedExpected:12-driverCount,parkedObserved:[...vehicles.values()].filter(v=>v.owners.size===0&&v.travel===0).length,witnessed:[...vehicles.values()].map(v=>({id:v.id,kind:v.kind,owners:[...v.owners],travelMetres:Math.round(v.travel*100)/100,maxSpeed:Math.round(v.maxSpeed*100)/100,frames:v.frames,fuelStartMl:v.fuelStart??(v.id==='van'?initialVanFuel:initialRoadFuel[v.id]),fuelEndMl:v.fuelEnd,fuelSavedMl:v.id==='van'?durable.store.van.fuel:byRoad.get(v.id)?.fuelMl}))}
+   fleetSummary.fuelConsumers=fleetSummary.witnessed.filter(v=>v.owners.length===1&&v.fuelEndMl<v.fuelStartMl).length
+   fleetSummary.parkedUntouched=fleetSummary.witnessed.filter(v=>v.owners.length===0).every(v=>v.fuelEndMl===v.fuelStartMl&&v.travel===0)
+   fleetSummary.coverageComplete=fleetSummary.present===12&&fleetSummary.kinds.length===12&&fleetSummary.rain.min>=.65&&fleetSummary.maxVisibleFires===2&&fleetSummary.liveMobs.max>=120&&fleetSummary.maxDrivers===driverCount&&fleetSummary.moved===driverCount&&fleetSummary.fuelConsumers===driverCount&&fleetSummary.parkedObserved===12-driverCount&&fleetSummary.parkedUntouched
+   // Delivery/actual motion under extreme load is a diagnosis, not a
+   // fabricated capacity PASS. Always report every scale; fail only the
+   // initial four-client correctness baseline after logging its evidence.
+  }
+  const budget=fleetMode?{serverP95MaxMs:records.length?Math.max(...records.map(r=>r.stages.tick.p95)):null,serverBudgetMs:35,totalMeasuredTicks:records.reduce((n,r)=>n+r.ticks,0),minFrameCoverage:records.length&&stats.length?Math.min(...stats.map(t=>t.frames))/records.reduce((n,r)=>n+r.ticks,0):0,maxWireBytesPerSecond:percentile(stats.map(t=>t.wireBytesPerSecond),1),wireBudgetBytesPerSecond:100000}:undefined
+  console.log('ROTLINE_LIVE_BASELINE '+JSON.stringify({stress,count,deltaMode,aoiMode,motionMode,flowMode,fleetMode,...(fleetSummary?{fleet:fleetSummary,budget}:{}),layout:spread?'scattered':'clustered',complete,armedCoverage,motionFrames,...(motionSummary?{motionEvidence:motionSummary}:{}),profiles:records,clientStats:{received:received.length,medianRawBytesPerSecond:median('rawBytesPerSecond'),medianWireBytesPerSecond:median('wireBytesPerSecond'),p95WireBytesPerSecond:percentile(stats.map(t=>t.wireBytesPerSecond),.95),maxWireBytesPerSecond:percentile(stats.map(t=>t.wireBytesPerSecond),1),compression:[...new Set(stats.map(t=>t.compression))],minFrames:stats.length?Math.min(...stats.map(t=>t.frames)):0,maxMobs:stats.length?Math.max(...stats.map(t=>t.maxMobs)):0,deltaFrames:stats.reduce((n,t)=>n+t.deltaFrames,0),negotiatedFrames:stats.reduce((n,t)=>n+t.negotiatedFrames,0),resyncs:stats.reduce((n,t)=>n+t.resyncs,0),aoiFrames:stats.reduce((n,t)=>n+t.aoiFrames,0),aoiPatches:stats.reduce((n,t)=>n+t.aoiPatches,0),coverageChecks,coverageErrors},gameplay:stress?(fleetMode?'120 initial zombies, rain, two fire spots, twelve actual road/van vehicles, '+driverCount+' driver sockets':'120 initial zombies, rain, two fire spots, isolated legacy one-van fixture'):'idle profiles'}))
   if(motionMode&&spread)assert.ok(motionFrames>0,'motion grant profile must exercise actual grants')
-  if(arm)assert.ok(armedCoverage>=Math.floor(count*.8),'armed fixture did not exercise reserve projection')
+  if(arm&&(!fleetMode||count===4))assert.ok(armedCoverage>=Math.floor(count*.8),'armed fixture did not exercise reserve projection')
   if(deltaMode&&complete)assert.ok(stats.some(t=>t.deltaFrames>0),'expected compact frames')
   if(aoiMode){
    assert.equal(coverageErrors,0,'local mob coverage or privacy regression')
@@ -228,7 +299,7 @@ async function run(stress,count=4){
    if(!spread)assert.equal(traffic.reduce((n,t)=>n+t.aoiFrames,0),0,'dense fallback must remain global')
    else assert.ok(traffic.reduce((n,t)=>n+t.aoiFrames,0)>0,'dispersed moving fixture must exercise projection')
   }
-  if(count===4){assert.ok(complete,'four-player baseline incomplete');if(stress&&!spread)assert.ok(stats.every(t=>t.maxMobs>=100),'crowd reached every client')}
+  if(count===4){assert.ok(complete,'four-player baseline incomplete');if(fleetMode)assert.ok(fleetSummary.coverageComplete,'four-player 12-car representative setup incomplete');if(stress&&!spread)assert.ok(stats.every(t=>t.maxMobs>=100),'crowd reached every client')}
   // Larger scenes are diagnoses, not a false pass/fail capacity claim: incomplete is recorded, not silently discarded.
  }finally{
   for(const timer of heartbeats)clearInterval(timer)
@@ -236,7 +307,7 @@ async function run(stress,count=4){
   await delay(250)
   server.kill()
   if(server.exitCode===null)await once(server,'exit')
-  rmSync(base+'.training.world.json',{force:true});rmSync(base+'.training.world.json.wal',{force:true})
+  rmSync(saveFile,{force:true});rmSync(saveFile+'.wal',{force:true})
  }
 }
 try{

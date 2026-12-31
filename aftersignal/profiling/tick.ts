@@ -35,7 +35,7 @@ export function createTickProfiler(){
     ticks,wallSeconds:round(elapsed),overBudget,activeRooms,activeClients,activeMobs,
     stages:Object.fromEntries([...stage].map(([key,values])=>[key,summarize(values)])),
     eventLoopP95:round(delay.percentile(95)/1e6),eventLoopMax:round(delay.max/1e6),
-    frameBytesPerSecond:Math.round(bytes/elapsed),heapMiB:round(process.memoryUsage().heapUsed/1048576)
+    frameBytesPerSecond:Math.round(bytes/elapsed),heapMiB:round(process.memoryUsage().heapUsed/1048576),rssMiB:round(process.memoryUsage.rss()/1048576)
    }))
    stage.clear();delay.reset();ticks=bytes=overBudget=activeRooms=activeClients=activeMobs=0;start=performance.now()
   }
