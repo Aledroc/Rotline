@@ -1,4 +1,5 @@
-import {around} from './spatial.ts'
+import {around,stream,byId} from './spatial.ts'
+import type {Road} from './roads.ts'
 import {visible,type World,type Point} from '../sim.ts'
 import {contextId,type PrimaryTicket} from '../interiors/context.ts'
 import {carObstruction,onMap,sceneOf,traversable,type Position,type Scene} from './scene.ts'
@@ -6,7 +7,7 @@ import {nextSurface,streetsOf} from './transport.ts'
 import {canAdvance,type RegionStream} from './sync.ts'
 import {advanceVan,normalizeYaw,vanFitsLane,vanPhysics,type VanPose} from './van-dynamics.ts'
 import {inAnyVehicle} from './van-seats.ts'
-import {hullOverlap,localVehiclePoint,nearRoadHull,roadCount,roadHullContains,roadRunning,roadSeat,roadVehicleLimit,sameDeck,sedanBounds,sedanMaxSpeed,sedanPhysics,sedanTank,type RoadVehicle} from './road-vehicle-state.ts'
+import {hullOverlap,localVehiclePoint,nearRoadHull,roadCount,roadHullContains,roadRunning,roadSeat,roadVehicleLabel,roadVehicleNumber,roadVehicleLimit,sameDeck,sedanBounds,sedanMaxSpeed,sedanPhysics,sedanTank,type RoadVehicle} from './road-vehicle-state.ts'
 const radius=Math.hypot(sedanBounds.halfLength,sedanBounds.halfWidth)+.09
 const position=(p:Position)=>({x:p.x,y:p.y,level:p.level??0,track:p.track?{...p.track}:undefined})
 const at=(q:RoadVehicle,x:number,y:number):Position=>({x:q.x+Math.cos(q.yaw)*x-Math.sin(q.yaw)*y,y:q.y+Math.sin(q.yaw)*x+Math.cos(q.yaw)*y,level:q.level??0,track:q.track})
@@ -16,26 +17,68 @@ export function roadDoorSeat(v:RoadVehicle,p:Position):0|1|undefined{
  const q=localVehiclePoint(v,p),side=Math.abs(q.y)
  if(q.x>=-.25&&q.x<=1.05&&side>=sedanBounds.halfWidth*.86&&side<=sedanBounds.halfWidth+1.1)return q.y>0?0:1
 }
-/** Only new geographic worlds get a parked native sedan on an actual road.
- * No spawned vehicle on empty/water land and no retroactive save injection. */
-export function spawnRoadVehicles(w:World,scene:Scene){
- const origin=scene.map.spawn[0]??w.sites[0],choices:{vehicle:RoadVehicle,score:number}[]=[]
+/** Game-density target, not a claim about a real city's vehicle count.
+ * Count physical ground footprints rather than levels. Small rural maps
+ * remain sparse; a real urban district may host up to eleven road vehicles
+ * alongside its original campaign van. */
+export function roadParkingTarget(scene:Scene){
+ const buildings=new Set(scene.map.plans.filter(p=>p.level===0).map(p=>p.building)).size
+ return Math.min(roadVehicleLimit-1,Math.ceil(Math.sqrt(buildings)*.75))
+}
+const parkingRoad=(r:Road)=>r.vehicle&&!r.bridge&&!r.tunnel&&!r.link&&!r.level&&r.width>=5&&!/motorway|trunk/.test(r.kind)&&Math.hypot(r.b.x-r.a.x,r.b.y-r.a.y)>=8
+function parkingPose(r:Road,fraction:number,side:number,id:string,fuelMl:number,condition:number):RoadVehicle|undefined{
+ const dx=r.b.x-r.a.x,dy=r.b.y-r.a.y,length=Math.hypot(dx,dy),u=length*fraction
+ if(u<3||u>length-3)return
+ const c=dx/length,s=dy/length,offset=(r.width/2-sedanBounds.halfWidth-.19)*side
+ return {id,kind:'sedan',x:r.a.x+c*u-s*offset,y:r.a.y+s*u+c*offset,level:0,yaw:Math.atan2(dy,dx),speed:0,driver:'',passenger:'',revision:0,fuelMl,fuelRemainder:0,condition}
+}
+/** Only new worlds. A bounded, seeded pass selects actual valid road-edge
+ * poses and side access near built places, not decorative off-map cars.
+ * `requested` is an isolated developer stress-fixture target, never a
+ * client request or a save migration; even that must pass real geometry. */
+export function spawnRoadVehicles(w:World,scene:Scene,requested=roadParkingTarget(scene)){
+ if(!Number.isInteger(requested)||requested<0||requested>=roadVehicleLimit)throw Error('Неверная плотность дорожных машин')
+ if(w.roadVehicles?.some(v=>v.driver||v.passenger||v.speed))throw Error('Нельзя переставлять занятые автомобили')
+ if(!requested)return
+ const origin=scene.map.spawn[0]??w.sites[0],choices:{vehicle:RoadVehicle,score:number}[]=[],parked:RoadVehicle[]=[]
+ const valid=(v:RoadVehicle)=>Math.hypot(v.x-w.sites[1].x,v.y-w.sites[1].y)>=10&&Math.hypot(v.x-origin.x,v.y-origin.y)>=9&&
+  !parked.some(q=>Math.hypot(q.x-v.x,q.y-v.y)<22||hullOverlap(q,sedanBounds,v,sedanBounds))&&
+  carObstruction(scene,v,{x:Math.cos(v.yaw),y:Math.sin(v.yaw)},sedanBounds.halfLength,sedanBounds.halfWidth)===undefined&&
+  ([0,1] as const).every(seat=>{const p=roadDoorPoint(v,seat);return onMap(scene,p,.41)&&traversable(scene,w,v,p,'walk')})&&
+  [-1,1].some(sign=>[.35,.70,1.05].every(m=>{const q=at(v,m*sign,0);return carObstruction(scene,q,{x:Math.cos(v.yaw),y:Math.sin(v.yaw)},sedanBounds.halfLength,sedanBounds.halfWidth)===undefined}))
+ // Preserve the known useful nearest starter, when a real valid lane exists.
  for(const r of scene.roads.query(around(origin,110))){
-  const dx=r.b.x-r.a.x,dy=r.b.y-r.a.y,length=Math.hypot(dx,dy)
-  if(!r.vehicle||r.bridge||r.tunnel||r.link||r.level||r.width<5||length<8||r.kind.includes('motorway'))continue
-  const c=dx/length,s=dy/length,yaw=Math.atan2(dy,dx),along=((origin.x-r.a.x)*c+(origin.y-r.a.y)*s)/length
+  if(!parkingRoad(r))continue
+  const dx=r.b.x-r.a.x,dy=r.b.y-r.a.y,length=Math.hypot(dx,dy),along=((origin.x-r.a.x)*dx+(origin.y-r.a.y)*dy)/(length*length)
   for(const fraction of [Math.min(.8,Math.max(.2,along)),.35,.65])for(const side of [-1,1]){
-   const u=length*fraction;if(u<3||u>length-3)continue
-   const offset=(r.width/2-sedanBounds.halfWidth-.19)*side
-   const vehicle:RoadVehicle={id:'road/sedan/1',kind:'sedan',x:r.a.x+c*u-s*offset,y:r.a.y+s*u+c*offset,level:0,yaw,speed:0,driver:'',passenger:'',revision:0,fuelMl:12000,fuelRemainder:0,condition:83}
-   const score=Math.hypot(vehicle.x-origin.x,vehicle.y-origin.y)
-   if(score<9||score>100||Math.hypot(vehicle.x-w.sites[1].x,vehicle.y-w.sites[1].y)<10||carObstruction(scene,vehicle,{x:c,y:s},sedanBounds.halfLength,sedanBounds.halfWidth))continue
-   if(!([0,1] as const).every(seat=>{const q=roadDoorPoint(vehicle,seat);return onMap(scene,q,.41)&&traversable(scene,w,vehicle,q,'walk')}))continue
-   choices.push({vehicle,score})
+   const v=parkingPose(r,fraction,side,'road/sedan/1',12000,83);if(!v)continue
+   const score=Math.hypot(v.x-origin.x,v.y-origin.y)
+   if(score<=100&&valid(v))choices.push({vehicle:v,score})
   }
  }
- choices.sort((a,b)=>a.score-b.score||a.vehicle.x-b.vehicle.x||a.vehicle.y-b.vehicle.y)
- if(choices[0])w.roadVehicles=[choices[0].vehicle]
+ choices.sort((a,b)=>a.score-b.score||a.vehicle.x-b.vehicle.x||a.vehicle.y-b.vehicle.y||a.vehicle.yaw-b.vehicle.yaw)
+ if(choices[0])parked.push(choices[0].vehicle)
+ // The remaining cars are distributed deterministically by road ID, not
+ // array iteration order; no parking on motorway/raised/water or in houses.
+ // At most 320 road candidates, six poses each; stop as soon as quota met.
+ const seed=scene.map.header.seed,roads=scene.map.roads.filter(parkingRoad).map(r=>({r,score:stream(seed,'road-parking',r.id)()}))
+ roads.sort((a,b)=>a.score-b.score||byId(a.r,b.r))
+ for(const {r} of roads.slice(0,320)){
+  if(parked.length>=requested)break
+  const random=stream(seed,'road-pose',r.id),side=random()<.5?1:-1
+  for(const fraction of [.25+random()*.12,.48+random()*.12,.70+random()*.12]){
+   if(parked.length>=requested)break
+   const n=parked.length+1,id='road/sedan/'+n,stock=stream(seed,'road-stock',id)
+   for(const sign of [side,-side]){
+    const v=parkingPose(r,fraction,sign,id,n===1?12000:3000+Math.floor(stock()*15000),n===1?83:55+Math.floor(stock()*41));if(!v)continue
+    // Not isolated empty roads; one car per built vicinity, no fake
+    // parking markers. Building query only during generation, not tick.
+    if(!scene.index.query(around(v,45)).some(b=>b.level===0)||!valid(v))continue
+    parked.push(v);break
+   }
+  }
+ }
+ if(parked.length)w.roadVehicles=parked
 }
 export function nearRoadVehicle(w:World,id:string){
  const p=w.players[id],seat=roadSeat(w,id);if(seat)return seat.vehicle
@@ -86,9 +129,9 @@ export function leaveRoad(w:World,id:string,forced=false){
 export function roadInteraction(w:World,id:string):(PrimaryTicket&{run:()=>unknown})|undefined{
  const seat=roadSeat(w,id),v=seat?.vehicle??nearRoadVehicle(w,id),p=w.players[id]
  if(!v||!p)return
- if(seat){const rolling=Math.abs(v.speed)>.05,exit=rolling?undefined:roadExitPoint(w,id),reason=rolling?'Дождитесь полной остановки':exit?undefined:'Нет свободного прохода';return {context:contextId('road-exit',v.id,v.revision,seat.seat,reason),label:reason??'Выйти из седана',reason,run:()=>leaveRoad(w,id)}}
+ if(seat){const rolling=Math.abs(v.speed)>.05,exit=rolling?undefined:roadExitPoint(w,id),reason=rolling?'Дождитесь полной остановки':exit?undefined:'Нет свободного прохода';return {context:contextId('road-exit',v.id,v.revision,seat.seat,reason),label:reason??('Выйти из седана '+roadVehicleNumber(v)),reason,run:()=>leaveRoad(w,id)}}
  const target=roadDoorSeat(v,p),reason=boardingReason(w,id,v,target),rev=v.revision
- return {context:contextId('road-board',v.id,rev,target,reason),label:reason||(target===0?'Сесть за руль · седан':'Сесть пассажиром · седан'),reason:reason||undefined,run:()=>target!==undefined&&boardRoad(w,id,v,target,rev)}
+ return {context:contextId('road-board',v.id,rev,target,reason),label:reason||((target===0?'Сесть за руль · седан ':'Сесть пассажиром · седан ')+roadVehicleNumber(v)),reason:reason||undefined,run:()=>target!==undefined&&boardRoad(w,id,v,target,rev)}
 }
 export function roadBlocksVan(w:World,pose:VanPose){return !!w.roadVehicles?.some(v=>hullOverlap(pose,vanPhysics,v,sedanBounds))}
 /** Reuse the fixed swept directional integrator; independent geometry,
@@ -117,12 +160,13 @@ export function driveRoad(w:World,id:string,v:RoadVehicle,d:Point,tiles:RegionSt
 export function restoreRoadVehicles(w:World,scene?:Scene){
  if(w.roadVehicles===undefined)return
  if(!scene||!Array.isArray(w.roadVehicles)||w.roadVehicles.length>roadVehicleLimit)throw Error('Повреждены дорожные машины')
- const ids=new Set<string>(),actors=new Set<string>()
+ const ids=new Set<string>(),actors=new Set<string>(),checked:RoadVehicle[]=[]
  for(const v of w.roadVehicles){
   if(typeof v.id!=='string'||!/^road\/sedan\/[1-9][0-9]?$/.test(v.id)||ids.has(v.id)||v.kind!=='sedan'||![v.x,v.y,v.yaw,v.speed,v.condition,v.fuelMl,v.revision].every(Number.isFinite)||!onMap(scene,v,radius)||v.level!==0||!Number.isSafeInteger(v.revision)||v.revision<0||!Number.isInteger(v.condition)||v.condition<0||v.condition>100||!Number.isInteger(v.fuelMl)||v.fuelMl<0||v.fuelMl>sedanTank||v.fuelRemainder!==undefined&&(!Number.isFinite(v.fuelRemainder)||v.fuelRemainder<0||v.fuelRemainder>=1)||typeof v.driver!=='string'||typeof v.passenger!=='string')throw Error('Повреждён транспорт '+v.id)
   if(v.track){const lane=streetsOf(scene).byLane.get(v.track.lane);if(!lane||!Number.isFinite(v.track.deck)||!vanFitsLane(v,lane,sedanPhysics))throw Error('Повреждён уровень автомобиля')}
   else if(carObstruction(scene,v,{x:Math.cos(v.yaw),y:Math.sin(v.yaw)},sedanBounds.halfLength,sedanBounds.halfWidth))throw Error('Автомобиль внутри препятствия')
-  ids.add(v.id);v.yaw=normalizeYaw(v.yaw);parkRoad(v)
+  if(hullOverlap(v,sedanBounds,w.sites[1],vanPhysics)||checked.some(a=>hullOverlap(v,sedanBounds,a,sedanBounds)))throw Error('Перекрываются сохранённые автомобили')
+  checked.push(v);ids.add(v.id);if(v.yaw< -Math.PI||v.yaw>Math.PI)v.yaw=normalizeYaw(v.yaw);parkRoad(v)
   for(const id of [v.driver,v.passenger])if(id){if(!Object.hasOwn(w.players,id)||actors.has(id)||w.driver===id||w.vanPassengers?.includes(id))throw Error('Повреждены места автомобиля');actors.add(id)}
  }
  for(const id of actors)leaveRoad(w,id,true)

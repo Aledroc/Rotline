@@ -1,3 +1,4 @@
+import {roadBlocksVan} from '../worldgen/road-control.ts'
 /** Real geographic training fixture. Find a starting pose where the original
  * van can turn toward the isometric D key, then meets a real oriented wall/hull
  * boundary. No fabricated obstacles or hidden player commands. */
@@ -15,11 +16,11 @@ export function vanFixture(w:World,scene:Scene,id:string,other:string){
  // Include the actual starting parking and nearby open pavement.
  for(let dx=-9;dx<=9;dx+=3)for(let dy=-9;dy<=9;dy+=3)startCandidates.push({x:van.x+dx,y:van.y+dy,level:0})
  for(const start of startCandidates){
-  if(!carFits(scene,start,{x:1,y:0}))continue
+  if(!carFits(scene,start,{x:1,y:0})||roadBlocksVan(w,{...start,yaw:0,speed:0}))continue
   let pose:VanPose={...start,yaw:0,speed:0},hit=false,track=false
   const guard=(from:VanPose,to:VanPose)=>{
    const next=nextSurface(scene,w,from,to,true)
-   if(next!==undefined){track=true;return}
+   if(next!==undefined||roadBlocksVan(w,to)){track=true;return}
    if(!carFits(scene,to,{x:Math.cos(to.yaw),y:Math.sin(to.yaw)})){hit=true;return}
    return {level:0}
   }

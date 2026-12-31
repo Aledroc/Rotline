@@ -1,4 +1,4 @@
-import {nearRoadHull,roadSeat} from '../worldgen/road-vehicle-state.ts'
+import {nearRoadHull,roadSeat,roadVehicleNumber} from '../worldgen/road-vehicle-state.ts'
 import {roadPumpReason,refuelParkedRoad} from '../inventory/fuel-station.ts'
 import {inVan,seatOccupant,seatRevision,vanSeatLabel,type VanSeat} from '../worldgen/van-seats.ts'
 import {switchVanSeat,switchVanSeatReason} from '../worldgen/van-control.ts'
@@ -331,7 +331,7 @@ export function pumpOptions(w:World,id:string):Option[]{
   if(s.kinds.petrol)list.push(pick('refuel','Заправить фургон · до 5 л',3,()=>{const error=refuelParkedVan(w,id,s);if(error)note(w,p,error)},{
    tool:'Бензин · '+fuelLitres(stationStock(w,s,'petrol'))+' осталось',noise:2,manual:true,reason:vanPumpReason(w,id,s)||undefined
   }))
-  if(s.kinds.petrol)for(const v of w.roadVehicles??[])if(nearRoadHull(v,s,1.9))list.push(pick('road-refuel:'+v.id,'Заправить седан · до 5 л',3,()=>{const error=refuelParkedRoad(w,id,s,v);if(error)note(w,p,error)},
+  if(s.kinds.petrol)for(const v of w.roadVehicles??[])if(nearRoadHull(v,s,1.9))list.push(pick('road-refuel:'+v.id,'Заправить седан '+roadVehicleNumber(v)+' · до 5 л',3,()=>{const error=refuelParkedRoad(w,id,s,v);if(error)note(w,p,error)},
    {tool:'Бензин · '+fuelLitres(stationStock(w,s,'petrol'))+' осталось',noise:2,manual:true,reason:roadPumpReason(w,id,s,v)||undefined}))
 
  }

@@ -12,6 +12,8 @@ export function roadSeat(w:RoadVehicleWorld,id:string):{vehicle:RoadVehicle,seat
  for(const vehicle of w.roadVehicles??[]){if(vehicle.driver===id)return {vehicle,seat:0};if(vehicle.passenger===id)return {vehicle,seat:1}}
 }
 export function roadDriver(w:RoadVehicleWorld,id:string){const s=roadSeat(w,id);return s?.seat===0?s.vehicle:undefined}
+export const roadVehicleNumber=(v:RoadVehicle)=>v.id.split('/').at(-1)!.padStart(2,'0')
+export const roadVehicleLabel=(v:RoadVehicle)=>'Седан '+roadVehicleNumber(v)
 export const roadCount=(v:RoadVehicle)=>Number(!!v.driver)+Number(!!v.passenger)
 export const roadRunning=(v:RoadVehicle)=>!!v.driver&&v.fuelMl>0&&v.condition>0
 export const sameDeck=(a:Position,b:Position)=>(a.level??0)===(b.level??0)&&(a.track?.deck??0)===(b.track?.deck??0)

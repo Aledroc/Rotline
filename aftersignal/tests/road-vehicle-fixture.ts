@@ -10,7 +10,8 @@ import type {World} from '../sim.ts'
  * both independent drivers move beside one another with native D input. */
 export function parallelRoadFixture(w:World,scene:Scene,driver:string,roadDriver:string){
  assert.ok(w.roadVehicles?.length,'new geographic district has real parked sedan')
- const road=w.roadVehicles[0],van=w.sites[1],path=brakeFixture(w,scene,driver)
+ const road=w.roadVehicles[0];w.roadVehicles=[road]
+ const van=w.sites[1],path=brakeFixture(w,scene,driver)
  for(const side of [8,-8,11,-11,15,-15]){
   const start=path.at(0,side),candidate={...road,...start,yaw:path.yaw,speed:0,track:undefined}
   let clear=true
@@ -29,7 +30,7 @@ import {nearRoadHull,roadHullContains} from '../worldgen/road-vehicle-state.ts'
 import {roadPumpReason} from '../inventory/fuel-station.ts'
 export function roadFuelFixture(ids:string[]){
  const f=quickWheelFixture(ids),{world:w,scene,station,owner}=f,v=w.roadVehicles?.[0]
- assert.ok(v,'mapped Vaduz road spawn')
+ assert.ok(v,'mapped Vaduz road spawn');w.roadVehicles=[v]
  Object.assign(w.sites[1],scene.map.places[1],{yaw:0,speed:0,track:undefined})
  Object.assign(v,station.park,{level:0,speed:0,track:undefined})
  assert.equal(carObstruction(scene,v,{x:Math.cos(v.yaw),y:Math.sin(v.yaw)},sedanBounds.halfLength,sedanBounds.halfWidth),undefined)

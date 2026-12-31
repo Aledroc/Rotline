@@ -1,4 +1,4 @@
-import {roadSeat,roadCount,roadRunning,sedanBounds,sameDeck} from './worldgen/road-vehicle-state.ts'
+import {roadSeat,roadCount,roadRunning,roadVehicleLabel,sedanBounds,sameDeck} from './worldgen/road-vehicle-state.ts'
 import {nearRoadVehicle} from './worldgen/road-control.ts'
 import {bedAt} from './inventory/bedding-shape.ts'
 import {paintBedding,paintBedSleeper} from './inventory/bedding-art.ts'
@@ -967,7 +967,7 @@ function drawFrame(updateHud:boolean){
   const occupants=Object.fromEntries([v.driver,v.passenger].flatMap((key,seat)=>{const a=w.players[key];return a?.online&&!a.vital.deceased?[[seat,{look:a.profile.look,clothing:a.clothing}]]:[]}))
   paintSedan(c,vx,vy,k,angle,{yaw,powered:roadRunning(v),condition:v.condition,occupants});c.restore()
   const own=roadSeat(w,id)?.vehicle===v,[u,z]=xy(x,y,2.1)
-  if((!clipped.hidesBody||own)&& (own||dist(p,v)<8||keys.has('AltLeft')))label(u,z,(own?(v.driver===id?'Водитель':'Пассажир')+' · '+Math.round(Math.abs(v.speed)*3.6)+' км/ч':'Седан')+' · '+roadCount(v)+'/2','#ffc373')
+  if((!clipped.hidesBody||own)&& (own||dist(p,v)<8||keys.has('AltLeft')))label(u,z,(own?(v.driver===id?'Водитель':'Пассажир')+' · '+Math.round(Math.abs(v.speed)*3.6)+' км/ч':roadVehicleLabel(v))+' · '+roadCount(v)+'/2','#ffc373')
  })
  }
  w.sites.forEach((s,i)=>{
@@ -1268,7 +1268,7 @@ function drawFrame(updateHud:boolean){
  const injuries=p.body.map((z,i)=>z.trauma?zones[i]+' · '+z.wound+' · '+Math.ceil(z.trauma)+(z.bandaged?' · бинт':z.loss?' · −'+z.loss+'/с':''):'').filter(Boolean)
  const loss=lossRate(p)
  const status=[]
- const road=nearRoadVehicle(w,id);if(road)status.push('Седан · '+(road.fuelMl/1000).toFixed(1)+' л · '+Math.round(Math.abs(road.speed)*3.6)+' км/ч · состояние '+road.condition+'%')
+ const road=nearRoadVehicle(w,id);if(road)status.push(roadVehicleLabel(road)+' · '+(road.fuelMl/1000).toFixed(1)+' л · '+Math.round(Math.abs(road.speed)*3.6)+' км/ч · состояние '+road.condition+'%')
  if(w.vehicleStatus&&(inVan(w,id)||dist(p,w.sites[1])<3.2&&visible(w,p,w.sites[1]))){const van=w.vehicleStatus;status.push((inVan(w,id)?vanSeatShort[vanSeat(w,id)!]+' · '+bindings.label('KeyZ')+' места · ':'Фургон · ')+(van.fuelMl/1000).toFixed(1)+' л'+(van.low?' · низкий запас':'')+' · '+Math.round(Math.abs(w.sites[1].speed??0)*3.6)+' км/ч');if(van.tyre!==undefined&&van.tyre<35)status.push('Изношенные шины · '+van.tyre+'%');if(van.windows&&(van.windows.left.open||van.windows.right.open))status.push('Стёкла · '+[van.windows.left.open?(van.windows.left.condition===0?'левое разбито':'левое открыто'):'',van.windows.right.open?(van.windows.right.condition===0?'правое разбито':'правое открыто'):''].filter(Boolean).join(' · '));if(van.frontBody!==undefined&&van.frontBody<95)status.push('Повреждён кузов · '+van.frontBody+'%');if(van.brakeCondition!==undefined&&van.brakeCondition<65)status.push('Износ тормозов · '+van.brakeCondition+'%');if(van.oilLocked)status.push('Мотор заглох · проверьте смазку');else if(van.lowOilPressure)status.push('Низкое давление масла'+(van.oilLeak?' · течь':''));else if(van.oilLeak)status.push('Течь масла');if(van.electricalLocked)status.push('Двигатель заглох · пропала зарядка');else if(van.batteryFault)status.push(van.batteryFault==='charge'?'АКБ · низкий заряд'+(van.charging?' · заряжается':''):van.batteryFault==='broken'?'АКБ разрушена':'Нет АКБ');else if(van.generatorFault&&inVan(w,id))status.push('Ремень повреждён · нет зарядки');if(van.lowFluids&&!van.heatLocked&&!van.coolantLeak&&!van.lowOilPressure&&!van.oilLocked)status.push('Мало жидкостей · тяга ограничена');if(van.engineTempC!==undefined&&(inVan(w,id)||van.heatLocked||van.coolantLeak||van.engineTempC>=100))status.push('Мотор ~'+van.engineTempC+' °C'+(van.heatLocked?' · ЗАГЛОХ':van.engineTempC>=100?' · перегрев':'')+(van.coolantLeak?' · течь':'')+(van.heatLocked||van.coolantLeak?' · ОЖ '+(van.coolantMl/1000).toFixed(1)+' л':''))}
  if(w.geo&&(sky.precip>=.045||sky.tempC<6||sky.tempC>=30)){
   const air=(sky.tempC>=0?'+':'')+Math.round(sky.tempC)+' °C'
