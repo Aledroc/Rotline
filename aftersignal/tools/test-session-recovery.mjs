@@ -12,7 +12,8 @@ for(const [i,id] of ids.entries())world.players[id]=spawnHero(world,'mechanic',i
 initialize(world)
 const entry=scene.plans.get(world.sites[0].plan).entry
 const ppos=p=>[p.x,p.y]
-await playtest({world,port:5277},async({open,read,restart})=>{
+// Use the real production static bundle: Vite's development reconnect may reload the document, which is not the shipped browser client.
+await playtest({world,port:5277,production:true},async({open,read,restart})=>{
  const a=await open('recover-a',ids[0]),b=await open('recover-b',ids[1])
  let aSockets=0,bSockets=0
  const observe=(v,which)=>v.page.on('websocket',socket=>{
@@ -34,7 +35,7 @@ await playtest({world,port:5277},async({open,read,restart})=>{
  const frames=[a.frames,b.frames]
  // This resets the real server while both documents and one movement key remain active.
  await restart()
- await a.wait(()=>aSockets>0&&a.frames>frames[0],'automatic return in same document',25000)
+ try{await a.wait(()=>aSockets>0&&a.frames>frames[0],'automatic return in same document',25000)}catch(error){console.log('RECOVERY_DIAG',JSON.stringify({aSockets,bSockets,frames:[a.frames,b.frames],initial:frames,browser:await a.page.evaluate(()=>({origin:performance.timeOrigin,info:document.getElementById('info')?.textContent}))}));throw error}
  await b.wait(()=>bSockets>0&&b.frames>frames[1],'second automatic return',25000)
  await a.page.locator('#hud').waitFor({state:'visible'})
  await b.page.locator('#hud').waitFor({state:'visible'})

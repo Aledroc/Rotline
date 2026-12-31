@@ -9,7 +9,7 @@ import assert from 'node:assert/strict'
 
 /** Prepare an isolated prior save, then use the real Node server, menus, browser input
  * and WebSocket frames. Do not edit the live game or attach test globals to the client. */
-export async function playtest({world,port,viewport={width:1280,height:720}},run){
+export async function playtest({world,port,viewport={width:1280,height:720},production=false},run){
  const dir=mkdtempSync(join(tmpdir(),'rotline-play-')),base=join(dir,'world.json')
  const file=world?.region?base+'.'+world.region+'.world.json':base
  const executablePath=process.env.WEBVIEW||['/usr/bin/chromium','/usr/bin/google-chrome'].find(path=>existsSync(path))
@@ -19,7 +19,7 @@ export async function playtest({world,port,viewport={width:1280,height:720}},run
  const pages=[]
  const check=()=>assert.deepEqual(errors,[])
  const start=async()=>{
-  server=spawn(process.execPath,['server.ts'],{env:{...process.env,PORT:String(port),SAVE:base},stdio:['ignore','pipe','pipe'],windowsHide:true})
+  server=spawn(process.execPath,['server.ts'],{env:{...process.env,...(production?{NODE_ENV:'production'}:{}),PORT:String(port),SAVE:base},stdio:['ignore','pipe','pipe'],windowsHide:true})
   server.stderr.on('data',data=>{console.error(data.toString());errors.push(data.toString())})
   await Promise.race([once(server.stdout,'data'),once(server,'exit').then(()=>{throw Error('server exit')})])
  }
