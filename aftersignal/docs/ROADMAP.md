@@ -343,6 +343,8 @@ Final opt-in source 5798b4e3, CI52915510852 all 3 groups PASS (486/486 + real op
 
 **Q2.11b interior functionality and native furnishings:** source c75c4c62. Distinct projected cot/couch/rails/shower/cold storage/pharmacy/pallet/basket/pack, clipped role rugs/stripes/scuffs, same actual fixture collision/ID and room role. Local real Chromium three room profiles (p95 2.2/3.3/2.2ms in combined candidate; previous baseline 3.8/4.6/2.1, not isolated A/B). Found and fixed actual hospital cot prompt “Прочитать Кровать”: real contextual E/primary action uses authoritative shared beginSleep routine, existing T wake, non-readable fixtures inspected rather than fictitious reading. No new state or altered collision. Focused local test, real actual Chromium cot sleep/wake passed. CI52918540318: build, focused local progress check and actual two-profile five-step Chromium PASS.
 
+**Q2.11c owner door-glow correction:** source 9a5fceef, CI52919656797 build, focused script check and actual Chromium unlocked door closed/open PASS. Remove permanent orange/green halo and luminous frame/threshold; doors now neutral wood/metal material with normal open leaf, context E retained, map legend unchanged. Legacy doorway glow removed too. No gameplay or collision change; actual local closed/open screenshots inspected. Owner 09:54 requests sounds for all interactions; helper broad world foley, root local UI cues, next work continues.
+
 ### Q2.12 · Меню, HUD, обучение, доступность (GDD-15) · PARTIAL
 
 **Навыки:** game-ui-ux, input-systems, game-feel, web-game-playtest.

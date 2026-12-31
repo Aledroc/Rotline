@@ -357,3 +357,7 @@ Final opt-in source 5798b4e3, CI52915510852 all 3 groups PASS (486/486 + real op
 
 ### Q2.3b real recipes
 **Q2.3b actual crafting tab:** source 3920c6d9, CI52919339075 build, one focused check and actual production Chromium two profiles PASS. Two concrete recipes: real existing curtain home_03 from three rags + thread (reusable needle), repair same-ID removed jacket +18% with existing max durability limits. UI recipe ingredients/available nearby count, exact chosen item/tool, time/noise and unavailable reason; current personal physical materials only, nearby first transfer. Native packing/ledger reservation & rev/count/owner, consume only on completion, cancel/repeat no loss or duplication, output physically on ground if cannot stow; restart and second profile unable to use other's stock. 2/12 recipes, remaining PARTIAL.
+
+
+### Q2.11c visual correction
+**Q2.11c owner door-glow correction:** source 9a5fceef, CI52919656797 build, focused script check and actual Chromium unlocked door closed/open PASS. Remove permanent orange/green halo and luminous frame/threshold; doors now neutral wood/metal material with normal open leaf, context E retained, map legend unchanged. Legacy doorway glow removed too. No gameplay or collision change; actual local closed/open screenshots inspected. Owner 09:54 requests sounds for all interactions; helper broad world foley, root local UI cues, next work continues.
