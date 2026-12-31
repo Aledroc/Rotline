@@ -1,5 +1,5 @@
 import {paintRooms} from './interiors/render.ts'
-import {wallCutHeight,wallRenderStrips,overlapsOccupiedProjection,projectionBounds} from './district-cut.ts'
+import {wallCutHeight,wallRenderStrips,overlapsOccupiedProjection,projectionBounds,occupiedSilhouetteOverlap} from './district-cut.ts'
 import {floorOf,layoutMap} from './interiors/layout.ts'
 import {localNames} from './worldgen/scenario.ts'
 import {ready,type World} from './sim.ts'
@@ -24,6 +24,7 @@ const roofs=['#596668','#835b47','#526362','#726964','#625d57','#69524c']
 const fronts=['#acafa2','#bfaa8e','#8d9f9b','#ac9482','#b3a78a','#9b8776']
 type SurfaceLayer={image:HTMLCanvasElement,key:string,tx:number,ty:number,floraReady:boolean}
 const layers=new WeakMap<Scene,SurfaceLayer>()
+const silhouetteCache=new WeakMap<Plan,WeakMap<Plan,Map<string,boolean>>>()
 const mathNoise=(x:number,y:number)=>Math.abs(Math.sin(x*128.3+y*71.7)*43758)%1
 /** Local metric geometry, projected by the same camera as the hero and vehicle. */
 export function drawDistrict(w:World,scene:Scene,id:string,goal:number,tools:DistrictTools){
@@ -40,22 +41,26 @@ export function drawDistrict(w:World,scene:Scene,id:string,goal:number,tools:Dis
  const M=[x1-x0,y1-y0,x2-x0,y2-y0,x0,y0] as const
  const pos=(p:XY,h=0)=>xy(p.x,p.y,h)
  const depth=(q:XY)=>pos(q)[1]
- // Building silhouettes can overlap in screen space even when their world
- // footprints never intersect. The occupied floor is an explicit visibility
- // mask, independent of painter order, facade/roof style and zoom/quadrant.
+ // Adjacent 3D silhouettes may overlap despite disjoint world footprints.
+ // Keep complete exterior artwork; fade only genuine screen occluders. A
+ // single deferred pass puts a ghost of the whole house over the active floor
+ // (before furniture, walls and actors), rather than cutting away its roof.
  const homeScreen=home?projectionBounds(home.shape,xy,0):undefined
- const occupiedClip=home?new Path2D():undefined
- if(home&&occupiedClip){
-  occupiedClip.rect(-W,-H,W*3,H*3)
-  for(const ring of home.shape){
-   ring.forEach(([x,y],i)=>{const [u,v]=xy(x,y);if(i)occupiedClip.lineTo(u,v);else occupiedClip.moveTo(u,v)})
-   occupiedClip.closePath()
-  }
+ const occlusionKey=[Math.sign(M[1]),Math.sign(M[3]),k].join('/')
+ const silhouettes=home?(silhouetteCache.get(home)??new WeakMap<Plan,Map<string,boolean>>()):undefined
+ if(home&&silhouettes&&!silhouetteCache.has(home))silhouetteCache.set(home,silhouettes)
+ const overlap=(p:Plan)=>{
+  if(!home||!homeScreen||!silhouettes||!overlapsOccupiedProjection(p.shape,xy,homeScreen))return false
+  const byAngle=silhouettes.get(p)??new Map<string,boolean>()
+  let result=byAngle.get(occlusionKey)
+  if(result===undefined){result=occupiedSilhouetteOverlap(p.shape,home.shape,xy);byAngle.set(occlusionKey,result);if(byAngle.size>48)byAngle.delete(byAngle.keys().next().value!);silhouettes.set(p,byAngle)}
+  return result
  }
- const occluding=new Set(homeScreen?plans.filter(p=>p!==home&&overlapsOccupiedProjection(p.shape,xy,homeScreen)).map(p=>p.id):[])
- function outsideOccupied(p:Plan,paint:()=>void){
-  if(!occupiedClip||!occluding.has(p.id)){paint();return}
-  c.save();c.clip(occupiedClip,'evenodd');paint();c.restore()
+ const occluding=new Set(home?plans.filter(p=>p!==home&&overlap(p)).map(p=>p.id):[])
+ const fadedExteriors:(()=>void)[]=[]
+ function fadeOccupied(p:Plan,paint:()=>void){
+  if(!occluding.has(p.id)){paint();return}
+  c.save();c.globalAlpha*=.28;paint();c.restore()
  }
 
  function fill(color:string,...points:number[][]){
@@ -311,7 +316,7 @@ export function drawDistrict(w:World,scene:Scene,id:string,goal:number,tools:Dis
  // strips are cached immutable views, not new wall pieces or save IDs.
  function queueWall(p:Plan,s:Piece){
   const pieces=wallRenderStrips(s)
-  for(const part of pieces)queue(pointOf(part),()=>outsideOccupied(p,()=>wall(p,part,true,pieces.length===1)))
+  for(const part of pieces)queue(pointOf(part),()=>fadeOccupied(p,()=>wall(p,part,true,pieces.length===1)))
   if(pieces.length>1&&p===home)for(const shelf of tools.mountedShelves?.get(s.id)??[])queue(shelf,()=>{
    paintStorage(c,shelf,xy)
    if(tools.highlight){const [u,v]=pos(shelf,1.3);label(u,v,'Полка','#99e4c4')}
@@ -334,9 +339,9 @@ export function drawDistrict(w:World,scene:Scene,id:string,goal:number,tools:Dis
   }else{
    // A narrow street may put the hero behind a foreground roof. Reveal the silhouette.
    const obscures=inShape({x:player.x+Math.sign(M[1])*3.1,y:player.y+Math.sign(M[3])*3.1},p.shape)
-   if(obscures)c.globalAlpha=.48
-   outsideOccupied(p,()=>{for(const s of parts)wall(p,s,false);paving(p,3.1,true)})
-   c.globalAlpha=1
+   const paint=()=>{for(const s of parts)wall(p,s,false);paving(p,3.1,true)}
+   if(occluding.has(p.id))fadedExteriors.push(()=>fadeOccupied(p,paint))
+   else{c.save();if(obscures)c.globalAlpha=.48;paint();c.restore()}
   }
   if(!isHere&&(index>=0||close)){
    let name=index>=0?localNames(w)[index]:roleName(p.uses[0]?.kind??p.kind)
@@ -346,4 +351,5 @@ export function drawDistrict(w:World,scene:Scene,id:string,goal:number,tools:Dis
    if(u>0&&u<W&&v>0&&v<H)label(u,v,name+(index===0&&w.power?' • 220 В':''),index===goal?'#ffbf6a':'#edecd6')
   }
  }
+ for(const paint of fadedExteriors)paint()
 }

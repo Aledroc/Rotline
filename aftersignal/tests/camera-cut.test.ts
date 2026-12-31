@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {buildScene} from '../worldgen/loader.ts'
 import {floorOf} from '../interiors/layout.ts'
-import {wallCutHeight,projectionBounds,overlapsOccupiedProjection} from '../district-cut.ts'
+import {wallCutHeight,projectionBounds,overlapsOccupiedProjection,occupiedSilhouetteOverlap} from '../district-cut.ts'
 import {axis} from '../worldgen/shape.ts'
 import type {Piece} from '../worldgen/scene.ts'
 const supports=(a:Piece,b:Piece)=>{const u=axis(a.a,a.b),v=axis(b.a,b.b);return Math.abs(u.x*v.y-u.y*v.x)<1e-5&&Math.abs((b.a.x-a.a.x)*u.y-(b.a.y-a.a.y)*u.x)<1e-4}
@@ -31,7 +31,7 @@ test('Actual Vaduz clinic detects foreground silhouettes across all four quadran
   const xy=(x:number,y:number,h=0)=>[b*x-a*y,(a*x+b*y)/2-h]
   const bounds=projectionBounds(home.shape,xy,0)
   const neighbors=scene.index.query({left:home.bounds.left-20,right:home.bounds.right+20,bottom:home.bounds.bottom-20,top:home.bounds.top+20}).filter(p=>p!==home&&p.level===home.level)
-  intersections+=neighbors.filter(p=>overlapsOccupiedProjection(p.shape,xy,bounds)).length
+  intersections+=neighbors.filter(p=>overlapsOccupiedProjection(p.shape,xy,bounds)&&occupiedSilhouetteOverlap(p.shape,home.shape,xy)).length
   const far=[[[home.anchor.x+500,home.anchor.y+500],[home.anchor.x+501,home.anchor.y+500],[home.anchor.x+501,home.anchor.y+501]]]
   assert.equal(overlapsOccupiedProjection(far as typeof home.shape,xy,bounds),false)
  }

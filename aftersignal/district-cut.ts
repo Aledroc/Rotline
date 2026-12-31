@@ -1,4 +1,4 @@
-import {axis,leftNormal,offset,inShape,lerp,type Shape} from './worldgen/shape.ts'
+import {axis,leftNormal,offset,inShape,lerp,edges,turn,clearance,xy as pairPoint,type Pair,type Shape} from './worldgen/shape.ts'
 import type {XY} from './worldgen/spatial.ts'
 import type {Plan,Piece} from './worldgen/scene.ts'
 /** A cutaway is a property of a whole supporting wall line, not of its
@@ -48,4 +48,24 @@ export function projectionBounds(shape:Shape,project:Project,height:number):Scre
 export function overlapsOccupiedProjection(shape:Shape,project:Project,occupied:ScreenBounds){
  const b=projectionBounds(shape,project,3.1)
  return b.left<occupied.right&&b.right>occupied.left&&b.top<occupied.bottom&&b.bottom>occupied.top
+}
+
+// A broad phase box alone clips many harmless neighbors. Detect genuine
+// screen-space intersection between the occupied floor and the roof or
+// swept facade, respecting holes and ignoring edge-only contact.
+export function occupiedSilhouetteOverlap(shape:Shape,occupied:Shape,project:Project){
+ const mask=occupied.map(r=>r.map(([x,y])=>project(x,y,0) as Pair))
+ const roof=shape.map(r=>r.map(([x,y])=>project(x,y,3.1) as Pair))
+ const ground=shape.map(r=>r.map(([x,y])=>project(x,y,0) as Pair))
+ const crosses=(a:XY,b:XY,c:XY,d:XY)=>turn(a,b,c)*turn(a,b,d)<-1e-5&&turn(c,d,a)*turn(c,d,b)<-1e-5
+ const maskEdges=edges(mask)
+ const overlap=(a:Shape)=>a[0].some(v=>clearance(pairPoint(v),mask)>.25)||mask[0].some(v=>clearance(pairPoint(v),a)>.25)||
+  edges(a).some(e=>maskEdges.some(f=>crosses(e.a,e.b,f.a,f.b)))
+ if(overlap(roof))return true
+ for(let j=0;j<ground.length;j++)for(let i=0;i<ground[j].length;i++){
+  const n=(i+1)%ground[j].length
+  const wall:Shape=[[ground[j][i],ground[j][n],roof[j][n],roof[j][i]]]
+  if(overlap(wall))return true
+ }
+ return false
 }
