@@ -225,3 +225,9 @@ Combined CPU4/5 CI52894316002 cluster64 perception31.53→37.76, tick59.46→63.
 - `npm run build && npm test`: 454/454 (CI 52898514923), живой проход, pending/dormant, restart, старые признаки первого слышимого проёма.
 - `MAP_OUT=... node tools/test-infected-same-floor.mjs`: реальный Chromium, две двери, оригинальный UID/лут, отсутствие скрытого пути в публичных кадрах. CI 52897827881 и 52898514923.
 - Парный `profile-live-server.mjs` 32/64, два запуска: прежний tick p95 18,35/33,91→17,87/38,64 мс; 23,20/43,07→21,82/43,03 мс. Старый test:route, test:browser, infected-sound-route, infected-after-stairs, AOI/prediction и Wispbyte прошли в 52897827881. Не считать P0 полной приёмкой.
+
+
+### Q2.2a: физический фургон
+- `npm run build && npm test`: 457/457, actual training geometry, sweep/curvature/reverse, restart and shortest confirmed yaw. CI 52899720761.
+- `MAP_OUT=... node tools/test-van-authority.mjs` and `test-vehicle-visual.mjs`: два реальных клиента, остановка от геометрии, а не от стриминга, повторно удержанный ввод, E безопасно, обратный ход, обрыв, reconnect/restart, 4 угла камеры. Реальный стоп от контрольной точки 0,010м. CI 52899720761.
+- Main route, baseline Chromium, AOI, prediction and Wispbyte in 52899002357; rechecked baseline browser/prediction after insight fix in 52899720761. 8,4/6,1ms render p95. No full vehicle fleet/server test claim.
