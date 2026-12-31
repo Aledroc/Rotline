@@ -55,9 +55,11 @@ export async function playtest({world,port,viewport={width:1280,height:720}},run
     const url=new URL(socket.url())
     if(url.pathname!=='/play')return
     view.id=url.searchParams.get('id')
+    view.corpseVisuals=[];view.corpseFrames=0
     const snapshots=snapshotReader()
     socket.on('framereceived',({payload})=>{
      let packet=JSON.parse(payload.toString())
+     if(Array.isArray(packet.corpseVisuals)){view.corpseVisuals=packet.corpseVisuals;view.corpseFrames++;return}
      if(packet.snapshotV1===1)packet=snapshots.read(packet)
      if(!packet)return
      if(packet.tiles)view.tiles=packet.tiles
@@ -107,4 +109,5 @@ export async function playtest({world,port,viewport={width:1280,height:720}},run
   rmSync(dir,{recursive:true,force:true})
  }
 }
+
 

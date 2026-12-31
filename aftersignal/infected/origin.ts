@@ -6,6 +6,7 @@ import {floorOf} from '../interiors/layout.ts'
 import {sceneOf} from '../worldgen/scene.ts'
 import {stream} from '../worldgen/spatial.ts'
 import {chooseForm} from './forms.ts'
+import {recordCorpse} from './corpses.ts'
 
 export type Origin='technician'|'officer'|'patient'|'medical'|'visitor'|'resident'|'shopper'
 
@@ -42,7 +43,9 @@ export function followStock(w:World,m:Mob){
 }
 export function releaseStock(w:World,m:Mob){
  const root=m.lootRoot&&w.store?.roots[m.lootRoot]
- if(!root)return
+ if(!root||root.infectedCorpse)return
  root.where=onFoot(m);root.unavailable=false
+ recordCorpse(w.store!,root,m,w.t)
  touch(w.store!,root)
 }
+

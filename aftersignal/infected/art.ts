@@ -4,6 +4,7 @@
 import type {Mob} from '../sim.ts'
 import type {HitZone} from './body.ts'
 import type {Form} from './forms.ts'
+import type {CorpseVisual} from './corpses.ts'
 
 type Pair=[number,number]
 type Motion={x:number,y:number,level:number,yaw:number,travel:number,speed:number,seed:number,t:number}
@@ -157,8 +158,18 @@ const zones:HitZone[]=['head','torso','leftArm','rightArm','leftLeg','rightLeg']
 type Tile={image:HTMLCanvasElement|OffscreenCanvas,j:Joint}
 export function infectedRenderer(){
  let tracks=new Map<string,Motion>(),current=new WeakMap<Mob,Motion>(),prevTick=-1
- const frames=new Map<string,Tile>()
- function reset(){tracks.clear();current=new WeakMap();prevTick=-1}
+ const frames=new Map<string,Tile>(),remainsFrames=new Map<string,Tile>()
+ const remainMax=128,collapseTicks=8
+ let falls=new Set<string>(),remainsBuilds=0
+ function reset(){tracks.clear();current=new WeakMap();prevTick=-1;falls.clear()}
+ /** A disappearing live member never implies death. A collapse requires both
+  * the explicit persisted death record and a recent previously observed actor. */
+ function observeCorpses(bodies:CorpseVisual[],t:number){
+  const now=new Set<string>()
+  if(t>=prevTick)for(const body of bodies)if(t>=body.at&&t-body.at<collapseTicks&&
+    (falls.has(body.uid)||body.at>=prevTick&&tracks.has(body.uid)))now.add(body.uid)
+  falls=now
+ }
  /** Only public motion is observed. Offscreen/dormant removals are never
   * misinterpreted as deaths; they are simply forgotten on the next snapshot. */
  function observe(mobs:Mob[],t:number){
@@ -191,8 +202,7 @@ export function infectedRenderer(){
   if(frames.size>=cacheMax)frames.delete(frames.keys().next().value!)
   frames.set(key,b);return b
  }
- function paint(c:CanvasRenderingContext2D,m:Mob,x:number,y:number,k:number,t:number,camera:number,privacy:boolean){
-  const p=get(m,t,camera,privacy);if(!p)return
+ function paintPose(c:CanvasRenderingContext2D,p:Pose,x:number,y:number,k:number){
   const b=tile(p);if(!b)return
   const sc=k/20
   c.save();c.translate(x,y);c.scale(sc,sc)
@@ -205,6 +215,42 @@ export function infectedRenderer(){
   }
   c.restore()
  }
+ function paint(c:CanvasRenderingContext2D,m:Mob,x:number,y:number,k:number,t:number,camera:number,privacy:boolean){
+  const p=get(m,t,camera,privacy);if(p)paintPose(c,p,x,y,k)
+ }
+ /** Original coat/head/limb geometry, projected along the ground plane with
+  * a centred pivot. Independent cache prevents corpses evicting active gait art. */
+ function remainsTile(p:Pose){
+  const sh=p.shape,key=[sh.form,sh.coat,sh.scar,p.dir,p.wound,+(p.private&&p.wound>0)].join('|')
+  const cached=remainsFrames.get(key);if(cached)return cached
+  const image=typeof OffscreenCanvas!=='undefined'?new OffscreenCanvas(cell*density,cell*density):Object.assign(document.createElement('canvas'),{width:cell*density,height:cell*density}),g=image.getContext('2d') as Surface|null
+  if(!g)return
+  const asleep={...p,dir:sh.scar?4:0,ground:0,gait:0,phase:0,reach:0,call:false,attack:false},j=joints(asleep)
+  // Relax and slightly bend the original articulated limbs; clothes and wounds
+  // use the same inkBody code, never a generic corpse texture or hero sprite.
+  j.knee[0][0]-=2.2;j.foot[0][0]-=1.6;j.knee[1][0]+=1.3;j.foot[1][1]-=1.9
+  j.elbow[0][0]-=3.1;j.hand[0][0]-=2.3;j.elbow[1][0]+=2.2;j.hand[1][0]+=1.4;j.hand[1][1]-=1.5
+  const yaw=p.dir*Math.PI/4,s=Math.sin(yaw),d=Math.cos(yaw)
+  g.scale(density,density);g.translate(cell/2,cell/2);g.lineJoin='round';g.lineCap='round'
+  g.transform(d,-s*.5,-s,-d*.5,0,0)
+  g.fillStyle='#19242270';g.beginPath();g.ellipse(0,-.8,9.5*sh.build,21,0,0,TAU);g.fill()
+  g.translate(0,17.5);inkBody(g,asleep,j)
+  const b={image,j};if(remainsFrames.size>=remainMax)remainsFrames.delete(remainsFrames.keys().next().value!)
+  remainsFrames.set(key,b);remainsBuilds++;return b
+ }
+ function paintCorpse(c:CanvasRenderingContext2D,body:CorpseVisual,x:number,y:number,k:number,t:number,camera:number,privacy:boolean){
+  const seed=hash(body.uid),m:Mob={...body,hp:0,cool:0},v:Motion={x:body.x,y:body.y,level:body.level??0,yaw:body.yaw,travel:0,speed:0,t,seed}
+  const p=pose(m,v,t,camera,privacy),elapsed=t-body.at
+  // The old crawling/falling rig is only the short visible collapse. Old
+  // bodies, reconnects and off-screen re-entry directly use the settled art.
+  if(falls.has(body.uid)&&elapsed>=0&&elapsed<collapseTicks&&body.form!=='crawling'){
+   paintPose(c,{...p,ground:Math.min(3,Math.floor(elapsed*4/collapseTicks)),gait:0,phase:0},x,y,k);return
+  }
+  const tile=remainsTile(p);if(!tile)return
+  const size=cell*k/20
+  c.drawImage(tile.image,x-size/2,y-size/2,size,size)
+ }
+ function corpseStats(){return {cached:remainsFrames.size,created:remainsBuilds,collapsing:falls.size}}
  /** Match visible anatomy, especially a prone body or a north-facing left
   * arm. The server still owns damage and reach; offsets are only UI metres. */
  function parts(m:Mob,t:number,camera:number){
@@ -212,6 +258,7 @@ export function infectedRenderer(){
   const j=joints(p),points=offsets(p,j),r=[.38,.42,.23,.23,.21,.21],size=Math.max(.7,1-p.ground/8)
   return zones.map((zone,i)=>({zone,x:points[i][0]/20,y:points[i][1]/20,r:r[i]*size}))
  }
- return {observe,paint,parts,reset}
+ return {observe,observeCorpses,paint,paintCorpse,parts,reset,corpseStats}
 }
+
 

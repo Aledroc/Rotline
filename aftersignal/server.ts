@@ -7,6 +7,7 @@ import {limited,type Profile} from './characters/catalog.ts'
 import {commonFrame,worldFrame} from './inventory/public.ts'
 import {localMotionGrant} from './network/local-motion-grant.ts'
 import {isHitZone} from './infected/body.ts'
+import {corpseProjection} from './infected/corpses.ts'
 import {beginInventory,byCommand,stopInventory,validRequest} from './inventory/commands.ts'
 import {view as inventoryView} from './inventory/access.ts'
 import {reloadSources} from './inventory/reload-sources.ts'
@@ -26,8 +27,8 @@ import {existsSync,readFileSync,writeFileSync,renameSync,unlinkSync} from 'node:
 import {WebSocketServer} from 'ws'
 import {serve} from './http-static.ts'
 import {locationKey,legacyLocationKey} from "./earth.ts"
-import {cfg,give,answer,lootRequest,doorRequest,district,spawnHero,stepRoom,clear,action,matchesPrimaryContext,type Input,type World} from './sim.ts'
-import {traversable} from './worldgen/scene.ts'
+import {cfg,give,answer,lootRequest,doorRequest,district,spawnHero,stepRoom,clear,action,visible,matchesPrimaryContext,type Input,type World} from './sim.ts'
+import {traversable,passageRevision} from './worldgen/scene.ts'
 import {advancePopulationClock} from './infected/population.ts'
 import {createTickProfiler} from './profiling/tick.ts'
 import {makeSimDetail,simStages} from './profiling/sim-detail.ts'
@@ -142,6 +143,7 @@ const interestClients=new Set<import('ws').WebSocket>()
 const interestSent=new WeakMap<import('ws').WebSocket,string>()
 const interests=roomInterests()
 const motionClients=new WeakSet<import('ws').WebSocket>()
+const corpseClients=new WeakMap<import('ws').WebSocket,{projection:ReturnType<typeof corpseProjection>,radius:number}>()
 const noGraspTargets=new Set<string>()
 let motionClientCount=0
 const snapshotSent=new WeakMap<import('ws').WebSocket,number>()
@@ -170,6 +172,7 @@ function join(ws:import('ws').WebSocket,req:import('node:http').IncomingMessage)
   compactClients.add(ws)
   if(scene&&w.geo&&url.searchParams.get('aoi')==='1'&&process.env.ROTLINE_INTEREST_AOI!=='0')interestClients.add(ws)
  }
+ if(url.searchParams.get('corpses')==='1'&&process.env.ROTLINE_CORPSE_VISUALS!=='0')corpseClients.set(ws,{projection:corpseProjection(Number.parseInt(id.slice(-2),16)||0),radius:96})
  const screen={open:false,rev:-1,seq:0,waiting:new Set<string>(),journal:false,edition:-1,health:false,who:id,zone:-1,nextHealth:0,viewSeq:0}
  screens.set(ws,screen)
  p.online=true;p.aiming=false;dirty=true
@@ -184,7 +187,7 @@ function join(ws:import('ws').WebSocket,req:import('node:http').IncomingMessage)
  try{
  const message=JSON.parse(raw.toString())
  if(!message||typeof message!=='object')return
- if(message.type==='SnapshotRefresh'){if(compactClients.has(ws)){snapshotSent.delete(ws);interestSent.delete(ws)}return}
+ if(message.type==='SnapshotRefresh'){if(compactClients.has(ws)){snapshotSent.delete(ws);interestSent.delete(ws)}corpseClients.get(ws)?.projection.reset();return}
  const {x,y,run,slow,key,loot,head,item,serial,door}=message
  if(message.type==='Health'){
   screen.health=message.open===true;screen.nextHealth=0
@@ -269,8 +272,10 @@ function join(ws:import('ws').WebSocket,req:import('node:http').IncomingMessage)
   p.aiming=message.aiming===true
   if(p.aiming&&Number.isFinite(message.aimX)&&Number.isFinite(message.aimY)&&Math.abs(message.aimX)+Math.abs(message.aimY)<=10000&&(message.aimX||message.aimY))p.aimYaw=Math.atan2(message.aimY,message.aimX)
  }
- if((!key||!heartbeat)&&typeof message.viewRadius==='number'&&Number.isFinite(message.viewRadius))
+ if((!key||!heartbeat)&&typeof message.viewRadius==='number'&&Number.isFinite(message.viewRadius)){
   control.viewRadius=Math.max(256,Math.min(2048,message.viewRadius))
+  const bodyView=corpseClients.get(ws);if(bodyView)bodyView.radius=message.viewRadius
+ }
  if(key==='KeyP'){if(last!==w.t&&typeof item==='string'){give(w,id,item);last=w.t}return}
  if(key==='KeyY'||key==='KeyN'){
  if(!inputs.get(id)?.run&&answer(w,id,serial,key==='KeyY')){
@@ -410,6 +415,12 @@ function step(){
    screen.rev=w.store!.rev
   }
   const frameStart=profiler?performance.now():0
+  const bodyView=corpseClients.get(ws)
+  if(bodyView){
+   const revision=w.geo?passageRevision(w):w.sites.map(s=>+s.open).join('')
+   const packet=bodyView.projection.update(w.store,w.players[id],bodyView.radius,revision,scene,(a,b)=>visible(w,a,b),w.t)
+   if(packet){ws.send(packet);profiler?.wire(Buffer.byteLength(packet))}
+  }
   const delta=compactClients.has(ws)&&snapshot
   let prefix=msg
   if(delta){
@@ -465,6 +476,7 @@ setInterval(()=>{
 const port=Number(process.env.PORT||process.env.SERVER_PORT||(production?10178:5173))
 const host=process.env.BIND_HOST||(production?'0.0.0.0':'127.0.0.1')
 server.listen(port,host,()=>console.log('Rotline • http://'+host+':'+port))
+
 
 
 

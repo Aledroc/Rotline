@@ -97,3 +97,7 @@ Existing Rotline SpatialIndex and scene immutable geometry; CDDA creature_tracke
 Combined first CI 52894316002: dense64 regression (perception31.53→37.76, tick59.46→63.55), scattered promising but build test signature issue; CPU4 rejected, restore verified interior source and test. Isolate CPU5 only and remeasure same main parent, no regression acceptance.
 
 Accepted only isolated CPU5 [448+1 tests CI 52894801866](https://github.com/Aledroc/Rotline/actions/runs/52894801866): 64 scattered perception −72.1%, sim−20.6%, tick−25.0%, dense exact fallback; CPU4 fully rejected/restored. Existing grid and exact rules reused, no new library or reduction of NPC visibility.
+
+
+### Q1.1b · confirmed corpse appearance and static cache
+[CDDA 74a0eb1d item.h](https://github.com/CleverRaven/Cataclysm-DDA/blob/74a0eb1dd613b602df297abce03901c023e20e56/src/item.h), [monster.cpp](https://github.com/CleverRaven/Cataclysm-DDA/blob/74a0eb1dd613b602df297abce03901c023e20e56/src/monster.cpp), mapgen: corpse identity/time on existing item, CC BY-SA design only. PixiJS v8.24.0 MIT cacheAsTexture static raster principle; existing native Canvas renderer, ledger/passageRevision/inkBody and original art reused; no external artwork/code. Local root metadata no duplicate, bounded static raster, regional invalidation and staggered cosmetic refresh. Actual game death/re-entry/restart and live projection cost pending.

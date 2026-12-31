@@ -1,4 +1,5 @@
 import type {Position} from '../worldgen/scene.ts'
+import type {CorpseLook} from '../infected/corpses.ts'
 
 export type Fluid={type:string,ml:number,quality:number,tempC:number,warm:number}
 export type Bin={id:string,rev:number,contents:string[]}
@@ -12,7 +13,8 @@ export type RootKind='pocket'|'belt'|'body'|'hands'|'loaded'|'sling'|'overflow'|
 export type Root=Bin & {
  kind:RootKind,label:string,capacityMl:number,lengthMm:number,maxLoadG:number,owner?:string,
  where?:Position,object?:string,slot?:string,opened?:boolean,open?:boolean,cold?:number,
- searchMs?:number,unavailable?:boolean,profile?:string,misses?:number[],tableVersion?:number,lastCold?:number
+ searchMs?:number,unavailable?:boolean,profile?:string,misses?:number[],tableVersion?:number,lastCold?:number,
+ infectedCorpse?:CorpseLook
 }
 export type Ledger={
  version:number,serial:number,rev:number,seed:string,roots:Record<string,Root>,items:Record<string,Thing>,
@@ -58,3 +60,4 @@ export type InventoryView={
  work?:{start:number,until:number,label:string,commandId:string},pinned:string[],alerts:string[],
  contacts:{id:string,rev:number,label:string,ms:number,reason?:string,section?:number,break?:boolean}[]
 }
+

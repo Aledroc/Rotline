@@ -1,5 +1,6 @@
 import {newId} from './uuid.ts'
 import {snapshotReader} from './network/snapshots.ts'
+import type {CorpseVisual} from './infected/corpses.ts'
 import {gameRules} from './survival/rules.ts'
 import {healthPanel} from './survival/panel.ts'
 import {lossRate} from './survival/trauma.ts'
@@ -78,6 +79,8 @@ let conflictText=''
 let showMap=false,showFloor=false
 const visuals=visualHistory()
 const infectedArt=infectedRenderer()
+let corpseVisuals:CorpseVisual[]=[]
+const corpseEnabled=new URLSearchParams(location.search).get('corpses')!=='0'
 const predictionEnabled=new URLSearchParams(location.search).get('prediction')==='1'
 const interestEnabled=new URLSearchParams(location.search).get('aoi')==='1'
 const predictor=localPrediction()
@@ -111,6 +114,7 @@ function resetPresentation(){
 function captureVisual(){
  const p=w.players[id],rad=Math.ceil((innerWidth+innerHeight*2)/zoom/4)+12
  const items:VisualEntity[]=[];visibleCache=new WeakMap()
+ infectedArt.observeCorpses(corpseVisuals,w.t)
  infectedArt.observe(w.mobs,w.t)
  if(document.hidden||showMap){visuals.reset();predictor.invalidate();return}
  const nearby=(q:VisualPoint)=>dist(p,q)<rad&&(p.level??0)===(q.level??0)&&(p.track?.deck??0)===(q.track?.deck??0)
@@ -173,15 +177,17 @@ $('enter').onclick=async()=>{
  volume.gain.value=0
  motor.connect(volume).connect(ac.destination)
  motor.start()
- controlSeq=0;lastControlPacket=undefined;resetPresentation();predictor.reset();motionSerial=0
- ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/play?region='+encodeURIComponent(selected())+'&id='+id+'&build='+roster.code()+rules.query()+'&control=2&snapshot=1'+(predictionEnabled?'&motion=1':'')+(interestEnabled?'&aoi=1':''))
+ controlSeq=0;lastControlPacket=undefined;corpseVisuals=[];resetPresentation();predictor.reset();motionSerial=0
+ ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/play?region='+encodeURIComponent(selected())+'&id='+id+'&build='+roster.code()+rules.query()+'&control=2&snapshot=1'+(predictionEnabled?'&motion=1':'')+(interestEnabled?'&aoi=1':'')+(corpseEnabled?'&corpses=1':''))
  const socket=ws
  const snapshots=snapshotReader(()=>{if(socket.readyState===1)socket.send(JSON.stringify({type:'SnapshotRefresh'}))})
  const heartbeat=window.setInterval(()=>{
   if(ws===socket&&socket.readyState===1&&!document.hidden&&socket.bufferedAmount===0&&lastControlPacket)sendControl(lastControlPacket)
  },100)
  ws.onmessage=e=>{
+ if(ws!==socket)return
  const packet=JSON.parse(e.data)
+ if(Array.isArray(packet.corpseVisuals)){corpseVisuals=packet.corpseVisuals;return}
  if(packet.health){health.receive(packet.health,packet.viewSeq);return}
  if(packet.sheet){career.receive(packet.sheet);return}
  if(packet.inventory){pack.receive(packet.inventory);return}
@@ -223,7 +229,7 @@ $('enter').onclick=async()=>{
  draw()
  }
  ws.onclose=e=>{
-  window.clearInterval(heartbeat);lastControlPacket=undefined;resetPresentation();predictor.reset();motionSerial=0
+  window.clearInterval(heartbeat);lastControlPacket=undefined;corpseVisuals=[];resetPresentation();predictor.reset();motionSerial=0
   health.reset();roster.reset();career.close();pack.reset();actions.close();usePrompt.clear();reloadChoices.close();motor.stop();volume.disconnect();fx.close();$('start').style.display='flex'
   $('hud').hidden=true;$('osmCredit').hidden=true
   enter.disabled=false;enter.textContent='Войти в мир  →'
@@ -693,6 +699,11 @@ function drawFrame(updateHud:boolean){
   glow(x,y,28,'#64e0c274');label(x,y-25,p.mark.label,'#99e4c4')
  }
  for(const b of [...w.dead,...Object.values(w.players).filter(a=>!a.online&&Object.values(a.bag).some(Boolean))]){if(visible(w,p,b))box(b.x,b.y,.4,.36,.6,'#c1a577','#765637','#927345')}
+ // The remains are ground props, below every queued live actor/furniture.
+ // They never enter Mob targeting, visual interpolation or collision data.
+ for(const body of corpseVisuals)if(dist(p,body)<rad+2&&visualVisible(body)){
+  const [x,y]=xy(body.x,body.y);infectedArt.paintCorpse(c,body,x,y,k,w.t,angle,health.privacy())
+ }
  function survivor(key:string){
   const actor=w.players[key],self=key===id,pose=renderPoint(actor),m=pose.motion??actor.motion
   if(actor.vital.deceased)return
@@ -902,6 +913,7 @@ function drawFrame(updateHud:boolean){
  c.restore()
  }
 }
+
 
 
 

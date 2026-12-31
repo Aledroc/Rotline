@@ -75,7 +75,7 @@ export function view(w:World,id:string):InventoryView{
    useMs:'definitionId' in target?duration(p,target)+approachMs(w,id,bin(s,target.parent)!):undefined}]
  }))
  return {sizes,rev:s.rev,roots:roots.map(b=>{
-  const {profile,misses,...visible}=b
+  const {profile,misses,infectedCorpse,...visible}=b
   return {...visible,contents:b.contents.slice()}
  }),items,near:w.drops.filter(b=>inReach(w,id,b)),carry:p.carry,personal:roots.filter(b=>b.owner===id).map(b=>b.id),
  quotes,trader:trader?s.market?.cash:undefined,money:p.marketCredit??0,pinned:p.pinned??[],alerts:(p.notes??[]).slice(-4),contacts,
@@ -148,3 +148,4 @@ export function refreshStorage(w:World){
   }
  }
 }
+
