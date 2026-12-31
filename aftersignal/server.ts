@@ -6,6 +6,7 @@ import {pickBonus,staffInfo} from './characters/growth.ts'
 import {limited,type Profile} from './characters/catalog.ts'
 import {commonFrame,worldFrame} from './inventory/public.ts'
 import {localMotionGrant} from './network/local-motion-grant.ts'
+import {roomScheduler} from './network/room-scheduler.ts'
 import {predictionBackoff,predictionDeadline} from './network/prediction-budget.ts'
 import {parkVan} from './worldgen/van-control.ts'
 import {vanVelocity} from './worldgen/van-dynamics.ts'
@@ -156,6 +157,7 @@ const snapshotSent=new WeakMap<import('ws').WebSocket,number>()
 const snapshots=roomSnapshots()
 // Номера команд относятся только к текущему соединению и никогда не попадают в мир.
 const applied=new WeakMap<import('ws').WebSocket,number>()
+const ackAt=profiler?new WeakMap<import('ws').WebSocket,number>():undefined,ackSent=profiler?new WeakMap<import('ws').WebSocket,number>():undefined
 const heartbeatAt=new WeakMap<import('ws').WebSocket,number>()
 const screens=new WeakMap<import('ws').WebSocket,{open:boolean,rev:number,seq:number,waiting:Set<string>,journal:boolean,edition:number,health:boolean,who:string,zone:number,nextHealth:number,viewSeq:number}>()
 function join(ws:import('ws').WebSocket,req:import('node:http').IncomingMessage){
@@ -324,7 +326,7 @@ function join(ws:import('ws').WebSocket,req:import('node:http').IncomingMessage)
   if(appliedAction===false){ws.send(JSON.stringify({conflict:'context'}));return}
   dirty=true;last=w.t
  }else inputs.set(id,{x,y,run:!!run,slow:!!slow,quiet:message.quiet===true,resist:control.resist,autoResist:control.autoResist,viewRadius:control.viewRadius,tiles})
- if(seq!==undefined)applied.set(ws,seq)
+ if(seq!==undefined){applied.set(ws,seq);if(ackAt)ackAt.set(ws,performance.now())}
  }catch(error){
   if(!(error instanceof SyntaxError))console.error('Ошибка обработки команды',error)
   return
@@ -397,6 +399,7 @@ function step(){
  const graspTargets=deadline!==undefined?new Set<string>():noGraspTargets
  if(deadline!==undefined)for(const m of w.mobs)if(m.grasp)graspTargets.add(m.grasp.target)
  for(const [ws,id] of clients){
+  if(profiler&&ws.readyState===1)profiler.sample('socketQueuedBytes',ws.bufferedAmount)
   if(ws.readyState!==1||ws.bufferedAmount>=65536)continue
   const input=inputs.get(id)!
   if(scene&&input.tiles){
@@ -446,6 +449,7 @@ function step(){
   const motion=deadline!==undefined&&grantAt<deadline&&grantAt-(heartbeatAt.get(ws)??-Infinity)<250?localMotionGrant(w,id,input,ack,graspTargets):undefined
   const frame=worldFrame(w,id,prefix,ack,roomCapacity,motion)
   if(profiler){profiler.sample('frame',performance.now()-frameStart);profiler.wire(Buffer.byteLength(frame))}
+  if(profiler&&ack!==undefined&&ackSent?.get(ws)!==ack){const at=ackAt?.get(ws);if(at!==undefined)profiler.sample('inputToFrame',performance.now()-at);ackSent?.set(ws,ack)}
   ws.send(frame)
   if(delta)snapshotSent.set(ws,w.t)
  }
@@ -476,7 +480,9 @@ sockets.on('connection',async(ws,req)=>{
   ws.close(4003,'Region unavailable')
  }
 })
+const schedule=roomScheduler(rooms,profiler?(count,clients,mobs,cpuMs,elapsedMs)=>{profiler.population(count,clients,mobs);profiler.sample('roomBatchElapsed',elapsedMs);profiler.tick(cpuMs)}:undefined)
 setInterval(()=>{
+ if(process.env.ROTLINE_ROOM_YIELD!=='0'){void schedule.pulse();return}
  const started=profiler?performance.now():0
  let clients=0,mobs=0
  for(const r of rooms.values()){

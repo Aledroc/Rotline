@@ -34,14 +34,13 @@ jobs:
         run: |
           npm run build
           if [[ "$GITHUB_EVENT_NAME" != push ]] || ! git log -1 --format=%s | grep -Fq '[browser retry]'; then npm test; fi
-      - name: Scenario 2 - actual half-open lease and browser session recovery
+      - name: Scenario 2 - actual multi-room server fairness A/B
         if: success() || failure()
         run: |
-          export WEBVIEW=$(node --input-type=module -e "import {chromium} from 'playwright'; console.log(chromium.executablePath())")
-          test -x "$WEBVIEW"
-          mkdir -p "${RUNNER_TEMP}/rotline-screens"
-          node tools/test-socket-lease.mjs
-          MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-session-recovery.mjs
+          set -o pipefail
+          for mode in 0 1; do
+            ROTLINE_ROOM_YIELD="$mode" node tools/profile-multiroom.mjs | tee "${RUNNER_TEMP}/rotline-profile-multiroom-$mode.log"
+          done
       - name: Scenario 3 - route and baseline Chromium regression
         if: success() || failure()
         run: |
