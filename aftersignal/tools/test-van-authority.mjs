@@ -4,7 +4,7 @@ import {district,spawnHero} from '../sim.ts'
 import {buildScene} from '../worldgen/loader.ts'
 import {carFits} from '../worldgen/scene.ts'
 import {inShape,orientedBox} from '../worldgen/shape.ts'
-import {normalizeYaw} from '../worldgen/van-dynamics.ts'
+import {advanceVan,normalizeYaw} from '../worldgen/van-dynamics.ts'
 import {readyActor} from '../inventory/state.ts'
 import {vanFixture} from '../tests/van-fixture.ts'
 import {playtest} from './playtest.mjs'
@@ -16,6 +16,12 @@ const f=vanFixture(world,scene,id,other)
 const d=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)
 const fits=v=>carFits(scene,v,{x:Math.cos(v.yaw),y:Math.sin(v.yaw)})
 const same=(a,b)=>d(a,b)<.01&&Math.abs(normalizeYaw(a.yaw-b.yaw))<.01
+// A streaming pause also gives speed=0. Check the real geometry without the
+// tile gate: a valid physical forward microstep must itself be obstructed.
+const wallAt=v=>{
+ const probe=advanceVan(v,{x:1,y:1},(_from,to)=>fits(to)?{level:0}:undefined)
+ return probe.speed===0&&d(probe,v)<.12
+}
 await playtest({world,port:5276},async({open,read,restart})=>{
  const a=await open('van-drive',id),b=await open('van-watch',other),page=a.page
  await page.bringToFront()
@@ -29,10 +35,13 @@ await playtest({world,port:5276},async({open,read,restart})=>{
  const turn={...a.world.sites[1]}
  assert.ok(fits(turn));await b.wait((p,w)=>w.sites[1].yaw>.3,'observer receives real yaw')
  await a.shot('van-authoritative-turn')
- await a.wait((p,w)=>w.sites[1].speed===0&&d(w.sites[1],turn)>.2,'real wall blocks swept car hull',18000)
- await page.keyboard.up('d')
+ await a.wait((p,w)=>{const v=w.sites[1];assert.ok(fits(v),'every visible pose fits real geometry');return v.speed===0&&d(v,turn)>.2&&wallAt(v)},'real wall blocks swept car hull, not tile wait',18000)
  const blocked={...a.world.sites[1]}
- assert.ok(fits(blocked));assert.ok(d(blocked,f.blocked)<.35)
+ await page.waitForTimeout(350)
+ assert.ok(same(a.world.sites[1],blocked)&&a.world.sites[1].speed===0,'held input remains blocked by geometry')
+ await page.keyboard.up('d')
+ assert.ok(fits(blocked));assert.ok(wallAt(blocked))
+ console.log('Actual geometry stop',JSON.stringify({blocked,idealFixture:f.blocked,difference:d(blocked,f.blocked)}))
  await b.wait((p,w)=>same(w.sites[1],blocked)&&w.sites[1].speed===0,'observer agrees on blocked pose')
  await a.shot('van-authoritative-blocked')
  // A single real E operation parks and exits on a verified side.

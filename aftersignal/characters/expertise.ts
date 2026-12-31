@@ -1,5 +1,6 @@
 import type {World,Mob} from '../sim.ts'
-import {visible,loadWatts} from '../sim.ts'
+import {visible,loadWatts,cfg} from '../sim.ts'
+import {vanPhysics} from '../worldgen/van-dynamics.ts'
 import {distance} from '../worldgen/spatial.ts'
 import type {Position} from '../worldgen/scene.ts'
 import {hour,level,practice,talent} from './growth.ts'
@@ -54,7 +55,7 @@ export function fieldInsights(w:World,id:string):Insight{
   const battery=s.items[s.equipment.auto_01]
   if(p.role==='mechanic')hints.push('Фургон · класс шин '+s.van.tyre)
   if(battery&&talent(p,'mechanics',2))hints.push('Диагностика · батарея '+Math.floor(battery.charge)+'% · износ '+Math.round(100-battery.durability)+'%')
-  if(level(p,'driving')>=3)hints.push('Торможение на сухом покрытии · '+(12**2/(2*7)).toFixed(1)+' м с 43 км/ч')
+  if(level(p,'driving')>=3&&w.geo)hints.push('Отпускание педали · '+(cfg.drive**2/(2*vanPhysics.idleBrake)).toFixed(1)+' м с '+Math.round(cfg.drive*3.6)+' км/ч')
  }
  return {hints,near:near?onFoot(near):undefined,streets:p.book.streets,skills:[level(p,'medicine'),level(p,'stealth')]}
 }
