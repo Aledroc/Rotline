@@ -124,7 +124,7 @@
 
 **Приёмка/цифры:** Наглядная таблица 8 направлений×формы, реальные кадры при zoom игры/720p, две вкладки с движением/состоянием; FPS не ухудшается. Визуал не менять физику самовольно.
 
-**Проверка 52889523172:** 443/443, 48-view original atlas, реальные шесть форм, движение/поворот, два удара по видимой ноге → injury45/ползанье, privacy, два профиля Chromium p95 9,2/5,3ms, route/Wispbyte PASS. Арт просмотрен на реальном кадре. Смерть/трупы и stress 120 видимых спрайтов отдельно, не DONE.
+**Проверка 52889523172:** 443/443, 48-view original atlas, реальные шесть форм, движение/поворот, два удара по видимой ноге → injury45/ползанье, privacy, два профиля Chromium p95 9,2/5,3ms, route/Wispbyte PASS. Арт просмотрен на реальном кадре. Q1.1b VERIFIED CI52896520785: 452/452, 120 actual corpse visual, correct original death/root/wounds, leave/reenter/restart; bounded private projection and static cache. Server 120 living+120 corpse roots 32/64 actual: 32 tick11,76→12,56,64 29,01→27,65 (variable), one initial corpse packet per client. Old non-stock/turned remains and 120 moving live sprite visual stress separate; not full DONE.
 
 **Следующий блок:** Q1.2.
 
