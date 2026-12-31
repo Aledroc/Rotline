@@ -333,3 +333,7 @@ Final opt-in source 5798b4e3, CI52915510852 all 3 groups PASS (486/486 + real op
 
 ### Q2.8b installed generator
 **Q2.8b installed generator art/placement:** source 8393bdbb. Installed physical generator is a native projected motor/frame/tank/vent assembly, not scaled inventory icon; existing running/off/condition label. Legal placement prefers safe reachable off-road position rather than middle of road, fallback only existing valid location; previous installed physical ID/location unchanged. Local 3 focused generator checks and actual two-profile physical 1L/refill/charging/restart/service run passed; off-road screenshot inspected. No additional item or server packet; existing Q2.8a power preserved. CI52918121868: build, focused generator check and two real Chromium profiles PASS.
+
+
+### Q2.12a compact control help
+**Q2.12a compact control help:** source 6c760c22. Native F1 modal with compact three-column desktop and accessible scroll at 800×600 large font; F2/F4 existing, native button. Opening neutralizes held movement/action and disables accidental E while dialog open, world and other profiles continue; closing requires fresh input. Local actual Chromium two screen sizes, held movement release and new input, F2 and no overflow passed. Existing controls preserved. CI52918349689: build, focused input/lease check and real Chromium controls modal PASS.

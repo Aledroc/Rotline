@@ -201,3 +201,7 @@ Existing original interior presets, projected corners/fixture collision and cont
 
 ### Q2.8b installed generator art/placement
 Existing Rotline native projected box primitives, existing Q2.8a physical machine/placement/ledger and road clearance reused. Original art, no new dependency or copied image.
+
+
+### Q2.12a compact controls
+Existing native dialog/key focus and Q0.3 input watchdog, Q2.10 recovery. Native accessible DOM, no UI library. Skills game-ui-ux/input-systems; one contextual real Chromium interaction across desktop/narrow.
