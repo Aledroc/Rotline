@@ -72,6 +72,8 @@
 
 **CPU3 VERIFIED (CI 52888314392):** exact static wall/plan candidate membership cache + dynamic blocker checks; 443/443. Same-runner 64 perception p95 32,52→29,20, simulation41,51→36,27, tick59,43→53,45; 32 tick34,34→36,01 despite sim reduction; min frames64 35→33, 9 ticks over 50 unchanged. Not stable 64 yet. No reduction in sight/AI rules; next exact optimization and representative load.
 
+**AOI VERIFIED opt-in (CI 52893640189):** shared mob projection only for dispersed groups, clustered no projection; actual moving 32 wire48,87→30,13KB/s (−38,3%), tick7,57→8,99, 64 wire48,23→37,63 (−22,0%), tick16,72→23,71, minFrames38→43. 304/252 coverage checks, errors/resync0, 448/448 plus real two-cohort Chromium. Bandwidth tradeoff, CPU cost increases; default global remains and total stable scale not proven.
+
 ### Q0.2a · Вместимость одного мира без фиксированного лимита 4 · DONE (допуск, масштабирование открыто)
 
 **Навыки:** performance-optimization, save-systems, game-ui-ux.
