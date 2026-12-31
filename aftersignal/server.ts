@@ -373,8 +373,10 @@ function step(){
    if(id&&p&&ws.readyState===1&&ws.bufferedAmount<65536)viewers.push({id,x:p.x,y:p.y,radius:inputs.get(id)?.viewRadius})
   }
   const chosen=interestGroups(snapshot.mobs,viewers)
-  if(chosen.length)interestFrames=interests.capture(chosen,w.t,snapshot.interestBudget())
+  const budget=chosen.length?snapshot.interestBudget():undefined
+  if(budget)interestFrames=interests.capture(chosen,w.t,budget)
   else interests.reset()
+  if(process.env.ROTLINE_PROFILE_AOI_DIAG==='1'&&w.t%20===0)console.log('ROTLINE_INTEREST_DIAG '+JSON.stringify({tick:w.t,clients:interestClients.size,viewers:viewers.length,radii:viewers.filter(v=>v.radius!==undefined).length,groups:chosen.map(g=>g.mobs.length),budget,frames:interestFrames?.size??0}))
  }
  if(profiler)profiler.sample('frame',performance.now()-commonStart)
  const networkStart=profiler?performance.now():0

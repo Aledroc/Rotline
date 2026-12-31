@@ -50,7 +50,7 @@ async function run(stress,count=4){
   if(spread){
    for(let i=0;i<120;i++){
     const c=centres[i%16],n=Math.floor(i/16)
-    const angle=n*Math.PI/4,radius=12+(n%3)*2
+    const angle=n*Math.PI/4,radius=32+(n%3)*2
     const point={x:c.x+Math.cos(angle)*radius,y:c.y+Math.sin(angle)*radius,level:0}
     assert.ok(clear(w,point),'scattered mob location must be walkable')
     positions.push(point)
@@ -69,7 +69,7 @@ async function run(stress,count=4){
    body.form=chooseForm(w.store.seed,body.uid)
    // Identical A/B fixture: dispersed groups have nearby visible players;
    // initial facing is towards the local group to exercise moving mob deltas.
-   if(spread){const c=centres[i%16];body.sight={yaw:Math.atan2(c.y-body.y,c.x-body.x),progress:{}}}
+   if(spread){const c=centres[i%16];body.sight={yaw:Math.atan2(c.y-body.y,c.x-body.x),progress:{}};body.heard={...c,until:1000,seq:0}}
    bodies[i]=body
   }
   w.mobs=bodies
@@ -80,7 +80,7 @@ async function run(stress,count=4){
  }
  writeFileSync(base+'.training.world.json',JSON.stringify(w))
  const server=spawn(process.execPath,['server.ts'],{env:{...process.env,SIM_ONLY:'1',FAST_TEST:'',ROTLINE_PROFILE:'1',ROTLINE_ROOM_LIMIT:'0',PORT:String(port),SAVE:base},stdio:['ignore','pipe','inherit']})
- const sockets=[],profiles=[],traffic=ids.map(()=>({frames:0,bytes:0,first:0,last:0,wireFirst:0,wireLast:0,maxMobs:0,compression:'',deltaFrames:0,negotiatedFrames:0,resyncs:0,aoiFrames:0,aoiPatches:0}))
+ const sockets=[],heartbeats=[],profiles=[],traffic=ids.map(()=>({frames:0,bytes:0,first:0,last:0,wireFirst:0,wireLast:0,maxMobs:0,compression:'',deltaFrames:0,negotiatedFrames:0,resyncs:0,aoiFrames:0,aoiPatches:0}))
  // One default-protocol recipient witnesses the authoritative common mobs
  // while other connections opt in. Sample same ticks only; no extra server
  // actions, test globals or state queries.
@@ -104,6 +104,7 @@ async function run(stress,count=4){
   }
   while(witness.size>24)witness.delete(witness.keys().next().value)
  }
+ let movementStart=Infinity
  let buffer=''
  const ready=new Promise((resolve,reject)=>{
   server.stdout.on('data',chunk=>{
@@ -112,6 +113,7 @@ async function run(stress,count=4){
     const line=buffer.slice(0,at).trim();buffer=buffer.slice(at+1)
     if(line.includes('http://127.0.0.1:'))resolve()
     if(line.startsWith('ROTLINE_PROFILE '))profiles.push(JSON.parse(line.slice(16)))
+    if(line.startsWith('ROTLINE_INTEREST_DIAG '))console.log(line)
    }
   })
   server.once('exit',code=>reject(Error('server exit '+code)))
@@ -119,7 +121,7 @@ async function run(stress,count=4){
  try{
   await Promise.race([ready,delay(15000,undefined,{ref:false}).then(()=>{throw Error('server startup timeout')})])
   for(const [i,id] of ids.entries()){
-   const ws=new WebSocket('ws://127.0.0.1:'+port+'/play?region=training&id='+id+(deltaMode?'&snapshot=1':'')+(aoiMode&&i!==0?'&aoi=1':''),{perMessageDeflate:true})
+   const ws=new WebSocket('ws://127.0.0.1:'+port+'/play?region=training&id='+id+(deltaMode?'&snapshot=1':'')+(aoiMode&&i!==0?'&aoi=1':'')+(aoiFixture?'&control=2':''),{perMessageDeflate:true})
    sockets.push(ws)
    const reader=snapshotReader(()=>{traffic[i].resyncs++;ws.send(JSON.stringify({type:'SnapshotRefresh'}))})
    ws.addEventListener('message',ev=>{
@@ -140,8 +142,17 @@ async function run(stress,count=4){
    await Promise.race([once(ws,'open'),delay(10000,undefined,{ref:false}).then(()=>{throw Error('websocket connect timeout')})])
    // Both arms of the AOI A/B use the same reported viewport radius.
    // Preserve the original baseline behavior unless explicitly profiling AOI.
-   if(aoiFixture)ws.send(JSON.stringify({x:0,y:0,run:false,slow:false,viewRadius:256}))
+   if(aoiFixture){
+    let seq=0
+    const pulse=()=>{if(ws.readyState!==WebSocket.OPEN)return
+     const phase=Number.isFinite(movementStart)?Math.floor((performance.now()-movementStart)/3000):0
+     const x=spread&&Number.isFinite(movementStart)?(phase%2?1:-1):0
+     ws.send(JSON.stringify({x,y:0,run:false,slow:false,viewRadius:256,inputSeq:++seq}))
+    }
+    pulse();heartbeats.push(setInterval(pulse,100))
+   }
   }
+  movementStart=performance.now()
   const deadline=Date.now()+90000,windows=count===4?2:1
   while(profiles.filter(p=>p.activeClients===count).length<windows&&Date.now()<deadline)await delay(100)
   const records=profiles.filter(p=>p.activeClients===count)
@@ -155,10 +166,12 @@ async function run(stress,count=4){
    assert.equal(coverageErrors,0,'local mob coverage or privacy regression')
    assert.equal(traffic[0].aoiFrames,0,'witness must remain global')
    if(!spread)assert.equal(traffic.reduce((n,t)=>n+t.aoiFrames,0),0,'dense fallback must remain global')
+   else assert.ok(traffic.reduce((n,t)=>n+t.aoiFrames,0)>0,'dispersed moving fixture must exercise projection')
   }
   if(count===4){assert.ok(complete,'four-player baseline incomplete');if(stress&&!spread)assert.ok(stats.every(t=>t.maxMobs>=100),'crowd reached every client')}
   // Larger scenes are diagnoses, not a false pass/fail capacity claim: incomplete is recorded, not silently discarded.
  }finally{
+  for(const timer of heartbeats)clearInterval(timer)
   for(const ws of sockets)ws.close()
   await delay(250)
   server.kill()
