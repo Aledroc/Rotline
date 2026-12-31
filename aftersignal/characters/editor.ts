@@ -3,15 +3,37 @@ import {equipment,fields,jobs,limited,look,opposites,palette,points,roles,skillK
  type Look,type Profile,type Role} from './catalog.ts'
 import {baseProfile,decodeProfile,encodeProfile,forecast,randomized,rank,validateProfile} from './creation.ts'
 import {booth,voice} from './portrait.ts'
-import {definition} from '../inventory/catalog.ts'
+import {catalog,definition} from '../inventory/catalog.ts'
 import {btn,fmt,get,selected,tag} from './ui.ts'
 const tabs=['Облик','Профессия','Навыки','Черты']
 const clips=['Покой','Шаг','Присед','Хват']
+// Existing original inventory atlas, not a second art set. Job symbols are
+// their true starter items; skill/trait symbols are illustrative only.
+const cells=new Map([...catalog.keys()].map((id,index)=>[id,index]))
+const skillArt=['carry_02','guard_12','guard_10','camp_05','melee_04','ranged_01','med_01','tools_04','pocket_02','tools_16','tools_01','salvage_02','kitchen_10','camp_04','farm_06','signal_02','paper_02','pocket_06']
+const traitArt=['guard_12','carry_09','camp_02','camp_04','camp_14','signal_08','guard_10','pantry_11']
+function icon(id:string){
+ const art=tag('i','','creatorIcon'),index=cells.get(id)
+ if(index!==undefined){art.style.backgroundImage='url("/sheets/icon.png")';art.style.backgroundPosition=(index%20)/19*100+'% '+Math.floor(index/20)/19*100+'%'}
+ art.setAttribute('aria-hidden','true');return art
+}
+function rankCells(level:number){
+ const el=tag('span','','startRank');el.setAttribute('aria-label','Начальный уровень '+level)
+ for(let i=1;i<=3;i++)el.append(tag('i','',i<=level?'filled':''))
+ return el
+}
 const switchTo=<T extends string>(arr:T[],v:T)=>arr.includes(v)?arr.filter(k=>k!==v):[...arr,v]
 export function editor(id:string,place:()=>string,audio:()=>AudioContext){
  const panel=get<HTMLDialogElement>('creator'),label=get('roleLabel'),link=get('customize')
  const nav=get('createNav'),poses=get('poses'),edit=get('editArea'),info=get('createInfo'),figure=get<HTMLCanvasElement>('figure')
  const code=get<HTMLInputElement>('profileCode'),share=get('sharePane'),save=get<HTMLButtonElement>('saveBuild')
+ const identity=tag('div','','creatorIdentity'),identityCall=tag('strong'),identityName=tag('span')
+ identity.append(identityCall,identityName);figure.parentElement!.append(identity)
+ // The compact layout keeps the full kit below the two working columns.
+ // Offer a direct keyboard/mouse jump rather than depending on nested scroll.
+ const kitSummary=get('summary'),jumpKit=btn('Снаряжение ↓',()=>{kitSummary.scrollIntoView({block:'start'});backDraft.focus({preventScroll:true})},'creatorSummaryLink')
+ const backDraft=btn('К настройке ↑',()=>{nav.scrollIntoView({block:'start'});jumpKit.focus({preventScroll:true})},'creatorSummaryBack')
+ poses.after(jumpKit);kitSummary.prepend(backDraft)
  const storage=()=>['roster-1',id,place()].join('/')
  const lesson=()=>limited(place())
  const recall=()=>decodeProfile(localStorage.getItem(storage())??'',lesson())
@@ -81,6 +103,7 @@ export function editor(id:string,place:()=>string,audio:()=>AudioContext){
  function summary(){
   const job=jobs[draft.role],f=forecast(draft),error=validateProfile(draft,lesson())
   save.disabled=!!error
+  identityCall.textContent=draft.call||'Без позывного';identityName.textContent=draft.name||'Без имени'
   get('roleTitle').textContent=job.name
   get('benefit').textContent=job.edge
   const rows=[['Комфортный вес',fmt(f.weight)+' кг'],['Радиус шага',fmt(f.noise)+' м'],['Починка куртки',fmt(f.repair,3)+' с']]
@@ -88,11 +111,23 @@ export function editor(id:string,place:()=>string,audio:()=>AudioContext){
    const r=tag('div',k,'row')
    r.append(tag('strong',v));return r
   }))
-  const kit=Object.entries(equipment(draft)).map(([d,n])=>definition(d).name+(n>1?' × '+n:'')).join(', ')
-  get('presetKit').replaceChildren(tag('div','СНАРЯЖЕНИЕ','caption'),tag('div',kit))
-  const levels=skillKeys.filter(k=>rank(draft,k)>0).map(k=>skills[k][0]+' '+rank(draft,k))
-  get('perksList').replaceChildren(tag('div','ПОДГОТОВКА','caption'),tag('div',levels.join(' · ')),
+  const kit=tag('div','','creatorKit')
+  for(const [id,n] of Object.entries(equipment(draft))){
+   const cell=tag('div','','kitTile');cell.append(icon(id),tag('span',definition(id).name+(n>1?' × '+n:'')));kit.append(cell)
+  }
+  get('presetKit').replaceChildren(tag('div','СНАРЯЖЕНИЕ','caption'),kit)
+  const levels=tag('div','','creatorLevels')
+  for(const k of skillKeys.filter(k=>rank(draft,k)>0)){const row=tag('div','','levelLine');row.append(tag('span',skills[k][0]),rankCells(rank(draft,k)));levels.append(row)}
+  get('perksList').replaceChildren(tag('div','ПОДГОТОВКА','caption'),levels,
    tag('div',draft.traits.map(k=>traits[k][0]).join(' · ')||'Без черт','sub'))
+  const budget=edit.querySelector<HTMLElement>('.creatorBudget')
+  if(budget){
+   const amount=tab===2?2-draft.bonus.length:points(draft.traits),used=tab===2?draft.bonus.length:draft.traits.length,cap=tab===2?2:4
+   budget.classList.toggle('negative',amount<0)
+   budget.querySelector('strong')!.textContent=String(amount)
+   budget.querySelector('small')!.textContent=used+' / '+cap+' выбрано'
+   const strip=budget.querySelector('.budgetCells')!;strip.replaceChildren(...Array.from({length:cap},(_,i)=>tag('i','',i<used?'spent':'')))
+  }
   if(!share.hidden&&!error)code.value=encodeProfile(draft)
   const tips=['Внешность не влияет на физические показатели.',
    lesson()?'В свободной игре доступны все 12 профессий.':'Профессию можно изменить до первого входа.',
@@ -146,8 +181,14 @@ export function editor(id:string,place:()=>string,audio:()=>AudioContext){
    const k=b.dataset.skill as keyof typeof skills
    selected(b,draft.bonus.includes(k))
    b.querySelector('small')!.textContent=String(rank(draft,k))
+   const meter=b.querySelector('.startRank')!;meter.replaceWith(rankCells(Number(b.querySelector('small')!.textContent)))
   }
   summary()
+ }
+ function budgetCard(title:string,description:string){
+  const card=tag('div','','creatorBudget'),header=tag('div','','budgetHeader'),amount=tag('div','','budgetAmount'),cells=tag('div','','budgetCells');
+  amount.append(tag('strong'),tag('span','свободно'));header.append(tag('div',title,'caption'),amount)
+  card.append(header,tag('p',description),cells,tag('small'));return card
  }
  function change(to:number){
   tab=to
@@ -157,37 +198,44 @@ export function editor(id:string,place:()=>string,audio:()=>AudioContext){
   if(tab===0)appearance()
   const grid=tag('div','','grid')
   if(tab===1){
-   edit.append(tag('div',lesson()?'Учебная вылазка · две профессии':'Свободная игра · одна профессия из двенадцати','help'),grid)
+   edit.append(tag('div',lesson()?'Учебная вылазка · две профессии':'Свободная игра · одна профессия из двенадцати','help sectionLead'),grid)
    for(const role of lesson()?tutorial:roles){
     const j=jobs[role]
     const b=btn('',()=>{
      draft.role=role
      for(const other of grid.querySelectorAll('button'))selected(other,b===other)
      summary()
-    },'choice')
+    },'choice jobChoice')
     b.dataset.job=role
-    b.append(tag('strong',j.name),tag('span',skills[j.primary][0]+' 2 · '+skills[j.second][0]+' 1','sub'))
+    const head=tag('div','','choiceHead'),name=tag('div','','choiceName')
+    name.append(tag('strong',j.name),tag('span',skills[j.primary][0]+' 2 · '+skills[j.second][0]+' 1','sub'))
+    head.append(icon(Object.keys(j.kit)[0]),name)
+    b.append(head,tag('p',j.edge,'choiceEffect'))
     selected(b,draft.role===role);grid.append(b)
    }
   }
   if(tab===2){
-   edit.append(tag('div','Два разных навыка получают по уровню. Нажмите ещё раз, чтобы снять выбор.','help'),grid)
+   edit.append(budgetCard('ОЧКИ НАВЫКОВ','Два разных навыка получают по уровню. Нажмите ещё раз, чтобы снять выбор.'),grid)
    for(const key of skillKeys){
     const b=btn('',()=>{
      const next=switchTo(draft.bonus,key)
      if(next.length>2){message('Снимите один из двух выбранных навыков',true);return}
      draft.bonus=next
      chooseSkill()
-    },'choice')
+    },'choice skillChoice')
     b.dataset.skill=key
-    const name=tag('strong',skills[key][0])
-    name.append(tag('small'));b.append(name,tag('span',skills[key][1],'sub'));grid.append(b)
+    const head=tag('div','','choiceHead'),name=tag('div','','choiceName'),title=tag('strong',skills[key][0]),level=tag('small',String(rank(draft,key)))
+    title.append(level);name.append(title,rankCells(rank(draft,key)));head.append(icon(skillArt[skillKeys.indexOf(key)]),name)
+    b.append(head,tag('p',skills[key][1],'choiceEffect'));grid.append(b)
    }
    chooseSkill()
   }
   if(tab===3){
-   edit.append(tag('div','До четырёх черт. В начале 2 очка, недостатки возвращают ещё до 4.','help'),grid)
-   for(const key of traitKeys){
+   edit.append(budgetCard('ОЧКИ ЧЕРТ','До четырёх черт. В начале 2 очка, недостатки возвращают ещё до 4.'))
+   for(const sign of [1,-1]){
+   const tray=tag('div','','grid traitGrid')
+   edit.append(tag('h3',sign>0?'Преимущества':'Недостатки','traitSection'),tray)
+   for(const key of traitKeys.filter(k=>Math.sign(traits[k][1])===sign)){
     const [label,cost,hint]=traits[key]
     const b=btn('',()=>{
      const next=switchTo(draft.traits,key)
@@ -196,11 +244,13 @@ export function editor(id:string,place:()=>string,audio:()=>AudioContext){
      draft.traits=next
      selected(b,next.includes(key))
      summary()
-    },'choice')
+    },'choice traitChoice '+(sign>0?'positiveTrait':'negativeTrait'))
     b.dataset.trait=key
-    const name=tag('strong',label)
-    name.append(tag('small',(cost>0?'−':'+')+Math.abs(cost)))
-    b.append(name,tag('span',hint,'sub'));selected(b,draft.traits.includes(key));grid.append(b)
+    const head=tag('div','','choiceHead'),name=tag('div','','choiceName'),title=tag('strong',label)
+    title.append(tag('small',(cost>0?'−':'+')+Math.abs(cost),'traitPrice'))
+    name.append(title);head.append(icon(traitArt[traitKeys.indexOf(key)]),name)
+    b.append(head,tag('p',hint,'choiceEffect'));selected(b,draft.traits.includes(key));tray.append(b)
+   }
    }
   }
   summary()
