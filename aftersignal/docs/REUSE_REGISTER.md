@@ -217,3 +217,7 @@ Existing authoritative client input/receipt/door state and native H/J interfaces
 
 ### Q2.5b thermal clothing
 [CDDA character_body.cpp at 74a0eb1d](https://github.com/CleverRaven/Cataclysm-DDA/blob/74a0eb1dd613b602df297abce03901c023e20e56/src/character_body.cpp#L125), body wetness and garment/wind adjustment L515–539; character_attire.cpp warmth/wind resistance, CC BY-SA conceptual reference only. Original bounded fictional Rotline model, uses actual worn slots, deterministic weather, existing cold meter and inventory UI; no dependency or real medical guidance. Skills survival-crafting/game-ui-ux.
+
+
+### Q2.10b device capability
+OWASP [WebSocket Security Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/WebSocket_Security_Cheat_Sheet.html) WSS/secret in message rather than URL, native Node crypto SHA256/timingSafeEqual and browser Crypto.getRandomValues; existing MIT ws/critical checkpoint and public projection retained. No new dependency or external auth provider.
