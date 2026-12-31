@@ -34,4 +34,6 @@ if (!revision || !matches(stamp, revision + lock) || !existsSync('dist/index.htm
   if (revision) writeFileSync(stamp, revision + lock)
 }
 process.env.NODE_ENV = 'production'
+// The requested Volgograd district is warmed on the server, not downloaded by browsers.
+process.env.ROTLINE_OSM_PREWARM ||= 'volgograd'
 import('./aftersignal/server.ts').catch(error => {console.error(error); process.exit(1)})

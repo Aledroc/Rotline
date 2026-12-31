@@ -351,3 +351,5 @@ Q2.6 fixture silhouettes: CDDA TILESET/MAPGEN, PZ Taylorsville, original existin
 Q2.2 seat interaction: PZ SirenZ/BaseVehicle, CDDA VEHICLES_JSON design principle BOARDABLE; native exact doors, original rig and physical existing vehicle model. No third-party source/asset import.
 
 Q2.6 OSM recovery: MDN AbortController and official Overpass Commons as linked in SESSION_STATE. Original bundled Natural Earth dependency and OSM data remain licensed; no external code copied. Skills game-ui-ux/performance-optimization/web-game-playtest.
+
+Q2.6 Volgograd: existing licensed city index and same operator-configured OSM/Overpass source, https://dev.overpass-api.de/overpass-doc/en/preface/commons.html. No fake production geography, no external code imports. Reuse-first, game-ui-ux/web-game-playtest/performance-optimization.

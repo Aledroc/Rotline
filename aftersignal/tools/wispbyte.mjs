@@ -21,6 +21,7 @@ writeFileSync(join(root,'index.js'),`import {mkdirSync} from 'node:fs'
 import {fileURLToPath} from 'node:url'
 process.chdir(fileURLToPath(new URL('.',import.meta.url)))
 process.env.NODE_ENV='production'
+process.env.ROTLINE_OSM_PREWARM=process.env.ROTLINE_OSM_PREWARM||'volgograd'
 process.env.PORT=process.env.PORT||process.env.SERVER_PORT||'10178'
 mkdirSync('saves',{recursive:true})
 process.env.SAVE=process.env.SAVE||'saves/world.json'

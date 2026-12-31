@@ -278,13 +278,6 @@ export function globe(){
    }).catch(()=>{if(seq===request)$('place').textContent='Этот код мира на сервере не найден'})
   }else $('place').textContent='Укажите город, широту и долготу (55.75, 37.62) или код мира'
  }
- const krasnodar=document.createElement('button')
- krasnodar.textContent='Краснодар'
- krasnodar.onclick=()=>{
-  search.value='Краснодар'
-  focus([38.98,45.04])
-  canvas.focus()
- }
  for(const area of OSM){
   const button=document.createElement('button')
   button.textContent=area.map.name
@@ -295,7 +288,11 @@ export function globe(){
   }
   $('real').append(button)
  }
- $('real').append(krasnodar)
+ for(const [name,q] of [['Краснодар',[38.98,45.04]],['Волгоград',[44.498,48.712]]] as [string,LonLat][]){
+  const button=document.createElement('button');button.textContent=name
+  button.onclick=()=>{search.value=name;focus(q);canvas.focus()}
+  $('real').append(button)
+ }
  $('pin').onclick=()=>{
   if(!pending)return
   saved=saved.includes(pending)?saved.filter(k=>k!==pending):[pending,...saved].slice(0,50)

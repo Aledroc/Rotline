@@ -44,7 +44,9 @@ jobs:
           test -x "$WEBVIEW"
           mkdir -p "${RUNNER_TEMP}/rotline-screens"
           NODE_ENV=production MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-osm-recovery-browser.mjs
-          NODE_ENV=production MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-osm-global-browser.mjs
+          NODE_ENV=production MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-osm-volgograd-browser.mjs
+      - name: Preserve tracked development source for recovery
+        run: git -C .. archive --format=zip --output="${RUNNER_TEMP}/rotline-source.zip" HEAD aftersignal AGENTS.md .agents/skills
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -53,5 +55,6 @@ jobs:
             ${{ runner.temp }}/rotline-profile-*.log
             ${{ runner.temp }}/rotline-profile-detail.log
             ${{ runner.temp }}/rotline-screens
+            ${{ runner.temp }}/rotline-source.zip
           if-no-files-found: warn
           retention-days: 7

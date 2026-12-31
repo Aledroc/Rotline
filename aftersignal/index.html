@@ -24,7 +24,7 @@ footer{position:absolute;bottom:4%;right:4%;font:13px monospace;letter-spacing:2
 #earth[open]{display:flex;align-items:center;gap:20px;flex-wrap:wrap}
 #planet{width:min(54vw,75vh,570px);touch-action:none;cursor:grab}
 #earth section{flex:1;min-width:245px}#earth button,#earth input{width:100%;padding:12px;margin:4px 0}
-#real{display:flex;gap:6px}#real button{color:#93e5cd}#earth input{background:#192d33;color:white;border:1px solid #598179;font-size:16px}
+#real{display:flex;flex-wrap:wrap;gap:6px}#real button{color:#93e5cd}#earth input{background:#192d33;color:white;border:1px solid #598179;font-size:16px}
 #earth #accept{position:sticky;bottom:0;background:#ffb463;color:#101b1e;box-shadow:0 2px 0 0 #0b1c22;z-index:1}#earth button:disabled{opacity:.4}
 #place{display:block;min-height:44px;margin:14px 0}#earth p{font-size:14px;margin:12px 0}
 @media(max-height:760px){h1{font-size:58px;margin:12px 0}p{margin:8px 0}}
@@ -68,7 +68,7 @@ button:focus-visible{outline:3px solid #ffc06d}
 #earth button,#earth select{padding:10px 12px;line-height:1.2}
 #earth button{font-size:15px;text-align:center}
 #earth .fit{width:auto}
-#earth #real button{width:auto;flex:1}
+#earth #real button{width:auto;flex:1 1 98px}
 #earth select{width:100%;background:#172a2c;border:1px solid #68817b;color:#eff4df;font:inherit}
 #earth .visual{position:sticky;top:0;align-self:start;display:flex;flex-direction:column;align-items:center;gap:5px}
 #earth #planet,body.large #earth #planet{width:min(100%,56vh,600px);height:auto}

@@ -558,7 +558,17 @@ setInterval(()=>{
 },process.env.SIM_ONLY && process.env.FAST_TEST ? 6 : 1000/cfg.hz)
 const port=Number(process.env.PORT||process.env.SERVER_PORT||(production?10178:5173))
 const host=process.env.BIND_HOST||(production?'0.0.0.0':'127.0.0.1')
-server.listen(port,host,()=>console.log('Rotline • http://'+host+':'+port))
+server.listen(port,host,()=>{
+ console.log('Rotline • http://'+host+':'+port)
+ // Wispbyte launcher opts into this requested real district. No world save,
+ // player or simulation is created here. Existing pinned bytes always win.
+ if(process.env.ROTLINE_OSM_PREWARM==='volgograd'){
+  const key='osm-48.712,44.498~map'
+  console.log('OSM • Волгоград · подготовка района на сервере')
+  void loadScene(key).then(scene=>console.log('OSM • Волгоград · готово · '+scene.map.header.count+' контуров'+(scene.map.header.testFixture?' · ТЕСТОВЫЙ СНИМОК':'')),
+   error=>console.warn('OSM • Волгоград · не загружен: '+(error instanceof Error?error.message:String(error))))
+ }
+})
 
 
 
