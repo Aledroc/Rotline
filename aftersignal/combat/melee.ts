@@ -10,6 +10,8 @@ import type {Thing} from '../inventory/model.ts'
 import {emit} from '../sound/events.ts'
 import {followTurned} from '../survival/lifecycle.ts'
 import {clear,dist,visible,type Point,type World} from '../sim.ts'
+import {reachableVanWindow} from '../inventory/van-window-service.ts'
+import {damageVanWindow,vanWindowPoint,vanWindowRead} from '../worldgen/van-windows.ts'
 import {meleeSpecs} from './melee-spec.ts'
 
 export type Swing={start:number,windup:number,duration:number,angle:number,weapon:string,zone:HitZone,
@@ -43,6 +45,7 @@ export function advanceSwing(w:World,id:string){
  if(swing.blocked||elapsed<swing.windup||elapsed>=swing.windup+2)return
  const start=elapsed===swing.windup?-Math.PI/3:0,end=elapsed===swing.windup?0:Math.PI/3
  const nearby=w.mobs.filter(m=>m.hp>0&&dist(m,p)<=spec.reach+.3)
+ const pane=reachableVanWindow(w,id),window=pane&&!vanWindowRead(w,pane).open?vanWindowPoint(w,pane):undefined
  for(let i=0;i<=12;i++){
   const angle=swing.angle+start+(end-start)*i/12,dx=Math.cos(angle),dy=Math.sin(angle)
   const candidates=nearby.filter(m=>{
@@ -63,6 +66,10 @@ export function advanceSwing(w:World,id:string){
    hitBody(w,mob,damage,zone);wear(s,tool,.8)
    if(mob.hp<=0){releaseStock(w,mob);populationDeath(w,mob);w.mobs=w.mobs.filter(m=>m!==mob)}
    if(mob.remains)followTurned(w)
+  }
+  if(pane&&window&&!swing.hit.length&&tool.durability>0){
+   const x=window.x-p.x,y=window.y-p.y,along=x*dx+y*dy,lateral=Math.abs(x*dy-y*dx)
+   if(along>=0&&along<=spec.reach&&lateral<=.32&&damageVanWindow(w,pane,Math.max(12,Math.round(spec.damage*1.65)))){wear(s,tool,1);swing.blocked=true;return}
   }
   const tip={x:p.x+dx*spec.reach,y:p.y+dy*spec.reach,level:p.level,track:p.track}
   if(!clear(w,tip)||!visible(w,p,tip,false)){

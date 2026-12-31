@@ -1,8 +1,9 @@
 import {clean,dress,functionOf} from '../survival/trauma.ts'
 import {besideFire,sharedMeal} from '../survival/conditions.ts'
+import {stoveHeat} from './stove.ts'
 import {practice,talent} from '../characters/growth.ts'
 import {definition,tickHour,waterTypes} from './catalog.ts'
-import {bin,consume,move,touch} from './ledger.ts'
+import {bin,consume,move,touch,line} from './ledger.ts'
 import {carrying,grant,owned,wear,type Hero} from './actors.ts'
 import {freshness} from './climate.ts'
 import {change} from '../worldgen/scene.ts'
@@ -10,6 +11,7 @@ import {nearbyFixtures} from '../interiors/actions.ts'
 import {palette} from '../interiors/presets.ts'
 import {visible,type World} from '../sim.ts'
 import type {Ledger,Thing} from './model.ts'
+import {bodyWash,itemWash,needsWashWater,reusableWash,washable,washItemMl} from './hygiene.ts'
 
 const increase=(n:number,v:number)=>Math.min(100,n+v)
 const decrease=(n:number,v:number)=>Math.max(0,n-v)
@@ -30,7 +32,7 @@ function beverage(w:World,id:string,ml:number){
 }
 export function refill(w:World,id:string,v:Thing){
  const s=w.store!,d=definition(v.definitionId),f=v.fluid
- if(!d.liquidMl||v.definitionId==='garage_07'||f&&f.type!=='drink_01')return 'INCOMPATIBLE'
+ if(v.ration||!d.liquidMl||v.definitionId==='garage_07'||f&&f.type!=='drink_01')return 'INCOMPATIBLE'
  const sink=nearbyFixtures(w,w.players[id]).find(a=>palette[a.kind].action==='water')
  if(!sink)return 'Подойдите к крану'
  const amount=w.geo!.changes[sink.id]?.water??3000
@@ -74,9 +76,20 @@ function portion(s:Ledger,v:Thing){
  const r=move(s,v,bin(s,v.parent)!,1)
  return s.items[r.id!]
 }
+export function cookingHeat(w:World,id:string){
+ const p=w.players[id]
+ return Math.hypot(w.sites[0].x-p.x,w.sites[0].y-p.y)<=1.4&&w.power&&w.charge>0||(p.heatUntil??0)>w.t||besideFire(w,p)||stoveHeat(w,p,true)
+}
 export function nourishment(w:World,id:string,v:Thing,other?:Thing):string|undefined{
  const s=w.store!,p=w.players[id],d=definition(v.definitionId)
- const warm=Math.hypot(w.sites[0].x-p.x,w.sites[0].y-p.y)<=1.4&&w.power&&w.charge>0||(p.heatUntil??0)>w.t||besideFire(w,p)
+ const warm=cookingHeat(w,id)
+ if(v.ration){
+  if(p.food>=100)return 'NO_NEED'
+  p.food=increase(p.food,24)
+  if(v.ration===2)v.ration=1;else delete v.ration
+  touch(s,v)
+  return ''
+ }
  if(v.cooked)return eat(w,id,v)
  const target=other??owned(s,id).find(x=>x!==v&&['fresh','cans','pantry'].includes(definition(x.definitionId).tag))
  switch(d.action){
@@ -154,21 +167,54 @@ export function care(w:World,id:string,v:Thing,other?:Thing,zone?:string,patient
   practice(w,id,{skill:'medicine',op:'treat',object:patient+'/'+p.vital.life+'/'+p.body.indexOf(target)+'/'+(target.episode??0),
    source:d.name,kind:target.loss>=.18||target.trauma>=25?'expert':undefined})
  }
- const wash=(action:string)=>{
-  const which=other??owned(s,id).find(x=>x!==v&&(action==='dry'?x.wet>0:x.dirt>0))
-  if(which&&which!==v){
-   if((action==='dry'?which.wet:which.dirt)<=0)return 'NO_NEED'
-   if(action==='dry')which.wet=decrease(which.wet,55)
-   else which.dirt=decrease(which.dirt,45)
-   touch(s,which)
-  }else if(p.cleanliness)p.cleanliness=decrease(p.cleanliness,30)
-  else return 'NO_NEED'
-  if(action==='dry'||action==='wipeTool'||d.number===3||d.number===4)wear(s,v,3)
-  else useUnit(s,v)
+ const note=(text:string)=>{actor.notes=[...(actor.notes??[]),text].slice(-30)}
+ const openStock=()=>owned(s,id).filter(x=>x!==v&&!line(s,x).some(parent=>'sealed' in parent&&parent.sealed))
+ const wash=()=>{
+  const which=other??openStock().find(x=>washable(x)&&x.dirt>0)
+  if(which&&(!washable(which)||which===v))return 'Выберите загрязнённую вещь'
+  const before=which?which.dirt:p.cleanliness??0
+  if(before<=0)return 'NO_NEED'
+  const amount=which?itemWash(d.id):bodyWash(d.id)
+  if(!amount)return 'Выберите загрязнённую вещь'
+  const ml=which&&needsWashWater(d.id)?washItemMl(which):!which&&d.id==='wash_01'?100:0
+  let source=''
+  if(ml){
+   // Personal water is a real liquid in an accessible vessel. Prefer technical
+   // water for equipment; body soap follows the existing Health UI rule.
+   const water=openStock().filter(x=>x!==which&&x.fluid&&waterTypes.includes(x.fluid.type)&&x.fluid.ml>=ml&&(which||x.fluid.quality>=80)).sort((a,b)=>a.fluid!.quality-b.fluid!.quality)[0]
+   if(water){if(!drain(s,water,ml))return 'NO_STOCK';source=definition(water.definitionId).name}
+   else if(which){
+    const sink=nearbyFixtures(w,actor).find(a=>palette[a.kind].action==='water'&&(w.geo!.changes[a.id]?.water??3000)>=ml)
+    if(!sink)return 'Нужно '+ml+' мл игровой воды · тара или кран'
+    change(w,sink.id,{water:(w.geo!.changes[sink.id]?.water??3000)-ml});source='Запас крана'
+   }else return 'Нужно 100 мл чистой игровой воды'
+  }
+  const after=decrease(before,amount)
+  if(which){which.dirt=after;touch(s,which)}else p.cleanliness=after
+  if(reusableWash(d.id))wear(s,v,3);else useUnit(s,v)
+  note((which?definition(which.definitionId).name:'Грязь героя')+' · '+Math.round(before)+' → '+Math.round(after)+(ml?' · '+source+' −'+ml+' мл':''))
   return ''
  }
+ const dry=()=>{
+  const which=other??openStock().find(x=>washable(x)&&x.wet>0)
+  if(which&&(!washable(which)||which===v))return 'Выберите мокрую вещь'
+  const before=which?which.wet:p.vital.wet
+  if(before<=0)return 'NO_NEED'
+  const after=decrease(before,which?55:30)
+  if(which){which.wet=after;touch(s,which)}else p.vital.wet=after
+  wear(s,v,3);note('Промокание · '+Math.round(before)+' → '+Math.round(after));return ''
+ }
+ const wipeTool=()=>{
+  // Existing equipment maintenance unchanged; not part of the washing cycle.
+  const which=other??owned(s,id).find(x=>x!==v&&x.dirt>0)
+  if(which&&which!==v){if(which.dirt<=0)return 'NO_NEED';which.dirt=decrease(which.dirt,45);touch(s,which)}
+  else return 'NO_NEED'
+  wear(s,v,3);return ''
+ }
  switch(d.action){
-  case 'wash':case 'dry':case 'wipeTool':return wash(d.action)
+  case 'wash':return wash()
+  case 'dry':return dry()
+  case 'wipeTool':return wipeTool()
   case 'diagnose':
    if(d.tag!=='clinic')return
    p.notes=[...(p.notes??[]),'Пульс · силы '+Math.round(p.energy)+' · жизнеспособность '+Math.ceil(p.hp)+' · жар '+Math.round(p.fever??0)].slice(-25)

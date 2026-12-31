@@ -1,37 +1,39 @@
+import {bedAt,bedComfort,bedWarmth} from '../inventory/bedding-shape.ts'
+import {tentAt} from '../inventory/tent-shape.ts'
+import {cabinWindowLeak} from '../worldgen/van-windows.ts'
+import {stoveHeat} from '../inventory/stove.ts'
+import {inVan} from '../worldgen/van-seats.ts'
 import {dropReloadHand} from '../inventory/long-reload.ts'
 import {day,hour,level,trait,panicFactor,heatLoss,recoveryBoost} from '../characters/growth.ts'
 import {identifyMob} from '../characters/defence.ts'
-import {roomTemp,freshness} from '../inventory/climate.ts'
+import {freshness} from '../inventory/climate.ts'
 import {waterTypes} from '../inventory/catalog.ts'
 import {ground,notify,owned,personal,refresh,updateCarry,type Hero} from '../inventory/actors.ts'
 import {children,inside as contents,touch,pickupHands,move} from '../inventory/ledger.ts'
 import {dist,inside,visible,type World} from '../sim.ts'
 import {sceneOf,planAt} from '../worldgen/scene.ts'
-import {stream} from '../worldgen/spatial.ts'
 import {wound} from './trauma.ts'
 import {weapon} from '../reload.ts'
 import {armPain,clamp,type Environment} from './model.ts'
+import {weatherSampler} from './weather.ts'
+import {thermalOutfit,thermalExposure,thermalColdRate,thermalItem,heatStressRate,heatWaterFactor,heatRecoveryFactor} from './thermal.ts'
 
-const weatherCache=new WeakMap<World,{at:number,weather:Environment}>()
+const weatherCache=new WeakMap<World,ReturnType<typeof weatherSampler>>()
 export function conditions(w:World):Environment{
  if(w.settlement.day)return w.settlement.day
- const at=Math.floor(w.t/(3*hour))
- const last=weatherCache.get(w)
- if(last?.at===at)return last.weather
- const random=stream(w.geo?.seed??w.region,'weather','rain',at)
- const weather={tempC:roomTemp(w),rain:!w.geo||at<2?0:random()<.3?1:0}
- weatherCache.set(w,{at,weather})
- return weather
+ let sample=weatherCache.get(w)
+ if(!sample){sample=weatherSampler();weatherCache.set(w,sample)}
+ return sample(w.t,w.region,w.geo?.seed)
 }
 export function sheltered(w:World,p:Hero){
  const scene=sceneOf(w)
- return scene?!!planAt(scene,p):w.sites.some((a,i)=>i!==1&&inside(p,a,w))
+ return !!tentAt(w,p)||(scene?!!planAt(scene,p):w.sites.some((a,i)=>i!==1&&inside(p,a,w)))
 }
 export function besideFire(w:World,p:Hero,range=1.6){
  return w.store?.spots?.some(q=>q.kind==='fire'&&q.until>w.t&&dist(q,p)<=range&&visible(w,p,q,false))
 }
 export function warmth(w:World,p:Hero){
- return (p.heatUntil??0)>w.t||besideFire(w,p)||w.power&&w.charge>0&&w.store?.base.heat&&
+ return (p.heatUntil??0)>w.t||besideFire(w,p)||stoveHeat(w,p)||w.power&&w.charge>0&&w.store?.base.heat&&
  dist(p,w.sites[0])<2.8&&visible(w,p,w.sites[0],false)
 }
 export function panic(p:Hero,amount:number,t:number){
@@ -63,22 +65,27 @@ export function sharedMeal(w:World,id:string){
   q.notice={text:'Горячая еда вместе · мораль +4',until:w.t+60}
  }
 }
-function clothing(w:World,id:string,weather:Environment){
+function clothing(w:World,id:string,weather:Environment,moving:boolean,running:boolean){
  const s=w.store,p=w.players[id],b=p.vital
- const roof=sheltered(w,p)||w.driver===id
+ const shelter=sheltered(w,p),seated=inVan(w,id),roof=shelter||seated,leak=!shelter&&seated?cabinWindowLeak(w,id):0
  const heat=warmth(w,p)
- const shell=p.clothing.coat==='wear_06'
- b.wet=clamp(b.wet+(heat?-25:roof?-8:weather.rain?12*(shell?.35:1):-2)*20/hour)
- const insulate=['wear_04','wear_05','wear_08','wear_14'].some(d=>Object.values(p.clothing).includes(d))
- const rate=weather.tempC<6?(roof?1:5)*(insulate?.45:1):weather.tempC<17&&b.wet>60?1:-3
- b.cold=clamp(b.cold+(heat?-18:rate<=0?rate:rate*(b.wet>60?1.5:1)*heatLoss(p))*20/hour)
+ const protection=thermalOutfit(p.clothing)
+ const bedding=p.wake?bedAt(w,p):undefined
+ if(bedding&&(roof||weather.rain<.35))protection.warmth+=bedWarmth(bedding.bedding)
+ const wetRate=(rainProtection:number)=>heat?-25:roof?leak?(-8*(1-leak)+thermalExposure(weather.rain,rainProtection)*leak):-8:thermalExposure(weather.rain,rainProtection)
+ b.wet=clamp(b.wet+wetRate(protection.rain)*20/hour)
+ const wind=Math.hypot(weather.windX??0,weather.windY??0),covered=thermalColdRate(weather.tempC,b.wet,roof,wind,protection)
+ const rate=leak?covered*(1-leak)+thermalColdRate(weather.tempC,b.wet,false,wind,protection)*leak:covered
+ b.cold=clamp(b.cold+(heat?-18:rate<=0?rate:rate*heatLoss(p))*20/hour)
+ const hot=heatStressRate(weather.tempC,roof,Math.hypot(weather.windX??0,weather.windY??0),weather.rain,protection,moving,running,!!heat)
+ b.heat=clamp((b.heat??0)+hot*20/hour)
  if(!s||w.t%100!==0||p.packing||b.job)return
  const kit=personal(s,id,'body')
  if(!kit)return
  const changed=[]
  for(const v of children(s,kit)){
   if(!['wear','guard','carry','wash'].includes(v.definitionId.split('_')[0]))continue
-  const wet=clamp(v.wet+(heat?-25:roof?-8:weather.rain?12*(shell&&v.definitionId!=='wear_06'?.35:1):-2)*100/hour)
+  const wet=clamp(v.wet+wetRate(Math.max(0,protection.rain-(thermalItem(v.definitionId)?.rain??0)))*100/hour)
   if(wet!==v.wet){v.wet=wet;changed.push(v)}
  }
  if(changed.length){touch(s,...changed);refresh(w,id)}
@@ -121,7 +128,7 @@ export function metabolism(w:World,id:string,moving:boolean,running:boolean){
  const withdrawal=trait(p,'coffee')&&t-p.book.coffeeAt>=day&&t-p.book.coffeeAt<day+hour*4
  const weather=conditions(w)
  if(t%20===0){
-  clothing(w,id,weather)
+  clothing(w,id,weather,moving,running)
   if(besideFire(w,p,.33)){
    wound(w,id,10+w.t/20%2,6,'burn')
    p.wake=0;notify(w,id,'Ожог · отойдите от огня')
@@ -138,7 +145,8 @@ export function metabolism(w:World,id:string,moving:boolean,running:boolean){
  danger(w,p)
  const quality=p.body.some(z=>z.kind==='burn'&&z.trauma&&!z.bandaged)?.6:1
  const crowded=p.wake&&w.dead.some(v=>!v.down&&dist(v,p)<4&&visible(w,v,p,false))
- const comfort=crowded?.75:1
+ const restingBed=p.wake?bedAt(w,p):undefined
+ const comfort=(crowded?.75:1)*(restingBed?bedComfort(restingBed.bedding):p.wake&&tentAt(w,p)? .75:1)
  p.alertness=clamp(p.alertness+(p.wake?11*recoveryBoost(p)*quality*comfort:withdrawal?-5:-4)/hour)
  if(p.wake){
   b.restAt??=t
@@ -149,7 +157,8 @@ export function metabolism(w:World,id:string,moving:boolean,running:boolean){
   b.away=false;b.selfUsed=false
  }
  const working=running||moving&&!!(p.bag.power_05||p.bag.auto_01||b.drag||p.carry.massG>p.carry.comfortG)
- const drain=3*(working?1.4:1)*(weather.tempC>=30?1.3:1)
+ const hot=b.heat??0
+ const drain=3*(working?1.4:1)*(weather.tempC>=30?1.3:1)*heatWaterFactor(hot)
  b.waterCost+=drain*25/hour
  if(w.t-b.lastSample>=hour){
   b.drain.push(Math.round(b.waterCost*10)/10)
@@ -159,10 +168,10 @@ export function metabolism(w:World,id:string,moving:boolean,running:boolean){
  p.water=clamp(p.water-drain/hour)
  p.food=clamp(p.food-2/hour)
  p.rest=moving?0:Math.min(21,p.rest+1)
- const recovery=(moving?3:p.rest>20?level(p,'endurance')>=3?10.35:9:0)*(p.water<30?.7:1)*(withdrawal?.8:1)
+ const recovery=(moving?3:p.rest>20?level(p,'endurance')>=3?10.35:9:0)*(p.water<30?.7:1)*(withdrawal?.8:1)*heatRecoveryFactor(hot)
  const exertion=p.carry.massG>p.carry.comfortG?1.4:1
  const climb=p.track&&level(p,'endurance')>=7?.85:1
- p.energy=clamp(p.energy+(running?-11*exertion*climb:recovery)/20)
+ p.energy=clamp(p.energy+(running?-11*exertion*climb*(1+(1-heatRecoveryFactor(hot))*.65):recovery)/20)
  if(p.energy<20)p.winded=true
  if(p.energy>=30)p.winded=false
  p.damage+=((p.water?0:4)+(p.food?0:2)+(b.cold>85?1:0))/hour

@@ -1,4 +1,12 @@
+import {validVanLock} from './van-lock.ts'
+import {validVanWindows} from '../worldgen/van-windows.ts'
+import {validFrontBody} from '../worldgen/van-body.ts'
+import {validBrakeState} from '../worldgen/van-brakes.ts'
+import {validOilState} from '../worldgen/van-oil.ts'
+import {validInstalledWheels} from '../worldgen/van-wheels.ts'
+import {isBedBase,isBedAccessory} from './bedding-shape.ts'
 import {allowsLiquid,balanceVersion,catalog,definition,fuelTypes,liquidMass} from './catalog.ts'
+import {validPreserved} from './preservation.ts'
 import {magazineSpec} from './magazine-spec.ts'
 import type {Ledger,Root,RootKind,Bin,Thing,Fluid} from './model.ts'
 
@@ -84,6 +92,7 @@ export function mass(s:Ledger,b:Root|Thing):number{
   total=(d.massG-d.waterMl)*b.count
   if(b.magRounds)total+=definition(magazineSpec(b.definitionId)!.round).massG*b.magRounds
   if(b.fluid)total+=liquidMass(b.fluid.type,b.fluid.ml)
+  if(b.ration)total+=175*b.ration
   if(['wear','wash','guard','carry'].includes(d.tag))total+=Math.round(d.massG*b.wet*.003)
  }
  for(const v of children(s,b))total+=mass(s,v)
@@ -108,6 +117,7 @@ export function limits(s:Ledger,b:Root|Thing){
   if(d?.id==='ammo_12'&&all.some(v=>definition(v.definitionId).tag!=='ammo'))return 'INCOMPATIBLE'
   if(d?.id==='carry_08'&&all.some(v=>!['ranged_01','ranged_02'].includes(v.definitionId)))return 'INCOMPATIBLE'
   if(d?.id==='carry_12'&&mass(s,b)-d.massG>d.detail!.maxLoadG!)return 'TOO_HEAVY'
+  if(d?.id==='home_06'&&b.storage?.wall&&mass(s,b)-d.massG>25000)return 'TOO_HEAVY'
  }else{
   if(mass(s,b)>b.maxLoadG)return 'TOO_HEAVY'
   if(b.kind==='hands'&&all.reduce((a,v)=>a+pickupHands(v),0)>2)return 'NEED_HANDS'
@@ -135,6 +145,9 @@ export function move(s:Ledger,v:Thing,dest:Root|Thing,count=v.count,options:Allo
  const src=bin(s,v.parent)
  if(!src||bin(s,dest.id)!==dest||item(s,v.id)!==v||!src.contents.includes(v.id))return {code:'NOT_FOUND'}
  if(!Number.isSafeInteger(count)||count<=0||count>v.count||src===dest&&count===v.count)return {code:'BAD_COUNT'}
+ if(v.storage?.wall||!isItem(src)&&(src.tentYaw!==undefined||src.bedYaw!==undefined&&!(options.internal&&isBedAccessory(v.definitionId)&&!isItem(dest)&&dest.kind==='ground'&&!dest.object)))return {code:'RESERVED'} // unmount empty shelf before transport
+ if(!isItem(dest)&&dest.bedYaw!==undefined&&!(options.internal&&isBedAccessory(v.definitionId)))return {code:'NO_SLOT'}
+ if(!isItem(dest)&&['built-storage','rain-collector','camp-shelter'].includes(dest.object??'')&&dest.contents.length)return {code:'NO_SLOT'}
  const chain=line(s,dest)
  if(chain.includes(v))return {code:'CYCLE'}
  if(chain.length-1+height(s,v)>2)return {code:'TOO_DEEP'}
@@ -163,10 +176,13 @@ export function move(s:Ledger,v:Thing,dest:Root|Thing,count=v.count,options:Allo
   return {code}
  }
  if(left)changed.leftByGroup=true
+ // Picking up the only rain vessel stops collection and removes the role
+ // from its old floor position. Preview/failed moves never reach this point.
+ if(!isItem(src)&&src.rain&&!src.contents.length){delete src.rain;delete src.object;src.label='На земле'}
  touch(s,src,changed,v)
  return {code:'',id:changed.id}
 }
-export const stackFields=['definitionId','durability','dirt','wet','tempC','warm','charge','keyOwner','sealed','bound','active','cooked','prepared','jammed','needsCycle','magRounds'] as const
+export const stackFields=['definitionId','durability','dirt','wet','tempC','warm','charge','keyOwner','sealed','bound','active','cooked','meal','preserved','ration','prepared','jammed','needsCycle','magRounds'] as const
 export function compatible(a:Thing,b:Thing){
  return a!==b&&!a.fluid&&!b.fluid&&!a.contents.length&&!b.contents.length&&
   (a.maxDurability??100)===(b.maxDurability??100)&&!!a.severeRepair===!!b.severeRepair&&stackFields.every(k=>a[k]===b[k])&&
@@ -187,7 +203,8 @@ export function pour(s:Ledger,a:Thing,b:Thing,ml:number,limit=gramLimit){
  if(!a.fluid||a===b||!Number.isSafeInteger(ml)||ml<=0||ml>a.fluid.ml)return 'BAD_COUNT'
  if(item(s,a.id)!==a||item(s,b.id)!==b)return 'NOT_FOUND'
  const f=a.fluid,g=b.fluid,d=definition(b.definitionId)
- if(!allowsLiquid(d,f.type)||g&&g.type!==f.type)return 'INCOMPATIBLE'
+ if(rootOf(s,b).rain&&f.type!=='drink_01')return 'INCOMPATIBLE'
+ if(b.ration||!allowsLiquid(d,f.type)||g&&g.type!==f.type)return 'INCOMPATIBLE'
  const next=ml+(g?.ml??0)
  if(next>d.liquidMl)return 'NO_VOLUME'
  const paths=[...line(s,a),...line(s,b)]
@@ -223,6 +240,13 @@ export function verify(s:Ledger){
    if(!integer(b.count)||b.count<1||b.count>d.stack||fuelTypes.includes(d.id)||!Number.isFinite(b.tempC)||
     !valid(b.charge)||!valid(b.warm)||!integer(b.born)||!integer(b.aged)||b.aged<b.born||
     ![b.durability,b.dirt,b.wet].every(n=>valid(n)&&n<=100))throw Error('Состояние '+id)
+   if(b.storage!==undefined){
+    const m=b.storage,r=rootOf(s,b)
+    if(!Number.isFinite(m.yaw)||!(m.kind==='crate'&&d.id==='home_05'&&!m.wall||m.kind==='shelf'&&d.id==='home_06'&&typeof m.wall==='string'&&m.wall&&r.kind==='ground'&&r.object==='built-storage'&&b.bound==='mounted-storage'))throw Error('Размещение мебели '+id)
+   }
+   if(b.preserved!==undefined&&!validPreserved(b))throw Error('Сушёная порция '+id)
+   if(b.meal!==undefined&&(b.meal!=='stew'||b.definitionId!=='fresh_01'||b.cooked!==true))throw Error('Приготовленная порция '+id)
+   if(b.ration!==undefined&&(d.id!=='kitchen_12'||b.ration!==1&&b.ration!==2||b.fluid||b.count!==1))throw Error('Походный набор '+id)
    if(b.maxDurability!==undefined&&(!integer(b.maxDurability)||b.maxDurability<5||b.maxDurability>100||b.durability>b.maxDurability))throw Error('Предел прочности '+id)
    if(b.severeRepair!==undefined&&typeof b.severeRepair!=='boolean')throw Error('Ремонт предмета '+id)
    if(b.jammed!==undefined&&(typeof b.jammed!=='boolean'||d.tag!=='ranged'||d.number>8))throw Error('Задержка оружия '+id)
@@ -232,7 +256,12 @@ export function verify(s:Ledger){
    const f=b.fluid
    if(f&&(!catalog.has(f.type)||!allowsLiquid(d,f.type)||!integer(f.ml)||!f.ml||f.ml>d.liquidMl||
     !Number.isFinite(f.tempC)||!valid(f.warm)||!valid(f.quality)||f.quality>100))throw Error('Жидкость '+id)
-  }else if(![b.capacityMl,b.lengthMm,b.maxLoadG].every(integer))throw Error('Ёмкость '+id)
+  }else{
+   if(![b.capacityMl,b.lengthMm,b.maxLoadG].every(integer))throw Error('Ёмкость '+id)
+   if(b.bedYaw!==undefined){const rows=children(s,b);if(!Number.isFinite(b.bedYaw)||b.kind!=='ground'||b.object!=='portable-bed'||!b.where||b.where.track||!rows[0]||!isBedBase(rows[0].definitionId)||rows.length>3||rows.some((v,i)=>!v||v.bound!=='deployed-bed'||i>0&&!isBedAccessory(v.definitionId))||new Set(rows.map(v=>v.definitionId)).size!==rows.length)throw Error('Разложенная постель '+id)}
+   if(b.tentYaw!==undefined){const v=s.items[b.contents[0]];if(!Number.isFinite(b.tentYaw)||b.kind!=='ground'||b.object!=='camp-shelter'||!b.where||b.where.level||b.where.track||b.contents.length!==1||v?.definitionId!=='camp_01'||v?.bound!=='deployed-tent')throw Error('Развёрнутая палатка '+id)}
+   if(b.rain){const r=b.rain,v=s.items[b.contents[0]];if(b.kind!=='ground'||b.object!=='rain-collector'||!b.where||b.contents.length!==1||v?.definitionId!=='camp_07'||!integer(r.sampled)||!integer(r.published)||r.published>r.sampled||!valid(r.pending)||r.pending>10000)throw Error('Дождевое ведро '+id)}
+  }
   for(const key of b.contents){
    const v=item(s,key)
    if(!v||v.parent!==id||v.slot!==slot(v,b))throw Error('Связь '+key)
@@ -243,5 +272,17 @@ export function verify(s:Ledger){
  }
  for(const [id,b] of Object.entries(s.roots))walk(b,id,0)
  if(seen.size!==Object.keys(s.items).length+Object.keys(s.roots).length)throw Error('Предмет без владельца')
+ if(!validInstalledWheels(s))throw Error('Некорректные установленные колёса')
+ if(!validOilState(s))throw Error('Некорректное состояние двигателя')
+ if(!validBrakeState(s))throw Error('Некорректное состояние тормозов')
+ if(!validFrontBody(s))throw Error('Некорректное состояние кузова')
+ if(!validVanLock(s))throw Error('Некорректное состояние замка фургона')
+ if(!validVanWindows(s))throw Error('Некорректное состояние стёкол')
+ for(const [id,mount] of Object.entries(s.refrigerators??{})){
+  const root=mount&&s.roots[mount.root],block=root&&s.items[root.contents[0]]
+  if(!root||root.id!=='cold-power/'+id||root.kind!=='installed'||root.object!==id||root.owner||
+    !root.where||root.contents.length!==1||block?.definitionId!=='power_05'||block.parent!==root.id||
+    s.equipment.power_05===block.id||!integer(mount.at))throw Error('Питание холодильника '+id)
+ }
  return true
 }

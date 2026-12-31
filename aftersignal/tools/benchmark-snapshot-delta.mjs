@@ -1,0 +1,14 @@
+import {performance} from 'node:perf_hooks';import {deflateRawSync,constants} from 'node:zlib';import {roomSnapshots,snapshotReader} from '../network/snapshots.ts';
+const prefix=x=>JSON.stringify(x).slice(0,-1),packet=(base,local)=>base+','+JSON.stringify(local).slice(1),compressed=s=>deflateRawSync(s,{finishFlush:constants.Z_SYNC_FLUSH}).length;
+function shared(t,n){let players={};for(let i=0;i<n;i++)players['00000000-0000-0000-0000-'+String(i).padStart(12,'0')]={x:i*2+t*.035,y:i%8+t*.012,hp:100,online:true,role:'mechanic',profile:{call:'player '+i,look:{skin:1,hairColor:3,build:1,hand:1,topColor:5,pantsColor:2}},bag:{tools_01:1,wear_10:1,ammo_01:12,carry_01:1},clothing:{shirt:'wear_03',coat:'wear_08',pants:'wear_05',feet:'wear_02'},motion:{yaw:.5,pace:1.35,step:t*.052,crouch:0},vital:{life:1,breath:100,stamina:100,awake:0},body:Array.from({length:12},(_,i)=>({type:i,loss:0,pain:0,bleed:0,broken:false})),mark:{x:1,y:2,label:'building'},stamina:100,food:90,water:92,bodyHeat:36.4};let mobs=Array.from({length:120},(_,i)=>({uid:'z'+i,x:10+i+t*.012,y:i%9+t*.023,hp:100,cool:i%8,form:i%3===0?'fresh':'ordinary',arms:[0,0],legs:[0,0]}));return {t,players,mobs,region:'training',rules:{mode:'default'},sites:Array.from({length:10},(_,i)=>({x:i*7,y:i*13,name:'location '+i})),geo:{rooms:Array.from({length:70},(_,i)=>({id:'location'+i,name:'public '+i,layout:'building'}))},dead:[],offers:[]}}
+for(let count of [4,64]){
+ const room=roomSnapshots(),readers=Array.from({length:count},()=>snapshotReader());let beforeRaw=0,afterRaw=0,beforeWire=0,afterWire=0,deltaMs=0,baseEncodeMs=0,oldZ=0,newZ=0,deltaTicks=0,decodeErr=0;let sent;
+ for(let t=1;t<=36;t++){const world=shared(t,count),start=performance.now(),common=prefix(world);baseEncodeMs+=performance.now()-start;
+ const a=performance.now(),s=room.capture(common,t,true);deltaMs+=performance.now()-a;const selected=sent===s.base&&s.compact?s.compact:s.full;if(selected===s.compact)deltaTicks++;
+ for(let i=0;i<count;i++){const local={projectiles:[],drops:[],events:[],fires:[],blood:[],insights:{hints:['local'+i],skills:[1,2]},inputAck:t,roomCapacity:0},b=packet(common,local),d=packet(selected,local);beforeRaw+=Buffer.byteLength(b);afterRaw+=Buffer.byteLength(d);
+  let z=performance.now();beforeWire+=compressed(b);oldZ+=performance.now()-z;z=performance.now();afterWire+=compressed(d);newZ+=performance.now()-z;
+  if(readers[i].read(JSON.parse(d))?.t!==t)decodeErr++;
+ }sent=t;}
+ console.log(JSON.stringify({synthetic:true,count,ticks:36,deltaTicks,decodeErr,rawRatio:+(afterRaw/beforeRaw).toFixed(3),deflateRatio:+(afterWire/beforeWire).toFixed(3),baseEncodeMsTick:+(baseEncodeMs/36).toFixed(2),extraSharedDiffMsTick:+(deltaMs/36).toFixed(2),legacyDeflateMsTick:+(oldZ/36).toFixed(2),patchDeflateMsTick:+(newZ/36).toFixed(2)}));if(decodeErr)process.exitCode=1;
+}
+

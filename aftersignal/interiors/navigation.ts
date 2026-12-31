@@ -6,17 +6,37 @@ import {palette} from './presets.ts'
 import {boxHit,centre,corners,insideSegment,local,mid,world} from './geometry.ts'
 import {externalWall,internalWall,type Interior,type Goal} from './model.ts'
 
+// Runtime interiors have immutable layouts: generation/validation uses
+// pass(), and runtime doors, furniture and damage live in GeoState.changes.
+// Filter only material classes that cannot ever occlude ordinary vision;
+// retain object references, exact geometry and all mutable patch checks.
+type SightGeometry={sourceWalls:Interior['walls'],sourceFixtures:Interior['fixtures'],
+ wallCount:number,fixtureCount:number,walls:Interior['walls'],fixtures:Interior['fixtures']}
+const sightGeometry=new WeakMap<Interior,SightGeometry>()
+function visibleObstacles(f:Interior){
+ let g=sightGeometry.get(f)
+ if(!g||g.sourceWalls!==f.walls||g.sourceFixtures!==f.fixtures||
+    g.wallCount!==f.walls.length||g.fixtureCount!==f.fixtures.length){
+  g={sourceWalls:f.walls,sourceFixtures:f.fixtures,wallCount:f.walls.length,fixtureCount:f.fixtures.length,
+   walls:f.walls.filter(w=>w.kind!=='arch'&&w.kind!=='glass'),
+   fixtures:f.fixtures.filter(v=>!(palette[v.kind].height<1.38))}
+  sightGeometry.set(f,g)
+ }
+ return g
+}
 function blocked(f:Interior,a:XY,b:XY,r:number,kind:Passage,area:Bounds,w?:GeoWorld,skip=''){
- for(const wall of f.walls){
+ const geometry=w&&kind==='vision'&&!r?visibleObstacles(f):f
+ for(const wall of geometry.walls){
   if(wall.id===skip||wall.kind==='arch'||!touches(area,wall.bounds,r+internalWall/2))continue
+  const e=wall.local
+  if(!r&&!intersects(a,b,e.a,e.b))continue
   const patch=w?.geo?.changes[wall.id]
   if(patch?.broken)continue
   if(wall.kind==='door'&&(!w||patch?.open||kind==='unlocked'&&(!wall.key||patch?.unlocked)))continue
   if(wall.kind==='glass'&&(kind==='vision'||kind==='shot'||kind==='projectile'))continue
-  const e=wall.local
-  if(!r?intersects(a,b,e.a,e.b):segmentDistance2(a,b,e.a,e.b)<(r+internalWall/2)**2-1e-8)return true
+  if(!r||segmentDistance2(a,b,e.a,e.b)<(r+internalWall/2)**2-1e-8)return true
  }
- for(const v of f.fixtures){
+ for(const v of geometry.fixtures){
   if(v.id===skip||!touches(area,v.bounds,r))continue
   const change=w?.geo?.changes[v.id]
   if(change?.broken||v.kind==='partition'&&change?.open)continue
@@ -127,6 +147,7 @@ export function disconnected(f:Interior,cart=false){
 export function logicalAccess(f:Interior,allowNoise=true){
  const start=f.zones[0].id,keys:Record<string,string[]>={},links:Portal[]=[]
  const targets=f.zones.map(z=>z.id)
+ for(const zone of f.zones)if(zone.open)links.push({a:start,b:zone.id,width:1.2})
  for(const wall of f.walls)if(wall.kind==='door'||wall.kind==='arch')
   links.push({a:start,b:wall.room,width:distance(wall.a,wall.b),lock:wall.key,alternative:allowNoise?'noise':undefined})
  for(const v of f.fixtures){
@@ -153,3 +174,4 @@ export function interiorPath(f:Interior,from:Position,to:Position,cart=false){
  }
  return path
 }
+

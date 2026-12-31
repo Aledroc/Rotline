@@ -12,8 +12,8 @@ const atlasCache=new WeakMap<Overview,HTMLCanvasElement>()
 export function paintAtlas(c:Context,map:Overview){
  const {left,bottom,right,top}=map.header.bounds
  const project=(x:number,y:number)=>[x-left,top-y]
- c.fillStyle='#213737';c.fillRect(0,0,right-left,top-bottom)
- for(const [areas,colour] of [[map.green,'#324d41'],[map.water,'#326376']] as const){
+ c.fillStyle='#293b31';c.fillRect(0,0,right-left,top-bottom)
+ for(const [areas,colour] of [[map.green,'#3b523b'],[map.water,'#386169']] as const){
   c.fillStyle=colour
   for(const area of areas){outlinePath(c,area,project);c.fill('evenodd')}
  }
@@ -31,7 +31,7 @@ export function paintAtlas(c:Context,map:Overview){
   }
  }
  c.restore()
- c.fillStyle='#98ad9e'
+ c.fillStyle='#a6b08b'
  for(const p of map.footprints){
   outlinePath(c,p,project);c.fill('evenodd')
  }
@@ -53,14 +53,25 @@ function sheet(c:Context,map:Overview){
  }
  c.drawImage(canvas,0,0)
 }
-export function paintPreview(c:Context,map:Overview,quarter:number,zoom:number){
+export function previewPoint(x:number,y:number,quarter:number,zoom:number,centre:XY){
+ const k=zoom*600/2048,a=quarter*Math.PI/2,dx=(x-300)/k,dy=(y-300)/k
+ return {x:centre.x+dx*Math.cos(a)+dy*Math.sin(a),y:centre.y+dx*Math.sin(a)-dy*Math.cos(a)}
+}
+export function paintPreview(c:Context,map:Overview,quarter:number,zoom:number,centre:XY={x:1024,y:1024},selection?:{index:number,near:XY}){
  c.save()
  c.clearRect(0,0,600,600)
  c.translate(300,300)
  c.rotate(Math.PI*quarter/2)
  c.scale(zoom*600/2048,zoom*600/2048)
- c.translate(-1024,-1024)
- sheet(c,map)
+ c.translate(-centre.x,-(2048-centre.y))
+ if(zoom>7)paintAtlas(c,map);else sheet(c,map)
+ if(selection&&map.footprints[selection.index]){
+  outlinePath(c,map.footprints[selection.index],(x,y)=>[x,2048-y])
+  c.strokeStyle='#ebc67e';c.lineWidth=4/(zoom*600/2048);c.stroke()
+  const q=selection.near,r=5/(zoom*600/2048)
+  c.fillStyle='#ffc473';c.strokeStyle='#26362b';c.lineWidth=2/(zoom*600/2048)
+  c.beginPath();c.arc(q.x,2048-q.y,r,0,Math.PI*2);c.fill();c.stroke()
+ }
  c.restore()
  c.save()
  c.strokeStyle='#f6c074';c.lineWidth=2
@@ -71,7 +82,7 @@ export function paintPreview(c:Context,map:Overview,quarter:number,zoom:number){
  c.fillStyle='#152727e8';c.fillRect(14,544,172,40)
  c.fillStyle='#fff0c8';c.fillText(Math.round(512/zoom)+' м',25,568)
  c.fillRect(25,575,150,2);c.fillRect(25,569,2,8);c.fillRect(173,569,2,8)
- c.strokeStyle='#edb860';c.beginPath();c.arc(300,300,10,0,Math.PI*2);c.stroke()
+ 
  c.restore()
 }
 
@@ -80,13 +91,14 @@ export function zoomMap(amount:number){
  mapView.zoom=Math.max(1,Math.min(8,mapView.zoom*Math.exp(-amount*.002)))
  if(mapView.zoom===1)mapView.x=mapView.y=0
 }
-export function gameMap(c:Context,w:World,scene:Scene,player:string,goal:number){
+export const mapPanelWidth=(w:number,large:boolean)=>Math.min(360,Math.max(240,Math.round(w*(large?.4:.29))))
+export function gameMap(c:Context,w:World,scene:Scene,player:string,goal:number,mapKey='M'){
  const W=c.canvas.width,H=c.canvas.height,p=w.players[player]
  const font=document.body.classList.contains('large')?22:16
- const side=Math.min(340,Math.floor(W*.3)),margin=22
+ const side=mapPanelWidth(W,document.body.classList.contains('large')),margin=W<900?12:20
  const {map}=scene,h=map.header,dirs=mapView.directions
  if(dirs)goal=dirs.target
- const usable=W-side-margin*3,height=H-92
+ const usable=W-side-margin*3,height=H-margin*2-30
  const k=Math.min(usable,height)/2048*mapView.zoom
  const centre=(n:number)=>Math.max(0,Math.min(2048,n))
  const origin=h.terrain==='training'?{x:995,y:961}:p
@@ -94,7 +106,9 @@ export function gameMap(c:Context,w:World,scene:Scene,player:string,goal:number)
  const X=(x:number)=>margin+usable/2+(x-cx)*k
  const Y=(y:number)=>margin+height/2+(cy-y)*k
  c.save()
- c.fillStyle='#0a171af5';c.fillRect(0,0,W,H)
+ c.fillStyle='#17291f';c.fillRect(0,0,W,H)
+ c.fillStyle='#324b37';c.fillRect(margin,margin,usable,height)
+ c.strokeStyle='#ac9669';c.lineWidth=1;c.strokeRect(margin,margin,usable,height)
  c.beginPath();c.rect(margin,margin,usable,height);c.clip()
  c.save();c.translate(X(0),Y(2048));c.scale(k,k);sheet(c,map.overview);c.restore()
  c.lineWidth=2;c.strokeStyle='#cfae7077';c.strokeRect(X(0),Y(2048),k*2048,k*2048)
@@ -144,33 +158,15 @@ export function gameMap(c:Context,w:World,scene:Scene,player:string,goal:number)
   c.fillStyle=id===player?'#ffb34e':'#55e4d1';c.strokeStyle='#142326';c.lineWidth=2;c.fill();c.stroke()
  }
  c.restore();c.save()
- const x=W-side-margin
- c.textAlign='left'
- function line(text:string,y:number,color='#d2dfd3',size=font){
-  c.fillStyle=color;c.font='600 '+size+'px Arial';c.fillText(text,x,y,side)
- }
- line('КАРТА   /   СЕВЕР ↑',54,'#8bd2bc',font*.85)
- line(h.name,96,'#fff0cc',font*1.55)
- line(h.kind==='osm'?'OSM  ·  '+h.date:'Смоделированный район',128,'#9bafa9',font*.88)
- line('2,048 × 2,048 км',158)
- w.sites.forEach((s,i)=>{
-  const y=212+i*46
-  const highlighted=goal===i
-  c.fillStyle=highlighted?'#493929':'#172a2c';c.fillRect(x-9,y-27,side+9,39)
-  line((i+1)+'    '+localNames(w)[i]+'   ·   '+Math.round(distance(s,p))+' м',y,highlighted?'#ffc475':'#e4e6d8')
- })
- if(dirs){
-  const detail=dirs.path?Math.round(dirs.path.distance)+' м по улицам':'Связного пути нет'
-  line((dirs.avoid?'Объезд · ':dirs.mode==='car'?'Фургон · ':'Пешком · ')+detail,465,'#ffe0ab',font*.88)
-  line('R   Обойти средний участок',495,'#9eb6af',font*.82)
-  line('Backspace   Сбросить маршрут',523,'#9eb6af',font*.82)
- }else{
-  line(h.missing?'?  Функция известна, помещение не размещено':'Игровые назначения зданий',465,'#9eb6af',font*.82)
-  line('Пунктир — проверенный проход',495,'#9eb6af',font*.82)
-  line(worldCode(h.id),523,'#7bb5aa',font*.85)
- }
- line('1–5   Пешком   /   Shift + 1–5   Фургон',H-121)
- line('Колесо   Масштаб ×'+mapView.zoom.toFixed(1),H-84)
- line(floorAt(w,p)?'Tab   План этажа   /   M   Закрыть':'M   Закрыть карту',H-46,'#ffc475')
+ // Map paper frame, north arrow and real local-scale ruler. The sidebar
+ // is a native, focusable DOM instrument instead of fixed canvas text.
+ c.fillStyle='#e4c78f';c.textAlign='left';c.font='600 13px monospace'
+ c.fillText('СЕВЕР ↑',margin+10,margin+19)
+ const ruler=Math.min(120,usable*.25),metres=Math.round(ruler/k)
+ c.fillStyle='#17291fe8';c.fillRect(margin+4,H-margin-53,ruler+30,46)
+ c.fillStyle='#ddc89c';c.fillRect(margin+12,H-margin-19,ruler,2)
+ c.fillRect(margin+12,H-margin-23,2,10);c.fillRect(margin+12+ruler,H-margin-23,2,10)
+ c.fillText(metres+' м',margin+12,H-margin-29)
+ c.fillText('Колесо: ×'+mapView.zoom.toFixed(1),margin,H-margin-2)
  c.restore()
 }

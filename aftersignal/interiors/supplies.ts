@@ -5,10 +5,13 @@ import {fuelTypes} from '../inventory/catalog.ts'
 import {addRoot,children,issue,fluid} from '../inventory/ledger.ts'
 import {collect,ground,notify,onFoot,rollDrops} from '../inventory/actors.ts'
 import {draw,profileOf,type Pick,type Profile,type StockContext} from '../inventory/profiles.ts'
+import {cargoFor,fillCargo,type Cargo} from '../inventory/cargo.ts'
+import {syncFixtureStock} from '../inventory/fixture-stock.ts'
 import {ageStock,setLid} from '../inventory/climate.ts'
 import {change,sceneOf} from '../worldgen/scene.ts'
 import {stream} from '../worldgen/spatial.ts'
 import {palette} from './presets.ts'
+import {advanceLocalFridge} from '../inventory/refrigerator.ts'
 
 export const searchable=(v:Fixture)=>!v.binding&&(['store','work'].includes(palette[v.kind].action)||!!v.grants)
 const surface=new Set(['desk','table','workbench','till','tray','duty'])
@@ -42,7 +45,7 @@ export function activateHistory(w:World,owner:string){
  issue(s,v,'wear_01');issue(s,v,'paper_14')
  rollDrops(w)
 }
-function context(w:World,f:Interior,v:Fixture):StockContext{
+export function fixtureStockContext(w:World,f:Interior,v:Fixture):StockContext{
  const plan=sceneOf(w)!.plans.get(f.id)!,closed=!!v.key||['files','wardrobe','lockbox','locker','pharmacy','parts'].includes(v.kind)
  const accident=Math.floor(stream(w.store!.seed,'damage-room',f.id)()*f.zones.length)
  return {history:plan.history,closed,training:w.region==='training',
@@ -51,7 +54,7 @@ function context(w:World,f:Interior,v:Fixture):StockContext{
   maxLength:v.kind==='nightstand'?485:v.kind==='pallet'?2500:1550,areaHit:f.zones[accident]?.id===v.room,
   allowWeapons:f.program.kind!=='unknown',season:w.region.endsWith('~polar')?'winter':'autumn'}
 }
-function populate(w:World,key:string,profile:Profile,ctx:StockContext,roots:Root[],guarantee?:string){
+function populate(w:World,key:string,profile:Profile,ctx:StockContext,roots:Root[],guarantee?:string,cargo?:Cargo){
  const s=w.store!
  const rows=draw(s.seed,key,profile,ctx)
  let i=guarantee?1:0
@@ -60,14 +63,15 @@ function populate(w:World,key:string,profile:Profile,ctx:StockContext,roots:Root
   if(!row){(root.misses??=[]).push(index);continue}
   rolledItem(s,root,row,0)
  }
- roots.forEach(r=>{r.tableVersion=1;r.profile=profile;ageStock(w,r)})
+ if(cargo)fillCargo(s,roots,key,cargo,ctx)
+ roots.forEach(r=>{r.tableVersion=2;r.profile=profile;ageStock(w,r)})
 }
 export function materialize(w:World,f:Interior,v:Fixture){
  const s=w.store!,state=w.geo!.changes[v.id]??{}
  if(s.searched[v.id])return s.searched[v.id].map(id=>s.roots[id])
  if(state.broken||v.key&&!state.unlocked||!searchable(v))return []
  activateHistory(w,f.id)
- const ctx=context(w,f,v),cold=v.kind==='cold'||v.kind==='pharmacy'
+ const ctx=fixtureStockContext(w,f,v),cold=v.kind==='cold'||v.kind==='pharmacy'
  const roots=sections(v).map(({name,ms},i)=>{
   const root=addRoot(s,'sec/'+v.id+'/'+i,cold?'fridge':'furniture',v.name+' · '+name,{
    capacityMl:ctx.volume,lengthMm:ctx.maxLength,maxLoadG:ctx.maxMass,object:v.id,where:onFoot(v.face),
@@ -90,7 +94,8 @@ export function materialize(w:World,f:Interior,v:Fixture){
   guaranteed='lesson'
   issue(s,roots[0],'med_02')
  }
- if(!guaranteed||roots.length>1)populate(w,v.id,profileOf(f,v),ctx,roots,guaranteed)
+ const profile=profileOf(f,v)
+ if(!guaranteed||roots.length>1)populate(w,v.id,profile,ctx,roots,guaranteed,cargoFor(profile,f,v))
  const shift=f.walls.find(e=>e.key?.endsWith('/shift'))?.key
  const flat=f.walls.find(e=>e.key?.endsWith('/flat'))?.key
  for(const root of roots)for(const thing of children(s,root)){
@@ -104,20 +109,21 @@ export function vehicleStore(w:World,b:Root){
   {volume:b.capacityMl,maxLength:b.lengthMm,maxMass:b.maxLoadG,training:w.region==='training'},[b])
  b.opened=true;setLid(w,b,true)
 }
-export function quickTake(w:World,id:string,f:Interior,v:Fixture){
- const roots=materialize(w,f,v)
- const first=roots[0]
- if(!first)return
- first.opened=true
+export function quickTake(w:World,id:string,f:Interior,v:Fixture,index=0){
+ const roots=materialize(w,f,v),target=roots[index]
+ if(!target||target.unavailable)return
+ target.opened=true
  for(const b of roots)setLid(w,b,true)
- const names=collect(w,id,first,false)
- change(w,v.id,{empty:!first.contents.length,open:true})
- if(names.length||!first.contents.length)notify(w,id,(names.length?'Взято · '+names.join(', '):'Пусто')+
-  (v.grants?' · '+(v.grants.endsWith('/flat')?'квартира':'служебный замок')+' · этаж '+(v.level+1):'')+
-  (roots.length>1?' · I  Остальные секции':''))
+ const names=collect(w,id,target,false)
+ syncFixtureStock(w,v.id,true)
+ const remaining=roots.some(b=>!b.unavailable&&(!b.opened||b.contents.length>0))
+ if(names.length||!target.contents.length)notify(w,id,(names.length?'Взято · '+names.join(', '):'Секция пуста')+
+  (v.grants&&index===0?' · '+(v.grants.endsWith('/flat')?'квартира':'служебный замок')+' · этаж '+(v.level+1):'')+
+  (remaining?' · I  Остальные секции':''))
 }
 export function fixtureLid(w:World,v:Fixture,open:boolean){
  const s=w.store!
+ if(s.refrigerators?.[v.id])advanceLocalFridge(w,v.id)
  for(const k of s.searched[v.id]??[])setLid(w,s.roots[k],open)
  change(w,v.id,{open})
 }

@@ -1,0 +1,37 @@
+/* Native Rotline enamel/brass instrument dial; the world remains visible. */
+.quick-wheel-overlay[hidden]{display:none!important}
+.quick-wheel-overlay{position:fixed;inset:0;width:100vw;height:100vh;box-sizing:border-box;z-index:90;display:grid;place-items:center;background:#101d1a35;pointer-events:auto}
+.quick-wheel-shell{width:min(470px,calc(100vw - 24px),calc(100vh - 100px));position:relative;color:#e9e1c7;font-family:inherit;text-shadow:0 1px 1px #111f1b}
+.quick-wheel-title,.quick-wheel-footer{color:#dfcf9e;font-size:12px;letter-spacing:.08em;text-align:center;background:#142922e8;border:1px solid #8a805e;padding:7px 10px;box-shadow:0 3px 13px #0b16138a}
+.quick-wheel-title{position:static;margin:0 auto 4px;max-width:95%;box-sizing:border-box;overflow-wrap:anywhere}
+.quick-wheel{position:relative;width:100%;aspect-ratio:1;background:radial-gradient(ellipse,#14292355 26%,#0e211b88 60%,transparent 69%);filter:drop-shadow(0 7px 12px #06130d99)}
+.quick-wheel>svg,.quick-wheel-items{position:absolute;inset:0;width:100%;height:100%}
+.quick-wheel-arc{fill:#203a30f5;stroke:#ac9669;stroke-width:1.5;cursor:pointer}
+.quick-wheel-arc.blocked{fill:#26342eeb;stroke:#797c63}
+.quick-wheel-arc.active{fill:#405840;stroke:#e8c987;stroke-width:2.8}
+.quick-wheel-arc.active.blocked{fill:#4b4030;stroke:#c18e67}
+.quick-wheel-items{pointer-events:none}
+.quick-wheel-option{position:absolute;transform:translate(-50%,-50%);width:25%;min-height:67px;display:flex;flex-direction:column;gap:4px;align-items:center;justify-content:center;color:#ecdeb8;background:none!important;box-shadow:none!important;border:0!important;padding:4px;text-align:center;font-family:inherit;font-size:13px;line-height:1.15;pointer-events:auto;cursor:pointer}
+.quick-wheel-option>svg{width:30px;height:30px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+.quick-wheel-option[aria-disabled="true"]{color:#a8aa97;cursor:help}
+.quick-wheel-option.active{color:#fff0bd}
+.quick-wheel-option.active[aria-disabled="true"]{color:#e2bb90}
+.quick-wheel-option:focus-visible{outline:1px dashed #fae1a2!important;outline-offset:0;border-radius:5px}
+.quick-wheel-center{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:37%;height:37%;box-sizing:border-box;padding:7%;padding-inline:3%;border:1px solid #b29b6c;border-radius:50%;background:#142a23f6;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:5px;text-align:center;pointer-events:none;overflow:hidden}
+.quick-wheel-center strong{color:#efce83;font-size:15px;line-height:1.1}
+.quick-wheel-center span{color:#e8dfc7;font-size:12px;line-height:1.2;overflow-wrap:anywhere}
+.quick-wheel-center .quick-wheel-reason{color:#b4d4b2;font-size:11px}
+.quick-wheel-center .quick-wheel-reason.blocked{color:#f4c698}
+.quick-wheel-footer{display:flex;align-items:center;justify-content:space-between;gap:6px;position:static;margin:4px auto 0;max-width:95%;letter-spacing:.015em}
+.quick-wheel-close{color:#e7d7aa;background:#243d31;border:1px solid #9a8966;border-radius:2px;padding:6px 9px;font-size:12px;cursor:pointer}
+.large .quick-wheel-option{font-size:15px}
+.large .quick-wheel-center strong{font-size:16px}
+.large .quick-wheel-center span{font-size:13px}
+.large .quick-wheel-center .quick-wheel-reason{font-size:12px}
+@media(max-height:640px),(max-width:800px){
+ .quick-wheel-shell{width:min(440px,calc(100vw - 16px),calc(100vh - 84px))}
+ .quick-wheel-option{font-size:12px;min-height:60px}
+ .quick-wheel-option>svg{width:26px;height:26px}
+ .large .quick-wheel-option{font-size:14px}
+ .quick-wheel-title,.quick-wheel-footer{font-size:11px;padding:5px 8px}
+}

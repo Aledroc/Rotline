@@ -24,7 +24,7 @@ await playtest({world,port:5278},async({open,read})=>{
  await view.page.keyboard.press('x')
  await view.wait(()=>view.inventory?.items.some(v=>v.definitionId==='ammo_06'),'стрела в обыске')
  const arrow=view.inventory.items.find(v=>v.definitionId==='ammo_06')
- await view.page.locator('#kitList [data-id="'+arrow.id+'"]').click()
+ await view.page.locator('#kit [data-id="'+arrow.id+'"]').click()
  const n=view.receipts.length
  await view.page.locator('#kitUse').click()
  await view.wait(()=>view.receipts.length>n,'подбор стрелы')

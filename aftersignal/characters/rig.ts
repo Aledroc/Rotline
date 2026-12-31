@@ -1,7 +1,7 @@
 import {palette,type Look,type Clothing} from './catalog.ts'
 import {shapes} from './shapes.ts'
 export const directions=['Юг','Юго-восток','Восток','Северо-восток','Север','Северо-запад','Запад','Юго-запад']
-export type Pose={turn:number,time:number,step:number,walk:number,crouch:number,hold?:string,aim?:number,action?:number,push?:number,swing?:number,hurt?:number[],sick?:boolean,down?:boolean}
+export type Pose={turn:number,time:number,step:number,walk:number,crouch:number,hold?:string,aim?:number,action?:number,push?:number,swing?:number,hurt?:number[],sick?:boolean,down?:boolean,activity?:'parts'|'work'|'office'}
 export type Piece={id:string,x:number,y:number,rotation:number,sx:number,sy:number}
 type Joint={x:number,y:number}
 export const vertical=132
@@ -136,11 +136,17 @@ export function figure(a:Look,gear:Clothing,q:Pose){
  function arm(j:number){
   const s=shoulder(j)
   const sw=-j*Math.cos(step)*gait
-  const use=boxed||high||!!thrust||!!q.action||!!q.swing||hold&&j===wrist
-  const extend=(thrust?12+thrust*28:use?(boxed?16:high?(j===wrist?17:hold==='ranged_01'||hold==='ranged_02'?20:31):11):sw*18)+(j===wrist?(q.swing??0)*14:0)
-  const lateral=j*(boxed?14:high?2.75:18)*build
+  // Citizen work gestures keep the original shoulder/elbow/hand rig and its
+  // far/near layer order. No change to any existing player's poses.
+  const activity=!hold&&!thrust&&!q.swing?q.activity:undefined
+  const phase=q.time*tau/(activity==='office'?2.8:activity==='work'?1.9:2.4)
+  const working=activity&&(activity!=='office'||j===wrist)
+  const gesture=working?(activity==='parts'?Math.sin(phase+j*1.8):activity==='work'?Math.sin(phase+j*.9):Math.sin(phase)*.54):0
+  const use=boxed||high||!!thrust||!!q.action||!!q.swing||hold&&j===wrist||working
+  const extend=(thrust?12+thrust*28:working?12+gesture*(activity==='work'?6:4):use?(boxed?16:high?(j===wrist?17:hold==='ranged_01'||hold==='ranged_02'?20:31):11):sw*18)+(j===wrist?(q.swing??0)*14:0)
+  const lateral=j*(boxed?14:high?2.75:working?(activity==='parts'?15+gesture*3:12.5):18)*build
   const tx=bodyX+forward*lateral+fx*extend
-  const ty=(bodyY-(thrust?15+thrust*18:boxed?11:high?29:use?12:0))-fx*lateral*.35+forward*extend*.4-Math.abs(sw)*5
+  const ty=(bodyY-(thrust?15+thrust*18:boxed?11:high?29:working?10+gesture*2.5:use?12:0))-fx*lateral*.35+forward*extend*.4-Math.abs(sw)*5
   const elbow=pt((s.x+tx)*.5-fx*(use?6:3)+forward*j*3,(s.y+ty)*.5+(use?9:1)+forward*2)
   const hand=pt(tx,ty)
   bone('upper',s,elbow,21,build)

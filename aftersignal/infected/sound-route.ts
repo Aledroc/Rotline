@@ -1,9 +1,9 @@
 import type {Mob,World} from '../sim.ts'
 import type {SoundStep} from '../sound/propagation.ts'
-import {isOpen,localWalls,pointOf,sceneOf,traversable,type Position} from '../worldgen/scene.ts'
+import {isOpen,localWalls,pointOf,sceneOf,traversable,windowBoardHealth,type Position} from '../worldgen/scene.ts'
 import {distance} from '../worldgen/spatial.ts'
 
-type RouteMemory=Position & {until:number,gate?:string,nextLevel?:number,steps?:SoundStep[]}
+type RouteMemory=Position & {until:number,gate?:string,nextLevel?:number,steps?:SoundStep[],finishPortal?:SoundStep}
 
 /** Resolve a stored portal against current geometry, without trusting the
  * saved direction or allowing a crossing through a closed door. */
@@ -14,7 +14,7 @@ export function soundPortal(w:World,step:SoundStep){
   Math.abs(Math.hypot(unit.x,unit.y)-1)>1e-6)return
  const gate=localWalls(w,step,1.8).find(e=>e.id===step.gate&&e.level===(step.level??0))
  if(!gate||!['door','arch','window','glass'].includes(gate.kind))return
- if(gate.kind==='door'&&!isOpen(w,gate))return
+ if(gate.kind==='door'&&!isOpen(w,gate)||windowBoardHealth(w,gate)>0)return
  const mid=pointOf(gate),dx=gate.b.x-gate.a.x,dy=gate.b.y-gate.a.y,length=Math.hypot(dx,dy)
  const offset=(mid.x-step.x)*unit.x+(mid.y-step.y)*unit.y
  if(!length||distance(mid,step)>.01||offset<.001||offset>.003||
@@ -35,18 +35,19 @@ export function nextSoundGoal<T extends RouteMemory>(memory:T,until:number):T|un
   if(!Number.isSafeInteger(next.nextLevel)||Math.abs(next.nextLevel-(next.level??0))!==1||next.toward!==undefined)return
  }else if(!next.toward||!Number.isFinite(next.toward.x+next.toward.y)||
   Math.abs(Math.hypot(next.toward.x,next.toward.y)-1)>1e-6)return
- const {steps:_steps,nextLevel:_level,...prior}=memory
+ if(next.finish!==undefined&&(next.finish!==true||remaining.length!==1||next.nextLevel!==undefined))return
+ const {steps:_steps,nextLevel:_level,finishPortal:_finish,...prior}=memory
  return {...prior,x:next.x,y:next.y,level:next.level,gate:next.gate,until:Math.max(memory.until,until),
-  ...(next.nextLevel===undefined?{}:{nextLevel:next.nextLevel}),...(remaining.length>1?{steps:remaining}:{})} as T
+  ...(next.nextLevel===undefined?{}:{nextLevel:next.nextLevel}),...(remaining.length>1?{steps:remaining}:next.finish===true?{finishPortal:next}:{})} as T
 }
 
 /** Only the current audible opening guides motion. The next one becomes a
  * target after a verified physical crossing of the current portal. */
 export function soundRoute(w:World,m:Mob):{point?:Position,advanced?:boolean}|undefined{
- const memory=m.heard,steps=memory?.steps
- if(!memory||memory.until<=w.t||!Array.isArray(steps)||steps.length<2||steps.length>16)return
- const step=steps[0]
- if(!step)return
+ const memory=m.heard,steps=memory?.steps,terminal=memory?.finishPortal
+ if(!memory||memory.until<=w.t||terminal&&steps!==undefined||!terminal&&(!Array.isArray(steps)||steps.length<2||steps.length>16))return
+ const step=terminal??steps?.[0]
+ if(!step||terminal&&step.finish!==true||!terminal&&step.finish!==undefined||terminal&&step.nextLevel!==undefined)return
  const unit=step.toward
  if(!unit||step.gate!==memory.gate||(step.level??0)!==(m.level??0)||
   distance(step,memory)>1e-6||distance(m,step)>1.4||
@@ -56,13 +57,16 @@ export function soundRoute(w:World,m:Mob):{point?:Position,advanced?:boolean}|un
  const {mid,far}=portal
  const crossed=(m.x-mid.x)*unit.x+(m.y-mid.y)*unit.y>=.4
  if(!crossed)return {point:far}
- const next=nextSoundGoal(memory,w.t+160)
- if(!next)return
- m.heard=next
+ const next=nextSoundGoal(memory,w.t+160),finished=terminal?.finish===true
+ if(!next&&!finished)return
+ if(next)m.heard=next
+ else delete m.heard
  if(m.remoteGoal?.seq===memory.seq){
-  const remote=nextSoundGoal(m.remoteGoal,w.t+500)
-  if(remote)m.remoteGoal=remote
+  if(finished)delete m.remoteGoal
+  else{const remote=nextSoundGoal(m.remoteGoal,w.t+500);if(remote)m.remoteGoal=remote}
  }
+ if(finished&&m.populationGroup)m.remoteConsumed=Math.max(m.remoteConsumed??0,memory.seq)
  w.settlement.changes++
  return {advanced:true}
 }
+

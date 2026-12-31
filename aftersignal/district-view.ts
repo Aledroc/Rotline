@@ -1,15 +1,22 @@
 import {paintRooms} from './interiors/render.ts'
-import {floorOf} from './interiors/layout.ts'
+import {wallFinish} from "./interiors/finishes.ts"
+import {wallCutHeight,wallRenderStrips,overlapsOccupiedProjection,projectionBounds,occupiedSilhouetteOverlap,frontDepthPoint} from './district-cut.ts'
+import {floorOf,layoutMap} from './interiors/layout.ts'
 import {localNames} from './worldgen/scenario.ts'
 import {ready,type World} from './sim.ts'
 import {around,byId,distance,type XY} from './worldgen/spatial.ts'
 import {outlinePath,lerp,offset,nearest,distance2,inShape,type Shape} from './worldgen/shape.ts'
-import {isOpen,planAt,pointOf,siteFor,type Scene,type Piece,type Plan} from './worldgen/scene.ts'
+import {isOpen,planAt,pointOf,siteFor,traversable,waterAt,windowBoardHealth,type Scene,type Piece,type Plan} from './worldgen/scene.ts'
+import {approachFor,entrySign,paintApproach,paintFacadeDetail,paintRoofDetail} from './district-detail.ts'
+import {floraForView,isCanopy,canopyHeight,paintCanopy,paintGroundFlora} from './district-flora.ts'
 import {roleName} from './worldgen/roles.ts'
+import {paintStorage} from './inventory/storage-art.ts'
+import type {GroundItem} from './inventory/model.ts'
+import {appendShadow,canopyShadow,groundSun,shadowOffset,sweptShadow} from './worldgen/shadows.ts'
+import {weatherSampler} from './survival/weather.ts'
 
 export type DistrictTools={
- timing?:{selection:number,ground:number,sorting:number},
- highlight?:boolean,
+ highlight?:boolean,mountedShelves?:ReadonlyMap<string,GroundItem[]>,vehicleOccluders?:Plan[],
  c:CanvasRenderingContext2D,k:number,rad:number,
  xy:(x:number,y:number,h?:number)=>number[],queue:(pos:XY,paint:()=>void)=>void,
  box:(x:number,y:number,w:number,d:number,h:number,top:string,l:string,r:string)=>void,
@@ -18,25 +25,48 @@ export type DistrictTools={
 }
 const roofs=['#596668','#835b47','#526362','#726964','#625d57','#69524c']
 const fronts=['#acafa2','#bfaa8e','#8d9f9b','#ac9482','#b3a78a','#9b8776']
-type SurfaceLayer={image:HTMLCanvasElement,key:string,tx:number,ty:number}
-const layers=new WeakMap<Scene,SurfaceLayer[]>()
+type SurfaceLayer={image:HTMLCanvasElement,key:string,tx:number,ty:number,floraReady:boolean}
+const layers=new WeakMap<Scene,SurfaceLayer>()
+const shadowWeather=weatherSampler()
+const silhouetteCache=new WeakMap<Plan,WeakMap<Plan,Map<string,boolean>>>()
 const mathNoise=(x:number,y:number)=>Math.abs(Math.sin(x*128.3+y*71.7)*43758)%1
 /** Local metric geometry, projected by the same camera as the hero and vehicle. */
 export function drawDistrict(w:World,scene:Scene,id:string,goal:number,tools:DistrictTools){
  const {xy,k,rad,queue,box,glow,label}=tools
  let c=tools.c
- const timing=tools.timing,start=timing?performance.now():0
  const player=w.players[id],level=player.level??0,home=planAt(scene,player)
  const {width:W,height:H}=c.canvas
  const area=around(player,rad+19)
  const plans=scene.index.query(area).filter(p=>p.level===level).sort(byId)
- if(timing)timing.selection=performance.now()-start
  const terrain=scene.map.header.terrain
  const snow=terrain==='polar'
+ const flora=level===0?floraForView(scene,area):{items:[],complete:true}
  const [x0,y0]=xy(0,0),[x1,y1]=xy(1,0),[x2,y2]=xy(0,1)
  const M=[x1-x0,y1-y0,x2-x0,y2-y0,x0,y0] as const
  const pos=(p:XY,h=0)=>xy(p.x,p.y,h)
  const depth=(q:XY)=>pos(q)[1]
+ // Adjacent 3D silhouettes may overlap despite disjoint world footprints.
+ // Keep complete exterior artwork; fade only genuine screen occluders. A
+ // single deferred pass puts a ghost of the whole house over the active floor
+ // (before furniture, walls and actors), rather than cutting away its roof.
+ const homeScreen=home?projectionBounds(home.shape,xy,0):undefined
+ const occlusionKey=[Math.sign(M[1]),Math.sign(M[3]),k].join('/')
+ const silhouettes=home?(silhouetteCache.get(home)??new WeakMap<Plan,Map<string,boolean>>()):undefined
+ if(home&&silhouettes&&!silhouetteCache.has(home))silhouetteCache.set(home,silhouettes)
+ const overlap=(p:Plan)=>{
+  if(!home||!homeScreen||!silhouettes||!overlapsOccupiedProjection(p.shape,xy,homeScreen))return false
+  const byAngle=silhouettes.get(p)??new Map<string,boolean>()
+  let result=byAngle.get(occlusionKey)
+  if(result===undefined){result=occupiedSilhouetteOverlap(p.shape,home.shape,xy);byAngle.set(occlusionKey,result);if(byAngle.size>48)byAngle.delete(byAngle.keys().next().value!);silhouettes.set(p,byAngle)}
+  return result
+ }
+ const occluding=new Set(home?plans.filter(p=>p!==home&&overlap(p)).map(p=>p.id):[])
+ const fadedExteriors:(()=>void)[]=[]
+ function fadeOccupied(p:Plan,paint:()=>void){
+  if(!occluding.has(p.id)){paint();return}
+  c.save();c.globalAlpha*=.28;paint();c.restore()
+ }
+
  function fill(color:string,...points:number[][]){
   c.beginPath()
   for(const [x,y] of points)c.lineTo(x,y)
@@ -62,16 +92,23 @@ export function drawDistrict(w:World,scene:Scene,id:string,goal:number,tools:Dis
   // Ground grain is anchored in world metres. Changing camera quadrant never changes generation.
   c.save()
   c.transform(...M)
-  const pad=margin+2*k
-  for(let x=Math.floor(area.left);x<area.right;x++)for(let y=Math.floor(area.bottom);y<area.top;y++){
-   const u=M[0]*x+M[2]*y+x0,v=M[1]*x+M[3]*y+y0
-   if(u< -pad||v< -pad||u>W+pad||v>H+pad)continue
-   const n=mathNoise(x,y)
-   if(n>.12&&n<.86)continue
-   c.fillStyle=n<=.12?'#d4d29927':'#142f3244'
-   c.fillRect(x+n,y+n*.5,.12+n*.26,.08)
+  for(let i=0;i<2;i++){
+   c.fillStyle=i?'#d4d29927':'#142f3244'
+   c.beginPath()
+   for(let x=Math.floor(area.left);x<area.right;x++)for(let y=Math.floor(area.bottom);y<area.top;y++){
+    const n=mathNoise(x,y)
+    if(i?n>.12:n<.86)continue
+    c.rect(x+n,y+n*.5,.12+n*.26,.08)
+   }
+   c.fill()
   }
+  if(level===0)for(const f of flora.items)paintGroundFlora(c,f,snow)
   c.lineCap='round';c.lineJoin='round'
+  if(level===0)for(const p of plans){
+   const path=approachFor(scene,p,(a,b)=>!planAt(scene,a)&&!planAt(scene,b)&&
+    !waterAt(scene,a,.32)&&!waterAt(scene,b,.32)&&traversable(scene,{sites:[]},a,b,'walk'))
+   if(path)paintApproach(c,path)
+  }
   for(const layer of [-1,0,1]){
    const roads=streets.filter(r=>Math.sign(r.level)===layer)
    for(let pass=0;pass<3;pass++)for(const r of roads){
@@ -87,37 +124,39 @@ export function drawDistrict(w:World,scene:Scene,id:string,goal:number,tools:Dis
  }
  // A static surface includes roads, water and floors. Moving entities and door leaves
  // are always drawn on top. Reuse an overscanned layer throughout short steps.
- const layerKey=[W,H,k,level,Math.sign(M[1]),Math.sign(M[3])].join('/')
+ const sun=groundSun(w.t,shadowWeather(w.t,w.region,w.geo?.seed).precip)
+ const layerKey=[W,H,k,level,Math.sign(M[1]),Math.sign(M[3]),level===0?sun.key:''].join('/')
  const margin=Math.ceil(k*6)
- const cache=layers.get(scene)??[]
- const index=cache.findIndex(entry=>entry.key===layerKey)
- let layer=index<0?undefined:cache.splice(index,1)[0]
+ let layer=layers.get(scene)
  function ground(pad:number){
   surface(pad)
-  for(const p of plans)polygon(p.shape,0,'#11262750',undefined,1,1.3,-1.7)
+  // Draw all cast geometry as one nonzero path on the cached ground.
+  // Paving, walls, actors and foliage are subsequently above it. No screen-
+  // fixed ellipse, detached footprint, or repeated darkening at intersections.
+  if(level===0&&sun.alpha>.005){
+   c.save();c.beginPath()
+   for(const p of plans)appendShadow(c,sweptShadow(p.shape,shadowOffset(sun,3.1)),xy)
+   for(const f of flora.items)if(isCanopy(f)){
+    const [u,v]=pos(f),extent=k*10*f.scale
+    if(u< -margin-extent||u>W+margin+extent||v< -margin-extent||v>H+margin+extent)continue
+    appendShadow(c,canopyShadow(f,canopyHeight(f),f.scale*(f.type==='scrub'?.85:1.28),sun,f.type==='pine'),xy)
+   }
+   c.globalAlpha=sun.alpha;c.fillStyle=snow?'#38535b':'#132725';c.fill('nonzero');c.restore()
+  }
   for(const p of plans)paving(p,0,false)
  }
- const groundStart=timing?performance.now():0
- if(!layer||Math.abs(x0-layer.tx)>margin-1||Math.abs(y0-layer.ty)>margin-1){
+ if(!layer||layerKey!==layer.key||Math.abs(x0-layer.tx)>margin-1||Math.abs(y0-layer.ty)>margin-1||!layer.floraReady&&flora.complete){
   const image=layer?.image??document.createElement('canvas')
   const ctx=image.getContext('2d')
   if(ctx){
    image.width=W+margin*2;image.height=H+margin*2
    ctx.translate(margin,margin)
    c=ctx;ground(margin);c=tools.c
-   layer={image,key:layerKey,tx:x0,ty:y0}
+   layer={image,key:layerKey,tx:x0,ty:y0,floraReady:flora.complete}
+   layers.set(scene,layer)
   }else ground(0)
  }
- if(layer){
-  cache.unshift(layer)
-  // Keep the current surface, evict older views beyond four entries or 32 MiB RGBA.
-  while(cache.length>1&&(cache.length>4||cache.reduce((n,v)=>n+v.image.width*v.image.height*4,0)>32*1024*1024)){
-   cache.pop()!.image.width=0
-  }
-  layers.set(scene,cache)
-  c.drawImage(layer.image,x0-layer.tx-margin,y0-layer.ty-margin)
- }
- if(timing)timing.ground=performance.now()-groundStart
+ if(layer)c.drawImage(layer.image,x0-layer.tx-margin,y0-layer.ty-margin)
  if(terrain==='island'){
   for(let i=0;i<11;i++){
    const y=948+i*.72
@@ -125,69 +164,71 @@ export function drawDistrict(w:World,scene:Scene,id:string,goal:number,tools:Dis
    if(i%3===0)for(const x of [1054,1058])box(x,y,.16,.17,.6,'#cfb482','#614531','#85694b')
   }
  }
- if(terrain==='forest'||terrain==='island'){
-  for(let x=Math.floor(area.left/4)*4;x<area.right;x+=4)for(let y=Math.floor(area.bottom/4)*4;y<area.top;y+=4){
-   const n=mathNoise(x,y)
-   if(n<.46)continue
-   const q={x:x+n*4,y:y+mathNoise(y,x)*4}
-   const [u,v]=pos(q)
-   if(u< -k*2||u>W+2*k||v<0||v>H+k*6||distance(player,q)<2||
-    plans.some(p=>inShape(q,p.shape)||p.walls.some(e=>distance2(q,e.a,e.b)<4))||
-    scene.water.query(around(q,.4)).some(m=>inShape(q,m.shape)))continue
-   queue(q,()=>{
-    const size=.7+n*.4
-    box(q.x,q.y,.13,.13,1.4*size,'#8e735a','#554333','#3d372f')
-    for(let i=0;i<4;i++){
-     const b=(1.34-i*.16)*k*size,h=v-k*(1+i*.7)*size
-     fill(i<2?'#203f34':'#2f5441',[u-b,h],[u,h-2*k],[u+b,h],[u,h+.42*k])
-     fill(i<2?'#2a4d3e':'#416248',[u-b,h],[u,h-2*k],[u-b*.14,h],[u,h+.42*k])
-    }
-   })
-  }
+ if(level===0){
+  const visible=flora.items.filter(isCanopy).map(f=>({f,p:pos(f)})).filter(({p:[u,v]})=>u> -k*5&&u<W+k*5&&v>0&&v<H+k*6)
+  // At tiny zoom, keep the same deterministic high-rank distant silhouettes.
+  if(visible.length>240)visible.sort((a,b)=>a.f.rank-b.f.rank).length=240
+  for(const {f,p:[u,v]} of visible)queue(f,()=>{const playerScreen=pos(player),hidden=v>=playerScreen[1]&&v-playerScreen[1]<4.6*k&&Math.abs(u-playerScreen[0])<2.1*k,nearVan=distance(f,w.sites[1])<2.9;paintCanopy(c,f,k,u,v,nearVan?.23:hidden?.42:1,snow)})
  }
  function paving(p:Plan,h:number,roof:boolean){
   const tone=roof?(snow?'#b1bdbc':roofs[p.colour]):p.kind==='garage'?'#686f6c':'#918d79'
   polygon(p.shape,h,tone,roof?'#273a3b':'#303e3a',roof?k*.22:1.6)
+  if(roof){
+   paintRoofDetail(c,p,xy,k,h)
+   outlinePath(c,p.shape,(x,y)=>xy(x,y,h))
+   c.strokeStyle='#b9bca962';c.lineWidth=k*.08;c.stroke()
+   return
+  }
   c.save()
   c.clip('evenodd')
-  const m=roof?1.2:1,box=p.bounds
+  const m=1,box=p.bounds
   const dx=Math.max(box.left,area.left),dy=Math.max(box.bottom,area.bottom)
   const u=Math.min(box.right,area.right),v=Math.min(box.top,area.top)
   for(let x=Math.floor(dx/m)*m;x<=u;x+=m){
-   line(xy(x,dy,h),xy(x,v,h),roof?'#14262765':'#534d404c',roof?2:1)
-   if(roof)line(xy(x+.08,dy,h),xy(x+.08,v,h),'#fafbc02c')
+   line(xy(x,dy,h),xy(x,v,h),'#534d404c',1)
   }
-  for(let y=Math.floor(dy);y<=v;y+=roof?6:m)line(xy(dx,y,h),xy(u,y,h),roof?'#2634355a':'#534d404c')
+  for(let y=Math.floor(dy);y<=v;y+=m)line(xy(dx,y,h),xy(u,y,h),'#534d404c')
   c.restore()
-  if(roof){
-   outlinePath(c,p.shape,(x,y)=>xy(x,y,h))
-   c.strokeStyle='#b9bca962';c.lineWidth=k*.08;c.stroke()
-  }
  }
- function wall(p:Plan,s:Piece,cut:boolean){
+ function wall(p:Plan,s:Piece,cut:boolean,paintMounted=true){
   const q=pointOf(s),{a,b}=s
   const [u,v]=pos(a),[x,y]=pos(b)
   if(Math.max(x,u)<-10||Math.min(x,u)>W+10||Math.min(v,y)>H+4*k||Math.max(v,y)<-6)return
   const shade=(x-u)*(v-y)>0
-  const colour=s.interior?(shade?'#677878':'#a0a997'):shade?'#6a736b':fronts[p.colour]
-  const isDoor=s.kind==='door',isWindow=s.kind==='window'||s.kind==='glass',open=isOpen(w,s)
-  // Strip facing walls down to their sills when the camera is inside a room.
-  const h=cut&&depth(nearest(player,s))>H/2-5?(s.interior?.29:.43):s.interior?2.45:3.1
+  const interior=cut&&p===home&&(s.kind==='inside'||s.kind==='wall')&&w.geo?.interiors?floorOf(scene,p):undefined
+  const finish=interior?wallFinish(interior,p,s):undefined
+  const colour=finish?(shade?finish.shade:finish.wall):s.interior?(shade?'#677878':'#a0a997'):shade?'#6a736b':fronts[p.colour]
+  const isDoor=s.kind==='door',isWindow=s.kind==='window'||s.kind==='glass',boards=windowBoardHealth(w,s),open=!boards&&isOpen(w,s)
+  // One common cut plane for the entire supporting wall, including panes.
+  const h=wallCutHeight(p,s,player,depth,cut)
   const quad=(low:number,high:number,colour:string,l=a,r=b)=>{
    if(high>low)fill(colour,pos(l,low),pos(r,low),pos(r,high),pos(l,high))
   }
   if(open){
-   line(pos(a),pos(b),isDoor?'#ace0ad':'#87aa8d',k*.24)
+   // A broken/open aperture has no glass, but its sill/lintel are still solid.
+   if(isWindow){quad(0,Math.min(.82,h),colour);if(h>2.45)quad(2.45,h,colour);line(pos(a,Math.min(.82,h)),pos(b,Math.min(.82,h)),'#9bada3',k*.08)}
+   else line(pos(a),pos(b),isDoor?'#746d5c':'#65796d',k*.24)
    if(isDoor&&!w.geo?.changes[s.id]?.broken){
     const leaf=offset(a,s.normal!,distance(a,b))
     quad(0,Math.min(h,2.25),'#895236',a,leaf)
-    line(pos(a,Math.min(h,2.25)),pos(leaf,Math.min(h,2.25)),'#ffb957',k*.12)
+    line(pos(a,Math.min(h,2.25)),pos(leaf,Math.min(h,2.25)),'#9c805f',k*.10)
    }
    if(h>2.5)quad(2.5,h,colour)
   }else{
    quad(0,h,colour)
    quad(0,Math.min(.27,h),shade?'#43504d':'#5a6157')
-   if(s.interior&&s.kind==='inside'&&h>1){
+   if(!s.interior&&!finish)paintFacadeDetail(c,p,a,b,h,xy,k)
+   if(finish&&h>.3){
+    quad(.27,Math.min(.96,h),shade?finish.lowerShade:finish.lower)
+    if(h>.96)quad(.92,Math.min(.99,h),finish.trim)
+    const n=Math.min(12,Math.max(1,Math.floor(distance(a,b)/(finish.wallPattern==='paper'?.32:finish.wallPattern==='tile'?.48:.78))))
+    if(finish.wallPattern==='paper'&&h>1){
+     for(let i=0;i<n;i+=2)quad(1,h,(shade?finish.lowerShade:finish.lower)+'42',lerp(a,b,i/n),lerp(a,b,Math.min(1,(i+.46)/n)))
+    }else if(finish.wallPattern==='tile'){
+     for(const z of [.53,.77,1.21,1.47,1.73,1.99,2.25])if(z<h)line(pos(a,z),pos(b,z),finish.shade+'52',k*.022)
+     for(let i=1;i<n;i++){const point=lerp(a,b,i/n);line(pos(point,.28),pos(point,Math.min(h,2.45)),finish.shade+'4d',k*.022)}
+    }else if(finish.wallPattern==='panel')for(let i=1;i<n;i++){const point=lerp(a,b,i/n);line(pos(point,.28),pos(point,Math.min(h,.92)),finish.shade+'66',k*.035)}
+   }else if(s.interior&&s.kind==='inside'&&h>1){
     quad(.28,.92,shade?'#4b6263':'#627f7b')
     quad(.92,.99,'#d7c99f')
    }
@@ -199,8 +240,16 @@ export function drawDistrict(w:World,scene:Scene,id:string,goal:number,tools:Dis
     if(cap>1){
      quad(1.42,2.06,'#5d6151',lerp(l,r,.18),lerp(l,r,.82))
      quad(.96,1.05,'#f3d9a1',lerp(a,b,.66),lerp(a,b,.86))
+     const strength=w.geo?.changes[s.id]?.strength??0
+     if(strength>0&&cap>1.3){
+      const l=lerp(a,b,.08),r=lerp(a,b,.80),m=lerp(a,b,.39)
+      quad(1.16,1.31,'#4f594d',l,r);quad(1.20,1.27,'#a5a593',lerp(a,b,.13),lerp(a,b,.74))
+      quad(1.14,1.34,'#787866',lerp(a,b,.06),lerp(a,b,.19))
+      quad(1.15,1.33,'#777768',m,lerp(a,b,.48))
+      if(strength<30)line(pos(m,1.31),pos(lerp(a,b,.55),1.16),'#3c4438',.06*k)
+     }
     }
-    line(pos(a,cap),pos(b,cap),'#ffc576',k*.12)
+    line(pos(a,cap),pos(b,cap),'#97795a',k*.10)
    }
    if(isWindow){
     if(h>1){
@@ -210,13 +259,54 @@ export function drawDistrict(w:World,scene:Scene,id:string,goal:number,tools:Dis
      line(pos(a,1.78),pos(b,1.78),'#a6a996',k*.05)
      line(pos(a,.92),pos(b,.92),'#d0d1b3',k*.14)
     }else line(pos(a,h),pos(b,h),'#81c7cd',k*.21)
+    if(boards){
+     // Paint only this effective pane segment; no solid junction pier is
+     // a window and no board extends beyond its original clipped aperture.
+     const l=lerp(a,b,.025),r=lerp(a,b,.975)
+     if(h>1){
+      for(let i=0;i<4;i++){const low=.97+i*.335,high=low+.322
+       quad(low,Math.min(high,h),shade?i%2?'#826044':'#92704d':i%2?'#aa8052':'#bd9461',l,r)
+       if(high<h)line(pos(l,high),pos(r,high),'#e0bb81',k*.045)
+       if(low+.13<h){line(pos(lerp(l,r,.12),low+.13),pos(lerp(l,r,.82),low+.13),'#644c37',k*.025)}
+      }
+      if(boards<=40){line(pos(l,1.08),pos(lerp(l,r,.45),1.85),'#4c4031',k*.07);line(pos(lerp(l,r,.55),2.28),pos(r,1.65),'#4c4031',k*.06)}
+     }else line(pos(l,h),pos(r,h),'#b88d5a',k*.3)
+    }
    }
   }
-  if(!open||h>2.5)line(pos(a,h),pos(b,h),isDoor&&h<1?'#ffc475':isWindow&&h<1?'#97ddd9':'#d7cfae',k*.1)
-  if(isDoor){
-   const [dx,dy]=pos(q,.14)
-   glow(dx,dy,1.65*k,open?'#c1ffbd66':'#ffb35588')
-   line(pos(a),pos(b),open?'#acf6c5':'#ffd083',k*.1)
+  if(!open||h>2.5)line(pos(a,h),pos(b,h),isDoor&&h<1?'#8f7655':isWindow&&h<1?boards?'#cba273':'#97ddd9':'#d7cfae',k*.1)
+  if(isDoor&&p.entry===s.id&&h>=2.9){
+   const sign=entrySign(p),l=lerp(a,b,.12),r=lerp(a,b,.88)
+   quad(2.51,2.88,'#303a37',a,b)
+   quad(2.56,2.83,sign.colour,l,r)
+   if(sign.glyph==='cross'){
+    quad(2.66,2.72,'#e1ddc2',lerp(l,r,.28),lerp(l,r,.72))
+    quad(2.59,2.80,'#e1ddc2',lerp(l,r,.43),lerp(l,r,.57))
+   }else if(sign.glyph==='shield'){
+    fill('#d4d9c5',pos(lerp(l,r,.34),2.78),pos(lerp(l,r,.66),2.78),pos(lerp(l,r,.65),2.66),pos(lerp(l,r,.50),2.59),pos(lerp(l,r,.35),2.66))
+    quad(2.69,2.74,'#3e566e',lerp(l,r,.43),lerp(l,r,.57))
+   }else if(sign.glyph==='book'){
+    quad(2.62,2.76,'#dfd5aa',lerp(l,r,.26),lerp(l,r,.48));quad(2.62,2.76,'#dfd5aa',lerp(l,r,.52),lerp(l,r,.74))
+    line(pos(lerp(l,r,.5),2.61),pos(lerp(l,r,.5),2.77),'#293b36',k*.027)
+   }else if(sign.glyph==='pump'){
+    quad(2.60,2.80,'#dbcaaa',lerp(l,r,.33),lerp(l,r,.57))
+    quad(2.70,2.76,'#394442',lerp(l,r,.38),lerp(l,r,.52))
+    line(pos(lerp(l,r,.59),2.72),pos(lerp(l,r,.70),2.67),'#dbcaaa',k*.045)
+    line(pos(lerp(l,r,.70),2.67),pos(lerp(l,r,.65),2.60),'#dbcaaa',k*.045)
+   }else if(sign.glyph==='flame'){
+    fill('#efc294',pos(lerp(l,r,.32),2.61),pos(lerp(l,r,.38),2.71),pos(lerp(l,r,.53),2.80),pos(lerp(l,r,.60),2.71),pos(lerp(l,r,.68),2.66),pos(lerp(l,r,.63),2.60))
+   }else if(sign.glyph==='bars'||sign.glyph==='awning'){
+    quad(2.64,2.72,'#d7c8a4',lerp(l,r,.18),lerp(l,r,.82))
+    if(sign.glyph==='awning')quad(2.75,2.79,'#d7c8a4',lerp(l,r,.18),lerp(l,r,.82))
+   }
+  }
+  // Doors are ordinary building materials, never persistent luminous POI markers.
+  if(isDoor)line(pos(a),pos(b),open?'#686b5c':'#796044',k*.07)
+  // Mounted art belongs to the supporting wall face, not an unrelated floor
+  // depth entry: this preserves occlusion by other walls and the hero.
+  if(paintMounted&&cut&&p===home)for(const shelf of tools.mountedShelves?.get(s.id)??[]){
+   paintStorage(c,shelf,xy)
+   if(tools.highlight){const [u,v]=pos(shelf,1.3);label(u,v,'Полка','#99e4c4')}
   }
  }
  function fixtures(p:Plan,index:number){
@@ -251,31 +341,44 @@ export function drawDistrict(w:World,scene:Scene,id:string,goal:number,tools:Dis
    })
   }
  }
- const rankStart=timing?performance.now():0
- const ranked=plans.map(p=>({p,front:Math.max(...p.shape[0].map(([x,y])=>xy(x,y)[1]))})).sort((a,b)=>a.front-b.front)
- if(timing)timing.sorting=performance.now()-rankStart
- for(const {p} of ranked){
+ // Interior, facade and actor all use the SAME per-fragment depth. Render
+ // strips are cached immutable views, not new wall pieces or save IDs.
+ function queueWall(p:Plan,s:Piece){
+  const pieces=wallRenderStrips(s)
+  for(const part of pieces)queue(pointOf(part),()=>fadeOccupied(p,()=>wall(p,part,true,pieces.length===1)))
+  if(pieces.length>1&&p===home)for(const shelf of tools.mountedShelves?.get(s.id)??[])queue(shelf,()=>{
+   paintStorage(c,shelf,xy)
+   if(tools.highlight){const [u,v]=pos(shelf,1.3);label(u,v,'Полка','#99e4c4')}
+  })
+ }
+ const ranked=plans.map(p=>({p,front:frontDepthPoint(p.shape,xy)})).sort((a,b)=>depth(a.front)-depth(b.front))
+ for(const {p,front} of ranked){
   const index=w.sites.findIndex(s=>s.plan===p.id)
   const isHere=p===home
   const close=p.walls.some(e=>distance2(player,e.a,e.b)<1.9**2)
-  const cut=isHere||close
-  const sortStart=timing?performance.now():0
-  const parts=p.walls.slice().sort((a,b)=>depth(pointOf(a))-depth(pointOf(b)))
-  if(timing)timing.sorting+=performance.now()-sortStart
+  // Nearby exterior is not an entered room. Keep its real roof; the
+  // existing foreground-occluder fade still reveals a hidden actor.
+  const cut=isHere||!w.geo?.interiors&&close
+  const floor=w.geo?.interiors?(cut?floorOf(scene,p):layoutMap(scene).results.get(p.id)?.floor):undefined
+  const parts=(floor?.facade??p.walls).slice().sort((a,b)=>depth(pointOf(a))-depth(pointOf(b)))
   if(cut){
-   for(const s of parts)queue(nearest(player,s),()=>wall(p,s,true))
+   for(const s of parts)queueWall(p,s)
    if(isHere&&w.geo?.interiors){
-    const floor=floorOf(scene,p)
-    if(floor)paintRooms(w,id,p,floor,tools,wall)
+    if(floor)paintRooms(w,id,p,floor,tools,queueWall)
     else if(w.geo.legacyHalls?.includes(p.id))fixtures(p,index)
    }else if(!w.geo?.interiors&&(isHere||p.access&&distance(p.access,player)<3))fixtures(p,index)
   }else{
    // A narrow street may put the hero behind a foreground roof. Reveal the silhouette.
    const obscures=inShape({x:player.x+Math.sign(M[1])*3.1,y:player.y+Math.sign(M[3])*3.1},p.shape)
-   if(obscures)c.globalAlpha=.48
-   for(const s of parts)wall(p,s,false)
-   paving(p,3.1,true)
-   c.globalAlpha=1
+   const paint=()=>{for(const s of parts)wall(p,s,false);paving(p,3.1,true)}
+   if(occluding.has(p.id))fadedExteriors.push(()=>fadeOccupied(p,paint))
+   else{
+    const van=w.sites[1],b=p.bounds
+    // A roof's 3.1m height plus the car hull projects at most a few
+    // metres across the ground. Ignore distant footprints before mask work.
+    if(!obscures&&b.left<van.x+12&&b.right>van.x-12&&b.bottom<van.y+12&&b.top>van.y-12)tools.vehicleOccluders?.push(p)
+    c.save();if(obscures)c.globalAlpha=.48;paint();c.restore()
+   }
   }
   if(!isHere&&(index>=0||close)){
    let name=index>=0?localNames(w)[index]:roleName(p.uses[0]?.kind??p.kind)
@@ -285,4 +388,5 @@ export function drawDistrict(w:World,scene:Scene,id:string,goal:number,tools:Dis
    if(u>0&&u<W&&v>0&&v<H)label(u,v,name+(index===0&&w.power?' • 220 В':''),index===goal?'#ffbf6a':'#edecd6')
   }
  }
+ for(const paint of fadedExteriors)paint()
 }

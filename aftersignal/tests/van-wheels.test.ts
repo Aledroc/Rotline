@@ -1,0 +1,50 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {ward,scene} from './ward.ts'
+import {vanFixture} from './van-fixture.ts'
+import {wheelSlots,wheelAt,syncWheelCondition,wheelOption,accumulateWheelWear,flushWheelWear,initializeWheels} from '../worldgen/van-wheels.ts'
+import {vanSpeedLimit,vanStatus} from '../worldgen/van-resources.ts'
+import {grant,refresh,carrying} from '../inventory/actors.ts'
+import {verify,rootOf,issue} from '../inventory/ledger.ts'
+import {garage} from '../inventory/service.ts'
+import {restore} from '../persistence.ts'
+import {vehicleWorkshopView} from '../inventory/van-workshop-view.ts'
+
+test('Each wheel is physical; the weakest limits speed; travel wear is batched by distance, not counted every frame',()=>{
+ const {w,s,p}=ward(2);const f=vanFixture(w,scene,'p','q');Object.assign(p,{x:f.start.x+2.85,y:f.start.y})
+ assert.equal(new Set(wheelSlots.map(k=>wheelAt(s,k)!.id)).size,4)
+ assert.ok(wheelSlots.every(k=>wheelAt(s,k)!.parent==='van/installed'))
+ const before=s.rev;accumulateWheelWear(s,.08);assert.equal(s.rev,before);assert.equal(wheelAt(s,'fl')!.durability,100)
+ accumulateWheelWear(s,.06);assert.ok(wheelAt(s,'fl')!.durability<wheelAt(s,'rl')!.durability);assert.equal(s.van.wheelWear,0)
+ wheelAt(s,'rr')!.durability=0;syncWheelCondition(s);assert.equal(vanStatus(w)?.tyre,0);assert.ok(vanSpeedLimit(w,12)<4)
+ const report=vehicleWorkshopView(w,'p')!;assert.equal(report.rows.filter(x=>x.kind==='wheel').length,4);assert.equal(report.rows.find(x=>x.key==='wheel-rr')?.value,0)
+ accumulateWheelWear(s,.08)
+ const back=restore(JSON.parse(JSON.stringify(w)),'training',scene)
+ assert.equal(back.store!.van.wheelWear,0);assert.equal(back.store!.van.wheels!.rr,s.van.wheels!.rr);assert.ok(verify(back.store!))
+})
+test('Targeted physical replacement requires tools and matching tyre; stale command and patch consume no wrong item',()=>{
+ const {w,s,p}=ward(2);const f=vanFixture(w,scene,'p','q');Object.assign(p,{x:f.start.x+2.85,y:f.start.y})
+ const original=wheelAt(s,'rl')!;original.durability=0;wheelAt(s,'fr')!.durability=18;syncWheelCondition(s)
+ const spare=grant(w,'p','auto_15');spare.durability=92
+ const option=wheelOption('rl',0)
+ assert.match(garage(w,'p',spare,option)??'',/домкрат/)
+ const jack=grant(w,'p','garage_01');if(!carrying(s,'p','tools_04'))grant(w,'p','tools_04')
+ assert.equal(garage(w,'p',spare,option),'');assert.equal(wheelAt(s,'rl')!.id,spare.id);assert.equal(rootOf(s,original).kind,'ground')
+ assert.ok(jack.durability<100);assert.equal(wheelAt(s,'fr')!.durability,18);assert.equal(wheelAt(s,'rr')!.durability,100)
+ const kit=grant(w,'p','garage_06');assert.equal(garage(w,'p',kit,option),'STALE_CONTAINER');assert.ok(s.items[kit.id])
+ const target=wheelAt(s,'fr')!;assert.equal(garage(w,'p',kit,wheelOption('fr',0)),'');assert.equal(wheelAt(s,'fr')!.id,target.id);assert.equal(target.durability,38);assert.equal(s.items[kit.id],undefined)
+ assert.ok(vanSpeedLimit(w,12)>10);assert.ok(verify(s))
+})
+test('An old aggregate remains mounted at the same condition after one migration; no extra portable spares or refreshed wheels on reload',()=>{
+ const {w,s}=ward(2),ids=Object.values(s.van.wheels!),base=s.roots['van/installed']
+ for(const id of ids){base.contents=base.contents.filter(x=>x!==id);delete s.items[id]}
+ delete s.van.wheels;delete s.van.wheelGeneration;delete s.van.wheelMin;delete s.van.wheelWear
+ const old=issue(s,base,'auto_15');old.durability=24;old.maxDurability=78;s.equipment.auto_15=old.id
+ const back=restore(JSON.parse(JSON.stringify(w)),'training',scene),b=back.store!
+ assert.equal(wheelAt(b,'fl')!.id,old.id);assert.equal(b.equipment.auto_15,undefined)
+ assert.deepEqual(wheelSlots.map(k=>wheelAt(b,k)!.durability),[24,24,24,24])
+ assert.ok(wheelSlots.every(k=>wheelAt(b,k)!.maxDurability===78&&rootOf(b,wheelAt(b,k)!).kind==='installed'))
+ const count=Object.keys(b.items).length
+ const again=restore(JSON.parse(JSON.stringify(back)),'training',scene)
+ assert.deepEqual(again.store!.van.wheels,b.van.wheels);assert.equal(Object.keys(again.store!.items).length,count);assert.ok(verify(again.store!))
+})

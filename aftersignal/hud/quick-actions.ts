@@ -1,0 +1,78 @@
+/** Read-only options. No gameplay mutation, fake fuel, or hidden item lookup.
+ * Requests use only the most recent authorized private inventory projection
+ * and the same existing protocol/room revisions as the full panels. */
+import {quickVehicleInteraction,visible,type World} from '../sim.ts'
+import {inVan} from '../worldgen/van-seats.ts'
+import {vanLocked} from '../inventory/van-lock.ts'
+import {nearVanHull} from '../worldgen/van-resources.ts'
+import {distance} from '../worldgen/spatial.ts'
+import {pumpOptions,exactIntentOf,type Intent} from '../interiors/actions.ts'
+import type {PrimaryTicket} from '../interiors/context.ts'
+import {reachablePumps,fuelLitres} from '../inventory/fuel-station.ts'
+import {stationStock} from '../worldgen/fuel-sites.ts'
+import {definition,allowsLiquid,waterTypes} from '../inventory/catalog.ts'
+import {freshness} from '../inventory/climate.ts'
+import type {InventoryView,Thing,Root,Revision,Operation,Request} from '../inventory/model.ts'
+export type QuickIcon='seat'|'exit'|'hood'|'can'|'pump'|'cargo'|'water'|'food'|'light'
+export type QuickAction={kind:'vehicle',ticket:PrimaryTicket}|{kind:'room',intent:Intent}|{kind:'item',type:Operation,from:Revision,fields:Partial<Request>}|{kind:'hood'}|{kind:'cargo'}
+export type QuickOption={id:string,icon:QuickIcon,label:string,detail:string,reason?:string,action?:QuickAction}
+export type QuickView={title:string,subtitle:string,options:QuickOption[]}
+type Owned={v:Thing,parent:Thing|Root,root:Root}
+export function quickPersonal(view:InventoryView|undefined):Owned[]{
+ if(!view)return []
+ const roots=new Map(view.roots.map(b=>[b.id,b])),items=new Map(view.items.map(v=>[v.id,v])),mine=new Set(view.personal)
+ const output:Owned[]=[]
+ for(const v of view.items){
+  const parent=roots.get(v.parent)??items.get(v.parent);let at=parent as Root|Thing|undefined,depth=0
+  while(at&&'definitionId'in at&&depth++<16){if(at.sealed){at=undefined;break}at=roots.get(at.parent)??items.get(at.parent)}
+  if(!parent||!at||!('kind'in at)||!mine.has(at.id)||!at.owner||at.unavailable||['loaded','installed','overflow'].includes(at.kind)||v.sealed||v.durability<=0||v.bound||v.keyOwner)continue
+  output.push({v,parent,root:at})
+ }
+ return output.sort((a,b)=>a.v.id.localeCompare(b.v.id,'en'))
+}
+const item=(x:Owned,type:Operation='UseItem',option?:string):QuickAction=>({kind:'item',type,from:{id:x.parent.id,rev:x.parent.rev},fields:{itemId:x.v.id,itemRev:x.v.rev,...(option?{option}:{})}})
+const unavailable=(label:string,icon:QuickIcon,id:string,reason:string):QuickOption=>({id,label,icon,detail:'',reason})
+const qualified=(value:QuickOption,why?:string)=>why?{...value,reason:why,action:undefined}:value
+const dataKey=(v:QuickOption)=>JSON.stringify([v.id,v.reason??'',v.action??null])
+export const quickIdentity=dataKey
+export function quickOptions(w:World,id:string,view:InventoryView|undefined,hoodNear:boolean):QuickView{
+ const p=w.players[id],van=w.sites[1],seated=inVan(w,id),same=(p.level??0)===(van.level??0)&&(p.track?.deck??0)===(van.track?.deck??0)
+ const near=seated||same&&distance(p,van)<3.2&&visible(w,p,van),parked=!w.driver&&Math.abs(van.speed??0)<=.05
+ const privateItems=quickPersonal(view),hands=p.carry.hands
+ const water=privateItems.find(x=>!!x.v.fluid&&waterTypes.includes(x.v.fluid.type)&&x.v.fluid.ml>0&&x.v.fluid.quality>=80&&freshness(x.v)!=='spoiled')
+ const food=privateItems.find(x=>freshness(x.v)!=='spoiled'&&(x.v.cooked||x.v.ration||['eat','openCan'].includes(definition(x.v.definitionId).action)))
+ const light=privateItems.find(x=>['power_13','power_14'].includes(x.v.definitionId)&&x.v.active)??privateItems.find(x=>['power_13','power_14'].includes(x.v.definitionId)&&x.v.charge>0)
+ const notRead=view?undefined:'Проверяем личные вещи…'
+ const held=(x:Owned|undefined)=>hands>=2&&x?.root.kind!=='hands'?'Освободите руки':undefined
+ const fuelCan=privateItems.filter(x=>x.v.fluid?.type==='garage_08'&&x.v.fluid.ml>0&&definition(x.v.definitionId).action==='fill').sort((a,b)=>b.v.fluid!.ml-a.v.fluid!.ml)[0]
+ const pump=reachablePumps(w,id).find(s=>s.kinds.petrol)
+ const station=!!pump&&stationStock(w,pump,'petrol')
+ const emptyCan=privateItems.find(x=>x.v.definitionId==='garage_07'&&!x.v.ration&&(!x.v.fluid||x.v.fluid.type==='garage_08')&&(x.v.fluid?.ml??0)<definition(x.v.definitionId).liquidMl)
+ const tank=w.vehicleStatus?.fuelMl
+ const fill:QuickOption={id:'fill-can',icon:'pump',label:'Наполнить тару',detail:emptyCan?definition(emptyCan.v.definitionId).name+' · бензин из колонки':'До 5 л за действие',action:emptyCan&&pump?item(emptyCan,'Refill','station-petrol'):undefined,
+  reason:seated?'Сначала выйдите':!pump?'Подойдите к колонке':!station?'Колонка пуста':notRead??(!emptyCan?'Нужна подходящая канистра с местом':held(emptyCan))}
+ if(near){
+  const locked=vanLocked(w)
+  const seat=quickVehicleInteraction(w,id)
+  const seatOption:QuickOption=seat?{id:'seat',icon:seated?'exit':'seat',label:seated?'Выйти':locked?(seat.reason?'Заперт':'Отпереть'):seat.label.startsWith('Установить батарею')?'Батарея':seat.label.startsWith('Сесть пассажиром')||w.driver?'Пассажир':'За руль',detail:seat.label,reason:seat.reason,action:!seat.reason?{kind:'vehicle',ticket:{context:seat.context,label:seat.label}}:undefined}:unavailable('За руль','seat','seat','Подойдите к свободной стороне')
+  const walkReach=w.geo?nearVanHull(w,p):distance(p,van)<=1.4
+  const common=seated?'Сначала выйдите':!parked?'Остановите фургон и выйдите':!walkReach||!visible(w,p,van,false)?'Подойдите вплотную к фургону':undefined
+  const fuel=qualified({id:'refuel',icon:'can',label:'Из канистры',detail:fuelCan?definition(fuelCan.v.definitionId).name+' · '+fuelLitres(fuelCan.v.fluid!.ml)+' · до 1 л за действие':'Заправить из личной тары',action:fuelCan?item(fuelCan):undefined},
+   common??(tank!==undefined&&tank>=55000?'Бак заполнен':notRead??(!fuelCan?'Нет доступной тары с бензином':held(fuelCan))))
+  const pumpChoices=pumpOptions(w,id).filter(o=>o.op==='refuel')
+  const atPump=pumpChoices.find(o=>!o.reason)??pumpChoices[0]
+  const stationOption:QuickOption=atPump?{id:'station',icon:'pump',label:'Заправка АЗС',detail:atPump.tool??atPump.label,reason:atPump.reason,action:!atPump.reason?{kind:'room',intent:exactIntentOf(atPump)}:undefined}:
+   unavailable('Заправка АЗС','pump','station',seated?'Сначала выйдите':'Подгоните фургон к колонке')
+  const hood:QuickOption={id:'hood',icon:'hood',label:'Капот',detail:'Осмотр и обслуживание узлов',reason:seated?'Сначала выйдите':!parked?'Остановите фургон и выйдите':locked?'Фургон заперт':!hoodNear?'Подойдите к передней части фургона':!visible(w,p,van,false)?'Нет доступа к капоту':undefined,action:{kind:'hood'}}
+  const cargoAt=(key:string)=>!!view&&(view.roots.some(r=>r.kind==='vehicle'&&r.id===key&&!r.unavailable)||view.contacts.some(c=>c.id===key&&!c.reason))
+  const cargo=cargoAt('van/trunk'),glove=cargoAt('van/glove')
+  const trunk:QuickOption={id:'cargo',icon:'cargo',label:!cargo&&glove?'Бардачок':'Багажник',detail:cargo?'Задние двери · 540 л':glove?'Передняя боковая дверь':'Физические грузовые отделения',reason:seated?'Сначала выйдите':!parked?'Остановите фургон и выйдите':locked?'Фургон заперт':notRead??(!cargo&&!glove?'Подойдите к задним дверям или бардачку':undefined),action:{kind:'cargo'}}
+  return {title:'ФУРГОН',subtitle:locked?'Фургон заперт':tank!==undefined?'Бензин '+fuelLitres(tank)+' / 55 л':'Транспорт рядом',options:[seatOption,hood,fuel,stationOption,fill,trunk]}
+ }
+ return {title:'БЫСТРЫЕ ДЕЙСТВИЯ',subtitle:'Личные вещи и местные ресурсы',options:[
+  qualified({id:'drink',icon:'water',label:'Выпить',detail:water?definition(water.v.definitionId).name+' · '+fuelLitres(water.v.fluid!.ml)+' чистой воды':'100 мл из своей ёмкости',action:water?item(water):undefined},p.water>=100?'Жажды нет':notRead??(!water?'Нет доступной чистой воды':held(water))),
+  qualified({id:'food',icon:'food',label:'Перекусить',detail:food?definition(food.v.definitionId).name:'Одна готовая порция',action:food?item(food):undefined},p.food>=100?'Вы сыты':notRead??(!food?'Нет готовой пригодной еды':held(food))),
+  qualified({id:'light',icon:'light',label:light?.v.active?'Выключить свет':'Фонарь',detail:light?definition(light.v.definitionId).name:'Личный электрический фонарь',action:light?item(light):undefined},notRead??(!light?'Нет доступного заряженного фонаря':held(light))),
+  ...(pump?[fill]:[])
+ ]}
+}

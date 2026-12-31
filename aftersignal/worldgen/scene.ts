@@ -1,4 +1,5 @@
 import {floorOf} from '../interiors/layout.ts'
+import {INTERIOR_VERSION,LEGACY_INTERIOR_VERSION,validInteriorVersion,type InteriorVersion} from '../interiors/model.ts'
 import {obstructed} from '../interiors/navigation.ts'
 import {byId,cells,around,contains,between,distance,grow,SpatialIndex,type Bounds,type XY} from './spatial.ts'
 import {inShape,segmentDistance2,orientedBox,edges,intersects,lerp,offset,nearest,distance2,type Shape,type Edge} from './shape.ts'
@@ -8,6 +9,9 @@ import type {Mask} from './osm.ts'
 import type {Use} from './roles.ts'
 
 import type {Track} from './transport.ts'
+import type {ColdPowerPublic} from '../inventory/refrigerator.ts'
+import type {GeneratorPublic} from '../inventory/generator-state.ts'
+import {makeFuelStations,installFuelStations,type FuelStation,type FuelStock} from './fuel-sites.ts'
 export type Position=XY & {level?:number,track?:Track}
 export type Piece=Edge & {
  id:string,owner:string,kind:'wall'|'window'|'door'|'arch'|'inside'|'glass',level:number,
@@ -22,35 +26,51 @@ export type Landmark=Position & {plan?:string,door?:XY,outside?:XY,kind?:string}
 export type Header={
  id:string,source:string,date:string,lat:number,lon:number,name:string,bounds:Bounds,terrain:string,
  seed:string,version:number,mode:'fill'|'map',kind:'osm'|'synthetic',roles:number,medical:number,
- count:number,modeled:number,missing:number,coverage:number
+ count:number,modeled:number,missing:number,coverage:number,testFixture?:boolean
 }
 export type MissingPoint=XY & {kind:string,level?:number}
 export type Overview={header:Header,paths:number[][],footprints:Shape[],water:Shape[],green:Shape[],missing?:MissingPoint[]}
 export type DistrictMap={
- header:Header,plans:Plan[],masks:Mask[],roads:Road[],places:Landmark[],missing?:MissingPoint[],
+ header:Header,plans:Plan[],masks:Mask[],roads:Road[],places:Landmark[],missing?:MissingPoint[],fuelStations?:FuelStation[],
  cot:XY,case:XY,service?:XY,spawn:XY[],routes:XY[][],overview:Overview
 }
-export type Patch={cleaned?:boolean,curtain?:boolean,strength?:number,doorDamage?:number,doorWarning?:number,open?:boolean,broken?:boolean,empty?:boolean,rev?:number,unlocked?:boolean,water?:number,read?:boolean,lit?:boolean}
+export type Patch={cleaned?:boolean,curtain?:boolean,windowBoards?:number,strength?:number,doorDamage?:number,doorWarning?:number,open?:boolean,broken?:boolean,empty?:boolean,stockSection?:number,rev?:number,unlocked?:boolean,water?:number,read?:boolean,lit?:boolean,stoveUntil?:number,coldPower?:ColdPowerPublic,generator?:GeneratorPublic,fuel?:FuelStock}
 export type GeoState={
  version:number,id:string,seed:string,source:string,changes:Record<string,Patch>,blocked:string[],interiors?:number,legacyHalls?:string[]
 }
-export type GeoSite=Landmark & {id:string,open:boolean,empty:boolean}
+export type GeoSite=Landmark & {id:string,open:boolean,empty:boolean,yaw?:number,speed?:number}
 export type GeoWorld={geo?:GeoState,sites:GeoSite[]}
 type Segment=Piece & {bounds:Bounds}
 type RoadWithBounds=Road & {bounds:Bounds}
 export type Scene={
  map:DistrictMap,plans:Map<string,Plan>,index:SpatialIndex<Plan>,walls:SpatialIndex<Segment>,
  water:SpatialIndex<Mask>,roads:SpatialIndex<RoadWithBounds>,byEntry:Map<string,Piece>,
- obstacles:SpatialIndex<Mask>,warm?:Set<string>
+ obstacles:SpatialIndex<Mask>,fuel:SpatialIndex<FuelStation>,warm?:Set<string>,interiorVersion:InteriorVersion
 }
 const scenes=new WeakMap<object,Scene>()
 export function sceneOf(w:GeoWorld){return scenes.get(w)}
+const interiorVariants=new WeakMap<Scene,Map<InteriorVersion,Scene>>()
+/** A scene's immutable geographic data may be shared; its interior layout
+ * cache may not. Old save and new generation can coexist without mutation. */
+export function sceneWithInteriors(scene:Scene,version:InteriorVersion):Scene{
+ if(scene.interiorVersion===version)return scene
+ let variants=interiorVariants.get(scene)
+ if(!variants){variants=new Map([[scene.interiorVersion,scene]]);interiorVariants.set(scene,variants)}
+ const old=variants.get(version)
+ if(old)return old
+ const variant={...scene,interiorVersion:version}
+ variants.set(version,variant);interiorVariants.set(variant,variants)
+ return variant
+}
 export function bindScene(w:GeoWorld,scene:Scene){
  if(w.geo?.id!==scene.map.header.id||w.geo?.version!==scene.map.header.version||
   w.geo?.source!==scene.map.header.source||w.geo.seed!==scene.map.header.seed)throw Error('Снимок района не соответствует сохранённому плану')
- scenes.set(w,scene)
+ const version=w.geo?.interiors??LEGACY_INTERIOR_VERSION
+ if(!validInteriorVersion(version))throw Error('Версия интерьера не поддерживается')
+ const bound=sceneWithInteriors(scene,version)
+ scenes.set(w,bound);return bound
 }
-export function createScene(map:DistrictMap,warm?:Set<string>):Scene{
+export function createScene(map:DistrictMap,warm?:Set<string>,interiorVersion:InteriorVersion=map.header.terrain==='training'?LEGACY_INTERIOR_VERSION:INTERIOR_VERSION):Scene{
  const plans=new Map<string,Plan>(),segments:Segment[]=[],byEntry=new Map<string,Piece>()
  for(const p of map.plans){
   if(plans.has(p.id))throw Error('Повторный план '+p.id)
@@ -60,10 +80,12 @@ export function createScene(map:DistrictMap,warm?:Set<string>):Scene{
    if(s.kind==='door'||s.kind==='arch')byEntry.set(s.id,s)
   }
  }
- return {map,plans,index:new SpatialIndex(map.plans,32),walls:new SpatialIndex(segments,12),
+ const scene:Scene={map,plans,index:new SpatialIndex(map.plans,32,128),walls:new SpatialIndex(segments,12,128),
   water:new SpatialIndex(map.masks.filter(m=>m.kind==='water'),64),
   obstacles:new SpatialIndex(map.masks,64),byEntry,
-  roads:new SpatialIndex(map.roads.map(r=>({...r,bounds:roadBox(r)})),32),warm}
+  roads:new SpatialIndex(map.roads.map(r=>({...r,bounds:roadBox(r)})),32),fuel:new SpatialIndex([],32),warm,interiorVersion}
+ installFuelStations(scene,map.fuelStations??makeFuelStations(scene))
+ return scene
 }
 export const pointOf=({a,b}:Edge)=>lerp(a,b,.5)
 export const levelOf=(p:Position)=>p.level??0
@@ -89,7 +111,7 @@ export const geometryRevision=(w:GeoWorld)=>geometryRevisions.get(w)??0
 export const passageRevision=(w:GeoWorld)=>passageRevisions.get(w)??0
 export function change(w:GeoWorld,id:string,value:Patch){
  const entry=w.geo!.changes[id]??={}
- if(passageKeys.some(key=>
+ if(Object.hasOwn(value,'windowBoards')&&!!value.windowBoards!==!!entry.windowBoards||passageKeys.some(key=>
   Object.hasOwn(value,key)&&entry[key]!==value[key]))
   passageRevisions.set(w,passageRevision(w)+1)
  Object.assign(entry,value)
@@ -122,10 +144,12 @@ export function onMap(scene:Scene,p:XY,r=0){
  return true
 }
 
+export function windowBoardHealth(w:GeoWorld,p:Piece){return p.kind==='window'&&!p.interior?Math.max(0,w.geo?.changes[p.id]?.windowBoards??0):0}
 export type Passage='walk'|'cart'|'car'|'vision'|'shot'|'projectile'|'hand'|'unlocked'
 export const blocking=(w:GeoWorld,p:Piece,kind:Passage,scene:Scene)=>{
  if(p.kind==='arch')return false
  if(p.kind==='glass')return kind!=='vision'&&kind!=='shot'&&kind!=='projectile'&&!w.geo?.changes[p.id]?.broken
+ if(windowBoardHealth(w,p)>0&&(kind==='hand'||kind==='vision'))return true
  if(p.kind==='window')return kind!=='shot'&&kind!=='projectile'&&(!!w.geo?.changes[p.id]?.curtain&&kind==='vision'||kind!=='vision'&&(kind!=='hand'||!(w.geo?.changes[p.id]?.broken||w.geo?.changes[p.id]?.open)))
  if(p.kind==='door')return kind==='car'||(kind==='unlocked'?!(!p.key||isOpen(w,p,scene)):!isOpen(w,p,scene))
  return true
@@ -149,34 +173,44 @@ export function traversable(scene:Scene,w:GeoWorld,a:Position,b:Position,kind:Pa
    if(kind==='car'&&planAt(scene,b))return false
   }
  }
- for(const s of scene.walls.query(area)){
-  if(s.level!==level||s.id===ignore||!blocking(w,s,kind,scene))continue
-  if(!r){
-   if(intersects(a,b,s.a,s.b))return false
-  }else if(segmentDistance2(a,b,s.a,s.b)<(r+(s.kind==='inside'?.05:.09))**2-1e-8)return false
- }
- if(w.geo?.interiors&&kind!=='car'){
-  for(const plan of scene.index.query(area)){
-   if(plan.level!==level)continue
-   const inA=inShape(a,plan.shape),inB=inShape(b,plan.shape)
-   if(!inA&&!inB&&!plan.walls.some(e=>e.kind!=='wall'&&intersects(a,b,e.a,e.b)))continue
-   const floor=floorOf(scene,plan)
-   if(!floor){if(inB&&!w.geo.legacyHalls?.includes(plan.id))return false;continue}
-   if(obstructed(floor,w,a,b,r,kind,ignore))return false
-  }
- }
+ // For a ray, an exact intersection is cheaper than reading mutable
+ // door/site state. A non-intersecting candidate cannot block. Do not
+ // materialize a result list or visit candidates after the first blocker.
+ if(scene.walls.some(area,s=>{
+  if(s.level!==level||s.id===ignore)return false
+  if(!r)return intersects(a,b,s.a,s.b)&&blocking(w,s,kind,scene)
+  return blocking(w,s,kind,scene)&&segmentDistance2(a,b,s.a,s.b)<(r+(s.kind==='inside'?.05:.09))**2-1e-8
+ }))return false
+ if(w.geo?.interiors&&kind!=='car'&&scene.index.some(area,plan=>{
+  if(plan.level!==level)return false
+  const inA=inShape(a,plan.shape),inB=inShape(b,plan.shape)
+  if(!inA&&!inB&&!plan.walls.some(e=>e.kind!=='wall'&&intersects(a,b,e.a,e.b)))return false
+  const floor=floorOf(scene,plan)
+  if(!floor)return inB&&!w.geo!.legacyHalls?.includes(plan.id)
+  return obstructed(floor,w,a,b,r,kind,ignore)
+ }))return false
  return true
 }
-export function carFits(scene:Scene,p:XY,direction:XY,halfLength=2.4,halfWidth=1.04){
+/** Same geometry and tolerance as carFits. Only a verified solid obstacle
+ * counts as a collision; terrain/map constraints are not physical impacts. */
+export function carObstruction(scene:Scene,p:XY,direction:XY,halfLength=2.4,halfWidth=1.04):'solid'|'terrain'|undefined{
  const hull=orientedBox(p,direction,halfLength,halfWidth)
  const box=around(p,Math.hypot(halfLength,halfWidth)+.09)
- if(planAt(scene,p)||hull[0].some(([x,y])=>!onMap(scene,{x,y},.09)||waterAt(scene,{x,y},.09)))return false
+ if(hull[0].some(([x,y])=>!onMap(scene,{x,y},.09)||waterAt(scene,{x,y},.09)))return 'terrain'
+ // The centre alone misses a corner inside an irregular footprint or a
+ // missing facade segment; preserve courtyards (inShape respects holes).
+ if(scene.index.some(box,plan=>plan.level===0&&(inShape(p,plan.shape)
+  ||hull[0].some(([x,y])=>inShape({x,y},plan.shape))
+  ||plan.shape[0].some(([x,y])=>inShape({x,y},hull)))))return 'solid'
  const sides=edges(hull)
+ if(scene.fuel.some(box,p=>inShape(p,hull)||sides.some(side=>distance2(p,side.a,side.b)<.27**2)))return 'solid'
  for(const s of scene.walls.query(box)){
   if(s.level!==0)continue
-  if(inShape(s.a,hull)||sides.some(e=>segmentDistance2(e.a,e.b,s.a,s.b)<.09**2))return false
+  if(inShape(s.a,hull)||sides.some(e=>segmentDistance2(e.a,e.b,s.a,s.b)<.09**2))return 'solid'
  }
- return true
+}
+export function carFits(scene:Scene,p:XY,direction:XY,halfLength=2.4,halfWidth=1.04){
+ return carObstruction(scene,p,direction,halfLength,halfWidth)===undefined
 }
 
 export function floorAt(w:GeoWorld,p:Position){
@@ -186,7 +220,13 @@ export function floorAt(w:GeoWorld,p:Position){
 export function localWalls(w:GeoWorld,p:Position,reach=1.4){
  const s=sceneOf(w)
  if(!s||p.track)return []
- const walls:Piece[]=s.walls.query(around(p,reach)).filter(e=>e.level===levelOf(p))
+ const walls:Piece[]=[]
+ for(const e of s.walls.query(around(p,reach))){
+  if(e.level!==levelOf(p))continue
+  const plan=s.plans.get(e.owner),floor=w.geo?.interiors&&e.kind==='window'?floorOf(s,plan):undefined
+  const panes=floor?.facade?.filter(part=>part.id===e.id&&part.kind==='window')
+  if(panes){const nearestPane=panes.filter(a=>distance2(p,a.a,a.b)<=reach*reach).sort((a,b)=>distance2(p,a.a,a.b)-distance2(p,b.a,b.b))[0];if(nearestPane)walls.push(nearestPane)}else walls.push(e)
+ }
  const f=floorAt(w,p)
  if(f)for(const e of f.walls)if(distance2(p,e.a,e.b)<=reach*reach)walls.push(e)
  return walls
@@ -206,3 +246,4 @@ export function doorwayPoint(plan:Plan,depth=0){
  const entry=plan.walls.find(w=>w.id===plan.entry)
  return entry?offset(pointOf(entry),entry.normal!,depth):plan.anchor
 }
+

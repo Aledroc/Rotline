@@ -1,3 +1,7 @@
+import {vanLocked} from './van-lock.ts'
+import {canReachVehicleBay,vehicleBayApproach,cargoOpenCue} from './van-cargo.ts'
+import {vehicleWorkshopView} from './van-workshop-view.ts'
+import {cookingHeat} from './care.ts'
 import {armPain} from '../survival/conditions.ts'
 import {emit} from '../sound/events.ts'
 import {itemInsight} from '../characters/expertise.ts'
@@ -8,6 +12,7 @@ import {visible,type World} from '../sim.ts'
 import {distance} from '../worldgen/spatial.ts'
 import {nearbyFixtures} from '../interiors/actions.ts'
 import {searchable,sections,materialize,vehicleStore} from '../interiors/supplies.ts'
+import {syncFixtureStock,syncAllFixtureStock} from './fixture-stock.ts'
 import {change,floorAt,type Position} from '../worldgen/scene.ts'
 import {children,inside,bin,line,move,touch,issue,mass,used,volume} from './ledger.ts'
 import {setLid} from './climate.ts'
@@ -33,13 +38,14 @@ export function adjacent(w:World,id:string){
    contacts.push({id:v.id,rev,label:v.name+' · '+slot.name,ms:b?.opened?250:slot.ms,section:index})
   }
   if(ids?.some(k=>s.roots[k]?.opened)){
-   contacts.push({id:v.id,rev,label:'Разобрать · '+v.name,ms:4000,break:true})
+   contacts.push({id:v.id,rev,label:'Разобрать · '+v.name,ms:4000,break:true,...(s.refrigerators?.[v.id]?{reason:'Сначала снимите резервный блок'}:{})})
   }
  }
  for(const b of Object.values(s.roots)){
   if(b.unavailable||b.owner)continue
   if(b.kind==='market'&&inReach(w,id,w.sites[2])){roots.push(b);continue}
-  if(b.kind==='vehicle'&&inReach(w,id,w.sites[1])){
+  if(b.kind==='vehicle'&&vehicleBayApproach(w,id,b.id)){
+   if(vanLocked(w)){contacts.push({id:b.id,rev:b.rev,label:b.label,ms:0,reason:'Фургон заперт · нужен ключ'});continue}
    if(b.opened&&b.open)roots.push(b)
    else contacts.push({id:b.id,rev:b.rev,label:b.label,ms:b.opened?250:b.searchMs!})
   }else if((b.kind==='ground'||b.kind==='remains')&&b.where&&b.contents.length&&inReach(w,id,b.where))roots.push(b)
@@ -75,24 +81,28 @@ export function view(w:World,id:string):InventoryView{
    useMs:'definitionId' in target?duration(p,target)+approachMs(w,id,bin(s,target.parent)!):undefined}]
  }))
  return {sizes,rev:s.rev,roots:roots.map(b=>{
-  const {profile,misses,...visible}=b
+  const {profile,misses,infectedCorpse,...visible}=b
   return {...visible,contents:b.contents.slice()}
  }),items,near:w.drops.filter(b=>inReach(w,id,b)),carry:p.carry,personal:roots.filter(b=>b.owner===id).map(b=>b.id),
- quotes,trader:trader?s.market?.cash:undefined,money:p.marketCredit??0,pinned:p.pinned??[],alerts:(p.notes??[]).slice(-4),contacts,
+ workshop:vehicleWorkshopView(w,id),craftHeat:cookingHeat(w,id),quotes,trader:trader?s.market?.cash:undefined,money:p.marketCredit??0,pinned:p.pinned??[],alerts:(p.notes??[]).slice(-4),contacts,
  ...(q?{work:{commandId:q.intent.commandId,label:q.label,start:q.start,until:q.until}}:{})}
 }
 export function search(w:World,id:string,intent:Request){
  const s=w.store!,p=w.players[id],{from:r}=intent,vehicle=s.roots[r.id]
  if(vehicle?.kind==='vehicle'){
   if(vehicle.rev!==r.rev)return 'STALE_CONTAINER'
-  if(!inReach(w,id,w.sites[1])||intent.type!=='Search')return 'NO_ACCESS'
-  vehicleStore(w,vehicle);return ''
+  if(!canReachVehicleBay(w,id,vehicle.id)||intent.type!=='Search')return 'NO_ACCESS'
+  const was=vehicle.open
+  vehicleStore(w,vehicle)
+  if(w.geo&&vehicle.id==='van/trunk'&&!was)cargoOpenCue(w)
+  return ''
  }
  const v=nearbyFixtures(w,p).find(a=>a.id===r.id),f=floorAt(w,p)
  const state=w.geo?.changes[r.id]??{}
  if((state.rev??0)!==r.rev)return 'STALE_CONTAINER'
  if(!f||!v||!searchable(v)||state.broken||v.key&&!state.unlocked)return 'NO_ACCESS'
  if(intent.type==='Dismantle'){
+  if(s.refrigerators?.[v.id])return 'Сначала выключите холодильник и снимите резервный блок'
   if(intent.option!=='spill'||!s.searched[v.id]?.some(key=>s.roots[key]?.opened))return 'NO_ACCESS'
   const floor=ground(s,v.stand,'После разбора')
   for(const b of materialize(w,f,v)){
@@ -120,7 +130,7 @@ export function search(w:World,id:string,intent:Request){
  if(!target)return 'NOT_FOUND'
  target.opened=true
  for(const b of bins)setLid(w,b,true)
- change(w,v.id,{open:true,empty:!bins[0]?.contents.length&&bins[0]?.opened||false})
+ syncFixtureStock(w,v.id,true)
  return ''
 }
 export function reachableBin(w:World,id:string,key:string){
@@ -137,14 +147,11 @@ export function approachMs(w:World,id:string,b:Root|Thing){
 }
 export function refreshStorage(w:World){
  const s=w.store!
- for(const b of Object.values(s.roots)){
-  if(!b.object||b.unavailable||!b.opened||!w.geo||s.searched[b.object]?.[0]!==b.id)continue
-  const state=w.geo.changes[b.object]
-  if(state&&!!state.empty!==!b.contents.length)change(w,b.object,{empty:!b.contents.length})
- }
+ syncAllFixtureStock(w)
  for(const body of w.dead.slice()){
   if(body.root&&!body.down&&!body.converted&&!body.carrier&&!s.roots[body.root].contents.length){
    delete s.roots[body.root];w.dead.splice(w.dead.indexOf(body),1)
   }
  }
 }
+

@@ -3,21 +3,25 @@ import {logistical} from './characters/work.ts'
 import {grant,remove} from './inventory/actors.ts'
 import {readyActor} from './inventory/state.ts'
 import type {World,Point} from './sim.ts'
+import {advanceClinic,clinicReady,clinicNeed,type ClinicEvent} from './community/clinic.ts'
+import {advanceResident,type Resident} from './community/resident.ts'
 
 export const hour=3000
 export function campaign(){
  return {reserveUsed:false,antenna:false,aid:false,supplies:0,uptime:0,scheduled:0,deadline:0,
- carrier:'',cargo:null as Point|null,partial:0,won:false,attempts:0}
+ carrier:'',cargo:null as Point|null,partial:0,won:false,attempts:0,clinic:undefined as ClinicEvent|undefined,resident:undefined as Resident|undefined}
 }
 const distance=(a:Point,b:Point)=>Math.hypot(a.x-b.x,a.y-b.y)
 export const online=(w:World)=>w.power&&w.radio&&w.charge>0
 export function serviceNames(w:World){
  const c=w.campaign
- return [c.antenna&&online(w)?'Связь':'—',c.aid||!w.spoiled?'Помощь':'—',c.supplies===3?'Снабжение':'—']
+ return [c.antenna&&online(w)?'Связь':'—',(!w.spoiled||c.aid&&(!c.clinic||clinicReady(w)))?'Помощь':'—',c.supplies===3?'Снабжение':'—']
 }
 export function updateCampaign(w:World){
+ advanceResident(w)
  if(!w.sent)return
  const c=w.campaign
+ advanceClinic(w)
  if(c.won)return
  if(c.carrier){
  const p=w.players[c.carrier]
@@ -60,6 +64,7 @@ export function mission(w:World,id:string){
  })
  if(!online(w))return goal(0,w.charge?'Включить приёмник [2]':'Подзарядить блок')
  if(!c.antenna)return goal(0,'Получить второй ответ','Развернуть антенну',()=>{c.antenna=true})
+ if(w.spoiled&&c.clinic&&!clinicReady(w))return goal(4,'Лампа · '+clinicNeed(w)+' · удерживайте E','',undefined,c.clinic.where)
  if(w.spoiled&&!c.aid)return goal(4,'Организовать помощь в больнице','Открыть перевязочную с врачом',()=>{c.aid=true})
  if(c.supplies<3){
  const n=c.supplies,key=items[n]

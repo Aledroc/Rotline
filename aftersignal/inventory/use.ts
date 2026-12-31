@@ -9,11 +9,19 @@ import {arm,loadWeapon,supplyCharge,unload} from './loadout.ts'
 import {emptyMagazine,fillMagazine} from './magazine.ts'
 import {magazineSpec} from './magazine-spec.ts'
 import {exchange,market} from './market.ts'
+import {serviceVanFront} from './van-body-service.ts'
+import {serviceVanEngine} from './van-engine-service.ts'
 import {work,garage,salvage} from './service.ts'
 import {outdoors} from './field.ts'
 import {used} from '../characters/work.ts'
 import {actionName} from './verbs.ts'
 import {inReach} from './access.ts'
+import {removeShelf} from './storage.ts'
+import {deployRain} from './rain-collector.ts'
+import {attachBed,detachBed,foldBed,sleepBed} from './bedding.ts'
+import {foldTent,sleepTent} from './tent.ts'
+import {refillStation,stationGrade} from './fuel-station.ts'
+import {driedName} from './preservation.ts'
 export {actionName,actionMs} from './verbs.ts'
 
 function effect(w:World,id:string,v:Thing,other:Thing|undefined,c:Request){
@@ -42,24 +50,35 @@ function effect(w:World,id:string,v:Thing,other:Thing|undefined,c:Request){
   return exchange(w,id,v,Number(c.option))
  }
  return nourishment(w,id,v,other)??care(w,id,v,other,c.option)??work(w,id,v,other)??
-  garage(w,id,v)??outdoors(w,id,v,c)??'INCOMPATIBLE'
+  garage(w,id,v,c.option)??outdoors(w,id,v,c)??'INCOMPATIBLE'
 }
 export function applyItem(w:World,id:string,v:Thing,other:Thing|undefined,c:Request){
  const p=w.players[id],s=w.store!
  const name=actionName(v),last=p.notes?.at(-1)
+ if(c.option==='van-body-service'){const code=serviceVanFront(w,id,v);return {code,message:code?undefined:'Кузов восстановлен · израсходован металл и крепёж'}}
+ if(c.option==='van-engine-service'){const code=serviceVanEngine(w,id,v);return {code,message:code?undefined:'Двигатель обслужен · израсходованы прокладка, смазка и масло'}}
+ if(c.option==='bed-add'){const code=attachBed(w,id,v,other);return {code,message:code?undefined:'Добавлено к настоящей постели'}}
+ if(c.option==='bed-detach'){const code=detachBed(w,id,v);return {code,message:code?undefined:'Снято · тот же предмет на земле'}}
+ if(c.option==='bed-fold'){const code=foldBed(w,id,v);return {code,message:code?undefined:'Постель собрана · предметы на земле'}}
+ if(c.option==='bed-sleep'){const code=sleepBed(w,id,v);return {code,message:code?undefined:'Сон в постели'}}
+ if(c.option==='tent-fold'){const code=foldTent(w,id,v);return {code,message:code?undefined:'Палатка сложена · заберите тот же комплект'}}
+ if(c.option==='tent-sleep'){const code=sleepTent(w,id,v);return {code,message:code?undefined:'Сон под тентом'}}
+ if(c.option==='unmount-storage'){const code=removeShelf(w,id,v);return {code,message:code?undefined:'Полка снята · тот же предмет на земле'}}
+ if(c.option==='collect-rain'){const code=deployRain(w,id,v);return {code,message:code?undefined:'Ведро поставлено под дождь · до 10 л технической воды'}}
  if(p.carry.hands>=2&&rootOf(s,v).kind!=='hands'&&!['equip','haul','deliver','cool'].includes(definition(v.definitionId).action))
   return {code:'NEED_HANDS'}
- const wasCooked=v.cooked
+ const wasCooked=v.cooked,wasRation=!!v.ration
  const code=effect(w,id,v,other,c)
- if(!code&&!wasCooked&&c.option!=='compost'&&c.option!=='empty')used(w,id,v,other)
+ if(!code&&!wasCooked&&!wasRation&&c.option!=='compost'&&c.option!=='empty')used(w,id,v,other)
+ if(wasRation&&!code)return {code:'',message:v.ration?'Съедена порция · одна осталась':'Последняя порция · пустая банка сохранена'}
  const note=p.notes?.at(-1)
  const label=c.option==='pack-magazine'?(magazineSpec(v.definitionId)?.clip?'Снаряжена':'Снаряжён'):c.option==='unpack-magazine'?'Патроны извлечены':name
  const magazineAction=c.option==='pack-magazine'||c.option==='unpack-magazine'
- return {code,message:code&&magazineAction?undefined:note!==last?note:label+' · '+definition(v.definitionId).name}
+ return {code,message:code&&magazineAction?undefined:note!==last?note:label+' · '+(v.meal==='stew'?'Овощная похлёбка':v.preserved==='dried'?(driedName(v.definitionId)??definition(v.definitionId).name):definition(v.definitionId).name)}
 }
 export function extraItem(w:World,id:string,v:Thing,other:Thing|undefined,c:Request){
  if(c.type==='Load')return {code:supplyCharge(w,id,v,other)}
- if(c.type==='Refill')return {code:refill(w,id,v)}
+ if(c.type==='Refill'){const grade=stationGrade(c.option);return {code:grade?refillStation(w,id,v,grade):refill(w,id,v)}}
  if(c.type==='Salvage')return {code:salvage(w,id,v)}
  if(c.type==='Trade'){
   if(c.to?.id!==market&&v.parent!==market)return {code:'NO_TARGET'}

@@ -11,6 +11,7 @@ import {attachView,firstView,type InitialView} from './sync.ts'
 import {unpack} from './pack.ts'
 import {syntheticLayer} from './terrain.ts'
 import {generate} from './generate.ts'
+import {loadOsmLayer} from './osm-provider.ts'
 import {createScene,type DistrictMap,type Scene} from './scene.ts'
 
 export function buildScene(key:string,verify=false){
@@ -25,6 +26,7 @@ export function buildScene(key:string,verify=false){
   if(scene.map.header.id!==key)throw Error('Не совпадает идентификатор района')
   return scene
  }
+ if(spot.dynamic)throw Error('Динамический район загружается только через worker')
  const {terrain,lat,lon}=spot
  if(key===TRAINING)return generate(trainingLayer(),{name:'Зелёная лампа',id:key,kind:'synthetic',mode:'map',
   lat,lon,source:'gdd-training-v1',date:'',seed:'green-lamp',terrain}).scene
@@ -33,8 +35,21 @@ export function buildScene(key:string,verify=false){
  return generate(layer,{name:terrainNames[terrain],id:key,kind:'synthetic',mode:'fill',lat,lon,
   source:'synthetic-v2',date:'',seed:key,terrain}).scene
 }
+export async function buildLiveScene(key:string){
+ const spot=identify(key)
+ if(!spot?.dynamic)return buildScene(key)
+ const snapshot=await loadOsmLayer(spot)
+ const {lat,lon}=spot
+ // Geographical geometry is OSM; game roles/interiors remain authored.
+ const terrain=Math.abs(lat)>=66.5?'polar':snapshot.layer.features.length>30?'city':snapshot.layer.features.length>0?'rural':'forest'
+ const name=(snapshot.testFixture?'ТЕСТОВЫЙ СНИМОК · ':'OSM ')+lat.toFixed(4)+', '+lon.toFixed(4)
+ const scene=generate(snapshot.layer,{name,id:key,kind:'osm',mode:'map',lat,lon,source:snapshot.digest,date:snapshot.date,seed:key.slice(0,-4),terrain}).scene
+ if(snapshot.testFixture){scene.map.header.testFixture=true;scene.map.overview.header.testFixture=true}
+ return scene
+}
 if(!isMainThread&&workerData?.task==='prepareDistrict'){
- const scene=buildScene(workerData.key)
+ try{
+ const scene=await buildLiveScene(workerData.key)
  const floors:Interior[]=[]
  for(const s of scene.map.places){
   if(!s.plan)continue
@@ -43,6 +58,7 @@ if(!isMainThread&&workerData?.task==='prepareDistrict'){
   floors.push(f)
  }
  parentPort!.postMessage({map:scene.map,view:firstView(scene),floors})
+ }catch(error){const e=error as Error&{code?:string};parentPort!.postMessage({error:{message:e.message,code:e.code}})}
 }
 
 const cache=new Map<string,Promise<Scene>>()
@@ -54,8 +70,9 @@ export function loadScene(key:string):Promise<Scene>{
  if(loading>=2||!identify(key))return Promise.reject(Error('Регион временно недоступен'))
  loading++
  const task=new Promise<Scene>((resolve,reject)=>{
-  const worker=new Worker(new URL('./loader.ts',import.meta.url),{workerData:{task:'prepareDistrict',key}})
-  worker.once('message',({map,view,floors}:{map:DistrictMap,view:InitialView,floors:Interior[]})=>{
+  const worker=new Worker(new URL(import.meta.url.endsWith('.mjs')?'./loader.mjs':'./loader.ts',import.meta.url),{workerData:{task:'prepareDistrict',key}})
+  worker.once('message',({map,view,floors,error}:{map:DistrictMap,view:InitialView,floors:Interior[],error?:{message:string,code?:string}})=>{
+   if(error){reject(Object.assign(new Error(error.message),{code:error.code}));return}
    try{
     const scene=createScene(map)
     const {results}=layoutMap(scene)

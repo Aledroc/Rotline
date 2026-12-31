@@ -1,0 +1,3 @@
+# Навыки для Rotline
+
+Вендорированы 18 полных каталогов с исходными SKILL.md, references, assets, scripts (без изменений) из [gamedev-skills/awesome-gamedev-agent-skills](https://github.com/gamedev-skills/awesome-gamedev-agent-skills/tree/87a50afff22be42be0deb8f60c85fac1189794e4), commit 87a50afff22be42be0deb8f60c85fac1189794e4. Лицензия Apache-2.0 приложена. Это проектная установка в .agents/skills; прямой git clone в облачной среде вернул 403, те же файлы получены официальным GitHub API. Не выполнять сторонние скрипты вслепую: сначала читать, проверять совместимость, запускать только необходимое. Материалы Godot/Unity в них являются принципами, не API Rotline. Постоянная карта применения — AGENTS.md.

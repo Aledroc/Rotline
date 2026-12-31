@@ -1,0 +1,21 @@
+/** Shared, constant-size vehicle seating state. Driver remains the existing
+ * authoritative controller; passenger IDs are actual actors, not inventories. */
+export const vanCapacity=3
+export type VanPassengers=[string,string]
+export type VanSeat=0|1|2
+export const vanSeatLabel:Record<VanSeat,string>={0:'Водительское (левое)',1:'Переднее правое',2:'Заднее'}
+export const vanSeatShort:Record<VanSeat,string>={0:'Водитель',1:'Справа',2:'Сзади'}
+type Seats={driver:string,vanPassengers?:readonly string[],vanSeatRevision?:number}
+export const seatOccupant=(w:Seats,seat:VanSeat)=>seat===0?w.driver:w.vanPassengers?.[seat-1]??''
+export const seatRevision=(w:Seats)=>Number.isSafeInteger(w.vanSeatRevision)&&w.vanSeatRevision!>=0?w.vanSeatRevision!:0
+export function seatChanged(w:Seats){w.vanSeatRevision=seatRevision(w)+1}
+export function passengerSeat(w:Seats,id:string):1|2|undefined{
+ if(!id)return
+ return w.vanPassengers?.[0]===id?1:w.vanPassengers?.[1]===id?2:undefined
+}
+export function vanSeat(w:Seats,id:string):0|1|2|undefined{
+ return id&&w.driver===id?0:passengerSeat(w,id)
+}
+export const inVan=(w:Seats,id:string)=>vanSeat(w,id)!==undefined
+export function freePassengerSeat(w:Seats):1|2|undefined{return !w.vanPassengers?.[0]?1:!w.vanPassengers?.[1]?2:undefined}
+export const vanCount=(w:Seats)=>Number(!!w.driver)+Number(!!w.vanPassengers?.[0])+Number(!!w.vanPassengers?.[1])

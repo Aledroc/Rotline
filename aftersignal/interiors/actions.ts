@@ -1,21 +1,42 @@
+import {inVan,seatOccupant,seatRevision,vanSeatLabel,type VanSeat} from '../worldgen/van-seats.ts'
+import {switchVanSeat,switchVanSeatReason} from '../worldgen/van-control.ts'
 import {wound} from '../survival/trauma.ts'
-import {armPain} from '../survival/model.ts'
+import {armPain,freeHands} from '../survival/model.ts'
 import {emit} from '../sound/events.ts'
 import {electrical} from '../characters/work.ts'
 import {level} from '../characters/growth.ts'
-import type {World} from '../sim.ts'
+import {beginSleep,canSleep,type World} from '../sim.ts'
+import {choiceKey} from './context.ts'
 import {distance,byId} from '../worldgen/spatial.ts'
 import {axis,offset,nearest,leftNormal,lerp} from '../worldgen/shape.ts'
-import {change,doorwayFree,floorAt,isOpen,localWalls,planAt,pointOf,sceneOf,setOpen,traversable,type Piece,type Position} from '../worldgen/scene.ts'
+import {change,doorwayFree,floorAt,isOpen,localWalls,planAt,pointOf,sceneOf,setOpen,traversable,windowBoardHealth,type Piece,type Position} from '../worldgen/scene.ts'
 import {floorOf} from './layout.ts'
-import {quickTake,activateHistory,fixtureLid} from './supplies.ts'
+import {quickTake,activateHistory,fixtureLid,sections} from './supplies.ts'
 import {readyActor} from '../inventory/state.ts'
+import {generatorKey,generatorPublic} from '../inventory/generator-state.ts'
+import {nearGenerator,switchGenerator,maintainGenerator,removeGenerator} from '../inventory/generator.ts'
 import {remove,carrying,wear} from '../inventory/actors.ts'
 import {palette} from './presets.ts'
 import type {Fixture,Interior} from './model.ts'
+import {freeHands as clinicHands} from '../survival/model.ts'
+import {clinicKey,supplyKey,clinicCap,clinicSpeech,nearClinic,donateClinic,openClinic,type Supply} from '../community/clinic.ts'
+import {residentAt,residentKey,nearResident,talkResident} from '../community/resident.ts'
+import {bindWindowJob,finishWindowJob,reserveWindow,windowOp,windowReason,windowStrength,boltStrength} from './window-work.ts'
+import {kitchenStove,stoveTicks,stoveReason,stoveStatus,reserveStove,bindStoveJob,finishStove,extinguishStove} from '../inventory/stove.ts'
+import {ordinaryFridge,mountColdPower,switchColdPower,removeColdPower} from '../inventory/refrigerator.ts'
+import {medicalRoom,isMedicalStorage} from "../survival/medical-station.ts"
+import {vanLocked,vanLockReach,lockGeneration,projectedVanKey,setVanLock} from '../inventory/van-lock.ts'
+import {reachableVanWindow,inspectVanWindow,replaceSelectedVanWindow} from '../inventory/van-window-service.ts'
+import {vanWindowRead,vanWindowLabel,vanWindowPoint,damageVanWindow,toggleVanWindow} from '../worldgen/van-windows.ts'
+import {canReachVehicleBay,closeVehicleBay} from '../inventory/van-cargo.ts'
+import {nearVanHull,nearVanRear} from '../worldgen/van-resources.ts'
+import {inspectVanStartingGear,inspectVanCooling,inspectVanOil,inspectVanBrakes,inspectVanBody} from '../inventory/van-workshop.ts'
+import {visible} from '../sim.ts'
+import {stationStock,type FuelGrade} from '../worldgen/fuel-sites.ts'
+import {reachablePumps,fuelName,fuelLitres,vanPumpReason,refuelParkedVan} from '../inventory/fuel-station.ts'
 
 type Character=World['players'][string]
-export type Intent={subject:string,op:string,rev:number}
+export type Intent={subject:string,op:string,rev:number,choice?:string}
 export type Option=Intent & {
  label:string,object:string,seconds:number,noise:number,hands:0|1|2,tool?:string,reason?:string,
  point:Position,dist:number,manual?:boolean,execute:()=>void
@@ -28,9 +49,9 @@ function choice(w:World,p:Character,v:{id:string},object:string,q:Position){
  })
 }
 const note=(w:World,p:Character,text:string,seconds=4)=>{p.notice={text,until:w.t+seconds*20}}
-function event(w:World,q:Position,type:string,noise=0){
+function event(w:World,q:Position,type:string,noise=0,action?:string){
  const pos={x:q.x,y:q.y,level:q.level??0}
- emit(w,{...pos,t:w.t,type,radius:noise||undefined})
+ emit(w,{...pos,t:w.t,type,radius:noise||undefined,...(action?{action}:{})})
  if(noise)w.noise={...pos,end:w.t+Math.max(14,noise*3)}
 }
 function ownerInside(w:World,p:Character,e:Piece){
@@ -72,7 +93,8 @@ export function portalOptions(w:World,id:string,e:Piece){
  if(e.kind==='door'){
   const open=isOpen(w,e)
   const key=lockFor(w,p,e)
-  const canClose=doorwayFree(e,[...Object.values(w.players),...w.mobs])
+  const resident=residentAt(w)
+  const canClose=doorwayFree(e,[...Object.values(w.players),...w.mobs,...(resident?[resident]:[])])
   const toggle=()=>{
    if(!e.interior&&!open){
     const plan=s.plans.get(e.owner)!
@@ -88,9 +110,21 @@ export function portalOptions(w:World,id:string,e:Piece){
   if(key&&!open)lockOptions(w,p,list,pick,key,toggle)
   else list.push(pick(open?'close':'open',open?'Закрыть дверь':'Открыть дверь',0,toggle,
    {reason:state.broken?'Сломана':open&&!canClose?'Проход занят':undefined,noise:open&&(level(p,'stealth')>=3||(w.insights?.skills[1]??0)>=3)?1:e.heavy?12:3,
-    tool:p.role==='carpenter'?state.strength?'Прочность креплений '+state.strength:'Слабое крепление · можно укрепить':
+    tool:state.strength?'Крепления · '+state.strength+' HP':p.role==='carpenter'?'Слабое крепление · можно укрепить':
      p.role==='keeper'?e.heavy?'Громкая · 12 м':'Тихая · 3 м':undefined}))
+  if(!state.broken)list.push(pick('install-door-bolt','Установить засов',10,()=>{},{
+   manual:true,hands:2,noise:12,tool:'Металлолом / засов / 4 шурупа · +'+boltStrength+' прочности',reason:windowReason(w,id,e,'install-door-bolt')||undefined}))
  }else if(e.kind==='window'||e.kind==='glass'){
+  if(e.kind==='window'&&!e.interior){
+   const hp=windowBoardHealth(w,e)
+   if(hp){
+    const title='Укрепление · '+hp+'/'+windowStrength
+    list.push(pick('inspect',title,0,()=>note(w,p,title),{hands:0}))
+    list.push(pick('remove-window-boards','Снять доски',4,()=>{}, {manual:true,hands:2,noise:10,tool:'Молоток · возврат до одной доски',reason:windowReason(w,id,e,'remove-window-boards')||undefined}))
+    return list // no opening, smashing or climbing through an intact board layer
+   }
+   list.push(pick('board-window','Заколотить окно',9,()=>{}, {manual:true,hands:2,noise:20,tool:'2 доски рядом / 4 гвоздя / молоток',reason:windowReason(w,id,e,'board-window')||undefined}))
+  }
   if(!state.broken&&!e.interior)list.push(pick('window',state.open?'Закрыть окно':'Открыть окно',.5,
    ()=>change(w,e.id,{open:!state.open}),{noise:2}))
   if(!state.broken)list.push(pick('smash','Разбить стекло',.6,()=>{
@@ -135,11 +169,36 @@ function availableLink(w:World,p:Character,v:Fixture,other:string){
  return exit.stand
 }
 
+/** The visible doctor has truthful dialogue and separate concurrent supply
+ * submissions. Native timed E/hold actions preserve cancellation and revision. */
+function clinicOptions(w:World,id:string):Option[]{
+ const c=w.campaign.clinic,p=w.players[id],list:Option[]=[]
+ if(!c||!nearClinic(w,id))return list
+ const pick=choice(w,p,{id:clinicKey},'Фельдшер Лампа',c.where)
+ list.push(pick('clinic-talk','Поговорить с Лампой',0,()=>note(w,p,clinicSpeech(w),8),{hands:0}))
+ const add=(kind:Supply,label:string,definition:string,tool:string)=>{
+  const submit=choice(w,p,{id:supplyKey(kind)},'Припасы Лампы',c.where)
+  const reason=c[kind]>=clinicCap?'Запас уже полон':!clinicHands(p)?'Освободите руку':!p.bag[definition]?'Нужен предмет: '+tool:undefined
+  list.push(submit('clinic-'+kind,label+' · '+c[kind]+'/'+clinicCap,1.5,()=>{const error=donateClinic(w,id,kind);if(error)note(w,p,error)},{manual:true,reason,tool}))
+ }
+ add('water','Передать воду','drink_01','Вода 500 мл')
+ add('dressing','Передать бинт','med_01','Бинт')
+ if(c.openedAt===undefined)list.push(pick('clinic-open','Открыть перевязочную',3,()=>{const error=openClinic(w,id);if(error)note(w,p,error)},{
+  hands:0,manual:true,reason:!c.water||!c.dressing?'Сначала передайте воду и бинт':undefined
+ }))
+ return list
+}
 function fixtureOptions(w:World,id:string,f:Interior,v:Fixture){
  const p=w.players[id],list:Option[]=[]
  const state=w.geo!.changes[v.id]??{}
  const def=palette[v.kind]
  const pick=choice(w,p,v,v.name,v.face)
+ if(kitchenStove(f,v)){
+  const on=stoveTicks(w,v.id)>0,stove=choice(w,p,v,'Кухонная печь',v.face)
+  if(on)list.push(stove('stove-stop','Погасить печь',.8,()=>{const code=extinguishStove(w,id,v.id);if(code)note(w,p,code)}, {noise:2,manual:true,reason:stoveReason(w,id,v.id,false)||undefined}))
+  else list.push(stove('stove-start','Запустить печь',2.5,()=>{}, {noise:2,hands:2,manual:true,tool:'1 доска на полу рядом · спички или зажигалка',reason:stoveReason(w,id,v.id,true)||undefined}))
+  list.push(stove('stove-inspect','Осмотреть печь',0,()=>note(w,p,stoveStatus(w,v.id),5),{hands:0,manual:true}))
+ }
  if(v.link){
   for(const plan of v.link){
    const dest=availableLink(w,p,v,plan)
@@ -158,23 +217,31 @@ function fixtureOptions(w:World,id:string,f:Interior,v:Fixture){
   return list
  }
  if(!v.binding&&((def.action==='store'||def.action==='work')||v.grants)){
-  if(!state.empty)list.push(pick('take','Обыскать · '+v.name,v.kind==='lockbox'?2.4:1.2,
-   ()=>quickTake(w,id,f,v),{noise:v.kind==='locker'?5:2}))
+  if(!state.empty){
+   const slots=sections(v),index=Number.isSafeInteger(state.stockSection)&&state.stockSection!>=0&&state.stockSection!<slots.length?state.stockSection!:0
+   // Keep the accepted first-E timing. A deeper section gets its actual
+   // search duration, not a cheap repeated surface click.
+   const label='Обыскать · '+v.name+(index?' · '+slots[index].name:'')
+   list.push(pick('take',label,index?slots[index].ms/1000:v.kind==='lockbox'?2.4:1.2,
+    ()=>quickTake(w,id,f,v,index),{noise:v.kind==='locker'?5:2}))
+  }
   if(state.empty||state.open)list.push(pick('shut',(state.open?'Закрыть':'Открыть')+' · '+v.name+(state.empty?' · пусто':''),
    .25,()=>fixtureLid(w,v,!state.open),{noise:2,manual:state.empty}))
  }
+ if(isMedicalStorage(v)&&medicalRoom(w,f,v.room))list.push(pick('medical-info','Помощь из общего запаса · H',0,()=>note(w,p,'I · откройте секцию; H · выберите пациента и рану. Расходники общие.',6),{hands:0,manual:true}))
  if(def.action==='read'||v.story||v.binding==='main'){
   const text=v.story??(v.binding==='main'?'Основной пост · ':'')+f.program.story
-  list.push(pick('read','Прочитать · '+v.name,.25,()=>{
+  list.push(pick('read',(def.action==='read'?'Прочитать · ':'Осмотреть · ')+v.name,.25,()=>{
    change(w,v.id,{read:true});note(w,p,text,5)
-  },{hands:0,manual:!!v.binding||!!state.read}))
+  },{hands:0,manual:def.action!=='read'||!!v.binding||!!state.read}))
  }
  if(def.action==='water'){
   const amount=state.water??3000
   list.push(pick('wash','Умыться · запас '+amount+' мл',1.25,()=>{
+   const before=p.cleanliness??0;p.cleanliness=Math.max(0,before-25)
    p.alertness=Math.min(100,p.alertness+3)
    change(w,v.id,{water:amount-250})
-   note(w,p,'Техническая вода · осталось '+(amount-250)+' мл')
+   note(w,p,'Грязь · '+Math.round(before)+' → '+Math.round(p.cleanliness)+' · осталось '+(amount-250)+' мл технической воды')
   },{noise:3,reason:amount<250?'Вода закончилась':undefined}))
  }
  if(def.action==='power'){
@@ -195,6 +262,22 @@ function fixtureOptions(w:World,id:string,f:Interior,v:Fixture){
    change(w,v.id,{read:true})
   },{noise:5,reason:main&&!w.charge?'Нет питания':!main&&!p.bag.signal_01&&!p.bag.signal_02?'Нужен приёмник':undefined}))
  }
+ if(ordinaryFridge(w,f,v)){
+  const power=state.coldPower,act=(fn:()=>string)=>()=>{const error=fn();if(error)note(w,p,error)}
+  if(!power)list.push(pick('mount-cold','Подключить резервный блок',2.5,act(()=>mountColdPower(w,id,v.id)),{
+   manual:true,hands:2,tool:'Имеющийся резервный блок · 9 кг',reason:!p.bag.power_05?'Нужен резервный блок':undefined
+  }))
+  else{
+   const status=power.on?'Работает · '+power.wh+' Вт·ч · '+power.watts+' Вт':'Выключен · '+power.wh+' Вт·ч'
+   list.push(pick('inspect-cold',status,0,()=>note(w,p,status,5),{hands:0,manual:true}))
+   list.push(pick('chill',power.on?'Выключить холодильник':'Включить холодильник',.45,act(()=>switchColdPower(w,id,v.id,!power.on)),{
+    manual:true,hands:1,noise:1,reason:!power.on&&!power.wh?'Блок разряжен':!freeHands(p)?'Освободите руку':undefined
+   }))
+   list.push(pick('remove-cold','Снять резервный блок',2,act(()=>removeColdPower(w,id,v.id)),{manual:true,hands:1,
+    reason:power.on?'Сначала выключите холодильник':!freeHands(p)?'Освободите руку':undefined
+   }))
+  }
+ }
  if(v.kind==='cold'&&f.id===w.sites[0].plan){
   list.push(pick('chill',w.fridge?'Выключить холодильник':'Включить холодильник',.25,()=>{
    w.fridge=!w.fridge;electrical(w,id,'fridge');change(w,v.id,{lit:w.fridge})
@@ -205,10 +288,11 @@ function fixtureOptions(w:World,id:string,f:Interior,v:Fixture){
   list.push(pick('screen',state.open?'Раздвинуть ширму':'Сложить ширму',.5,
    ()=>change(w,v.id,{open:!state.open}),{noise:2,reason:state.open&&!clear?'Место занято':undefined}))
  }
+ if(def.action==='sleep')list.push(pick('sleep','Спать до 4 часов',0,()=>{beginSleep(w,id)},{hands:0,reason:canSleep(w,p)?undefined:'Сон недоступен · проверьте угрозы, раны, груз и припасы'}))
  if(def.action==='rest'||def.action==='sleep'){
   list.push(pick('rest','Передохнуть',2,()=>{
    p.energy=Math.min(100,p.energy+15);note(w,p,'Силы восстановлены · '+Math.ceil(p.energy))
-  },{hands:0,reason:p.energy>=100?'Силы полны':undefined}))
+  },{hands:0,manual:def.action==='sleep',reason:p.energy>=100?'Силы полны':undefined}))
  }
  if(v.binding&&v.binding!=='main'){
   const detail=v.binding==='bed'?'T · Спать до 4 часов':v.binding==='service'?
@@ -217,12 +301,85 @@ function fixtureOptions(w:World,id:string,f:Interior,v:Fixture){
  }
  return list
 }
+/** Real base node uses the existing contextual timing/revision/cancel path.
+ * Only public projection is read to offer choices on the client. */
+function generatorOptions(w:World,id:string):Option[]{
+ const g=generatorPublic(w),p=w.players[id],list:Option[]=[]
+ if(!g||!nearGenerator(w,id))return list
+ const pick=choice(w,p,{id:generatorKey},'Генератор',g.where)
+ const act=(fn:()=>string)=>()=>{const error=fn();if(error)note(w,p,error)}
+ const busy=!freeHands(p)?'Освободите руку':undefined
+ const startReason=!w.power?'Подключите резервный блок':!g.fuelMl?'Нужен дизель':!g.condition?'Генератор неисправен':undefined
+ list.push(pick(g.running?'generator-stop':'generator-start',g.running?'Остановить генератор':'Запустить генератор',.8,
+  act(()=>switchGenerator(w,id,!g.running)),{noise:g.running?2:8,reason:busy||(g.running?undefined:startReason)}))
+ if(!g.running){
+  const reason=busy|| (g.condition>=g.ceiling?'Обслуживание не требуется':!p.bag.tools_04||!p.bag.salvage_16?'Нужны игровой ключ и смазка':undefined)
+  list.push(pick('generator-service','Обслужить генератор',5,act(()=>maintainGenerator(w,id)),{noise:2,manual:true,reason,tool:'Ключ · смазка'}))
+  list.push(pick('generator-remove','Снять генератор',2.5,act(()=>removeGenerator(w,id)),{noise:2,manual:true,
+   reason:busy||(g.fuelMl?'Сначала израсходуйте остаток дизеля':undefined)}))
+ }
+ return list
+}
+export function pumpOptions(w:World,id:string):Option[]{
+ const p=w.players[id],list:Option[]=[]
+ for(const s of reachablePumps(w,id)){
+  const pick=choice(w,p,s,'АЗС · игровая колонка',s)
+  const stocks=(['petrol','diesel'] as FuelGrade[]).filter(g=>s.kinds[g]).map(g=>fuelName(g)+' '+fuelLitres(stationStock(w,s,g))).join(' · ')
+  list.push(pick('fuel-inspect','Осмотреть колонку · '+stocks,0,()=>note(w,p,stocks+' · Наберите в тару через инвентарь'+(!s.kinds.known?' · игровой тип топлива':''),6),{hands:0}))
+  if(s.kinds.petrol)list.push(pick('refuel','Заправить фургон · до 5 л',3,()=>{const error=refuelParkedVan(w,id,s);if(error)note(w,p,error)},{
+   tool:'Бензин · '+fuelLitres(stationStock(w,s,'petrol'))+' осталось',noise:2,manual:true,reason:vanPumpReason(w,id,s)||undefined
+  }))
+ }
+ return list
+}
 export function roomOptions(w:World,id:string){
  const p=w.players[id]
- if(!p||!w.geo?.interiors||w.driver===id||p.track||!p.online)return []
+ if(!p||!w.geo?.interiors||!p.online)return []
+ if(inVan(w,id)){
+  const generation=seatRevision(w),van=w.sites[1],pick=choice(w,p,{id:'vehicle/seats/'+generation},'Места фургона',van)
+  return ([0,1,2] as VanSeat[]).map(seat=>{const occupant=seatOccupant(w,seat),name=occupant?w.players[occupant]?.profile.call??'Занято':'Свободно'
+   return pick('van-seat-'+seat,vanSeatLabel[seat]+' · '+name,0,()=>{if(!switchVanSeat(w,id,seat,generation))note(w,p,'Место изменилось · выберите снова')},{hands:0,manual:true,reason:switchVanSeatReason(w,id,seat)||undefined})
+  })
+ }
+ if(p.track)return []
  const f=floorAt(w,p)
  const list=f?nearbyFixtures(w,p).flatMap(v=>fixtureOptions(w,id,f,v)):[]
+ list.push(...clinicOptions(w,id))
+ const van=w.sites[1],pane=reachableVanWindow(w,id),locked=vanLocked(w),reach=vanLockReach(w,id)
+ if(reach){
+  const generation=lockGeneration(w),pick=choice(w,p,{id:'workshop/van-lock/'+generation},'Замки фургона',pane?vanWindowPoint(w,pane):van)
+  list.push(pick(locked?'van-unlock':'van-lock',locked?'Отпереть фургон ключом':'Запереть фургон ключом',.6,()=>setVanLock(w,id,locked?'unlock':'lock',generation),{manual:true,tool:'Ключ этого фургона',reason:projectedVanKey(w,id)?undefined:'Нужен ключ фургона'}))
+  if(locked&&pane&&vanWindowRead(w,pane).open)list.push(pick('van-unlock-breach','Открыть дверь через повреждённое / открытое стекло',1.2,()=>setVanLock(w,id,'breach',generation),{manual:true}))
+ }
+ if(pane){
+  const row=vanWindowRead(w,pane),label=vanWindowLabel[pane],point=vanWindowPoint(w,pane),pick=choice(w,p,{id:'workshop/van-glass/'+pane+'/'+row.generation},label,point)
+  list.push(pick('van-window-inspect',label+' · '+row.condition+'%',1,()=>inspectVanWindow(w,id,pane),{manual:true,hands:0}))
+  if(row.condition>0){
+   list.push(pick('van-window-toggle',row.open?'Закрыть стекло':'Открыть стекло',.5,()=>toggleVanWindow(w,pane),{manual:true,reason:locked?'Фургон заперт':undefined}))
+   if(!row.open)list.push(pick('van-window-smash','Разбить стекло',.6,()=>damageVanWindow(w,pane,100),{manual:true,hands:2,noise:26}))
+  }
+  list.push(pick('van-window-replace','Заменить стекло',12,()=>replaceSelectedVanWindow(w,id,pane,row.generation),{manual:true,hands:1,tool:'Стекло двери · отвёртка · гаечный ключ',reason:locked?'Фургон заперт':p.bag.auto_20&&p.bag.tools_02&&p.bag.tools_04?undefined:'Нужны стекло, отвёртка и ключ'}))
+ }
+ if(!w.driver&&nearVanRear(w,p)&&visible(w,p,van,false)&&(w.store?w.store.roots['van/trunk']?.open:w.vehicleStatus?.cargoOpen)){
+  const cargo=choice(w,p,{id:'workshop/van-cargo'},'Фургон · задние двери',van)
+  list.push(cargo('van-trunk-close','Закрыть багажник',.5,()=>{if(canReachVehicleBay(w,id,'van/trunk'))closeVehicleBay(w,'van/trunk')},{manual:true}))
+ }
+ if(!locked&&!w.driver&&nearVanHull(w,p)&&visible(w,p,van,false)){
+  const check=choice(w,p,{id:'workshop/van-start'},'Фургон · под капотом',van)
+  list.push(check('van-inspect','Осмотреть пусковые узлы',3,()=>inspectVanStartingGear(w,id,false),{manual:true,tool:'Без инструмента · примерное состояние'}))
+  list.push(check('van-measure','Измерить пусковую цепь',6,()=>inspectVanStartingGear(w,id,true),{manual:true,tool:'Мультиметр · точное измерение',reason:p.bag.tools_16?undefined:'Нужен мультиметр'}))
+  list.push(check('van-cooling','Осмотреть систему охлаждения',3,()=>inspectVanCooling(w,id),{manual:true,tool:'Радиатор · запас ОЖ · следы течи'}))
+  list.push(check('van-body','Осмотреть переднюю часть кузова',3,()=>inspectVanBody(w,id),{manual:true,tool:'Передняя панель · радиатор'}))
+  list.push(check('van-brakes','Осмотреть тормоза',3,()=>inspectVanBrakes(w,id),{manual:true,tool:'Колодки · тормозное усилие'}))
+  list.push(check('van-oil','Осмотреть систему смазки',3,()=>inspectVanOil(w,id),{manual:true,tool:'Ресурс мотора · масло · фильтр'}))
+ }
+ const resident=residentAt(w)
+ if(resident&&nearResident(w,id)){
+  const talk=choice(w,p,{id:residentKey},'Смотритель Лев',resident)
+  list.push(talk('resident-talk','Поговорить с Львом',0,()=>{const speech=talkResident(w,id);if(speech)note(w,p,speech,8)},{hands:0}))
+ }
  for(const wall of localWalls(w,p))list.push(...portalOptions(w,id,wall))
+ list.push(...generatorOptions(w,id),...pumpOptions(w,id))
  for(const v of list)if(v.hands===2&&!v.reason){
   if(p.vital.pressure!==undefined)v.reason='Рука занята · H'
   else if(armPain(p)>=70)v.reason='Сильная травма руки'
@@ -230,8 +387,10 @@ export function roomOptions(w:World,id:string){
  return list.sort((a,b)=>a.dist-b.dist||a.subject.localeCompare(b.subject,'en'))
 }
 export const intentOf=({subject,op,rev}:Intent):Intent=>({subject,op,rev})
+export const exactIntentOf=(option:Option):Intent=>({...intentOf(option),choice:choiceKey(option)})
+const selectedJobs=new WeakMap<object,string>()
 function match(w:World,id:string,intent:Intent){
- return roomOptions(w,id).find(x=>x.subject===intent.subject&&x.op===intent.op&&x.rev===intent.rev)
+ return roomOptions(w,id).find(x=>x.subject===intent.subject&&x.op===intent.op&&x.rev===intent.rev&&(intent.choice===undefined||choiceKey(x)===intent.choice))
 }
 export function cancelRoomJob(w:World,p:Character,reason='Действие прервано'){
  if(!p.job)return
@@ -245,13 +404,21 @@ export function useRoom(w:World,id:string,intent:Intent){
  const option=match(w,id,intent)
  if(!option)return false
  if(option.reason){note(w,p,option.reason);return true}
+ const window=windowOp(option.op)?localWalls(w,p).find(e=>e.id===option.subject&&e.kind===(option.op==='install-door-bolt'?'door':'window')):undefined
+ const reservation=window&&windowOp(option.op)?reserveWindow(w,id,window,option.op):undefined
+ if(windowOp(option.op)&&(!reservation||typeof reservation==='string')){note(w,p,typeof reservation==='string'?reservation:'Преграда недоступна');return true}
+ const stovePlan=option.op==='stove-start'?reserveStove(w,id,option.subject):undefined
+ if(typeof stovePlan==='string'){note(w,p,stovePlan);return true}
  const {x,y,level}=p
  if(option.seconds){
   p.job={...intentOf(option),until:w.t+Math.ceil(option.seconds*20),start:w.t,origin:{x,y,level},damage:p.hp}
+  if(intent.choice!==undefined)selectedJobs.set(p.job,intent.choice)
+  if(reservation&&typeof reservation!=='string')bindWindowJob(p.job,reservation)
+  if(stovePlan)bindStoveJob(p.job,stovePlan)
   if(option.op==='force')event(w,p,'scrape',option.noise)
  }else{
   option.execute()
-  event(w,option.point,'use',option.noise)
+  event(w,option.point,'use',option.noise,option.op==='window'?(option.label.startsWith('Закрыть')?'window-close':'window-open'):option.op)
  }
  return true
 }
@@ -265,22 +432,37 @@ export function workRoom(w:World,id:string,moving:boolean){
  }
  if(job.op==='force'&&(w.t-job.start)%20===0)event(w,p,'scrape',26)
  if(w.t<job.until)return false
- const option=match(w,id,job)
+ const option=match(w,id,{...job,choice:selectedJobs.get(job)})
  if(!option||option.reason){cancelRoomJob(w,p,option?.reason??'До цели не дотянуться');return true}
+ if(windowOp(job.op)){
+  const result=finishWindowJob(w,id,job)
+  if(result){cancelRoomJob(w,p,result);return true}
+  delete p.job;event(w,option.point,'use',option.noise,option.op==='window'?(option.label.startsWith('Закрыть')?'window-close':'window-open'):option.op);return true
+ }
+ if(job.op==='stove-start'){
+  const code=finishStove(w,id,job)
+  if(code){cancelRoomJob(w,p,code);return true}
+  delete p.job;event(w,option.point,'use',option.noise,option.op);return true
+ }
  delete p.job
  option.execute()
- event(w,option.point,'use',option.noise)
+ event(w,option.point,'use',option.noise,option.op==='window'?(option.label.startsWith('Закрыть')?'window-close':'window-open'):option.op)
  return true
 }
-export function defaultRoomOption(w:World,id:string){
- const options=roomOptions(w,id)
+// The two-pane inventory owns ordinary searching and opening storage.
+export const fieldRoomOptions=(options:Option[])=>options.filter(o=>o.op!=='take'&&!(o.op==='shut'&&o.label.startsWith('Открыть')))
+export function defaultRoomOption(w:World,id:string,options=roomOptions(w,id)){
+ options=fieldRoomOptions(options)
  return options.find(o=>!o.manual&&!o.reason)??options.find(o=>!o.manual)??options.find(o=>o.op==='force')
 }
 export function roomPrompt(w:World,id:string,option?:Option){
  const p=w.players[id]
  if(!option)return
+ const details={context:choiceKey(option),detail:option.label,seconds:option.seconds,noise:option.noise,hands:option.hands}
  if(option.op==='force'||option.op==='unlock'&&option.reason)return {
-  label:'Заперто · удерживайте E',run:()=>note(w,p,'Нужен подходящий ключ. Удерживайте E для шумного вскрытия.')}
+  ...details,label:'Заперто · удерживайте E',reason:option.reason??'Нужен подходящий ключ. Выберите способ вскрытия.',
+  run:()=>note(w,p,'Нужен подходящий ключ. Удерживайте E для шумного вскрытия.')}
  const label=option.reason??option.label
- return {label,intent:intentOf(option),run:()=>useRoom(w,id,option)}
+ return {...details,label,reason:option.reason,intent:exactIntentOf(option),run:()=>useRoom(w,id,exactIntentOf(option))}
 }
+

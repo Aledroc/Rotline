@@ -1,3 +1,4 @@
+import {infectedRenderer} from '../infected/art.ts'
 import assert from 'node:assert/strict'
 import {randomUUID} from 'node:crypto'
 import {district,spawnHero} from '../sim.ts'
@@ -19,10 +20,14 @@ await playtest({world,port:5257},async({open,read})=>{
   if(packet.key==='hit')captured.push(packet)
  }))
  await view.enter()
+ const art=infectedRenderer()
  const click=async()=>{
   const p=view.me,z=view.world.mobs[0],k=21
-  const x=640+k*(z.x-p.x+z.y-p.y)-.25*k
-  const y=360+k*((z.x-p.x)-(z.y-p.y))/2-.45*k
+  art.observe(view.world.mobs,view.world.t)
+  const part=art.parts(z,view.world.t,0).find(q=>q.zone==='leftLeg')
+  assert.ok(part,'left leg exists in visible pose')
+  const x=640+k*(z.x-p.x+z.y-p.y+part.x)
+  const y=360+k*((z.x-p.x)-(z.y-p.y))/2+part.y*k
   await page.mouse.click(x,y)
  }
  await click()

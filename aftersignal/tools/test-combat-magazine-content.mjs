@@ -16,7 +16,7 @@ const spare=grant(world,id,'ammo_08');grant(world,id,'ammo_01',4)
 await playtest({world,port:5285},async({open})=>{
  const view=await open('magazine-content',id),page=view.page
  await page.keyboard.press('i')
- await page.locator('#kitList [data-id="'+spare.id+'"]').click()
+ await page.locator('#kit [data-id="'+spare.id+'"]').click()
  await page.locator('#kitDetail').filter({hasText:'0 / 12'}).waitFor()
  const before=view.receipts.length
  await page.getByRole('button',{name:'Снарядить магазин'}).click()
@@ -32,7 +32,7 @@ await playtest({world,port:5285},async({open})=>{
  await view.wait(p=>p.ammo===5&&!p.reloading,'установка снаряжённого магазина')
  await page.keyboard.press('i')
  await view.wait(()=>view.inventory.items.find(v=>v.id===old.id)?.magRounds===2,'старый магазин сохранил патроны')
- await page.locator('#kitList [data-id="'+old.id+'"]').click()
+ await page.locator('#kit [data-id="'+old.id+'"]').click()
  await page.locator('#kitDetail').filter({hasText:'2 / 12'}).waitFor()
  const beforeEmpty=view.receipts.length
  await page.getByRole('button',{name:'Извлечь патроны'}).click()

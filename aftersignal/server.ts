@@ -1,3 +1,7 @@
+import {Parties} from './network/party.ts'
+import {partySpawn} from './network/party-spawn.ts'
+import {landingAnchor,landingPreview} from './worldgen/landing.ts'
+import {inVan,passengerSeat} from './worldgen/van-seats.ts'
 import {defaultRules,parseRules,type Rules} from './survival/model.ts'
 import {healthView,startAid} from './survival/aid.ts'
 import {disconnect,successor} from './survival/lifecycle.ts'
@@ -5,7 +9,12 @@ import {decodeProfile} from './characters/creation.ts'
 import {pickBonus,staffInfo} from './characters/growth.ts'
 import {limited,type Profile} from './characters/catalog.ts'
 import {commonFrame,worldFrame} from './inventory/public.ts'
+import {localMotionGrant} from './network/local-motion-grant.ts'
+import {predictionBackoff,predictionDeadline} from './network/prediction-budget.ts'
+import {parkVan} from './worldgen/van-control.ts'
+import {vanVelocity} from './worldgen/van-dynamics.ts'
 import {isHitZone} from './infected/body.ts'
+import {corpseProjection} from './infected/corpses.ts'
 import {beginInventory,byCommand,stopInventory,validRequest} from './inventory/commands.ts'
 import {view as inventoryView} from './inventory/access.ts'
 import {reloadSources} from './inventory/reload-sources.ts'
@@ -21,19 +30,38 @@ import type {Scene} from './worldgen/scene.ts'
 import {dropCargo} from './campaign.ts'
 import {regions,revision} from './regions.ts'
 import {createServer} from 'node:http'
-import {existsSync,readFileSync,writeFileSync,unlinkSync} from 'node:fs'
-import {replaceSave} from './replace-save.ts'
-import {nextTick} from './tick-clock.ts'
+import {existsSync,readFileSync,writeFileSync,renameSync,unlinkSync} from 'node:fs'
 import {WebSocketServer} from 'ws'
-import {createServer as vite} from 'vite'
+import {serve} from './http-static.ts'
 import {locationKey,legacyLocationKey} from "./earth.ts"
-import {cfg,give,answer,lootRequest,doorRequest,district,spawnHero,stepRoom,action,type Input,type World} from './sim.ts'
+import {cfg,give,answer,lootRequest,doorRequest,district,spawnHero,stepRoom,clear,action,visible,matchesPrimaryContext,type Input,type World} from './sim.ts'
+import {traversable,passageRevision,sceneOf} from './worldgen/scene.ts'
 import {advancePopulationClock} from './infected/population.ts'
-const app=process.env.SIM_ONLY?undefined:await vite({server:{fs:{deny:['**/*.osm.pbf','**/*world.json*','**/.env*','**/.git/**']},middlewareMode:true,hmr:false,ws:{port:Number(process.env.PORT||5173)+10000,host:'127.0.0.1'}},appType:'spa'})
+import {createTickProfiler} from './profiling/tick.ts'
+import {makeSimDetail,simStages} from './profiling/sim-detail.ts'
+import {FrameFlow} from './network/frame-flow.ts'
+import {roomSnapshots} from './network/snapshots.ts'
+import {interestGroups,roomInterests,selectInterest,type InterestViewer} from './network/interest.ts'
+import {periodicCheckpoints} from './persistence/checkpoints.ts'
+import {installSocketLeases,leaseOptions,defaultLease} from './network/socket-lease.ts'
+import {profileDecision,receiveProfileProof,rejectProof} from './network/profile-auth.ts'
+import type {ProfileAccess} from './network/profile-proof.ts'
+const profiler=createTickProfiler()
+const profileSim=process.env.ROTLINE_PROFILE_SIM==='1'
+// 0/omitted means no fixed admission cap. A host may impose a measured capacity.
+const roomCapacity=Number(process.env.ROTLINE_ROOM_LIMIT??0)
+// Legacy UUID knowledge is not ownership. Explicit claiming is OFF by default.
+const allowLegacyProfileClaim=process.env.ROTLINE_ALLOW_LEGACY_PROFILE_CLAIM==='1'
+if(!Number.isSafeInteger(roomCapacity)||roomCapacity<0)throw Error('ROTLINE_ROOM_LIMIT must be a non-negative integer')
+const production=process.env.NODE_ENV==='production'
+const app=production||process.env.SIM_ONLY?undefined:await (await import('vite')).createServer({server:{fs:{deny:['**/*.osm.pbf','**/*world.json*','**/.env*','**/.git/**']},middlewareMode:true,hmr:false,ws:{port:Number(process.env.PORT||5173)+10000,host:'127.0.0.1'}},appType:'spa'})
 const points=directory(process.env.SAVE||'world.json')
+const parties=new Parties()
 const server=createServer(async (req,res)=>{
- const url=new URL(req.url||'/','http://localhost')
+ let url:URL
+ try{url=new URL(req.url||'/','http://localhost')}catch{res.writeHead(400).end();return}
  if(url.pathname==='/world-point'){await points(req,res,url);return}
+ if(url.pathname==='/party'){await parties.http(req,res,validPlace);return}
  if(url.pathname==='/world-rules'){
   const key=url.searchParams.get('region')||''
   if(!validPlace(key)){res.writeHead(400).end();return}
@@ -49,18 +77,25 @@ const server=createServer(async (req,res)=>{
  }
  if(url.pathname==='/region-preview'){
   const key=url.searchParams.get('region')||''
-  if(!known(key)){res.writeHead(404).end();return}
+  if(!identify(key)||!validPlace(key)){res.writeHead(404).end();return}
   try{
    const scene=await loadScene(key)
    res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'private, max-age=3600'})
-   res.end(JSON.stringify(scene.map.overview))
-  }catch(error){console.error('Не загружена обзорная карта',error);res.writeHead(503).end()}
+   res.end(JSON.stringify(landingPreview(scene)))
+  }catch(error){
+   const e=error as Error&{code?:string}
+   if(!identify(key)?.dynamic)console.error('Не загружена обзорная карта',error)
+   res.writeHead(503,{'Content-Type':'application/json','Cache-Control':'no-store'}).end(JSON.stringify({error:identify(key)?.dynamic?e.message:'Не удалось загрузить карту'}))
+  }
   return
  }
+ if(production){serve(req,res,url.pathname);return}
  if(app)app.middlewares(req,res)
  else res.writeHead(404).end()
 })
 const sockets=new WebSocketServer({server,path:'/play',maxPayload:1024,perMessageDeflate:{threshold:1024,serverNoContextTakeover:true}})
+installSocketLeases(sockets,leaseOptions(Number(process.env.ROTLINE_WS_LEASE_PROBE_MS??defaultLease.probeMs),
+ Number(process.env.ROTLINE_WS_LEASE_TIMEOUT_MS??defaultLease.timeoutMs)))
 function validPlace(key:string){
  if(!key||Object.hasOwn(regions,key))return true
  if(!/^[a-z0-9.,~-]{1,60}$/.test(key))return false
@@ -80,52 +115,141 @@ function room(key:string,scene?:Scene,rule?:Rules){
 const {file,journal,latest}=files(key)
 const exists=existsSync(latest)
 const w:World=exists?restore(JSON.parse(readFileSync(latest,'utf8')),key,scene):district(key,scene,rule??defaultRules(key))
+scene=sceneOf(w)
 if(rule&&!exists)w.rules=rule
 initialize(w)
-function spawn(role:string,profile?:Profile){
- if(scene)return spawnHero(w,role,inputs.size,profile)
- const p=spawnHero(w,role,inputs.size,profile)
- p.x+=([0,-1.15,1.15,0][inputs.size]||0)
- if(inputs.size===3)p.y+=.9
- return p
+function spawn(role:string,profile?:Profile,preferred?:import('./worldgen/scene.ts').Position){
+ const index=inputs.size,p=spawnHero(w,role,index,profile)
+ if(!scene){p.x+=([0,-1.15,1.15,0][index]||0);if(index===3)p.y+=.9}
+ const base=preferred?{x:preferred.x,y:preferred.y,level:preferred.level??0}:{x:p.x,y:p.y,level:p.level}
+ const occupied=Object.values(w.players).filter(actor=>actor.online&&!actor.vital.deceased)
+ const free=(q:typeof base)=>clear(w,q)&&(!scene||traversable(scene,w,base,q,'walk'))&&
+  occupied.every(actor=>actor.level!==q.level||Math.hypot(actor.x-q.x,actor.y-q.y)>=.7)&&
+  w.mobs.every(mob=>(mob.level??0)!==q.level||Math.hypot(mob.x-q.x,mob.y-q.y)>=2)
+ if(free(base))return Object.assign(p,base)
+ // Preserve four existing canonical slots; for larger groups look for a nearby reachable free point.
+ for(let radius=1.2;radius<=36;radius+=1.2){
+  const count=Math.max(8,Math.ceil(2*Math.PI*radius/1.2))
+  for(let n=0;n<count;n++){
+   const angle=2*Math.PI*(n+(index%8)/8)/count
+   const q={x:base.x+radius*Math.cos(angle),y:base.y+radius*Math.sin(angle),level:base.level}
+   if(free(q))return Object.assign(p,q)
+  }
+ }
+ return undefined
 }
 const inputs=new Map<string,Input>()
+const checkpoints=periodicCheckpoints(file,{
+ completed:ms=>profiler?.sample('checkpointAsync',ms),
+ failed:error=>console.error('Не записана периодическая копия мира',error)
+})
 function commit(path:string){
- writeFileSync(path+'.tmp',JSON.stringify(w),{flush:true})
- replaceSave(path)
+ const started=profiler?performance.now():0
+ const data=JSON.stringify(w)
+ if(profiler)profiler.sample('serialize',performance.now()-started)
+ const writing=profiler?performance.now():0
+ writeFileSync(path+'.tmp',data,{flush:true})
+ renameSync(path+'.tmp',path)
+ if(profiler)profiler.sample('write',performance.now()-writing)
 }
 function save(){
+ checkpoints.invalidate()
  commit(file)
  if(existsSync(journal))unlinkSync(journal)
 }
 let dirty=false
 let lastWall=performance.now()
 const clients=new Map<import('ws').WebSocket,string>()
+const profileAccess=new WeakMap<import('ws').WebSocket,ProfileAccess>()
+const flowClients=new Map<import('ws').WebSocket,FrameFlow>()
+const compactClients=new WeakSet<import('ws').WebSocket>()
+const interestClients=new Set<import('ws').WebSocket>()
+const interestSent=new WeakMap<import('ws').WebSocket,string>()
+const interests=roomInterests()
+const motionClients=new WeakSet<import('ws').WebSocket>()
+const corpseClients=new WeakMap<import('ws').WebSocket,{projection:ReturnType<typeof corpseProjection>,radius:number}>()
+const noGraspTargets=new Set<string>()
+let motionClientCount=0,predictionBackoffUntil=0
+const snapshotSent=new WeakMap<import('ws').WebSocket,number>()
+const snapshots=roomSnapshots()
 // Номера команд относятся только к текущему соединению и никогда не попадают в мир.
 const applied=new WeakMap<import('ws').WebSocket,number>()
+const ackAt=profiler?new WeakMap<import('ws').WebSocket,number>():undefined,ackSent=profiler?new WeakMap<import('ws').WebSocket,number>():undefined
+const heartbeatAt=new WeakMap<import('ws').WebSocket,number>()
 const screens=new WeakMap<import('ws').WebSocket,{open:boolean,rev:number,seq:number,waiting:Set<string>,journal:boolean,edition:number,health:boolean,who:string,zone:number,nextHealth:number,viewSeq:number}>()
-function join(ws:import('ws').WebSocket,req:import('node:http').IncomingMessage){
+function join(ws:import('ws').WebSocket,req:import('node:http').IncomingMessage,proofHash?:string){
  const url=new URL(req.url!,'http://localhost'),id=url.searchParams.get('id')||''
- if(!/^[a-f0-9-]{36}$/.test(id)||inputs.has(id)||inputs.size>=4){ws.close(4001);return}
+ if(!/^[a-f0-9-]{36}$/.test(id)){ws.close(4001);return}
+ const access=profileDecision(!!w.players[id],w.profileProofs?.[id],proofHash)
+ if(access==='reject'){rejectProof(ws);return}
+ const partyFlag=url.searchParams.get('party'),party=partyFlag==='1'?parties.admission(id,proofHash,key):undefined
+ if(partyFlag!==null&&(partyFlag!=='1'||access==='legacy'||!party&&!w.players[id])){ws.close(4008,'Group verification failed');return}
+ if(inputs.has(id)||(roomCapacity>0&&inputs.size>=roomCapacity)){ws.close(4001);return}
  if(url.searchParams.has('mode')&&(url.searchParams.get('mode')!==w.rules.mode||url.searchParams.get('spread')!==w.rules.spread)){
   ws.close(4005,'Rules changed');return
  }
  const code=url.searchParams.get('build')
  const build=!w.players[id]&&code?decodeProfile(code,limited(key)):undefined
  if(!w.players[id]&&code!==null&&!build){ws.close(4004,'Invalid build');return}
- const p=w.players[id]??=spawn(build?.role??(url.searchParams.get('role')==='medic'?'medic':'mechanic'),build)
+ let p=w.players[id]
+ if(!p){
+  const role=build?.role??(url.searchParams.get('role')==='medic'?'medic':'mechanic')
+  const friends=party?parties.friends(party):[]
+  if(party&&!friends.length&&!parties.isLeader(party)){ws.close(4008,'Wait for an online group friend');return}
+  const near=friends.length?partySpawn(w,scene,friends):undefined
+  if(friends.length&&!near){ws.close(4006,'No safe spawn near group');return}
+  // A verified online friend is stronger than an optional globe choice.
+  const landing=url.searchParams.get('landing'),preferred=!near&&landing&&scene?landingAnchor(scene,landing):undefined
+  if(!near&&landing&&!preferred){ws.close(4006,'Selected landing unavailable');return}
+  const created=near?Object.assign(spawnHero(w,role,inputs.size,build),near):spawn(role,build,preferred)
+  if(!created){ws.close(4006,'No safe spawn');return}
+  p=w.players[id]=created
+ }
+ // New modern actors bind only once. The existing dirty=true critical save
+ // precedes commonFrame in step(), so the new digest and actor are durably
+ // committed together before any public roster or protected access receipt.
+ if(access==='register')(w.profileProofs??={})[id]=proofHash!
+ if(proofHash)profileAccess.set(ws,{state:access==='legacy'?'legacy':'protected',mayClaim:access==='legacy'&&allowLegacyProfileClaim})
  readyActor(w,id)
  clients.set(ws,id)
+ if(url.searchParams.get('snapshot')==='1'&&process.env.ROTLINE_SNAPSHOT_DELTA!=='0'){
+  compactClients.add(ws)
+  if(url.searchParams.get('flow')==='1'&&url.searchParams.get('control')==='2'&&process.env.ROTLINE_FRAME_FLOW!=='0')flowClients.set(ws,new FrameFlow())
+  if(scene&&w.geo&&url.searchParams.get('aoi')==='1'&&process.env.ROTLINE_INTEREST_AOI!=='0')interestClients.add(ws)
+ }
+ if(url.searchParams.get('corpses')==='1'&&process.env.ROTLINE_CORPSE_VISUALS!=='0')corpseClients.set(ws,{projection:corpseProjection(Number.parseInt(id.slice(-2),16)||0),radius:96})
  const screen={open:false,rev:-1,seq:0,waiting:new Set<string>(),journal:false,edition:-1,health:false,who:id,zone:-1,nextHealth:0,viewSeq:0}
  screens.set(ws,screen)
  p.online=true;p.aiming=false;dirty=true
+ if(party)parties.activate(party,ws,p.profile)
+ else if(partyFlag==='1')parties.missing(ws)
  const tiles=scene?streamState():undefined
  inputs.set(id,{x:0,y:0,run:false,slow:false,tiles})
+ const heartbeat=url.searchParams.get('control')==='2'
+ const predicts=heartbeat&&url.searchParams.get('motion')==='1'&&process.env.ROTLINE_LOCAL_PREDICTION!=='0'
+ if(heartbeat)heartbeatAt.set(ws,performance.now())
+ if(predicts){motionClients.add(ws);motionClientCount++}
  let last=-1,lastRoute=-5
  ws.on('message',raw=>{
+ if(clients.get(ws)!==id)return
  try{
  const message=JSON.parse(raw.toString())
  if(!message||typeof message!=='object')return
+ if(message.type==='ProfileClaim'){
+  // Legacy claims are opt-in and not proof of previous ownership.
+  if(proofHash&&allowLegacyProfileClaim&&message.confirm===true&&w.profileProofs?.[id]===undefined){
+   (w.profileProofs??={})[id]=proofHash;dirty=true
+   profileAccess.set(ws,{state:'protected',mayClaim:false})
+  }
+  return
+ }
+ if(message.type==='PartyRefresh'){
+  if(profileDecision(true,w.profileProofs?.[id],proofHash)==='protected')parties.refresh(ws,id,proofHash,w.region,p.profile)
+  else ws.send(JSON.stringify({party:null,partyNotice:'Требуется защищённый профиль'}));return
+ }
+ if(message.type==='PartyLeave'){parties.leaveSocket(ws);return}
+ if(message.type==='FrameAck'){flowClients.get(ws)?.acknowledge(message.frameAck);return}
+ if(message.type==='SnapshotRefresh'){if(compactClients.has(ws)){snapshotSent.delete(ws);interestSent.delete(ws);flowClients.get(ws)?.refresh()}corpseClients.get(ws)?.projection.reset();return}
  const {x,y,run,slow,key,loot,head,item,serial,door}=message
  if(message.type==='Health'){
   screen.health=message.open===true;screen.nextHealth=0
@@ -198,16 +322,22 @@ function join(ws:import('ws').WebSocket,req:import('node:http').IncomingMessage)
  }
  if(!Number.isFinite(x)||!Number.isFinite(y)||Math.abs(x)+Math.abs(y)>10000)return
  const seq=message.inputSeq
+ if(heartbeat&&!key&&seq===undefined)return
  if(seq!==undefined&&(!Number.isSafeInteger(seq)||seq<1||seq<=(applied.get(ws)??0)))return
  const control=inputs.get(id)!
- control.resist=message.resist===true
- control.autoResist=message.autoResist===true
+ if(!key||!heartbeat){
+  control.resist=message.resist===true
+  control.autoResist=message.autoResist===true
+ }
  if(!key){
-  p.aiming=message.aiming===true
+  if(heartbeat){heartbeatAt.set(ws,performance.now());flowClients.get(ws)?.acknowledge(message.frameAck)}
+  p.aiming=passengerSeat(w,id)===undefined&&message.aiming===true
   if(p.aiming&&Number.isFinite(message.aimX)&&Number.isFinite(message.aimY)&&Math.abs(message.aimX)+Math.abs(message.aimY)<=10000&&(message.aimX||message.aimY))p.aimYaw=Math.atan2(message.aimY,message.aimX)
  }
- if(typeof message.viewRadius==='number'&&Number.isFinite(message.viewRadius))
+ if((!key||!heartbeat)&&typeof message.viewRadius==='number'&&Number.isFinite(message.viewRadius)){
   control.viewRadius=Math.max(256,Math.min(2048,message.viewRadius))
+  const bodyView=corpseClients.get(ws);if(bodyView)bodyView.radius=message.viewRadius
+ }
  if(key==='KeyP'){if(last!==w.t&&typeof item==='string'){give(w,id,item);last=w.t}return}
  if(key==='KeyY'||key==='KeyN'){
  if(!inputs.get(id)?.run&&answer(w,id,serial,key==='KeyY')){
@@ -218,10 +348,16 @@ function join(ws:import('ws').WebSocket,req:import('node:http').IncomingMessage)
  if(key==='RoomUse'){
   const intent=message.intent
   if(!scene||!intent||typeof intent.subject!=='string'||typeof intent.op!=='string'||
-   !Number.isSafeInteger(intent.rev)||last===w.t||!useRoom(w,id,intent)){
+   !Number.isSafeInteger(intent.rev)||intent.choice!==undefined&&(typeof intent.choice!=='string'||intent.choice.length>2048)||last===w.t||!useRoom(w,id,intent)){
    ws.send(JSON.stringify({conflict:'room'}));return
   }
   dirty=true;last=w.t;return
+ }
+ // New clients bind the primary interaction selected at keydown/click.
+ // Legacy KeyE clients retain the existing door/loot guards. This is only
+ // a compare-and-reject: actions and all reach/revision rules stay server-owned.
+ if(key==='KeyE'&&message.context!==undefined&&!matchesPrimaryContext(w,id,message.context)){
+  ws.send(JSON.stringify({conflict:'context'}));return
  }
  if(key==='KeyE'&&door){
  const expected=doorRequest(w,id)
@@ -239,39 +375,96 @@ function join(ws:import('ws').WebSocket,req:import('node:http').IncomingMessage)
  if(key){
   if(last===w.t)return
   if(key==='hit')control.run=false
-  action(w,id,key,{x,y},head===true,isHitZone(message.hitZone)?message.hitZone:undefined,Math.random,key==='KeyR'?message.reloadSource:undefined);dirty=true;last=w.t
+  const appliedAction=action(w,id,key,{x,y},head===true,isHitZone(message.hitZone)?message.hitZone:undefined,Math.random,key==='KeyR'?message.reloadSource:undefined,key==='KeyE'?message.context:undefined)
+  if(appliedAction===false){ws.send(JSON.stringify({conflict:'context'}));return}
+  dirty=true;last=w.t
  }else inputs.set(id,{x,y,run:!!run,slow:!!slow,quiet:message.quiet===true,resist:control.resist,autoResist:control.autoResist,viewRadius:control.viewRadius,tiles})
- if(seq!==undefined)applied.set(ws,seq)
+ if(seq!==undefined){applied.set(ws,seq);if(ackAt)ackAt.set(ws,performance.now())}
  }catch(error){
   if(!(error instanceof SyntaxError))console.error('Ошибка обработки команды',error)
   return
  }
  })
- ws.on('close',()=>{stopInventory(w,id);disconnect(w,id);clients.delete(ws);inputs.delete(id);p.online=false;p.aiming=false;p.wake=0;delete p.job;delete p.push;w.offers=w.offers.filter(o=>o.from!==id&&o.to!==id);dropCargo(w,id);if(w.driver===id)w.driver='';save();if(!clients.size)rooms.delete(key)})
+ ws.once('close',()=>{if(clients.get(ws)!==id)return;parties.disconnect(ws);flowClients.delete(ws);interestClients.delete(ws);interestSent.delete(ws);if(interestClients.size<2)interests.reset();if(motionClients.delete(ws))motionClientCount--;stopInventory(w,id);disconnect(w,id);clients.delete(ws);inputs.delete(id);p.online=false;p.aiming=false;p.wake=0;delete p.job;delete p.push;w.offers=w.offers.filter(o=>o.from!==id&&o.to!==id);dropCargo(w,id);if(w.driver===id)w.driver='';save();if(!clients.size)rooms.delete(key)})
 }
 function step(){
  if(!inputs.size)return
+ // A final parked vehicle pose/fuel is a durable gameplay boundary. Capture
+ // before watchdog parking and flush only the transition, never driving ticks.
+ const wasRolling=!!w.geo&&Math.abs(w.sites[1].speed??0)>0
  const now=performance.now()
- const interval=now-lastWall
- const measure=process.env.ROTLINE_TIMING==='1'&&process.send
+ for(const [ws,id] of clients){
+  const at=heartbeatAt.get(ws)
+  if(at===undefined||now-at<250)continue
+  const d=inputs.get(id)
+  if(!d)continue
+  d.x=d.y=0;d.run=d.slow=d.quiet=d.resist=false
+  if(w.driver===id)parkVan(w)
+  w.players[id].aiming=false
+ }
  advancePopulationClock(w,now-lastWall)
  lastWall=now
  const prev=w.t,hadProjectiles=w.projectiles.length>0
  const hasWork=Object.values(w.players).filter(p=>p.job||p.packing||p.vital.job)
  const version=w.store!.rev,life=w.settlement.changes
- stepRoom(w,inputs)
+ const simulationStart=profiler?performance.now():0
+ const detail=profiler&&profileSim?makeSimDetail():undefined
+ stepRoom(w,inputs,detail)
+ if(wasRolling&&!w.sites[1].speed)dirty=true
+ if(profiler){
+  profiler.sample('simulation',performance.now()-simulationStart)
+  if(detail)for(const name of simStages)profiler.sample(`sim.${name}`,detail[name])
+ }
  if(hadProjectiles||life!==w.settlement.changes||hasWork.some(p=>!p.job&&!p.packing&&!p.vital.job)||version!==w.store!.rev)dirty=true
- const simulated=measure?performance.now():0
- const saving=dirty||Math.floor(prev/20)!==Math.floor(w.t/20)
- if(saving){save();dirty=false}
- const saved=measure?performance.now():0
+ if(dirty){
+  const saveStart=profiler?performance.now():0
+  save();dirty=false
+  if(profiler)profiler.sample('checkpoint',performance.now()-saveStart)
+ }else if(Math.floor(prev/20)!==Math.floor(w.t/20)){
+  // Ordinary progress snapshot may flush off the event loop; WAL and critical
+  // changes still synchronously commit above. Never remove WAL asynchronously.
+  const snapshotStart=profiler?performance.now():0
+  const data=JSON.stringify(w)
+  if(profiler)profiler.sample('serialize',performance.now()-snapshotStart)
+  checkpoints.schedule(data)
+  if(profiler)profiler.sample('checkpoint',performance.now()-snapshotStart)
+ }
+ const commonStart=profiler?performance.now():0
  const msg=commonFrame(w)
+ let compactEnabled=false
+ for(const ws of clients.keys())if(compactClients.has(ws)){compactEnabled=true;break}
+ const snapshot=snapshots.capture(msg,w.t,compactEnabled,interestClients.size>1,flowClients.size>0)
+ // Only negotiated, ready clients participate. Use the already-authoritative
+ // player position and existing conservative viewport radius; never trust a
+ // requested list of IDs. A large/unknown viewport or group overflow stays global.
+ let interestFrames:ReturnType<typeof interests.capture>|undefined
+ if(snapshot&&interestClients.size>1){
+  const viewers:InterestViewer[]=[]
+  for(const ws of interestClients){
+   const id=clients.get(ws),p=id?w.players[id]:undefined
+   if(id&&p&&ws.readyState===1&&ws.bufferedAmount<65536)viewers.push({id,x:p.x,y:p.y,radius:inputs.get(id)?.viewRadius})
+  }
+  const chosen=interestGroups(snapshot.mobs,viewers)
+  const budget=chosen.length?snapshot.interestBudget():undefined
+  if(budget)interestFrames=interests.capture(chosen,w.t,budget)
+  else interests.reset()
+  if(process.env.ROTLINE_PROFILE_AOI_DIAG==='1'&&w.t%20===0)console.log('ROTLINE_INTEREST_DIAG '+JSON.stringify({tick:w.t,clients:interestClients.size,viewers:viewers.length,radii:viewers.filter(v=>v.radius!==undefined).length,groups:chosen.map(g=>g.mobs.length),budget,frames:interestFrames?.size??0}))
+ }
+ if(profiler)profiler.sample('frame',performance.now()-commonStart)
+ const networkStart=profiler?performance.now():0
+ const deadline=motionClientCount?predictionDeadline(now,performance.now(),predictionBackoffUntil):undefined
+ const graspTargets=deadline!==undefined?new Set<string>():noGraspTargets
+ if(deadline!==undefined)for(const m of w.mobs)if(m.grasp)graspTargets.add(m.grasp.target)
  for(const [ws,id] of clients){
+  if(profiler&&ws.readyState===1)profiler.sample('socketQueuedBytes',ws.bufferedAmount)
   if(ws.readyState!==1||ws.bufferedAmount>=65536)continue
+  const access=profileAccess.get(ws)
+  if(access){ws.send(JSON.stringify({profileAccess:access}));profileAccess.delete(ws)}
   const input=inputs.get(id)!
   if(scene&&input.tiles){
-   const p=w.players[id],len=Math.hypot(input.x,input.y)||1
-   const packet=tilesMessage(scene,input.tiles,{x:p.x,y:p.y,driving:w.driver===id,vx:12*input.x/len,vy:12*input.y/len})
+   const p=w.players[id],len=Math.hypot(input.x,input.y)||1,driving=inVan(w,id)
+   const velocity=driving?vanVelocity(w.sites[1]):undefined,rolling=velocity&&Math.hypot(velocity.x,velocity.y)>.05
+   const packet=tilesMessage(scene,input.tiles,{x:p.x,y:p.y,driving,vx:rolling?velocity!.x:12*input.x/len,vy:rolling?velocity!.y:12*input.y/len})
    if(packet)ws.send(packet)
    if(input.tiles.warning)ws.send(JSON.stringify({boundary:true}))
   }
@@ -293,22 +486,47 @@ function step(){
    ws.send(JSON.stringify({inventory:inventoryView(w,id)}))
    screen.rev=w.store!.rev
   }
-  ws.send(worldFrame(w,id,msg,applied.get(ws)))
+  const frameStart=profiler?performance.now():0
+  const bodyView=corpseClients.get(ws)
+  if(bodyView){
+   const revision=w.geo?passageRevision(w):w.sites.map(s=>+s.open).join('')
+   const packet=bodyView.projection.update(w.store,w.players[id],bodyView.radius,revision,scene,(a,b)=>visible(w,a,b),w.t)
+   if(packet){ws.send(packet);profiler?.wire(Buffer.byteLength(packet))}
+  }
+  const flow=flowClients.get(ws)
+  if(flow){profiler?.sample('flowPending',flow.pending());if(!flow.canSend()){profiler?.sample('flowSkipped',1);continue}}
+  const delta=compactClients.has(ws)&&snapshot
+  let prefix=msg
+  if(delta){
+   const tick=snapshotSent.get(ws)
+   if(interestClients.has(ws)){
+    const selected=selectInterest(delta,tick===undefined?undefined:{tick,group:interestSent.get(ws)},interestFrames?.get(id))
+    prefix=selected.prefix
+    if(selected.group)interestSent.set(ws,selected.group)
+    else interestSent.delete(ws)
+   }else prefix=delta.compactFor(tick)??delta.full
+  }
+  const ack=applied.get(ws),grantAt=deadline!==undefined&&motionClients.has(ws)?performance.now():Infinity
+  const motion=deadline!==undefined&&grantAt<deadline&&grantAt-(heartbeatAt.get(ws)??-Infinity)<250?localMotionGrant(w,id,input,ack,graspTargets):undefined
+  const frame=worldFrame(w,id,prefix,ack,roomCapacity,motion)
+  if(profiler){profiler.sample('frame',performance.now()-frameStart);profiler.wire(Buffer.byteLength(frame))}
+  if(profiler&&ack!==undefined&&ackSent?.get(ws)!==ack){const at=ackAt?.get(ws);if(at!==undefined)profiler.sample('inputToFrame',performance.now()-at);ackSent?.set(ws,ack)}
+  ws.send(frame)
+  flow?.sent(w.t)
+  if(delta)snapshotSent.set(ws,w.t)
  }
- if(measure&&process.connected){
-  const end=performance.now()
-  process.send!({interval,simulation:simulated-now,save:saving?saved-simulated:null,
-   dispatch:end-saved,tick:end-now})
- }
+ if(profiler){profiler.sample('network',performance.now()-networkStart);if(snapshot){profiler.sample('snapshotComparisons',snapshot.stats.comparisons);profiler.sample('snapshotChains',snapshot.stats.chains)}}
+ if(motionClientCount)predictionBackoffUntil=predictionBackoff(now,performance.now(),predictionBackoffUntil)
 
 }
-return {join,step,rules:w.rules}
+return {join,step,rules:w.rules,load:()=>({clients:clients.size,mobs:w.mobs.length})}
 }
 
 const rooms=new Map<string,ReturnType<typeof room>>()
 sockets.on('connection',async(ws,req)=>{
  const url=new URL(req.url!,'http://localhost'),key=url.searchParams.get('region')||''
  if(!validPlace(key)){ws.close(4002);return}
+ if(url.searchParams.has('party')&&(url.searchParams.get('party')!=='1'||url.searchParams.get('auth')!=='1')){ws.close(4008,'Group verification failed');return}
  const spot=identify(key)
  const rules=parseRules(url.searchParams.get('mode'),url.searchParams.get('spread'))
  if(!rules&&(url.searchParams.has('mode')||url.searchParams.has('spread'))){ws.close(4005);return}
@@ -316,22 +534,31 @@ sockets.on('connection',async(ws,req)=>{
  try{
  if(!rooms.has(key)&&!existsSync(files(key).latest)&&(!/^[a-f0-9-]{36}$/.test(url.searchParams.get('id')??'')||
     code!==null&&!decodeProfile(code,limited(key)))){ws.close(code!==null?4004:4001);return}
+  const proof=await receiveProfileProof(ws,url.searchParams.get('auth'))
+  if(proof===null||ws.readyState!==1)return
   const scene=spot&&!rooms.has(key)?await loadScene(key):undefined
   if(ws.readyState!==1)return
   if(!rooms.has(key))rooms.set(key,room(key,scene,rules))
-  rooms.get(key)!.join(ws,req)
+  const active=rooms.get(key)!;active.join(ws,req,proof)
+  if(!active.load().clients&&rooms.get(key)===active)rooms.delete(key)
  }catch(error){
   console.error('Ошибка загрузки мира',error)
   ws.close(4003,'Region unavailable')
  }
 })
-const period=process.env.SIM_ONLY && process.env.FAST_TEST ? 6 : 1000/cfg.hz
-let deadline=performance.now()+period
-function runTick(){
- for(const r of rooms.values())r.step()
- const finished=performance.now()
- deadline=nextTick(deadline,finished,period)
- setTimeout(runTick,Math.ceil(deadline-finished))
-}
-setTimeout(runTick,period)
-server.listen(Number(process.env.PORT||5173),'127.0.0.1',()=>console.log('После сигнала • http://127.0.0.1:'+ (process.env.PORT||5173)))
+setInterval(()=>{
+ const started=profiler?performance.now():0
+ let clients=0,mobs=0
+ for(const r of rooms.values()){
+  r.step()
+  if(profiler){const load=r.load();clients+=load.clients;mobs+=load.mobs}
+ }
+ if(profiler&&rooms.size){profiler.population(rooms.size,clients,mobs);profiler.tick(performance.now()-started)}
+},process.env.SIM_ONLY && process.env.FAST_TEST ? 6 : 1000/cfg.hz)
+const port=Number(process.env.PORT||process.env.SERVER_PORT||(production?10178:5173))
+const host=process.env.BIND_HOST||(production?'0.0.0.0':'127.0.0.1')
+server.listen(port,host,()=>console.log('Rotline • http://'+host+':'+port))
+
+
+
+

@@ -1,0 +1,56 @@
+name: Rotline quality gate
+on:
+  push:
+    branches: [gdd/worldgen]
+    paths:
+      - 'aftersignal/**'
+      - '.github/workflows/rotline-quality.yml'
+      - 'AGENTS.md'
+permissions:
+  contents: read
+concurrency:
+  group: rotline-quality-gdd-worldgen
+  cancel-in-progress: false
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: aftersignal
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: aftersignal/package-lock.json
+      - run: npm ci
+      - name: Prepare real Chromium (install OS dependencies only if needed)
+        run: |
+          npx playwright install chromium
+          probe() { node --input-type=module -e "import {chromium} from 'playwright'; const b=await chromium.launch({executablePath:chromium.executablePath(),headless:true,args:['--no-sandbox']}); await b.close()"; }
+          if ! probe; then npx playwright install-deps chromium; probe; fi
+      - name: Scenario 1 - build
+        run: npm run build
+      - name: Scenario 2 - focused check
+        run: node --test tests/van-electrical.test.ts tests/van-wheels.test.ts tests/quick-wheel.test.ts tests/foley-coverage.test.ts tests/catalog.test.ts
+      - name: Scenario 3 - actual Chromium
+        run: |
+          export WEBVIEW=$(node --input-type=module -e "import {chromium} from 'playwright'; console.log(chromium.executablePath())")
+          test -x "$WEBVIEW"
+          mkdir -p "${RUNNER_TEMP}/rotline-screens"
+          NODE_ENV=production MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-van-electrical-browser.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: rotline-quality-evidence
+          path: |
+            ${{ runner.temp }}/rotline-profile-*.log
+            ${{ runner.temp }}/rotline-profile-detail.log
+            ${{ runner.temp }}/rotline-screens
+          if-no-files-found: warn
+          retention-days: 7

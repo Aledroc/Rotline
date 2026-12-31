@@ -1,30 +1,41 @@
+import type {VanWindowSide} from '../worldgen/van-windows.ts'
+import type {WheelSlot} from '../worldgen/van-wheels.ts'
+import type {VanWorkshopView} from './van-workshop-view.ts'
 import type {Position} from '../worldgen/scene.ts'
+import type {Plot} from './garden.ts'
+import type {CraftPlan} from './recipes.ts'
+import type {CorpseLook} from '../infected/corpses.ts'
+import type {StorageMount} from './storage.ts'
+import type {BedLook} from './bedding-shape.ts'
+import type {RainCatchment} from './rain-collector.ts'
+import type {ColdMount} from './refrigerator.ts'
 
 export type Fluid={type:string,ml:number,quality:number,tempC:number,warm:number}
 export type Bin={id:string,rev:number,contents:string[]}
 export type Thing=Bin & {
  definitionId:string,parent:string,slot:string,count:number,durability:number,dirt:number,wet:number,
  tempC:number,warm:number,born:number,aged:number,charge:number,fluid?:Fluid,keyOwner?:string,
- maxDurability?:number,severeRepair?:boolean,needsCycle?:boolean,magRounds?:number,leftByGroup?:boolean,sealed?:boolean,bound?:string,active?:boolean,cooled?:number,source?:string,cooked?:boolean,prepared?:number,jammed?:boolean
+ maxDurability?:number,severeRepair?:boolean,needsCycle?:boolean,magRounds?:number,leftByGroup?:boolean,sealed?:boolean,bound?:string,active?:boolean,cooled?:number,source?:string,cooked?:boolean,meal?:'stew',preserved?:'dried',ration?:1|2,prepared?:number,jammed?:boolean,storage?:StorageMount
 }
 export type RootKind='pocket'|'belt'|'body'|'hands'|'loaded'|'sling'|'overflow'|'site'|'ground'|'furniture'|
  'remains'|'stock'|'installed'|'vehicle'|'fridge'|'shipment'|'market'|'bed'
 export type Root=Bin & {
  kind:RootKind,label:string,capacityMl:number,lengthMm:number,maxLoadG:number,owner?:string,
  where?:Position,object?:string,slot?:string,opened?:boolean,open?:boolean,cold?:number,
- searchMs?:number,unavailable?:boolean,profile?:string,misses?:number[],tableVersion?:number,lastCold?:number
+ searchMs?:number,unavailable?:boolean,profile?:string,misses?:number[],tableVersion?:number,lastCold?:number,
+ infectedCorpse?:CorpseLook,rain?:RainCatchment,tentYaw?:number,bedYaw?:number
 }
 export type Ledger={
  version:number,serial:number,rev:number,seed:string,roots:Record<string,Root>,items:Record<string,Thing>,
  searched:Record<string,string[]>,receipts:Record<string,Receipt[]>,equipment:Record<string,string>,
- history:Record<string,string>,market?:{arrival:number,cash:number,trades:number,relation:number},van:{tyre:'S'|'M'|'L',fuel:number,diesel:number,oil:number,coolant:number,service:number,tow:boolean},
- plots?:Array<Position & {seed?:string,stage:number,water:number,nutrients:number,last:number}>,
+ history:Record<string,string>,market?:{arrival:number,cash:number,trades:number,relation:number},van:{locked?:boolean,lockGeneration?:number,tyre:'S'|'M'|'L',wheels?:Record<WheelSlot,string>,wheelGeneration?:Record<WheelSlot,number>,wheelMin?:number,wheelWear?:number,brakeGeneration?:number,brakeWear?:number,fuel:number,fuelRemainder?:number,diesel:number,oil:number,oilRemainder?:number,engineCondition?:number,frontBody?:number,windows?:Record<VanWindowSide,string>,windowOpen?:Record<VanWindowSide,boolean>,windowGeneration?:Record<VanWindowSide,number>,oilLocked?:boolean,coolant:number,engineTemp?:number,heatLocked?:boolean,electricalLocked?:boolean,service:number,tow:boolean},
+ refrigerators?:Record<string,ColdMount>,plots?:Plot[],
  spots?:Array<Position & {kind:string,until:number}>,
  base:{comfort:number,heat:number,wire:number,defence:number,crops:number,tended:number,water:number,log:string[]}
 }
 export type Revision={id:string,rev:number}
 export type Operation='MoveItem'|'Split'|'Combine'|'Pour'|'UseItem'|'Drop'|'TakeAll'|'Search'|'Dismantle'|'OpenStorage'|
- 'Pin'|'Load'|'Unseal'|'Refill'|'Salvage'|'Retrieve'|'Trade'
+ 'Pin'|'Load'|'Unseal'|'Refill'|'Salvage'|'Retrieve'|'Trade'|'Craft'
 export type Request={
  v:1,type:Operation,commandId:string,inputSeq:number,from:Revision,to?:Revision,
  itemId?:string,itemRev?:number,count?:number,other?:Revision,point?:{x:number,y:number},option?:string
@@ -34,10 +45,10 @@ export type Receipt={
  message:string,moved?:number,slots?:{id:string,contents:string[]}[]
 }
 export type ItemWork={
- intent:Request,start:number,until:number,hp:number,origin:Position,label:string,queue?:string[],moved?:number,target?:number
+ intent:Request,start:number,until:number,hp:number,origin:Position,label:string,craft?:CraftPlan,queue?:string[],moved?:number,target?:number
 }
 export type Carry={
- massG:number,comfortG:number,hands:number,cart?:boolean,held?:string,support?:string,armor?:{index:number,value:number}[],
+ massG:number,comfortG:number,hands:number,cart?:boolean,cartCondition?:number,held?:string,support?:string,armor?:{index:number,value:number}[],
  packed?:boolean,vision?:number
 }
 export type Equipment={
@@ -51,10 +62,11 @@ export type Equipment={
  weaponLoad?:{start:number,until:number,kind:'round'|'clip'|'magazine'|'packing'},
  clearJam?:{gun:string,until:number,hp:number},cycleWeapon?:{gun:string,until:number,hp:number},weaponCycle?:'needed'|'cycling',weaponFault?:'jammed'|'clearing'|'broken',weaponDef?:string,weaponAmmo?:string,weaponSpread?:number,weaponReserve?:number
 }
-export type GroundItem=Position & {id:string,definitionId:string,count:number,cart?:boolean}
+export type GroundItem=Position & {id:string,definitionId:string,count:number,cart?:boolean,meal?:'stew',storage?:StorageMount & {filled:boolean},rain?:number,tentYaw?:number,bedding?:BedLook}
 export type InventoryView={
  sizes:Record<string,{massG:number,volumeMl:number,useMs?:number,info?:string[]}>,rev:number,roots:Root[],items:Thing[],near:GroundItem[],carry:Carry,personal:string[],money:number,
  quotes?:Record<string,{value:number,buy:boolean}>,trader?:number,
- work?:{start:number,until:number,label:string,commandId:string},pinned:string[],alerts:string[],
+ workshop?:VanWorkshopView,craftHeat?:boolean,work?:{start:number,until:number,label:string,commandId:string},pinned:string[],alerts:string[],
  contacts:{id:string,rev:number,label:string,ms:number,reason?:string,section?:number,break?:boolean}[]
 }
+

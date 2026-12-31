@@ -1,0 +1,74 @@
+#vanWorkshop[hidden]{display:none!important}
+#vanWorkshop{position:fixed;z-index:28;top:max(48px,7vh);right:12px;left:auto;width:min(595px,calc(100vw - 24px));max-height:calc(100vh - 74px);overflow-y:auto;overflow-x:hidden;pointer-events:auto;white-space:normal;line-height:1.28;padding:0;color:#e5dcc2;background:#172a24fa;border:1px solid #9e9475;border-top:2px solid #b5a074;box-shadow:0 5px 12px #12211aaa,inset 0 0 0 1px #2f493c;font:13px/1.28 Arial;scrollbar-width:thin;scrollbar-color:#718363 #20362c}
+#vanWorkshop header{display:flex;align-items:center;gap:9px;min-height:39px;padding:5px 9px;border-bottom:1px solid #486254;background:#1a3028}
+#vanWorkshop header>div:first-child{flex:1;min-width:0}#vanWorkshop small{font:600 10px/1.3 monospace;letter-spacing:.035em;color:#ccb987}
+#vanWorkshop h2{font-size:16px;color:#e8d9af;letter-spacing:0;margin:0}
+#vanWorkshop button{font:600 12px/1.25 Arial;padding:6px 8px;white-space:normal;border:1px solid #617563;background:#2a4437;color:#ded8b9}
+#vanWorkshop button:hover,#vanWorkshop button:focus-visible{border-color:#c5b17e;color:#fff0c7;background:#38503e}
+#vanWorkshop button:focus-visible{outline:1px solid #ead8ab;outline-offset:-2px}
+#vanWorkshop button:disabled{opacity:.45;cursor:default}
+#vanWorkshop .close{font-size:20px;flex:0 0 26px;text-align:center;height:26px;padding:0}
+#vanWorkshop .vehicle-identity{width:66px;height:37px;flex:none;overflow:hidden}
+#vanWorkshop .vehicle-identity canvas{display:block;height:auto;margin-top:-3px;pointer-events:none}
+#vanWorkshop .engine{color:#a5bc9d;font:600 11px/1.25 monospace;max-width:126px}
+#vanWorkshop .engine[data-state=warn]{color:#e0b26e}#vanWorkshop .engine[data-state=bad]{color:#f1a28b}
+#vanWorkshop .vehicle-shell{display:grid;grid-template-columns:158px minmax(0,1fr);gap:6px;padding:7px 8px}
+#vanWorkshop .sketch{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:4px;background:#1a3028;border:1px solid #465e52;min-width:0}
+#vanWorkshop .sketch .nose{color:#e0c991}
+#vanWorkshop figure{position:relative;margin:0;width:min(140px,100%);aspect-ratio:156/295;display:block}
+#vanWorkshop figure svg{display:block;width:100%;height:100%;overflow:visible}
+#vanWorkshop .part-pin{cursor:pointer;outline:none}
+#vanWorkshop .part-shape{stroke:#759f7b;stroke-width:1.1;fill:#466d51;transition:fill 90ms,stroke 90ms}
+#vanWorkshop .part-pin[data-state=warn] .part-shape{fill:#88713e;stroke:#d3b87f}
+#vanWorkshop .part-pin[data-state=bad] .part-shape{fill:#854e42;stroke:#dfa18c}
+#vanWorkshop .part-pin[data-state=unknown] .part-shape{fill:#505c51;stroke:#a1a99c;stroke-dasharray:2 2}
+#vanWorkshop .part-pin:hover .part-shape,#vanWorkshop .part-pin:focus-visible .part-shape{stroke:#ebd4a4;stroke-width:2}
+#vanWorkshop .part-pin[aria-pressed=true] .part-shape{stroke:#f4e0a9;stroke-width:2.5;filter:drop-shadow(0 0 1px #ead8ab)}
+#vanWorkshop .part-pin[data-marker^="wheel-"] .part-shape{fill-opacity:.66}
+#vanWorkshop .part-detail{stroke:#c0c3a5;stroke-width:.7;fill:none;opacity:.45;pointer-events:none}
+#vanWorkshop .part-decoration{pointer-events:none}
+#vanWorkshop .part-mark{font:700 8px monospace;text-anchor:middle;fill:#f2eacc;pointer-events:none}
+#vanWorkshop .vehicle-legend{display:grid;grid-template-columns:1fr 1fr;gap:4px 6px;width:100%;color:#aebdaa;font:10px/1.2 Arial}
+#vanWorkshop .vehicle-legend span{display:flex;align-items:center;gap:4px;white-space:nowrap}
+#vanWorkshop .vehicle-legend span::before,#vanWorkshop .part-status::before,#vanWorkshop .node-state::before{content:"";flex:none;width:7px;height:7px;background:#9ab890;border:1px solid #b7c5a1}
+#vanWorkshop .vehicle-legend [data-state=warn]::before,#vanWorkshop .node-state[data-state=warn]::before,#vanWorkshop [data-state=warn] .part-status::before{background:#bda066;border-color:#dec188}
+#vanWorkshop .vehicle-legend [data-state=bad]::before,#vanWorkshop .node-state[data-state=bad]::before,#vanWorkshop [data-state=bad] .part-status::before{background:#cf8972;border-color:#e8a28c;transform:rotate(45deg)}
+#vanWorkshop .vehicle-legend [data-state=unknown]::before,#vanWorkshop .node-state[data-state=unknown]::before,#vanWorkshop [data-state=unknown] .part-status::before{background:none;border:1px dashed #b1b9a6}
+#vanWorkshop .readout{display:flex;flex-direction:column;min-width:0;border:1px solid #465e52;background:#192e25;max-height:318px}
+#vanWorkshop .part-columns,#vanWorkshop button.part-row{display:grid;grid-template-columns:minmax(0,1fr) 80px 79px;gap:7px;align-items:center}
+#vanWorkshop .part-columns{font:600 10px/1.25 monospace;text-transform:uppercase;background:#35483a;color:#dfd1ad;padding:5px 7px;border-bottom:1px solid #596d59}
+#vanWorkshop .part-list{flex:1;min-height:0;overflow:auto;scrollbar-color:#718363 #20362c;scrollbar-width:thin}
+#vanWorkshop .part-group{font:600 11px/1.2 Arial;color:#d5c29a;letter-spacing:.025em;background:#293e31;border-block:1px solid #3c5244;padding:4px 7px}
+#vanWorkshop button.part-row{width:100%;text-align:left;min-height:27px;padding:3px 7px;border:0;border-bottom:1px solid #30473a;background:#1d352b;color:#dedbc4;font:400 12px/1.15 Arial}
+#vanWorkshop .part-row span{margin:0;font:inherit;color:inherit}
+#vanWorkshop .part-row:nth-of-type(odd){background:#20382d}
+#vanWorkshop .part-row:hover,#vanWorkshop .part-row:focus-visible{background:#314939}
+#vanWorkshop .part-row[aria-pressed=true]{background:#3e5037;box-shadow:inset 2px 0 #e3c88e;color:#fae8bb}
+#vanWorkshop .part-row .part-name{overflow-wrap:anywhere}
+#vanWorkshop .part-row .part-condition{display:flex;align-items:center;gap:4px;min-width:0}
+#vanWorkshop .part-row .reading{font:600 11px monospace;color:#e8ddbd;white-space:nowrap;flex:0 0 auto}
+#vanWorkshop .part-row .part-track{flex:1;height:6px;background:#3b5141;min-width:10px}
+#vanWorkshop .part-track i{display:block;width:0;height:100%;background:#9ab890}
+#vanWorkshop [data-state=warn] .part-track i{background:#c6a867}
+#vanWorkshop [data-state=bad] .part-track i{background:#d38c74}
+#vanWorkshop [data-state=unknown] .part-track{background:repeating-linear-gradient(120deg,#304a3a 0 3px,#415749 3px 6px)}
+#vanWorkshop [data-state=unknown] .reading{font-size:9px}
+#vanWorkshop .part-row .part-status{display:flex;align-items:center;gap:4px;font:11px/1.15 Arial;color:#abc5a1;white-space:normal}
+#vanWorkshop [data-state=warn] .part-status{color:#dfbd82}#vanWorkshop [data-state=bad] .part-status{color:#e3a48e}#vanWorkshop [data-state=unknown] .part-status{color:#b1b9a6}
+#vanWorkshop .vehicle-detail{grid-column:1/-1;width:auto;max-width:none;background:#1d352b;border:1px solid #526b57;padding:7px 8px;min-height:58px}
+#vanWorkshop .vehicle-info{display:grid;gap:4px;min-width:0}
+#vanWorkshop .node-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-bottom:3px;border-bottom:1px solid #3e5947}
+#vanWorkshop .node-title{color:#e8d4a7;font-size:13px}
+#vanWorkshop .node-state{display:flex;align-items:center;gap:5px;color:#b7c9a6;font:11px monospace;white-space:nowrap}
+#vanWorkshop .node-state[data-state=bad]{color:#e3a48e}#vanWorkshop .node-state[data-state=warn]{color:#dfbd82}
+#vanWorkshop .node-sub{color:#c7d0bd;font:12px/1.28 Arial;margin:0}
+#vanWorkshop .observation{max-height:3.9em;overflow:auto;color:#bcae8d;letter-spacing:0}
+#vanWorkshop .vehicle-commands{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}
+#vanWorkshop .vehicle-commands:empty{display:none}
+#vanWorkshop .vehicle-action.primary{background:#657047;color:#f2e4b5;border-color:#a49a63}
+#vanWorkshop .vehicle-footer{position:static;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:6px 9px;border-top:1px solid #486254;color:#aebea7;letter-spacing:0;font:12px/1.2 Arial}
+#vanWorkshop .feedback{flex:1;color:#e3cea4}
+#vanWorkshop progress{height:7px;width:70px;accent-color:#cab37b}
+@media(max-height:660px){#vanWorkshop .readout{max-height:276px}#vanWorkshop figure{width:min(117px,100%)}}
+@media(max-width:900px){#vanWorkshop{width:min(535px,calc(100vw - 20px));right:10px}#vanWorkshop .vehicle-shell{grid-template-columns:130px minmax(0,1fr);padding:6px}#vanWorkshop .part-columns,#vanWorkshop button.part-row{grid-template-columns:minmax(0,1fr) 71px 70px;gap:5px}#vanWorkshop .vehicle-legend{gap:4px;font-size:9px}}
+@media(max-width:550px){#vanWorkshop{right:6px;top:46px;width:calc(100vw - 12px);max-height:calc(100vh - 58px)}#vanWorkshop .vehicle-shell{grid-template-columns:104px minmax(0,1fr);gap:4px;padding:5px}#vanWorkshop .vehicle-identity{display:none}#vanWorkshop .part-columns,#vanWorkshop button.part-row{grid-template-columns:minmax(0,1fr) 51px 63px;gap:4px;padding-inline:4px}#vanWorkshop .part-row .part-track{display:none}#vanWorkshop .vehicle-legend{font-size:9px;grid-template-columns:1fr}#vanWorkshop h2{font-size:15px}#vanWorkshop .sketch{padding:3px}#vanWorkshop .readout{max-height:255px}}

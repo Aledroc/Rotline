@@ -63,7 +63,7 @@ await playtest({world,port:5243},async({open,read})=>{
  await a.wait((_,w)=>w.t>=landed+4,'запись спуска')
  const fresh=await open('first')
  assert.equal(fresh.world.region,TRAINING)
- await fresh.page.locator('#clock').filter({hasText:'4/4'}).waitFor()
+ await fresh.page.locator('#clock').filter({hasText:'Игроков: 4'}).waitFor()
  const door=fresh.world.sites[0].door
  assert.ok(fresh.me.y-door.y>1.4)
  assert.ok(!await fresh.page.locator('#use').isVisible())

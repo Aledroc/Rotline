@@ -1,4 +1,6 @@
+import {inVan} from '../worldgen/van-seats.ts'
 import {dropReloadHand} from '../inventory/long-reload.ts'
+import {leaveVan} from '../worldgen/van-control.ts'
 import {clear,dist,spawnHero,visible,type World,type Mob} from '../sim.ts'
 import {interrupt,weapon} from '../reload.ts'
 import {dropCargo} from '../campaign.ts'
@@ -35,6 +37,7 @@ export function releaseDrag(w:World,p:Hero){
 }
 export function disconnect(w:World,id:string){
  const p=w.players[id]
+ if(inVan(w,id))leaveVan(w,id,true)
  releaseDrag(w,p)
  if(p.vital.job)p.vital.revision++
  delete p.vital.job;delete p.vital.pressure;delete p.vital.restAt;delete p.clearJam;delete p.cycleWeapon;delete p.singleLoad;delete p.longReload;delete p.magPrep;delete p.swing
@@ -43,7 +46,7 @@ export function collapse(w:World,id:string){
  const p=readyActor(w,id),s=w.store!,state=p.vital
  if(state.down||state.deceased)return
  if(w.campaign.carrier===id)dropCargo(w,id)
- if(w.driver===id)w.driver=''
+ if(inVan(w,id))leaveVan(w,id,true)
  if(p.packing)stopInventory(w,id)
  dropReloadHand(w,id)
  disconnect(w,id)
@@ -218,7 +221,7 @@ export function validateLives(w:World){
  for(const [id,p] of Object.entries(w.players)){
   const v=p.vital,d=v.down
   const valid=(n:number)=>Number.isFinite(n)&&n>=0&&n<=100
-  if(!Number.isSafeInteger(v.life)||v.life<1||!valid(p.hp)||!valid(v.cold)||!valid(v.wet)||
+  if(!Number.isSafeInteger(v.life)||v.life<1||!valid(p.hp)||!valid(v.cold)||!valid(v.wet)||!valid(v.heat??0)||
    p.body.length!==12||p.body.some(z=>!valid(z.trauma)||!valid(z.pain)||!valid(z.function)||!valid(z.loss))||
    v.deceased&&!w.settlement.records.some(m=>m.key===v.deceased&&m.owner===id))throw Error('Повреждены сведения о здоровье')
   if(v.deceased&&p.hp||!Number.isSafeInteger(v.revision)||v.revision<0||

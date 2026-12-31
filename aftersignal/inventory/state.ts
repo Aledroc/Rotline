@@ -1,7 +1,11 @@
+import {initializeVanWindows} from '../worldgen/van-windows.ts'
+import {initializeWheels} from '../worldgen/van-wheels.ts'
+import {newId} from '../uuid.ts'
 import {practice,level,talent} from '../characters/growth.ts'
 import {logistical} from '../characters/work.ts'
 import {freshness} from './climate.ts'
 import {caravan} from './market.ts'
+import {syncAllFixtureStock} from './fixture-stock.ts'
 import {definition} from './catalog.ts'
 import type {World} from '../sim.ts'
 import type {Ledger,Root,Thing} from './model.ts'
@@ -34,8 +38,10 @@ function initialSupplies(w:World,s:Ledger){
  const battery=issue(s,van,'auto_01')
  if(!w.fixed){battery.charge=3;battery.durability=37}
  s.equipment.auto_01=battery.id
+ if(w.geo){ensureVanPart(s,'auto_03');ensureVanPart(s,'auto_04');ensureVanPart(s,'auto_05');ensureVanPart(s,'auto_08');ensureVanPart(s,'auto_11');s.van.engineCondition??=100;s.van.frontBody??=100;initializeWheels(s);initializeVanWindows(s)}
  addRoot(s,'van/glove','vehicle','Бардачок',{capacityMl:7000,lengthMm:400,searchMs:600})
- addRoot(s,'van/trunk','vehicle','Багажник',{capacityMl:540000,lengthMm:1900,maxLoadG:500000,searchMs:2400})
+ const trunk=addRoot(s,'van/trunk','vehicle','Багажник',{capacityMl:540000,lengthMm:1900,maxLoadG:500000,searchMs:2400})
+ if(w.geo){issue(s,trunk,'garage_01');issue(s,trunk,'garage_02')}
  const base=addRoot(s,'home/power','installed','Малый контур')
  if(w.power){
   const cell=issue(s,base,'power_05')
@@ -57,7 +63,7 @@ export function legacyRemains(w:World,body:World['dead'][number]){
 }
 export function initialize(w:World,secret?:string){
  if(!w.store){
-  w.store=ledger(secret??globalThis.crypto.randomUUID())
+  w.store=ledger(secret??newId())
   initialSupplies(w,w.store)
  }
  caravan(w)
@@ -70,9 +76,22 @@ export function readyActor(w:World,id:string){
  if(!w.store)initialize(w)
  return equip(w,id)
 }
+// Migration for geographic worlds saved before individual van parts existed.
+function ensureVanPart(s:Ledger,def:string){
+ if(s.equipment[def])return
+ const root=s.roots['van/installed']
+ if(!root)return
+ const part=children(s,root).find(x=>x.definitionId===def)??issue(s,root,def)
+ s.equipment[def]=part.id
+}
 export function restoreInventory(w:World){
  if(w.store)verify(w.store)
  const s=initialize(w)
+ if(w.geo&&!w.driver){delete s.van.electricalLocked;delete s.van.oilLocked}
+ if(w.geo){ensureVanPart(s,'auto_03');ensureVanPart(s,'auto_04');ensureVanPart(s,'auto_05');ensureVanPart(s,'auto_08');ensureVanPart(s,'auto_11');s.van.engineCondition??=100;s.van.frontBody??=100;initializeWheels(s);initializeVanWindows(s)}
+ // Repair old first-section-only empty flags using already saved roots.
+ // Do not touch items, tables or ownership during this compatibility pass.
+ syncAllFixtureStock(w)
  for(const v of Object.values(s.items))syncCells(s,v)
  for(const p of Object.values(w.players)){delete p.packing}
  for(const b of Object.values(s.roots)){
@@ -122,9 +141,10 @@ export function putCase(w:World,id:string){
 export function install(w:World,id:string,v:Thing){
  const s=w.store!,d=v.definitionId,van=d.startsWith('auto_')
  const dest=s.roots[van?'van/installed':'home/power'],old=s.items[s.equipment[d]]
+ if(d==='auto_01'&&w.geo&&v.durability<10)return 'АКБ разрушена · замените батарею'
  if(v.durability<=0||d==='auto_01'&&v.charge<15||d==='power_05'&&v.charge<=0)return 'NO_CHARGE'
  if(move(s,v,dest).code)return 'NO_ACCESS'
- if(old)move(s,old,ground(s,van?w.sites[1]:w.sites[0]))
+ if(old)move(s,old,ground(s,van?(w.geo?w.players[id]:w.sites[1]):w.sites[0]))
  s.equipment[d]=v.id
  if(van&&(!old||old.durability<35||d==='auto_01'&&!w.fixed)){
   const p=w.players[id]

@@ -1,0 +1,89 @@
+/* The customizer is a field dossier, not a parallel interface. Uses actual
+   native /sheets/icon.png cells for all card art and kit, no generated images. */
+#creator .stage .creatorIdentity{position:absolute;top:26px;left:12px;right:12px;pointer-events:none;z-index:1;display:flex;flex-direction:column;gap:2px;text-align:left;filter:drop-shadow(0 1px 2px #142619);overflow-wrap:anywhere}
+#creator .creatorIdentity strong{font-size:18px;font-weight:700;line-height:1.15;color:#f4dbab}
+#creator .creatorIdentity span{font-size:11px;line-height:1.2;color:#e9e1c7}
+#creator #editArea{padding:12px;min-height:0;scrollbar-color:#6d7d5d #14271f}
+#creator #editArea .grid{gap:7px;grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch}
+#creator #editArea .grid>label{font-size:12px;line-height:1.15;color:#d0d5bd;gap:4px}
+#creator #editArea :is(input,select){font-size:13px;min-height:35px;padding:6px 7px}
+#creator #editArea .tone{font-size:12px;margin-top:12px;color:#d0d5bd}
+#creator #editArea .swatch{gap:6px}
+#creator #editArea .swatch button{min-height:29px;height:29px;width:29px;border-radius:3px}
+#creator .sectionLead{color:#d8cdab;border-left:3px solid #ac9669;background:#243b2d;font-size:12px;margin:0 0 9px;padding:8px 10px}
+#creator .creatorIcon{display:block;flex:none;width:43px;height:43px;background-size:2000% 2000%;background-repeat:no-repeat;background-color:#243b2e;border:1px solid #52664f;border-radius:2px}
+#creator #editArea .choice{min-height:76px;gap:5px;padding:7px;background:#263e30;border:1px solid #5c7056;box-shadow:none;color:#e9e1c7;text-align:left}
+#creator #editArea .choice:hover{border-color:#c2b17e;background:#324937}
+#creator #editArea .choice[aria-pressed=true]{background:#414b30;border-color:#c3aa71;box-shadow:inset 3px 0 #d2b77d;color:#f3e1b5}
+#creator .choiceHead{display:flex;width:100%;align-items:center;gap:8px;min-width:0}
+#creator .choiceName{display:flex;flex:1;min-width:0;flex-direction:column;gap:4px}
+#creator .choiceName strong{display:flex;font-size:13px;line-height:1.2;justify-content:space-between;gap:5px;overflow-wrap:anywhere}
+#creator .choiceName small{margin:0;font:700 13px/1.1 monospace;color:#d5c08b;letter-spacing:0;flex:none}
+#creator .choiceName .sub{margin:0;font-size:11px;color:#c4cdb3;line-height:1.2}
+#creator #editArea .choiceEffect{margin:0;font:400 11px/1.22 Arial;color:#bcc6ad;overflow-wrap:anywhere}
+#creator .choice[aria-pressed=true] .choiceEffect{color:#e5d3a2}
+#creator .startRank{display:flex;gap:3px;margin:0;min-width:0}
+#creator .startRank i{display:block;flex:none;width:18px;height:7px;border:1px solid #536f56;background:#14291e}
+#creator .startRank i.filled{background:#9eb182;border-color:#a5b78b}
+#creator .creatorBudget{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:7px 10px;padding:9px;margin:0 0 8px;border:1px solid #ac9669;background:#ece3cb;color:#213629}
+#creator .creatorBudget.negative{border:2px solid #ba705b;padding:8px;background:#e7c1ae;color:#542e23}
+#creator .budgetHeader{display:flex;align-items:center;justify-content:space-between;grid-column:1/-1;gap:8px}
+#creator .creatorBudget .caption{color:#626a4e;font:700 11px/1.15 monospace;letter-spacing:.1em}
+#creator .budgetAmount{display:flex;align-items:center;gap:5px;white-space:nowrap}
+#creator .budgetAmount strong{color:inherit;font:700 25px/1 monospace}
+#creator .budgetAmount span,#creator .creatorBudget small{color:inherit;font-size:11px;letter-spacing:0;white-space:nowrap}
+#creator .creatorBudget p{grid-column:1/-1;margin:0;font-size:11px;color:inherit;line-height:1.25}
+#creator .budgetCells{display:flex;gap:4px}
+#creator .budgetCells i{display:block;height:7px;min-width:15px;flex:1;border:1px solid #888c65;background:#afba93}
+#creator .budgetCells i.spent{background:#6b7859;border-color:#687455}
+#creator .traitSection{font-size:12px;letter-spacing:.06em;color:#ceb98a;margin:11px 0 6px;text-transform:uppercase}
+#creator .negativeTrait .traitPrice{color:#c7b78a}
+#creator .positiveTrait .traitPrice{color:#ce987f}
+#creator #summary{padding:11px;background:#20372a;scrollbar-color:#6d7d5d #14271f}
+#creator #summary #roleTitle{font-size:21px;margin:7px 0 4px;line-height:1.16;color:#efdcb1}
+#creator #summary #benefit{font-size:12px;color:#d5d9bc;line-height:1.25}
+#creator #summary>div:is(#consequences,#presetKit,#perksList){padding:8px 0;margin-top:5px;border-top:1px solid #657354}
+#creator #summary .caption{font-size:10px;margin-bottom:6px;letter-spacing:.12em}
+#creator #summary .row{font-size:11px;margin:5px 0;gap:4px}
+#creator #summary .row strong{font:700 12px/1.2 monospace;letter-spacing:0}
+#creator .creatorKit{display:grid;grid-template-columns:1fr;gap:3px}
+#creator .kitTile{display:flex;align-items:center;gap:7px;min-width:0;background:#1b3025;border:1px solid #435943;padding:2px}
+#creator .kitTile .creatorIcon{width:28px;height:28px;background-color:transparent;border:0}
+#creator .kitTile span{font-size:11px;color:#ddd9bd;overflow-wrap:anywhere}
+#creator .creatorLevels{display:grid;gap:4px}
+#creator .creatorLevels .levelLine{display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:11px;line-height:1.2;color:#d8ddc1}
+#creator #perksList>.sub{font-size:11px;color:#d5c08b;margin-top:7px}
+#creator .draft button:focus-visible,#creator .turntable button:focus-visible{outline:2px solid #e9bd78;outline-offset:-2px}
+@media(min-width:1021px){#creator main{grid-template-columns:minmax(0,28%) minmax(0,46%) minmax(0,26%)}}
+@media(max-width:1020px){
+ #creator main{display:grid;grid-template-columns:minmax(0,33%) minmax(0,67%);grid-template-rows: minmax(360px,1fr) max-content;grid-auto-rows:max-content;align-content:start;min-height:0;overflow:auto}
+ #creator main>.turntable,#creator main>.draft{min-height:360px;overflow:hidden}
+ #creator main>.draft #editArea{min-height:0;overflow:auto}
+ #creator main>#summary{grid-column:1/-1;overflow:visible;border:0;border-top:1px solid #788767;display:grid;grid-template-columns:1fr 1fr;gap:3px 12px;align-content:start}
+ #creator #summary>#roleTitle,#creator #summary>#benefit,#creator #summary>.caption{grid-column:1/-1}
+ #creator #summary>#presetKit{grid-column:2;grid-row:4/6}
+ #creator #summary>#perksList{grid-column:1}
+ #creator #summary #consequences{grid-column:1}
+ #creator #editArea .grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #creator .creatorIcon{width:36px;height:36px}
+ #creator .choiceHead{gap:5px}
+ #creator .choiceName strong{font-size:12px}
+ #creator .choiceName .sub{font-size:10px}
+ #creator .choiceEffect{font-size:11px}
+ #creator .creatorIdentity strong{font-size:15px}
+}
+@media(max-width:700px){#creator main{grid-template-columns:minmax(0,1fr);grid-template-rows:330px 420px max-content}#creator main>.turntable,#creator main>.draft{min-height:0}#creator .stage{min-height:210px}#creator #summary{display:block}#creator main>#summary{grid-column:1}#creator #summary>#presetKit{grid-column:auto}#creator #summary .creatorKit{grid-template-columns:1fr 1fr}}
+body.large #creator #editArea .grid{grid-template-columns:minmax(0,1fr)}
+body.large #creator .choiceName strong,body.large #creator #editArea .grid>label{font-size:17px}
+body.large #creator #editArea .choiceEffect,body.large #creator #editArea .choiceName .sub,body.large #creator .creatorBudget p,body.large #creator .kitTile span,body.large #creator .creatorLevels .levelLine{font-size:15px}
+body.large #creator #editArea :is(input,select){font-size:17px;min-height:42px}
+
+#creator .creatorSummaryLink,#creator .creatorSummaryBack{display:none}
+#creator #editArea .choice .creatorIcon{position:relative}
+#creator #editArea .choice[aria-pressed=true] .creatorIcon::after{content:'✓';position:absolute;right:-5px;top:-4px;background:#d6bc84;color:#243225;border:1px solid #b39a62;font:700 11px/13px Arial;width:13px;height:13px;text-align:center}
+@media(max-width:1020px){
+ #creator .creatorSummaryLink,#creator .creatorSummaryBack{display:block;font-size:11px;min-height:26px;padding:4px 7px;line-height:1.15;text-align:center;border-radius:0}
+ #creator .creatorSummaryBack{grid-column:1/-1;justify-self:end}
+ #creator main>#summary>#presetKit{grid-row:5/7}
+ #creator .creatorSummaryLink{flex:none}
+}

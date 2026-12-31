@@ -1,31 +1,79 @@
+import {bedAt} from './inventory/bedding-shape.ts'
+import {paintBedding,paintBedSleeper} from './inventory/bedding-art.ts'
+import {partyPanel} from './hud/party.ts'
+import {readLanding} from './worldgen/landing.ts'
+import {mapPanel} from './hud/map-panel.ts'
+import {fieldHud,type FieldPanel} from './hud/field.ts'
+import {vehicleWheel} from './hud/vehicle-wheel.ts'
+import {quickOptions} from './hud/quick-actions.ts'
+import {nearVanHood} from './worldgen/van-resources.ts'
+import {inVan,vanSeat,passengerSeat,vanCount,vanCapacity,vanSeatShort,seatOccupant,type VanSeat} from './worldgen/van-seats.ts'
+import {controlHelp} from './controls-help.ts'
+import {inputBindings} from './input/bindings.ts'
+import {trainingCoach} from './tutorial/coach.ts'
+import {newId} from './uuid.ts'
+import {snapshotReader} from './network/snapshots.ts'
+import {RecoveryPlan,ReceiveWatch} from './network/recovery.ts'
+import {deviceProof,safeProofTransport,type ProfileAccess} from './network/profile-proof.ts'
+import type {CorpseVisual} from './infected/corpses.ts'
 import {gameRules} from './survival/rules.ts'
-import {frameQueue} from './frame-queue.ts'
-import {PeerMotion} from './peer-motion.ts'
 import {healthPanel} from './survival/panel.ts'
 import {lossRate} from './survival/trauma.ts'
 import {newCues} from './sound/events.ts'
+import {uiAudio,uiStorage,uiVoiceBudget,type UiCue} from './sound/ui.ts'
 import {contacts} from './sound/contact.ts'
+import {sceneSfx} from './sound/scene-sfx.ts'
+import {ambientAudio} from './sound/ambient.ts'
+import {ambientReader} from './sound/ambient-world.ts'
+import {ambienceMenu} from './sound/ambient-menu.ts'
+import {ambientLoopBudget} from './sound/ambient-model.ts'
 import {editor} from './characters/editor.ts'
 import {journal} from './characters/journal.ts'
-import {jobs} from './characters/catalog.ts'
+import {jobs,defaultLook} from './characters/catalog.ts'
 import {cameraTurn,paintPerson} from './characters/rig.ts'
+import {residentAt,residentActivity,residentWork,residentSpeed} from './community/resident.ts'
 import {inventoryPanel} from './inventory/panel.ts'
+import {vanWorkshopPanel} from './hud/van-workshop.ts'
+import {canOpenVanWorkshop} from './inventory/van-workshop-view.ts'
 import {reloadMenu} from './inventory/reload-menu.ts'
 import {drawDrop} from './inventory/sprites.ts'
+import {paintStorage} from './inventory/storage-art.ts'
+import {paintRainBucket} from './inventory/rain-art.ts'
+import {paintTent} from './inventory/tent-art.ts'
+import {tentAt,underTent,type TentPose} from './inventory/tent-shape.ts'
+import {paintInstalledGenerator} from './inventory/generator-art.ts'
+import {generatorPublic} from './inventory/generator-state.ts'
+import {paintVehicle,vanBounds} from './worldgen/vehicle-art.ts'
+import {frontDepthPoint,clipVehicleBehindExteriors} from './district-cut.ts'
+import {paintFuelPump} from './worldgen/fuel-art.ts'
+import {nearbyFuelStations,stationStock} from './worldgen/fuel-sites.ts'
+import {fuelLitres,reachablePumps} from './inventory/fuel-station.ts'
 import {roomMenu} from './interiors/menu.ts'
+import {roomOptions,fieldRoomOptions,exactIntentOf,type Intent} from './interiors/actions.ts'
+import {samePrimary,roomPhase,contextId,type PrimaryTicket} from './interiors/context.ts'
+import {contextPrompt} from './interiors/context-prompt.ts'
 import {zoneAt} from './interiors/layout.ts'
-import {floorAt} from './worldgen/scene.ts'
+import {floorAt,planAt,traversable} from './worldgen/scene.ts'
+import {visualHistory,type VisualEntity,type VisualPoint} from './network/visual-history.ts'
+import {localPrediction,type MotionGrant} from './network/local-prediction.ts'
+import {previewWalk} from './network/preview-walk.ts'
 import {planMap,guideTo} from './interiors/map.ts'
 import {localNames} from './worldgen/scenario.ts'
 import {reloadLabel} from './reload.ts'
 import {serviceNames} from './campaign.ts'
 import {regions,roadDistance} from './regions.ts'
 import {identify,known,TRAINING} from './worldgen/catalog.ts'
-import {bindScene,type Scene} from './worldgen/scene.ts'
+import {bindScene,type Scene,type Plan} from './worldgen/scene.ts'
 import {decodeTiles,receiveTiles} from './worldgen/sync.ts'
 import {gameMap,mapView,zoomMap} from './cartography.ts'
 import {drawDistrict} from './district-view.ts'
-import {aimParts} from './infected/aim.ts'
+import {objectiveDefault} from './hud/objective.ts'
+import {weatherSampler} from './survival/weather.ts'
+import {makePrecipitation,underRoofDrop} from './worldgen/weather-render.ts'
+import {makeAmbientLight} from './worldgen/daylight.ts'
+import {outlinePath,orientedBox} from './worldgen/shape.ts'
+import {corners,world as interiorWorld} from './interiors/geometry.ts'
+import {infectedRenderer} from './infected/art.ts'
 import {shotClear} from './combat/raycast.ts'
 import type {HitZone} from './infected/body.ts'
 // Explicit archive keys include the empty string. First-time profiles start in the authored district.
@@ -33,18 +81,19 @@ const previousHero=sessionStorage.player||localStorage.getItem('after-'+new URLS
 if(localStorage.getItem('district')===null&&!previousHero)localStorage.setItem('district',TRAINING)
 let selected=()=>localStorage.getItem('district')??''
 import {Matrix} from 'pixi.js'
-import {bed,canSleep,zones,lootRequest,doorRequest,cooling,ready,caseSpot,loadWatts,dist,interaction,target,title,inside,door,visible,type World,type Point,type Mob} from './sim.ts'
+import {bed,canSleep,zones,lootRequest,doorRequest,cooling,ready,caseSpot,loadWatts,dist,interaction,target,title,inside,door,visible,type World,type Point} from './sim.ts'
 const $=(id:string)=>document.getElementById(id)!
 $('sources').onclick=()=>($('credits') as HTMLDialogElement).showModal()
 const saved=selected()
 $('choose').textContent=saved?'◎  '+(localStorage.getItem('districtLabel')||(saved===TRAINING?'Зелёная лампа':'')||known(saved)?.name||regions[saved]?.name||saved)+'  ·  Сменить район':'◎  Выбрать место на Земле'
-if(saved)$('info').textContent=(saved===TRAINING?'Учебный район · два этажа':known(saved)?'Снимок '+known(saved)?.date:identify(saved)?'Предварительная модель':'Архивный район')+' · 1–4 игрока'
+if(readLanding(localStorage,saved))$('choose').textContent+=' · '+readLanding(localStorage,saved)!.label
+if(saved)$('info').textContent=(saved===TRAINING?'Учебный район · два этажа':known(saved)?'Снимок '+known(saved)?.date:identify(saved)?.dynamic?'Реальный район OSM':identify(saved)?'Предварительная модель':'Архивный район')+' · Совместный мир'
 $('choose').onclick=async()=>{
  const button=$('choose') as HTMLButtonElement
  button.disabled=true
  try{
   const {globe}=await import('./globe.ts')
-  selected=globe()
+  globe()
   button.disabled=false;button.click()
  }catch{
   button.disabled=false
@@ -60,128 +109,442 @@ function textSize(large:boolean){
 textSize(localStorage.getItem('large')==='true')
 $('scale').onclick=()=>textSize(!document.body.classList.contains('large'))
 const slot=new URLSearchParams(location.search).get('player')
-const id=slot?(localStorage['after-'+slot]??=crypto.randomUUID()):(sessionStorage.player??=crypto.randomUUID())
-let w:World,ws:WebSocket,ac:AudioContext,angle=0,bag=false,zoom=21
+const id=slot?(localStorage['after-'+slot]??=newId()):(sessionStorage.player??=newId())
+const bindings=inputBindings(id,localStorage)
+const skySample=weatherSampler(),precipitation=makePrecipitation(),paintAmbient=makeAmbientLight()
+let w:World&{roomCapacity?:number,inputAck?:number,motionGrant?:MotionGrant},ws:WebSocket,ac:AudioContext,angle=0,bag=false,zoom=21
 let mouse={x:0,y:0},aiming=false,lastAimSent=0
+let controlSeq=0,lastControlPacket:object|undefined
 let choice=0
 let conflictUntil=0,boundaryUntil=0
 let scene:Scene|undefined
 let conflictText=''
 let showMap=false,showFloor=false
-const actions=roomMenu($('actions'),intent=>{
- if(ws?.readyState===1)ws.send(JSON.stringify({x:0,y:0,key:'RoomUse',intent}))
+const visuals=visualHistory()
+const infectedArt=infectedRenderer()
+let corpseVisuals:CorpseVisual[]=[]
+const corpseEnabled=new URLSearchParams(location.search).get('corpses')!=='0'
+const flowEnabled=new URLSearchParams(location.search).get('flow')==='1'
+const predictionEnabled=new URLSearchParams(location.search).get('prediction')!=='0'
+const interestEnabled=new URLSearchParams(location.search).get('aoi')==='1'
+const predictor=localPrediction()
+let motionSerial=0
+let pictureAt=0,visualFrame=0,lastPaintAt=-Infinity,lastPaintCost=0
+let shownOrigin:Point|undefined
+const clinicLook={...defaultLook,build:0,face:1,hair:3,beard:0,skin:3,hairColor:5,topColor:5,pantsColor:4}
+const clinicClothes={coat:'clinic_10',shirt:'wear_02',pants:'wear_12',feet:'guard_12'}
+const residentLook={...defaultLook,build:2,face:2,hair:0,beard:2,skin:2,hairColor:5,topColor:6,pantsColor:2}
+const residentClothes={coat:'wear_07',shirt:'wear_02',pants:'wear_12',feet:'guard_10'}
+let visibleCache=new WeakMap<object,boolean>()
+let routeFrame:{goal:ReturnType<typeof target>,names:ReturnType<typeof localNames>,f:ReturnType<typeof floorAt>,course:ReturnType<typeof guideTo>|undefined}|undefined
+function visualVisible(q:Point){
+ const value=visibleCache.get(q)
+ if(value!==undefined)return value
+ const result=visible(w,w.players[id],q);visibleCache.set(q,result);return result
+}
+function canPredictLocal(){
+ return predictionEnabled&&!!w&&!inVan(w,id)&&!!scene?.warm&&!document.hidden&&!aiming&&!bag&&!showMap&&
+   !actions.visible()&&!reloadChoices.visible()&&!quickWheel.shown()&&!vanWorkshop.shown()&&!pack.interactionActive()&&!health.shown()&&!career.shown()
+}
+function renderPoint(q:VisualPoint){
+ const view=visuals.pose(q,pictureAt,q===w.players[id]&&aiming)
+ if(q!==w.players[id]||!predictionEnabled)return view
+ const confirmed=visuals.pose(q,pictureAt,true)
+ if(!canPredictLocal())return view
+ const position=predictor.pose(pictureAt,(from,control,ms)=>previewWalk(scene!,w,q,from,control,ms))
+ return position?{x:position.x,y:position.y,motion:confirmed.motion}:view
+}
+function resetPresentation(){
+ if(visualFrame)cancelAnimationFrame(visualFrame)
+ visualFrame=0;visuals.reset();infectedArt.reset();predictor.invalidate();routeFrame=undefined;shownOrigin=undefined;lastPaintAt=-Infinity
+ visibleCache=new WeakMap()
+}
+function captureVisual(){
+ const p=w.players[id],rad=Math.ceil((innerWidth+innerHeight*2)/zoom/4)+12
+ const items:VisualEntity[]=[];visibleCache=new WeakMap()
+ infectedArt.observeCorpses(corpseVisuals,w.t)
+ infectedArt.observe(w.mobs,w.t)
+ if(document.hidden||showMap){visuals.reset();predictor.invalidate();return}
+ const nearby=(q:VisualPoint)=>dist(p,q)<rad&&(p.level??0)===(q.level??0)&&(p.track?.deck??0)===(q.track?.deck??0)
+ for(const [key,a] of Object.entries(w.players))if(key===id||a.online&&nearby(a)&&visualVisible(a)){
+  const car=inVan(w,key)
+  items.push({key:'p:'+key,entity:a,local:key===id,kind:car?'vehicle':a.carry?.cart?'cart':'walk',maxSpeed:car?12:6,
+   identity:[a.vital.life,!!a.vital.down,a.vital.deceased,a.online,vanSeat(w,key)].join('/'),motion:a.motion,allowExtra:!car&&!a.vital.down&&!a.vital.deceased&&!a.vital.drag})
+ }
+ for(const m of w.mobs){const key=m.uid??m.remains
+  if(key&&nearby(m)&&visualVisible(m))items.push({key:'z:'+key,entity:m,kind:'mob',maxSpeed:3.6,identity:[m.form,m.fallUntil!==undefined,!!m.grab].join('/'),allowExtra:!m.fallUntil&&!m.grab&&!m.strike})
+ }
+ const resident=residentAt(w)
+ if(resident&&nearby(resident)&&visualVisible(resident))items.push({key:'resident:'+resident.home,entity:resident,
+  kind:'walk',maxSpeed:residentSpeed,identity:resident.home,motion:resident.motion,allowExtra:false})
+ const van=w.sites[1];if(van&&(inVan(w,id)||nearby(van)))items.push({key:'van',entity:van,kind:'vehicle',local:w.driver===id,maxSpeed:12,identity:w.driver,
+  motion:{yaw:van.yaw??0,step:0,pace:Math.abs(van.speed??0),crouch:0}})
+ // A door/topology change invalidates every interpolation segment in this view.
+ const doors=Object.entries(w.geo?.changes??{}).filter(([,v])=>v.open!==undefined||v.broken!==undefined||v.windowBoards!==undefined).map(([k,v])=>[k,v.open??false,v.broken??false,!!v.windowBoards]).sort((a,b)=>String(a[0]).localeCompare(String(b[0])))
+ const topology=JSON.stringify([w.region,w.version,w.geo?.blocked??[],w.sites.map(s=>s.open),doors])
+ const capturedAt=performance.now()
+ visuals.capture(items,capturedAt,topology,(a,b,spec,extra)=>{
+  // Van and raised road physics have no client-authoritative swept test;
+  // interpolate confirmed endpoints only, never extrapolate them.
+  if(!scene||!w.geo||spec.kind==='vehicle'||a.track||b.track)return !extra
+  return traversable(scene,w,a,b,spec.kind==='cart'?'cart':'walk')
+ })
+ if(predictionEnabled)predictor.accept({point:p,tick:w.t,ack:w.inputAck,serial:motionSerial,life:p.vital.life,topology},w.motionGrant,capturedAt)
+}
+const actions=roomMenu($('actions'),submitRoomIntent,bindings.hints)
+const usePrompt=contextPrompt($('use'),submitContext,openContextMenu,()=>send('Escape'),()=>bindings.label('KeyE'),bindings.hints)
+const coach=trainingCoach(id,$('hud'),$('kit'),()=>{aiming=false;keys.clear();send()},bindings)
+const pack=inventoryPanel(packet=>{if(ws?.readyState===1){coach.request(packet);ws.send(JSON.stringify(packet))}},()=>bindings.physical('KeyI'),bindings.hints,()=>w&&id?reachablePumps(w,id):[],()=>{aiming=false;keys.clear();send()})
+const vanWorkshop=vanWorkshopPanel(packet=>{if(ws?.readyState===1)ws.send(JSON.stringify(packet))},(type,from,fields)=>pack.quick(type,from,fields),op=>{
+ if(!w||!canOpenVanWorkshop(w,id))return false
+ const option=roomOptions(w,id).find(v=>v.op===op&&!v.reason)
+ if(!option)return false
+ submitRoomIntent(exactIntentOf(option));return true
 })
-const pack=inventoryPanel(packet=>{if(ws?.readyState===1)ws.send(JSON.stringify(packet))})
+function openVanCargo(){
+ if(!w||contextBusy(w.players[id])||$('hud').hidden||document.hidden||pack.fieldBlocked())return
+ if(pack.shown())pack.close(false)
+ aiming=false;actions.close();reloadChoices.close();bag=false;showMap=showFloor=false;keys.clear();send()
+ if(vanWorkshop.shown())vanWorkshop.close(true)
+ if(health.shown()||career.shown())return
+ pack.open(w.players[id].hp,2);uiPlay('open',true);draw()
+}
+function openVanWorkshop(){
+ if(!w||!canOpenVanWorkshop(w,id)||contextBusy(w.players[id])||$('hud').hidden||document.hidden)return
+ if(vanWorkshop.shown())return
+ aiming=false;actions.close();reloadChoices.close();bag=false;showMap=showFloor=false;keys.clear();send()
+ if(pack.shown())pack.close()
+ if(health.shown()||career.shown())return
+ vanWorkshop.open(w.players[id].hp);uiPlay('open',true);draw()
+}
+const quickWheel=vehicleWheel(snapshot=>{
+ const p=w?.players[id]
+ if(!p?.online||p.hp<=0||p.vital.down||p.vital.deceased||contextBusy(p)||w.mobs.some(z=>z.grab?.target===id)||document.hidden)return
+ return quickOptions(w,id,snapshot,nearVanHood(w,p))
+},open=>{if(ws?.readyState===1)ws.send(JSON.stringify({type:'Inventory',open}))},action=>{
+ if(ws?.readyState!==1||!w||document.hidden)return
+ if(action.kind==='vehicle'){send('KeyE',action.ticket);return}
+ if(action.kind==='room'){submitRoomIntent(action.intent);return}
+ if(action.kind==='item'){if(!pack.quick(action.type,action.from,action.fields))contextFeedback('Действие уже выполняется');return}
+ if(action.kind==='hood'){openVanWorkshop();return}
+ if(action.kind==='cargo'){openVanCargo();return}
+})
+function openQuickWheel(){
+ const p=w?.players[id]
+ if(!p?.online||p.hp<=0||p.vital.down||p.vital.deceased||contextBusy(p)||vanWorkshop.shown()||showMap||document.hidden||document.querySelector('dialog[open]'))return
+ if(pack.shown())pack.close(false)
+ aiming=false;keys.clear();actions.close();reloadChoices.close();bag=false;send()
+ pack.dock(false,p.hp)
+ if(quickWheel.open())uiPlay('open',true)
+ draw()
+}
 const reloadChoices=reloadMenu($('reloadChoices'),()=>{if(ws?.readyState===1)ws.send(JSON.stringify({type:'ReloadOptions'}))},source=>{if(ws?.readyState===1)ws.send(JSON.stringify({x:0,y:0,key:'KeyR',reloadSource:source}))})
 const keys=new Set<string>(),turns=new Map<string,number>()
+const heldMovement=new Set(['KeyW','KeyA','KeyS','KeyD','ShiftLeft','KeyC','KeyZ'])
 const roster=editor(id,()=>selected(),()=>{
  ac??=new AudioContext();ac.resume();return ac
 })
-const career=journal(packet=>{if(ws?.readyState===1)ws.send(JSON.stringify(packet))})
+const career=journal(packet=>{if(ws?.readyState===1)ws.send(JSON.stringify(packet))},()=>bindings.physical('KeyJ'))
 const rules=gameRules(()=>selected())
-const health=healthPanel(id,packet=>{if(ws?.readyState===1)ws.send(JSON.stringify(packet))},roster.successor)
-function openHealth(){
+const health=healthPanel(id,packet=>{if(ws?.readyState===1)ws.send(JSON.stringify(packet))},roster.successor,()=>bindings.physical('KeyH'),()=>bindings.label('KeyH'),bindings.hints)
+let uiFx:ReturnType<typeof uiAudio>|undefined,uiEnabled=true
+try{uiEnabled=localStorage.getItem(uiStorage)!=='1'}catch{}
+const uiMute=$('uiSoundMute') as HTMLInputElement;uiMute.checked=!uiEnabled
+uiMute.onchange=()=>{uiEnabled=!uiMute.checked;try{localStorage.setItem(uiStorage,uiEnabled?'0':'1')}catch{}uiFx?.settings(uiEnabled)}
+function uiPlay(cue:UiCue,gesture=false){
+ if(!uiEnabled||document.hidden)return
+ if(!ac){if(!gesture)return;ac=new AudioContext()}
+ uiFx??=uiAudio(ac,uiEnabled)
+ if(ac.state==='running')uiFx.play(cue)
+ else if(gesture)void ac.resume().then(()=>{if(uiEnabled&&!document.hidden)uiFx?.play(cue)}).catch(()=>{})
+}
+// Native trusted click covers buttons/tabs/checkboxes, never hover or repeated
+// movement events. Keyboard-only modal actions below have equivalent feedback.
+document.addEventListener('click',event=>{
+ if(!event.isTrusted||!(event.target instanceof Element))return
+ const button=event.target.closest('button:not(:disabled), input[type=checkbox], select')
+ if(button&&button!==uiMute)uiPlay('tap',true)
+},true)
+window.addEventListener('pagehide',()=>uiFx?.close())
+let activeAtmosphere:ReturnType<typeof ambientAudio>|undefined
+const ambience=ambienceMenu(prefs=>activeAtmosphere?.settings(prefs))
+function toggleAmbience(){
+ quickWheel.close()
+ if(ambience.shown()){ambience.close();return}
+ if(document.querySelector('dialog[open]'))return
+ aiming=false;keys.clear();actions.close();reloadChoices.close();send()
+ ambience.open()
+}
+$('ambienceStart').onclick=toggleAmbience
+$('ambienceHud').onclick=toggleAmbience
+function openHealth(tab:'wounds'|'stats'='wounds',reading?:string){
+ quickWheel.close()
  if(!w||ws?.readyState!==1||$('hud').hidden)return
  aiming=false;actions.close();reloadChoices.close();bag=false;showFloor=showMap=false;keys.clear();send()
+ if(vanWorkshop.shown())vanWorkshop.close(true)
  if(pack.shown())pack.reset()
  if(career.shown())career.close()
- health.open()
+ health.open(tab,reading)
 }
-$('injuryHint').onclick=openHealth
+$('injuryHint').onclick=()=>openHealth()
+const help=controlHelp($('openControls'),$('controlsWindow') as HTMLDialogElement,$('closeControls'),$('controlGroups'),()=>{aiming=false;actions.close();reloadChoices.close();keys.clear();send()},bindings,()=>{coach.refresh();if(w&&!$('hud').hidden)draw()})
+// The clickable field belt and the remappable physical keys use the same
+// actual panel transitions, including neutral input and clearing aim.
+function openFieldPanel(panel:FieldPanel,healthTab:'wounds'|'stats'='wounds',reading?:string){
+ quickWheel.close()
+ if(!w||$('hud').hidden||document.hidden||document.querySelector('dialog[open]')||vanWorkshop.shown()||pack.fieldBlocked()||career.shown())return
+ if(pack.shown()&&panel!=='kit')pack.close(false)
+ if(panel==='health'){uiPlay('open',true);openHealth(healthTab,reading);draw();return}
+ if(panel==='group'){aiming=false;actions.close();reloadChoices.close();keys.clear();send();uiPlay('open',true);party.open();return}
+ if(w.players[id].vital.deceased)return
+ aiming=false;actions.close();reloadChoices.close();bag=false;keys.clear();send()
+ if(panel==='map'){showMap=!showMap;showFloor=false}
+ else {showFloor=showMap=false
+  if(panel==='journal')career.open(w.t)
+  else pack.open(w.players[id].hp)
+ }
+ uiPlay('open',true);draw()
+}
+const choosePartyRegion=(key:string)=>{
+ localStorage.setItem('district',key);const label=known(key)?.name||(key===TRAINING?'Зелёная лампа':identify(key)?'Район группы':regions[key]?.name??'Мир группы')
+ localStorage.setItem('districtLabel',label)
+ $('choose').textContent='◎ '+label+' · Сменить район'
+ $('info').textContent='Район группы выбран. Можно войти.'
+ void rules.refresh()
+}
+const party=partyPanel(id,selected,()=>safeProofTransport(location.protocol,location.hostname)?deviceProof(id,localStorage,bytes=>crypto.getRandomValues(bytes)):undefined,
+ choosePartyRegion,()=>!!ws&&ws.readyState===1&&!$('hud').hidden,packet=>{if(ws?.readyState===1)ws.send(JSON.stringify(packet))})
+$('partyEntry').onclick=()=>party.open()
+const field=fieldHud($('fieldVitals'),$('fieldNav'),bindings,openFieldPanel)
+// The existing server accepts one route request per three simulation ticks.
+ // Coalesce rapid map clicks locally rather than silently dropping the latest
+ // choice. No change to the existing transport or server rate limit.
+let mapTimer:number|undefined,lastRouteTick=-Infinity,lastRouteSocket:WebSocket|undefined
+function cancelMapRequest(){if(mapTimer!==undefined)window.clearTimeout(mapTimer);mapTimer=undefined}
+function routeRequest(target:number,mode:string,avoid?:string){
+ cancelMapRequest();const socket=ws,deadline=performance.now()+2500
+ if(lastRouteSocket!==socket){lastRouteTick=-Infinity;lastRouteSocket=socket}
+ function sendLatest(){
+  mapTimer=undefined
+  if(!w||!showMap||socket!==ws||socket?.readyState!==1||performance.now()>deadline)return
+  if(w.t-lastRouteTick<4){mapTimer=window.setTimeout(sendLatest,50);return}
+  lastRouteTick=w.t;socket.send(JSON.stringify({type:'Route',target,mode,avoid}))
+ }
+ sendLatest()
+}
+const mapInterface=mapPanel(routeRequest,()=>{showMap=showFloor=false;cancelMapRequest();draw()},()=>{if(w&&floorAt(w,w.players[id])){showFloor=!showFloor;draw()}},draw,cancelMapRequest)
+const recovery=new RecoveryPlan()
+const claimProfile=$('claimProfile') as HTMLButtonElement,profileProtection=$('profileProtection')
+let profileAccess:ProfileAccess|undefined
+function showProfileAccess(access?:ProfileAccess,warning?:string){
+ profileAccess=access
+ profileProtection.hidden=false
+ profileProtection.textContent=warning??(access?.state==='protected'?
+  'Профиль района защищён ключом этого браузера. Не удаляйте локальные данные.':
+  'Старый профиль без защиты. Публичный UUID сам по себе не подтверждает владельца.')
+ $('leaveSession').title='Выйти в главное меню · '+(access?.state==='protected'?'профиль защищён':'старый режим доступа')
+ claimProfile.hidden=!(access?.state==='legacy'&&access.mayClaim)
+ claimProfile.disabled=false;claimProfile.textContent='Защитить старый профиль'
+}
+claimProfile.onclick=()=>{
+ if(!profileAccess?.mayClaim||ws?.readyState!==1||$('hud').hidden)return
+ // There was no prior authentication of this UUID. This is intentionally a
+ // separate, host-enabled action; the server cannot prove the old owner.
+ aiming=false;keys.clear();actions.close();reloadChoices.close();send()
+ if(!window.confirm('Старый UUID был публичным: владение прежним героем не доказано. Привязка закроет вход без ключа этого браузера; потеря локальных данных лишит доступа. Привязать только если вы уверены в владельце?'))return
+ claimProfile.disabled=true;claimProfile.textContent='Сохраняем ключ…'
+ ws.send(JSON.stringify({type:'ProfileClaim',confirm:true}))
+}
+let retryTimer:number|undefined,finishSession:((code:number,refreshRules?:boolean)=>void)|undefined,pageLeaving=false
+function lockSessionMenu(locked:boolean){
+ for(const id of ['choose','customize','survivalRules','partyEntry'])$(id).toggleAttribute('inert',locked)
+}
+function showSessionMenu(code:number,refreshRules=code===1000||code===4005||code===4001){
+ const enter=$('enter') as HTMLButtonElement
+ enter.disabled=false;enter.textContent='Войти в мир  →'
+ $('cancelReconnect').hidden=true;lockSessionMenu(false);claimProfile.hidden=true
+ $('start').style.display='flex';$('hud').hidden=true;mapInterface.hide();$('osmCredit').hidden=true;$('injuryHint').hidden=true
+ $('info').textContent=code===1000?'Сеанс завершён. Можно войти снова.':code===4005?'Проверьте условия мира. Их уже задал другой игрок.':code===4004?'Проверьте профессию и код сборки.':code===4006?'Нет безопасной свободной точки появления. Попробуйте позже.':code===4001?'Герой уже в игре или достигнут предел сервера. Попробуйте позже.':
+  code===4002?'Район не найден. Проверьте точку на суше.':
+  code===4003?'Не удалось загрузить сохранение или снимок. Попробуйте позже.':code===4008?'Группа не готова: проверьте код и дождитесь друга в мире.':code===4007?'Ключ профиля района отсутствует или неверен. Используйте исходный браузер и HTTPS (или localhost); UUID не даёт доступ.':'Связь потеряна. Войдите снова.'
+ if(refreshRules&&!pageLeaving&&!document.hidden)void rules.refresh()
+}
+function cancelSession(){
+ const wasLive=ws?.readyState===1&&!$('hud').hidden
+ recovery.cancel()
+ if(retryTimer!==undefined){window.clearTimeout(retryTimer);retryTimer=undefined}
+ const finish=finishSession
+ if(finish)finish(1000,wasLive)
+ else showSessionMenu(1000,false)
+}
+$('leaveSession').onclick=cancelSession
+$('cancelReconnect').onclick=cancelSession
+window.addEventListener('pagehide',()=>{
+ // Navigation/exit opts out; a back-forward-cache page does not silently rejoin.
+ pageLeaving=true
+ if(finishSession||retryTimer!==undefined)cancelSession()
+})
+window.addEventListener('pageshow',()=>{pageLeaving=false})
 $('enter').onclick=async()=>{
  const enter=$('enter') as HTMLButtonElement
  if(enter.disabled)return
+ if(party.mismatch()){$('info').textContent='Группа находится в другом районе. Выберите её район или покиньте группу.';party.open();return}
  enter.disabled=true;enter.textContent='Готовим район…'
  if(location.protocol&&!rules.ready()&&!await rules.refresh()){
   enter.disabled=false;enter.textContent='Войти в мир  →'
   $('info').textContent='Условия недоступны. Проверьте район и соединение.'
   return
  }
- keys.clear();actions.close();bag=false;showMap=showFloor=false;scene=undefined;mapView.zoom=selected()===TRAINING?6:1;mapView.x=mapView.y=0;mapView.directions=undefined
+ const secure=safeProofTransport(location.protocol,location.hostname)
+ const proof=secure?deviceProof(id,localStorage,bytes=>crypto.getRandomValues(bytes)):undefined
+ if(secure&&!proof){enter.disabled=false;enter.textContent='Войти в мир  →';$('info').textContent='Локальный ключ профиля повреждён или не сохраняется. Восстановите данные исходного браузера; новый ключ поверх старого не создан.';return}
+ if(!secure&&location.protocol==='http:'&&!window.confirm('HTTP без шифрования: ключ не будет передан, доступ только в старом режиме. Для защиты нового профиля откройте HTTPS. Продолжить без защиты?')){enter.disabled=false;enter.textContent='Войти в мир  →';return}
+ profileAccess=undefined;claimProfile.hidden=true;profileProtection.hidden=true
+ if(!secure)showProfileAccess(undefined,'HTTP без шифрования: ключ не передаётся, только старый режим доступа.')
+ const region=selected(),epoch=recovery.begin(),landing=readLanding(localStorage,region)
+ // Capture the exact world/profile once. A retry never changes region, role or
+ // permissions and never resends an old action/receipt/held input.
+ const url=(location.protocol==='https:'?'wss://':'ws://')+location.host+'/play?region='+encodeURIComponent(region)+'&id='+id+'&build='+roster.code()+rules.query()+'&control=2&snapshot=1'+(flowEnabled?'&flow=1':'')+(predictionEnabled?'&motion=1':'')+(interestEnabled?'&aoi=1':'')+(corpseEnabled?'&corpses=1':'')+(proof?'&auth=1':'')+(party.active()?'&party=1':'')+(landing?'&landing='+encodeURIComponent(landing.id):'')
+ connectSession(url,region,epoch,proof)
+}
+function connectSession(url:string,region:string,epoch:number,proof?:string){
+ if(!recovery.active(epoch))return
+ profileAccess=undefined;claimProfile.hidden=true
+ const enter=$('enter') as HTMLButtonElement
+ enter.disabled=true;enter.textContent=recovery.established(epoch)?'Восстанавливаем связь…':'Входим в мир…'
+ $('cancelReconnect').textContent=recovery.established(epoch)?'Отменить повторный вход':'Отменить вход'
+ $('cancelReconnect').hidden=false;lockSessionMenu(true)
+ keys.clear();aiming=false;actions.close();bag=false;showMap=showFloor=false;scene=undefined;mapView.zoom=region===TRAINING?6:1;mapView.x=mapView.y=0;mapView.directions=undefined
  $('hud').classList.remove('mapOpen')
  ac??=new AudioContext();ac.resume()
- const stream=newCues(),fx=contacts(ac)
+ const stream=newCues(),fx=contacts(ac,32-2-ambientLoopBudget-uiVoiceBudget),localSfx=sceneSfx(ac,(w,key,ang,cue)=>fx.play(w,key,ang,cue))
+ const atmosphere=ambientAudio(ac,ambience.prefs()),listen=ambientReader()
+ activeAtmosphere=atmosphere
  const motor=ac.createOscillator(),volume=ac.createGain()
- let welcomed=0
+ let welcomed=0,finished=false,hiddenFrameAck=-1
  motor.frequency.value=64
  volume.gain.value=0
  motor.connect(volume).connect(ac.destination)
  motor.start()
- ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/play?region='+encodeURIComponent(selected())+'&id='+id+'&build='+roster.code()+rules.query())
- trace=profile?frameTrace():undefined
+ controlSeq=0;lastControlPacket=undefined;corpseVisuals=[];resetPresentation();predictor.reset();motionSerial=0
+ ws=new WebSocket(url)
+ const socket=ws,watch=new ReceiveWatch(performance.now())
+ if(proof)socket.onopen=()=>{if(!finished&&ws===socket&&recovery.active(epoch))socket.send(JSON.stringify({type:'ProfileProof',token:proof}))}
+ const uiReceipts=new Set<string>()
+ const snapshots=snapshotReader(()=>{if(!finished&&socket.readyState===1)socket.send(JSON.stringify({type:'SnapshotRefresh'}))})
+ const heartbeat=window.setInterval(()=>{
+  if(finished||ws!==socket)return
+  if(watch.pulse(performance.now(),document.hidden,recovery.established(epoch)?12000:30000)){finish(4000);return}
+  if(socket.readyState===1&&!document.hidden&&socket.bufferedAmount===0&&lastControlPacket)sendControl(lastControlPacket)
+ },100)
+ function finish(code:number,refreshRules?:boolean){
+  if(finished)return
+  finished=true;window.clearInterval(heartbeat)
+  if(socket.readyState<2)try{socket.close(code===1000?1000:4000,code===1000?'Leaving':'Receive timeout')}catch{}
+  motor.stop();volume.disconnect();localSfx.close();fx.close();atmosphere.close()
+  if(activeAtmosphere===atmosphere)activeAtmosphere=undefined
+  if(ws!==socket)return
+  ambience.close()
+  finishSession=undefined
+  claimProfile.hidden=true
+  coach.disconnect()
+  // Existing queued/held actions and prediction never cross transports. The
+  // server's close path decides whether a previously sent action committed.
+  keys.clear();aiming=false;lastControlPacket=undefined;corpseVisuals=[];resetPresentation();predictor.reset();motionSerial=0
+  bag=false;showMap=showFloor=false;actions.close();usePrompt.clear();reloadChoices.close()
+  quickWheel.close();help.hide();health.reset();roster.reset();career.close();vanWorkshop.close();pack.reset()
+  $('start').style.display='flex';$('hud').hidden=true;mapInterface.hide();$('osmCredit').hidden=true;$('injuryHint').hidden=true
+  const retry=recovery.lost(epoch,code)
+  if(!retry){showSessionMenu(code,refreshRules);return}
+  enter.disabled=true;enter.textContent='Восстанавливаем связь…'
+  $('cancelReconnect').textContent='Отменить повторный вход';$('cancelReconnect').hidden=false;lockSessionMenu(true)
+  $('info').textContent='Связь потеряна · повторный вход '+retry.attempt+'/'+retry.total+'. Состояние придёт с сервера.'
+  retryTimer=window.setTimeout(()=>{
+   retryTimer=undefined
+   if(recovery.active(epoch))connectSession(url,region,epoch,proof)
+  },retry.delay)
+ }
+ finishSession=finish
  ws.onmessage=e=>{
- const received=trace?performance.now():0
+ if(finished||ws!==socket||!recovery.active(epoch))return
+ watch.received(performance.now())
  const packet=JSON.parse(e.data)
- const parsed=trace?performance.now():0
- if(packet.health){health.receive(packet.health,packet.viewSeq);return}
- if(packet.sheet){career.receive(packet.sheet);return}
- if(packet.inventory){pack.receive(packet.inventory);return}
+ if(Object.hasOwn(packet,'party')||packet.partyNotice){party.receive(packet.party,packet.partyNotice);return}
+ if(packet.profileAccess){
+  const access=packet.profileAccess as ProfileAccess
+  if((access.state==='protected'||access.state==='legacy')&&typeof access.mayClaim==='boolean')showProfileAccess(access)
+  return
+ }
+ if(Array.isArray(packet.corpseVisuals)){corpseVisuals=packet.corpseVisuals;return}
+ if(packet.health){health.receive(packet.health,packet.viewSeq);coach.panel('health',health.shown());return}
+ if(packet.sheet){career.receive(packet.sheet);coach.panel('journal',career.shown());return}
+ if(packet.inventory){quickWheel.receive(packet.inventory);coach.inventory(packet.inventory,pack.shown());if(vanWorkshop.shown())vanWorkshop.receive(packet.inventory);else pack.receive(packet.inventory);return}
  if(packet.reloadSources){reloadChoices.receive(packet.reloadSources);return}
- if(packet.receipt){pack.receipt(packet.receipt);return}
+ if(packet.receipt){const r=packet.receipt;const key=String(r.commandId??r.id??'');if(!key||!uiReceipts.has(key)){if(key){uiReceipts.add(key);while(uiReceipts.size>64)uiReceipts.delete(uiReceipts.values().next().value!)};uiPlay(r.code==='OK'?'confirm':r.code==='INTERRUPTED'?'tap':'deny')}coach.receipt(r);vanWorkshop.receipt(r);pack.receipt(r);return}
  if(packet.tiles){
+  motionSerial=packet.tiles.serial;predictor.invalidate()
   scene=receiveTiles(scene,decodeTiles(packet.tiles))
   ws.send(JSON.stringify({type:'MapReady',serial:packet.tiles.serial}))
   return
  }
- if(packet.boundary){boundaryUntil=performance.now()+900;return}
+ if(packet.boundary){predictor.suspend(performance.now());boundaryUntil=performance.now()+900;return}
  if(packet.directions){mapView.directions=packet.directions;return}
  if(packet.conflict){
+  uiPlay('deny')
+  predictor.suspend(performance.now())
   conflictUntil=performance.now()+2400
-  conflictText=packet.conflict==='room'?'Действие отменено • состояние объекта изменилось':packet.conflict==='door'?'Дверь уже сдвинули':'Обыск отменён • содержимое уже изменилось'
+  conflictText=packet.conflict==='context'?'Действие изменилось · выберите снова':packet.conflict==='room'?'Действие отменено • состояние объекта изменилось':packet.conflict==='door'?'Дверь уже сдвинули':'Обыск отменён • содержимое уже изменилось'
+  if(vanWorkshop.shown())vanWorkshop.fail(conflictText)
   return
  }
- if(packet.geo){
+ const state=snapshots.read(packet)
+ if(!state)return
+ w=state as unknown as World&{roomCapacity?:number,inputAck?:number,motionGrant?:MotionGrant}
+ if(w.geo){
   if(!scene){ws.send(JSON.stringify({type:'MapRefresh'}));return}
-  bindScene(packet,scene)
+  scene=bindScene(w,scene)
  }
- w=packet
+ captureVisual()
+ if(flowEnabled&&document.hidden&&(hiddenFrameAck<0||w.t-hiddenFrameAck>=2)){hiddenFrameAck=w.t;socket.send(JSON.stringify({type:'FrameAck',frameAck:w.t}))}
+ if(!welcomed){
+  if(proof&&!profileAccess)showProfileAccess(undefined,'Сервер не подтвердил защиту профиля: возможен старый протокол.')
+  recovery.confirm(epoch);$('cancelReconnect').hidden=true;lockSessionMenu(false)
+ }
  $('start').style.display='none';$('hud').hidden=false
  const actor=w.players[id]
+ coach.observe(w,scene)
  if(welcomed!==actor.vital.life){roster.sync(actor.profile);welcomed=actor.vital.life;send()}
  if(health.update(w))openHealth()
  const fresh=stream(w.events)
  const attacked=fresh.some(a=>a.type==='hurt'&&dist(a,actor)<.5&&a.level===actor.level)
  pack.update(actor.hp,w.t,attacked)
+ if(attacked)quickWheel.close();else quickWheel.update()
+ vanWorkshop.update(w,id,attacked)
+ pack.dock(!quickWheel.shown()&&!vanWorkshop.shown()&&!showMap&&!help.shown()&&!health.shown()&&!career.shown()&&!ambience.shown()&&!party.shown()&&!actor.vital.deceased,actor.hp,actor.carry.massG,actor.carry.comfortG)
  if(attacked)career.close()
  for(const a of fresh)fx.play(w,id,angle,a)
+ localSfx.update(w,id,angle,performance.now(),document.hidden)
+ const atmosphereState=listen(w,id,scene,skySample(w.t,w.region,w.geo?.seed),angle,performance.now())
+ if(atmosphereState)atmosphere.update(atmosphereState)
  const proximity=Math.max(0,1-dist(w.players[id],w.sites[0])/10)
  volume.gain.setTargetAtTime(cooling(w)?.045*proximity:0,ac.currentTime,.12)
- actions.update(w,id)
- const tracked=new Set<string>(),now=performance.now()
- if(!document.hidden&&!showMap)for(const [key,peer] of Object.entries(w.players)){
-  if(key===id||key===w.driver||!peer.online||peer.vital.down||peer.vital.deceased||peer.carry?.cart||!visible(w,actor,peer))continue
-  tracked.add(key)
-  peers.receive(key,peer,w.t,now)
- }
- peers.retain(tracked)
- trace?.snapshot(received,parsed,packet.inputAck)
  draw()
  }
- ws.onclose=e=>{
-  frames.reset()
-  peers.clear()
-  trace=undefined
-  health.reset();roster.reset();career.close();pack.reset();actions.close();reloadChoices.close();motor.stop();volume.disconnect();fx.close();$('start').style.display='flex'
-  $('hud').hidden=true;$('osmCredit').hidden=true
-  enter.disabled=false;enter.textContent='Войти в мир  →'
-  void rules.refresh()
-  $('info').textContent=e.code===4005?'Проверьте условия мира. Их уже задал другой игрок.':e.code===4004?'Проверьте профессию и код сборки.':e.code===4001?'Мир заполнен или герой уже в игре. Откройте новую вкладку.':
-   e.code===4002?'Район не найден. Проверьте точку на суше.':
-   e.code===4003?'Не удалось загрузить сохранение или снимок. Попробуйте позже.':'Связь потеряна. Войдите снова.'
- }
+ ws.onclose=e=>finish(e.code)
 }
 const matrix=new Matrix()
 function vector(x:number,y:number){return matrix.applyInverse({x,y})}
 function aimZone(){
  const p=w.players[id]
- let best=Infinity,match:{x:number,y:number,zone:HitZone,dx:number,dy:number,r:number}|undefined
+ let best=Infinity,match:{x:number,y:number,zone:HitZone,dx:number,dy:number,r:number,viewX:number,viewY:number}|undefined
  for(const m of w.mobs){
  const x=m.x-p.x,y=m.y-p.y
- const screen=matrix.apply({x,y})
- for(const part of aimParts(m,w.t)){
+ const pose=renderPoint(m),origin=shownOrigin??p
+ const screen=matrix.apply({x:pose.x-origin.x,y:pose.y-origin.y})
+ for(const part of infectedArt.parts(m,w.t,angle)){
  const delta=Math.hypot(mouse.x-innerWidth/2-screen.x-part.x*zoom,mouse.y-innerHeight/2-screen.y-part.y*zoom)/(part.r*zoom)
- if(delta<best&&delta<1&&visible(w,p,m)){
- best=delta;match={x,y,zone:part.zone,dx:part.x,dy:part.y,r:part.r}
+ if(delta<best&&delta<1&&visualVisible(m)){
+ best=delta;match={x,y,zone:part.zone,dx:part.x,dy:part.y,r:part.r,viewX:pose.x,viewY:pose.y}
  }
  }
  }
@@ -190,52 +553,144 @@ function aimZone(){
 function inventory(){
  return Object.keys(w.players[id].bag).filter(k=>w.players[id].bag[k]>0)
 }
-function send(key=''){
- if(ws?.readyState!==1||!w||$('hud').hidden)return
- if(key==='KeyE'&&w.geo?.interiors){
-  const option=interaction(w,id)
-  if(option&&'intent' in option&&option.intent){
-   ws.send(JSON.stringify({x:0,y:0,key:'RoomUse',intent:option.intent}))
-   return
-  }
+function sendControl(packet:object){
+ if(ws?.readyState!==1)return
+ lastControlPacket=packet
+ const seq=++controlSeq
+ const changed=predictionEnabled&&predictor.record(seq,packet,performance.now())
+ ws.send(JSON.stringify({...packet,inputSeq:seq,...(flowEnabled&&w?{frameAck:w.t}:{})}))
+ if(changed)schedulePresentation(true)
+}
+function contextBusy(p:World['players'][string]){
+ return !!(p.job||p.packing||p.vital.job||p.vital.drag||p.wake||p.push||p.swing||p.reloading||
+  p.weaponLoad||p.weaponCycle==='cycling'||p.weaponFault==='clearing')
+}
+function readContext(){
+ const p=w.players[id]
+ const present=!!(p?.online&&p.hp>0&&!p.vital.down&&!p.vital.deceased&&!contextBusy(p)&&
+  !w.mobs.some(z=>z.grab?.target===id)&&!quickWheel.shown()&&!showMap&&!document.hidden&&!vanWorkshop.shown()&&!pack.fieldBlocked()&&!health.shown()&&!career.shown())
+ const allowed=present&&!!w.geo?.interiors&&(inVan(w,id)||!p.track)
+ // The same nearby list is reused for HUD primary/alternatives and open
+ // menu. Do not separately recompute it for each row or render frame.
+ const options=allowed?fieldRoomOptions(roomOptions(w,id)):[]
+ const a=present?interaction(w,id,allowed?options:undefined):undefined
+ const primary:PrimaryTicket|undefined=a?{context:a.context,label:a.label,intent:a.intent,detail:a.detail,
+  reason:a.reason,seconds:a.seconds,noise:a.noise,hands:a.hands}:undefined
+ return {allowed,options,primary}
+}
+function contextFeedback(text:string){
+ conflictText=text;conflictUntil=performance.now()+2400
+ if(w&&!$('hud').hidden)draw()
+}
+function submitRoomIntent(intent:Intent){
+ if(ws?.readyState!==1||!w||$('hud').hidden||document.hidden)return
+ if(predictionEnabled){predictor.suspend(performance.now());schedulePresentation(true)}
+ ws.send(JSON.stringify({x:0,y:0,key:'RoomUse',intent}))
+}
+function showContextMenu(){
+ aiming=false;reloadChoices.close();keys.clear();send();bag=false
+ draw()
+}
+function openContextMenu(){
+ if(ws?.readyState!==1||!w||$('hud').hidden||document.hidden||actions.visible())return
+ const context=readContext()
+ if(!context.allowed)return
+ actions.open(showContextMenu,context.primary)
+}
+function submitContext(ticket:PrimaryTicket){
+ if(ws?.readyState!==1||!w||$('hud').hidden||document.hidden||pack.fieldBlocked()||health.shown()||career.shown())return
+ const current=readContext()
+ // Never silently retarget an E tap to the next closest object after a
+ // movement, co-op revision or availability change.
+ if(!samePrimary(ticket,current.primary)){contextFeedback('Действие изменилось · выберите снова');return}
+ if(ticket.reason){
+  if(current.allowed&&current.options.length)openContextMenu()
+  else contextFeedback(ticket.reason)
+  return
  }
+ if(ticket.context===contextId('van-cargo',w.sites[1].id)){openVanCargo();return}
+ if(ticket.context===contextId('van-hood',w.sites[1].id)){openVanWorkshop();return}
+ if(ticket.intent){submitRoomIntent(ticket.intent);return}
+ send('KeyE',ticket)
+}
+function send(key='',ticket?:PrimaryTicket){
+ if(ws?.readyState!==1||!w||$('hud').hidden)return
+ if(key&&predictionEnabled){predictor.suspend(performance.now());schedulePresentation(true)}
  const held=(s:string)=>+keys.has(s)
  const zone=key==='hit'?aimZone():undefined
  const a=zone??(key?vector(mouse.x-innerWidth/2,mouse.y-innerHeight/2):vector(held('KeyD')-held('KeyA'),held('KeyS')-held('KeyW')))
  const look=(aiming?aimZone():undefined)??vector(mouse.x-innerWidth/2,mouse.y-innerHeight/2)
  const viewRadius=Math.SQRT2*Math.hypot(innerWidth/2,innerHeight)/zoom+5
- ws.send(JSON.stringify({inputSeq:key?undefined:trace?.input(),x:a.x,y:a.y,key,item:key==='KeyP'?inventory()[choice]:undefined,serial:w.offers.find(o=>o.to===id)?.serial,head:zone?.zone==='head',hitZone:zone?.zone,door:key==='KeyE'?doorRequest(w,id):undefined,loot:key==='KeyE'?lootRequest(w,id):undefined,aiming,aimX:look.x,aimY:look.y,run:keys.has('ShiftLeft'),slow:keys.has('KeyC'),quiet:keys.has('KeyZ'),resist:keys.has('Space'),autoResist:localStorage.getItem('autoResist')==='true',viewRadius}))
+ const wheelVehicle=ticket?.context.startsWith('["quick-vehicle",')
+ const packet={x:a.x,y:a.y,key,context:key==='KeyE'?ticket?.context:undefined,item:key==='KeyP'?inventory()[choice]:undefined,serial:w.offers.find(o=>o.to===id)?.serial,head:zone?.zone==='head',hitZone:zone?.zone,door:key==='KeyE'&&ticket&&!wheelVehicle?doorRequest(w,id):undefined,loot:key==='KeyE'&&ticket&&!wheelVehicle?lootRequest(w,id):undefined,aiming,aimX:look.x,aimY:look.y,run:keys.has('ShiftLeft'),slow:keys.has('KeyC'),quiet:keys.has('KeyZ'),resist:keys.has('Space'),autoResist:localStorage.getItem('autoResist')==='true',viewRadius}
+ if(key)ws.send(JSON.stringify(packet));else sendControl(packet)
 }
 window.addEventListener('rotline-resist-mode',()=>send())
-window.addEventListener('resize',()=>send())
+window.addEventListener('resize',()=>{if(w&&!$('hud').hidden)draw();send()})
 onkeydown=e=>{
- if(e.repeat)return
- if(e.code==='F2'){e.preventDefault();textSize(!document.body.classList.contains('large'));return}
- if(!w||$('hud').hidden||document.hidden||career.shown())return
+ const raw=e.code,code=bindings.canonical(raw)
+ if(e.defaultPrevented)return
+ if(raw==='F1'){quickWheel.close();e.preventDefault();if(!e.repeat&&w&&!$('hud').hidden&&!ambience.shown()){uiPlay('open',true);help.toggle()}return}
+ if(quickWheel.shown()&&raw==='F4')quickWheel.close()
+ if(quickWheel.shown()&&raw!=='F2'){if(quickWheel.key(e))e.preventDefault();return}
+ if(help.shown()){if(raw==='F2'){e.preventDefault();textSize(!document.body.classList.contains('large'))}return}
+ // Native Enter/Space activate a focused HUD action button exactly once.
+ // Tab inside this region is real keyboard navigation, not bag toggling.
+ if((mapInterface.owns(e.target)||field.owns(e.target)||usePrompt.owns(e.target)||help.owns(e.target)||coach.owns(e.target)||e.target===$('objectiveTrack')||e.target===$('leaveSession')||e.target===claimProfile||e.target===$('cancelReconnect')||e.target===$('ambienceStart')||e.target===$('ambienceHud'))&&['Enter','Space','Tab'].includes(raw)){
+  if(e.repeat&&raw!=='Tab')e.preventDefault()
+  return
+ }
+ if(vanWorkshop.shown()){
+  if(raw==='Escape'||code==='KeyE'){e.preventDefault();if(!e.repeat)vanWorkshop.close(true)}
+  else if(!['Tab','Enter','Space','ArrowUp','ArrowDown'].includes(raw))e.preventDefault()
+  return
+ }
+ if(e.repeat){
+  // Native key repeat is not a new action. But an explicit UI transition
+  // clears movement; the continuing physical hold must recover on its next
+  // native repeat once the gameplay surface is active again.
+  if(!code||!heldMovement.has(code)||keys.has(code)||!w||$('hud').hidden||document.hidden||
+   document.querySelector('dialog[open]')||showMap||actions.visible()||reloadChoices.visible()||
+   career.shown()||health.shown()||help.shown()||e.ctrlKey||e.altKey||e.metaKey||
+   pack.contextShown()||(pack.shown()&&document.activeElement instanceof HTMLElement&&['INPUT','SELECT','TEXTAREA'].includes(document.activeElement.tagName))||
+   w.players[id].vital.deceased)return
+  e.preventDefault();keys.add(code);send();return
+ }
+ if(raw==='F4'&&!e.altKey&&!e.ctrlKey&&!e.metaKey){e.preventDefault();uiPlay('open',true);toggleAmbience();return}
+ if(party.shown()){if(raw==='Escape'){e.preventDefault();party.close()}return}
+ if(ambience.shown()){if(raw==='Escape'){e.preventDefault();ambience.close()}return}
+ if(raw==='F2'){e.preventDefault();textSize(!document.body.classList.contains('large'));return}
+ if(!w||$('hud').hidden||document.hidden)return
+ if(career.shown()){
+  if(raw===bindings.physical('KeyJ')&&!e.ctrlKey&&!e.altKey&&!e.metaKey){e.preventDefault();career.close()}
+  return
+ }
  if(health.shown()){
-  if(health.key(e))e.preventDefault()
+  if(health.key(e)){uiPlay('tap',true);e.preventDefault()}
   return
  }
+ if(code==='KeyV'&&!e.ctrlKey&&!e.altKey&&!e.metaKey&&!showMap&&!(document.activeElement instanceof HTMLElement&&['INPUT','SELECT','TEXTAREA'].includes(document.activeElement.tagName))){e.preventDefault();openQuickWheel();return}
  if(pack.shown()){
-  if(pack.key(e))e.preventDefault()
-  return
+  if(!pack.contextShown()&&code&&heldMovement.has(code)&&!(code==='KeyZ'&&inVan(w,id))&&!e.ctrlKey&&!e.altKey&&!e.metaKey&&!(document.activeElement instanceof HTMLElement&&['INPUT','SELECT','TEXTAREA'].includes(document.activeElement.tagName))&&!raw.startsWith('Arrow')){e.preventDefault();keys.add(code);send();return}
+  if(pack.fieldBlocked()||raw==='Escape'&&!actions.visible()&&!reloadChoices.visible()||code==='KeyI'){if(pack.key(e)){uiPlay('tap',true);e.preventDefault()}return}
  }
- if(e.code==='KeyH'&&!e.altKey&&!e.ctrlKey&&!e.metaKey){
-  e.preventDefault();openHealth();draw();return
+ if(!code)return
+ if(bindings.assigned(raw)&&!e.ctrlKey&&!e.altKey&&!e.metaKey)e.preventDefault()
+ if(code==='KeyH'&&!e.altKey&&!e.ctrlKey&&!e.metaKey){
+  e.preventDefault();openFieldPanel('health');return
  }
- if(w.players[id].vital.deceased||e.ctrlKey||e.metaKey||e.altKey&&e.code!=='AltLeft')return
- if(e.code==='KeyJ'&&!e.altKey&&!e.ctrlKey&&!e.metaKey){
-  e.preventDefault();aiming=false;actions.close();reloadChoices.close();bag=false;showFloor=showMap=false;keys.clear();send()
-  career.open(w.t);draw();return
+ if(w.players[id].vital.deceased||e.ctrlKey||e.metaKey||e.altKey&&code!=='AltLeft')return
+ if(code==='KeyJ'&&!e.altKey&&!e.ctrlKey&&!e.metaKey){
+  e.preventDefault();openFieldPanel('journal');return
  }
- if(e.code==='KeyI'&&!e.altKey&&!e.ctrlKey&&!e.metaKey){
-  e.preventDefault();aiming=false;actions.close();reloadChoices.close();bag=false;showFloor=showMap=false;keys.clear();send()
-  pack.open(w.players[id].hp);draw();return
+ if(code==='KeyI'&&!e.altKey&&!e.ctrlKey&&!e.metaKey){
+  e.preventDefault();openFieldPanel('kit');return
  }
- if(reloadChoices.input(e.code)){e.preventDefault();return}
- if(actions.input(e.code)){e.preventDefault();return}
- if(e.code==='AltLeft'||e.code==='Space'){e.preventDefault()}
- if(e.code==='Tab'){
+ if(reloadChoices.input(raw)){e.preventDefault();return}
+ if(actions.input(raw===bindings.physical('KeyE')?'KeyE':raw==='KeyE'?'':raw,e.shiftKey)){e.preventDefault();if(!actions.visible())draw();return}
+ if(code==='KeyZ'&&!showMap&&inVan(w,id)){e.preventDefault();openContextMenu();return}
+ if(code==='AltLeft'||code==='Space'){e.preventDefault()}
+ if(code==='Tab'){
   e.preventDefault()
   if(showMap){
    if(floorAt(w,w.players[id]))showFloor=!showFloor
@@ -244,84 +699,97 @@ onkeydown=e=>{
   }
   bag=!bag
  }
- if(e.code==='KeyR'&&!showMap){
-  e.preventDefault();reloadChoices.begin(()=>{aiming=false;actions.close();keys.clear();send();bag=false});return
+ if(code==='KeyR'&&!showMap){
+  e.preventDefault();actions.close();reloadChoices.begin(()=>{aiming=false;actions.close();keys.clear();send();bag=false});return
  }
- if(e.code==='KeyE'&&w.geo?.interiors&&!showMap&&!w.players[id].job){
-  actions.begin(()=>{aiming=false;keys.clear();send();bag=false})
+ if(code==='KeyE'&&!showMap){
+  e.preventDefault();reloadChoices.close()
+  const actor=w.players[id],context=readContext()
+  if(context.allowed){
+   actions.begin(context.primary,showContextMenu)
+  }else if(actor.job||actor.packing||actor.vital.job||actor.vital.drag||actor.wake){
+   // Escape has the same existing cancel/release/wake semantics, but
+   // cannot become a fresh E interaction if the job finished in transit.
+   send('Escape')
+  }else if(context.primary)submitContext(context.primary)
   return
  }
- if(bag&&['ArrowUp','ArrowDown'].includes(e.code)){
+ if(bag&&['ArrowUp','ArrowDown'].includes(raw)){
  e.preventDefault()
  const size=inventory().length||1
- choice=(choice+(e.code==='ArrowUp'?-1:1)+size)%size
+ choice=(choice+(raw==='ArrowUp'?-1:1)+size)%size
  return
  }
- if(e.code==='KeyP'&&!bag)return
- if(e.code==='Escape'){
+ if(code==='KeyP'&&!bag)return
+ if(code==='Escape'){
   if(aiming){aiming=false;send()}
   if(w.players[id].job||w.players[id].packing||w.players[id].vital.job||w.players[id].vital.drag||w.players[id].weaponLoad||w.players[id].weaponCycle==='cycling'||w.players[id].weaponFault==='clearing')send('Escape')
   actions.close();bag=false;showMap=showFloor=false
  }
- if(e.code==='KeyM'){
-  aiming=false;actions.close();showMap=!showMap;showFloor=false;keys.clear();send();draw();return
+ if(code==='KeyM'){
+  openFieldPanel('map');return
  }
  if(showMap){
   if(!showFloor&&scene&&ws.readyState===1){
    const dirs=mapView.directions
-   const target=Number(e.code.slice(5))-1
-   const request=(target:number,mode:string,avoid?:string)=>ws.send(JSON.stringify({type:'Route',target,mode,avoid}))
-   if(/^Digit[1-5]$/.test(e.code))request(target,e.shiftKey?'car':'foot')
-   if(e.code==='KeyR'&&dirs?.path){
+   const target=Number(raw.slice(5))-1
+   const request=routeRequest
+   if(/^Digit[1-5]$/.test(raw))request(target,e.shiftKey?'car':'foot')
+   if(raw==='KeyR'&&dirs?.path){
     const road=dirs.path.lanes[Math.floor(dirs.path.lanes.length/2)]
     request(dirs.target,dirs.mode,road)
    }
-   if(e.code==='Backspace')mapView.directions=undefined
+   if(raw==='Backspace')mapView.directions=undefined
   }
   return
  }
- if(e.code==='Digit5'&&!w.sent){send('KeyH');return}
- if(e.code==='KeyQ')angle--
- if(e.code==='KeyX')angle++
- keys.add(e.code)
- if(['KeyP','KeyY','KeyN','Digit1','Digit2','Digit3','Digit4','Digit5','KeyT','KeyE','KeyF','KeyR','KeyG','KeyH','KeyV','KeyB','KeyL','Space'].includes(e.code))send(e.code)
+ if(code==='Digit5'&&!w.sent){send('KeyH');return}
+ if(code==='KeyQ')angle--
+ if(code==='KeyX')angle++
+ if(code==='KeyQ'||code==='KeyX')draw()
+ if(actions.pending()&&['KeyP','KeyY','KeyN','Digit1','Digit2','Digit3','Digit4','Digit5','KeyT','KeyF','KeyG','KeyH','KeyV','KeyB','KeyL','Space'].includes(code))actions.cancelPending()
+ keys.add(code)
+ if(['KeyP','KeyY','KeyN','Digit1','Digit2','Digit3','Digit4','Digit5','KeyT','KeyE','KeyF','KeyR','KeyG','KeyH','KeyB','KeyL','Space'].includes(code)){send(code);if(code==='Space')send()}
  else send()
 }
 onkeyup=e=>{
- keys.delete(e.code)
- if(pack.shown()||career.shown()||health.shown())return
- if(e.code==='KeyE'&&actions.release())send('KeyE')
- if(e.code==='KeyR'&&reloadChoices.release())send('KeyR')
+ const code=bindings.canonical(e.code),held=!!code&&keys.has(code)
+ if(code)keys.delete(code)
+ if(pack.shown()&&held){send();return}
+ if(quickWheel.shown()||vanWorkshop.shown()||help.shown()||pack.fieldBlocked()||career.shown()||health.shown()||ambience.shown()||party.shown())return
+ if(code==='KeyE'){
+  const tap=actions.release()
+  if(tap?.value)submitContext(tap.value)
+ }
+ if(code==='KeyR'&&reloadChoices.release())send('KeyR')
  send()
 }
-onblur=()=>{aiming=false;actions.close();reloadChoices.close();keys.clear();send()}
+onblur=()=>{quickWheel.close();predictor.suspend(performance.now());aiming=false;actions.close();reloadChoices.close();keys.clear();send()}
 document.addEventListener('visibilitychange',()=>{
- peers.clear()
- aiming=false;actions.close();reloadChoices.close();keys.clear();send()
- if(document.hidden)ac?.suspend()
- else ac?.resume()
+ quickWheel.close();aiming=false;actions.close();reloadChoices.close();keys.clear();send()
+ if(document.hidden){resetPresentation();ac?.suspend()}
+ else {ac?.resume();if(w&&!$('hud').hidden){captureVisual();draw()}}
 })
 canvas.onmousemove=e=>{
  if(showMap&&!showFloor&&mapView.zoom>1&&e.buttons===1){
   mapView.x+=e.clientX-mouse.x;mapView.y+=e.clientY-mouse.y
  }
  mouse={x:e.clientX,y:e.clientY}
- if(aiming||showMap&&e.buttons===1)draw()
  if(aiming&&performance.now()-lastAimSent>=50){lastAimSent=performance.now();send()}
 }
 canvas.oncontextmenu=e=>e.preventDefault()
 canvas.onmousedown=e=>{
  mouse={x:e.clientX,y:e.clientY}
- if(document.hidden||showMap||actions.visible()||reloadChoices.visible()||pack.shown()||career.shown()||health.shown())return
- if(e.button===2){e.preventDefault();aiming=true;send();draw()}
- else if(e.button===0)send('hit')
+ if(document.hidden||showMap||quickWheel.shown()||vanWorkshop.shown()||actions.visible()||reloadChoices.visible()||pack.fieldBlocked()||career.shown()||health.shown()||ambience.shown()||party.shown())return
+ if(e.button===2){actions.cancelPending();e.preventDefault();aiming=true;send()}
+ else if(e.button===0){actions.cancelPending();send('hit')}
 }
-window.addEventListener('mouseup',e=>{if(e.button===2&&aiming){aiming=false;send();draw()}})
+window.addEventListener('mouseup',e=>{if(e.button===2&&aiming){aiming=false;send()}})
 canvas.onwheel=e=>{
  if(showMap&&showFloor)return
  if(showMap&&w?.geo)zoomMap(e.deltaY)
- else {zoom=Math.min(35,Math.max(11,zoom-Math.sign(e.deltaY)*2));send()}
- draw()
+ else {zoom=Math.min(35,Math.max(11,zoom-Math.sign(e.deltaY)*2));if(w&&!$('hud').hidden)draw();send();return}
+ if(w&&!$('hud').hidden)draw()
 }
 function polygon(color:string,...points:number[][]){
  c.fillStyle=color;c.beginPath();for(const [x,y] of points)c.lineTo(x,y);c.closePath();c.fill()
@@ -345,84 +813,82 @@ function paintLabels(){
  c.restore()
 }
 const profile=new URLSearchParams(location.search).has('profile')
-let trace:ReturnType<typeof frameTrace>|undefined
-function frameTrace(){
- let seq=0,previous=0
- const pending=new Map<number,number>()
- const poses=new Map<string,{x:number,y:number,time:number}>()
- const counts=new Map<string,number>()
- function sample(metric:string,start:number,end:number){
-  const name='rotline.'+metric
-  const n=counts.get(name)??0
-  if(n===3000)performance.clearMeasures(name)
-  counts.set(name,n===3000?1:n+1)
-  performance.measure(name,{start,end})
- }
- return {
-  sample,
-  input(){
-   pending.set(++seq,performance.now())
-   pending.delete(seq-128)
-   return seq
-  },
-  snapshot(received:number,parsed:number,ack?:number){
-   const ready=performance.now()
-   if(previous)sample('snapshot',previous,received)
-   previous=received
-   sample('parse',received,parsed)
-   sample('apply',parsed,ready)
-   if(ack!==undefined){
-    const sent=pending.get(ack)
-    if(sent!==undefined)sample('ack',sent,received)
-    for(const n of pending.keys())if(n<=ack)pending.delete(n)
-   }
-  },
-  pose(players:Record<string,{x:number,y:number}>,self:string){
-   const time=performance.now()
-   for(const key of poses.keys())if(!players[key])poses.delete(key)
-   for(const [key,{x,y}] of Object.entries(players)){
-    const last=poses.get(key)
-    if(last&&last.x===x&&last.y===y)continue
-    if(last)sample(key===self?'hero':'peer',last.time,time)
-    poses.set(key,{x,y,time})
-   }
+function presentationActive(now:number){return visuals.active(now)||canPredictLocal()&&predictor.active(now)}
+function schedulePresentation(force=false){
+ if(visualFrame||document.hidden||showMap||$('hud').hidden||!force&&!presentationActive(performance.now()))return
+ visualFrame=requestAnimationFrame(now=>{
+  visualFrame=0
+  if(document.hidden||showMap||$('hud').hidden)return
+  // Prefer 60 Hz. A heavy Canvas frame never triggers a busy loop.
+  const budget=Math.max(16,Math.min(50,lastPaintCost*1.45))
+  if(now-lastPaintAt>=budget||!presentationActive(now))paintPresentation(false)
+  schedulePresentation()
+ })
+}
+function draw(){if(document.hidden)return;paintPresentation(true);schedulePresentation()}
+function paintPresentation(updateHud:boolean){
+ const start=performance.now();pictureAt=start
+ drawFrame(updateHud)
+ lastPaintAt=start;lastPaintCost=Math.max(0,performance.now()-start)
+ if(profile){
+  performance.measure('rotline.draw',{start})
+  const tag=updateHud?'rotline.snapshot':'rotline.visual'
+  performance.measure(tag,{start})
+  const p=w.players[id]
+  if(predictionEnabled&&w.motionGrant&&shownOrigin&&Math.hypot(shownOrigin.x-p.x,shownOrigin.y-p.y)>.001){
+   performance.mark('rotline.predicted',{detail:{x:shownOrigin.x,y:shownOrigin.y,authoritativeX:p.x,authoritativeY:p.y,ack:w.inputAck,seq:controlSeq}})
+   if(performance.getEntriesByName('rotline.predicted').length>3000)performance.clearMarks('rotline.predicted')
   }
+  for(const name of ['rotline.draw',tag])if(performance.getEntriesByName(name).length>3000)performance.clearMeasures(name)
  }
 }
-const peers=new PeerMotion()
-let refreshHud=false
-const frames=frameQueue(()=>{
- const start=performance.now()
- const moving=peers.moving(start)
- drawFrame(start,refreshHud)
- refreshHud=false
- if(trace)trace.sample('draw',start,performance.now())
- if(moving&&!showMap&&!document.hidden)frames.invalidate()
-})
-function draw(){
- refreshHud=true
- if(w&&ws?.readyState===WebSocket.OPEN&&!$('hud').hidden)frames.invalidate()
+// Free survival keeps the optional story available without a permanent
+// directive or route arrow. Training retains its guided default.
+let objectiveRegion='',objectiveChoice=false
+function trackObjective(){
+ if(!w)return false
+ if(objectiveRegion!==w.region){
+  objectiveRegion=w.region
+  const saved=localStorage.getItem('rotline.objective.'+w.region)
+  objectiveChoice=objectiveDefault(w.region,w.rules.mode,saved)
+ }
+ return objectiveChoice
 }
-function drawFrame(frameTime:number,updateHud:boolean){
- const sceneStart=trace?performance.now():0
+$('objectiveTrack').onclick=()=>{
+ if(!w)return
+ objectiveChoice=!trackObjective()
+ localStorage.setItem('rotline.objective.'+w.region,objectiveChoice?'on':'off')
+ routeFrame=undefined;draw()
+}
+function drawFrame(updateHud:boolean){
  const p=w.players[id],W=innerWidth,H=innerHeight,k=zoom
- let muzzleBlocked=false
+ let muzzleBlocked=false,nearContext:ReturnType<typeof readContext>|undefined
  if(canvas.width!==W||canvas.height!==H){canvas.width=W;canvas.height=H}
- $('hud').classList.toggle('mapOpen',showMap)
- $('osmCredit').hidden=!(showMap&&(scene?.map.header.kind==='osm'||regions[w.region]))
+ if(updateHud||!routeFrame){
+  $('hud').classList.toggle('mapOpen',showMap)
+  $('osmCredit').hidden=!(showMap&&(scene?.map.header.kind==='osm'||regions[w.region]))
+  nearContext=readContext()
+  actions.update(w,id,nearContext.options,nearContext.allowed)
+  const goal=target(w,id),names=localNames(w),f=floorAt(w,p),course=f&&trackObjective()?guideTo(w,id,f,goal.p):undefined
+  routeFrame={goal,names,f,course}
+ }
+ const {goal,names,f,course}=routeFrame!
  tags.length=0
- const goal=target(w,id),names=localNames(w),f=floorAt(w,p)
- const course=f?guideTo(w,id,f,goal.p):undefined
  if(showMap&&scene){
-  if(showFloor&&f)planMap(c,w,id,scene,f,course)
-  else gameMap(c,w,scene,id,goal.i)
+  mapInterface.update(w,scene,id,goal.i,showFloor&&!!f,bindings.label('KeyM'))
+  if(showFloor&&f)planMap(c,w,id,scene,f,course,bindings.label('KeyM'))
+  else gameMap(c,w,scene,id,goal.i,bindings.label('KeyM'))
   return
  }
+ mapInterface.hide()
  const a=Math.PI*angle/2,cs=Math.cos(a),sn=Math.sin(a)
  matrix.set(k*(cs+sn),k*(cs-sn)/2,k*(cs-sn),-k*(cs+sn)/2,0,0)
+ const camera=renderPoint(p)
+ shownOrigin={x:camera.x,y:camera.y}
  function xy(x:number,y:number,h=0){
- const v=matrix.apply({x:x-p.x,y:y-p.y});return [W/2+v.x,H/2+v.y-h*k]
+ const v=matrix.apply({x:x-camera.x,y:y-camera.y});return [W/2+v.x,H/2+v.y-h*k]
  }
+ function actorXY(q:VisualPoint,h=0){const v=renderPoint(q);return xy(v.x,v.y,h)}
  function floor(x:number,y:number,b:number,d:number,color:string,h=0){
  polygon(color,xy(x-b,y-d,h),xy(x+b,y-d,h),xy(x+b,y+d,h),xy(x-b,y+d,h))
  }
@@ -432,11 +898,8 @@ function drawFrame(frameTime:number,updateHud:boolean){
  polygon(r,xy(x-u,y+v),xy(x+u,y+v),xy(x+u,y+v,h),xy(x-u,y+v,h))
  floor(x,y,b,d,top,h)
  }
- const timing=trace?{selection:0,ground:0,sorting:0,light:0}:undefined
  function glow(x:number,y:number,r:number,color:string){
- const start=timing?performance.now():0
  const g=c.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,color);g.addColorStop(1,'transparent');c.fillStyle=g;c.fillRect(x-r,y-r,r*2,r*2)
- if(timing)timing.light+=performance.now()-start
  }
  c.fillStyle='#41504a';c.fillRect(0,0,W,H)
  const rad=Math.ceil((W+H*2)/k/4)+3
@@ -444,8 +907,14 @@ function drawFrame(frameTime:number,updateHud:boolean){
  const osm=regions[w.region]
  const blocksX=[913,965,1017,1069],blocksY=[906,934,962,990,1018]
  const objects:[number,()=>void][]=[]
- function queue(q:Point,f:()=>void){objects.push([xy(q.x,q.y)[1],f])}
- if(scene)drawDistrict(w,scene,id,goal.i,{c,xy,k,rad,queue,box,label,glow,timing,highlight:keys.has('AltLeft')})
+ function queue(q:Point,f:()=>void){objects.push([actorXY(q)[1],f])}
+ const groundDrops:typeof w.drops=[],mountedShelves=new Map<string,typeof w.drops>(),vehicleOccluders:Plan[]=[]
+ for(const drop of w.drops??[]){
+  const wall=drop.storage?.wall
+  if(!wall)groundDrops.push(drop)
+  else if(dist(p,drop)<rad+3&&visible(w,p,drop,false)){const rows=mountedShelves.get(wall)??[];rows.push(drop);mountedShelves.set(wall,rows)}
+ }
+ if(scene)drawDistrict(w,scene,id,trackObjective()?goal.i:-2,{c,xy,k,rad,queue,box,label,glow,highlight:keys.has('AltLeft'),mountedShelves,vehicleOccluders})
  else for(let x=Math.floor(p.x)-rad;x<p.x+rad;x++)for(let y=Math.floor(p.y)-rad;y<p.y+rad;y++){
  const [u,v]=xy(x,y)
  if(u< -100||u>W+100||v< -80||v>H+170)continue
@@ -476,16 +945,24 @@ function drawFrame(frameTime:number,updateHud:boolean){
  }
  w.sites.forEach((s,i)=>{
  if(dist(s,p)>rad+12)return
- const {x,y}=s
+ const vehiclePose=i===1?renderPoint(s):undefined,{x,y}=vehiclePose??s
  if(i===1){
- queue(s,()=>{
- floor(x,y,2.8,1.35,'#19222988')
- for(const dx of [-1.6,1.6])for(const dy of [-1,1])box(x+dx,y+dy,.39,.2,.72,'#161d1e','#10171a','#212426')
- box(x,y,2.4,1.04,1.13,'#c7c7ae','#636f6e','#878f84')
- box(x-.4,y,1.95,1,1.93,'#b4baa6','#394c50','#556769')
- box(x-1,y,1.33,1.02,2,'#c8cab8','#7d8981','#a5aa97')
- const [u,v]=xy(x,y,2.7);label(u,v,w.fixed?'Фургон':'Фургон • 0 В','#ffc373')
- if(w.fixed)for(const d of [-.78,.78]){const [l,m]=xy(x+2.42,y+d,.8);glow(l,m,48,'#ffde8a');oval(l,m,4,3,'#fffada')}
+ // A long vehicle is sorted by the actual camera-facing ground corner of
+ // its oriented collision hull, not by the sprite centre or its roof.
+ const yaw=vehiclePose?.motion?.yaw??s.yaw??0
+ const front=frontDepthPoint(orientedBox({x,y},{x:Math.cos(yaw),y:Math.sin(yaw)},vanBounds.halfLength,vanBounds.halfWidth),xy)
+ queue(front,()=>{
+ const [vx,vy]=xy(x,y)
+ c.save()
+ const clipped=clipVehicleBehindExteriors(c,vehicleOccluders,xy,{x:vx,y:vy,frontDepth:xy(front.x,front.y)[1]},k)
+ const occupants=Object.fromEntries(([0,1,2] as VanSeat[]).flatMap(seat=>{const actor=w.players[seatOccupant(w,seat)];return actor?.online&&!actor.vital.deceased?[[seat,{look:actor.profile.look,clothing:actor.clothing}]]:[]}))
+ paintVehicle(c,vx,vy,k,angle,{powered:w.fixed,yaw,cargoOpen:w.vehicleStatus?.cargoOpen,frontBody:w.vehicleStatus?.frontBody,windows:w.vehicleStatus?.windows,occupants})
+ c.restore()
+ const [u,v]=xy(x,y,2.7),speed=s.speed??0
+ const occupancy=w.geo?' · '+vanCount(w)+'/'+vanCapacity:''
+ const vanLabel=w.fixed?(w.geo&&inVan(w,id)?(vanSeatShort[vanSeat(w,id)!])+' · '+(speed<-.1?'R ':'')+Math.round(Math.abs(speed)*3.6)+' км/ч'+occupancy:'Фургон'+occupancy):'Фургон • 0 В'
+ if(!clipped.hidesBody||inVan(w,id)||dist(p,s)<3.2)label(u,v,vanLabel,'#ffc373')
+ if(w.geo&&inVan(w,id)&&keys.has('AltLeft'))label(u,v-k*.55,([0,1,2] as VanSeat[]).map(seat=>vanSeatShort[seat]+': '+(w.players[seatOccupant(w,seat)]?.profile.call??'—')).join(' · '),'#dfd6b7')
  });return}
  if(scene)return
  const near=inside(p,s)||dist(p,door(s))<5||dist(p,s)<10
@@ -557,9 +1034,9 @@ function drawFrame(frameTime:number,updateHud:boolean){
  }else for(let j=0;j<3;j++)box(x-3+j*2,y+4,.85,.58,2.1,'#778788','#425259','#56646a')
  }
  const [u,v]=xy(x,y,near?3.5:4.7)
- if(i<5||near)label(u,v,(names[i]??"Дом")+(i===0&&w.power?' • 220 В':''),i===goal.i?'#ffbf6a':'#edecd6')
+ if(i<5||near)label(u,v,(names[i]??"Дом")+(i===0&&w.power?' • 220 В':''),trackObjective()&&i===goal.i?'#ffbf6a':'#edecd6')
  if(!near&&matrix.d>0)return
- const [m,n]=xy(x,y-6,.15);glow(m,n,46,'#ffb45788');oval(m,n,5,3,s.open?'#bcffc1':'#ffb561')
+ const [m,n]=xy(x,y-6,.15);oval(m,n,5,3,s.open?'#7b816d':'#886c50')
  })
  if(!health.privacy())for(const mark of w.blood??[]){
   const [x,y]=xy(mark.x,mark.y,.012)
@@ -573,10 +1050,31 @@ function drawFrame(frameTime:number,updateHud:boolean){
   polygon('#ff963d',[x-k*.22,y],[x-k*.19,y-size],[x,y-size*.6],[x+k*.11,y-size*1.45],[x+k*.25,y])
   oval(x,y-size*.24,size*.24,size*.36,'#ffe693')
  }
- for(const drop of w.drops??[])if(visible(w,p,drop))queue(drop,()=>{
+ for(const drop of groundDrops)if(visible(w,p,drop))queue(drop,()=>{
   const [x,y]=xy(drop.x,drop.y)
-  drawDrop(c,x,y,drop.definitionId,drop.cart?k*2:k*1.35)
-  if(keys.has('AltLeft'))label(x,y-k*1.6,title(drop.definitionId)+' · I','#99e4c4')
+  if(drop.bedding)paintBedding(c,{...drop,bedding:drop.bedding},xy)
+  else if(drop.tentYaw!==undefined)paintTent(c,drop as typeof drop & TentPose,xy,underTent(drop as typeof drop & TentPose,p))
+  else if(drop.storage)paintStorage(c,drop,xy)
+  else if(drop.rain!==undefined)paintRainBucket(c,drop,xy)
+  else drawDrop(c,x,y,drop.meal==='stew'?'kitchen_06':drop.definitionId,drop.cart?k*2:k*1.35)
+  if(keys.has('AltLeft'))label(x,y-k*1.6,(drop.bedding?'Разложенная постель':drop.tentYaw!==undefined?'Развёрнутая палатка':drop.rain!==undefined?'Дождевое ведро':drop.meal==='stew'?'Овощная похлёбка':title(drop.definitionId))+' · '+bindings.label('KeyI'),'#99e4c4')
+ })
+ if(scene)for(const station of nearbyFuelStations(scene,p,rad))if(visible(w,p,station))queue(station,()=>{
+  const petrol=stationStock(w,station,'petrol'),diesel=stationStock(w,station,'diesel')
+  paintFuelPump(c,station,xy,box,k,!petrol&&!diesel)
+  if(dist(p,station)<4||keys.has('AltLeft')){
+   const [x,y]=xy(station.x,station.y,1.7)
+   label(x,y,'АЗС · '+[station.kinds.petrol?'Б '+fuelLitres(petrol):'',station.kinds.diesel?'Д '+fuelLitres(diesel):''].filter(Boolean).join(' · '),petrol||diesel?'#ddce9f':'#b5b0a1')
+  }
+ })
+ const installedGenerator=generatorPublic(w)
+ if(installedGenerator&&dist(p,installedGenerator.where)<rad&&visible(w,p,installedGenerator.where))queue(installedGenerator.where,()=>{
+  const [x,y]=xy(installedGenerator.where.x,installedGenerator.where.y)
+  paintInstalledGenerator(c,installedGenerator.where,xy,box,k,installedGenerator.running,w.t)
+  if(dist(p,installedGenerator.where)<3.2||keys.has('AltLeft')){
+   const fuel=(installedGenerator.fuelMl/1000).toFixed(1),state=installedGenerator.running?installedGenerator.outputW+' Вт':'выкл.'
+   label(x,y-k*1.6,'Генератор · '+state+' · ≈'+fuel+' л · '+installedGenerator.condition+'%',installedGenerator.running?'#b8e3b2':'#dfd4b8')
+  }
  })
  if(w.insights?.near&&keys.has('AltLeft')){
   const trail=w.insights.near,[x,y]=xy(trail.x,trail.y)
@@ -588,18 +1086,20 @@ function drawFrame(frameTime:number,updateHud:boolean){
   glow(x,y,28,'#64e0c274');label(x,y-25,p.mark.label,'#99e4c4')
  }
  for(const b of [...w.dead,...Object.values(w.players).filter(a=>!a.online&&Object.values(a.bag).some(Boolean))]){if(visible(w,p,b))box(b.x,b.y,.4,.36,.6,'#c1a577','#765637','#927345')}
- const presented:Record<string,Point>={}
+ // The remains are ground props, below every queued live actor/furniture.
+ // They never enter Mob targeting, visual interpolation or collision data.
+ for(const body of corpseVisuals)if(dist(p,body)<rad+2&&visualVisible(body)){
+  const [x,y]=xy(body.x,body.y);infectedArt.paintCorpse(c,body,x,y,k,w.t,angle,health.privacy())
+ }
  function survivor(key:string){
-  const actor=w.players[key],self=key===id
+  const actor=w.players[key],self=key===id,pose=renderPoint(actor),m=pose.motion??actor.motion
   if(actor.vital.deceased)return
-  const sample=self?undefined:peers.at(key,frameTime)
-  const pose=sample&&visible(w,p,{x:sample.x,y:sample.y,level:actor.level,track:actor.track})?sample:undefined
-  const point=pose??actor,m=pose??actor.motion
-  if(trace)presented[key]=point
-  const [x,y]=xy(point.x,point.y)
+  const [x,y]=xy(pose.x,pose.y)
+  const resting=actor.wake&&!actor.vital.down?bedAt(w,actor):undefined
+  if(resting){queue(resting,()=>{paintBedSleeper(c,resting,xy,actor.profile.look,actor.clothing,w.t*.05);if(!self||keys.has('AltLeft'))label(x,y-k*.9,actor.profile.call+' · сон','#d3cba8')});return}
   const turn=cameraTurn(m.yaw,angle,turns.get(key))
   turns.set(key,turn)
-  queue(point,()=>{
+  queue(actor,()=>{
    c.save()
    c.lineWidth=1.5
    oval(x,y,k*.7,k*.28,'#10191788')
@@ -611,7 +1111,7 @@ function drawFrame(frameTime:number,updateHud:boolean){
    const swingPose=swing?Math.max(0,Math.min(1,phase/swing.windup,(swing.duration-phase)/Math.max(1,swing.duration-swing.windup))):0
    const hold=thrust?undefined:swing?.weaponDef??(actor.ammo?actor.carry.held?.startsWith('ranged_')?actor.carry.held:'ranged_01':actor.carry.held)
    paintPerson(c,x,y,k*1.225*1.75,actor.profile.look,actor.clothing,{
-    turn,time:w.t*.05,step:m.step,walk:Math.min(1,m.pace/1.65),crouch:actor.motion.crouch,hold,
+    turn,time:w.t*.05,step:m.step,walk:Math.min(1,m.pace/1.65),crouch:m.crouch,hold,
     down:!!actor.vital.down,push:thrust,swing:swingPose,action:actor.job||actor.packing||actor.vital.job?1:0,hurt:health.privacy()?[]:actor.body.flatMap((b,i)=>b.loss>0?[i]:[])
    })
    if(actor.vital.down)label(x,y-k*1.45,'SOS · '+Math.ceil((actor.vital.down.until-w.t)/20)+' с','#ffc59f')
@@ -619,46 +1119,68 @@ function drawFrame(frameTime:number,updateHud:boolean){
    c.restore()
   })
  }
- function person(q:Point,color:string,enemy=false,form?:string,calling=false,fallUntil?:number,body?:Mob){
- const [x,y]=xy(q.x,q.y)
- queue(q,()=>{
- c.save();c.translate(x,y);c.scale(k/20,k/20)
- oval(0,0,16,6,'#10191788')
- if(form==='heavy')c.scale(1.25,1)
- if(form==='crawling')c.scale(1.15,.5)
- else if(fallUntil!==undefined)c.scale(1,Math.max(.5,Math.min(1,.5+(fallUntil-w.t)/28)))
- if(q===p){c.strokeStyle='#ffcb74';c.beginPath();c.ellipse(0,0,18,8,0,0,7);c.stroke()}
- const step=q===p&&['KeyW','KeyS','KeyA','KeyD'].some(code=>keys.has(code))?Math.sin(w.t*.8)*3:0
- for(const j of [-1,1]){c.fillStyle='#1d282c';c.fillRect(j*5-3,-20,7,19+j*step)}
- polygon(color,[-10,-32],[8,-35],[11,-17],[-5,-14],[-10,-20])
- polygon('#101e2588',[-10,-32],[-3,-29],[-3,-15],[-10,-20])
- oval(0,-36,7,8,enemy?'#97a185':'#e5af7e');oval(-1,-40,8,5,enemy?'#4f493c':'#26383a')
- if(enemy)oval(3,-36,3,1,'#ff583f')
- if(calling){c.strokeStyle='#ffcb74';c.lineWidth=2;c.beginPath();c.arc(0,-38,12,Math.PI,Math.PI*2);c.stroke()}
- c.fillStyle='#303c38';c.fillRect(-12,-29,7,13)
- c.fillStyle=color;c.fillRect(7,-30,6,enemy?7:13)
- if(body){
-  c.fillStyle=health.privacy()?'#d8c8a9':'#d8523e'
-  for(let i=0;i<2;i++){
-   if((body.arms?.[i]??0)>0)c.fillRect(i?8:-10,-26,4,(body.arms![i]>=45?5:3))
-   if((body.legs?.[i]??0)>0)c.fillRect(i?3:-7,-10,4,(body.legs![i]>=45?5:3))
-  }
+ const clinic=w.campaign.clinic
+ if(clinic&&!w.geo?.changes[clinic.cot]?.broken&&dist(p,clinic.where)<rad&&visualVisible(clinic.where)){
+  const [x,y]=xy(clinic.where.x,clinic.where.y)
+  queue(clinic.where,()=>{
+   oval(x,y,k*.7,k*.28,'#10191788')
+   paintPerson(c,x,y,k*1.225*1.75,clinicLook,clinicClothes,{turn:cameraTurn(clinic.yaw,angle),time:w.t*.05,step:0,walk:0,crouch:0})
+   if(dist(p,clinic.where)<4||keys.has('AltLeft')){
+    const ready=clinic.openedAt!==undefined&&clinic.water&&clinic.dressing
+    label(x,y-k*2.35,'Лампа · '+(ready?'приём':'ждёт припасы'),ready?'#b9e3be':'#e2cb94')
+    label(x,y-k*1.9,'Вода '+clinic.water+' · бинты '+clinic.dressing,'#d3d9cd')
+   }
+  })
  }
- if(q===p&&p.ammo){c.translate(0,-22);c.rotate(Math.atan2(mouse.y-H/2,mouse.x-W/2));c.translate(0,22);c.fillStyle='#172327';c.fillRect(9,-24,14,4)}
- c.restore()})
+ const resident=residentAt(w)
+ if(resident&&dist(p,resident)<rad&&visualVisible(resident)){
+  const pose=renderPoint(resident),m=pose.motion??resident.motion,[x,y]=xy(pose.x,pose.y)
+  const turn=cameraTurn(m.yaw,angle,turns.get('resident'));turns.set('resident',turn)
+  queue(resident,()=>{
+   oval(x,y,k*.7,k*.28,'#10191788')
+   paintPerson(c,x,y,k*1.225*1.75,residentLook,residentClothes,{turn,time:w.t*.05,step:m.step,
+    walk:Math.min(1,m.pace/1.65),crouch:m.crouch,activity:m.pace>.025?undefined:residentWork(resident,w.t)})
+   if(dist(p,resident)<3.8||keys.has('AltLeft'))label(x,y-k*2.35,'Лев · '+(resident.talkUntil>w.t?'разговаривает':residentActivity(resident)),'#d7e6c6')
+  })
  }
- for(const z of w.mobs)if(dist(p,z)<rad&&visible(w,p,z))person(z,z.bashing||z.strike&&w.t-z.strike.start<12?'#ff9b42':z.form==='fresh'?'#bc6b52':z.form==='limping'?'#877a5c':z.form==='caller'?'#aa7865':'#a24e3d',true,z.form,!!z.callAt,z.fallUntil,z)
- for(const [key,a] of Object.entries(w.players))if(key!==id&&(a.online||a.vital.down)&&key!==w.driver&&visible(w,p,a))survivor(key)
- if(id!==w.driver&&p.online)survivor(id)
- trace?.pose(presented,id)
- for(const hero of Object.values(w.players))if(hero.online&&hero.carry?.cart&&visible(w,p,hero)){
-  const [x,y]=xy(hero.x,hero.y)
+ for(const z of w.mobs)if(dist(p,z)<rad&&visualVisible(z)){
+  const [x,y]=actorXY(z)
+  queue(z,()=>infectedArt.paint(c,z,x,y,k,w.t,angle,health.privacy()))
+ }
+ for(const [key,a] of Object.entries(w.players))if(key!==id&&(a.online||a.vital.down)&&!inVan(w,key)&&visualVisible(a))survivor(key)
+ if(!inVan(w,id)&&p.online)survivor(id)
+ for(const hero of Object.values(w.players))if(hero.online&&hero.carry?.cart&&visualVisible(hero)){
+  const [x,y]=actorXY(hero)
   queue(hero,()=>drawDrop(c,x-k,y+2,'carry_12',k*2))
  }
- const sortStart=timing?performance.now():0
- objects.sort((a,b)=>a[0]-b[0])
- if(timing)timing.sorting+=performance.now()-sortStart
- objects.forEach(o=>o[1]())
+ objects.sort((a,b)=>a[0]-b[0]).forEach(o=>o[1]())
+ const sky=skySample(w.t,w.region,w.geo?.seed)
+ if(scene&&w.geo&&sky.precip>=.045)precipitation.paint(c,scene,w.geo.seed,camera,q=>underRoofDrop(scene!,q),
+  !!planAt(scene,p)||inVan(w,id)||!!(p.track&&p.track.deck<0)||!!p.level&&!p.track,sky,w.t,xy,k,q=>!!tentAt(w,q))
+ // Tint the rendered world, not the HUD or labels. A real portable light
+ // relieves darkness only in the currently visible indoor space; the existing
+ // geometry/visibility authority is unchanged.
+ const occupiedPlan=scene?planAt(scene,p):undefined
+ const clipOccupied=occupiedPlan&&(f?((g:CanvasRenderingContext2D)=>{
+  const z=zoneAt(f,p)
+  outlinePath(g,occupiedPlan.shape,xy)
+  const add=(bounds:typeof z.bounds)=>{const pts=corners(bounds).map(q=>interiorWorld(f.frame,q,f.level));pts.forEach((v,i)=>{const [sx,sy]=xy(v.x,v.y);if(i)g.lineTo(sx,sy);else g.moveTo(sx,sy)});g.closePath()}
+  if(z.kind==='hall'){for(const room of f.zones.slice(1))add(room.bounds);g.clip('evenodd')}
+  else {g.clip('evenodd');g.beginPath();add(z.bounds);g.clip()}
+ }):((g:CanvasRenderingContext2D)=>{outlinePath(g,occupiedPlan.shape,xy);g.clip('evenodd')}))
+ const clipOutdoor=!occupiedPlan&&scene&&p.light?((g:CanvasRenderingContext2D)=>{
+  // Outside, keep the illuminated ground outside closed building footprints.
+  // The wall facing the player can still be lit at its base. No hidden room
+  // is revealed by the visual effect.
+  g.beginPath();g.rect(0,0,W,H)
+  for(const plan of scene!.index.query({left:p.x-12,bottom:p.y-12,right:p.x+12,top:p.y+12})){
+   if(plan.level!==p.level)continue
+   for(const ring of plan.shape){ring.forEach(([x,y],i)=>{const [sx,sy]=xy(x,y);if(i)g.lineTo(sx,sy);else g.moveTo(sx,sy)});g.closePath()}
+  }
+  g.clip('evenodd')
+ }):undefined
+ paintAmbient(c,w.t,sky.precip,p.light?{x:W/2,y:H/2,radius:k*8,clip:clipOccupied||clipOutdoor||undefined}:undefined,
+  occupiedPlan&&occupiedPlan.id===w.sites[0].plan&&w.lamps&&w.charge>0?{clip:g=>{outlinePath(g,occupiedPlan.shape,xy);g.clip('evenodd')}}:undefined)
  paintLabels()
  for(const shot of w.projectiles??[]){
   if((shot.level??0)!==p.level||dist(p,shot)>45||!visible(w,p,shot))continue
@@ -689,36 +1211,41 @@ function drawFrame(frameTime:number,updateHud:boolean){
  }
  const hit=aimZone()
  if(hit){
- const [x,y]=xy(p.x+hit.x,p.y+hit.y)
+ const [x,y]=xy(hit.viewX,hit.viewY)
  const ax=x+hit.dx*zoom,ay=y+hit.dy*zoom
  c.save();c.beginPath();c.arc(ax,ay,zoom*hit.r,0,2*Math.PI);c.strokeStyle=hit.zone==='head'?'#ff785f':'#ffd879';c.lineWidth=2;c.stroke()
  c.fillStyle='#ffedc5';c.font='12px sans-serif';c.textAlign='left'
  c.fillText(hit.zone==='head'?'Голова':hit.zone==='torso'?'Торс':hit.zone.endsWith('Arm')?'Рука':'Нога',ax+zoom*hit.r+4,ay)
  c.restore()
  }
- if(p.light)glow(W/2,H/2,210,'#ffdf9255')
- for(const e of w.events){
- if((e.level??0)!==p.level)continue
- const [x,y]=xy(e.x,e.y);c.strokeStyle=e.type==='hurt'?'#ff5949':'#ffcf89';c.beginPath();c.ellipse(x,y,10+(w.t-e.t)*7,5+(w.t-e.t)*3.5,0,0,7);c.stroke()
- }
+ // World sounds are audible and simulated, never drawn as expanding debug rings.
  const waypoint=course?.path[1]??course?.end??goal.p
  const [gx,gy]=xy(waypoint.x,waypoint.y),theta=Math.atan2(gy-H/2,gx-W/2)
- if(!w.campaign.won&&dist(p,goal.p)>1.3&&(!course?.stairs||dist(p,course.end)>.95)){
+ if(trackObjective()&&!w.campaign.won&&dist(p,goal.p)>1.3&&(!course?.stairs||dist(p,course.end)>.95)){
  c.save();c.translate(W/2,H/2);c.rotate(theta);const len=Math.min(109,Math.max(zoom*1.8,Math.hypot(gx-W/2,gy-H/2)))
  polygon('#ffc065',[len,0],[len-19,-9],[len-14,0],[len-19,9]);c.restore()
  }
- const hudStart=trace?performance.now():0
- trace?.sample('scene',sceneStart,hudStart)
- if(timing&&trace)for(const [name,ms] of Object.entries(timing))trace.sample(name,sceneStart,sceneStart+ms)
- if(!updateHud)return
+ if(updateHud){
  const minutes=(1100+Math.floor(w.t/50))%1440
- $('clock').textContent=[Math.floor(minutes/60),minutes%60].map(n=>String(n).padStart(2,'0')).join(':')+'   •   ♥ '+Math.ceil(p.hp)+'   •   '+Object.values(w.players).filter(a=>a.online).length+'/4'
- $('task').innerHTML='<b>87,4 МГц　/　ЗЕЛЁНАЯ ЛАМПА</b>\n'+goal.text+'\n'+(w.sent?(w.spoiled?'«Партия нагрелась. Принимаю здесь».':'«Вижу вашу лампу. Уже иду».'):(names[goal.i]??"Дом")+' · '+Math.round(dist(p,goal.p))+' м')
+ const count=Object.values(w.players).filter(a=>a.online).length
+ $('clockText').textContent=[Math.floor(minutes/60),minutes%60].map(n=>String(n).padStart(2,'0')).join(':')+'   •   '+(w.roomCapacity?count+'/'+w.roomCapacity:'Игроков: '+count)
+ field.update(p)
+ const tracking=trackObjective(),track=$('objectiveTrack')
+ track.setAttribute('aria-pressed',String(tracking));track.textContent=tracking?'Скрыть маршрут':'Показать задания'
+ const taskInfo=$('taskInfo')
+ const heading=document.createElement('b');heading.textContent=tracking?'87,4 МГц　/　ЗЕЛЁНАЯ ЛАМПА':'СВОБОДНОЕ ВЫЖИВАНИЕ'
+ taskInfo.replaceChildren(heading)
+ if(tracking)taskInfo.append('\n'+bindings.hints(goal.text)+'\n'+(w.sent?(w.spoiled?'«Партия нагрелась. Принимаю здесь».':'«Вижу вашу лампу. Уже иду».'):(names[goal.i]??"Дом")+' · '+Math.round(dist(p,goal.p))+' м'))
  const home=p.level===0&&dist(p,w.sites[0])<=2.6
  const watts=loadWatts(w)
  const injuries=p.body.map((z,i)=>z.trauma?zones[i]+' · '+z.wound+' · '+Math.ceil(z.trauma)+(z.bandaged?' · бинт':z.loss?' · −'+z.loss+'/с':''):'').filter(Boolean)
  const loss=lossRate(p)
  const status=[]
+ if(w.vehicleStatus&&(inVan(w,id)||dist(p,w.sites[1])<3.2&&visible(w,p,w.sites[1]))){const van=w.vehicleStatus;status.push((inVan(w,id)?vanSeatShort[vanSeat(w,id)!]+' · '+bindings.label('KeyZ')+' места · ':'Фургон · ')+(van.fuelMl/1000).toFixed(1)+' л'+(van.low?' · низкий запас':'')+' · '+Math.round(Math.abs(w.sites[1].speed??0)*3.6)+' км/ч');if(van.tyre!==undefined&&van.tyre<35)status.push('Изношенные шины · '+van.tyre+'%');if(van.windows&&(van.windows.left.open||van.windows.right.open))status.push('Стёкла · '+[van.windows.left.open?(van.windows.left.condition===0?'левое разбито':'левое открыто'):'',van.windows.right.open?(van.windows.right.condition===0?'правое разбито':'правое открыто'):''].filter(Boolean).join(' · '));if(van.frontBody!==undefined&&van.frontBody<95)status.push('Повреждён кузов · '+van.frontBody+'%');if(van.brakeCondition!==undefined&&van.brakeCondition<65)status.push('Износ тормозов · '+van.brakeCondition+'%');if(van.oilLocked)status.push('Мотор заглох · проверьте смазку');else if(van.lowOilPressure)status.push('Низкое давление масла'+(van.oilLeak?' · течь':''));else if(van.oilLeak)status.push('Течь масла');if(van.electricalLocked)status.push('Двигатель заглох · пропала зарядка');else if(van.batteryFault)status.push(van.batteryFault==='charge'?'АКБ · низкий заряд'+(van.charging?' · заряжается':''):van.batteryFault==='broken'?'АКБ разрушена':'Нет АКБ');else if(van.generatorFault&&inVan(w,id))status.push('Ремень повреждён · нет зарядки');if(van.lowFluids&&!van.heatLocked&&!van.coolantLeak&&!van.lowOilPressure&&!van.oilLocked)status.push('Мало жидкостей · тяга ограничена');if(van.engineTempC!==undefined&&(inVan(w,id)||van.heatLocked||van.coolantLeak||van.engineTempC>=100))status.push('Мотор ~'+van.engineTempC+' °C'+(van.heatLocked?' · ЗАГЛОХ':van.engineTempC>=100?' · перегрев':'')+(van.coolantLeak?' · течь':'')+(van.heatLocked||van.coolantLeak?' · ОЖ '+(van.coolantMl/1000).toFixed(1)+' л':''))}
+ if(w.geo&&(sky.precip>=.045||sky.tempC<6||sky.tempC>=30)){
+  const air=(sky.tempC>=0?'+':'')+Math.round(sky.tempC)+' °C'
+  status.push((sky.precip<.045?'Воздух':sky.snow?'Снег':sky.precip>.67?'Ливень':'Дождь')+' · '+air)
+ }
  if(aiming&&p.weaponSpread!==undefined)status.push(muzzleBlocked?'Ствол упёрся · выстрел заблокирован':'Прицел · разброс ±'+p.weaponSpread.toFixed(1)+'°')
  if(p.weaponFault==='jammed')status.push('Задержка оружия · R устранить')
  if(p.weaponFault==='clearing')status.push('Устранение задержки · стойте на месте')
@@ -733,8 +1260,8 @@ function drawFrame(frameTime:number,updateHud:boolean){
  if(w.mobs.some(z=>z.grab?.target===id))status.push(localStorage.getItem('autoResist')==='true'?'Захват · автоматическое сопротивление':'Захват · удерживайте пробел')
  if(p.vital.drag)status.push('Перенос тела · E оставить')
  if(p.vital.syndrome)status.push('◎ Синдром укуса · H')
- if(p.vital.wet>60)status.push('Промокание · укройтесь от дождя')
- if(p.vital.cold>60)status.push('Переохлаждение · ищите тепло')
+ // Wetness and cold are now situational moodles.
+ 
  if(p.body.some(z=>z.complication))status.push('◆ Местное осложнение · H')
  if(p.vital.pressure!==undefined)status.push('Рука удерживает рану · H')
  if(p.perkToast)status.push(p.perkToast.text)
@@ -749,9 +1276,9 @@ function drawFrame(frameTime:number,updateHud:boolean){
  if(choice>=inventory().length)choice=0
  if(p.wake)status.push('Сон · '+(Object.values(w.players).every(a=>!a.online||a.wake)?'×'+(!w.geo?20:Object.values(w.players).filter(a=>a.online).length===1?12:8):'ждём группу')+' · T встать')
  else if(!p.level&&dist(p,bed(w))<=2.4)status.push(canSleep(w,p)?'T · Сон до 4 часов':'Сон недоступен · проверьте угрозы, раны, груз и припасы')
- if(w.sent){
+ if(w.sent&&tracking){
  const run=w.campaign
- $('task').textContent=(w.region.endsWith('~island')?'ДОСТАВКА К ПРИЧАЛУ · ':'ПЕРВЫЙ КОНВОЙ · ')+(run.won?'ДОСТАВЛЕНО':serviceNames(w).join(' / '))+'\n'+goal.text
+ $('taskInfo').textContent=(w.region.endsWith('~island')?'ДОСТАВКА К ПРИЧАЛУ · ':'ПЕРВЫЙ КОНВОЙ · ')+(run.won?'ДОСТАВЛЕНО':serviceNames(w).join(' / '))+'\n'+bindings.hints(goal.text)
  if(!run.antenna)status.push(w.spoiled?'Врач остаётся в больнице':'Врач в пути')
  else if(!run.won)status.push('Ответ мастерской · припасы '+run.supplies+'/3 · '+Math.round(dist(p,goal.p))+' м')
  if(run.carrier&&run.deadline)status.push('До срыва рейса '+Math.ceil((run.deadline-w.t)/50)+' игровых мин')
@@ -767,7 +1294,7 @@ function drawFrame(frameTime:number,updateHud:boolean){
  if(p.body.slice(6).some(z=>z.trauma>=45))status.push('Повреждение ноги · движение замедлено')
  if(performance.now()<conflictUntil)status.push(conflictText)
  if(p.track)status.push(p.track.deck<0?'Тоннель · '+p.track.deck:'Эстакада · +'+p.track.deck)
- if(!w.sent&&w.caseTaken)status.push(w.spoiled?'Препараты нагрелись':w.stored&&w.fridge&&w.charge?'Препараты в холоде':'Холод • '+Math.ceil(w.cold/50)+' игровых мин')
+ if(tracking&&!w.sent&&w.caseTaken)status.push(w.spoiled?'Препараты нагрелись':w.stored&&w.fridge&&w.charge?'Препараты в холоде':'Холод • '+Math.ceil(w.cold/50)+' игровых мин')
  if(w.power&&(home||bag||!w.sent)){
  status.push('Блок '+Math.ceil(w.charge/6)+'% · '+watts+' Вт'+(watts?' · '+(w.charge*.9/watts).toFixed(1)+' ч':''))
  if(home)status.push('[1] Холод '+(w.fridge?'ВКЛ':'ВЫКЛ')+'  [2] Радио '+(w.radio?'ВКЛ':'ВЫКЛ')+'  [3] Свет '+(w.lamps?'ВКЛ':'ВЫКЛ'))
@@ -776,26 +1303,24 @@ function drawFrame(frameTime:number,updateHud:boolean){
   const place=document.createElement('span')
   place.className='place'
   place.textContent='Этаж '+(p.level+1)+' · '+zoneAt(f,p).label+(course?.stairs?' · к лестнице':'')
-  $('task').append(place)
+  $('taskInfo').append(place)
  }
  if(w.drops?.some(b=>dist(p,b)<1.4))status.push('I · Рядом есть вещи')
- if(p.carry?.massG>p.carry?.comfortG)status.push('Перегруз · '+(p.carry.massG/1000).toFixed(1)+' кг · '+(p.carry.massG>p.carry.comfortG*1.3?'спринт недоступен':'шаг медленнее'))
+ 
  if(p.carry?.held)status.push('В руках · '+title(p.carry.held)+' · '+p.carry.hands+'/2')
  if(p.carry?.support)status.push('Поддерживающая рука · '+title(p.carry.support))
  if(p.carry?.cart)status.push('Тележка · проход от 0,9 м')
  if(p.notice&&p.notice.until>w.t)status.push(p.notice.text)
- if(status.length)$('task').append((f?'':'\n')+status.join('\n'))
- const act=interaction(w,id),use=$('use')
- const busy=p.job??p.packing??p.vital.job
- use.classList.toggle('busy',!!busy)
- if(busy){
-  const progress=(w.t-busy.start)/Math.max(1,busy.until-busy.start)
-  use.style.setProperty('--done',Math.min(100,progress*100)+'%')
-  use.textContent='Esc   Прервать    ·    '+((busy.until-w.t)/20).toFixed(1).replace('.',',')+' с'
- }else if(p.vital.down)use.textContent='H  Помощь · WASD ползти · осталось '+Math.ceil((p.vital.down.until-w.t)/20)+' с'
- else if(p.vital.deceased)use.textContent='H  Создать нового героя'
- else if(Object.values(w.players).some(a=>a.vital.down&&dist(a,p)<=1.4&&visible(w,p,a,false)))use.textContent='H  Спасти напарника'
- else use.textContent=act&&!actions.visible()?'E　'+act.label:''
+ if(status.length)$('taskInfo').append((f?'':'\n')+bindings.hints(status.join('\n')))
+ const near=nearContext??readContext(),busy=p.job??p.packing??p.vital.job
+ if(p.vital.down)usePrompt.message('H  Помощь · WASD ползти · осталось '+Math.max(0,Math.ceil((p.vital.down.until-w.t)/20))+' с')
+ else if(p.vital.deceased)usePrompt.message('H  Создать нового героя')
+ else if(busy){
+  const label=p.job?roomPhase(p.job.op):p.packing?.label??p.vital.job?.label??'Действие'
+  usePrompt.busy(label,(busy.until-w.t)/20,(w.t-busy.start)/Math.max(1,busy.until-busy.start))
+ }else if(p.vital.drag)usePrompt.message('E · Оставить тело')
+ else if(Object.values(w.players).some(a=>a.vital.down&&dist(a,p)<=1.4&&visible(w,p,a,false)))usePrompt.message('H  Спасти напарника')
+ else usePrompt.context(near.primary,near.options.length,actions.visible())
  const stats='Бодрость '+Math.ceil(p.alertness)+'   Силы '+Math.ceil(p.energy)+'   Вода '+Math.ceil(p.water)+'   Сытость '+Math.ceil(p.food)
  const warnings=[
  p.alertness<10?'Недосып · бег рывками':'',
@@ -805,13 +1330,11 @@ function drawFrame(frameTime:number,updateHud:boolean){
  ].filter(Boolean)
  const readyLabel=p.weaponDef==='ranged_09'?(p.chamber?'стрела готова':'нет стрелы'):p.weaponDef==='ranged_10'?(p.chamber?'болт готов':'нет болта'):'патронник '+(p.chamber?'заряжен':'пуст')
  const gun=p.weaponDef?title(p.weaponDef)+'  '+p.ammo+' / '+(p.weaponReserve??p.bag[p.weaponAmmo??'']??0)+' · '+readyLabel:''
- $('bag').textContent=bag? (jobs[p.profile.role].name+' · '+p.profile.call)+'  /  '+p.ammo+' в оружии\n'+stats+'\n'+injuries.join('\n')+(w.geo?'\nV  Глоток 100 мл   ·   B  Галеты\n\n':'\nV  Вода +20   ·   B  Галеты +15\n\n')+'↑ ↓ выбор · P передать рядом\n'+inventory().map((key,i)=>(choice===i?'▶ ':'')+title(key)+' × '+p.bag[key]).join('\n'):[p.energy<99||warnings.length?stats:'',...warnings,gun].filter(Boolean).join('\n')
- if(trace){
-  const hudEnd=performance.now()
-  trace.sample('hud',hudStart,hudEnd)
+ $('bag').classList.toggle('expanded',bag)
+ $('bag').textContent=bag? (jobs[p.profile.role].name+' · '+p.profile.call)+'  /  '+p.ammo+' в оружии\n'+stats+'\n'+warnings.join('\n')+'\n'+injuries.join('\n')+(w.geo?'\nV  Глоток 100 мл   ·   B  Галеты\n\n':'\nV  Вода +20   ·   B  Галеты +15\n\n')+'↑ ↓ выбор · P передать рядом\n'+inventory().map((key,i)=>(choice===i?'▶ ':'')+title(key)+' × '+p.bag[key]).join('\n'):[gun].filter(Boolean).join('\n')
  }
  if(showMap){
- c.textAlign='center';c.fillStyle='#f9ecba';c.font='bold 17px Arial';c.fillText('M · Закрыть карту'+(osm?'     © OpenStreetMap contributors · ODbL':''),W/2,H-20)
+ c.textAlign='center';c.fillStyle='#f9ecba';c.font='bold 17px Arial';c.fillText(bindings.label('KeyM')+' · Закрыть карту'+(osm?'     © OpenStreetMap contributors · ODbL':''),W/2,H-20)
  const scale=Math.min(W/320,(H-55)/180,4)
  c.save();c.translate(W/2,H/2);c.scale(scale,scale)
  c.fillStyle='#0a1a1df5';c.fillRect(-145,-83,290,166)
@@ -838,3 +1361,8 @@ function drawFrame(frameTime:number,updateHud:boolean){
  c.restore()
  }
 }
+
+
+
+
+

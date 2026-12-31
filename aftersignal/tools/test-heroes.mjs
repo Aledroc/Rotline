@@ -113,7 +113,7 @@ await playtest({world:w,port:5246},async({open,read,restart})=>{
  await Promise.all([page.goto('about:blank'),b.page.goto('about:blank')])
  await restart()
  await page.goto('http://127.0.0.1:5246/?profile=1&player=first-person')
- await page.locator('#medic').click()
+ await page.locator('#customize').click();await page.locator('#createNav button').filter({hasText:'Профессия'}).click();await page.locator('[data-job=medic]').click();await page.locator('#saveBuild').click()
  await a.enter()
  assert.deepEqual(a.me.profile,expected)
  assert.equal(a.me.clothing.mid,undefined)

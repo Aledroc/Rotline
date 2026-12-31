@@ -3,13 +3,14 @@ import earcut from 'earcut'
 import {SpatialIndex,byId,cm,cellId,cells,touches,type Bounds,type XY} from './spatial.ts'
 import {clearance,edges,shapeBounds,surface,signedArea,xy,turn,snapped,inShape,intersects,type Ring,type Shape,type Pair} from './shape.ts'
 
+export type FloorSource='tag'|'height'|'default'|'mixed'
 export type Feature={
  id:string,polygons:Shape[],priority:number,level:number,end:number,
- kind:string,parent?:string,part?:boolean,sourceRefs?:string[]
+ kind:string,parent?:string,part?:boolean,sourceRefs?:string[],floorSource?:FloorSource
 }
 export type Solid={
  id:string,building:string,sourceRefs:string[],level:number,shape:Shape,bounds:Bounds,area:number,
- kind:string,anchor:XY,ownerCell:string,cells:string[],usable:boolean
+ kind:string,anchor:XY,ownerCell:string,cells:string[],usable:boolean,floorSource?:FloorSource
 }
 export type Diagnostic={id:string,cause:string,by?:string,conflict?:Shape[],area?:number}
 const epsilon=1e-7
@@ -135,7 +136,7 @@ function stackSections(group:Prepared[],diagnostics:Diagnostic[]){
     const shapes=repair(active.map(f=>f.shape))
     for(const [component,shape] of shapes.entries())items.push({...shell,id,level,end,component,
      kind:shell.kind==='unknown'?active.find(f=>f.kind!=='unknown')?.kind??shell.kind:shell.kind,
-     shape,bounds:shapeBounds(shape),sourceRefs:refs})
+     shape,bounds:shapeBounds(shape),sourceRefs:refs,floorSource:active.every(f=>f.floorSource===active[0].floorSource)?active[0].floorSource:'mixed'})
    }catch(error){
     diagnostics.push({id,cause:'Не удалось объединить секции, применено вычитание. '+String(error)})
     for(const f of active)items.push({...f,level,end})
@@ -215,6 +216,7 @@ export function resolveSolids(features:Feature[]){
       if(collision){diagnostics.push({id,cause:'Конфликт после округления',by:collision.id});continue}
       const refs=[...new Set([building,f.id,...(f.sourceRefs??[])])].sort()
       const s=asSolid(id+'/'+i,building,piece,level,f.kind,refs)
+      if(f.floorSource)s.floorSource=f.floorSource
       if(!s.usable)diagnostics.push({id:s.id,cause:'Нежилая пристройка',area:s.area})
       index.add(s);solids.push(s)
      }

@@ -146,7 +146,9 @@ test('Дальний слух · повреждённое подтвержден
 
 test('Дальний слух · при возврате тело получает слышимый проём и свои прежние вещи',()=>{
  const {w,p,body,group,side}=fixture(true)
- const cue=shot(w),expected=hear(w,cue,body)!,root=body.lootRoot!
+ const cue=shot(w),expected=hear(w,cue,body,true)!,publicArrival=hear(w,cue,body)!,root=body.lootRoot!
+ assert.equal(expected.gate,publicArrival.gate);assert.equal(expected.cost,publicArrival.cost)
+ assert.equal(publicArrival.steps,undefined)
  const items=[...w.store!.roots[root].contents]
  populationStep(w)
  setOpen(w,side,false)
@@ -156,7 +158,7 @@ test('Дальний слух · при возврате тело получае
  assert.equal(w.mobs.length,1)
  assert.equal(w.mobs[0].uid,body.uid)
  assert.deepEqual(w.mobs[0].heard,{x:expected.x,y:expected.y,level:expected.level,
-  until:665,seq:cue.seq,gate:expected.gate})
+  until:665,seq:cue.seq,gate:expected.gate,...(expected.steps?{steps:expected.steps}:{})})
  assert.deepEqual(w.store!.roots[root].contents,items)
  assert.equal(w.population!.groups[group.id].goal!.gate,expected.gate)
  const restored=restore(JSON.parse(JSON.stringify(w)),'training',scene)

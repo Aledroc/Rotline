@@ -1,0 +1,78 @@
+import type {World} from '../sim.ts'
+import {vanPhysics,normalizeYaw} from './van-dynamics.ts'
+import type {Position} from './scene.ts'
+import {vanWindowsStatus,type VanWindowsRead} from './van-windows.ts'
+import {bodySpeedFactor,bodyStatus} from './van-body.ts'
+import {brakeStatus} from './van-brakes.ts'
+import {oilStalled,oilThrottleFactor,oilStatus,type OilFailure} from './van-oil.ts'
+import {electricalStalled,electricalStatus,type BatteryFailure} from './van-electrical.ts'
+import {weakestWheelCondition} from './van-wheels.ts'
+import {vanLocked,lockGeneration} from '../inventory/van-lock.ts'
+import {touch} from '../inventory/ledger.ts'
+import {coolingStatus,vanHeatLocked,heatSpeedFactor} from './van-cooling.ts'
+export type VanStatus={locked?:true,lockGeneration?:number,fuelMl:number,oilMl:number,engineCondition?:number,oilFault?:OilFailure,oilLocked?:true,oilLeak?:true,lowOilPressure?:true,coolantMl:number,service:number,tyre?:number,brakeCondition?:number,frontBody?:number,windows?:VanWindowsRead,cargoOpen?:true,starterFault?:true,batteryFault?:BatteryFailure,electricalLocked?:true,generatorFault?:true,charging?:true,engineTempC?:number,heatLocked?:true,coolantLeak?:true,low:boolean,lowFluids:boolean}
+
+/** Coarse shared vehicle inspection data, not ledger identities. Ceil fuel
+ * display so the last fraction of a liter never masquerades as an empty tank. */
+export function vanStatus(w:World):VanStatus|undefined{
+ const s=w.store;if(!w.geo||!s)return
+ const tyre=weakestWheelCondition(s)
+ return {...(vanLocked(w)?{locked:true as const}:{}),...(lockGeneration(w)?{lockGeneration:lockGeneration(w)}:{}),...coolingStatus(w),...electricalStatus(w),...oilStatus(w),...brakeStatus(w),...bodyStatus(w),...vanWindowsStatus(w),...(s.roots["van/trunk"]?.opened&&s.roots["van/trunk"].open?{cargoOpen:true as const}:{}),...(starterFailed(w)?{starterFault:true as const}:{}),fuelMl:Math.ceil(s.van.fuel/100)*100,oilMl:Math.ceil(s.van.oil/100)*100,coolantMl:Math.ceil(s.van.coolant/100)*100,service:Math.ceil(s.van.service),tyre:tyre===undefined?undefined:Math.floor(tyre),low:s.van.fuel<=500,lowFluids:s.van.oil<300||s.van.coolant<500}
+}
+export function nearVanHull(w:World,p:Position,reach=.85){const v=w.sites[1];if((p.level??0)!==(v.level??0)||(p.track?.deck??0)!==(v.track?.deck??0))return false;const yaw=normalizeYaw(v.yaw),dx=p.x-v.x,dy=p.y-v.y;const forward=Math.abs(dx*Math.cos(yaw)+dy*Math.sin(yaw)),side=Math.abs(-dx*Math.sin(yaw)+dy*Math.cos(yaw));return Math.hypot(Math.max(0,forward-vanPhysics.halfLength),Math.max(0,side-vanPhysics.halfWidth))<=reach}
+/** Nose-only reach. The native art and physics both use local +X as front. */
+export function nearVanHood(w:World,p:Position){
+ const van=w.sites[1]
+ if(!w.geo||w.driver||!nearVanHull(w,p))return false
+ const yaw=normalizeYaw(van.yaw),dx=p.x-van.x,dy=p.y-van.y
+ return dx*Math.cos(yaw)+dy*Math.sin(yaw)>=vanPhysics.halfLength*.72
+}
+/** Rear doors and passenger-side cabin have disjoint reach. Work with the
+ * current oriented 4.8m hull, not the old centre-radius placeholder. */
+export function nearVanRear(w:World,p:Position){
+ const van=w.sites[1]
+ if(!w.geo||w.driver||Math.abs(van.speed??0)>.05||!nearVanHull(w,p))return false
+ const yaw=normalizeYaw(van.yaw)
+ return (p.x-van.x)*Math.cos(yaw)+(p.y-van.y)*Math.sin(yaw)<=-vanPhysics.halfLength+.12
+}
+export function nearVanGlove(w:World,p:Position){
+ const van=w.sites[1]
+ if(!w.geo||w.driver||Math.abs(van.speed??0)>.05||!nearVanHull(w,p))return false
+ const yaw=normalizeYaw(van.yaw),dx=p.x-van.x,dy=p.y-van.y,forward=dx*Math.cos(yaw)+dy*Math.sin(yaw),side=Math.abs(-dx*Math.sin(yaw)+dy*Math.cos(yaw))
+ return forward>=-.35&&forward<=1.55&&side>=vanPhysics.halfWidth*.80
+}
+export function starterFailed(w:World){
+ if(!w.geo)return false
+ if(!w.store)return !!w.vehicleStatus?.starterFault
+ const part=w.store.items[w.store.equipment.auto_04]
+ return !!part&&part.durability<15
+}
+// Once per successful cold start, not per driving tick or passenger.
+export function wearStarter(w:World){
+ const s=w.store;if(!w.geo||!s)return
+ const part=s.items[s.equipment.auto_04];if(!part)return
+ part.durability=Math.max(0,part.durability-0.4);touch(s,part)
+}
+export function vanHasFuel(w:World){return !w.geo||(w.store?.van.fuel??w.vehicleStatus?.fuelMl??1)>0}
+/** Preserve legacy routes and the new driving kernel. Physical components
+ * affect only the latest geographic vehicle; no change to steering geometry. */
+export function vanSpeedLimit(w:World,base:number){
+ if(!w.geo||!w.store)return base
+ const t=weakestWheelCondition(w.store),s=w.store.van
+ const tyre=t===undefined?1:Math.max(.22,Math.min(1,t/35))
+ const fluids=s.coolant<500?.65:1
+ return base*tyre*fluids*heatSpeedFactor(w)*oilThrottleFactor(w)*bodySpeedFactor(w)
+}
+/** Fictional gameplay quantities, in integer ml. Fractional remainder is
+ * persisted to prevent losing fuel by stepping or reconnecting at low speed. */
+export function burnVanFuel(w:World,meters:number,hz:number){
+ const s=w.store;if(!w.geo||!s||!w.driver)return true
+ const van=s.van,old=van.fuel
+ if(old<=0||vanHeatLocked(w)||electricalStalled(w)||oilStalled(w))return false
+ const remainder=Number.isFinite(van.fuelRemainder)?Math.max(0,van.fuelRemainder!):0
+ const use=remainder+.20/hz+Math.max(0,meters)*.90
+ const amount=Math.floor(use);van.fuelRemainder=use-amount
+ if(amount)van.fuel=Math.max(0,old-amount)
+ if(van.fuel===0){van.fuelRemainder=0;const root=s.roots['van/installed'];if(root)touch(s,root);return false}
+ return true
+}

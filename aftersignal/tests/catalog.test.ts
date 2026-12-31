@@ -1,19 +1,25 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {district,spawnHero,type World} from '../sim.ts'
+import {district,spawnHero,clear,type World} from '../sim.ts'
 import {buildScene} from '../worldgen/loader.ts'
 import {floorOf} from '../interiors/layout.ts'
 import {catalog,definition,fuelTypes} from '../inventory/catalog.ts'
 import {advanceInventory,beginInventory,ref} from '../inventory/commands.ts'
 import {verbs} from '../inventory/verbs.ts'
-import {personal,refresh} from '../inventory/actors.ts'
+import {personal,refresh,grant} from '../inventory/actors.ts'
 import {initialize} from '../inventory/state.ts'
 import {guns} from '../inventory/loadout.ts'
 import {fillMagazine} from '../inventory/magazine.ts'
 import {issue,verify,fluid} from '../inventory/ledger.ts'
 import {quote} from '../inventory/market.ts'
-import {waterAt} from '../worldgen/scene.ts'
+import {deployBed} from '../inventory/bedding.ts'
+import {tentPlacement} from '../inventory/tent.ts'
+import {generatorPlacement,installGenerator} from '../inventory/generator.ts'
+import {distance} from '../worldgen/spatial.ts'
+import {waterAt,planAt} from '../worldgen/scene.ts'
 import type {Request,Thing} from '../inventory/model.ts'
+import {cartFixture} from './cart-service-fixture.ts'
+import {bin,touch} from '../inventory/ledger.ts'
 
 const scene=buildScene('training'),island=buildScene('51.5,-0.13~island')
 const plan=(i:number)=>scene.plans.get(scene.map.places[i].plan!)!
@@ -30,6 +36,19 @@ function state(w:World){
 }
 function exercise(d:ReturnType<typeof definition>){
  const a=d.action
+ // A physical repair part is a component of the real timed Craft action,
+ // not a generic direct click on the item. Exercise its proper prerequisite.
+ if(d.id==='cartpart_01'){
+  const {world:w,s,p,cart,fasteners}=cartFixture(['me','peer'])
+  const wheel=grant(w,'me',d.id);wheel.durability=82;touch(s,wheel);refresh(w,'me')
+  const before=state(w),request:Request={type:'Craft',v:1,option:'cartRepair',itemId:cart.id,itemRev:cart.rev,from:ref(bin(s,cart.parent)!),commandId:'one',inputSeq:1}
+  const error=beginInventory(w,'me',request);if(error)return error.message
+  if(!p.packing)return 'Нет действия'
+  w.t=p.packing.until;const receipt=advanceInventory(w,'me',false)
+  if(receipt?.code!=='OK')return receipt?.message??'Нет подтверждения'
+  assert.equal(cart.durability,82);assert.equal(s.items[wheel.id],undefined);assert.equal(s.items[fasteners.id],undefined);verify(s)
+  return before===state(w)?'Нет эффекта':''
+ }
  const w=a==='fish'?district(island.map.header.id,island):district('training',scene)
  const p=w.players.me=spawnHero(w,'mechanic')
  w.mobs=[]
@@ -41,6 +60,15 @@ function exercise(d:ReturnType<typeof definition>){
  Object.assign(p,{food:45,water:45,hp:65,energy:65,fever:36,cleanliness:45,heatUntil:3000})
  Object.assign(p.body[6],{trauma:40,pain:40,loss:a==='wipe'||a==='patch'?.03:.18,wound:'Разрез'})
  const at=(i:number)=>{p.x=w.sites[i].x;p.y=w.sites[i].y}
+ const atGenerator=()=>{const base=w.sites[0].outside!;for(let y=-4;y<=4;y++)for(let x=-4;x<=4;x++){const q={x:base.x+x,y:base.y+y,level:0};if(!clear(w,q)||planAt(scene,q)||waterAt(scene,q))continue;const place=generatorPlacement(w,q);if(place&&distance(q,place)<=1.4){Object.assign(p,q);return}}assert.fail('actual outdoor generator placement')}
+ // Physical storage now requires genuinely clear ground or a free room wall.
+ if(d.id==='camp_01'){Object.assign(p,{x:900,y:908,level:0});assert.ok(tentPlacement(w,'me'))}
+ if(d.id==='camp_14'||d.id==='home_02'){
+  Object.assign(p,{x:900,y:908,level:0})
+  other=make('camp_02');refresh(w,'me');assert.equal(deployBed(w,'me',other),'')
+  option='bed-add'
+ }
+ if(d.id==='home_05'||d.id==='home_06'){Object.assign(p,{x:894,y:918.5,level:0});if(d.id==='home_06')make('tools_02')}
  if(a==='cook')make('kitchen_01')
  if(['season','cookTool','bake'].includes(a))other=make(a==='bake'?'pantry_05':'fresh_02')
  if(['brew','mix','filter','boil'].includes(a)){
@@ -56,6 +84,7 @@ function exercise(d:ReturnType<typeof definition>){
  if(['mend','repair','dismantle','wipeTool','dry','wash'].includes(a)){
   other=make('wear_05')
   Object.assign(other,{wet:50,dirt:40,durability:60})
+  if(a==='wash')make('drink_01') // washing now spends real water
  }
  if(['brace','fasten'].includes(a))Object.assign(p,{x:900,y:912})
  if(['curtain','glaze'].includes(a)){
@@ -65,21 +94,28 @@ function exercise(d:ReturnType<typeof definition>){
  if(['connect','wire'].includes(a)){
   at(0)
   if(a==='wire'){w.power=true;w.charge=100}
+  if(d.id==='power_15')atGenerator()
  }
  if(['install','service','boost','tow','refuel'].includes(a)){
   at(1)
   if(a==='install'){
    make('tools_04')
-   if(d.number>=14&&d.number<=16)s.van.tyre=(['S','M','L'] as const)[d.number-14]
+   if(d.id==='auto_20'){make('tools_02');Object.assign(p,{x:w.sites[1].x+.65,y:w.sites[1].y+1.45,level:w.sites[1].level??0})}
+   if(d.id==='auto_11')make('garage_01')
+   if(d.tag==='auto'&&d.number>=14&&d.number<=16){make('garage_01');s.van.tyre=(['S','M','L'] as const)[d.number-14];for(const key of Object.values(s.van.wheels??{}))s.items[key].definitionId=d.id}
   }
+  if(d.id==='garage_06'){make('garage_01');make('tools_04');if(s.van.wheels)s.items[s.van.wheels.fl].durability=40}
   if(a==='refuel'){
    v.fluid=fluid(d.id,1000)
-   if(d.id==='garage_09'){at(0);s.equipment.power_15=issue(s,s.roots['home/power'],'power_15').id}
+   if(d.id==='garage_09'){atGenerator();const generator=make('power_15');assert.equal(installGenerator(w,'me',generator),'')}
   }
  }
  if(['sow','fertilize','irrigate','till'].includes(a)){
   Object.assign(p,{x:900,y:908})
   if(a!=='till')s.plots=[{x:p.x,y:p.y,water:0,nutrients:50,stage:0,last:0}]
+  // The valid-condition catalog test must satisfy the now-functional
+  // seedling skill gate. Novice rejection is separately tested in garden-district.
+  if(d.id==='farm_12')p.skills.farming.level=3
   if(a==='irrigate')v.fluid=fluid('drink_01',1000)
  }
  if(a==='fish'){
@@ -96,7 +132,7 @@ function exercise(d:ReturnType<typeof definition>){
   if(d.accepts)v.charge=100
  }
  if(a==='unlock'){
-  if(d.id==='pocket_02'){at(1);v.keyOwner='van'}
+  if(d.id==='pocket_02'){const van=w.sites[1];van.yaw=0;Object.assign(p,{x:van.x+.65,y:van.y+1.45,level:van.level??0});v.keyOwner='van';s.van.locked=true;s.van.lockGeneration=1}
   else{Object.assign(p,cabinet.stand);v.keyOwner=cabinet.key}
  }
  if(a==='barter'){
@@ -126,7 +162,7 @@ function exercise(d:ReturnType<typeof definition>){
  verify(s)
  return ''
 }
-test('Все 382 определения · предписанное действие с допустимыми условиями меняет состояние через серверную очередь',()=>{
+test('Все определения каталога · предписанное действие с допустимыми условиями меняет состояние через серверную очередь',()=>{
  const bad:string[]=[]
  const used=new Set<string>()
  for(const d of catalog.values()){

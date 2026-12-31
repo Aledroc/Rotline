@@ -5,7 +5,7 @@ import {type Diagnostic,type Solid} from './solids.ts'
 import type {Interest,Entrance,Layer} from './osm.ts'
 
 export const labels:Record<string,string>={
- hospital:'Больница',police:'Участок',laundry:'Прачечная',garage:'Гараж',car_repair:'Мастерская',clinic:'Клиника',
+ hospital:'Больница',police:'Полицейский участок',laundry:'Прачечная',garage:'Гараж',car_repair:'Мастерская',clinic:'Клиника',
  pharmacy:'Аптека',fire_station:'Пожарная часть',house:'Дом',detached:'Дом',apartments:'Жилой дом',terrace:'Ряд домов',
  hotel:'Отель',supermarket:'Супермаркет',convenience:'Продукты',fuel:'АЗС',warehouse:'Склад',industrial:'Цех',
  school:'Школа',library:'Библиотека',restaurant:'Кафе',office:'Офис',station:'Станция',farm:'Ферма',barn:'Сарай',
@@ -38,25 +38,27 @@ export function attachFunctions(solids:Solid[],layer:Pick<Layer,'roads'|'masks'|
  }
  const linked=new Map<string,Campus>()
  const bound=new Set<string>()
- // The same hospital may be tagged on a campus polygon, its main block and a node.
- const hospitals=points.filter(p=>p.active&&p.kind==='hospital'&&p.area)
+ // A real institution can be mapped as a campus boundary, its main building
+ // and a POI node. Respect the whole tagged grounds, not the nearest house.
+ const campusKinds=new Set(['hospital','police','fire_station','school'])
+ const institutions=points.filter(p=>p.active&&campusKinds.has(p.kind)&&p.area)
   .sort((a,b)=>Number(!!a.building)-Number(!!b.building)||byId(a,b))
- for(const campus of hospitals){
+ for(const campus of institutions){
   const area=campus.area!
   const candidates=sorted.filter(s=>s.usable&&s.level===campus.level&&s.kind!=='abandoned'&&
-   (s.building===campus.building||inShape(s.anchor,area)))
+   (s.building===campus.building||inShape(s.anchor,area))&&(!linked.has(s.building)||linked.get(s.building)?.kind===campus.kind))
   if(!candidates.length)continue
   const existing=candidates.map(s=>linked.get(s.building)).find(Boolean)
-  const score=(s:Solid)=>Number(s.kind==='hospital')*1e6+Number(!!doorMap.get(s.id)!.length)*1e5+s.area
+  const score=(s:Solid)=>Number(s.kind===campus.kind)*1e6+Number(!!doorMap.get(s.id)!.length)*1e5+s.area
   candidates.sort((a,b)=>score(b)-score(a)||byId(a,b))
   const main=candidates[0]
-  const group:Campus=existing??{id:'campus/'+campus.id,kind:'hospital',main:main.id,buildings:[],sources:[]}
+  const group:Campus=existing??{id:'campus/'+campus.id,kind:campus.kind,main:main.id,buildings:[],sources:[]}
   if(!existing)campuses.push(group)
   for(const s of candidates){
    if(!group.buildings.includes(s.building))group.buildings.push(s.building)
    linked.set(s.building,group)
   }
-  for(const q of points)if(q.kind==='hospital'&&q.active&&(q.id===campus.id||inShape(q,area)||q.building&&group.buildings.includes(q.building))){
+  for(const q of points)if(q.kind===campus.kind&&q.active&&(q.id===campus.id||inShape(q,area)||q.building&&group.buildings.includes(q.building))){
    if(!group.sources.includes(q.id))group.sources.push(q.id)
    bound.add(q.id)
   }
@@ -65,9 +67,13 @@ export function attachFunctions(solids:Solid[],layer:Pick<Layer,'roads'|'masks'|
   const group=linked.get(s.building)
   if(!group||!s.usable||s.kind==='abandoned')continue
   const i=group.buildings.filter(id=>sorted.some(t=>t.building===id&&t.level===0&&t.kind!=='garage'&&t.area>=60)).indexOf(s.building)
-  const kind=s.id===group.main?'hospital':s.level>0?'ward':s.kind==='garage'?'garage':
-   s.area<60?'warehouse':['diagnostics','laundry','warehouse','garage'][Math.max(i-1,0)%4]
-  uses[s.id].push({kind,campus:group.id,ref:group.id,source:'campus',confidence:1,entrance:entranceFor(s,s.anchor)?.id})
+  const kind=s.id===group.main?group.kind:group.kind==='hospital'?
+   (s.level>0?'ward':s.kind==='garage'?'garage':s.area<60?'warehouse':['diagnostics','laundry','warehouse','garage'][Math.max(i-1,0)%4]):
+   (['garage','warehouse','sports_centre','office','library','restaurant'].includes(s.kind)?s.kind:
+    s.area<60?'warehouse':group.kind==='school'?'school':'office')
+  // Campus membership and main designation are source-derived. Auxiliary
+  // role allocation is an authored gameplay interpretation.
+  uses[s.id].push({kind,campus:group.id,ref:group.id,source:'campus',confidence:s.id===group.main||group.kind==='hospital'?1:.7,entrance:entranceFor(s,s.anchor)?.id})
  }
 
  function exterior(p:Interest,s:Solid){

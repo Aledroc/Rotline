@@ -1,3 +1,4 @@
+import {inVan} from '../worldgen/van-seats.ts'
 import {caseSpot,dist,visible,type World} from '../sim.ts'
 import {emit} from '../sound/events.ts'
 import {duration} from '../characters/work.ts'
@@ -12,13 +13,18 @@ import type {Thing} from '../inventory/model.ts'
 import {armPain,waterSupply} from './conditions.ts'
 import {movable,releaseDrag,revive} from './lifecycle.ts'
 import {clamp,freeHands,zones,type Procedure,type Treatment} from './model.ts'
+import {declineKey,patientInterrupted,patientPose} from './care-session.ts'
+import {clinicReady,clinicReach,nearClinic,consumeClinicVisit} from '../community/clinic.ts'
+import {medicalStation} from './medical-station.ts'
+import {syncFixtureStock} from '../inventory/fixture-stock.ts'
 
-export type CareChoice={key:string,op:Procedure,title:string,ms:number,reason?:string,item?:string}
+export type CareChoice={key:string,op:Procedure,title:string,ms:number,reason?:string,item?:string,source?:'station',sourceLabel?:string}
 type Option=CareChoice & {subject?:string,rev?:number}
 const canSee=(w:World,a:Hero,q:Hero)=>a===q||a.hp>0&&
  (q.online||q.vital.down)&&!q.vital.deceased&&dist(a,q)<=1.4&&visible(w,a,q,false)
 const base=(w:World,p:Hero)=>dist(p,w.sites[0])<2&&visible(w,p,w.sites[0],false)
 export function atClinic(w:World,p:Hero){
+ if(w.campaign.clinic)return clinicReady(w)&&clinicReach(w,p)
  return [w.sites[4],caseSpot(w)].some(a=>dist(a,p)<=1.4&&visible(w,p,a,false))||
   w.sent&&!w.spoiled&&base(w,p)
 }
@@ -37,17 +43,18 @@ export function urgent(p:Hero){
 export function available(w:World,id:string,who=id,zone=1):Option[]{
  const p=w.players[id],q=w.players[who],options:Option[]=[],s=w.store!
  if(!p?.online||p.vital.deceased||!q||!canSee(w,p,q)||!Number.isInteger(zone)||!q.body[zone])return options
+ if(inVan(w,id)||inVan(w,who))return options
  const b=p.vital,fallen=q.vital.down,self=who===id,z=q.body[zone]
  const stock=owned(s,id).filter(v=>v.durability>0&&!line(s,v).some(k=>'sealed' in k&&k.sealed))
  const find=(d:string)=>stock.find(v=>v.definitionId===d)
- const add=(op:Procedure,title:string,ms:number,reason?:string,v?:Thing,subject?:string)=>{
+ const add=(op:Procedure,title:string,ms:number,reason?:string,v?:Thing,subject?:string,sourceLabel?:string)=>{
   const rev=v?.rev??(subject?s.roots[subject]?.rev:0)
   const key=[b.life,b.revision,who,q.vital.life,fallen?.at,zone,z.episode,op,v?.id,rev,subject].join('/')
-  options.push({key,op,title,ms,reason,item:v?.id,subject,rev})
+  options.push({key,op,title,ms,reason,item:v?.id,subject,rev,...(sourceLabel?{source:'station' as const,sourceLabel}:{})})
  }
  if(b.drag){if(self)add('drop','Оставить тело',0);return options}
  if(fallen){
-  const strict=usedChance(w,q)?'В режиме «Тишина» шанс уже использован до отдыха':''
+  const strict=usedChance(w,q)?'Шанс стабилизации уже использован до полноценного отдыха':''
   if(self){
    const kit=fallen.loadout.kit?item(s,fallen.loadout.kit):undefined
    add('signal','Тихо позвать на помощь',0,(fallen.signal??-60)>w.t-60?'Подождите 3 с':undefined)
@@ -68,10 +75,13 @@ export function available(w:World,id:string,who=id,zone=1):Option[]{
   if(b.pressure!==undefined)add('release','Освободить руку',0)
   else if(z.loss>=.5)add('pressure','Удерживать рану · потеря −70%',0,busy)
  }
- const treated=new Set<string>()
- for(const v of stock){
+ const station=medicalStation(w,p,q),treated=new Set<string>()
+ const personal=stock.map(item=>({item,root:undefined,fixture:undefined}))
+ for(const supply of [...personal,...(station?.stock??[])]){
+  const {item:v,root,fixture}=supply
+  const marker=(root?'station/':'personal/')+v.definitionId
   const d=definition(v.definitionId),a=d.action
-  if(treated.has(d.id)||!['med','clinic'].includes(d.tag))continue
+  if(treated.has(marker)||!['med','clinic'].includes(d.tag))continue
   if(a==='dress'||a==='compress'||a==='patch'||a==='wipe'){
    if(!z.loss&&!(z.bandaged&&(z.complication||z.bandageWet||z.kind==='burn')))continue
    if(z.loss>.18&&d.id!=='med_14'||z.loss>.03&&(a==='wipe'||a==='patch'))continue
@@ -82,14 +92,19 @@ export function available(w:World,id:string,who=id,zone=1):Option[]{
   else if(a==='fever'){if(!q.fever)continue}
   else if(a==='rehydrate'){if(q.water>=100)continue}
   else continue
-  treated.add(d.id)
-  add('treat',actionName(v)+' · '+d.name,duration(p,v),busy,v)
+  treated.add(marker)
+  add('treat',actionName(v)+' · '+d.name,Math.round(duration(p,v)*(root?.id?.startsWith('sec/') ? .85 : 1)),busy,v,root?.id,fixture?.name)
+ }
+ if(station&&!options.some(x=>x.source==='station')&&(z.loss||z.trauma||z.pain||z.complication)){
+  add('treat','Общий запас · '+station.room,0,station.missing,undefined,undefined,station.room)
  }
  if(z.loss&&!options.some(o=>o.op==='treat'&&o.item&&['dress','wipe','patch','compress'].includes(definition(s.items[o.item].definitionId).action)))
   add('treat','Остановить кровотечение',0,z.loss>.18?'Нужен перевязочный набор':'Нужен бинт'+(z.loss<=.03?' или салфетка':''))
  if(!self)return options
  if(b.syndrome&&w.t>=b.syndrome.symptoms&&!b.syndrome.strict){
-  add('clinic','Обратиться в клинику',6000,atClinic(w,p)?undefined:'Подойдите к медпункту или аптечному блоку')
+  add('clinic','Обратиться в клинику',6000,atClinic(w,p)?undefined:w.campaign.clinic?
+   nearClinic(w,id)?'Перевязочная не готова · E: припасы':'Подойдите к фельдшеру Лампе':
+   'Подойдите к медпункту или аптечному блоку')
   const ration=find('pantry_07')
   const dispatch=find('signal_01')||base(w,p)&&w.radio&&w.charge
   const radio=stock.find(v=>v.definitionId==='signal_02'&&v.charge>=2)
@@ -111,25 +126,49 @@ export function available(w:World,id:string,who=id,zone=1):Option[]{
 function cleanWater(stock:Thing[]){
  return stock.find(v=>v.fluid&&waterTypes.includes(v.fluid.type)&&v.fluid.quality>=80&&v.fluid.ml>=100)
 }
+/** Only the actual patient gets the right to refuse one current helper's
+ * treatment. Private health view: no item ids, inventory or remote details. */
+export function incomingAid(w:World,id:string){
+ const p=w.players[id],active:{helper:string,call:string,label:string,zone:number,start:number,until:number,key:string}[]=[]
+ if(!p)return active
+ for(const [helper,a] of Object.entries(w.players)){
+  const j=a.vital.job
+  if(helper===id||!a.online||!j||j.who!==id||j.victimLife!==p.vital.life||
+     (j.op!=='help'&&j.op!=='treat')||!canSee(w,a,p))continue
+  active.push({helper,call:a.profile.call,label:j.label,zone:j.zone!,start:j.start,until:j.until,
+   key:declineKey(id,helper,j)})
+ }
+ return active
+}
+function declineAid(w:World,id:string,key:string){
+ const selected=incomingAid(w,id).find(x=>x.key===key)
+ if(!selected)return false
+ const a=w.players[selected.helper]
+ delete a.vital.job;a.vital.revision++;w.settlement.changes++
+ notify(w,selected.helper,w.players[id].profile.call+' · отказ от помощи')
+ notify(w,id,'Помощь отклонена · предмет не потрачен')
+ return true
+}
 export function healthView(w:World,id:string,who?:string,index=-1){
  const p=w.players[id]
  const people=Object.keys(w.players).filter(k=>canSee(w,p,w.players[k]))
  const target=who&&people.includes(who)?who:id,q=w.players[target]
  const zone=Number.isInteger(index)&&q.body[index]?index:urgent(q)
  const list=available(w,id,target,zone)
- const actions=list.map(({key,op,title,ms,reason})=>({key,op,title,ms,reason}))
+ const actions=list.map(({key,op,title,ms,reason,source,sourceLabel})=>({key,op,title,ms,reason,source,sourceLabel}))
  const water=base(w,p)?waterSupply(w):undefined
  const medical=p.role==='medic'||level(p,'medicine')>=3
  const forecast=level(p,'medicine')>=3
  const journal=w.settlement.records.slice(-10).reverse().map(({call,reason,at,last,turn,read})=>({call,reason,at,last,turn,read:!!read}))
- return {people,who:target,zone,actions,water,medical,forecast,journal}
+ return {people,who:target,zone,actions,water,medical,forecast,journal,incoming:incomingAid(w,id)}
 }
 export type HealthView=ReturnType<typeof healthView>
 export function startAid(w:World,id:string,who:string,zone:number,key:string){
  const p=w.players[id]
  if(!p?.online||!Object.hasOwn(w.players,who)||typeof key!=='string')return false
+ if(who===id&&key.startsWith('decline:'))return declineAid(w,id,key)
  const b=p.vital
- if(b.job||p.job||p.packing||p.reloading||p.clearJam||p.cycleWeapon||p.singleLoad||p.longReload||p.magPrep||p.push||p.swing||p.wake||w.driver===id){notify(w,id,'BUSY');return false}
+ if(b.job||p.job||p.packing||p.reloading||p.clearJam||p.cycleWeapon||p.singleLoad||p.longReload||p.magPrep||p.push||p.swing||p.wake||inVan(w,id)||inVan(w,who)){notify(w,id,'BUSY');return false}
  const q=w.players[who]
  const choice=available(w,id,who,zone).find(o=>o.key===key)
  if(!choice||choice.reason){notify(w,id,choice?.reason??'Условия помощи изменились');return false}
@@ -137,8 +176,10 @@ export function startAid(w:World,id:string,who:string,zone:number,key:string){
  const v=instance?item(w.store!,instance):undefined
  const job:Treatment={op,label:title,who,zone,item:instance,rev,object:subject,from:v?.parent,
   start:w.t,until:w.t+Math.ceil(ms/50),origin:onFoot(p),hp:p.hp,revision:b.revision,
-  life:b.life,episode:q.body[zone].episode,downAt:q.vital.down?.at,victimLife:q.vital.life}
+  life:b.life,episode:q.body[zone].episode,downAt:q.vital.down?.at,victimLife:q.vital.life,
+  ...(who!==id?{patientPose:patientPose(q)}:{})}
  b.job=job
+ if(who!==id&&ms)notify(w,who,p.profile.call+' · оказывает помощь · H')
  if(!ms)advanceAid(w,id,false)
  return true
 }
@@ -169,8 +210,10 @@ function complete(w:World,id:string,r:Treatment){
    break
   }
   case 'treat':{
+   const source=r.object?s.roots[r.object]:undefined
    const error=care(w,id,v!,undefined,String(zone),who)
    if(error)return error
+   if(source?.object)syncFixtureStock(w,source.object)
    if(id!==who)notify(w,who,p.profile.call+' · '+zones[zone]+' · помощь оказана')
    break
   }
@@ -189,6 +232,7 @@ function complete(w:World,id:string,r:Treatment){
   }
   case 'settle':useUnit(s,v!);w.settlement.debt--;break
   case 'medic':case 'clinic':
+   if(r.op==='clinic'&&w.campaign.clinic){const error=consumeClinicVisit(w,id);if(error)return error}
    if(r.op==='medic'){
     if(r.object&&!discharge(w,id,s.items[r.object],2))return 'NO_CHARGE'
     useUnit(s,v!)
@@ -196,7 +240,7 @@ function complete(w:World,id:string,r:Treatment){
    delete b.syndrome;p.fever=0
    break
  }
- emit(w,{...onFoot(p),type:'use',action:'dress',radius:2,t:w.t})
+ emit(w,{...onFoot(p),type:'use',action:r.op==='treat'&&v?definition(v.definitionId).action:r.op,radius:2,t:w.t})
  updateCarry(w)
  return ''
 }
@@ -204,10 +248,15 @@ export function advanceAid(w:World,id:string,moving:boolean){
  const p=w.players[id],b=p.vital,job=b.job
  if(!job)return
  const q=w.players[job.who!]
- if(!moving&&p.online&&p.hp>=job.hp-.01&&dist(p,job.origin)<=.12&&job.origin.level===p.level&&q&&canSee(w,p,q)){
+ const interrupted=q&&job.patientPose?patientInterrupted(job,q):''
+ if(!interrupted&&!moving&&p.online&&p.hp>=job.hp-.01&&dist(p,job.origin)<=.12&&job.origin.level===p.level&&q&&canSee(w,p,q)){
   if(w.t<job.until)return
   const error=complete(w,id,job)
   notify(w,id,error||job.label+' · готово')
- }else notify(w,id,'Помощь прервана')
+  if(error&&job.who!==id)notify(w,job.who!,'Помощь не завершена')
+ }else{
+  notify(w,id,interrupted||'Помощь прервана')
+  if(q&&job.who!==id)notify(w,job.who!,'Помощь прервана')
+ }
  delete b.job;b.revision++;w.settlement.changes++
 }

@@ -1,0 +1,23 @@
+/* Small native Rotline right-click palette, not a second inventory inspector. */
+#kit .item-context{position:fixed;z-index:30;pointer-events:auto;display:flex;flex-direction:column;
+ width:min(265px,calc(100vw - 16px));max-height:min(440px,calc(100vh - 16px));
+ background:#172c24f9;color:#e9e1c7;border:1px solid #ac9669;border-top:2px solid #d6bf86;
+ box-shadow:0 7px 20px #0a1812cf;padding:4px;box-sizing:border-box;overflow:hidden}
+#kit .item-context-head>div{display:flex;align-items:center;gap:7px;padding:6px 5px;border-bottom:1px solid #766d52}
+#kit .item-context-head .sprite{width:30px;height:30px;flex:0 0 30px}
+#kit .item-context-head strong{display:block;color:#ebd3a0;font-size:13px;line-height:1.18;overflow-wrap:anywhere}
+#kit .item-context-head small{display:block;color:#afbea3;font-size:11px;line-height:1.18}
+#kit .item-context-list{min-height:0;overflow:auto;overscroll-behavior:contain;padding:3px 0;scrollbar-color:#839376 #233a2e}
+#kit .item-context-action{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:1px 5px;align-items:center;
+ width:100%;text-align:left;min-height:26px;margin:0;padding:4px 6px;border:1px solid transparent;border-bottom-color:#3a5141;
+ color:#eee4c9;background:transparent;box-shadow:none;border-radius:0;font:13px/1.18 Arial}
+#kit .item-context-action[aria-current=true]{background:#3d5240;border-color:#b59b68;color:#fff0bd}
+#kit .item-context-action[aria-disabled=true]{color:#aeb7a5;cursor:help}
+#kit .item-context-action[aria-disabled=true][aria-current=true]{background:#433d2f;border-color:#bb946d;color:#edca9b}
+#kit .item-context-reason{grid-column:1/-1;color:#edba8d;font:11px/1.18 Arial;white-space:normal}
+#kit .item-context-more{font-weight:bold;color:#e7c98e;font-size:17px;line-height:1}
+#kit .item-context-foot{border-top:1px solid #546a53;color:#b5c2a8;padding:4px 6px;font:10px/1.2 monospace}
+body.large #kit .item-context{width:min(290px,calc(100vw - 16px))}
+body.large #kit .item-context-action{font-size:14px;min-height:29px}
+body.large #kit .item-context-head strong{font-size:15px}
+body.large #kit .item-context-reason{font-size:12px}

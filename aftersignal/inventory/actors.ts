@@ -1,3 +1,4 @@
+import {isBedBase} from './bedding-shape.ts'
 import {freeHands} from '../survival/model.ts'
 import {capacityOf} from '../characters/growth.ts'
 import type {World} from '../sim.ts'
@@ -5,13 +6,14 @@ import type {Ledger,Root,RootKind,Thing} from './model.ts'
 import {definition,catalog,fuelTypes} from './catalog.ts'
 import {addRoot,children,inside,issue,load,move,personalRoots,pickupHands,rootOf,fluid,consume,touch,item} from './ledger.ts'
 import type {Position} from '../worldgen/scene.ts'
+import {physicalVanKey} from './van-lock.ts'
 import {reason} from './reasons.ts'
 
 export type Hero=World['players'][string]
 export const personal=(s:Ledger,id:string,kind:RootKind)=>s.roots['p/'+id+'/'+kind]
 export const pockets=(s:Ledger,id:string)=>personalRoots(s,id).filter(b=>b.kind!=='loaded')
-export function owned(s:Ledger,id:string,d?:string){
- return pockets(s,id).flatMap(b=>inside(s,b)).filter(v=>!d||d===v.definitionId)
+export function owned(s:Ledger,id:string,d?:string,roots?:readonly Root[]){
+ return (roots?roots.filter(b=>b.kind!=='loaded'):pockets(s,id)).flatMap(b=>inside(s,b)).filter(v=>!d||d===v.definitionId)
 }
 export const carrying=(s:Ledger,id:string,d:string)=>owned(s,id,d)[0]
 export const limit=(p:Hero)=>Math.floor(p.carry.comfortG*1.6)
@@ -29,8 +31,8 @@ export function ground(s:Ledger,p:Position,label='На земле'){
 export function rollDrops(w:World){
  const s=w.store!
  w.drops=Object.values(s.roots).filter(r=>r.kind==='ground'&&r.where&&r.contents.length).map(b=>{
-  const v=children(s,b).find(x=>x.definitionId==='carry_12')??s.items[b.contents[0]]
-  return {...b.where!,id:b.id,definitionId:v.definitionId,count:b.contents.length,...(v.definitionId==='carry_12'?{cart:true}:{})}
+  const rows=children(s,b),v=rows.find(x=>x.definitionId==='carry_12')??s.items[b.contents[0]]
+  return {...b.where!,id:b.id,definitionId:v.definitionId,count:b.contents.length,...(v.meal?{meal:v.meal}:{}),...(v.storage?{storage:{...v.storage,filled:!!v.contents.length}}:{}),...(b.tentYaw!==undefined?{tentYaw:b.tentYaw}:{}),...(b.bedYaw!==undefined&&isBedBase(v.definitionId)?{bedding:{kind:v.definitionId,yaw:b.bedYaw,blanket:rows.some(x=>x.definitionId==='camp_14'),pillow:rows.some(x=>x.definitionId==='home_02')}}:{}),...(b.rain?{rain:Math.ceil((v.fluid?.ml??0)/definition('camp_07').liquidMl*10)}:{}),...(v.definitionId==='carry_12'?{cart:true}:{})}
  })
 }
 const tracked=['auto_01','power_05','clinic_05','clinic_06','clinic_12','drink_01','pantry_07','med_01','tools_04']
@@ -60,6 +62,7 @@ function counts(s:Ledger,roots:Root[],old:Record<string,number>){
   if(k==='drink_01'&&(!v.fluid||v.fluid.type!==k||v.fluid.ml<500||v.fluid.quality<80))continue
   result[k]=(result[k]??0)+v.count
   if(v.keyOwner&&['pocket_01','pocket_03','pocket_04'].includes(k))access.push(v.keyOwner)
+  if(k==='pocket_02'&&root.owner&&physicalVanKey(s,root.owner,v))access.push('van')
  }
  return {bag:result,accessKeys:access}
 }
@@ -71,7 +74,7 @@ export function refresh(w:World,id:string){
  p.clothing=Object.fromEntries(outfit.map(v=>[v.slot,v.definitionId]))
  const carry:Hero['carry']={massG:load(s,id),comfortG:capacityOf(p),
   hands:held.reduce((n,v)=>n+pickupHands(v)-(mag&&v.id===p.gunId&&pickupHands(v)===2?1:0),cart?1:0)+Number(!!mag),packed:true}
- if(cart)carry.cart=true
+ if(cart){carry.cart=true;carry.cartCondition=cart.durability}
  if(held[0])carry.held=held[0].definitionId
  if(mag)carry.support=mag.definitionId
  if(p.gunId&&(!item(s,p.gunId)||rootOf(s,s.items[p.gunId]).owner!==id))delete p.gunId

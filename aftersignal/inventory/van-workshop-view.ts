@@ -1,0 +1,52 @@
+import type {World} from '../sim.ts'
+import {vanLocked} from './van-lock.ts'
+import {visible} from '../sim.ts'
+import {nearVanHood} from '../worldgen/van-resources.ts'
+import {coolingTemperature,vanHeatLocked,radiatorLeakRate} from '../worldgen/van-cooling.ts'
+import {inVan} from '../worldgen/van-seats.ts'
+import {vanWindowRead,vanWindowLabel,vanWindowSides} from '../worldgen/van-windows.ts'
+import {frontBody,bodySpeedFactor} from '../worldgen/van-body.ts'
+import {brakeCondition,brakeFactor,brakeOption} from '../worldgen/van-brakes.ts'
+import {engineHealth,oilFilter,oilPressure,oilLeakRate,oilFailure} from '../worldgen/van-oil.ts'
+import {batteryFailure,beltCondition,batteryCapacity} from '../worldgen/van-electrical.ts'
+import {wheelSlots,wheelAt,wheelLabel,wheelDef,wheelOption} from '../worldgen/van-wheels.ts'
+import {definition,catalog} from './catalog.ts'
+export type WorkshopRow={key:string,label:string,kind:'part'|'wheel'|'fluid'|'engine'|'body'|'window',definitionId?:string,option?:string,repairCap?:number,open?:boolean,canBoost?:boolean,value?:number,maximum?:number,charge?:string,symptom?:string}
+export type VanWorkshopView={rows:WorkshopRow[],temperature:number,blocked:boolean}
+/** Inventory view contains only the current local hood readout, not a remote
+ * installed root. Physical parts remain inaccessible to arbitrary transfers. */
+export function canOpenVanWorkshop(w:World,id:string){
+ const p=w.players[id]
+ return !!(w.geo&&p?.online&&p.hp>0&&!p.vital.down&&!p.vital.deceased&&!inVan(w,id)&&!vanLocked(w)&&nearVanHood(w,p)&&visible(w,p,w.sites[1],false))
+}
+const clamp=(v:number)=>Math.max(0,Math.min(100,Math.floor(v)))
+export function vehicleWorkshopView(w:World,id:string):VanWorkshopView|undefined{
+ const s=w.store;if(!s||!canOpenVanWorkshop(w,id))return
+ const v=s.van,rows:WorkshopRow[]=[]
+ const real=(key:string)=>{const item=s.items[s.equipment[key]];return item?.definitionId===key&&item.parent==='van/installed'?item:undefined}
+ const known=['auto_01','auto_04','auto_05','auto_03','auto_08','auto_11']
+ const other=Object.keys(s.equipment).filter(key=>/^auto_\d\d$/.test(key)&&catalog.has(key)&&!known.includes(key)&&!!real(key)).sort()
+ for(const key of [...known,...other]){
+  const item=real(key),row:WorkshopRow={key,label:definition(key).name,kind:'part'}
+  if(item)row.value=clamp(item.durability)
+  else row.symptom='Состояние не зафиксировано'
+  if(key==='auto_01'&&item){row.canBoost=item.durability>=10&&item.charge<batteryCapacity(item)-.01;row.charge=item.charge<15?'низкий (<15%)':item.charge<40?'15–39%':item.charge<75?'40–74%':'75–100%';if(batteryFailure(w)==='broken')row.symptom='АКБ разрушена';else if(item.charge<15)row.symptom='Нужен заряд';else if(item.durability<65)row.symptom='Предел заряда '+Math.floor(batteryCapacity(item))+'%'}
+  if(key==='auto_04'&&item&&item.durability<15)row.symptom='Не запускает двигатель'
+  if(key==='auto_05'&&item&&radiatorLeakRate(w)>0)row.symptom='Течь под капотом'
+  if(key==='auto_03'&&item&&beltCondition(w)<15)row.symptom='Нет зарядки АКБ при работе мотора'
+  if(key==='auto_08'&&item&&oilLeakRate(w)>0)row.symptom='Течь масла · нарушена смазка'
+  if(key==='auto_11'&&item){row.value=clamp(brakeCondition(s)!);row.option=brakeOption(s);if(brakeFactor(w)<1)row.symptom='Тормозное усилие '+Math.round(brakeFactor(w)*100)+'%'}
+  rows.push(row)
+ }
+ const wheels:WorkshopRow[]=wheelSlots.map(slot=>{
+  const part=wheelAt(s,slot),value=part?Math.ceil(part.durability):undefined
+  return {key:'wheel-'+slot,label:wheelLabel[slot]+' · '+v.tyre,kind:'wheel',definitionId:wheelDef(s),option:wheelOption(slot,v.wheelGeneration?.[slot]??0),repairCap:part?Math.min(85,part.maxDurability??100):undefined,value,
+   symptom:value===undefined?'Неизвестно':value===0?'Разрушено':value<35?'Снижает скорость':undefined}
+ })
+ const brakes=rows.splice(known.indexOf('auto_11'),1)[0]
+ rows.splice(known.length-1,0,{key:'engine',label:'Двигатель',kind:'engine',value:Math.floor(engineHealth(w)),symptom:oilFailure(w)==='engine'?'Не запускается':engineHealth(w)<65?'Ограничивает скорость':undefined},...wheels,...vanWindowSides.map(side=>{const row=vanWindowRead(w,side);return {key:'glass-'+side,label:vanWindowLabel[side],kind:'window' as const,open:row.open,value:row.condition,symptom:row.condition===0?'Разбито':row.open?'Открыто · ветер':row.condition<65?'Трещины':undefined}}),{key:'front-body',label:'Передняя часть кузова',kind:'body',value:Math.floor(frontBody(w)),symptom:bodySpeedFactor(w)<1?'Ограничение скорости '+Math.round(bodySpeedFactor(w)*100)+'%':undefined},brakes)
+ rows.push({key:'garage_08',label:'Бензин',kind:'fluid',value:v.fuel,maximum:55000},
+  {key:'garage_10',label:'Моторное масло',kind:'fluid',value:v.oil,maximum:4500,symptom:oilPressure(w)<.6?'Низкое давление масла':oilLeakRate(w)>0?'Течь масла':undefined},
+  {key:'garage_11',label:'Охлаждающая жидкость',kind:'fluid',value:v.coolant,maximum:6000})
+ return {rows,temperature:Math.round(coolingTemperature(w)),blocked:vanHeatLocked(w)}
+}

@@ -1,10 +1,13 @@
+import {hygieneHint,washable,washItemMl} from '../inventory/hygiene.ts'
 import type {World,Mob} from '../sim.ts'
-import {visible,loadWatts} from '../sim.ts'
+import {visible,loadWatts,cfg} from '../sim.ts'
+import {vanPhysics} from '../worldgen/van-dynamics.ts'
 import {distance} from '../worldgen/spatial.ts'
 import type {Position} from '../worldgen/scene.ts'
 import {hour,level,practice,talent} from './growth.ts'
 import {definition,tickHour} from '../inventory/catalog.ts'
 import {freshness,lifeOf} from '../inventory/climate.ts'
+import {crops,projectPlot,seedOf,suitableWater} from '../inventory/garden.ts'
 import type {Thing} from '../inventory/model.ts'
 import {notify,onFoot} from '../inventory/actors.ts'
 
@@ -43,8 +46,15 @@ export function fieldInsights(w:World,id:string):Insight{
  const p=w.players[id],s=w.store!,hints:string[]=[]
  const near=closestTrace(w,id,1.4)
  if(near)hints.push('L · '+describe(w,id,near))
- const plot=s?.plots?.find(t=>!p.level&&distance(p,t)<1.4)
- if(p.role==='grower'&&plot)hints.push('Влажность почвы '+Math.round(plot.water)+'% · питание '+Math.round(plot.nutrients)+'%')
+ const plot=s?.plots?.find(t=>!p.level&&!p.track&&distance(p,t)<1.4)
+ if(plot){
+  const bed=projectPlot(plot,w.t),seed=seedOf(bed.seed)
+  hints.push(seed?crops[seed].name+' · '+(bed.failed?'погибла · убрать':bed.stage>=100?'урожай готов':Math.floor(bed.stage)+'% роста'):'Грядка · свободна')
+  if(p.role==='grower'||level(p,'farming')>=3){
+   hints.push('Влажность почвы '+Math.round(bed.water)+'% · питание '+Math.round(bed.nutrients)+'%')
+   if(seed&&!bed.failed&&bed.stage<100)hints.push('Плохие проверки '+(bed.adverse??0)+' / 3 · '+(!suitableWater(bed.water)?bed.water<35?'нужен полив':'избыток воды':bed.nutrients<20?'нужен компост':'условия подходят'))
+  }
+ }
  if(p.role==='electrician'||level(p,'electrical')>=3){
   const watts=loadWatts(w)
   if(w.power)hints.push('Линия · '+watts+' Вт · запас '+Math.floor(w.charge*.9)+' Вт·ч')
@@ -54,12 +64,13 @@ export function fieldInsights(w:World,id:string):Insight{
   const battery=s.items[s.equipment.auto_01]
   if(p.role==='mechanic')hints.push('Фургон · класс шин '+s.van.tyre)
   if(battery&&talent(p,'mechanics',2))hints.push('Диагностика · батарея '+Math.floor(battery.charge)+'% · износ '+Math.round(100-battery.durability)+'%')
-  if(level(p,'driving')>=3)hints.push('Торможение на сухом покрытии · '+(12**2/(2*7)).toFixed(1)+' м с 43 км/ч')
+  if(level(p,'driving')>=3&&w.geo)hints.push('Отпускание педали · '+(cfg.drive**2/(2*vanPhysics.idleBrake)).toFixed(1)+' м с '+Math.round(cfg.drive*3.6)+' км/ч')
  }
  return {hints,near:near?onFoot(near):undefined,streets:p.book.streets,skills:[level(p,'medicine'),level(p,'stealth')]}
 }
 export function itemInsight(w:World,id:string,v:Thing){
- const p=w.players[id],d=definition(v.definitionId),info:string[]=[]
+ const p=w.players[id],d=definition(v.definitionId),info:string[]=hygieneHint(d.id)
+ if(v.dirt>0&&washable(v))info.push('Отмыть водой · '+washItemMl(v)+' мл')
  if(d.tag==='auto'&&(p.role==='mechanic'||level(p,'mechanics')>=3)){
   const size=['S','M','L'][d.number-14]
   info.push(size?'Шина класса '+size+' · '+(w.store!.van.tyre===size?'подойдёт':'нужен другой размер'):'Деталь фургона')
@@ -75,6 +86,8 @@ export function itemInsight(w:World,id:string,v:Thing){
   const left=lifeOf(v)-(v.fluid?.warm??v.warm)/tickHour
   info.push('При +4 °C ещё около '+Math.floor(left*5)+' ч')
  }
+ if(d.id==='farm_12')info.push(level(p,'farming')>=3?'Томат · рост 25% при высадке':'Нужно земледелие 3')
+ else {const seed=seedOf(d.id);if(seed)info.push(crops[seed].name+' · '+crops[seed].days+' игровых суток при нормальном уходе')}
  if(level(p,'trade')>=3)info.push('Базовая цена · '+d.value+' за единицу')
  if(p.role==='dispatcher'&&d.action==='receive'&&p.book.reports?.includes('lamp/'+String(w.sent)))info.push('Этот сигнал уже слышали')
  return info

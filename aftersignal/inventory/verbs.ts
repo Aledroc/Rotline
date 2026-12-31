@@ -1,3 +1,5 @@
+import {needsWashWater} from './hygiene.ts'
+import {isBedBase,isBedAccessory} from './bedding-shape.ts'
 import {definition} from './catalog.ts'
 import type {Thing} from './model.ts'
 
@@ -19,10 +21,17 @@ export const verbs:Record<string,string>={
  read:'Прочесть',unlock:'Открыть замок',barter:'Продать',remember:'Рассмотреть',play:'Отвлечься',pry:'Взять рычаг',
  strike:'Взять для боя',shoot:'Взять для стрельбы',chamber:'Зарядить',load:'Вставить магазин',whistle:'Подать свист',
  mark:'Пометить место',smoke:'Поставить дым',throw:'Бросить приманку',flare:'Зажечь сигнал',curtain:'Повесить штору',
- place:'Поставить на пол',coolRoom:'Проветрить'
+ place:'Поставить на пол',coolRoom:'Проветрить',part:'Запчасть для ремесла'
 }
 export function actionName(v:Thing){
  const d=definition(v.definitionId)
+ if(isBedBase(d.id))return 'Разложить постель'
+ if(isBedAccessory(d.id))return 'Добавить к постели'
+ if(d.id==='camp_01')return 'Развернуть палатку'
+ if(v.ration)return 'Съесть порцию набора'
+ if(v.preserved==='dried')return 'Съесть сушёную порцию'
+ if(d.id==='power_15')return 'Смонтировать генератор снаружи'
+ if(d.action==='fill'&&v.fluid?.type==='garage_09')return 'Заправить генератор'
  if(d.id==='ammo_11')return 'Зарядить обоймой'
  if(v.cooked)return 'Съесть приготовленное'
  if(d.action==='insulate')return v.sealed?'Открыть кейс':'Защёлкнуть кейс'
@@ -32,4 +41,4 @@ export function actionName(v:Thing){
  if(d.action==='drink'&&!v.fluid)return 'Набрать воды'
  return verbs[d.action]
 }
-export const actionMs=(v:Thing)=>v.cooked?1250:definition(v.definitionId).durationMs
+export const actionMs=(v:Thing)=>v.cooked||v.ration?1250:isBedBase(v.definitionId)?2600:v.definitionId==='camp_01'?4200:v.definitionId==='power_15'?3600:v.fluid?.type==='garage_09'?1800:definition(v.definitionId).durationMs

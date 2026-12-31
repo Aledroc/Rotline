@@ -1,4 +1,6 @@
+import {vanStatus} from '../worldgen/van-resources.ts'
 import {audible} from '../sound/propagation.ts'
+import type {MotionGrant} from '../network/local-prediction.ts'
 import {fieldInsights} from '../characters/expertise.ts'
 import {definition} from './catalog.ts'
 import {owned} from './actors.ts'
@@ -6,11 +8,33 @@ import {magazineSpec} from './magazine-spec.ts'
 import {guns} from './loadout.ts'
 import {accuracy} from '../combat/accuracy.ts'
 import {dist,visible,type World} from '../sim.ts'
+import type {Root} from './model.ts'
 
 /** One shared frame, then per-client visibility, acknowledgments and private ledgers. */
-export function commonFrame(w:World){
- const {store,drops,players,offers,traces,insights,settlement,dead,events,noise,mobs,population,projectiles,...state}=w
- const roster=Object.fromEntries(Object.entries(players).map(([k,p])=>{
+export function commonFrame(w:World,groupOwnerRoots=true){
+ // Capability digests are authoritative persistence only, never included in either legacy or compact frames.
+ const {store,drops,players,offers,traces,insights,settlement,dead,events,noise,mobs,population,projectiles,profileProofs,...state}=w
+ const entries=Object.entries(players)
+ // This projection is read-only and synchronous. Group the existing roots
+ // once, preserving insertion order, instead of scanning every corpse and
+ // world container for every armed player's reserve count. No persistent
+ // index, mutation tracking or new authority.
+ let ownerRoots:Map<string,Root[]>|undefined,rootQueries=0
+ function rootsFor(id:string){
+  if(!groupOwnerRoots||!store||entries.length<8)return undefined
+  // Only armed profiles ask for this projection. Avoid building any map in
+  // an unarmed room, and use the exact legacy path for a few isolated queries.
+  if(!ownerRoots){
+   if(++rootQueries<4)return undefined
+   ownerRoots=new Map()
+   for(const root of Object.values(store.roots))if(typeof root.owner==='string'){
+    const list=ownerRoots.get(root.owner)
+    if(list)list.push(root);else ownerRoots.set(root.owner,[root])
+   }
+  }
+  return ownerRoots.get(id)??[]
+ }
+ const roster=Object.fromEntries(entries.map(([k,p])=>{
   const {packing,notes,pinned,knowledge,gunId,reloadMag,clearJam,cycleWeapon,singleLoad,longReload,magPrep,swing,book,skills,vital,body,...hero}=p
   const hands=store?.roots['p/'+k+'/hands']
   const heldGun=hands?.contents.map(item=>store!.items[item]).find(item=>item&&definition(item.definitionId).tag==='ranged')
@@ -21,7 +45,7 @@ export function commonFrame(w:World){
   const weaponSpec=weaponDef?guns[definition(weaponDef).number-1]:undefined
   const weaponAmmo=weaponSpec?.round,weaponSpread=weaponSpec?accuracy(p,weaponSpec.spread):undefined
   const mag=weaponSpec&&magazineSpec(weaponSpec.mag)
-  const weaponReserve=mag&&store?(p.bag[mag.round]??0)+owned(store,k,weaponSpec!.mag).reduce((n,v)=>n+(v.magRounds??0),0):undefined
+  const weaponReserve=mag&&store?(p.bag[mag.round]??0)+owned(store,k,weaponSpec!.mag,rootsFor(k)).reduce((n,v)=>n+(v.magRounds??0),0):undefined
   const {exposures,jumps,drain,down,job,syndrome,...status}=vital
   const symptom=syndrome&&w.t>=syndrome.symptoms?syndrome:undefined
   const health={...status,syndrome:symptom,down:down?{at:down.at,until:down.until,signal:down.signal}:undefined,
@@ -31,13 +55,14 @@ export function commonFrame(w:World){
    packing:packing?{label:packing.label,start:packing.start,until:packing.until}:undefined}]
  }))
  const trades=offers.map(({instance,itemRev,...proposal})=>proposal)
- return JSON.stringify({...state,mobs:mobs.map(({heard,heardSeq,sight,lootRoot,populationGroup,populationSlot,remoteGoal,remoteConsumed,rushReady,callReady,doorAttack,grasp,...mob})=>({...mob,...(doorAttack?{bashing:true}:{}),...(grasp?{grab:{target:grasp.target,locked:grasp.lockedAt!==undefined}}:{})})),noise:{x:0,y:0,end:0},settlement:{debt:settlement.debt},dead:dead.filter(b=>!b.down&&!b.converted),players:roster,offers:trades}).slice(0,-1)
+ return JSON.stringify({...state,vehicleStatus:vanStatus(w),mobs:mobs.map(({heard,heardSeq,sight,lootRoot,populationGroup,populationSlot,remoteGoal,remoteConsumed,rushReady,callReady,doorAttack,grasp,...mob})=>({...mob,...(doorAttack?{bashing:true}:{}),...(grasp?{grab:{target:grasp.target,locked:grasp.lockedAt!==undefined}}:{})})),noise:{x:0,y:0,end:0},settlement:{debt:settlement.debt},dead:dead.filter(b=>!b.down&&!b.converted),players:roster,offers:trades}).slice(0,-1)
 }
-export function worldFrame(w:World,id:string,base=commonFrame(w),ack?:number){
+export function worldFrame(w:World,id:string,base=commonFrame(w),ack?:number,roomCapacity?:number,motion?:MotionGrant){
  const actor=w.players[id]
  const drops=w.drops.filter(b=>dist(actor,b)<=45&&visible(w,actor,b))
  const blood=w.settlement.blood.filter(b=>w.t-b.at<3000&&dist(actor,b)<=18&&visible(w,actor,b))
  const projectiles=w.projectiles.filter(q=>(q.level??0)===(actor.level??0)&&(q.track?.deck??0)===(actor.track?.deck??0)&&dist(actor,q)<=45&&visible(w,actor,q)).map(({recoverable,...q})=>q)
  const fires=w.store?.spots?.filter(q=>q.kind==='fire'&&q.until>w.t&&dist(actor,q)<=24&&visible(w,actor,q))??[]
- return base+',"projectiles":'+JSON.stringify(projectiles)+',"events":'+JSON.stringify(audible(w,id))+',"fires":'+JSON.stringify(fires)+',"blood":'+JSON.stringify(blood)+',"insights":'+JSON.stringify(fieldInsights(w,id))+',"drops":'+JSON.stringify(drops)+(ack===undefined?'':',"inputAck":'+ack)+'}'
+ return base+',"projectiles":'+JSON.stringify(projectiles)+',"events":'+JSON.stringify(audible(w,id))+',"fires":'+JSON.stringify(fires)+',"blood":'+JSON.stringify(blood)+',"insights":'+JSON.stringify(fieldInsights(w,id))+',"drops":'+JSON.stringify(drops)+(ack===undefined?'':',"inputAck":'+ack)+(roomCapacity===undefined?'':',"roomCapacity":'+roomCapacity)+(motion?',"motionGrant":'+JSON.stringify(motion):'')+'}'
 }
+

@@ -1,3 +1,4 @@
+import {inVan} from '../worldgen/van-seats.ts'
 import {freeHands} from '../survival/model.ts'
 import {emit} from '../sound/events.ts'
 import type {World} from '../sim.ts'
@@ -14,9 +15,14 @@ import {fillMagazine,looseRounds} from './magazine.ts'
 import {duration} from '../characters/work.ts'
 import {actionName,applyItem,extraItem} from './use.ts'
 import {reason} from './reasons.ts'
+import {recipeId,recipes} from './recipes.ts'
+import {prepareCraft,finishCraft} from './craft.ts'
+import {collectRain} from './rain-collector.ts'
+import {bedFoldMs,bedAddMs,bedDetachMs} from './bedding.ts'
+import {tentFoldMs} from './tent.ts'
 
 const operations=new Set(['MoveItem','Split','Combine','Pour','UseItem','Drop','TakeAll','Search','Dismantle',
- 'Pin','Load','Unseal','Refill','Salvage','Retrieve','Trade'])
+ 'Pin','Load','Unseal','Refill','Salvage','Retrieve','Trade','Craft'])
 const stringId=(v:unknown)=>typeof v==='string'&&v.length>0&&v.length<=200
 const positive=(n:number)=>Number.isSafeInteger(n)&&n>=1
 const reference=(b:Revision)=>!!b&&stringId(b.id)&&Number.isSafeInteger(b.rev)&&b.rev>=0
@@ -28,6 +34,7 @@ export function validRequest(c:Request){
  if(c.itemRev!==undefined&&(!Number.isSafeInteger(c.itemRev)||c.itemRev<0))return false
  if(c.point&&(!Number.isFinite(c.point.x)||!Number.isFinite(c.point.y)))return false
  if(['Search','Dismantle','TakeAll'].includes(c.type))return true
+ if(c.type==='Craft')return recipeId(c.option)&&stringId(c.itemId)&&Number.isSafeInteger(c.itemRev)&&!c.to&&!c.other&&!c.count&&!c.point
  if(!c.itemId||c.type==='MoveItem'&&(!c.count||!c.to))return false
  if(['Pour','Combine','Load'].includes(c.type)&&!c.other)return false
  if(['Split','Pour'].includes(c.type)&&!c.count)return false
@@ -60,7 +67,8 @@ export function stopInventory(w:World,id:string,code='INTERRUPTED'){
 type Context=ReturnType<typeof reachables>
 function check(w:World,id:string,c:Request,ctx:Context){
  const p=w.players[id],s=w.store!
- if(!p.online||p.wake||p.job||p.push||p.swing||p.vital.job||p.vital.drag||p.reloading||p.clearJam||p.cycleWeapon||p.singleLoad||p.longReload||p.magPrep||p.hp<=0||w.driver===id)return 'BUSY'
+ if(!p.online||p.wake||p.job||p.push||p.swing||p.vital.job||p.vital.drag||p.reloading||p.clearJam||p.cycleWeapon||p.singleLoad||p.longReload||p.magPrep||p.hp<=0||inVan(w,id))return 'BUSY'
+ if(c.type==='Craft')return '' // exact private materials and target are verified by the craft plan
  if(c.type==='Search'||c.type==='Dismantle'){
   if((w.geo?.changes[c.from.id]?.rev??s.roots[c.from.id]?.rev??0)!==c.from.rev)return 'STALE_CONTAINER'
   const b=ctx.contacts.find(v=>v.id===c.from.id&&!!v.break===(c.type==='Dismantle')&&
@@ -86,7 +94,8 @@ function check(w:World,id:string,c:Request,ctx:Context){
  if(c.to&&s.roots[c.to.id]?.kind==='hands'&&c.to.id!==v.parent&&definition(v.definitionId).hands>freeHands(p))return 'NEED_HANDS'
  if(c.other&&!item(s,c.other.id))return 'NO_TARGET'
  if(c.to&&s.roots[c.to.id]?.kind==='overflow')return 'NO_ACCESS'
- if(['UseItem','Load','Salvage','Refill','Trade'].includes(c.type)&&rootOf(s,v).owner!==id&&c.type!=='Trade')return 'NO_ACCESS'
+ const unmount=c.type==='UseItem'&&(c.option==='unmount-storage'&&v.storage?.wall||['tent-fold','tent-sleep'].includes(c.option??'')&&rootOf(s,v).tentYaw!==undefined&&v.definitionId==='camp_01'||['bed-fold','bed-detach','bed-sleep'].includes(c.option??'')&&rootOf(s,v).bedYaw!==undefined)
+ if(['UseItem','Load','Salvage','Refill','Trade'].includes(c.type)&&rootOf(s,v).owner!==id&&c.type!=='Trade'&&!unmount)return 'NO_ACCESS'
  const takeLoaded=c.type==='UseItem'&&v.id===p.gunId&&definition(v.definitionId).tag==='ranged'&&!p.progress&&!p.reloading
  if(reservedWeapon(w,id,v)&&!(c.type==='Pin'||c.type==='UseItem'&&c.option==='empty'||takeLoaded))return 'BUSY'
  if(c.other&&reservedWeapon(w,id,item(s,c.other.id)!)&&c.type==='UseItem'&&definition(v.definitionId).action==='dismantle')return 'BUSY'
@@ -103,7 +112,8 @@ function info(w:World,id:string,c:Request,ctx:Context){
   return {ms:option.ms,label:option.label}
  }
  switch(c.type){
-  case 'UseItem':return {ms:ms+(c.option==='pack-magazine'?500:duration(w.players[id],v!)),label:c.option==='pack-magazine'?(magazineSpec(v!.definitionId)?.clip?'Снарядить обойму':'Снарядить магазин'):c.option==='unpack-magazine'?'Извлечь патроны':actionName(v!)}
+  case 'UseItem':if(c.option==='van-body-service')return {ms:18000,label:'Восстановить кузов'};if(c.option==='van-engine-service')return {ms:18000,label:'Обслужить двигатель'};if(c.option==='bed-add')return {ms:bedAddMs,label:'Добавить к постели'};if(c.option==='bed-detach')return {ms:bedDetachMs,label:'Снять с постели'};if(c.option==='bed-fold')return {ms:bedFoldMs,label:'Собрать постель'};if(c.option==='bed-sleep')return {ms:0,label:'Спать в постели'};if(c.option==='tent-fold')return {ms:tentFoldMs,label:'Сложить палатку'};if(c.option==='tent-sleep')return {ms:0,label:'Спать под тентом'};if(c.option==='collect-rain')return {ms:1400,label:'Поставить ведро под дождь'};if(c.option==='unmount-storage')return {ms:2500,label:'Снять полку'};return {ms:ms+(c.option==='pack-magazine'?500:duration(w.players[id],v!)),label:c.option==='pack-magazine'?(magazineSpec(v!.definitionId)?.clip?'Снарядить обойму':'Снарядить магазин'):c.option==='unpack-magazine'?'Извлечь патроны':actionName(v!)}
+  case 'Refill':if(c.option==='station-petrol'||c.option==='station-diesel')return {ms:ms+2600,label:'Набрать топливо на АЗС'};return {ms:Math.max(ms,400),label:definition(v!.definitionId).name}
   case 'Pin':return {ms:0,label:'Отметка'}
   case 'Pour':return {ms:ms+Math.max(500,(c.count??1)*1.5),label:'Переливание'}
   case 'TakeAll':return {ms:400,label:'Забрать по очереди'}
@@ -133,8 +143,10 @@ export function beginInventory(w:World,id:string,c:Request):Receipt|undefined{
  if(p.packing)return record(w,id,c,'BUSY')
  const ctx=reachables(w,id),code=check(w,id,c,ctx)
  if(code)return record(w,id,c,code)
- const {ms,label}=info(w,id,c,ctx)
- const job=p.packing={intent:structuredClone(c),label,start:w.t,until:w.t+Math.ceil(ms/50),origin:onFoot(p),hp:p.hp}
+ const craft=c.type==='Craft'?prepareCraft(w,id,c,ctx.roots,ctx.allowed):undefined
+ if(craft&&!craft.plan)return record(w,id,c,craft.code)
+ const {ms,label}=craft?.plan?{ms:craft.ms!,label:craft.label!}:info(w,id,c,ctx)
+ const job=p.packing={intent:structuredClone(c),label,start:w.t,until:w.t+Math.ceil(ms/50),origin:onFoot(p),hp:p.hp,...(craft?.plan?{craft:craft.plan}:{})}
  if(c.type==='UseItem'&&c.option==='pack-magazine'){
   const mag=item(s,c.itemId!),spec=mag&&magazineSpec(mag.definitionId)
   if(spec&&mag)Object.assign(job,{moved:0,target:Math.min(c.count??spec.capacity,spec.capacity-(mag.magRounds??0))})
@@ -178,11 +190,20 @@ export function advanceInventory(w:World,id:string,moving:boolean):Receipt|undef
   return stopInventory(w,id)
  if(w.t<q.until)return
  decay(w)
- const code=check(w,id,c,reachables(w,id))
+ const ctx=reachables(w,id),code=check(w,id,c,ctx)
  if(code)return stopInventory(w,id,code)
- const sound=c.type==='UseItem'?definition(s.items[c.itemId!].definitionId).action:c.type
+ // An explicit transfer/treatment claims the already accrued rain before
+ // moving or filtering. It is already a normal critical item transaction.
+ if(['MoveItem','Retrieve','TakeAll','Pour','UseItem'].includes(c.type)){
+  const roots=new Set([c.from,c.other,c.to].flatMap(ref=>{const b=ref&&bin(s,ref.id);return b?[rootOf(s,b)]:[]}))
+  for(const root of roots)if(root.rain)collectRain(w,root,true)
+ }
+ const used=c.type==='UseItem'?s.items[c.itemId!]:undefined
+ const sound=c.type==='Refill'&&c.option?.startsWith('station-')?'refuel':c.option==='collect-rain'?'place':c.option==='unmount-storage'?'remove-shelf':used?(used.cooked||used.ration?'eat':definition(used.definitionId).action):c.type
  let result:{code:string,id?:string,message?:string}
- if(c.type==='Search'||c.type==='Dismantle'){
+ if(c.type==='Craft'){
+  result=q.craft?finishCraft(w,id,q.craft,ctx.allowed):{code:'BAD_COMMAND'}
+ }else if(c.type==='Search'||c.type==='Dismantle'){
   result={code:search(w,id,c),message:c.type==='Search'?'Секция открыта':'Содержимое и материалы на полу'}
  }else if(c.type==='TakeAll'){
   const v=item(s,q.queue!.shift()!)
@@ -211,7 +232,7 @@ export function advanceInventory(w:World,id:string,moving:boolean):Receipt|undef
  }else result=perform(w,id,c,bin(s,c.from.id)!,item(s,c.itemId!)!)
  if(result.code)return stopInventory(w,id,result.code)
  updateCarry(w);refreshStorage(w)
- emit(w,{...onFoot(p),type:'use',action:sound,t:w.t})
+ emit(w,{...onFoot(p),type:'use',action:q.craft?({boil:'boil',stew:'cook',receiver:'repair',curtain:'sew',jacket:'sew',crate:'construct-crate',shelf:'construct-shelf',ration:'pack-ration',cartDonor:'dismantle',cartRepair:'repair',dryProduce:'cook'}[q.craft.recipe]):sound,t:w.t,...(q.craft?{radius:recipes[q.craft.recipe].noise}:{})})
  if(q.queue?.length){
   q.start=w.t;q.until=w.t+8;return
  }

@@ -1,7 +1,11 @@
 <!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="data:,"><title>После сигнала • Зелёная лампа</title>
 <link rel="stylesheet" href="/inventory/panel.css">
+<link rel="stylesheet" href="/inventory/item-context.css">
+<link rel="stylesheet" href="/hud/van-workshop.css">
 <link rel="stylesheet" href="/characters/interface.css">
 <link rel="stylesheet" href="/survival/panel.css">
+<link rel="stylesheet" href="/tutorial/coach.css">
+<link rel="stylesheet" href="/input/bindings.css">
 <style>
 *{box-sizing:border-box}body{margin:0;background:#101b1e;color:#f4f1dc;font:16px Arial;overflow:hidden}canvas{display:block;cursor:crosshair}
 #start{position:absolute;inset:0;background:linear-gradient(90deg,#09151afc,#0d1b20db 27%,transparent 73%),url(/cover.svg) center/cover;display:flex;align-items:center;padding:6vw}
@@ -25,12 +29,29 @@ footer{position:absolute;bottom:4%;right:4%;font:13px monospace;letter-spacing:2
 #place{display:block;min-height:44px;margin:14px 0}#earth p{font-size:14px;margin:12px 0}
 @media(max-height:760px){h1{font-size:58px;margin:12px 0}p{margin:8px 0}}
 #hud.mapOpen{display:none}
+#clock{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:.45em;max-width:48vw;pointer-events:auto}
+#leaveSession{padding:.42em .6em;font:600 .78em/1.1 Arial;letter-spacing:normal;color:#e4d8ba;background:#203438;border-color:#58736b;white-space:nowrap}
+#leaveSession:hover,#leaveSession:focus-visible{color:#fff3d4;border-color:#ffbf6a}
+#start [inert]{opacity:.64;pointer-events:none}
+#cancelReconnect{margin-top:5px;color:#d9cbaa}
+#cancelReconnect[hidden]{display:none}
+body.large #clock{max-width:48vw}
+body.large #bag{top:155px}
+@media(max-width:700px){#clock{padding:10px 12px;max-width:46vw;font-size:12px}#leaveSession{font-size:12px}#bag{top:135px}}
 #start{overflow:auto;align-items:safe center}
 #earth{max-height:92vh;overflow:auto}
 #earth[open]{align-items:safe center}
 #task,#bag{max-width:45vw;overflow:auto;pointer-events:auto;max-height:60vh}
 #use{max-width:75vw;max-height:18vh;overflow:auto;pointer-events:auto}
 #scale{font-size:14px;padding:8px 12px;float:right}
+#ambienceStart{width:100%;margin:0 0 7px;padding:9px 12px;color:#b9d8c8;font-size:14px}
+#ambienceHud{pointer-events:auto;font:inherit;color:#acd8c8;padding:3px 7px;margin-left:4px;background:#142427;border-color:#58736b}
+#ambienceWindow{width:min(440px,92vw);max-width:92vw;max-height:88vh;overflow:auto}
+#ambienceWindow .audio-row{display:flex;align-items:center;gap:12px;margin:12px 0}
+#ambienceWindow input[type=range]{width:100%;min-width:0;accent-color:#e8bc83}
+#ambienceWindow input[type=checkbox]{accent-color:#e8bc83;width:1em;height:1em}
+#ambienceWindow output{min-width:6em;text-align:right;color:#c7e2d4}
+#ambienceWindow .sub{line-height:1.55}
 body.large aside,body.large #keys,body.large #clock{font-size:1.6rem;line-height:1.3}
 body.large #keys{max-height:13vh;overflow:auto;pointer-events:auto}
 body.large #start button,body.large #earth button,body.large #earth input,body.large p,body.large #earth p{font-size:1.6rem}
@@ -50,7 +71,7 @@ button:focus-visible{outline:3px solid #ffc06d}
 #earth #real button{width:auto;flex:1}
 #earth select{width:100%;background:#172a2c;border:1px solid #68817b;color:#eff4df;font:inherit}
 #earth .visual{position:sticky;top:0;align-self:start;display:flex;flex-direction:column;align-items:center;gap:5px}
-#earth #planet,body.large #earth #planet{width:min(100%,65vh,600px);height:auto}
+#earth #planet,body.large #earth #planet{width:min(100%,56vh,600px);height:auto}
 #earth a,#osmCredit{color:#8fddc3}
 #earth .field button{flex:1}
 #earth #find{flex:none}
@@ -85,32 +106,106 @@ body.large #credits,body.large #credits button{font-size:1.35rem}
 #actions button.active,#reloadChoices button.active{border-color:#ffbf6a}
 #use{background:#0b1c20ee;line-height:1.4;padding:.78em 1em}
 #use.busy{background:linear-gradient(to right,#264d44f2 var(--done),#0b181cf2 var(--done));border-color:#8debc4}
+#use [hidden]{display:none!important}
+#use .context-buttons{display:flex;flex-wrap:wrap;gap:.45em;align-items:center}
+#use button{padding:.52em .7em;font:600 .9em/1.26 Arial;max-width:100%;overflow-wrap:anywhere}
+#use .context-primary{background:#203b3d;color:#eef6e8;border-color:#82c3b4}
+#use .context-more{color:#c6ded2;background:#14282d;border-color:#4e7471}
+#use .context-stop{margin-left:.6em;color:#e9dfc5;padding:.38em .6em}
+#use .context-primary:disabled{color:#c2c7bd;background:#17262a;border-color:#405553;cursor:default}
+#use.context-blocked{border-color:#d5a77e}
+#use .context-detail{display:block;color:#a6c8bc;font:400 .78em/1.35 Arial;letter-spacing:normal;margin-top:.4em;white-space:normal}
+#use.context-blocked .context-detail,#actions .context-feedback{color:#ffb77c}
+#actions .context-feedback:empty{display:none}
+#actions .context-list{outline:none}
+#actions button:focus-visible,#use button:focus-visible{outline:2px solid #ffbf6a;outline-offset:2px;border-color:#ffbf6a}
+#actions button.active[aria-disabled=true]{border-color:#c49b71}
+@media(max-width:700px){
+ #actions{right:12px;width:min(434px,calc(100vw - 24px));max-height:70vh;padding:12px}
+ #use{max-width:calc(100vw - 24px);max-height:26vh;padding:.55em .65em}
+ #use .context-buttons{gap:.3em}
+}
 #task .place{display:block;margin-top:8px;font-size:.88em;color:#a1e2c9}
 body.large #keys{font-size:1.31rem;padding:10px 24px}
 @media(min-height:660px){#actions{max-height:72vh}}
+#keys{bottom:12px;left:16px;width:auto;display:flex;align-items:center;gap:6px;padding:0;background:transparent;pointer-events:auto;font:13px Arial;text-align:left;overflow:visible}
+#openControls{display:flex;align-items:center;gap:8px;padding:7px 10px;background:#102127dc;border:1px solid #536963;font:600 13px Arial;letter-spacing:normal;color:#e8dfc7}
+#openControls kbd{font:bold 12px monospace;letter-spacing:0;border:1px solid #8a7959;padding:2px 6px;color:#ffbb70;background:#25312f}
+#controlsWindow{width:min(920px,94vw);max-height:88vh;overflow:auto;color:#e9e9d8}
+#controlsWindow header{position:sticky;top:0;z-index:1;display:flex;justify-content:space-between;align-items:center;background:#13272a}
+#controlsWindow header .dismiss{margin-left:auto}
+#controlsWindow .controlNote,#controlGroups{padding-left:18px;padding-right:18px}#controlGroups{padding-bottom:18px}
+#controlsWindow .controlNote{margin:8px 0 12px;color:#a8b9b1;font-size:.88em}
+#controlGroups{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 24px}
+@media(max-width:850px){#controlGroups{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 16px}}
+#controlGroups section{width:auto;min-width:0}#controlGroups h3{margin:8px 0;color:#ffba72;font-size:1em;border-bottom:1px solid #475e58;padding-bottom:5px}
+#controlGroups dl{display:grid;grid-template-columns:minmax(76px,.8fr) minmax(0,1.4fr);gap:6px;margin:0;font-size:.9em;line-height:1.35}
+#controlGroups dt{font:bold .9em monospace;color:#a6d9c7;overflow-wrap:anywhere}#controlGroups dd{margin:0;overflow-wrap:anywhere}
+body.large #keys{max-height:none;padding:0}body.large #openControls{font-size:1.1rem}body.large #controlGroups{grid-template-columns:1fr}body.large #controlGroups dl{font-size:1.16rem}
+@media(max-width:600px){#controlGroups{grid-template-columns:1fr}#keys{left:8px;bottom:8px}}
+#profileProtection{font:13px/1.35 Arial,sans-serif;color:#afd9c3;margin:8px 0 0}#profileProtection[hidden],#claimProfile[hidden]{display:none!important}
+#clock #claimProfile{font:600 12px Arial,sans-serif;padding:7px;letter-spacing:normal;color:#e5c998;margin-left:5px}
 </style>
-<canvas></canvas><div id="start"><section><button id="scale" aria-label="Масштаб текста">Аа 100%</button>
-<small>▮▮▮ &nbsp; 87,4 МГц &nbsp; / &nbsp; СИГНАЛ ОБНАРУЖЕН</small>
+<link rel="stylesheet" href="/hud/field.css">
+<link rel="stylesheet" href="/hud/vehicle-wheel.css">
+<link rel="stylesheet" href="/hud/screens.css">
+<link rel="stylesheet" href="/characters/journal.css">
+<link rel="stylesheet" href="/characters/creator.css">
+<canvas></canvas><div id="start"><section class="dispatch"><div class="dispatch-band"><small>ROTLINE　/　87,4 МГц</small><button id="scale" aria-label="Масштаб текста">Аа 100%</button></div>
 <h1>ПОСЛЕ<br>СИГНАЛА</h1>
-<b>01 &nbsp; ЗЕЛЁНАЯ ЛАМПА</b>
-<p>В больнице остались лекарства. Доставьте их<br>в убежище и верните питание в прачечную.</p>
-<small>ПРОФЕССИЯ</small>
-<article><button class="active" id="mechanic">Механик<span>Гаечный ключ на старте</span></button><button id="medic">Фельдшер<span>Два бинта на старте</span></button></article>
-<button id="customize">Настроить персонажа <span id="roleLabel"></span></button>
+<b class="dispatch-tag">ВЫЖИВАНИЕ　/　СОВМЕСТНЫЙ МИР</b>
+<p>Создайте героя, выберите район на глобусе или присоединитесь к группе друга.</p>
+<div class="dispatch-grid"><button id="customize">Создать персонажа <span id="roleLabel"></span></button>
 <button id="choose"></button>
-<button id="survivalRules" aria-haspopup="dialog">Условия мира</button>
+<button id="partyEntry" type="button" aria-haspopup="dialog">Группа / код друга <span id="partyLabel">Не в группе</span></button>
+</div>
 <button id="enter">Войти в мир &nbsp; →</button>
-<p id="info">Учебный район · Тестовая геометрия · 1–4 игрока</p></section>
-<footer><button id="sources">Авторы и источники</button>18:20 &nbsp; // &nbsp; ДЕНЬ 01</footer></div>
-<div id="hud" hidden><aside id="task"></aside><aside id="clock"></aside><aside id="keys">WASD движение · Shift бег · E действие / удержать — выбор · Alt подсветка · G шум · ПКМ прицел · ЛКМ бой · Пробел толчок · R зарядить / удержать — выбор · H здоровье · 5 бинт · T сон · F свет · Q/X камера · I инвентарь · J навыки · Z тихий шаг · Tab сводка · M карта · F2 текст</aside><aside id="use"></aside><aside id="bag"></aside><aside id="actions" aria-label="Действия рядом" hidden></aside><aside id="reloadChoices" aria-label="Источник перезарядки" hidden></aside></div>
-<button id="injuryHint" hidden type="button" aria-label="Открыть здоровье"></button>
+<button id="cancelReconnect" hidden>Отменить повторный вход</button>
+<p id="info">Учебный район · Совместный мир</p><p id="profileProtection" role="status" hidden></p><footer><button id="survivalRules" aria-haspopup="dialog">Настройки мира</button><button id="ambienceStart" type="button" aria-haspopup="dialog">Звук</button><button id="sources">Авторы и источники</button></footer></section></div>
+<div id="hud" hidden>
+ <nav id="fieldNav" aria-label="Быстрые разделы"><button type="button" data-field-panel="kit"><kbd>I</kbd><span>Вещи</span></button><button type="button" data-field-panel="health"><kbd>H</kbd><span>Здоровье</span></button><button type="button" data-field-panel="journal"><kbd>J</kbd><span>Дневник</span></button><button type="button" data-field-panel="map"><kbd>M</kbd><span>Карта</span></button><button type="button" data-field-panel="group"><span>Группа</span></button></nav>
+ <aside id="task"><button id="objectiveTrack" type="button" aria-pressed="false" title="Показать или скрыть маршрут текущего задания">Задания</button><div id="taskInfo"></div></aside>
+ <aside id="keys" class="field-console" aria-label="Полевой планшет">
+  <div id="clock"><span class="radio-led" aria-hidden="true"></span><span id="clockText"></span><button id="leaveSession" type="button" aria-label="Выйти в главное меню" title="Выйти в главное меню">Меню</button><button id="claimProfile" type="button" hidden>Защитить старый профиль</button></div>
+  <aside id="bag"></aside>
+  
+  <div class="field-tools"><button id="openControls" type="button" aria-haspopup="dialog" aria-controls="controlsWindow" aria-expanded="false"><kbd>F1</kbd> Управление</button><button id="ambienceHud" type="button" aria-label="Громкость звука окружения" aria-haspopup="dialog">F4 · звук</button></div>
+ </aside>
+ <div id="moodleStack" aria-label="Состояние героя"><div id="fieldVitals" aria-label="Активные состояния"></div><button id="injuryHint" hidden type="button" aria-label="Открыть здоровье"></button></div>
+ <aside id="use" aria-label="Действие рядом"></aside><aside id="actions" aria-label="Действия рядом" hidden></aside><aside id="reloadChoices" aria-label="Источник перезарядки" hidden></aside>
+</div>
+<dialog id="partyWindow" class="personUI" aria-labelledby="partyHeading">
+ <header><h2 id="partyHeading">Группа</h2><button id="partyClose" class="dismiss" aria-label="Закрыть группу">×</button></header>
+ <div class="party-content">
+  <p id="partyHelp">Создайте группу для выбранного района. Передайте код другу: новый герой появится возле живого участника, если рядом безопасно.</p>
+  <div id="partyEmpty"><button id="partyCreate" class="primary" type="button">Создать группу</button><label for="partyInput">Код друга</label><div class="party-row"><input id="partyInput" autocomplete="off" spellcheck="false" placeholder="Код группы"><button id="partyJoin" type="button">Присоединиться</button></div></div>
+  <div id="partyActive" hidden><small>КОД ПРИГЛАШЕНИЯ</small><div class="party-row"><input id="partyCode" readonly aria-label="Код приглашения"><button id="partyCopy" type="button">Копировать</button></div><div id="partyMembers" aria-label="Участники группы"></div><button id="partyRegion" type="button" hidden>Выбрать район группы</button><button id="partyLeave" type="button">Покинуть группу</button></div>
+  <p id="partyNotice" role="status"></p>
+ </div>
+</dialog>
+<aside id="vanWorkshop" hidden aria-labelledby="vehicleTitle"></aside>
+<aside id="mapPanel" hidden aria-label="Маршрут по району">
+ <header><div><small>ПОЛЕВАЯ КАРТА</small><h2 id="mapTitle"></h2><p id="mapSubtitle"></p></div><button id="mapClose" type="button" aria-label="Закрыть карту">×</button></header>
+ <div id="mapMain"><div class="map-mode" aria-label="Способ пути"><button id="mapFoot" type="button" aria-pressed="true">Пешком</button><button id="mapCar" type="button" aria-pressed="false">На фургоне</button></div>
+ <div id="mapSites" aria-label="Места назначения"></div><div id="mapRouteText" role="status"></div><div class="map-tools"><button id="mapAvoid" type="button">Обойти участок</button><button id="mapReset" type="button">Сбросить путь</button></div></div>
+ <div class="map-footer"><button id="mapFloor" type="button">План этажа</button><span id="mapHints"></span></div>
+</aside>
+<dialog id="controlsWindow" class="personUI" aria-labelledby="controlsHeading"><header><h2 id="controlsHeading">Управление</h2><button id="closeControls" type="button" class="dismiss" aria-label="Закрыть управление">×</button></header><p class="controlNote">Мир продолжает жить. При открытии справки движение прекращается.</p><div id="controlGroups"></div></dialog>
+<dialog id="ambienceWindow" class="personUI" aria-labelledby="ambienceHeading">
+ <header><h2 id="ambienceHeading">Звук</h2><button id="ambienceClose" class="dismiss" aria-label="Закрыть настройки звука">×</button></header>
+ <label for="ambienceVolume">Громкость окружения</label>
+ <div class="audio-row"><input id="ambienceVolume" type="range" min="0" max="100" step="5" aria-label="Громкость окружения"><output id="ambienceValue" for="ambienceVolume"></output></div>
+ <label class="audio-row"><input id="ambienceMute" type="checkbox">Отключить звук окружения</label>
+ <label class="audio-row"><input id="uiSoundMute" type="checkbox">Отключить звуки интерфейса</label>
+ <p class="sub">Ветер, дождь, снег и звуки местности. Звуки действий и подтверждения интерфейса независимы. Настройки сохраняются на этом устройстве.</p>
+</dialog>
 <dialog id="rulesWindow" class="personUI" aria-labelledby="rulesHeading">
  <header><h2 id="rulesHeading">Условия мира</h2><button class="dismiss" id="closeRules" aria-label="Закрыть условия">×</button></header>
  <div id="rulesContent">
   <p id="rulesNotice"></p>
-  <label>Режим<select id="worldMode"></select></label>
+  <label>Правила спасения после падения<select id="worldMode"></select></label>
   <p class="sub" id="modeHint"></p>
-  <label>Передача заражения<select id="infectionMode"></select></label>
+  <label>Заражение от укусов и ран<select id="infectionMode"></select></label>
   <p class="sub" id="infectionHint"></p>
   <p>После гибели можно создать нового героя. Снаряжение остаётся на месте гибели или у обращённого. Знания сообщества и мир сохраняются.</p>
  </div>
@@ -119,7 +214,7 @@ body.large #keys{font-size:1.31rem;padding:10px 24px}
 <dialog id="health" class="personUI" aria-labelledby="healthHeading">
  <header><h2 id="healthHeading">Здоровье</h2><span id="healthTitle"></span>
  <button id="healthClose" class="dismiss" aria-label="Закрыть здоровье">×</button></header>
- <nav id="patients" aria-label="Кому помочь"></nav>
+ <div class="healthNav"><nav id="patients" aria-label="Кому помочь"></nav><div id="healthTabs" aria-label="Раздел здоровья"><button id="healthWounds" aria-pressed="true">Травмы</button><button id="healthStats" aria-pressed="false">Самочувствие</button></div></div>
  <main id="careMain">
   <div id="bodyColumn">
    <div id="bodyVitals"></div><div id="bodyArt"></div>
@@ -135,29 +230,38 @@ body.large #keys{font-size:1.31rem;padding:10px 24px}
    <div id="memories"></div>
   </div>
  </main>
- <div class="bar"><div>H вернуться · Q / X сменить зону · время идёт</div>
+ <div class="bar"><div id="healthReturn">H вернуться · Q / X сменить зону · время идёт</div>
  <button id="autoResist" aria-pressed="false">Автосопротивление выключено</button><button id="gore" aria-pressed="false">Скрыть кровь</button></div>
 </dialog>
+<div id="kitDock" hidden aria-label="Свернутые инвентари"><button id="kitDockPersonal" type="button">▣ Инвентарь <span id="kitDockLoad"></span> ▾</button><button id="kitDockNearby" type="button">▤ Рядом ▾</button></div>
 <div id="kit" hidden role="region" aria-label="Инвентарь">
  <div class="rail holdings">
-  <header><h2>Инвентарь</h2><button id="kitClose" aria-label="Закрыть инвентарь">×</button></header>
+  <header><h2>Инвентарь</h2><div class="railButtons"><button id="kitPinPersonal" title="Закрепить окно" aria-label="Закрепить инвентарь" aria-pressed="false">⌖</button><button id="kitClose" aria-label="Закрыть инвентарь">−</button></div></header>
   <div id="kitWeight"></div><meter id="kitMeter" min="0" max="1.6" high="1.0" optimum=".7" aria-label="Нагрузка"></meter>
-  <nav aria-label="Где искать"><button data-rail="0">На мне</button><button data-rail="1">Рядом</button><button data-rail="2">Груз</button></nav>
+  <nav aria-label="Инвентарь и ремесло"><button data-rail="0">На мне</button><button data-rail="1">Рядом</button><button data-rail="2">Груз</button><button data-rail="3">Ремесло</button></nav>
   <div class="filters"><input id="kitSearch" type="search" placeholder="Поиск" aria-label="Фильтр вещей" autocomplete="off">
   <select id="kitOrder" aria-label="Сортировка"><option value="section">По месту</option><option value="name">А — Я</option><option value="mass">По массе</option><option value="life">По сроку</option></select></div>
-  <div id="kitList" class="scrollable" aria-label="Вещи и отделения"></div>
+  <div id="kitEquipped" aria-label="Надето на персонаже"></div>
+  <div class="kitInventoryBody"><div id="kitList" class="scrollable" aria-label="Личные вещи"></div><div id="kitPersonalTabs" class="containerTabs" aria-label="Личные контейнеры"></div></div>
+  <div class="hotkeys">Q / X · Раздел　↑ ↓ · Выбор　Enter · Действие</div>
  </div>
- <div class="rail info">
+ <div class="rail loot" id="kitLoot">
+  <header><h2>Рядом</h2><span id="kitNearbyWeight"></span><div class="railButtons"><button id="kitPinNearby" title="Закрепить окно" aria-label="Закрепить ближайшие контейнеры" aria-pressed="false">⌖</button><button id="kitNearClose" aria-label="Свернуть ближайшие контейнеры">−</button></div></header>
+  <div class="kitInventoryBody"><div id="kitNearbyList" class="scrollable" aria-label="Содержимое ближайшего контейнера"></div><div id="kitNearbyTabs" class="containerTabs" aria-label="Ближайшие контейнеры"></div></div>
+ </div>
+ <div class="rail info" id="kitInspector" hidden>
+  <header><h3>Действия с предметом</h3><button id="kitDetailClose" aria-label="Скрыть сведения">×</button></header>
   <div id="kitDetail" class="scrollable"></div>
-  <div id="kitFeedback" role="status" aria-live="polite"></div>
  </div>
+ <div id="kitFeedback" role="status" aria-live="polite"></div>
  <div id="kitWork" hidden></div>
- <div class="hotkeys">Q / X　Раздел　·　↑ ↓　Выбор<br>Enter　Действие　·　Esc　Назад</div>
 </div>
 <a id="osmCredit" hidden href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors · ODbL 1.0</a>
 <dialog id="earth" aria-labelledby="earthTitle">
 <div class="visual"><canvas id="planet" width="600" height="600" aria-label="Глобус и предварительная карта района"></canvas>
+<button id="zoomDistrict" hidden>Приблизить район до домов</button>
 <div class="field" id="previewButtons" hidden><button id="backEarth">К глобусу</button><button id="turnPreview">Повернуть ↻</button></div>
+<p id="landingStatus" hidden role="status"></p><a id="osmSourceLink" hidden target="_blank" rel="noopener">Открыть исходную карту OSM</a>
 <p id="mapHelp">Вращайте глобус мышью. Колесо меняет масштаб.<br>Выберите точку на суше или найдите её по названию.</p>
 <p>Берега и города · Natural Earth<br>Дороги и здания · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors · ODbL</a></p></div>
 <section><small>ПЕРЕД ВЫХОДОМ　/　КАРТА МИРА</small><h2 id="earthTitle">Где начать вылазку?</h2>
@@ -211,6 +315,7 @@ body.large #keys{font-size:1.31rem;padding:10px 24px}
 </dialog>
 <dialog id="career" class="personUI" aria-labelledby="careerTitle">
  <header><h2 id="careerTitle">Развитие</h2><span id="careerName"></span><button id="closeCareer" class="dismiss" aria-label="Закрыть журнал">×</button></header>
+ <nav id="careerTabs" aria-label="Раздел развития"><button id="careerSkills" aria-pressed="true">Навыки</button><button id="careerPractice" aria-pressed="false">Практика и наставничество</button></nav>
  <main><div id="skillList"></div><div id="specialization"></div><div id="experience"></div></main>
  <div class="bar"><span id="careerHint"></span><button id="backJournal" class="primary">Вернуться в игру</button></div>
 </dialog>
@@ -224,3 +329,4 @@ body.large #keys{font-size:1.31rem;padding:10px 24px}
 <a href="/geo/manifest.json" download>Манифест снимка</a> · <a href="/geo/report.json" download>Отчёт обработки</a> · <a href="/LICENSES.md" download>Лицензии</a></p>
 <form method="dialog"><button>Вернуться</button></form></dialog>
 <script type="module" src="/client.ts"></script></html>
+

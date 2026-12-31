@@ -1,3 +1,4 @@
+import {snapshotReader} from './network/snapshots.ts'
 import {chromium} from 'playwright'
 import {spawn} from 'node:child_process'
 import {once} from 'node:events'
@@ -7,11 +8,11 @@ import {join} from 'node:path'
 import assert from 'node:assert/strict'
 const executablePath=process.env.WEBVIEW||(['/usr/bin/chromium','/usr/bin/google-chrome'].find(path=>existsSync(path)))
 const dir=mkdtempSync(join(tmpdir(),'aftersignal-play-'))
-const server=spawn(process.execPath,['server.ts'],{env:{...process.env,PORT:'5199',SAVE:join(dir,'world.json')},windowsHide:true,stdio:['ignore','pipe','inherit']})
+const server=spawn(process.execPath,[process.env.GAME_ENTRY||'server.ts'],{env:{...process.env,PORT:'5199',SAVE:join(dir,'world.json')},windowsHide:true,stdio:['ignore','pipe','inherit']})
 let browser
 try{
  await Promise.race([once(server.stdout,'data'),once(server,'exit').then(()=>{throw Error('server exit')})])
- browser=await chromium.launch({executablePath,headless:true,timeout:12000})
+ browser=await chromium.launch({executablePath,headless:true,timeout:30000})
  console.log(browser.version())
  const errors=[]
  const pages=[]
@@ -27,8 +28,20 @@ try{
   const url=new URL(socket.url())
   if(url.pathname!=='/play')return
   view.id=url.searchParams.get('id')
-  socket.on('framereceived',({payload})=>{
+  assert.equal(url.searchParams.get('control'),'2')
+  view.controls=[]
+  socket.on('framesent',({payload})=>{
    const packet=JSON.parse(payload.toString())
+   if(Number.isSafeInteger(packet.inputSeq)&&!packet.key&&Number.isFinite(packet.x)&&Number.isFinite(packet.y)){
+    view.controls.push(packet)
+    if(view.controls.length>128)view.controls.shift()
+   }
+  })
+  const snapshots=snapshotReader()
+  socket.on('framereceived',({payload})=>{
+   let packet=JSON.parse(payload.toString())
+   if(packet.snapshotV1===1)packet=snapshots.read(packet)
+   if(!packet)return
    if(packet.tiles)view.tiles=packet.tiles
    if(packet.directions)view.directions=packet.directions
    if(packet.players)view.world=packet
@@ -72,7 +85,7 @@ try{
   await shot(page,'browser-preview')
  }
  await page.locator('#accept').click()
- if(i===2)await page.locator('#medic').click()
+ if(i===2){await page.locator('#customize').click();await page.locator('#createNav button').filter({hasText:'Профессия'}).click();await page.locator('[data-job=medic]').click();await page.locator('#saveBuild').click()}
  const entered=performance.now()
  await page.locator('#enter').click()
  await page.locator('#task').waitFor()
@@ -83,7 +96,7 @@ try{
  assert.ok(view.tiles.plans.some(p=>p.id===view.world.sites[0].plan))
  }
  const [a,b]=pages
- await a.locator('#clock').filter({hasText:'2/4'}).waitFor()
+ await a.locator('#clock').filter({hasText:'Игроков: 2'}).waitFor()
  await shot(a,'browser-spawn')
  await a.keyboard.press('Tab')
  await a.keyboard.press('p')
@@ -118,6 +131,31 @@ try{
  const start=view.world.players[view.id]
  // The server can process a release after the latest received position.
  // Let movement settle, then correct any overshoot using a fresh snapshot.
+ const controlWait=async(check,label)=>{
+  const until=Date.now()+3500
+  while(!check()&&Date.now()<until)await a.waitForTimeout(35)
+  assert.ok(check(),label)
+ }
+ const marker=view.controls.at(-1)?.inputSeq??0
+ const destination=view.world.sites[0],dx=destination.x-start.x,dy=destination.y-start.y
+ const probe=['d','w','a','s'].map((key,i)=>({key,advance:[dx+dy,dy-dx,-dx-dy,dx-dy][i]})).sort((a,b)=>b.advance-a.advance)[0].key
+ const pulses=()=>view.controls.filter(p=>p.inputSeq>marker&&(p.x||p.y))
+ await a.bringToFront()
+ const beforeVisual=await a.evaluate(()=>performance.getEntriesByName('rotline.visual').length)
+ await a.keyboard.down(probe)
+ await a.waitForTimeout(350)
+ await controlWait(()=>pulses().length>=3,'Удержание клавиши не отправило heartbeat')
+ assert.ok(pulses().every((p,i,list)=>!i||list[i-1].inputSeq<p.inputSeq),'Номера управления не возрастают')
+ await a.waitForFunction(n=>performance.getEntriesByName('rotline.visual').length>n,beforeVisual,{timeout:3500})
+ console.log('Rotline intermediate visual paints during confirmed movement',await a.evaluate(n=>performance.getEntriesByName('rotline.visual').length-n,beforeVisual))
+ const blurring=pulses().at(-1).inputSeq
+ await a.evaluate(()=>window.dispatchEvent(new Event('blur')))
+ const neutral=()=>view.controls.find(p=>p.inputSeq>blurring&&!p.x&&!p.y)
+ await controlWait(()=>neutral()&&(view.world.inputAck??0)>=neutral().inputSeq,'Blur не отправил подтверждённый нейтральный ввод')
+ const frozen={...view.world.players[view.id]},frozenTick=view.world.t
+ await controlWait(()=>view.world.t>=frozenTick+4,'Нет тиков после blur')
+ assert.equal(view.world.players[view.id].x,frozen.x);assert.equal(view.world.players[view.id].y,frozen.y)
+ await a.keyboard.up(probe)
  for(let attempt=0;attempt<4;attempt++){
   for(let step=0;step<60;step++){
    const q=view.world.players[view.id],s=view.world.sites[0]
@@ -188,15 +226,8 @@ try{
  const report=async (page)=>{
   await page.waitForFunction(()=>performance.getEntriesByName('rotline.draw').length>=60)
   const metrics=await page.evaluate(()=>{
-   const entries=performance.getEntriesByName('rotline.draw')
-   const frames=entries.map(m=>m.duration).sort((a,b)=>a-b)
-   const stages={}
-   for(const name of ['selection','ground','sorting','light','scene','hud']){
-    const values=performance.getEntriesByName('rotline.'+name).filter(m=>m.startTime>=entries[0].startTime).map(m=>m.duration).sort((a,b)=>a-b)
-    stages[name]=[values[Math.ceil(values.length*.95)-1],values.at(-1)].map(n=>n?.toFixed(2))
-   }
-
-   return {stagesP95Max:stages,size:[innerWidth,innerHeight],frames:frames.length,p95:Math.round(frames[Math.ceil(frames.length*.95)-1]*100)/100,heapMiB:Math.round(performance.memory.usedJSHeapSize/1048576)}
+   const frames=performance.getEntriesByName('rotline.draw').map(m=>m.duration).sort((a,b)=>a-b)
+   return {size:[innerWidth,innerHeight],frames:frames.length,p95:Math.round(frames[Math.ceil(frames.length*.95)-1]*100)/100,heapMiB:Math.round(performance.memory.usedJSHeapSize/1048576)}
   })
   console.log('Отрисовка, мс',metrics)
  }
@@ -208,7 +239,7 @@ try{
  await a.setViewportSize({width:1280,height:720})
  await a.reload()
  await a.locator('#enter').click()
- await a.locator('#clock').filter({hasText:'2/4'}).waitFor()
+ await a.locator('#clock').filter({hasText:'Игроков: 2'}).waitFor()
  await a.keyboard.press('Tab')
  await a.locator('#bag').filter({hasText:'Приёмник'}).waitFor()
  assert.equal(view.world.sites[0].empty,true)

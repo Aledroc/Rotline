@@ -1,4 +1,5 @@
 import {layoutMap} from '../interiors/layout.ts'
+import {validInteriorVersion,type InteriorVersion} from '../interiors/model.ts'
 import {inflatePlan,packPlan,type PackedPlan} from './plan-codec.ts'
 import {createScene,type DistrictMap,type Scene,type Plan} from './scene.ts'
 import {interest,cells,around,byId,cellId,type Traveller,type Bounds,type XY} from './spatial.ts'
@@ -6,7 +7,7 @@ import type {Mask} from './osm.ts'
 import type {Road} from './roads.ts'
 
 export type Tiles={
- key:string,serial:number,warm:string[],plans:Plan[],masks:Mask[],roads:Road[],
+ key:string,serial:number,interiorVersion?:InteriorVersion,warm:string[],plans:Plan[],masks:Mask[],roads:Road[],
  header?:Omit<DistrictMap,'plans'|'masks'|'roads'>
 }
 export type PackedTiles=Omit<Tiles,'plans'> & {plans:PackedPlan[]}
@@ -48,7 +49,7 @@ export function nextTiles(scene:Scene,state:RegionStream,p:Traveller,full=false)
   return stack.some(p=>hits(p.bounds,prior))?[]:stack
  })
  const packet:Tiles={
-  key:scene.map.header.id,serial:++state.serial,warm:[...warm],
+  key:scene.map.header.id,serial:++state.serial,interiorVersion:scene.interiorVersion,warm:[...warm],
   plans:load.sort(byId),
   masks:scene.obstacles.query(bounds).filter(include).sort(byId),
   roads:scene.roads.query(bounds).filter(include).sort(byId)
@@ -102,12 +103,14 @@ export function receiveTiles(previous:Scene|undefined,packet:Tiles){
  }
  const keep=(v:{bounds:Bounds})=>hits(v.bounds,warm)
  const kept=old?[...layoutMap(old).groups.values()].filter(stack=>stack.some(keep)).flat():[]
+ if(packet.interiorVersion!==undefined&&!validInteriorVersion(packet.interiorVersion))throw Error('Неизвестная версия интерьера в пакете карты')
+ const version=packet.interiorVersion??(previous?.map.header.id===packet.key?previous.interiorVersion:undefined)
  const current=createScene({...base,
   plans:merge(kept,packet.plans),
   masks:merge(old?.obstacles.query(bounds).filter(keep)??[],packet.masks),
   roads:merge<Road>(old?.roads.query(bounds).filter(keep)??[],packet.roads)
- },warm)
- if(old){
+ },warm,version)
+ if(old&&old.interiorVersion===current.interiorVersion){
   const before=layoutMap(old),after=layoutMap(current)
   for(const p of kept){
    const prior=before.results.get(p.id)

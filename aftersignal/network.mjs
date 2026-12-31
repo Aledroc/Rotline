@@ -14,7 +14,7 @@ async function waitForState(check,label){
  }
 }
 async function start(){
-server=spawn(process.execPath,['server.ts'],{env:{...process.env,SIM_ONLY:'1',PORT:'5197',SAVE},windowsHide:true,stdio:['ignore','pipe','inherit']})
+server=spawn(process.execPath,['server.ts'],{env:{...process.env,SIM_ONLY:'1',ROTLINE_ROOM_LIMIT:'4',PORT:'5197',SAVE},windowsHide:true,stdio:['ignore','pipe','inherit']})
 await Promise.race([once(server.stdout,'data'),once(server,'exit').then(()=>{throw Error('server stopped')})])
 }
 async function stop(){server.kill();await once(server,'exit')}

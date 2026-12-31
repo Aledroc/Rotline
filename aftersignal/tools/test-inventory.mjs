@@ -40,12 +40,12 @@ await playtest({world,port:5244},async({open,read,restart})=>{
   await v.page.waitForTimeout(140)
  }
  const checked=async v=>{
-  const sizes=await v.page.locator('#kit .rail, #kitDetail, #kitList').evaluateAll(nodes=>nodes.map(n=>[n.scrollWidth,n.clientWidth,n.clientHeight]))
+  const sizes=await v.page.locator('#kit .rail:visible, #kitDetail:visible, #kitList:visible').evaluateAll(nodes=>nodes.map(n=>[n.scrollWidth,n.clientWidth,n.clientHeight]))
   assert.ok(sizes.every(([actual,w,h])=>actual<=w+2&&h>85),JSON.stringify(sizes))
   assert.ok(await v.page.locator('#kit').isVisible())
  }
  const click=(v,label)=>v.page.locator('#kit button').filter({hasText:label}).first().click()
- const pick=(v,d)=>v.page.locator('#kitList [data-id="'+d.id+'"]').click()
+ const pick=(v,d)=>v.page.locator('#kit [data-id="'+d.id+'"]').click()
  async function command(v,label,ok='OK'){
   const n=v.receipts.length
   await click(v,label)
@@ -83,7 +83,7 @@ await playtest({world,port:5244},async({open,read,restart})=>{
  await a.shot('inventory-ground')
  await bag(a)
  await key.press('x')
- await a.page.locator('#kitList [data-id="'+pack.id+'"]').waitFor()
+ await a.page.locator('#kit [data-id="'+pack.id+'"]').waitFor()
  await pick(a,pack)
  await command(a,'Забрать')
  assert.equal(a.inventory.items.find(v=>v.id===cup.id).parent,pack.id)

@@ -6,3 +6,5 @@ dist/
 *.osm.pbf
 .geocache/
 *.world.json.*
+
+.rotline-osm-cache/

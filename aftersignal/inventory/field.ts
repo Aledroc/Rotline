@@ -1,6 +1,8 @@
 import {readDiary} from '../survival/lifecycle.ts'
 import {emit} from '../sound/events.ts'
-import {level} from '../characters/growth.ts'
+import {level,practice} from '../characters/growth.ts'
+import {landmark} from '../characters/work.ts'
+import {crops,makePlot,projectPlot,resetPlot,seedOf,sowPlot,yieldOf} from './garden.ts'
 import {definition,tickHour} from './catalog.ts'
 import {move,touch} from './ledger.ts'
 import {carrying,ground,notify,onFoot,wear,grant} from './actors.ts'
@@ -10,6 +12,10 @@ import {clear,visible,target,type World} from '../sim.ts'
 import {planAt,sceneOf,waterAt} from '../worldgen/scene.ts'
 import {distance} from '../worldgen/spatial.ts'
 import type {Request,Thing} from './model.ts'
+import {placeStorage} from './storage.ts'
+import {isBedBase,isBedAccessory} from './bedding-shape.ts'
+import {deployBed} from './bedding.ts'
+import {deployTent} from './tent.ts'
 
 function write(w:World,id:string,text:string){
  const p=w.players[id]
@@ -105,6 +111,10 @@ export function outdoors(w:World,id:string,v:Thing,c:Request):string|undefined{
   else useUnit(s,v)
   return ''
  }
+ if(a==='place'&&['home_05','home_06'].includes(d.id))return placeStorage(w,id,v)
+ if(isBedBase(d.id))return deployBed(w,id,v)
+ if(isBedAccessory(d.id))return 'Выберите разложенную постель рядом'
+ if(d.id==='camp_01')return deployTent(w,id,v)
  if(['shelter','place','coolRoom'].includes(a)){
   const b=ground(s,p,d.name)
   const result=move(s,v,b)
@@ -132,25 +142,48 @@ export function outdoors(w:World,id:string,v:Thing,c:Request):string|undefined{
  }
  if(['till','sow','fertilize','irrigate'].includes(a)){
   if(p.level||p.track||scene&&(planAt(scene,p)||waterAt(scene,p)))return 'Нужна земля на улице'
-  const plots=s.plots??=[],plot=plots.find(b=>distance(b,p)<.95)
+  const plots=s.plots??=[],plot=plots.find(b=>distance(b,p)<.95),skill=level(p,'farming')
+  if(plot)Object.assign(plot,projectPlot(plot,w.t))
+  const experience=(op:string,where:Parameters<typeof landmark>[0],source:string,expert=false)=>
+   practice(w,id,{skill:'farming',op,object:landmark(where),source,kind:expert?'expert':undefined})
   if(a==='till'){
-   if(!plot)plots.push({...here,water:0,nutrients:50,stage:0,last:w.t})
-   else if(plot.stage>=100){grant(w,id,'fresh_02',3);delete plot.seed;plot.stage=0;plot.water=0}
-   else if(plot.nutrients<100)plot.nutrients=Math.min(100,plot.nutrients+10)
-   else return 'NO_NEED'
-   wear(s,v,2);return ''
+   if(!plot){
+    plots.push(makePlot(here,w.t));wear(s,v,2);experience('till',here,'Подготовлена грядка');return ''
+   }
+   if(plot.failed){
+    resetPlot(plot,w.t);wear(s,v,2)
+    write(w,id,'Погибшие растения убраны · можно снова сеять');return ''
+   }
+   const result=yieldOf(plot,skill)
+   if(!result)return plot.seed?'Урожай ещё не созрел':'Грядка уже подготовлена'
+   // Commit the one crop harvest before normal physical item grants. A second
+   // player reaching this same plot sees an empty bed, never another crop.
+   resetPlot(plot,w.t);wear(s,v,2)
+   grant(w,id,result.produce,result.count)
+   if(result.seed)grant(w,id,result.seed)
+   const source='Урожай · '+definition(result.produce).name+' × '+result.count+
+    (result.seed?' · семена возвращены':'')
+   write(w,id,source);experience('harvest',plot,source,true);return ''
   }
   if(!plot)return 'Подготовьте грядку'
+  if(plot.failed)return 'Растения погибли · уберите их инструментом'
   if(a==='sow'){
    if(plot.seed)return 'NO_SLOT'
-   plot.seed=d.id;plot.last=w.t;useUnit(s,v)
+   if(d.id==='farm_12'&&skill<3)return 'Высадка рассады · земледелие 3'
+   if(!seedOf(d.id))return 'INCOMPATIBLE'
+   if(!sowPlot(plot,d.id,skill,w.t))return 'NO_NEED'
+   useUnit(s,v)
+   const source='Посев · '+crops[seedOf(d.id)!].name+(d.id==='farm_12'?' · рассада 25%':'')
+   write(w,id,source);experience('sow',plot,source)
   }else if(a==='fertilize'){
    if(plot.nutrients>=100)return 'NO_NEED'
    plot.nutrients=Math.min(100,plot.nutrients+35);useUnit(s,v)
+   experience('fertilize',plot,'Питание почвы')
   }else{
    if(plot.water>=100)return 'NO_NEED'
    if(!v.fluid?.type.startsWith('drink_')||!drain(s,v,250))return 'Наберите воду в лейку'
    plot.water=Math.min(100,plot.water+20)
+   experience('irrigate',plot,'Полив грядки')
   }
   return ''
  }

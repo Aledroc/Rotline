@@ -1,3 +1,4 @@
+import {snapshotReader} from '../network/snapshots.ts'
 import {chromium} from 'playwright'
 import {spawn} from 'node:child_process'
 import {once} from 'node:events'
@@ -8,20 +9,17 @@ import assert from 'node:assert/strict'
 
 /** Prepare an isolated prior save, then use the real Node server, menus, browser input
  * and WebSocket frames. Do not edit the live game or attach test globals to the client. */
-export async function playtest({world,port,viewport={width:1280,height:720},onTick},run){
+export async function playtest({world,port,viewport={width:1280,height:720},production=false},run){
  const dir=mkdtempSync(join(tmpdir(),'rotline-play-')),base=join(dir,'world.json')
  const file=world?.region?base+'.'+world.region+'.world.json':base
  const executablePath=process.env.WEBVIEW||['/usr/bin/chromium','/usr/bin/google-chrome'].find(path=>existsSync(path))
  const errors=[]
+ let restartInProgress=false,restartWindow=0,expectedDisconnects=0
  let browser,server
  const pages=[]
  const check=()=>assert.deepEqual(errors,[])
  const start=async()=>{
-  const env={...process.env,PORT:String(port),SAVE:base}
-  const stdio=['ignore','pipe','pipe']
-  if(onTick){env.ROTLINE_TIMING='1';stdio.push('ipc')}
-  server=spawn(process.execPath,['server.ts'],{env,stdio,windowsHide:true})
-  if(onTick)server.on('message',onTick)
+  server=spawn(process.execPath,['server.ts'],{env:{...process.env,...(production?{NODE_ENV:'production'}:{}),PORT:String(port),SAVE:base},stdio:['ignore','pipe','pipe'],windowsHide:true})
   server.stderr.on('data',data=>{console.error(data.toString());errors.push(data.toString())})
   await Promise.race([once(server.stdout,'data'),once(server,'exit').then(()=>{throw Error('server exit')})])
  }
@@ -31,48 +29,53 @@ export async function playtest({world,port,viewport={width:1280,height:720},onTi
  try{
   if(world)writeFileSync(file,JSON.stringify(world))
   await start()
-  browser=await chromium.launch({executablePath,headless:true,timeout:14000})
+  browser=await chromium.launch({executablePath,headless:true,timeout:30000})
   const open=async(slot,id,options={})=>{
    const page=await browser.newPage({viewport,locale:'ru-RU'})
    pages.push(page)
    page.setDefaultTimeout(12000)
    const view={page,id,frames:0,conflicts:[],receipts:[]}
    page.on('pageerror',err=>errors.push(err.stack))
-   page.on('console',message=>{if(message.type()==='error')errors.push(message.text())})
+   page.on('console',message=>{
+    if(message.type()!=='error')return
+    const text=message.text()
+    // Killing the actual dev server intentionally interrupts its running HTTP
+    // resources. Only the exact reset message during this explicit test window
+    // is expected; all application exceptions and other console errors fail.
+    const restarting=restartInProgress||performance.now()<restartWindow
+    // Reconnecting browsers can briefly try the same local game endpoint
+    // while this intentional restart has no listener. Suppress only these
+    // transport-level Chromium errors, never application exceptions.
+    const expectedSocket=text.startsWith("WebSocket connection to 'ws://127.0.0.1:"+port+"/play?")&&
+      (text.endsWith("failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED")||
+       text.endsWith("failed: Error in connection establishment: net::ERR_CONNECTION_RESET")||
+       text.endsWith("failed: WebSocket is closed before the connection is established."))
+    if(restarting&&(text==='Failed to load resource: net::ERR_CONNECTION_RESET'||expectedSocket)){expectedDisconnects++;return}
+    errors.push(text)
+   })
    if(id)await page.addInitScript(({slot,id,region,large})=>{
     if(location.hostname!=='127.0.0.1')return
     localStorage.setItem('after-'+slot,id)
     localStorage.setItem('district',region)
     localStorage.setItem('large',String(large))
    },{slot,id,region:world.region,large:options.large})
-   const receive=payload=>{
-     const packet=JSON.parse(payload.toString())
+   page.on('websocket',socket=>{
+    const url=new URL(socket.url())
+    if(url.pathname!=='/play')return
+    view.id=url.searchParams.get('id')
+    view.corpseVisuals=[];view.corpseFrames=0
+    const snapshots=snapshotReader()
+    socket.on('framereceived',({payload})=>{
+     let packet=JSON.parse(payload.toString())
+     if(Array.isArray(packet.corpseVisuals)){view.corpseVisuals=packet.corpseVisuals;view.corpseFrames++;return}
+     if(packet.snapshotV1===1)packet=snapshots.read(packet)
+     if(!packet)return
      if(packet.tiles)view.tiles=packet.tiles
      if(packet.inventory)view.inventory=packet.inventory
      if(packet.receipt)view.receipts.push(packet.receipt)
      if(packet.conflict)view.conflicts.push(packet.conflict)
      if(packet.players){view.world=packet;view.me=packet.players[view.id];view.frames++}
-   }
-   const delay=Number(process.env.PLAYTEST_ONE_WAY_MS??0)
-   assert.ok(Number.isFinite(delay)&&delay>=0&&delay<=1000)
-   if(delay){
-    await page.routeWebSocket(/\/play\?/,socket=>{
-     view.id=new URL(socket.url()).searchParams.get('id')
-     const server=socket.connectToServer()
-     const timers=new Set()
-     const later=fn=>{
-      const timer=setTimeout(()=>{timers.delete(timer);if(!page.isClosed())fn()},delay)
-      timers.add(timer)
-     }
-     page.once('close',()=>{for(const t of timers)clearTimeout(t)})
-     socket.onMessage(data=>later(()=>server.send(data)))
-     server.onMessage(data=>later(()=>{socket.send(data);receive(data)}))
     })
-   }else page.on('websocket',socket=>{
-    const url=new URL(socket.url())
-    if(url.pathname!=='/play')return
-    view.id=url.searchParams.get('id')
-    socket.on('framereceived',({payload})=>receive(payload))
    })
    view.wait=async(predicate,label,ms=9000)=>{
     const deadline=performance.now()+ms
@@ -95,14 +98,14 @@ export async function playtest({world,port,viewport={width:1280,height:720},onTi
     await page.keyboard.up('e')
     return page.locator('#actions button')
    }
-   const query=new URLSearchParams({player:slot})
-   if(options.profile!==false)query.set('profile','1')
-   await page.goto('http://127.0.0.1:'+port+'/?'+query)
+   if(options.beforeGoto)await options.beforeGoto(page)
+   await page.goto('http://127.0.0.1:'+port+'/?profile=1&player='+encodeURIComponent(slot)+(options.query??''))
    if(options.enter!==false)await view.enter()
    return view
   }
-  await run({open,read:()=>JSON.parse(readFileSync(file,'utf8')),restart:async()=>{await stop();await start()}})
+  await run({open,read:()=>JSON.parse(readFileSync(file,'utf8')),restart:async(during)=>{check();restartInProgress=true;try{await stop();if(during)await during();await start()}finally{restartWindow=performance.now()+1500;restartInProgress=false}}})
   check()
+  if(expectedDisconnects)console.log('Intentional server restart resource resets:',expectedDisconnects)
   console.log('Chromium '+browser.version()+' • профилей '+pages.length+' • исключений и ошибок консоли нет')
  }catch(error){
   if(process.env.MAP_OUT)for(const [i,page] of pages.entries())if(!page.isClosed())
@@ -114,3 +117,5 @@ export async function playtest({world,port,viewport={width:1280,height:720},onTi
   rmSync(dir,{recursive:true,force:true})
  }
 }
+
+

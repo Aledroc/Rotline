@@ -11,6 +11,7 @@ import {trainingSites} from './training.ts'
 import {findRoute} from './route.ts'
 import {checkAccess} from './roads.ts'
 import type {Layer} from './osm.ts'
+import {installFuelStations,makeFuelStations} from './fuel-sites.ts'
 
 export type Recipe=Pick<Header,'name'|'lat'|'lon'|'source'|'date'|'seed'|'id'|'kind'|'terrain'|'mode'>
 type Usable=Plan & {access:XY,approach:XY,entry:string}
@@ -173,9 +174,10 @@ export function generate(layer:Layer,recipe:Recipe){
  const header:Header={...recipe,bounds:worldBounds,version:GENERATOR,roles:known,medical,
   count:ground.length,modeled,missing:missing.length,
   coverage:Math.round(100*known/Math.max(1,ground.length-modeled))}
- const map:DistrictMap={header,missing,plans,masks:data.masks,roads:data.roads,places:[],spawn:[],routes:[],
+ const map:DistrictMap={header,missing,plans,masks:data.masks,roads:data.roads,places:[],spawn:[],routes:[],fuelStations:[],
   cot:{x:0,y:0},case:{x:0,y:0},overview:{header,paths:[],footprints:[],water:[],green:[]}}
  const scene=createScene(map)
+ installFuelStations(scene,makeFuelStations(scene,data.pois))
  reserveLandmarks(scene)
  if(recipe.terrain==='training')trainingSites(scene)
  verifyMap(scene)

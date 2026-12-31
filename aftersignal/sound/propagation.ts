@@ -1,10 +1,10 @@
 import type {World} from '../sim.ts'
 import {conditions} from '../survival/conditions.ts'
-import {floorOf} from '../interiors/layout.ts'
+import {floorOf,layoutMap} from '../interiors/layout.ts'
 import {Frontier} from '../worldgen/roads.ts'
 import {around,between,distance,type XY} from '../worldgen/spatial.ts'
 import {axis,inShape,intersects,leftNormal,offset,turn} from '../worldgen/shape.ts'
-import {isOpen,levelOf,planAt,pointOf,sceneOf,type Piece,type Plan,type Position,type Scene} from '../worldgen/scene.ts'
+import {windowBoardHealth,isOpen,levelOf,planAt,pointOf,sceneOf,type Piece,type Plan,type Position,type Scene} from '../worldgen/scene.ts'
 import type {Cue} from './events.ts'
 
 export const radii:Record<string,number>={
@@ -14,15 +14,16 @@ export const radii:Record<string,number>={
 export const loudness=(e:Cue)=>e.radius??radii[e.type]??4
 /** nextLevel is private AI memory: the floor immediately beyond the last
  * audible stair, not the position or identity of the concealed source. */
-export type SoundStep=Position & {gate:string,nextLevel?:number,toward?:XY}
-export type Arrival=Position & {cost:number,gate?:string,loss:number,nextLevel?:number,steps?:SoundStep[]}
+export type SoundStep=Position & {gate:string,nextLevel?:number,toward?:XY,finish?:true}
+export type Arrival=Position & {cost:number,gate?:string,loss:number,nextLevel?:number,steps?:SoundStep[],finishPortal?:SoundStep}
 export function toll(w:World,e:Piece){
  if(e.kind==='wall'||e.kind==='inside')return Infinity
+ if(windowBoardHealth(w,e)>0)return 9
  if(isOpen(w,e)||w.geo?.changes[e.id]?.open)return 0
  return e.kind==='door'?e.heavy?15:7:4
 }
 type Node=Position & {space:string,gate?:Piece,next?:Node,stairs?:string[],shaft?:string,stable?:boolean}
-type Section={street:Node[],indoors:Node[],walls:Piece[],built:boolean}
+type Section={street:Node[],indoors:Node[],walls:Piece[],built:boolean,facade?:Piece[]}
 const geometry=new WeakMap<Plan,Section>()
 const eps=.002
 
@@ -38,9 +39,10 @@ function portals(e:Piece,inside:Node[],outside:Node[],shell?:Plan){
 }
 function section(scene:Scene,p:Plan,inside=false){
  let g=geometry.get(p)
+ const f=g?.built?undefined:inside?floorOf(scene,p):layoutMap(scene).results.get(p.id)?.floor,facade=f?.facade??p.walls
  if(!g){
-  g={street:[],indoors:[],walls:p.walls,built:false}
-  if(!p.level)for(const e of p.walls)if(e.kind!=='wall')portals(e,g.indoors,g.street,p)
+  g={street:[],indoors:[],walls:facade,built:false,facade:f?.facade}
+  if(!p.level)for(const e of facade)if(e.kind!=='wall')portals(e,g.indoors,g.street,p)
   for(const ring of p.shape)for(let i=0;i<ring.length;i++){
    const [x,y]=ring[i],q={x,y}
    const prev=ring[(i+ring.length-1)%ring.length],next=ring[(i+1)%ring.length]
@@ -51,10 +53,16 @@ function section(scene:Scene,p:Plan,inside=false){
   }
   geometry.set(p,g)
  }
+ if(f?.facade&&g.facade!==f.facade){
+  // Once the nearby floor is materialized, sound uses its actual clear panes,
+  // not the old centre of a window now occupied by an opaque junction.
+  g.facade=f.facade;g.street=g.street.filter(n=>n.gate?.kind!=='window');g.indoors=g.indoors.filter(n=>n.gate?.kind!=='window')
+  if(!p.level)for(const e of f.facade)if(e.kind==='window')portals(e,g.indoors,g.street,p)
+  g.walls=facade
+ }
  if(inside&&!g.built){
-  const f=floorOf(scene,p)
   if(f){
-   g.walls=[...p.walls,...f.walls]
+   g.walls=[...facade,...f.walls.filter(e=>!e.facadeJamb)]
    for(const e of f.walls)if(e.kind!=='inside')portals(e,g.indoors,g.indoors)
    for(const v of f.fixtures)if(v.link)g.indoors.push({...v.stand,stairs:v.link,shaft:v.id,space:p.id,stable:true})
   }
@@ -119,11 +127,27 @@ function free(scene:Scene,sceneCache:WeakMap<Node,WeakMap<Node,boolean>>,a:Node,
  row.set(b,clear)
  return clear
 }
-function direct(w:World,scene:Scene,a:Node,b:Node,rain:number){
+/** Only the private AI chain receives a door-centre crossing. Public audio
+ * keeps the original measured intersection, attenuation and position. */
+function directSteps(crossings:{edge:Piece,t:number}[],a:Node,b:Node):SoundStep[]|undefined{
+ const ordered=crossings.slice().sort((x,y)=>y.t-x.t),steps:SoundStep[]=[],seen=new Set<string>()
+ for(const {edge} of ordered){
+  if(seen.has(edge.id))continue
+  seen.add(edge.id)
+  const n=leftNormal(axis(edge.a,edge.b)),mid=pointOf(edge),dot=(a.x-b.x)*n.x+(a.y-b.y)*n.y
+  if(!Number.isFinite(dot)||Math.abs(dot)<1e-7||Math.abs(Math.hypot(n.x,n.y)-1)>1e-6||steps.length>=16)return
+  const toward={x:n.x*Math.sign(dot),y:n.y*Math.sign(dot)}
+  steps.push({x:mid.x-toward.x*eps,y:mid.y-toward.y*eps,level:levelOf(b),gate:edge.id,toward})
+ }
+ if(steps.length<2)return
+ steps[steps.length-1].finish=true;return steps
+}
+function direct(w:World,scene:Scene,a:Node,b:Node,rain:number,traceSameFloor=false):Arrival|undefined{
  if(levelOf(a)!==levelOf(b))return
  const box=between(a,b)
  let street=!a.space||!b.space,loss=0,last=-1,gate:string|undefined
  const plans=new Set([a.space,b.space])
+ let crossings:{edge:Piece,t:number}[]|undefined
  function cross(e:Piece){
   if(e.level!==levelOf(a)||!intersects(a,b,e.a,e.b))return true
   const penalty=toll(w,e)
@@ -132,6 +156,7 @@ function direct(w:World,scene:Scene,a:Node,b:Node,rain:number){
   const u=turn(e.a,e.b,a),v=turn(e.a,e.b,b)
   const t=u===v?0:u/(u-v)
   if(t>last){last=t;gate=e.id}
+  if(traceSameFloor)(crossings??=[]).push({edge:e,t})
   loss+=penalty
   return true
  }
@@ -145,14 +170,18 @@ function direct(w:World,scene:Scene,a:Node,b:Node,rain:number){
   }
  }
  const cost=distance(a,b)+loss+(street?rain:0)
- const t=Math.max(0,last)
+ const t=Math.max(0,last),steps=crossings&&crossings.length>1?directSteps(crossings,a,b):undefined
+ const first=steps?.[0]
+ // If a wall/geometry degeneracy prevents a complete chain, retain exactly
+ // the old single measured opening instead of guessing its other side.
+ if(first&&first.gate===gate)return {x:first.x,y:first.y,level:levelOf(b),cost,gate,loss,steps}
  return {x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t,level:levelOf(b),cost,gate,loss}
 }
-type Trace={from:Node,to:Node,gate:string,stair:boolean,prior?:Trace}
+type Trace={from:Node,to:Node,gate:string,stair:boolean,length:number,prior?:Trace}
 type Step={point:Node,cost:number,loss:number,street:boolean,via?:Node,gate?:string,nextLevel?:number,trace?:Trace}
 /** Search in metres. A listener learns the last opening on the path, never a
  * target ID or the coordinates of a source concealed behind that opening. */
-export function propagate(w:World,source:Position,listener:Position,radius:number,origin?:Node):Arrival|undefined{
+export function propagate(w:World,source:Position,listener:Position,radius:number,origin?:Node,followSameFloor=false):Arrival|undefined{
  const d=distance(source,listener)
  if(d>=radius||radius<=0)return
  const scene=sceneOf(w),rain=conditions(w).rain?3:0
@@ -163,7 +192,7 @@ export function propagate(w:World,source:Position,listener:Position,radius:numbe
  const node=(p:Position,stable=false):Node=>({x:p.x,y:p.y,level:levelOf(p),space:planAt(scene,p)?.id??'',stable})
  const from=origin??node(source,true),to=node(listener)
  const traceFloors=levelOf(from)!==levelOf(to)
- const directPath=direct(w,scene,from,to,rain)
+ const directPath=direct(w,scene,from,to,rain,followSameFloor&&!traceFloors)
  let best:Arrival|undefined=directPath&&directPath.cost<radius?directPath:undefined
  let limit=best?.cost??radius
  if(best&&best.cost<=d+(!from.space||!to.space?rain:0)+1e-6)return best
@@ -194,7 +223,8 @@ export function propagate(w:World,source:Position,listener:Position,radius:numbe
    // retain a floor transition when the stair is the last audible portal.
    const nextLevel=jump!==undefined?(stair?levelOf(a):undefined):cur.nextLevel
    let trace=cur.trace
-   if(traceFloors&&jump!==undefined&&gate)trace={from:a,to:b,gate,stair,prior:trace}
+   if((traceFloors||followSameFloor)&&jump!==undefined&&gate&&(trace?.length??0)<17)
+    trace={from:a,to:b,gate,stair,length:(trace?.length??0)+1,prior:trace}
    if(b===to){
     const q=via??(a===from?from:a)
     let chain:SoundStep[]|undefined
@@ -208,7 +238,10 @@ export function propagate(w:World,source:Position,listener:Position,radius:numbe
       steps.push({x:to.x,y:to.y,level:levelOf(to),gate,toward:{x:dx/length,y:dy/length}})
      }
      // Store openings only; the hidden source itself is never a route step.
-     if(steps.length>1&&steps.length<=16&&steps.some(step=>step.nextLevel!==undefined))chain=steps
+     if(steps.length>1&&steps.length<=16){
+      if(steps.some(step=>step.nextLevel!==undefined))chain=steps // unchanged inter-floor path
+      else if(followSameFloor){steps[steps.length-1].finish=true;chain=steps}
+     }
     }
     best={x:q.x,y:q.y,level:levelOf(to),cost:c,gate:name,loss,...(nextLevel===undefined?{}:{nextLevel}),
      ...(chain?{steps:chain}:{})}
@@ -248,7 +281,7 @@ function archived(w:World,source:Position,target:Position,radius:number):Arrival
 }
 
 const sources=new WeakMap<Cue,{scene:Scene,origin:Node}>()
-export function hear(w:World,cue:Cue,listener:Position){
+export function hear(w:World,cue:Cue,listener:Position,followSameFloor=false){
  const scene=sceneOf(w)
  if(!scene)return propagate(w,cue,listener,loudness(cue))
  let source=sources.get(cue)
@@ -256,7 +289,7 @@ export function hear(w:World,cue:Cue,listener:Position){
   source={scene,origin:{x:cue.x,y:cue.y,level:levelOf(cue),space:planAt(scene,cue)?.id??'',stable:true}}
   sources.set(cue,source)
  }
- return propagate(w,cue,listener,loudness(cue),source.origin)
+ return propagate(w,cue,listener,loudness(cue),source.origin,followSameFloor)
 }
 const arrivals=new WeakMap<Cue,Map<string,Cue|null>>()
 export function audible(w:World,id:string){
@@ -278,3 +311,4 @@ export function audible(w:World,id:string){
  }
  return cues
 }
+
