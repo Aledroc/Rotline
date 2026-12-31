@@ -63,7 +63,7 @@ export function makeFleetStress(base:ReturnType<typeof naturalFleet>,ids:readonl
  for(const [i,point] of layout.mobPoints.entries()){
   const body=bodies[i]??({...point,hp:100,cool:0} as World['mobs'][number]);Object.assign(body,point,{hp:100,cool:0})
   if(body.lootRoot)followStock(w,body);else populate(w,body,'resident')
-  body.form=chooseForm(w.store!.seed,body.uid);body.sight={yaw:Math.atan2(layout.centre.y-body.y,layout.centre.x-body.x),progress:{}};body.heard={...layout.centre,until:w.t+1000,seq:0};bodies[i]=body
+  assert.ok(body.uid);body.form=chooseForm(w.store!.seed,body.uid);body.sight={yaw:Math.atan2(layout.centre.y-body.y,layout.centre.x-body.x),progress:{}};body.heard={...layout.centre,until:w.t+1000,seq:0};bodies[i]=body
  }
  w.mobs=bodies
  w.store!.spots=layout.fires.map(p=>({...p,kind:'fire',until:w.t+3000}))
