@@ -41,6 +41,6 @@ try{
  }}
  started=performance.now();await delay(8500)
  const result=cohorts.map(g=>({region:g.key,count:g.count,framesMin:Math.min(...g.stats.map(s=>s.frames)),gapP95:quant(g.stats.flatMap(s=>s.gaps),.95),gapP99:quant(g.stats.flatMap(s=>s.gaps),.99),ackP95:quant(g.stats.flatMap(s=>s.rtts),.95),ackCount:g.stats.reduce((n,s)=>n+s.rtts.length,0),resyncs:g.stats.reduce((n,s)=>n+s.resyncs,0)}))
- console.log('ROTLINE_MULTIROOM '+JSON.stringify({result,profiles:profiles.filter(p=>p.activeRooms===3),mode:process.env.ROTLINE_ROOM_YIELD??'0'}))
+ console.log('ROTLINE_MULTIROOM '+JSON.stringify({result,profiles:profiles.filter(p=>p.activeRooms===3)}))
  assert.ok(result.every(s=>s.framesMin>20&&s.ackCount>20))
 }finally{for(const t of pulses)clearInterval(t);for(const ws of sockets)ws.close();await delay(250);server.kill();if(server.exitCode===null)await once(server,'exit');rmSync(root,{recursive:true,force:true})}

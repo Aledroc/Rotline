@@ -34,13 +34,11 @@ jobs:
         run: |
           npm run build
           if [[ "$GITHUB_EVENT_NAME" != push ]] || ! git log -1 --format=%s | grep -Fq '[browser retry]'; then npm test; fi
-      - name: Scenario 2 - actual multi-room server fairness A/B
+      - name: Scenario 2 - actual multi-room queue and ACK diagnostics
         if: success() || failure()
         run: |
           set -o pipefail
-          for mode in 0 1; do
-            ROTLINE_ROOM_YIELD="$mode" node tools/profile-multiroom.mjs | tee "${RUNNER_TEMP}/rotline-profile-multiroom-$mode.log"
-          done
+          node tools/profile-multiroom.mjs | tee "${RUNNER_TEMP}/rotline-profile-multiroom.log"
       - name: Scenario 3 - route and baseline Chromium regression
         if: success() || failure()
         run: |

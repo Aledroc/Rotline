@@ -6,7 +6,6 @@ import {pickBonus,staffInfo} from './characters/growth.ts'
 import {limited,type Profile} from './characters/catalog.ts'
 import {commonFrame,worldFrame} from './inventory/public.ts'
 import {localMotionGrant} from './network/local-motion-grant.ts'
-import {roomScheduler} from './network/room-scheduler.ts'
 import {predictionBackoff,predictionDeadline} from './network/prediction-budget.ts'
 import {parkVan} from './worldgen/van-control.ts'
 import {vanVelocity} from './worldgen/van-dynamics.ts'
@@ -480,9 +479,7 @@ sockets.on('connection',async(ws,req)=>{
   ws.close(4003,'Region unavailable')
  }
 })
-const schedule=roomScheduler(rooms,profiler?(count,clients,mobs,cpuMs,elapsedMs)=>{profiler.population(count,clients,mobs);profiler.sample('roomBatchElapsed',elapsedMs);profiler.tick(cpuMs)}:undefined)
 setInterval(()=>{
- if(process.env.ROTLINE_ROOM_YIELD!=='0'){void schedule.pulse();return}
  const started=profiler?performance.now():0
  let clients=0,mobs=0
  for(const r of rooms.values()){
