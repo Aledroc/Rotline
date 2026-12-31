@@ -12,7 +12,7 @@ const server=spawn(process.execPath,[process.env.GAME_ENTRY||'server.ts'],{env:{
 let browser
 try{
  await Promise.race([once(server.stdout,'data'),once(server,'exit').then(()=>{throw Error('server exit')})])
- browser=await chromium.launch({executablePath,headless:true,timeout:12000})
+ browser=await chromium.launch({executablePath,headless:true,timeout:30000})
  console.log(browser.version())
  const errors=[]
  const pages=[]

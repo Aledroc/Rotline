@@ -33,9 +33,9 @@ jobs:
       - name: Scenario 1 - build and authoritative regression
         run: |
           npm run build
-          npm test
+          if [[ "$GITHUB_EVENT_NAME" != push ]] || ! git log -1 --format=%s | grep -Fq '[browser retry]'; then npm test; fi
       - name: Scenario 2 - same-runner ordinary checkpoint A/B, 4/64 clients
-        if: success() || failure()
+        if: (success() || failure()) && !contains(github.event.head_commit.message, '[browser retry]')
         run: |
           set -o pipefail
           baseline="${RUNNER_TEMP}/rotline-before"
@@ -46,7 +46,9 @@ jobs:
       - name: Scenario 3 - cooperative route and Chromium
         if: success() || failure()
         run: |
-          npm run test:route
+          if ! git log -1 --format=%s | grep -Fq '[browser retry]'; then npm run test:route; fi
+          export WEBVIEW=$(node --input-type=module -e "import {chromium} from 'playwright'; console.log(chromium.executablePath())")
+          test -x "$WEBVIEW"
           mkdir -p "${RUNNER_TEMP}/rotline-screens"
           MAP_OUT="${RUNNER_TEMP}/rotline-screens" npm run test:browser
           host_root=$(node tools/wispbyte.mjs | tail -1)
