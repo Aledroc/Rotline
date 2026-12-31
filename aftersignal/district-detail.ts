@@ -251,7 +251,12 @@ export function paintApproach(c:CanvasRenderingContext2D,v:Approach){
  c.restore()
 }
 export function entrySign(p:Plan){
- const medical=['hospital','clinic','ward','diagnostics','pharmacy'].some(k=>p.kind===k||p.uses.some(u=>u.kind===k))
+ const primary=p.uses[0]?.kind??p.kind
+ const medical=['hospital','clinic','ward','diagnostics','pharmacy'].includes(primary)
+ if(primary==='police')return {colour:'#3e566e',glyph:'shield'}
+ if(primary==='school'||primary==='library')return {colour:'#716b47',glyph:'book'}
+ if(primary==='fuel')return {colour:'#766247',glyph:'pump'}
+ if(primary==='fire_station')return {colour:'#845449',glyph:'flame'}
  return {
   civic:{colour:'#3c6567',glyph:medical?'cross':'bars'},industry:{colour:'#686046',glyph:'bars'},market:{colour:'#906f41',glyph:'awning'},
   rural:{colour:'#635844',glyph:'bars'},home:{colour:'#55594e',glyph:'none'},ordinary:{colour:'#55594e',glyph:'none'}

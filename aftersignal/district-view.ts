@@ -230,6 +230,19 @@ export function drawDistrict(w:World,scene:Scene,id:string,goal:number,tools:Dis
    if(sign.glyph==='cross'){
     quad(2.66,2.72,'#e1ddc2',lerp(l,r,.28),lerp(l,r,.72))
     quad(2.59,2.80,'#e1ddc2',lerp(l,r,.43),lerp(l,r,.57))
+   }else if(sign.glyph==='shield'){
+    fill('#d4d9c5',pos(lerp(l,r,.34),2.78),pos(lerp(l,r,.66),2.78),pos(lerp(l,r,.65),2.66),pos(lerp(l,r,.50),2.59),pos(lerp(l,r,.35),2.66))
+    quad(2.69,2.74,'#3e566e',lerp(l,r,.43),lerp(l,r,.57))
+   }else if(sign.glyph==='book'){
+    quad(2.62,2.76,'#dfd5aa',lerp(l,r,.26),lerp(l,r,.48));quad(2.62,2.76,'#dfd5aa',lerp(l,r,.52),lerp(l,r,.74))
+    line(pos(lerp(l,r,.5),2.61),pos(lerp(l,r,.5),2.77),'#293b36',k*.027)
+   }else if(sign.glyph==='pump'){
+    quad(2.60,2.80,'#dbcaaa',lerp(l,r,.33),lerp(l,r,.57))
+    quad(2.70,2.76,'#394442',lerp(l,r,.38),lerp(l,r,.52))
+    line(pos(lerp(l,r,.59),2.72),pos(lerp(l,r,.70),2.67),'#dbcaaa',k*.045)
+    line(pos(lerp(l,r,.70),2.67),pos(lerp(l,r,.65),2.60),'#dbcaaa',k*.045)
+   }else if(sign.glyph==='flame'){
+    fill('#efc294',pos(lerp(l,r,.32),2.61),pos(lerp(l,r,.38),2.71),pos(lerp(l,r,.53),2.80),pos(lerp(l,r,.60),2.71),pos(lerp(l,r,.68),2.66),pos(lerp(l,r,.63),2.60))
    }else if(sign.glyph==='bars'||sign.glyph==='awning'){
     quad(2.64,2.72,'#d7c8a4',lerp(l,r,.18),lerp(l,r,.82))
     if(sign.glyph==='awning')quad(2.75,2.79,'#d7c8a4',lerp(l,r,.18),lerp(l,r,.82))
