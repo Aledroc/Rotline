@@ -1,5 +1,7 @@
 # Воспроизводимая проверка
 
+Q2.12 · npm run build, node tools/test-party-browser.mjs (два профиля, Enter, Escape, вход рядом и выход без отключения), node tools/test-field-hud.mjs (Tab, Shift+Tab, Enter, геометрия инвентаря). PASS Chromium 161, 1280×720 и 800×600 с F2. До правок базовый npm test 569/578, ошибки district, expedition ×4, infected-acoustic-route-network (Windows EPERM), rescue, stove, window-reinforce. Ожидания сохранены.
+
 Запускайте команды из aftersignal. Для Chromium Linux можно указать `export WEBVIEW=/usr/bin/chromium`. Снимки браузерного сценария включаются через MAP_OUT с путём к существующей папке вне репозитория. Тестовые серверы используют отдельные сохранения. Не запускайте два экземпляра одного теста на одном порту.
 
 | Сценарий | Команда | Условия успеха |

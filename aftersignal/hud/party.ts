@@ -27,9 +27,18 @@ export function partyPanel(id:string,region:()=>string,proof:()=>string|undefine
   }
  }
  function save(value:Group|undefined){
+  const changed=!!state!==!!value
   state=value
   try{if(value)sessionStorage.setItem(key,JSON.stringify(value));else sessionStorage.removeItem(key)}catch{}
   render()
+  if(changed&&!busy)focusAction()
+ }
+ function focusAction(retry=false){
+  const focused=document.activeElement
+  if(!dialog.open||focused&&focused!==document.body&&focused!==dialog&&!focused.closest('[hidden]'))return
+  if(state)codeField.focus()
+  else if(retry&&!live()){input.focus();input.select()}
+  else $('partyCreate').focus()
  }
  async function call(action:'create'|'resolve'|'leave'){
   if(busy)return
@@ -47,7 +56,7 @@ export function partyPanel(id:string,region:()=>string,proof:()=>string|undefine
    if(live())send({type:'PartyRefresh'})
    notice(action==='create'?'Код готов. Отправьте его другу.':'Вы в группе. Нажмите «Войти в мир».')
   }catch(error){notice(error instanceof Error?error.message:'Не удалось выполнить действие.')}
-  finally{busy=false;render()}
+  finally{busy=false;render();focusAction(action==='resolve')}
  }
  $('partyCreate').onclick=()=>void call('create');$('partyJoin').onclick=()=>void call('resolve')
  input.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();if(!live())void call('resolve')}}
@@ -56,7 +65,7 @@ export function partyPanel(id:string,region:()=>string,proof:()=>string|undefine
  $('partyLeave').onclick=()=>{if(live()){send({type:'PartyLeave'});notice('Покидаем группу…')}else void call('leave')}
  function close(){if(dialog.open)dialog.close()}
  $('partyClose').onclick=close
- function open(){render();notice('');dialog.showModal();($('partyClose') as HTMLButtonElement).focus()}
+ function open(){render();notice('');dialog.showModal();(state?codeField:$('partyCreate')).focus()}
  render()
  return {open,close,shown:()=>dialog.open,active:()=>!!state&&state.region===region(),mismatch:()=>!!state&&state.region!==region(),
   receive(value:unknown,message?:unknown){if(value===null){save(undefined);if(dialog.open)notice('Вы не в группе.')}else if(valid(value))save(value);if(typeof message==='string')notice(message)}

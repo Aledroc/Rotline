@@ -294,7 +294,7 @@ body.large #kit .line{min-height:32px}
 body.large #kit .line .label{font-size:14px}
 body.large #kit .line .amount{font-size:11px}
 body.large #kit .line .label small{font-size:11px}
-@media(max-width:900px){#kit,body.large #kit{--width:calc((100vw - 72px)/2)}#kit .rail{height:min(340px,53vh)}#kit .holdings,#kitDockPersonal{left:43px}#kit .loot,#kitDockNearby{right:6px}#kitDock>button{width:calc((100vw - 72px)/2)}#kit .line,#kit .line.selected{grid-template-columns:20px minmax(0,1fr) 44px}#kit .line .sprite{width:19px;height:19px}#kit[data-mode=craft] .info{right:6px}#kit .kitInventoryBody{grid-template-columns:minmax(0,1fr) 33px}}
+@media(max-width:900px){#kit,body.large #kit{--width:calc((100vw - 72px)/2)}#kit .rail{height:min(340px,53vh)}#kit .holdings,#kitDockPersonal{left:56px}#kit .loot,#kitDockNearby{right:6px}#kitDock>button{width:calc((100vw - 72px)/2)}#kit .line,#kit .line.selected{grid-template-columns:20px minmax(0,1fr) 44px}#kit .line .sprite{width:19px;height:19px}#kit[data-mode=craft] .info{right:6px}#kit .kitInventoryBody{grid-template-columns:minmax(0,1fr) 33px}}
 /* Craft rows must keep their own intrinsic height in the compact PZ-style
    flex rail. Do not shrink a wrapped ingredient/status into the next row. */
 #kit[data-mode=craft] .kitInventoryBody{grid-template-columns:minmax(0,1fr)}
