@@ -21,6 +21,8 @@ jobs:
         shell: bash
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
@@ -36,7 +38,12 @@ jobs:
         if: success() || failure()
         run: |
           set -o pipefail
-          ROTLINE_PROFILE_SCALE=1 node tools/profile-live-server.mjs | tee "${RUNNER_TEMP}/rotline-profile.log"
+          baseline="${RUNNER_TEMP}/rotline-before"
+          git worktree add --detach "$baseline" ace63efca90925b65e2b64cd59aab67532d0e7b4
+          cp tools/profile-live-server.mjs "$baseline/aftersignal/tools/profile-live-server.mjs"
+          ln -s "$PWD/node_modules" "$baseline/aftersignal/node_modules"
+          (cd "$baseline/aftersignal" && ROTLINE_PROFILE_COUNTS=32,64 node tools/profile-live-server.mjs) | tee "${RUNNER_TEMP}/rotline-profile-before.log"
+          ROTLINE_PROFILE_COUNTS=32,64 node tools/profile-live-server.mjs | tee "${RUNNER_TEMP}/rotline-profile.log"
       - name: Scenario 3 - cooperative route and Chromium
         if: success() || failure()
         run: |
@@ -53,6 +60,7 @@ jobs:
           name: rotline-quality-evidence
           path: |
             ${{ runner.temp }}/rotline-profile.log
+            ${{ runner.temp }}/rotline-profile-before.log
             ${{ runner.temp }}/rotline-screens
           if-no-files-found: warn
           retention-days: 7

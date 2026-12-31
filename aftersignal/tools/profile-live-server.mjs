@@ -106,6 +106,7 @@ async function run(stress,count=4){
  }
 }
 try{
- await run(false,4);await run(true,4)
- if(process.env.ROTLINE_PROFILE_SCALE==='1')for(const count of [16,32,64])await run(true,count)
+ const selected=process.env.ROTLINE_PROFILE_COUNTS
+ if(selected){for(const count of selected.split(',').map(Number)){assert.ok(Number.isInteger(count)&&count>0);await run(true,count)}}
+ else {await run(false,4);await run(true,4);if(process.env.ROTLINE_PROFILE_SCALE==='1')for(const count of [16,32,64])await run(true,count)}
 }finally{rmSync(root,{recursive:true,force:true})}

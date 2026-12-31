@@ -720,6 +720,9 @@ export function tick(w:World,inputs:Map<string,Input>){
  }
  if(car)Object.assign(w.sites[1],{x:p.x,y:p.y,track:p.track})
  }
+ // The synchronous mob loop cannot add or remove a player; keep ordered actor references.
+ // HP/online/driver conditions are still read for every body after each attack.
+ const playerEntries=Object.entries(w.players)
  for(const z of w.mobs){
  if(z.lootRoot)followStock(w,z)
  if(z.cool)z.cool--
@@ -756,8 +759,16 @@ export function tick(w:World,inputs:Map<string,Input>){
  }
  z.strike=undefined
  }
- const focus=w.geo?detect(w,z):undefined
- const p=w.geo?(focus?w.players[focus]:undefined):Object.entries(w.players).filter(([id,a])=>a.online&&a.hp>0&&id!==w.driver&&dist(a,z)<13&&visible(w,z,a)).sort((a,b)=>dist(a[1],z)-dist(b[1],z))[0]?.[1]
+ let focus=w.geo?detect(w,z,playerEntries):undefined
+ if(!w.geo){
+  let nearest=13
+  for(const [id,a] of playerEntries){
+   if(!a.online||a.hp<=0||id===w.driver)continue
+   const d=dist(a,z)
+   if(d<nearest&&visible(w,z,a)){nearest=d;focus=id}
+  }
+ }
+ const p=focus?w.players[focus]:undefined
  if(p){cancelStair(z);call(w,z,true);alertGroup(w,z)}
  if(!p&&bashHeardDoor(w,z)){cancelStair(z);continue}
  if(p)delete z.doorAttack
@@ -768,11 +779,11 @@ export function tick(w:World,inputs:Map<string,Input>){
  const legacy=!w.geo&&w.noise.end>w.t&&(w.noise.level??0)===(z.level??0)&&dist(w.noise,z)<28?w.noise:undefined
  const search=!p&&!remembered&&w.geo?searchLastSeen(w,z):undefined
  const q=w.geo?p??passage?.point??remembered??search:legacy??p
- observeThreat(w,z,q===p&&p?Object.keys(w.players).find(id=>w.players[id]===p):undefined)
+ observeThreat(w,z,q===p?focus:undefined,playerEntries)
  if(!q)continue
  if(q===p&&!z.cool&&!z.arms?.every(damage=>damage>=45)&&dist(z,p)<=1.25&&visible(w,z,p,false)){
  const dx=p.x-z.x,dy=p.y-z.y,len=Math.hypot(dx,dy)
- z.strike={start:w.t,target:Object.keys(w.players).find(id=>w.players[id]===p)!,x:len?dx/len:1,y:len?dy/len:0,hit:false}
+ z.strike={start:w.t,target:focus!,x:len?dx/len:1,y:len?dy/len:0,hit:false}
  }else if(dist(z,q)>(passage?.point===q ? .16 : .85)){
   const before={...z}
   const heading=infectedDirection(w,z,q)
