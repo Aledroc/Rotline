@@ -9,7 +9,7 @@ await playtest({world,production:true,port:5433,viewport:{width:1280,height:720}
  const [a,b]=await Promise.all([open('quantity-buyer',ids[0]),open('quantity-peer',ids[1])]);await b.page.setViewportSize({width:800,height:600})
  const row=(x,id)=>x.page.locator('#kit [data-id="'+id+'"]'),offer=x=>x.page.locator('#kitTrade'),amount=x=>x.page.locator('#kitTradeCount'),summary=x=>x.page.locator('#kitTradeTotal')
  const bag=async x=>{await x.page.bringToFront();await x.page.keyboard.press('i');await x.wait(()=>x.inventory?.roots.some(r=>r.id===market),'actual reachable caravan inventory');await row(x,stock.id).waitFor()}
- const pick=async(x,id)=>{await x.page.bringToFront();await row(x,id).click();await offer(x).waitFor();await amount(x).scrollIntoViewIfNeeded()}
+ const pick=async(x,id)=>{await x.page.bringToFront();await row(x,id).click();await offer(x).waitFor();await x.page.waitForTimeout(120);await amount(x).scrollIntoViewIfNeeded()}
  const choose=async(x,n)=>{await amount(x).fill(String(n));await x.page.waitForTimeout(100);assert.equal(await amount(x).inputValue(),String(n))}
  const waitOffer=async(x,regex)=>{await x.page.waitForFunction(({pattern,selector})=>new RegExp(pattern).test(document.querySelector(selector)?.textContent??''),{pattern:regex.source,selector:'#kitTrade'})}
  const confirm=async(x,regex)=>{const n=x.receipts.length;await offer(x).click();await waitOffer(x,regex);assert.equal(x.receipts.length,n);return n}
