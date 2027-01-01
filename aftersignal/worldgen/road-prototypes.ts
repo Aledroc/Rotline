@@ -1,9 +1,10 @@
 import type {Profile} from '../inventory/profiles.ts'
+import {gddDryBrake,gddSedanCeiling} from './vehicle-driving-spec.ts'
 /** Native civilian vehicle prototypes. Metres, litres in ml, 20Hz shared
  * swept dynamics. +X nose, +Y driver's side. No manufactured map geometry. */
 export const sedanBounds={halfLength:2.20,halfWidth:.92,height:1.46} as const
-export const sedanPhysics={halfLength:sedanBounds.halfLength,halfWidth:sedanBounds.halfWidth,maxReverse:4.7,accel:8.6,brake:21,idleBrake:24,minTurnRadius:2.5,maxYawRate:2.1,sweep:.12} as const
-export const sedanTank=45000,sedanMaxSpeed=12
+export const sedanPhysics={halfLength:sedanBounds.halfLength,halfWidth:sedanBounds.halfWidth,maxReverse:4.7,accel:8.6,brake:gddDryBrake,idleBrake:3.5,minTurnRadius:2.5,maxYawRate:2.1,sweep:.12} as const
+export const sedanTank=45000,sedanMaxSpeed=gddSedanCeiling
 export type SeatPrototype={doorX:number,side:-1|1,windowSide:-1|1,row:number}
 type Bounds={halfLength:number,halfWidth:number,height:number}
 type Physics={ [K in keyof typeof sedanPhysics]:number }

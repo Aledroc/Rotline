@@ -4,6 +4,8 @@
 import type {Position} from './scene.ts'
 import type {Track} from './transport.ts'
 import type {XY} from './spatial.ts'
+import type {VehicleTraction} from './vehicle-traction.ts'
+import {gddSedanCeiling} from './vehicle-driving-spec.ts'
 export const vanPhysics={halfLength:2.4,halfWidth:1.04,maxReverse:5,accel:8,brake:20,idleBrake:24,minTurnRadius:2.6,maxYawRate:2.1,sweep:.12} as const
 const tau=2*Math.PI
 type VehiclePhysics={ [K in keyof typeof vanPhysics]:number }
@@ -31,12 +33,14 @@ export function vanVelocity(v:VanMotion):XY{
  const yaw=normalizeYaw(v.yaw),speed=Number.isFinite(v.speed)?v.speed!:0
  return {x:Math.cos(yaw)*speed,y:Math.sin(yaw)*speed}
 }
-export function advanceVan(state:Position&VanMotion,input:XY,guard:VanGuard,maxSpeed=12,hz=20,brakeFactor=1,onBraking?:(energy:number)=>void,physics:VehiclePhysics=vanPhysics,handling?:VehicleHandling):VanPose{
+export function advanceVan(state:Position&VanMotion,input:XY,guard:VanGuard,maxSpeed=12,hz=20,brakeFactor=1,onBraking?:(energy:number)=>void,physics:VehiclePhysics=vanPhysics,handling?:VehicleHandling,traction?:VehicleTraction,explicitBrake=false,freeCoast=false):VanPose{
  const corner=Math.hypot(physics.halfLength,physics.halfWidth)
  const dt=1/hz,maxReverse=Math.min(physics.maxReverse,maxSpeed*.45)
  let current:VanPose={x:state.x,y:state.y,level:state.level??0,track:state.track,
-  yaw:normalizeYaw(state.yaw),speed:clamp(Number.isFinite(state.speed)?state.speed!:0,-maxReverse,maxSpeed)}
- const hasInput=Number.isFinite(input.x)&&Number.isFinite(input.y)&&Math.hypot(input.x,input.y)>1e-8
+  yaw:normalizeYaw(state.yaw),speed:clamp(Number.isFinite(state.speed)?state.speed!:0,traction?-physics.maxReverse:-maxReverse,traction?Math.max(maxSpeed,gddSedanCeiling):maxSpeed)}
+ // A changing surface/condition sets a new target, not an instantaneous
+ // velocity teleport. Only the authoritative swept step can change it.
+ const hasInput=!explicitBrake&&Number.isFinite(input.x)&&Number.isFinite(input.y)&&Math.hypot(input.x,input.y)>1e-8
  let turn=0,target=0
  if(hasInput){
   const bearing=Math.atan2(input.y,input.x),error=normalizeYaw(bearing-current.yaw)
@@ -49,16 +53,21 @@ export function advanceVan(state:Position&VanMotion,input:XY,guard:VanGuard,maxS
  }
  const changingGear=current.speed*target<0
  if(changingGear)target=0
- const braking=!hasInput||changingGear||Math.abs(target)<Math.abs(current.speed)
+ const braking=!hasInput||changingGear||Math.abs(target)<Math.abs(current.speed),coasting=!hasInput&&!explicitBrake
  const grip=clamp(Number.isFinite(brakeFactor)?brakeFactor:1,.28,1)
- const acceleration=braking?(!hasInput?physics.idleBrake:physics.brake)*grip*(handling?.brake??1):physics.accel*(handling?.accel??1)
+ // Space is the normal service brake. Releasing gas on the calibrated
+ // sedan uses rolling drag, not brake pads; other legacy idle handling is
+ // retained until their GDD class calibration.
+ const deceleration=coasting&&freeCoast?physics.idleBrake*(traction?.coast??1):((coasting?physics.idleBrake:physics.brake)*grip*(traction?.brake??1))
+ const acceleration=braking?deceleration*(handling?.brake??1):physics.accel*(handling?.accel??1)*(traction?.accel??1)
  const previous=current.speed
  let speed=approach(current.speed,target,acceleration*dt)
  if(Math.abs(speed)<1e-7)speed=0
  const metres=(current.speed+speed)*dt*.5
  // Stationary cars cannot rotate in place; the turn radius couples yaw to
  // actual travel, even when backing up. Steering never changes lateral speed.
- const limit=Math.min(physics.maxYawRate*dt,Math.abs(metres)/physics.minTurnRadius)*(handling?.steer??1)
+ const lateral=traction?traction.lateral*dt/Math.max(.3,Math.abs(current.speed),Math.abs(speed)):Infinity
+ const limit=Math.min(physics.maxYawRate*dt,Math.abs(metres)/physics.minTurnRadius,lateral)*(handling?.steer??1)
  const delta=hasInput&&!changingGear?clamp(turn,-limit,limit):0
  if(Math.abs(metres)<1e-8&&Math.abs(delta)<1e-8)return {...current,speed}
  // The existing wall clearance is .09m. Bound the maximum travel of any
@@ -75,6 +84,6 @@ export function advanceVan(state:Position&VanMotion,input:XY,guard:VanGuard,maxS
  }
  // Apply pad wear only for a completed, deliberately braked sweep. Hard
  // geometry/stream stops return above and never impersonate a normal brake.
- if(braking&&onBraking){const energy=previous*previous-speed*speed;if(energy>0)onBraking(energy)}
+ if(braking&&onBraking&&!(coasting&&freeCoast)){const energy=previous*previous-speed*speed;if(energy>0)onBraking(energy)}
  return current
 }

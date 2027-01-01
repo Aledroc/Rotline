@@ -453,6 +453,9 @@ export function action(w:World,id:string,key:string,aim:Point,head=false,zone?:H
   if(key==='KeyE'&&p.hp>0){chosenInteraction(w,id,expectedContext)?.run();if(!inAnyVehicle(w,id))emit(w,{x:p.x,y:p.y,level:p.level,track:p.track,t:w.t,type:'use',action:'vehicle-exit',radius:3})}
   return
  }
+ // Space is continuous service braking only for a seated driver; never
+ // dispatch a push from the original campaign cab.
+ if(key==='Space'&&inAnyVehicle(w,id))return
  if(p.vital.job){delete p.vital.job;p.vital.revision++;if(key!=='hit')return}
  if(p.hp<=0)return
  if(p.swing){if(key==='Escape')delete p.swing;return}

@@ -36,15 +36,21 @@ jobs:
           if ! probe; then npx playwright install-deps chromium; probe; fi
       - name: Scenario 1 - build
         run: npm run build && node assets.mjs
-      - name: Scenario 2 - exact paired towing ledger, shared swept motion, real follower obstruction, legacy physical cable and healthy vehicle regressions
+      - name: Scenario 2 - actual exact 50 km/h asphalt braking, fixed step, loaded/worn, high speed wall, towing regression and representative same-runner 12-car profile
         run: |
-          node --test tests/vehicle-towing.test.ts tests/van-dynamics.test.ts tests/road-wheels.test.ts tests/vehicle-spare.test.ts
-      - name: Scenario 3 - actual Chromium paired real bodies, native rope, physical same-ID restart and detach
+          set -o pipefail
+          node --test tests/vehicle-traction.test.ts tests/van-dynamics.test.ts tests/vehicle-towing.test.ts
+          git -C .. worktree add --detach "${RUNNER_TEMP}/grip-baseline" 53e401c037de0a9b89dfa8de8204d47b1b5158cc
+          ln -s "$PWD/node_modules" "${RUNNER_TEMP}/grip-baseline/aftersignal/node_modules"
+          export ROTLINE_PROFILE_VEHICLES=12 ROTLINE_PROFILE_DELTA=1 ROTLINE_PROFILE_ARMED=1 ROTLINE_PROFILE_COUNTS=16
+          (cd "${RUNNER_TEMP}/grip-baseline/aftersignal" && node tools/profile-live-server.mjs) | tee "${RUNNER_TEMP}/rotline-profile-grip-baseline.log"
+          node tools/profile-live-server.mjs | tee "${RUNNER_TEMP}/rotline-profile-grip-candidate.log"
+      - name: Scenario 3 - actual Chromium native dry/wet 50 km/h normal Space brake, peer and saved pose
         run: |
           export WEBVIEW=$(node --input-type=module -e "import {chromium} from 'playwright'; console.log(chromium.executablePath())")
           test -x "$WEBVIEW"
           mkdir -p "${RUNNER_TEMP}/rotline-screens"
-          NODE_ENV=production MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-vehicle-towing-browser.mjs
+          NODE_ENV=production MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-vehicle-grip-browser.mjs
       - name: Preserve tracked development source for recovery
         run: git -C .. archive --format=zip --output="${RUNNER_TEMP}/rotline-source.zip" HEAD aftersignal AGENTS.md .agents/skills
       - uses: actions/upload-artifact@v4

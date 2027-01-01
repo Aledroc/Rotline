@@ -4,6 +4,7 @@ import {addRoot,issue,touch,mass} from '../inventory/ledger.ts'
 import {roadVehicleLabel,validRoadKind,type RoadVehicle} from './road-vehicle-state.ts'
 import {wheelSlots,type WheelSlot} from './van-wheels.ts'
 import {roadGroundSurface,isSoftRoad} from './vehicle-tread-surface.ts'
+import {streetsOf} from './transport.ts'
 import type {Scene,Position} from './scene.ts'
 import type {VehicleHandling} from './van-dynamics.ts'
 import {emit} from '../sound/events.ts'
@@ -72,12 +73,16 @@ export const vanShockWeak=(w:World)=>w.store?((w.store.van.shocks?.min??100)<65)
  * at most half a metre before a new indexed OSM road material query. Deck
  * or scene transition invalidates immediately. Water/walls are handled by
  * the original swept physical guard, not this handling layer. */
-const surfaces=new WeakMap<object,{scene:Scene,x:number,y:number,deck:number,rough:boolean}>()
+const surfaces=new WeakMap<object,{scene:Scene,x:number,y:number,deck:number,surface:string|undefined}>()
+export function vehicleGroundSurface(scene:Scene,v:Position):string|undefined{
+ if(v.track){surfaces.delete(v);return streetsOf(scene).byLane.get(v.track.lane)?.surface??''}
+ const old=surfaces.get(v);if(old?.scene===scene&&old.deck===(v.level??0)&&(v.x-old.x)**2+(v.y-old.y)**2<=.25)return old.surface
+ const surface=roadGroundSurface(scene,v)
+ surfaces.set(v,{scene,x:v.x,y:v.y,deck:v.level??0,surface});return surface
+}
 export function roughVehicleSurface(scene:Scene,v:Position){
  if(v.track){surfaces.delete(v);return false}
- const old=surfaces.get(v);if(old?.scene===scene&&old.deck===(v.level??0)&&(v.x-old.x)**2+(v.y-old.y)**2<=.25)return old.rough
- const surface=roadGroundSurface(scene,v),rough=surface===undefined||isSoftRoad(surface)
- surfaces.set(v,{scene,x:v.x,y:v.y,deck:v.level??0,rough});return rough
+ const surface=vehicleGroundSurface(scene,v);return surface===undefined||isSoftRoad(surface)
 }
 /** Load reduces acceleration/braking; worn shock absorption lowers target
  * speed and steering response, especially over actual rough surfaces and

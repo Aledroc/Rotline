@@ -1,3 +1,4 @@
+import {vehicleTraction} from './vehicle-traction.ts'
 import {towFollower,towLeader,towSpeedCap} from './tow-state.ts'
 import {beginTowMotion,towInput,otherCableBlocks} from './towing.ts'
 import {initializeRoadHardware,wearFlatHardware} from './wheel-hardware.ts'
@@ -221,12 +222,12 @@ export function roadInteraction(w:World,id:string):(PrimaryTicket&{run:()=>unkno
 export function roadBlocksVan(w:World,pose:VanPose,exclude?:string){return !!w.roadVehicles?.some(v=>v.id!==exclude&&(hullOverlap(pose,vanPhysics,v,roadBounds(v))||roadDoorBlocksHull(v,pose,vanPhysics)))}
 /** Reuse the fixed swept directional integrator; independent geometry,
  * finite tank, condition and seat ownership. No campaign ledger mutation. */
-export function driveRoad(w:World,id:string,v:RoadVehicle,d:Point,tiles:RegionStream|undefined,hz:number){
+export function driveRoad(w:World,id:string,v:RoadVehicle,d:Point&{resist?:boolean},tiles:RegionStream|undefined,hz:number){
  const scene=sceneOf(w),p=w.players[id];if(!scene||!p||v.driver!==id)return
  if(!roadRunning(v)||liftedVehicle(w,v)||towFollower(w,v.id)){parkRoad(v);return}
  const tow=beginTowMotion(w,v.id,id,tiles,hz);if(towLeader(w,v.id)&&!tow){parkRoad(v);notify(w,id,'Буксируемая машина недоступна · остановка');return}if(tow&&!tow.ready){parkRoad(v);tow.finish(0);return}
- const model=roadPrototype(v.kind),bounds=model.bounds,reach=radius(v),start={x:v.x,y:v.y},air=roadIntakeDeficit(w,v),load=roadPayload(w,v),shocks=w.store?.roadShocks?.[v.id],rough=roughVehicleSurface(scene,v),handling=suspensionHandling(load,shocks?.min??100,rough);let impact=0,frontSolid=false,rearSolid=false,tyreImpact:VanPose|undefined
- const limit=model.speed*Math.max(.28,v.condition/100)*roadWheelFactor(w,v)*hardwareSpeedFactor(w,v)*roadCoolingFactor(w,v)*roadOilFactor(w,v)*roadFeedFactor(w,v)*intakeTraction(air)
+ const model=roadPrototype(v.kind),bounds=model.bounds,reach=radius(v),start={x:v.x,y:v.y},air=roadIntakeDeficit(w,v),load=roadPayload(w,v),shocks=w.store?.roadShocks?.[v.id],rough=roughVehicleSurface(scene,v),traction=vehicleTraction(w,scene,v,v.kind),handling=suspensionHandling(load,shocks?.min??100,rough);let impact=0,frontSolid=false,rearSolid=false,tyreImpact:VanPose|undefined
+ const limit=model.speed*Math.max(.28,v.condition/100)*roadWheelFactor(w,v)*hardwareSpeedFactor(w,v)*roadCoolingFactor(w,v)*roadOilFactor(w,v)*roadFeedFactor(w,v)*intakeTraction(air)*traction.speed
  const next=advanceVan(v,towInput(d,v.yaw,!!tow),(from,to)=>{
   if(tiles&&!canAdvance(tiles,to,reach))return
   const track=nextSurface(scene,w,from,to,true,bounds.halfWidth);if(track===null)return
@@ -235,7 +236,7 @@ export function driveRoad(w:World,id:string,v:RoadVehicle,d:Point,tiles:RegionSt
   const checked={...to,track};if((tow?.follow.id!=='van'&&hullOverlap(checked,bounds,w.sites[1],vanPhysics))||(w.roadVehicles??[]).some(q=>q!==v&&q.id!==tow?.follow.id&&(hullOverlap(checked,bounds,q,roadBounds(q))||roadDoorBlocksHull(q,checked,bounds)))){impact=to.speed;return}
   if(otherCableBlocks(w,v.id,checked,bounds)||tow&&!tow.step(from,checked))return
   return {level:from.level??0,track}
- },tow?Math.min(limit,towSpeedCap):limit,hz,roadBrakeFactor(w,v),energy=>wearRoadBrakes(w,v,energy),model.physics,handling)
+ },tow?Math.min(limit,towSpeedCap):limit,hz,roadBrakeFactor(w,v),energy=>wearRoadBrakes(w,v,energy),model.physics,handling,traction,!!d.resist,v.kind==='sedan')
  Object.assign(v,next);if(tow)tow.finish(v.speed);Object.assign(p,position(v))
  for(let seat=1;seat<model.seats.length;seat++){const rider=roadSeatOccupant(v,seat);if(rider&&w.players[rider]?.online){const q=w.players[rider];Object.assign(q,position(v));q.motion.pace=0;q.aiming=false}}
  if(Math.abs(impact)>=3){impactRoadBody(w,v,impact,frontSolid);impactRoadExhaust(w,v,impact,rearSolid);impactShocks(w,shocks,shockKey(v.id),impact,frontSolid,rearSolid);impactTyreCorners(w,scene,tyreImpact,v)}

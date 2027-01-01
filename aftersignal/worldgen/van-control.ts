@@ -1,3 +1,4 @@
+import {vehicleTraction} from './vehicle-traction.ts'
 import {towFollower,towLeader,towSpeedCap} from './tow-state.ts'
 import {beginTowMotion,towInput,otherCableBlocks} from './towing.ts'
 import {wearFlatHardware} from './wheel-hardware.ts'
@@ -59,16 +60,16 @@ function surface(scene:Scene,w:World,from:VanPose,next:VanPose,tiles?:RegionStre
  if(otherCableBlocks(w,'van',{...next,track},vanPhysics))return
  return {level:from.level??0,track}
 }
-export function driveVan(w:World,id:string,d:Point,tiles:RegionStream|undefined,maxSpeed:number,hz:number){
+export function driveVan(w:World,id:string,d:Point&{resist?:boolean},tiles:RegionStream|undefined,maxSpeed:number,hz:number){
  const scene=sceneOf(w),van=w.sites[1],p=w.players[id]
  if(!p||w.driver!==id)return
  if(!scene||liftedVehicle(w)||towFollower(w,'van')||!vanHasFuel(w)||vanHeatLocked(w)||electricalStalled(w)||oilStalled(w)||vanFeedStalled(w)){parkVan(w);return}
  const tow=beginTowMotion(w,'van',id,tiles,hz);if(towLeader(w,'van')&&!tow){parkVan(w);return}if(tow&&!tow.ready){parkVan(w);tow.finish(0);return}
- const load=vanPayload(w),shocks=w.store?.van.shocks,rough=roughVehicleSurface(scene,van),handling=suspensionHandling(load,shocks?.min??100,rough),start={x:van.x,y:van.y}
+ const load=vanPayload(w),shocks=w.store?.van.shocks,rough=roughVehicleSurface(scene,van),traction=vehicleTraction(w,scene,van),handling=suspensionHandling(load,shocks?.min??100,rough),start={x:van.x,y:van.y}
  let impact=0,frontSolid=false,rearSolid=false,tyreImpact:VanPose|undefined
  const collided=(speed:number,front:boolean,rear:boolean,pose?:VanPose)=>{impact=speed;frontSolid=front;rearSolid=rear;tyreImpact=pose}
- const limit=vanSpeedLimit(w,maxSpeed)
- const next=advanceVan(van,towInput(d,normalizeYaw(van.yaw),!!tow),(from,to)=>{const a=surface(scene,w,from,to,tiles,collided,tow?.follow.id);if(!a||tow&&!tow.step(from,{...to,level:a.level,track:a.track}))return;return a},tow?Math.min(limit,towSpeedCap):limit,hz,brakeFactor(w),w.geo&&w.store?energy=>wearBrakes(w.store!,energy):undefined,vanPhysics,handling)
+ const limit=vanSpeedLimit(w,maxSpeed)*traction.speed
+ const next=advanceVan(van,towInput(d,normalizeYaw(van.yaw),!!tow),(from,to)=>{const a=surface(scene,w,from,to,tiles,collided,tow?.follow.id);if(!a||tow&&!tow.step(from,{...to,level:a.level,track:a.track}))return;return a},tow?Math.min(limit,towSpeedCap):limit,hz,brakeFactor(w),w.geo&&w.store?energy=>wearBrakes(w.store!,energy):undefined,vanPhysics,handling,traction,!!d.resist)
  Object.assign(van,next);if(tow)tow.finish(van.speed??0);Object.assign(p,position(next));syncVanPassengers(w)
  if(impact>=3)impactVanFront(w,impact,frontSolid)
  if(impact<=-3)impactVanExhaust(w,impact,rearSolid)
