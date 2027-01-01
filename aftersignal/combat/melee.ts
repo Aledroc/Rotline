@@ -1,3 +1,5 @@
+import {reachableVanHeadlight} from '../inventory/van-headlight-service.ts'
+import {vanHeadlightRead,damageVanHeadlight} from '../worldgen/van-headlights.ts'
 import {reachableRoadHeadlight} from '../inventory/road-headlight-service.ts'
 import {roadHeadlightRead,damageRoadHeadlight} from '../worldgen/road-headlights.ts'
 import {reachableRoadRearGlass} from '../inventory/road-rear-glass-service.ts'
@@ -55,6 +57,7 @@ export function advanceSwing(w:World,id:string){
  const start=elapsed===swing.windup?-Math.PI/3:0,end=elapsed===swing.windup?0:Math.PI/3
  const nearby=w.mobs.filter(m=>m.hp>0&&dist(m,p)<=spec.reach+.3)
  const pane=reachableVanWindow(w,id),window=pane&&!vanWindowRead(w,pane).open?vanWindowPoint(w,pane):undefined
+ const vanLamp=!pane?reachableVanHeadlight(w,id):undefined,vanLampPoint=vanLamp&&vanHeadlightRead(w)[vanLamp.side]>0?vanLamp.point:undefined
  const roadPane=!pane?reachableRoadWindow(w,id,false):undefined,roadGlass=roadPane&&!roadWindowRead(w,roadPane.vehicle,roadPane.slot).open?roadWindowPoint(roadPane.vehicle,roadPane.slot):undefined,front=!pane?reachableRoadFrontGlass(w,id):undefined,frontPoint=front&&roadFrontGlassRead(w,front.vehicle).condition>0?front.point:undefined,rear=!pane?reachableRoadRearGlass(w,id):undefined,rearPoint=rear&&roadRearGlassRead(w,rear.vehicle,rear.slot).condition>0?rear.point:undefined,lamp=!pane?reachableRoadHeadlight(w,id):undefined,lampPoint=lamp&&roadHeadlightRead(w,lamp.vehicle)[lamp.side]>0?lamp.point:undefined
  for(let i=0;i<=12;i++){
   const angle=swing.angle+start+(end-start)*i/12,dx=Math.cos(angle),dy=Math.sin(angle)
@@ -80,6 +83,10 @@ export function advanceSwing(w:World,id:string){
   if(pane&&window&&!swing.hit.length&&tool.durability>0){
    const x=window.x-p.x,y=window.y-p.y,along=x*dx+y*dy,lateral=Math.abs(x*dy-y*dx)
    if(along>=0&&along<=spec.reach&&lateral<=.32&&damageVanWindow(w,pane,Math.max(12,Math.round(spec.damage*1.65)))){wear(s,tool,1);swing.blocked=true;return}
+  }
+  if(vanLamp&&vanLampPoint&&!swing.hit.length&&tool.durability>0){
+   const x=vanLampPoint.x-p.x,y=vanLampPoint.y-p.y,along=x*dx+y*dy
+   if(along>=0&&along<=spec.reach&&Math.abs(x*dy-y*dx)<=.32&&damageVanHeadlight(w,vanLamp.side,Math.max(12,Math.round(spec.damage*1.65)))){wear(s,tool,1);swing.blocked=true;return}
   }
   if((roadGlass||frontPoint||rearPoint||lampPoint)&&!swing.hit.length&&tool.durability>0){
    const contact=(q:typeof roadGlass)=>{if(!q)return Infinity;const x=q.x-p.x,y=q.y-p.y,along=x*dx+y*dy;return along>=0&&along<=spec.reach&&Math.abs(x*dy-y*dx)<=.32?along:Infinity},sideHit=contact(roadGlass),frontHit=contact(frontPoint),rearHit=contact(rearPoint),lampHit=contact(lampPoint),amount=Math.max(12,Math.round(spec.damage*1.65))

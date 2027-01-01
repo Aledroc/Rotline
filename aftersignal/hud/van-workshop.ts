@@ -1,3 +1,4 @@
+import {roadHeadlightArtKey,type RoadHeadlightRead} from '../worldgen/road-headlights.ts'
 import type {InventoryView,Operation,Receipt,Request,Revision,Thing} from '../inventory/model.ts'
 import {vanHoodOpen} from '../inventory/van-hood.ts'
 import type {WorkshopRow} from '../inventory/van-workshop-view.ts'
@@ -31,6 +32,7 @@ function value(row:WorkshopRow){
 function stateLabel(row:WorkshopRow){
  const state=level(row)
  if(state==='unknown')return 'Нет данных'
+ if(row.kind==='lamp'){if(row.value!==undefined&&row.value<15)return 'Разбито';if(row.lit)return 'Горит'}
  if(row.kind==='window'){if(row.value===0)return 'Разбито';if(row.open)return 'Открыто'}
  if(row.kind==='fluid')return row.value===0?'Пусто':row.symptom?'Проблема':state==='bad'?'Резерв':state==='warn'?'Мало':'Норма'
  if(row.value===0)return 'Разрушено'
@@ -41,7 +43,7 @@ function stateLabel(row:WorkshopRow){
 const groups=[
  {name:'Двигатель и электрика',keys:['engine','auto_01','auto_04','auto_05','auto_03','auto_08']},
  {name:'Ходовая часть',keys:['auto_11','wheel-fl','wheel-fr','wheel-rl','wheel-rr']},
- {name:'Кузов и стёкла',keys:['front-body','glass-left','glass-right']},
+ {name:'Кузов и стёкла',keys:['front-body','glass-left','glass-right','lamp-left','lamp-right']},
  {name:'Рабочие жидкости',keys:['garage_08','garage_10','garage_11']}
 ]
 const groupKeys=new Set(groups.flatMap(g=>g.keys))
@@ -57,6 +59,7 @@ type Marker={key:string,shape:string,attrs:Record<string,string>,text?:string,x?
 const rect=(key:string,x:number,y:number,width:number,height:number,text?:string,detail?:string):Marker=>({key,shape:'rect',attrs:{x:String(x),y:String(y),width:String(width),height:String(height),rx:key.startsWith('wheel-')?'5':'2'},text,x:x+width/2,y:y+height/2+3,detail})
 const markers:Marker[]=[
  {key:'front-body',shape:'path',attrs:{d:'M40 18h76l6 9v8h-88v-8z'}},
+ rect('lamp-left',42,24,12,7),rect('lamp-right',102,24,12,7),
  rect('auto_05',43,39,70,11,'РД','M47 43h3m56 0h3'),
  rect('auto_01',43,54,25,22,'АКБ','M46 57h3m13 0h3'),
  rect('auto_04',73,54,24,22,'СТ'),
@@ -84,7 +87,7 @@ export function vanWorkshopPanel(send:(packet:object)=>void,quick:Quick,diagnose
  const shell=el('div','','vehicle-shell'),sketch=el('div','','sketch'),sprite=document.createElement('canvas');sprite.width=172;sprite.height=104;sprite.setAttribute('aria-label','Фургон из игры');sprite.style.width='100%'
  // The miniature uses exactly the same mesh, palette, and cached render as the world.
  const g=sprite.getContext('2d');let miniBand=''
- function mini(condition=100,windows?:VanWindowsRead){const band=(condition<80?2:condition<95?1:0)+':'+vanWindowLook(windows?.left)+':'+vanWindowLook(windows?.right);if(!g||band===miniBand)return;miniBand=band;g.clearRect(0,0,sprite.width,sprite.height);paintVehicle(g,86,73,13,0,{powered:false,yaw:-.4,frontBody:condition,windows,hoodOpen:true})}
+ function mini(condition=100,windows?:VanWindowsRead,headlights?:RoadHeadlightRead){const band=(condition<80?2:condition<95?1:0)+':'+vanWindowLook(windows?.left)+':'+vanWindowLook(windows?.right)+roadHeadlightArtKey(headlights);if(!g||band===miniBand)return;miniBand=band;g.clearRect(0,0,sprite.width,sprite.height);paintVehicle(g,86,73,13,0,{powered:false,yaw:-.4,frontBody:condition,windows,hoodOpen:true,headlights})}
  mini()
  const figure=el('figure');figure.innerHTML=planArt
  const pinLayer=svgEl('g',{class:'pins'});figure.querySelector('svg')!.append(pinLayer)
@@ -179,7 +182,7 @@ export function vanWorkshopPanel(send:(packet:object)=>void,quick:Quick,diagnose
   if(!view?.workshop)return
   const rows=view.workshop.rows,byKey=new Map(rows.map(r=>[r.key,r]))
   const left=byKey.get('glass-left'),right=byKey.get('glass-right')
-  mini(byKey.get('front-body')?.value,left&&right?{left:{condition:left.value??100,open:!!left.open,generation:0},right:{condition:right.value??100,open:!!right.open,generation:0}}:undefined)
+  mini(byKey.get('front-body')?.value,left&&right?{left:{condition:left.value??100,open:!!left.open,generation:0},right:{condition:right.value??100,open:!!right.open,generation:0}}:undefined,view.workshop.headlights)
   pinLayer.replaceChildren(...markers.flatMap(marker=>{const row=byKey.get(marker.key);return row?[makePin(row,marker)]:[]}))
   const rowsByGroup=[...groups.map(g=>({name:g.name,rows:g.keys.flatMap(k=>{const row=byKey.get(k);return row?[row]:[]})})),{name:'Другие установленные детали',rows:rows.filter(row=>!groupKeys.has(row.key))}]
   const parts=rowsByGroup.flatMap(g=>g.rows.length?[el('div',g.name,'part-group'),...g.rows.map(partRow)]:[])
@@ -204,6 +207,7 @@ export function vanWorkshopPanel(send:(packet:object)=>void,quick:Quick,diagnose
   const heading=el('div','','node-heading'),title=el('strong',row.label+' · '+value(row),'node-title'),status=el('span',stateLabel(row),'node-state');status.dataset.state=level(row);heading.append(title,status);info.replaceChildren(heading)
   if(row.charge)info.append(el('span','Заряд АКБ: '+row.charge+' • точный замер мультиметром','node-sub'))
   if(row.symptom)info.append(el('span',row.symptom,'node-sub'))
+  if(row.kind==='lamp')info.append(el('span','Подойдите к соответствующей фаре спереди · V. Выключите фары; лампа и отвёртка.','node-sub'))
   const items=mine(s),wrench=items.some(x=>x.definitionId==='tools_04'&&x.durability>0),jack=items.some(x=>x.definitionId==='garage_01'&&x.durability>0),wheelKey=items.some(x=>['tools_04','garage_02'].includes(x.definitionId)&&x.durability>0),meter=items.some(x=>x.definitionId==='tools_16'&&x.durability>0)
   const buttons:HTMLButtonElement[]=[]
   if(row.key==='auto_01'||row.key==='auto_04'){
@@ -249,7 +253,7 @@ export function vanWorkshopPanel(send:(packet:object)=>void,quick:Quick,diagnose
   if(row.key==='auto_11'){info.append(el('span','Износ колодок увеличивает тормозной путь. Замена: домкрат и гаечный/баллонный ключ.','node-sub'));if(s.carry.hands>=2)info.append(el('span','Освободите руки.','node-sub'))}
   if(row.kind==='part'&&row.key!=='auto_11'&&!wrench)info.append(el('span','Для замены нужен гаечный ключ.','node-sub'))
   if(thermal)info.append(el('span','Сначала дайте мотору остыть.','node-sub'))
-  if(!candidates.length&&row.kind!=='engine'&&row.kind!=='body'&&row.kind!=='window')info.append(el('span',row.kind!=='fluid'?'Нет подходящей запасной детали.':'Нет подходящей жидкости в личной таре.','node-sub'))
+  if(!candidates.length&&row.kind!=='engine'&&row.kind!=='body'&&row.kind!=='window'&&row.kind!=='lamp')info.append(el('span',row.kind!=='fluid'?'Нет подходящей запасной детали.':'Нет подходящей жидкости в личной таре.','node-sub'))
   const observations=(s.alerts??[]).filter(t=>row.key==='auto_01'||row.key==='auto_04'?t.startsWith('Осмотр фургона:')||t.startsWith('Замер фургона:'):row.key==='auto_05'||row.key==='garage_11'?t.startsWith('Осмотр охлаждения:'):['engine','garage_10','auto_08'].includes(row.key)?t.startsWith('Осмотр смазки:'):row.key==='auto_11'?t.startsWith('Осмотр тормозов:'):row.key==='front-body'?t.startsWith('Осмотр кузова:'):false)
   if(observations.length)info.append(el('small','ПОСЛЕДНЕЕ НАБЛЮДЕНИЕ · '+observations.at(-1)!.replace(/^[^:]+: /,''),'observation'))
   commands.replaceChildren(...buttons)

@@ -1,6 +1,6 @@
 import {around,distance,type XY} from './spatial.ts'
 import {distance2} from './shape.ts'
-import {blocking,type Scene,type GeoWorld} from './scene.ts'
+import {blocking,type Scene,type GeoWorld,type Position} from './scene.ts'
 import {roadHeadlightPoint,roadHeadlightStrength,type RoadLampSide,type RoadHeadlightRead} from './road-headlights.ts'
 import type {RoadVehicle} from './road-vehicle-state.ts'
 import type {Beam} from './daylight.ts'
@@ -29,11 +29,15 @@ export function traceHeadlight(origin:Origin,yaw:number,strength:number,walls:re
 }
 /** Client-only exact stationary cache, max 24 genuine sources; current
  * blocking states checked on every call, no stale door or window geometry. */
-export function makeRoadHeadlightArt(){let prior:Scene|undefined;const cached=new Map<string,{key:string,beam:RoadBeam}>()
- return (scene:Scene,w:GeoWorld,v:RoadVehicle,side:RoadLampSide,read:RoadHeadlightRead,xy:(x:number,y:number,h?:number)=>number[]):Beam|undefined=>{
-  const strength=roadHeadlightStrength(read,side);if(!strength)return;if(scene!==prior){cached.clear();prior=scene}
-  const origin=roadHeadlightPoint(v,side),range=13+7*strength,level=v.level??0,wall=v.track&&v.track.deck!==0?[]:scene.walls.query(around(origin,range+.1)).filter(s=>s.level===level&&blocking(w,s,'hand',scene)),id=v.id+'/'+side,key=[origin.x,origin.y,v.yaw,level,v.track?.deck??0,strength,wall.map(s=>s.id).join('|')].join(':');let entry=cached.get(id)
-  if(!entry||entry.key!==key){entry={key,beam:traceHeadlight(origin,v.yaw,strength,wall)};if(cached.size>=24&&!cached.has(id))cached.delete(cached.keys().next().value!);cached.set(id,entry)}
+export function makeVehicleHeadlightArt(){let prior:Scene|undefined;const cached=new Map<string,{key:string,beam:RoadBeam}>()
+ return (scene:Scene,w:GeoWorld,id:string,origin:Position&{height:number},yaw:number,strength:number,xy:(x:number,y:number,h?:number)=>number[]):Beam|undefined=>{
+  if(!strength)return;if(scene!==prior){cached.clear();prior=scene}
+  const range=13+7*strength,level=origin.level??0,wall=origin.track&&origin.track.deck!==0?[]:scene.walls.query(around(origin,range+.1)).filter(s=>s.level===level&&blocking(w,s,'hand',scene)),key=[origin.x,origin.y,yaw,level,origin.track?.deck??0,strength,wall.map(s=>s.id).join('|')].join(':');let entry=cached.get(id)
+  if(!entry||entry.key!==key){entry={key,beam:traceHeadlight(origin,yaw,strength,wall)};if(cached.size>=24&&!cached.has(id))cached.delete(cached.keys().next().value!);cached.set(id,entry)}
   const q=entry.beam;return {origin:xy(q.origin.x,q.origin.y,q.origin.height),ends:q.ends.map(p=>xy(p.x,p.y)),far:xy(q.far.x,q.far.y),strength:q.strength}
  }
+}
+
+export function makeRoadHeadlightArt(project=makeVehicleHeadlightArt()){
+ return (scene:Scene,w:GeoWorld,v:RoadVehicle,side:RoadLampSide,read:RoadHeadlightRead,xy:(x:number,y:number,h?:number)=>number[]):Beam|undefined=>project(scene,w,v.id+'/'+side,roadHeadlightPoint(v,side),v.yaw,roadHeadlightStrength(read,side),xy)
 }

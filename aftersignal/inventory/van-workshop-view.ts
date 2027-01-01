@@ -1,3 +1,5 @@
+import {vanHeadlightRead} from '../worldgen/van-headlights.ts'
+import {roadLampSides,roadHeadlightLabel,roadHeadlightLit,type RoadHeadlightRead} from '../worldgen/road-headlights.ts'
 import type {World} from '../sim.ts'
 import {vanLocked} from './van-lock.ts'
 import {visible} from '../sim.ts'
@@ -11,8 +13,8 @@ import {engineHealth,oilFilter,oilPressure,oilLeakRate,oilFailure} from '../worl
 import {batteryFailure,beltCondition,batteryCapacity} from '../worldgen/van-electrical.ts'
 import {wheelSlots,wheelAt,wheelLabel,wheelDef,wheelOption} from '../worldgen/van-wheels.ts'
 import {definition,catalog} from './catalog.ts'
-export type WorkshopRow={key:string,label:string,kind:'part'|'wheel'|'fluid'|'engine'|'body'|'window',definitionId?:string,option?:string,repairCap?:number,open?:boolean,canBoost?:boolean,value?:number,maximum?:number,charge?:string,symptom?:string}
-export type VanWorkshopView={rows:WorkshopRow[],temperature:number,blocked:boolean}
+export type WorkshopRow={key:string,label:string,kind:'part'|'wheel'|'fluid'|'engine'|'body'|'window'|'lamp',lit?:boolean,definitionId?:string,option?:string,repairCap?:number,open?:boolean,canBoost?:boolean,value?:number,maximum?:number,charge?:string,symptom?:string}
+export type VanWorkshopView={headlights?:RoadHeadlightRead,rows:WorkshopRow[],temperature:number,blocked:boolean}
 /** Inventory view contains only the current local hood readout, not a remote
  * installed root. Physical parts remain inaccessible to arbitrary transfers. */
 export function canOpenVanWorkshop(w:World,id:string){
@@ -25,7 +27,7 @@ export function vehicleWorkshopView(w:World,id:string):VanWorkshopView|undefined
  const v=s.van,rows:WorkshopRow[]=[]
  const real=(key:string)=>{const item=s.items[s.equipment[key]];return item?.definitionId===key&&item.parent==='van/installed'?item:undefined}
  const known=['auto_01','auto_04','auto_05','auto_03','auto_08','auto_11']
- const other=Object.keys(s.equipment).filter(key=>/^auto_\d\d$/.test(key)&&catalog.has(key)&&!known.includes(key)&&!!real(key)).sort()
+ const other=Object.keys(s.equipment).filter(key=>/^auto_\d\d$/.test(key)&&catalog.has(key)&&!known.includes(key)&&(!v.headlights||key!=='auto_19')&&!!real(key)).sort()
  for(const key of [...known,...other]){
   const item=real(key),row:WorkshopRow={key,label:definition(key).name,kind:'part'}
   if(item)row.value=clamp(item.durability)
@@ -48,5 +50,7 @@ export function vehicleWorkshopView(w:World,id:string):VanWorkshopView|undefined
  rows.push({key:'garage_08',label:'Бензин',kind:'fluid',value:v.fuel,maximum:55000},
   {key:'garage_10',label:'Моторное масло',kind:'fluid',value:v.oil,maximum:4500,symptom:oilPressure(w)<.6?'Низкое давление масла':oilLeakRate(w)>0?'Течь масла':undefined},
   {key:'garage_11',label:'Охлаждающая жидкость',kind:'fluid',value:v.coolant,maximum:6000})
- return {rows,temperature:Math.round(coolingTemperature(w)),blocked:vanHeatLocked(w)}
+ const headlights=v.headlights?vanHeadlightRead(w):undefined
+ if(headlights)for(const side of roadLampSides){const lit=roadHeadlightLit(headlights,side);rows.push({key:'lamp-'+side,label:roadHeadlightLabel(side),kind:'lamp',value:headlights[side],lit,symptom:headlights[side]<15?'Лампа разрушена':headlights.on&&!lit?'Нет питания':headlights[side]<65?'Ослабленный свет':undefined})}
+ return {headlights,rows,temperature:Math.round(coolingTemperature(w)),blocked:vanHeatLocked(w)}
 }

@@ -1,3 +1,4 @@
+import {vanHeadlightRead,vanHeadlightPoint} from './worldgen/van-headlights.ts'
 import {roadDoor,roadDoorPanel} from './worldgen/road-door-geometry.ts'
 import {vehicleActorCompositor,vehicleActorLayer,addVehicleActorMask,type VehicleActorLayer} from './vehicle-actor-depth.ts'
 import {anyRoadPanelToken} from './inventory/road-service-panel.ts'
@@ -85,8 +86,8 @@ import {objectiveDefault} from './hud/objective.ts'
 import {weatherSampler} from './survival/weather.ts'
 import {makePrecipitation,underRoofDrop} from './worldgen/weather-render.ts'
 import {makeAmbientLight,ambientDarkness,type Beam} from './worldgen/daylight.ts'
-import {roadHeadlightRead,roadLampSides} from './worldgen/road-headlights.ts'
-import {makeRoadHeadlightArt} from './worldgen/road-headlight-art.ts'
+import {roadHeadlightRead,roadLampSides,roadHeadlightStrength} from './worldgen/road-headlights.ts'
+import {makeRoadHeadlightArt,makeVehicleHeadlightArt} from './worldgen/road-headlight-art.ts'
 import {outlinePath,orientedBox} from './worldgen/shape.ts'
 import {corners,world as interiorWorld} from './interiors/geometry.ts'
 import {infectedRenderer} from './infected/art.ts'
@@ -127,7 +128,7 @@ $('scale').onclick=()=>textSize(!document.body.classList.contains('large'))
 const slot=new URLSearchParams(location.search).get('player')
 const id=slot?(localStorage['after-'+slot]??=newId()):(sessionStorage.player??=newId())
 const bindings=inputBindings(id,localStorage)
-const skySample=weatherSampler(),precipitation=makePrecipitation(),paintAmbient=makeAmbientLight(),roadHeadlightArt=makeRoadHeadlightArt()
+const skySample=weatherSampler(),precipitation=makePrecipitation(),paintAmbient=makeAmbientLight(),vehicleHeadlightArt=makeVehicleHeadlightArt(),roadHeadlightArt=makeRoadHeadlightArt(vehicleHeadlightArt)
 let w:World&{roomCapacity?:number,inputAck?:number,motionGrant?:MotionGrant},ws:WebSocket,ac:AudioContext,angle=0,bag=false,zoom=21
 let mouse={x:0,y:0},aiming=false,lastAimSent=0
 let controlSeq=0,lastControlPacket:object|undefined
@@ -994,6 +995,8 @@ function drawFrame(updateHud:boolean){
  const b=w.campaign.cargo
  box(b.x,b.y,.65,.42,.7,'#ffd267','#9a532b','#d58d49')
  }
+ const vanLightRead=w.geo?vanHeadlightRead(w):undefined,vanSite=w.sites[1]
+ const vanLightPose=vanLightRead?.lit&&dist(vanSite,p)<=rad+20&&sameDeck(vanSite,p)?renderPoint(vanSite):undefined
  const headlightPoses: {vehicle:NonNullable<typeof w.roadVehicles>[number],read:ReturnType<typeof roadHeadlightRead>}[]=[]
  for(const v of w.roadVehicles??[]){
  if(dist(v,p)>rad+20||!sameDeck(v,p))continue
@@ -1027,7 +1030,7 @@ function drawFrame(updateHud:boolean){
  c.save()
  const clipped=clipVehicleBehindExteriors(c,vehicleOccluders,xy,{x:vx,y:vy,frontDepth:xy(front.x,front.y)[1]},k)
  const occupants=Object.fromEntries(([0,1,2] as VanSeat[]).flatMap(seat=>{const actor=w.players[seatOccupant(w,seat)];return actor?.online&&!actor.vital.deceased?[[seat,{look:actor.profile.look,clothing:actor.clothing}]]:[]}))
- vehicleActorArt.paint(c,localDepth,g=>paintVehicle(g,vx,vy,k,angle,{powered:w.fixed,yaw,cargoOpen:w.vehicleStatus?.cargoOpen,hoodOpen:w.vehicleStatus?.hoodOpen,frontBody:w.vehicleStatus?.frontBody,windows:w.vehicleStatus?.windows,wheelLooks:w.vehicleStatus?.wheelLooks,steer:steerArt.look('van'),occupants}))
+ vehicleActorArt.paint(c,localDepth,g=>paintVehicle(g,vx,vy,k,angle,{powered:w.fixed,yaw,headlights:vanLightRead,cargoOpen:w.vehicleStatus?.cargoOpen,hoodOpen:w.vehicleStatus?.hoodOpen,frontBody:w.vehicleStatus?.frontBody,windows:w.vehicleStatus?.windows,wheelLooks:w.vehicleStatus?.wheelLooks,steer:steerArt.look('van'),occupants}))
  c.restore()
  const [u,v]=xy(x,y,2.7),speed=s.speed??0
  const occupancy=w.geo?' · '+vanCount(w)+'/'+vanCapacity:''
@@ -1256,7 +1259,10 @@ function drawFrame(updateHud:boolean){
   }
   g.clip('evenodd')
  }):undefined
- const beams:Beam[]=[];if(scene&&ambientDarkness(w.t,sky.precip)>.02)for(const q of headlightPoses)for(const side of roadLampSides){const beam=roadHeadlightArt(scene,w,q.vehicle,side,q.read,xy);if(beam)beams.push(beam)}
+ const beams:Beam[]=[];if(scene&&ambientDarkness(w.t,sky.precip)>.02){
+ for(const q of headlightPoses)for(const side of roadLampSides){const beam=roadHeadlightArt(scene,w,q.vehicle,side,q.read,xy);if(beam)beams.push(beam)}
+ if(vanLightPose&&vanLightRead)for(const side of roadLampSides){const yaw=vanLightPose.motion?.yaw??vanSite.yaw??0,origin=vanHeadlightPoint({...vanSite,x:vanLightPose.x,y:vanLightPose.y,yaw},side),beam=vehicleHeadlightArt(scene,w,'van/'+side,origin,yaw,roadHeadlightStrength(vanLightRead,side),xy);if(beam)beams.push(beam)}
+ }
  paintAmbient(c,w.t,sky.precip,p.light?{x:W/2,y:H/2,radius:k*8,clip:clipOccupied||clipOutdoor||undefined}:undefined,
   occupiedPlan&&occupiedPlan.id===w.sites[0].plan&&w.lamps&&w.charge>0?{clip:g=>{outlinePath(g,occupiedPlan.shape,xy);g.clip('evenodd')}}:undefined,beams)
  paintLabels()

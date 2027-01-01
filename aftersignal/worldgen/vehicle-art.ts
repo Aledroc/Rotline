@@ -18,7 +18,7 @@ type V=[number,number,number]
 type S=[number,number]
 type Facet=RoadFacet
 type Surface=CanvasRenderingContext2D|OffscreenCanvasRenderingContext2D
-export type VehicleVisualState={powered:boolean,yaw?:number,cargoOpen?:boolean,hoodOpen?:boolean,frontBody?:number,windows?:VanWindowsRead,wheelLooks?:VanWheelLooks,steer?:SteerLook,occupants?:VanOccupants}
+export type VehicleVisualState={headlights?:RoadHeadlightRead,powered:boolean,yaw?:number,cargoOpen?:boolean,hoodOpen?:boolean,frontBody?:number,windows?:VanWindowsRead,wheelLooks?:VanWheelLooks,steer?:SteerLook,occupants?:VanOccupants}
 export const vanBounds={halfLength:2.4,halfWidth:1.04,height:2.08} as const
 const ink='#263336',rubber='#242b2b',glass='#334f54'
 const faceA='#8c9a8b',faceB='#697972',roof='#c6c6b3',trim='#4d5e59'
@@ -57,7 +57,7 @@ function steerFront(facets:Facet[],first:number,axle:number,centreY:number,look:
  }
 }
 
-function model(powered:boolean,cargoOpen=false,damage=0,panes:[number,number]=[0,0],wheels:VanWheelLooks=normalWheels,steer:SteerLook=0,hoodOpen=false):Facet[]{
+function model(powered:boolean,cargoOpen=false,damage=0,panes:[number,number]=[0,0],wheels:VanWheelLooks=normalWheels,steer:SteerLook=0,hoodOpen=false,headlights?:RoadHeadlightRead):Facet[]{
  const M:Facet[]=[],P=(p:V[],n:V,col:string,g=1,e=ink,w=.045)=>add(M,p,n,col,g,e,w)
  // Closed chassis with separate rubber tyres and bumper/valance. Front/rear
  // taper inside the same authoritative collision rectangle.
@@ -168,9 +168,12 @@ function model(powered:boolean,cargoOpen=false,damage=0,panes:[number,number]=[0
  cl(2.4,[[-.14,.704],[.14,.704]],front,'#696c62',.023)
  for(const side of [-1,1]){
   const lamp=[.60,.91].map(y=>y*side).sort((a,b)=>a-b)
-  cp(2.391,[[lamp[0],.79],[lamp[1],.79],[lamp[1],1.008],[lamp[0],1.021]],front,powered?'#f8e6ab':'#b0b4a1',3,'#414943',.032)
-  cl(2.397,[[lamp[0]+.035,.85],[lamp[1]-.035,.85]],front,powered?'#fff5cd':'#7b8b83',.035)
-  cl(2.399,[[lamp[0]+.027,.968],[lamp[1]-.027,.963]],front,powered?'#fff5da':'#ced0b9',.026)
+  const look=roadHeadlightLook(headlights,side===1?'left':'right',powered),lit=look===2||look===3
+  cp(2.391,[[lamp[0],.79],[lamp[1],.79],[lamp[1],1.008],[lamp[0],1.021]],front,look===4?'#34413d':look===3?'#d9c58b':lit?'#f8e6ab':'#b0b4a1',3,'#414943',.032)
+  cl(2.397,[[lamp[0]+.035,.85],[lamp[1]-.035,.85]],front,look===4?'#6c7770':lit?'#fff5cd':'#7b8b83',.035)
+  if(look!==4)cl(2.399,[[lamp[0]+.027,.968],[lamp[1]-.027,.963]],front,lit?'#fff5da':'#ced0b9',.026)
+  if(look===1||look===3||look===4){const x=lamp[0];cl(2.402,[[x+.06,1.008],[x+.16,.90],[x+.25,.98]],front,'#424e47',.018);cl(2.403,[[x+.16,.90],[x+.12,.81]],front,look===4?'#858d82':'#d7d4be',.017)}
+  if(look===4)cp(2.404,[[lamp[0]+.14,.86],[lamp[0]+.19,.88],[lamp[0]+.21,.95],[lamp[0]+.15,.94]],front,'#252e2c',4,'#59645c',.015)
  }
  cp(-2.345,[[-.99,.53],[.99,.53],[.99,1.87],[.85,1.98],[-.85,1.98],[-.99,1.87]],back,faceB)
  for(const side of [-1,1]){
@@ -307,8 +310,10 @@ function renderView(g:Surface,facets:Facet[],view:number){
   if(f.weight>0&&f.edge){g.strokeStyle=f.edge;g.lineWidth=f.weight;g.stroke()}
  }
 }
-function sprite(view:number,powered:boolean,cargoOpen:boolean,damage:number,panes:[number,number],wheels:VanWheelLooks,steer:SteerLook,hoodOpen=false){
- const wheelKey=wheels.join(''),steerKey=(steer?':steer'+steer:'')+(hoodOpen?':hood':'')
+function sprite(view:number,powered:boolean,cargoOpen:boolean,damage:number,panes:[number,number],wheels:VanWheelLooks,steer:SteerLook,hoodOpen=false,headlights?:RoadHeadlightRead){
+ const left=roadHeadlightLook(headlights,'left',powered),right=roadHeadlightLook(headlights,'right',powered)
+ if(left===right&&(left===0||left===2)){powered=left===2;headlights=undefined}
+ const lampKey=roadHeadlightArtKey(headlights),wheelKey=wheels.join(''),steerKey=(steer?':steer'+steer:'')+(hoodOpen?':hood':'')+lampKey
  const key=view+':'+Number(powered)+':'+Number(cargoOpen)+':'+damage+':'+panes.join('')+':'+wheelKey+steerKey,stored=sprites.get(key)
  if(stored){sprites.delete(key);sprites.set(key,stored);return stored}
  const w=cargoOpen?openWidth:width
@@ -317,8 +322,8 @@ function sprite(view:number,powered:boolean,cargoOpen:boolean,damage:number,pane
  if(!g)return
  g.translate(w/2,oy);g.scale(density,density)
  const index=(cargoOpen?2:0)+Number(powered),variant=index+':'+damage+':'+panes.join('')+':'+wheelKey+steerKey
- let geometry=damage||panes[0]||panes[1]||wheelKey!=='0000'||steer||hoodOpen?damagedModels.get(variant):models[index]
- if(!geometry){geometry=model(powered,cargoOpen,damage,panes,wheels,steer,hoodOpen);if(damagedModels.size>=16)damagedModels.delete(damagedModels.keys().next().value!);damagedModels.set(variant,geometry)}
+ let geometry=damage||panes[0]||panes[1]||wheelKey!=='0000'||steer||hoodOpen||headlights?damagedModels.get(variant):models[index]
+ if(!geometry){geometry=model(powered,cargoOpen,damage,panes,wheels,steer,hoodOpen,headlights);if(damagedModels.size>=16)damagedModels.delete(damagedModels.keys().next().value!);damagedModels.set(variant,geometry)}
  renderView(g,geometry,view)
  if(sprites.size>=cacheMax)sprites.delete(sprites.keys().next().value!)
  sprites.set(key,b)
@@ -330,7 +335,7 @@ export function paintVehicle(c:CanvasRenderingContext2D,x:number,y:number,zoom:n
  const view=turnIndex(visual.yaw??0,camera)
  const condition=visual.frontBody??100,damage=condition<80?2:condition<95?1:0
  const wheels=visual.wheelLooks?.length===4&&visual.wheelLooks.every(n=>n===0||n===1||n===2)?visual.wheelLooks:normalWheels
- const b=sprite(view,visual.powered,!!visual.cargoOpen,damage,[vanWindowLook(visual.windows?.left),vanWindowLook(visual.windows?.right)],wheels,steerBand(visual.steer),!!visual.hoodOpen)
+ const b=sprite(view,visual.powered,!!visual.cargoOpen,damage,[vanWindowLook(visual.windows?.left),vanWindowLook(visual.windows?.right)],wheels,steerBand(visual.steer),!!visual.hoodOpen,visual.headlights)
  if(!b)return
  const off=zoom/density,a=view*tau/viewCount,s=Math.sin(a),v=Math.cos(a)
  const ground=(x:number,y:number):S=>[zoom*((v+s)*x+(v-s)*y),zoom*((v-s)*x-(v+s)*y)*.5]

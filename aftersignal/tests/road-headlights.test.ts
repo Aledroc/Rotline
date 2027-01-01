@@ -1,3 +1,4 @@
+import {vanHeadlightPart} from '../worldgen/van-headlights.ts'
 import {tickHour} from '../inventory/catalog.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -24,7 +25,7 @@ function room(w:ReturnType<typeof roadHeadlightFixture>['world'],id:string,op:st
 const close=(a:number,b:number)=>assert.ok(Math.abs(a-b)<1e-8,`${a} vs ${b}`)
 
 test('all 22 actual independent mounted headlight lamps, old saves additive off, no previous charge or part mutation and sparse public',()=>{
- const {world:w,scene}=roadHeadlightFixture(['p','q']),s=w.store!,fleet=w.roadVehicles!,ids=new Set<string>();assert.equal(fleet.length,11);const priorVanLamp=issue(s,s.roots['van/installed'],'auto_19');priorVanLamp.durability=64;s.equipment.auto_19=priorVanLamp.id
+ const {world:w,scene}=roadHeadlightFixture(['p','q']),s=w.store!,fleet=w.roadVehicles!,ids=new Set<string>();assert.equal(fleet.length,11);const priorVanLamp=vanHeadlightPart(s,'left')!;priorVanLamp.durability=64
  for(const v of fleet){for(const side of roadLampSides){const p=roadHeadlightPart(s,v,side)!;assert.ok(p&&p.definitionId==='auto_19'&&p.parent===roadHeadlightKey(v.id)&&!ids.has(p.id));ids.add(p.id)}assert.deepEqual(roadHeadlightRead(w,v),{on:false,left:100,right:100,lit:0,generation:0});assert.equal(roadHeadlightPublic(w,v),undefined)}assert.equal(ids.size,22);assert.ok(validRoadHeadlights(s))
  const old=JSON.parse(JSON.stringify(w));for(const id of ids)delete old.store.items[id];for(const v of fleet)delete old.store.roots[roadHeadlightKey(v.id)];delete old.store.roadHeadlights;const prior=Object.keys(old.store.items),poses=structuredClone(old.roadVehicles),parts=Object.fromEntries(Object.values(old.store.roots as Record<string,{kind:string,contents:string[]}>).filter(r=>r.kind==='installed').flatMap(r=>r.contents).map(id=>[id,structuredClone(old.store.items[id])])),van=structuredClone(old.store.van)
  const saved=restore(old,w.region,scene),r=saved.store!;assert.deepEqual(saved.roadVehicles,poses);assert.deepEqual(r.van,van);assert.equal(r.equipment.auto_19,priorVanLamp.id);assert.equal(r.items[priorVanLamp.id].durability,64);for(const id of prior)assert.ok(r.items[id]);for(const [id,part] of Object.entries(parts))assert.deepEqual(r.items[id],part);assert.equal(Object.keys(r.items).length,prior.length+22);const before=JSON.stringify(r);initializeRoadHeadlights(saved);assert.equal(JSON.stringify(r),before);assert.ok(verify(r));const pub=JSON.parse(commonFrame(saved)+'}');assert.ok(pub.roadVehicles.every((v:{headlights?:unknown})=>!v.headlights));for(const mounted of Object.values(r.roadHeadlights!))for(const side of roadLampSides)assert.ok(!JSON.stringify(pub).includes('"'+mounted[side]+'"'))

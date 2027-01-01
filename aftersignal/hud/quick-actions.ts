@@ -1,3 +1,5 @@
+import {reachableVanHeadlight,vanHeadlightSwitchReach} from '../inventory/van-headlight-service.ts'
+import {vanHeadlightOptions} from '../interiors/actions.ts'
 import {reachableRoadHeadlight} from '../inventory/road-headlight-service.ts'
 import {reachableRoadRearGlass} from '../inventory/road-rear-glass-service.ts'
 import {reachableRoadFrontGlass} from '../inventory/road-front-glass-service.ts'
@@ -54,9 +56,9 @@ const dataKey=(v:QuickOption)=>JSON.stringify([v.id,v.reason??'',v.action??null]
 export const quickIdentity=dataKey
 export function quickOptions(w:World,id:string,view:InventoryView|undefined,hoodNear:boolean,page?:QuickPage):QuickView{
  const p=w.players[id],van=w.sites[1],seated=inVan(w,id),same=(p.level??0)===(van.level??0)&&(p.track?.deck??0)===(van.track?.deck??0)
- const near=seated||same&&distance(p,van)<3.2&&visible(w,p,van),parked=!w.driver&&Math.abs(van.speed??0)<=.05
+ const vanLamp=reachableVanHeadlight(w,id),vanLightSwitch=vanHeadlightSwitchReach(w,id),near=seated||!!vanLamp||vanLightSwitch||same&&distance(p,van)<3.2&&visible(w,p,van),parked=!w.driver&&Math.abs(van.speed??0)<=.05
  const road=nearRoadVehicle(w,id)
- if(road){
+ if(road&&!seated&&!vanLamp&&!vanLightSwitch){
   const inside=!!roadSeat(w,id),ticket=quickVehicleInteraction(w,id)
   const seat:QuickOption=ticket?{id:'seat',icon:inside?'exit':road.locked?'lock':'seat',label:inside?'Выйти':road.locked?(ticket.reason?'Заперт':'Отпереть'):ticket.label.includes('пассажиром')?'Пассажир':'За руль',detail:ticket.label,reason:ticket.reason,action:ticket.reason?undefined:{kind:'vehicle',ticket}}:unavailable('Сесть','seat','seat','Подойдите к двери')
   const refuel=pumpOptions(w,id).find(o=>o.op==='road-refuel:'+road.id)
@@ -168,7 +170,10 @@ export function quickOptions(w:World,id:string,view:InventoryView|undefined,hood
   const cargoAt=(key:string)=>!!view&&(view.roots.some(r=>r.kind==='vehicle'&&r.id===key&&!r.unavailable)||view.contacts.some(c=>c.id===key&&!c.reason))
   const cargo=cargoAt('van/trunk'),glove=cargoAt('van/glove')
   const trunk:QuickOption={id:'cargo',icon:'cargo',label:!cargo&&glove?'Бардачок':'Багажник',detail:cargo?'Задние двери · 540 л':glove?'Передняя боковая дверь':'Физические грузовые отделения',reason:seated?'Сначала выйдите':!parked?'Остановите фургон и выйдите':locked?'Фургон заперт':notRead??(!cargo&&!glove?'Подойдите к задним дверям или бардачку':undefined),action:{kind:'cargo'}}
-  return {title:'ФУРГОН',subtitle:locked?'Фургон заперт':tank!==undefined?'Бензин '+fuelLitres(tank)+' / 55 л':'Транспорт рядом',options:[seatOption,hood,...(vanHoodOpen(w)?[closeHood]:[]),fuel,stationOption,fill,trunk]}
+  const lights:QuickOption[]=vanHeadlightOptions(w,id).map(o=>({id:o.op,icon:'light',label:o.label,detail:o.tool??o.object,reason:o.reason,action:!o.reason?{kind:'room',intent:exactIntentOf(o)}:undefined}))
+  const lamp=view?.vanHeadlight
+  if(!seated&&lamp&&vanLamp?.side===lamp.side){const tool=privateItems.some(x=>x.v.definitionId==='tools_02'),spare=privateItems.filter(x=>x.v.definitionId==='auto_19'&&x.v.durability>lamp.condition).sort((a,b)=>b.v.durability-a.v.durability)[0],reason=lamp.on?'Выключите фары':lamp.condition===100?'Лампа исправна':!tool?'Нужна отвёртка':!spare?'Нужна исправная лампа фары':held(spare);lights.push({id:'van-lamp-replace',icon:'light',label:lamp.label+' · '+lamp.condition+'%',detail:spare?'Физическая замена на '+Math.floor(spare.v.durability)+'%':lamp.label,reason,action:!reason&&spare?item(spare,'UseItem',lamp.option):undefined})}
+  return {title:'ФУРГОН',subtitle:locked?'Фургон заперт':tank!==undefined?'Бензин '+fuelLitres(tank)+' / 55 л':'Транспорт рядом',options:[seatOption,hood,...(vanHoodOpen(w)?[closeHood]:[]),fuel,stationOption,fill,trunk,...lights]}
  }
  return {title:'БЫСТРЫЕ ДЕЙСТВИЯ',subtitle:'Личные вещи и местные ресурсы',options:[
   qualified({id:'drink',icon:'water',label:'Выпить',detail:water?definition(water.v.definitionId).name+' · '+fuelLitres(water.v.fluid!.ml)+' чистой воды':'100 мл из своей ёмкости',action:water?item(water):undefined},p.water>=100?'Жажды нет':notRead??(!water?'Нет доступной чистой воды':held(water))),
