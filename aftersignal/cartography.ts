@@ -57,11 +57,21 @@ export function previewPoint(x:number,y:number,quarter:number,zoom:number,centre
  const k=zoom*600/2048,a=quarter*Math.PI/2,dx=(x-300)/k,dy=(y-300)/k
  return {x:centre.x+dx*Math.cos(a)+dy*Math.sin(a),y:centre.y+dx*Math.sin(a)-dy*Math.cos(a)}
 }
-/** Native preview is a single fixed district; never pan its viewport into
- * blank space. For other parts of a city, use the separate geographic view. */
+/** Never reveal blank space outside the actual bounded native district. */
 export function clampPreviewCentre(p:XY,zoom:number):XY{
  const edge=1024/Math.max(1,zoom),clamp=(n:number)=>Math.max(edge,Math.min(2048-edge,n))
  return {x:clamp(p.x),y:clamp(p.y)}
+}
+/** Preserve the exact unclamped intent separately from the visible centre.
+ * The 600-unit canvas makes the release threshold independent of map zoom,
+ * rotation and physical CSS/dialog size. No source request while dragging. */
+export const previewEdgeThreshold=60
+export function panPreview(origin:XY,dx:number,dy:number,quarter:number,zoom:number){
+ const shift=previewPoint(300+dx,300+dy,quarter,zoom,origin)
+ const wanted={x:2*origin.x-shift.x,y:2*origin.y-shift.y}
+ const centre=clampPreviewCentre(wanted,zoom)
+ const overflow=distance(wanted,centre)*zoom*600/2048
+ return {wanted,centre,beyond:overflow>=previewEdgeThreshold}
 }
 export function paintPreview(c:Context,map:Overview,quarter:number,zoom:number,centre:XY={x:1024,y:1024},selection?:{index:number,near:XY}){
  c.save()
