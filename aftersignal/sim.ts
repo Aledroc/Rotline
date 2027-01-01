@@ -876,7 +876,7 @@ export function tick(w:World,inputs:Map<string,Input>,detail?:SimDetail){
  const initialOccupants=playerEntries.length>=8&&w.mobs.length>=8&&(w.roadVehicles?.length??0)>=4?initialMobVehicleOccupants(w):undefined
  const senseRoster=w.geo?createSenseRoster(playerEntries):undefined
  const visionScene=w.geo&&typeof process!=='undefined'&&process.env.ROTLINE_VISION_EXACT!=='0'?sceneOf(w):undefined
- const visionGeometry=visionScene?newVisionMemo(visionScene,playerEntries.map(([,p])=>p)):undefined
+ const visionGeometry=visionScene?newVisionMemo(visionScene,playerEntries.map(([,p])=>p),process.env.ROTLINE_VISION_TIGHT_RAY!=='0'):undefined
  const sightRange=w.geo?infectedSightRange(w):undefined
  let crowd:CrowdGrid|undefined
  for(const z of w.mobs){

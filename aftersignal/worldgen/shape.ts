@@ -64,6 +64,22 @@ export function intersects(a:XY,b:XY,c:XY,d:XY){
     Math.max(c.x,d.x)<Math.min(a.x,b.x)||Math.max(c.y,d.y)<Math.min(a.y,b.y))return false
  return turn(a,b,c)*turn(a,b,d)<=0&&turn(c,d,a)*turn(c,d,b)<=0
 }
+/** Exact segment crossing AFTER an inclusive, unpadded AABB overlap
+ * has already been established from the actual endpoints. Reuse only the
+ * ray's original IEEE arithmetic; no quantization or endpoint movement.
+ * Unknown/nonfinite ray coordinates retain the ordinary intersection path. */
+export function preparedRayCrossing(a:XY,b:XY){
+ const ax=a.x,ay=a.y,bx=b.x,by=b.y
+ if(!Number.isFinite(ax)||!Number.isFinite(ay)||!Number.isFinite(bx)||!Number.isFinite(by))return
+ const dx=bx-ax,dy=by-ay
+ return (c:XY,d:XY)=>{
+  const cx=c.x,cy=c.y,ex=d.x,ey=d.y
+  // Keep the original <=0 test, including NaN/degenerate/collinear behavior.
+  if(!((dx*(cy-ay)-dy*(cx-ax))*(dx*(ey-ay)-dy*(ex-ax))<=0))return false
+  const ux=ex-cx,uy=ey-cy
+  return (ux*(ay-cy)-uy*(ax-cx))*(ux*(by-cy)-uy*(bx-cx))<=0
+ }
+}
 export function segmentDistance2(a:XY,b:XY,c:XY,d:XY){
  if(intersects(a,b,c,d))return 0
  return Math.min(distance2(a,c,d),distance2(b,c,d),distance2(c,a,b),distance2(d,a,b))

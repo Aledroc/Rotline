@@ -4,7 +4,7 @@ import {floorOf} from '../interiors/layout.ts'
 import {INTERIOR_VERSION,LEGACY_INTERIOR_VERSION,validInteriorVersion,type InteriorVersion} from '../interiors/model.ts'
 import {obstructed} from '../interiors/navigation.ts'
 import {byId,cells,around,contains,between,distance,grow,SpatialIndex,type Bounds,type XY} from './spatial.ts'
-import {inShape,segmentDistance2,orientedBox,edges,intersects,lerp,offset,nearest,distance2,type Shape,type Edge} from './shape.ts'
+import {inShape,segmentDistance2,orientedBox,edges,intersects,preparedRayCrossing,lerp,offset,nearest,distance2,type Shape,type Edge} from './shape.ts'
 import {roadBox,type Road} from './roads.ts'
 import type {Solid} from './solids.ts'
 import type {Mask} from './osm.ts'
@@ -167,9 +167,9 @@ export const blocking=(w:GeoWorld,p:Piece,kind:Passage,scene:Scene)=>{
  * still run through blocking for every ray. Ephemeral shoulder rays are
  * not actor identities and do not allocate memo rows. */
 type VisionPoint={x:number,y:number,level:number,entries:Map<Plan,boolean>}
-export type VisionMemo={scene:Scene,actors:WeakSet<Position>,points:WeakMap<Position,VisionPoint>}
-export function newVisionMemo(scene:Scene,actors:readonly Position[]):VisionMemo{
- return {scene,actors:new WeakSet(actors),points:new WeakMap()}
+export type VisionMemo={scene:Scene,actors:WeakSet<Position>,points:WeakMap<Position,VisionPoint>,tightWalls:boolean}
+export function newVisionMemo(scene:Scene,actors:readonly Position[],tightWalls=false):VisionMemo{
+ return {scene,actors:new WeakSet(actors),points:new WeakMap(),tightWalls}
 }
 function pointInPlan(memo:VisionMemo,p:Position,plan:Plan){
  if(!memo.actors.has(p))return inShape(p,plan.shape)
@@ -189,7 +189,7 @@ function pointInPlan(memo:VisionMemo,p:Position,plan:Plan){
 export function traversable(scene:Scene,w:GeoWorld,a:Position,b:Position,kind:Passage='walk',ignore='',visionMemo?:VisionMemo){
  if(levelOf(a)!==levelOf(b)||(a.track?.deck??0)!==(b.track?.deck??0))return false
  const level=levelOf(a),r=kind==='walk'||kind==='unlocked'?.32:kind==='cart'?.45:kind==='car'?1.5:0
- const area=grow(between(a,b),r+.09)
+ const rayBox=between(a,b),area=grow(rayBox,r+.09)
  if(!onMap(scene,b,r))return false
  if(a.track&&b.track)return true
  if(r>0){
@@ -210,19 +210,26 @@ export function traversable(scene:Scene,w:GeoWorld,a:Position,b:Position,kind:Pa
  // owning plan and matching level. Reuse an *actual intersecting, passable*
  // aperture observed in this same ray instead of rescanning plan.walls.
  const exact=kind==='vision'&&!ignore&&visionMemo?.scene===scene&&exactVisionOwners.get(scene)&&w.geo?.interiors?visionMemo:undefined
+ // Scene segments have exact between(a,b) bounds and SpatialIndex.add
+ // expands their membership by .001 on both sides of grid boundaries.
+ // Any actual ray intersection is in the CLOSED unpadded ray AABB; even
+ // point/gridline/endpoint contacts remain candidates. Use the tight wall
+ // query only for this verified exact vision path. The original enlarged
+ // plan/interior query and every mutable blocking/aperture check stay exact.
+ const crossing=exact?.tightWalls?preparedRayCrossing(a,b):undefined
  let crossed:Set<string>|undefined
  const wallBlocks=(s:Segment)=>{
   if(s.level!==level||s.id===ignore)return false
   if(!r){
    if(!exact)return intersects(a,b,s.a,s.b)&&blocking(w,s,kind,scene)
-   if(!intersects(a,b,s.a,s.b))return false
+   if(!(crossing?crossing(s.a,s.b):intersects(a,b,s.a,s.b)))return false
    if(blocking(w,s,kind,scene))return true
    if(exact&&s.kind!=='wall')(crossed??=new Set()).add(s.owner)
    return false
   }
   return blocking(w,s,kind,scene)&&segmentDistance2(a,b,s.a,s.b)<(r+(s.kind==='inside'?.05:.09))**2-1e-8
  }
- if(exact?scene.walls.someStaticLevel(area,level,wallBlocks):scene.walls.some(area,wallBlocks))return false
+ if(exact?scene.walls.someStaticLevel(crossing?rayBox:area,level,wallBlocks):scene.walls.some(area,wallBlocks))return false
  if(w.geo?.interiors&&kind!=='car'&&scene.index.some(area,plan=>{
   if(plan.level!==level)return false
   const inA=exact?pointInPlan(exact,a,plan):inShape(a,plan.shape),inB=exact?pointInPlan(exact,b,plan):inShape(b,plan.shape)

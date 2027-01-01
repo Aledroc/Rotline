@@ -47,7 +47,7 @@ import {makeSimDetail,simStages} from './profiling/sim-detail.ts'
 import {FrameFlow} from './network/frame-flow.ts'
 import {roomSnapshots} from './network/snapshots.ts'
 import {posePrefix,poseRequested} from './network/pose-snapshots.ts'
-import {columnPrefix,columnSnapshots,columnsRequested,columnsXorRequested} from './network/column-snapshots.ts'
+import {columnPrefix,columnSnapshots,columnsRequested} from './network/column-snapshots.ts'
 import {interestGroups,roomInterests,selectInterest,type InterestViewer} from './network/interest.ts'
 import {periodicCheckpoints} from './persistence/checkpoints.ts'
 import {checkpointMask} from './profiling/checkpoint-causes.ts'
@@ -186,7 +186,6 @@ const flowClients=new Map<import('ws').WebSocket,FrameFlow>()
 const compactClients=new WeakSet<import('ws').WebSocket>()
 const poseClients=new Set<import('ws').WebSocket>()
 const columnClients=new Set<import('ws').WebSocket>()
-const columnXorClients=new Set<import('ws').WebSocket>()
 const interestClients=new Set<import('ws').WebSocket>()
 const interestSent=new WeakMap<import('ws').WebSocket,string>()
 const interests=roomInterests()
@@ -244,7 +243,7 @@ function join(ws:import('ws').WebSocket,req:import('node:http').IncomingMessage,
  if(url.searchParams.get('snapshot')==='1'&&process.env.ROTLINE_SNAPSHOT_DELTA!=='0'){
   compactClients.add(ws)
   if(poseRequested(url.searchParams,process.env.ROTLINE_POSE_VECTOR==='1'))poseClients.add(ws)
-  if(columnsRequested(url.searchParams,process.env.ROTLINE_COLUMN_VECTOR==='1')){columnClients.add(ws);if(columnsXorRequested(url.searchParams,process.env.ROTLINE_COLUMN_XOR==='1'))columnXorClients.add(ws)}
+  if(columnsRequested(url.searchParams,process.env.ROTLINE_COLUMN_VECTOR==='1'))columnClients.add(ws)
   if(url.searchParams.get('flow')==='1'&&url.searchParams.get('control')==='2'&&process.env.ROTLINE_FRAME_FLOW!=='0')flowClients.set(ws,new FrameFlow())
   if(scene&&w.geo&&url.searchParams.get('aoi')==='1'&&process.env.ROTLINE_INTEREST_AOI!=='0')interestClients.add(ws)
  }
@@ -416,7 +415,7 @@ function join(ws:import('ws').WebSocket,req:import('node:http').IncomingMessage,
   return
  }
  })
- ws.once('close',()=>{if(clients.get(ws)!==id)return;parties.disconnect(ws);flowClients.delete(ws);poseClients.delete(ws);columnClients.delete(ws);columnXorClients.delete(ws);interestClients.delete(ws);interestSent.delete(ws);if(interestClients.size<2)interests.reset();if(motionClients.delete(ws))motionClientCount--;stopInventory(w,id);disconnect(w,id);clients.delete(ws);inputs.delete(id);p.online=false;p.aiming=false;p.wake=0;delete p.job;delete p.push;w.offers=w.offers.filter(o=>o.from!==id&&o.to!==id);dropCargo(w,id);if(w.driver===id)w.driver='';save();if(!clients.size)rooms.delete(key)})
+ ws.once('close',()=>{if(clients.get(ws)!==id)return;parties.disconnect(ws);flowClients.delete(ws);poseClients.delete(ws);columnClients.delete(ws);interestClients.delete(ws);interestSent.delete(ws);if(interestClients.size<2)interests.reset();if(motionClients.delete(ws))motionClientCount--;stopInventory(w,id);disconnect(w,id);clients.delete(ws);inputs.delete(id);p.online=false;p.aiming=false;p.wake=0;delete p.job;delete p.push;w.offers=w.offers.filter(o=>o.from!==id&&o.to!==id);dropCargo(w,id);if(w.driver===id)w.driver='';save();if(!clients.size)rooms.delete(key)})
 }
 function step(){
  if(!inputs.size)return
@@ -485,7 +484,7 @@ function step(){
  const snapshot=snapshots.capture(msg,w.t,compactEnabled,interestClients.size>1,flowClients.size>0)
  const poseSnapshot=projectedPose?(poseSnapshots??=roomSnapshots()).capture(projectedPose.common,w.t,true,false,false):undefined
  if(!poseSnapshot)poseSnapshots=undefined
- const columnSnapshot=projectedColumns?(numericSnapshots??=columnSnapshots()).capture(projectedColumns,w.t,columnXorClients.size>0):undefined
+ const columnSnapshot=projectedColumns?(numericSnapshots??=columnSnapshots()).capture(projectedColumns,w.t):undefined
  if(!columnSnapshot)numericSnapshots=undefined
  // A nonfinite/missing underlying coordinate cannot be represented. Send
  // an ordinary exact full frame, clear the per-connection base and resume
@@ -573,7 +572,7 @@ function step(){
   const delta=compactClients.has(ws)&&!columns&&(vector?poseSnapshot:snapshot)
   let prefix=(vector&&!poseSnapshot||columns&&!columnSnapshot)&&projectionFallback?projectionFallback:msg
   if(vector&&!poseSnapshot||columns&&!columnSnapshot)snapshotSent.delete(ws)
-  if(columns&&columnSnapshot)prefix=columnSnapshot.prefixFor(snapshotSent.get(ws),columnXorClients.has(ws))
+  if(columns&&columnSnapshot)prefix=columnSnapshot.prefixFor(snapshotSent.get(ws))
   else if(delta){
    const tick=snapshotSent.get(ws)
    if(vector)prefix=(delta.compactFor(tick)??delta.full)+projectedPose!.suffix

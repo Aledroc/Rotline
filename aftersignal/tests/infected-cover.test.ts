@@ -7,7 +7,7 @@ import {distance} from '../worldgen/spatial.ts'
 import {worldFrame} from '../inventory/public.ts'
 const f=coverFixture(['p']),{w,scene,cover,body}=f,p=w.players.p,day=w.t
 function observe(at:Position,crouch:number,night=false){Object.assign(p,at);p.motion.crouch=crouch;w.t=night?120*50:day;body.sight={yaw:Math.atan2(at.y-body.y,at.x-body.x),progress:{}};let detected=0;const actual=actualCoverage(w,body,p);let previous=0
- for(let n=1;n<=60;n++){w.t++;const who=detect(w,body,Object.entries(w.players),undefined,newVisionMemo(scene,[p]));if(who&&!detected){assert.equal(who,'p');detected=n}if(!previous)previous=body.sight.progress.p??0}
+ for(let n=1;n<=60;n++){w.t++;const who=detect(w,body,Object.entries(w.players),undefined,newVisionMemo(scene,[p],true));if(who&&!detected){assert.equal(who,'p');detected=n}if(!previous)previous=body.sight.progress.p??0}
  return {distance:distance(body,p),actual,crouch,night,detected,progress:body.sight.progress.p??0,initial:previous,last:body.sight.last}}
 test('Actual OSM shoulder-only partial cover is 65% after existing stance and daylight/night range; full and fully blocked rays retain behavior',()=>{
  assert.equal(partialCoverRange,.65);const far=observe(cover.far,0),near=observe(cover.near,0),full=observe(cover.full,0),hidden=observe(cover.hidden,0),crouchedFar=observe(cover.near,1),crouchedNear=observe(cover.crouchNear,1),crouchedFull=observe(cover.full,1),nightPartial=observe(cover.nightPartial,0,true),nightFull=observe(cover.nightFull,0,true)

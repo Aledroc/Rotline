@@ -165,7 +165,6 @@ const grantPrediction=predictionEnabled&&presentationProfile.get('prediction')==
 const interestEnabled=new URLSearchParams(location.search).get('aoi')==='1'
 const poseEnabled=presentationProfile.get('pose')==='1'&&!flowEnabled&&!interestEnabled
 const columnsEnabled=presentationProfile.get('columns')==='1'&&!poseEnabled&&!flowEnabled&&!interestEnabled
-const columnsXorEnabled=columnsEnabled&&presentationProfile.get('columnsXor')==='1'
 const predictor=localPrediction(),immediate=continuousPrediction()
 const localPredictor=grantPrediction?predictor:immediate
 const steerArt=vehicleSteering(),treadArt=vehicleTreads()
@@ -484,7 +483,7 @@ $('enter').onclick=async()=>{
  const region=selected(),epoch=recovery.begin(),landing=readLanding(localStorage,region)
  // Capture the exact world/profile once. A retry never changes region, role or
  // permissions and never resends an old action/receipt/held input.
- const url=(location.protocol==='https:'?'wss://':'ws://')+location.host+'/play?region='+encodeURIComponent(region)+'&id='+id+'&build='+roster.code()+rules.query()+'&control=2&snapshot=1'+(poseEnabled?'&pose=1':'')+(columnsEnabled?'&columns=1'+(columnsXorEnabled?'&columnsXor=1':''):'')+(flowEnabled?'&flow=1':'')+(grantPrediction?'&motion=1':'')+(interestEnabled?'&aoi=1':'')+(corpseEnabled?'&corpses=1':'')+(proof?'&auth=1':'')+(party.active()?'&party=1':'')+(landing?'&landing='+encodeURIComponent(landing.id):'')
+ const url=(location.protocol==='https:'?'wss://':'ws://')+location.host+'/play?region='+encodeURIComponent(region)+'&id='+id+'&build='+roster.code()+rules.query()+'&control=2&snapshot=1'+(poseEnabled?'&pose=1':'')+(columnsEnabled?'&columns=1':'')+(flowEnabled?'&flow=1':'')+(grantPrediction?'&motion=1':'')+(interestEnabled?'&aoi=1':'')+(corpseEnabled?'&corpses=1':'')+(proof?'&auth=1':'')+(party.active()?'&party=1':'')+(landing?'&landing='+encodeURIComponent(landing.id):'')
  connectSession(url,region,epoch,proof)
 }
 // Do not accept clicks until module initialization has installed the handler.
@@ -513,8 +512,7 @@ function connectSession(url:string,region:string,epoch:number,proof?:string){
  const socket=ws,watch=new ReceiveWatch(performance.now())
  if(proof)socket.onopen=()=>{if(!finished&&ws===socket&&recovery.active(epoch))socket.send(JSON.stringify({type:'ProfileProof',token:proof}))}
  const uiReceipts=new Set<string>()
- const refreshSnapshot=()=>{if(!finished&&socket.readyState===1)socket.send(JSON.stringify({type:'SnapshotRefresh'}))}
- const snapshots=columnsEnabled?columnSnapshotReader(refreshSnapshot,columnsXorEnabled):(poseEnabled?poseSnapshotReader:snapshotReader)(refreshSnapshot)
+ const snapshots=(columnsEnabled?columnSnapshotReader:poseEnabled?poseSnapshotReader:snapshotReader)(()=>{if(!finished&&socket.readyState===1)socket.send(JSON.stringify({type:'SnapshotRefresh'}))})
  const heartbeat=window.setInterval(()=>{
   if(finished||ws!==socket)return
   if(watch.pulse(performance.now(),document.hidden,recovery.established(epoch)?12000:30000)){finish(4000);return}

@@ -2,7 +2,6 @@
  * precision loss, recipients, cadence, commands, visibility or persistence
  * are changed. Ordinary RFC6902 handles every other field as before. */
 import {roomSnapshots,snapshotReader} from './snapshots.ts'
-import {encodeColumnXor,decodeColumnXor} from './column-xor.ts'
 type JsonObject=Record<string,any>
 type Value=number|null // null is an ABSENT optional field, never an actual null
 type Column=Value[]
@@ -25,9 +24,6 @@ const columnCount=groups.reduce((n,g)=>n+g.fields.length,0)
 const maxValues=16_384,maxRows=1024,historyDepth=12
 export function columnsRequested(query:URLSearchParams,enabled:boolean){
  return enabled&&query.get('snapshot')==='1'&&query.get('columns')==='1'&&query.get('pose')!=='1'&&query.get('flow')!=='1'&&query.get('aoi')!=='1'
-}
-export function columnsXorRequested(query:URLSearchParams,enabled:boolean){
- return enabled&&query.get('columnsXor')==='1'&&columnsRequested(query,true)
 }
 function identity(rows:JsonObject[],key:string){
  const ids:string[]=[],seen=new Set<string>()
@@ -102,7 +98,7 @@ const patchSuffix=(p:PatchColumn[])=>',"columnsV1":1,"columnDelta":'+JSON.string
 export function columnSnapshots(){
  const snapshots=roomSnapshots(),history=new Map<number,Vectors>()
  let last=-1
- function capture(v:ReturnType<typeof columnPrefix>,tick:number,xorEnabled=false){
+ function capture(v:ReturnType<typeof columnPrefix>,tick:number){
   if(!v){history.clear();snapshots.capture('',tick,false);last=-1;return}
   if(tick<=last)history.clear()
   last=tick
@@ -111,38 +107,15 @@ export function columnSnapshots(){
   history.set(tick,vectors)
   while(history.size>historyDepth)history.delete(history.keys().next().value!)
   const cache=new Map<number,string>()
-  // Ordinary column clients retain original bytes. An XOR-only recipient
-  // does not first stringify every decimal value merely to throw it away.
-  // Shared exact operation array remains available if a normal peer asks.
-  const xorParts=xorEnabled?new Map<number,{common:string,patch:PatchColumn[]|undefined,old:Vectors}>():undefined
-  const xorCache=xorEnabled?new Map<number,string>():undefined
   let suffix:string|undefined
   const full=()=>suffix??=fullSuffix(vectors)
-  const prefixFor=(base:number|undefined,wantsXor=false)=>{
+  const prefixFor=(base:number|undefined)=>{
    if(base===undefined)return room.full+full()
-   if(wantsXor){const cached=xorCache?.get(base);if(cached!==undefined)return cached}
-   let result=cache.get(base)
-   if(result!==undefined&&(!wantsXor||!xorCache))return result
-   let parts=xorParts?.get(base)
-   if(!parts){
-    const common=room.compactFor(base),old=history.get(base)
-    if(!common||!old)return room.full+full()
-    const patch=columnPatch(old,vectors)
-    parts={common,patch,old};xorParts?.set(base,parts)
-   }
-   if(wantsXor&&xorCache&&parts.patch){
-    // A few scalars cannot amortize the explicit metadata/base64 framing.
-    // Large exact temporal patches are the measured workload. Avoid the
-    // extra old decimal stringify in XOR-only rooms; no semantic change.
-    const values=parts.patch.reduce((n,[,mode,values])=>n+(mode===0?values.length:values.length/2),0)
-    if(values>=12){
-     const encoded=encodeColumnXor(parts.patch,parts.old.columns)
-     if(encoded){const candidate=parts.common+',"columnsV1":1,"columnXorV1":1,"columnXor":'+JSON.stringify(encoded);xorCache.set(base,candidate);return candidate}
-    }
-   }
-   if(result===undefined){result=parts.common+(parts.patch===undefined?full():patchSuffix(parts.patch));cache.set(base,result)}
-   if(wantsXor&&xorCache)xorCache.set(base,result)
-   return result
+   const cached=cache.get(base);if(cached!==undefined)return cached
+   const common=room.compactFor(base),old=history.get(base)
+   if(!common||!old)return room.full+full()
+   const patch=columnPatch(old,vectors)
+   const result=common+(patch===undefined?full():patchSuffix(patch));cache.set(base,result);return result
   }
   return {prefixFor,stats:room.stats}
  }
@@ -208,27 +181,25 @@ function overlay(frame:JsonObject,list:NonNullable<ReturnType<typeof roster>>,co
  }
  return true
 }
-export function columnSnapshotReader(requestRefresh:()=>void=()=>{},allowXor=false){
+export function columnSnapshotReader(requestRefresh:()=>void=()=>{}){
  let waiting=false,previous:(Vectors&{tick:number})|undefined,reader=snapshotReader(missing)
  function missing(){if(!waiting){waiting=true;requestRefresh()}return undefined}
  function invalidate(){reader=snapshotReader(missing);previous=undefined;return missing()}
  function read(raw:JsonObject){
   if(!object(raw))return invalidate()
-  const marked=has(raw,'columnsV1'),delta=has(raw,'snapshotPatch'),hasFull=has(raw,'columnFull'),hasPatch=has(raw,'columnDelta'),hasXor=has(raw,'columnXor'),markedXor=has(raw,'columnXorV1')
+  const marked=has(raw,'columnsV1'),delta=has(raw,'snapshotPatch'),hasFull=has(raw,'columnFull'),hasPatch=has(raw,'columnDelta')
   if(!marked){
-   if(hasFull||hasPatch||hasXor||markedXor||previous&&raw.snapshotV1===1&&delta)return invalidate()
+   if(hasFull||hasPatch||previous&&raw.snapshotV1===1&&delta)return invalidate()
    const result=reader.read(raw)
    if(result){previous=undefined;waiting=false}
    return result
   }
-  if(raw.columnsV1!==1||raw.snapshotV1!==1||Number(hasFull)+Number(hasPatch)+Number(hasXor)!==1||!delta&&!hasFull||delta&&!previous||
-     hasXor!==markedXor||hasXor&&(!allowXor||raw.columnXorV1!==1))return invalidate()
-  const {columnsV1,columnFull,columnDelta,columnXor,columnXorV1,...base}=raw,frame=reader.read(base)
+  if(raw.columnsV1!==1||raw.snapshotV1!==1||hasFull===hasPatch||!delta&&!hasFull||delta&&!previous)return invalidate()
+  const {columnsV1,columnFull,columnDelta,...base}=raw,frame=reader.read(base)
   if(!frame)return
-  if(has(frame,'columnsV1')||has(frame,'columnFull')||has(frame,'columnDelta')||has(frame,'columnXor')||has(frame,'columnXorV1'))return invalidate()
+  if(has(frame,'columnsV1')||has(frame,'columnFull')||has(frame,'columnDelta'))return invalidate()
   const list=roster(frame);if(!list)return invalidate()
-  const patch=hasXor&&previous?decodeColumnXor(columnXor,previous.columns):columnDelta
-  const columns=hasFull?validateFull(columnFull,list.shape):previous&&raw.snapshotBase===previous.tick?applyColumns(patch,previous,list.shape):undefined
+  const columns=hasFull?validateFull(columnFull,list.shape):previous&&raw.snapshotBase===previous.tick?applyColumns(columnDelta,previous,list.shape):undefined
   if(!columns||!overlay(frame,list,columns,delta))return invalidate()
   previous={columns,shape:list.shape,tick:frame.t};waiting=false;return frame
  }
