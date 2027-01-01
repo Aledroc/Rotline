@@ -87,7 +87,7 @@ import {advanceVanElectrical,batteryFailure,electricalStalled} from './worldgen/
 import {advanceVanCooling,vanHeatLocked} from './worldgen/van-cooling.ts'
 import {boardVan,boardPassenger,passengerReason,driveVan,leaveVan,parkVan,vanExitPoint,vanCrankToken,vanCrankPrompt} from './worldgen/van-control.ts'
 import {driveRoad,parkRoad,roadInteraction,spawnRoadVehicles,roadCrankToken,roadCrankPrompt} from './worldgen/road-control.ts'
-import {roadSeat,sameDeck,type RoadVehicle} from './worldgen/road-vehicle-state.ts'
+import {roadSeat,type RoadVehicle} from './worldgen/road-vehicle-state.ts'
 import {roleName} from './worldgen/roles.ts'
 import {stream} from './worldgen/spatial.ts'
 import type {RegionStream} from './worldgen/sync.ts'
@@ -938,7 +938,7 @@ export function tick(w:World,inputs:Map<string,Input>,detail?:SimDetail){
  if(detail)detail.mobPassage+=performance.now()-passageStart
  if(passage?.advanced)continue
  if(!p&&!passage?.point&&w.geo)reachedSound(w,z)
- const remembered=z.heard&&z.heard.until>w.t&&(z.heard.seq!==z.sight?.investigatedSeq||z.heard.gate||z.heard.steps||z.heard.finishPortal||z.heard.nextLevel!==undefined)&&(dist(z,z.heard)>.85||!sameDeck(z,z.heard))?z.heard:undefined
+ const remembered=z.heard&&z.heard.until>w.t&&(z.heard.seq!==z.sight?.investigatedSeq||z.heard.gate||z.heard.steps||z.heard.finishPortal||z.heard.nextLevel!==undefined)&&(dist(z,z.heard)>.85||((z.level??0)===(z.heard.level??0)&&(z.track?.deck??0)!==(z.heard.track?.deck??0)))?z.heard:undefined
  const legacy=!w.geo&&w.noise.end>w.t&&(w.noise.level??0)===(z.level??0)&&dist(w.noise,z)<28?w.noise:undefined
  const search=!p&&!remembered&&w.geo?(searchLastSeen(w,z)??(!passage?.point?searchHeard(w,z):undefined)):undefined
  const q=w.geo?p??passage?.point??remembered??search:legacy??p
@@ -949,7 +949,7 @@ export function tick(w:World,inputs:Map<string,Input>,detail?:SimDetail){
  if(q===p&&!z.cool&&!z.arms?.every(damage=>damage>=45)&&dist(z,p)<=1.25&&visible(w,z,p,false)){
  const dx=p.x-z.x,dy=p.y-z.y,len=Math.hypot(dx,dy)
  z.strike={start:w.t,target:focus!,x:len?dx/len:1,y:len?dy/len:0,hit:false}
- }else if(dist(z,q)>(passage?.point===q ? .16 : .85)||!sameDeck(z,q)){
+ }else if(dist(z,q)>(passage?.point===q ? .16 : .85)||((z.level??0)===(q.level??0)&&(z.track?.deck??0)!==(q.track?.deck??0))){
   const beforeX=z.x,beforeY=z.y
   const pathStart=detail?performance.now():0
   const heading=infectedDirection(w,z,q)
