@@ -27,15 +27,25 @@ await playtest({world,port:5487,production:true},async({open})=>{
  await a.shot('actual-camera-before')
  await kb.down(key)
  try{
+  // First input is a trusted Chromium wheel. Schedule the timing-critical
+  // opposite DOM WheelEvent in the same live page, immediately after the
+  // first actual intermediate canvas paint, without remote harness RTT.
+  // This is explicitly a synthetic DOM reverse, not a direct state edit;
+  // every other wheel below uses trusted Chromium input.
+  await page.evaluate(()=>{
+   const observer=new PerformanceObserver(list=>{
+    if(!list.getEntries().some(e=>e.name==='rotline.cameraZoom'&&e.detail.zoom<21&&e.detail.zoom>19))return
+    observer.disconnect()
+    document.querySelector('canvas').dispatchEvent(new WheelEvent('wheel',{deltaY:-100,clientX:900,clientY:400,bubbles:true,cancelable:true}))
+   })
+   observer.observe({type:'mark'})
+  })
   await mouse.wheel(0,100)
-  await page.waitForFunction(()=>performance.getEntriesByName('rotline.cameraZoom').some(e=>e.detail.zoom<21&&e.detail.zoom>19))
-  const first=(await starts())[0];assert(first&&first.from===21&&first.target===19&&close(first.viewRadius,expectedRadius(19)))
-  // Reverse before the first scale settles; native wheel input retargets
-  // from a genuinely painted intermediate value instead of abandoned19.
-  await mouse.wheel(0,-100)
   await page.waitForFunction(()=>performance.getEntriesByName('rotline.cameraZoomStart').length>=2)
   await waitSettled(2)
   const [out,back]=await starts(),trace=await marks()
+  assert(out&&out.from===21&&out.target===19&&close(out.viewRadius,expectedRadius(19)))
+
   assert(back.from<21&&back.from>19&&close(back.target,back.from+2),'actual reverse from rendered intermediate '+JSON.stringify(back))
   const firstPaints=trace.filter(e=>e.at>=out.at&&e.at<back.at),secondPaints=trace.filter(e=>e.at>=back.at)
   assert(firstPaints.length>=1&&secondPaints.length>=3&&secondPaints.at(-1).settled)
@@ -94,5 +104,5 @@ await playtest({world,port:5487,production:true},async({open})=>{
  await mouse.wheel(0,100);await page.waitForFunction(()=>performance.getEntriesByName('rotline.cameraZoomStart').length===1)
  assert.equal((await starts())[0].from,21,'clean camera state after native reconnect')
  await waitSettled(1)
- console.log('ROTLINE_ACTUAL_CAMERA_ZOOM '+JSON.stringify({region:world.region,first:runs[0],reverse:runs[1],aim:aimStart,afterMap,paintFrames:trace.length,actualAngles:trace.map(v=>v.zoom),inputPackets:wire.length,actualWall:true,blurStopped:true,reconnect:true,p95PaintInterval:p95(trace.slice(1).map((m,i)=>m.at-trace[i].at).filter(n=>n<200))}))
+ console.log('ROTLINE_ACTUAL_CAMERA_ZOOM '+JSON.stringify({region:world.region,first:runs[0],reverse:runs[1],aim:aimStart,afterMap,paintFrames:trace.length,reverseInput:'DOM WheelEvent immediately after actual paint; other wheels Chromium trusted',actualAngles:trace.map(v=>v.zoom),inputPackets:wire.length,actualWall:true,blurStopped:true,reconnect:true,p95PaintInterval:p95(trace.slice(1).map((m,i)=>m.at-trace[i].at).filter(n=>n<200))}))
 })

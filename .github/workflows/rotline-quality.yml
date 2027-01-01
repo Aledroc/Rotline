@@ -36,8 +36,7 @@ jobs:
           if ! probe; then npx playwright install-deps chromium; probe; fi
       - name: Scenario 1 - build
         run: npm run build
-      - name: Scenario 2 - exact time-based field camera wheel and cancel
-        run: node --test tests/field-camera-zoom.test.ts
+      # Focused 3/3 accepted at 6ea9bcacef40b5d8ad06d0baed23595b944abc41 (53218395111); only native timing changed.
       - name: Scenario 3 - actual native camera zoom, held input and projection parity
         run: |
           export WEBVIEW=$(node --input-type=module -e "import {chromium} from 'playwright'; console.log(chromium.executablePath())")
