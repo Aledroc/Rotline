@@ -6,8 +6,7 @@ type JsonObject=Record<string,any>
 type Value=number|null // null is an ABSENT optional field, never an actual null
 type Column=Value[]
 type Shape={lengths:number[],keys:(string[]|undefined)[]}
-export type ColumnVectors={columns:Column[],shape:Shape}
-type Vectors=ColumnVectors
+type Vectors={columns:Column[],shape:Shape}
 type PatchColumn=[number,0,Column]|[number,1,(number|null)[]]
 type Spec={key:string,nested?:string,required?:boolean}
 const has=(x:object,k:string)=>Object.hasOwn(x,k)
@@ -38,7 +37,7 @@ function roster(source:JsonObject){
  if(lengths.some(n=>n>maxRows)||lengths.reduce((n,len,i)=>n+len*groups[i].fields.length,0)>maxValues||rows.some(r=>r.some(p=>!object(p))))return
  return {rows,playerIds,shape:{lengths,keys:[playerIds,identity(mobs,'uid'),identity(road,'id')]} as Shape}
 }
-export function sameColumnShape(a:Shape,b:Shape){
+function sameShape(a:Shape,b:Shape){
  return a.keys.every((ids,i)=>!!ids&&!!b.keys[i]&&ids.length===b.keys[i]!.length&&ids.every((id,j)=>id===b.keys[i]![j]))
 }
 /** Only the existing public projection is inspected. Copy outer records and
@@ -80,7 +79,7 @@ export function columnPrefix(source:JsonObject){
  return {common,columns,shape:list.shape}
 }
 export function columnPatch(before:Vectors,after:Vectors):PatchColumn[]|undefined{
- if(!sameColumnShape(before.shape,after.shape))return
+ if(!sameShape(before.shape,after.shape))return
  const result:PatchColumn[]=[]
  for(const [i,column] of after.columns.entries()){
   const old=before.columns[i]
@@ -91,8 +90,8 @@ export function columnPatch(before:Vectors,after:Vectors):PatchColumn[]|undefine
  }
  return result
 }
-export const columnFullSuffix=(v:Vectors)=>',"columnsV1":1,"columnFull":'+JSON.stringify(v.columns)
-export const columnPatchSuffix=(p:PatchColumn[])=>',"columnsV1":1,"columnDelta":'+JSON.stringify(p)
+const fullSuffix=(v:Vectors)=>',"columnsV1":1,"columnFull":'+JSON.stringify(v.columns)
+const patchSuffix=(p:PatchColumn[])=>',"columnsV1":1,"columnDelta":'+JSON.stringify(p)
 /** Reuse the native exact common history; independent column history is only
  * bounded immutable scalar arrays and row identities. Native alternate base
  * cap stays in effect, and column serialization is shared per exact base. */
@@ -109,16 +108,16 @@ export function columnSnapshots(){
   while(history.size>historyDepth)history.delete(history.keys().next().value!)
   const cache=new Map<number,string>()
   let suffix:string|undefined
-  const full=()=>suffix??=columnFullSuffix(vectors)
+  const full=()=>suffix??=fullSuffix(vectors)
   const prefixFor=(base:number|undefined)=>{
    if(base===undefined)return room.full+full()
    const cached=cache.get(base);if(cached!==undefined)return cached
    const common=room.compactFor(base),old=history.get(base)
    if(!common||!old)return room.full+full()
    const patch=columnPatch(old,vectors)
-   const result=common+(patch===undefined?full():columnPatchSuffix(patch));cache.set(base,result);return result
+   const result=common+(patch===undefined?full():patchSuffix(patch));cache.set(base,result);return result
   }
-  return {prefixFor,stats:room.stats,common:room}
+  return {prefixFor,stats:room.stats}
  }
  return {capture}
 }
@@ -135,7 +134,7 @@ function validateFull(candidate:unknown,shape:Shape):Column[]|undefined{
  return out
 }
 function applyColumns(raw:unknown,before:Vectors,shape:Shape):Column[]|undefined{
- if(!sameColumnShape(before.shape,shape)||!Array.isArray(raw)||raw.length>columnCount)return
+ if(!sameShape(before.shape,shape)||!Array.isArray(raw)||raw.length>columnCount)return
  const columns=before.columns.slice();let prev=-1
  for(const entry of raw){
   if(!Array.isArray(entry)||entry.length!==3)return

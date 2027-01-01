@@ -2,7 +2,7 @@ import {monitorEventLoopDelay,performance} from 'node:perf_hooks'
 import type {SimStage} from './sim-detail.ts'
 
 type Metric = {count:number,sum:number,p50:number,p95:number,p99:number,max:number}
-export type ProfileStage = 'tick'|'flowPending'|'flowSkipped'|'snapshotComparisons'|'snapshotChains'|'inputToFrame'|'socketQueuedBytes'|'simulation'|'checkpoint'|'serialize'|'write'|'frame'|'network'|'checkpointAsync'|'writeFlush'|'writeRename'|'worldSendCallbackMs'|'worldSendCallbackError'|'socketSenderBytes'|'socketWritableBytes'|'inventoryRefresh'|'inventoryWireBytes'|'inventoryDuplicateSuppressed'|'utf8SharedPrefixHits'|'utf8BufferFrames'|'utf8CacheBytes'|'utf8FallbackFrames'|'nearFarGroups'|'nearFarRows'|'nearFarHistoryValues'|'nearFarGroupFrames'|'nearFarExactFrames'|'nearFarFullTransitions'|`checkpointSync.${number}`|`sim.${SimStage}`
+export type ProfileStage = 'tick'|'flowPending'|'flowSkipped'|'snapshotComparisons'|'snapshotChains'|'inputToFrame'|'socketQueuedBytes'|'simulation'|'checkpoint'|'serialize'|'write'|'frame'|'network'|'checkpointAsync'|'writeFlush'|'writeRename'|'worldSendCallbackMs'|'worldSendCallbackError'|'socketSenderBytes'|'socketWritableBytes'|'inventoryRefresh'|'inventoryWireBytes'|'inventoryDuplicateSuppressed'|'utf8SharedPrefixHits'|'utf8BufferFrames'|'utf8CacheBytes'|'utf8FallbackFrames'|`checkpointSync.${number}`|`sim.${SimStage}`
 const round=(n:number)=>Math.round(n*100)/100
 function summarize(values:number[]):Metric {
  const list=values.slice().sort((a,b)=>a-b)

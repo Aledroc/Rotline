@@ -26,7 +26,6 @@ import {newId} from './uuid.ts'
 import {snapshotReader} from './network/snapshots.ts'
 import {poseSnapshotReader} from './network/pose-snapshots.ts'
 import {columnSnapshotReader} from './network/column-snapshots.ts'
-import {nearFarViewRadius,nearFarViewport} from './network/near-far-viewport.ts'
 import {RecoveryPlan,ReceiveWatch} from './network/recovery.ts'
 import {deviceProof,safeProofTransport,type ProfileAccess} from './network/profile-proof.ts'
 import type {CorpseVisual} from './infected/corpses.ts'
@@ -166,10 +165,6 @@ const grantPrediction=predictionEnabled&&presentationProfile.get('prediction')==
 const interestEnabled=new URLSearchParams(location.search).get('aoi')==='1'
 const poseEnabled=presentationProfile.get('pose')==='1'&&!flowEnabled&&!interestEnabled
 const columnsEnabled=presentationProfile.get('columns')==='1'&&!poseEnabled&&!flowEnabled&&!interestEnabled
-const nearFarEnabled=columnsEnabled&&presentationProfile.get('nearfar')==='1'
-const maxViewRadius=()=>nearFarViewRadius(innerWidth,innerHeight,screen.width,screen.height)
-const farViewport=nearFarViewport(nearFarEnabled?maxViewRadius():256)
-function markFarViewport(){if(profile&&nearFarEnabled)performance.mark('rotline.nearFarViewport',{detail:{epoch:farViewport.epoch,radius:farViewport.radius,waiting:farViewport.waiting,supported:farViewport.supported}})}
 const predictor=localPrediction(),immediate=continuousPrediction()
 const localPredictor=grantPrediction?predictor:immediate
 const steerArt=vehicleSteering(),treadArt=vehicleTreads()
@@ -488,7 +483,7 @@ $('enter').onclick=async()=>{
  const region=selected(),epoch=recovery.begin(),landing=readLanding(localStorage,region)
  // Capture the exact world/profile once. A retry never changes region, role or
  // permissions and never resends an old action/receipt/held input.
- const url=(location.protocol==='https:'?'wss://':'ws://')+location.host+'/play?region='+encodeURIComponent(region)+'&id='+id+'&build='+roster.code()+rules.query()+'&control=2&snapshot=1'+(poseEnabled?'&pose=1':'')+(columnsEnabled?'&columns=1':'')+(nearFarEnabled?'&nearfar=1':'')+(flowEnabled?'&flow=1':'')+(grantPrediction?'&motion=1':'')+(interestEnabled?'&aoi=1':'')+(corpseEnabled?'&corpses=1':'')+(proof?'&auth=1':'')+(party.active()?'&party=1':'')+(landing?'&landing='+encodeURIComponent(landing.id):'')
+ const url=(location.protocol==='https:'?'wss://':'ws://')+location.host+'/play?region='+encodeURIComponent(region)+'&id='+id+'&build='+roster.code()+rules.query()+'&control=2&snapshot=1'+(poseEnabled?'&pose=1':'')+(columnsEnabled?'&columns=1':'')+(flowEnabled?'&flow=1':'')+(grantPrediction?'&motion=1':'')+(interestEnabled?'&aoi=1':'')+(corpseEnabled?'&corpses=1':'')+(proof?'&auth=1':'')+(party.active()?'&party=1':'')+(landing?'&landing='+encodeURIComponent(landing.id):'')
  connectSession(url,region,epoch,proof)
 }
 // Do not accept clicks until module initialization has installed the handler.
@@ -496,7 +491,6 @@ $('enter').removeAttribute('disabled')
 function connectSession(url:string,region:string,epoch:number,proof?:string){
  if(!recovery.active(epoch))return
  profileAccess=undefined;claimProfile.hidden=true
- if(nearFarEnabled)farViewport.reset(maxViewRadius())
  const enter=$('enter') as HTMLButtonElement
  enter.disabled=true;enter.textContent=recovery.established(epoch)?'Восстанавливаем связь…':'Входим в мир…'
  $('cancelReconnect').textContent=recovery.established(epoch)?'Отменить повторный вход':'Отменить вход'
@@ -586,10 +580,6 @@ function connectSession(url:string,region:string,epoch:number,proof?:string){
  }
  const state=snapshots.read(packet)
  if(!state)return
- if(nearFarEnabled&&state.players){
-  const prior=farViewport.supported,confirmed=farViewport.observe(!Array.isArray(packet.snapshotPatch),packet.nearFarAck)
-  if(confirmed||prior!==farViewport.supported)markFarViewport()
- }
  w=state as unknown as World&{roomCapacity?:number,inputAck?:number,motionGrant?:MotionGrant}
  const fallback=identify(region)?.dynamic&&w.region!==region
  const worldNotice=$('worldNotice')
@@ -716,9 +706,6 @@ function submitContext(ticket:PrimaryTicket){
 }
 function send(key='',ticket?:PrimaryTicket){
  if(ws?.readyState!==1||!w||$('hud').hidden)return
- const expanded=nearFarEnabled&&farViewport.expand(maxViewRadius())
- if(expanded)markFarViewport()
- if(nearFarEnabled&&farViewport.waiting&&key)key=''
  if(key&&predictionEnabled){localPredictor.suspend(performance.now());schedulePresentation(true)}
  const held=(s:string)=>+keys.has(s)
  const zone=key==='hit'?aimZone():undefined
@@ -726,12 +713,11 @@ function send(key='',ticket?:PrimaryTicket){
  const look=(aiming?aimZone():undefined)??vector(mouse.x-innerWidth/2,mouse.y-innerHeight/2)
  const viewRadius=Math.SQRT2*Math.hypot(innerWidth/2,innerHeight)/zoom+5
  const wheelVehicle=ticket?.context.startsWith('["quick-vehicle",')||anyHoodToken(ticket?.context)||anyRoadPanelToken(ticket?.context)
- const packet={x:a.x,y:a.y,key,context:key==='KeyE'?ticket?.context:undefined,item:key==='KeyP'?inventory()[choice]:undefined,serial:w.offers.find(o=>o.to===id)?.serial,head:zone?.zone==='head',hitZone:zone?.zone,door:key==='KeyE'&&ticket&&!wheelVehicle?doorRequest(w,id):undefined,loot:key==='KeyE'&&ticket&&!wheelVehicle?lootRequest(w,id):undefined,aiming,aimX:look.x,aimY:look.y,run:keys.has('ShiftLeft'),slow:keys.has('KeyC'),quiet:keys.has('KeyZ'),resist:keys.has('Space'),autoResist:localStorage.getItem('autoResist')==='true',viewRadius,...(nearFarEnabled?{nearFarEpoch:farViewport.epoch,nearFarRadius:farViewport.radius}:{})}
+ const packet={x:a.x,y:a.y,key,context:key==='KeyE'?ticket?.context:undefined,item:key==='KeyP'?inventory()[choice]:undefined,serial:w.offers.find(o=>o.to===id)?.serial,head:zone?.zone==='head',hitZone:zone?.zone,door:key==='KeyE'&&ticket&&!wheelVehicle?doorRequest(w,id):undefined,loot:key==='KeyE'&&ticket&&!wheelVehicle?lootRequest(w,id):undefined,aiming,aimX:look.x,aimY:look.y,run:keys.has('ShiftLeft'),slow:keys.has('KeyC'),quiet:keys.has('KeyZ'),resist:keys.has('Space'),autoResist:localStorage.getItem('autoResist')==='true',viewRadius}
  if(key)ws.send(JSON.stringify(packet));else sendControl(packet)
- if(expanded&&farViewport.waiting)ws.send(JSON.stringify({type:'SnapshotRefresh'}))
 }
 window.addEventListener('rotline-resist-mode',()=>send())
-window.addEventListener('resize',()=>{if(showMap)clearMapHover(false);if(nearFarEnabled){send();if(!farViewport.waiting&&w&&!$('hud').hidden)draw()}else{if(w&&!$('hud').hidden)draw();send()}})
+window.addEventListener('resize',()=>{if(showMap)clearMapHover(false);if(w&&!$('hud').hidden)draw();send()})
 onkeydown=e=>{
  const raw=e.code,code=bindings.canonical(raw)
  if(e.defaultPrevented)return
@@ -969,10 +955,10 @@ function localPresentationActive(now:number){return canPredictLocal()&&localPred
 function presentationActive(now:number){return visuals.active(now)||localPresentationActive(now)}
 function schedulePresentation(force=false){
  if(force)forcePaint=true
- if(nearFarEnabled&&farViewport.waiting||visualFrame||document.hidden||$('hud').hidden||!hudDirty&&!forcePaint&&(showMap||!presentationActive(performance.now())))return
+ if(visualFrame||document.hidden||$('hud').hidden||!hudDirty&&!forcePaint&&(showMap||!presentationActive(performance.now())))return
  visualFrame=requestAnimationFrame(now=>{
   visualFrame=0
-  if(document.hidden||$('hud').hidden||nearFarEnabled&&farViewport.waiting)return
+  if(document.hidden||$('hud').hidden)return
   const local=!showMap&&localPresentationActive(now),active=!showMap&&presentationActive(now)
   // One Canvas paint per actual animation frame. A fresh snapshot marks
   // HUD dirty, not a second immediate render. Held own input follows rAF
