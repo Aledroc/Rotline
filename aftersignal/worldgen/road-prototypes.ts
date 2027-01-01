@@ -37,3 +37,6 @@ export type RoadVehicleKind=keyof typeof roadPrototypes
 export const roadKinds=Object.keys(roadPrototypes) as RoadVehicleKind[]
 export const validRoadKind=(v:unknown):v is RoadVehicleKind=>typeof v==='string'&&Object.hasOwn(roadPrototypes,v)
 export const roadPrototype=(kind:RoadVehicleKind):RoadPrototype=>roadPrototypes[kind]
+
+/** Actual service access, matching native body and its reachable point. */
+export const roadServiceAccess=(kind:RoadVehicleKind):'nose'|'cab-side'=>kind==='boxtruck'||kind==='flatbed'?'cab-side':'nose'

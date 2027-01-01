@@ -1,3 +1,4 @@
+import {roadServicePanelPrompt,quickRoadPanelOpenToken,quickRoadPanelCloseToken,anyRoadPanelToken} from './inventory/road-service-panel.ts'
 import {advanceRoadElectrical} from './worldgen/road-electrical.ts'
 import {bedAt} from './inventory/bedding-shape.ts'
 import {vanHoodPrompt,quickHoodOpenToken,quickHoodCloseToken,anyHoodToken} from './inventory/van-hood.ts'
@@ -290,6 +291,8 @@ export function quickVehicleInteraction(w:World,id:string){
 }
 const quickVehicleToken=(value:unknown)=>typeof value==='string'&&value.startsWith('["quick-vehicle",')
 function chosenInteraction(w:World,id:string,token:unknown){
+ if(quickRoadPanelOpenToken(token))return roadServicePanelPrompt(w,id,true)
+ if(quickRoadPanelCloseToken(token))return roadServicePanelPrompt(w,id,false)
  if(quickHoodOpenToken(token))return vanHoodPrompt(w,id,true,false)
  if(quickHoodCloseToken(token))return vanHoodPrompt(w,id,true,true)
  return quickVehicleToken(token)?quickVehicleInteraction(w,id):interaction(w,id)
@@ -455,7 +458,7 @@ export function action(w:World,id:string,key:string,aim:Point,head=false,zone?:H
  if(key==='KeyL'){observe(w,id);return}
  if(key==='KeyT'&&beginSleep(w,id)){emit(w,{x:p.x,y:p.y,level:p.level,track:p.track,t:w.t,type:'use',action:'rest',radius:2});return}
  function sound(type:string,pos:Point=p,radius?:number,action?:string){emit(w,{x:pos.x,y:pos.y,type,t:w.t,level:p.level,radius,...(action?{action}:{})})}
- if(key==='KeyE'){const a=chosenInteraction(w,id,expectedContext);if(a){const seated=inAnyVehicle(w,id);a.run();if(!('intent' in a)&&!anyHoodToken(a.context)){const after=inAnyVehicle(w,id);sound('use',p,seated!==after?3:undefined,seated!==after?(after?'vehicle-enter':'vehicle-exit'):undefined)}}}
+ if(key==='KeyE'){const a=chosenInteraction(w,id,expectedContext);if(a){const seated=inAnyVehicle(w,id);a.run();if(!('intent' in a)&&!anyHoodToken(a.context)&&!anyRoadPanelToken(a.context)){const after=inAnyVehicle(w,id);sound('use',p,seated!==after?3:undefined,seated!==after?(after?'vehicle-enter':'vehicle-exit'):undefined)}}}
  if(w.power&&withinReach(w,p,w.sites[0])){
  const c=w.campaign
  if((key==='Digit4'||key==='Digit5')&&w.sent&&!c.won&&!c.carrier&&!c.cargo&&c.uptime>=4*hour&&!c.scheduled)

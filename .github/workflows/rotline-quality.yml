@@ -22,7 +22,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 2
+          fetch-depth: 6
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
@@ -36,9 +36,13 @@ jobs:
           if ! probe; then npx playwright install-deps chromium; probe; fi
       - name: Scenario 1 - build
         run: npm run build
-      - name: Scenario 2 - focused actual installed road electrical legacy, service, ignition and existing independent vehicles
-        run: node --test tests/road-electrical.test.ts tests/road-vehicles.test.ts
-      - name: Scenario 3 - actual Chromium two distinct per-ID road electrical services, driving and restart
+      - name: Scenario 2 - focused actual service panel authority, electrical parts and historical native raster
+        run: |
+          node --test tests/road-electrical.test.ts tests/road-vehicles.test.ts
+          git -C .. worktree add --detach "${RUNNER_TEMP}/road-service-base" fe2eb932437cef40ab8d785cd512d63297b910df
+          ln -s "$PWD/node_modules" "${RUNNER_TEMP}/road-service-base/aftersignal/node_modules"
+          ROTLINE_SERVICE_PANEL_BASELINE="${RUNNER_TEMP}/road-service-base/aftersignal" MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-road-service-panel-art.mjs
+      - name: Scenario 3 - actual Chromium two genuine body service panels, shared repair, restart and boarding
         run: |
           export WEBVIEW=$(node --input-type=module -e "import {chromium} from 'playwright'; console.log(chromium.executablePath())")
           test -x "$WEBVIEW"

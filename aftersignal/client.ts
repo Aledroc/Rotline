@@ -1,3 +1,4 @@
+import {anyRoadPanelToken} from './inventory/road-service-panel.ts'
 import {roadCargoPoint} from './inventory/road-cargo.ts'
 import {roadSeat,roadCount,roadRunning,roadVehicleLabel,roadBounds,roadPrototype,roadSeats,roadSeatCount,sameDeck} from './worldgen/road-vehicle-state.ts'
 import {nearRoadVehicle} from './worldgen/road-control.ts'
@@ -644,7 +645,7 @@ function send(key='',ticket?:PrimaryTicket){
  const a=zone??(key?vector(mouse.x-innerWidth/2,mouse.y-innerHeight/2):vector(held('KeyD')-held('KeyA'),held('KeyS')-held('KeyW')))
  const look=(aiming?aimZone():undefined)??vector(mouse.x-innerWidth/2,mouse.y-innerHeight/2)
  const viewRadius=Math.SQRT2*Math.hypot(innerWidth/2,innerHeight)/zoom+5
- const wheelVehicle=ticket?.context.startsWith('["quick-vehicle",')||anyHoodToken(ticket?.context)
+ const wheelVehicle=ticket?.context.startsWith('["quick-vehicle",')||anyHoodToken(ticket?.context)||anyRoadPanelToken(ticket?.context)
  const packet={x:a.x,y:a.y,key,context:key==='KeyE'?ticket?.context:undefined,item:key==='KeyP'?inventory()[choice]:undefined,serial:w.offers.find(o=>o.to===id)?.serial,head:zone?.zone==='head',hitZone:zone?.zone,door:key==='KeyE'&&ticket&&!wheelVehicle?doorRequest(w,id):undefined,loot:key==='KeyE'&&ticket&&!wheelVehicle?lootRequest(w,id):undefined,aiming,aimX:look.x,aimY:look.y,run:keys.has('ShiftLeft'),slow:keys.has('KeyC'),quiet:keys.has('KeyZ'),resist:keys.has('Space'),autoResist:localStorage.getItem('autoResist')==='true',viewRadius}
  if(key)ws.send(JSON.stringify(packet));else sendControl(packet)
 }
@@ -980,7 +981,7 @@ function drawFrame(updateHud:boolean){
   const [vx,vy]=xy(x,y);c.save()
   const clipped=clipVehicleBehindExteriors(c,vehicleOccluders,xy,{x:vx,y:vy,frontDepth:xy(front.x,front.y)[1]},k)
   const occupants=Object.fromEntries(roadSeats(v).flatMap((key,seat)=>{const a=w.players[key];return a?.online&&!a.vital.deceased?[[seat,{look:a.profile.look,clothing:a.clothing}]]:[]}))
-  paintRoadVehicle(c,vx,vy,k,angle,v.kind,{yaw,powered:roadRunning(v),condition:v.condition,cargoOpen:!!v.cargoOpen,steer:steerArt.look(v.id),occupants});c.restore()
+  paintRoadVehicle(c,vx,vy,k,angle,v.kind,{yaw,powered:roadRunning(v),condition:v.condition,cargoOpen:!!v.cargoOpen,serviceOpen:!!v.serviceOpen,steer:steerArt.look(v.id),occupants});c.restore()
   const own=roadSeat(w,id)?.vehicle===v,[u,z]=xy(x,y,roadBounds(v).height+.63)
   if((!clipped.hidesBody||own)&& (own||dist(p,v)<8||keys.has('AltLeft')))label(u,z,(own?(v.driver===id?'Водитель':'Пассажир')+' · '+Math.round(Math.abs(v.speed)*3.6)+' км/ч':roadVehicleLabel(v))+' · '+roadCount(v)+'/'+roadSeatCount(v),'#ffc373')
  })

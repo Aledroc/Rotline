@@ -1,3 +1,4 @@
+import {closeRoadServicePanel} from '../inventory/road-service-panel.ts'
 import {initializeRoadElectrical,roadStartupReason,drawRoadStartup} from './road-electrical.ts'
 import {closeRoadCargo,roadCargoRear} from '../inventory/road-cargo.ts'
 import {around,stream,byId} from './spatial.ts'
@@ -133,7 +134,7 @@ function boardingReason(w:World,id:string,v:RoadVehicle,seat:number|undefined){
 export function boardRoad(w:World,id:string,v:RoadVehicle,seat:number,revision:number){
  if(!w.roadVehicles?.includes(v)||v.revision!==revision||boardingReason(w,id,v,seat))return false
  if(seat===0){if(!drawRoadStartup(w,v))return false;delete v.electricalLocked;closeRoadCargo(w,v)}
- setRoadSeat(v,seat,id);if(seat===0)v.speed=0
+ closeRoadServicePanel(w,v);setRoadSeat(v,seat,id);if(seat===0)v.speed=0
  v.revision++;const p=w.players[id];Object.assign(p,position(v));p.aiming=false;p.motion.pace=0;p.motion.quiet=false
  return true
 }
@@ -202,9 +203,10 @@ export function restoreRoadVehicles(w:World,scene?:Scene){
  if(!scene||!Array.isArray(w.roadVehicles)||w.roadVehicles.length>roadVehicleLimit)throw Error('Повреждены дорожные машины')
  const ids=new Set<string>(),actors=new Set<string>(),checked:RoadVehicle[]=[]
  for(const v of w.roadVehicles){
-  if(!validRoadKind(v.kind)||v.cargoOpen!==undefined&&v.cargoOpen!==true)throw Error('Неизвестный тип автомобиля '+v.kind)
+  if(!validRoadKind(v.kind)||v.cargoOpen!==undefined&&v.cargoOpen!==true||v.serviceOpen!==undefined&&v.serviceOpen!==true)throw Error('Неизвестный тип автомобиля '+v.kind)
   const model=roadPrototype(v.kind),bounds=model.bounds,rear=model.seats.length-2
   if(typeof v.id!=='string'||!new RegExp('^road/'+v.kind+'/[1-9][0-9]?$').test(v.id)||ids.has(v.id)||![v.x,v.y,v.yaw,v.speed,v.condition,v.fuelMl,v.revision].every(Number.isFinite)||!onMap(scene,v,radius(v))||v.level!==0||!Number.isSafeInteger(v.revision)||v.revision<0||!Number.isInteger(v.condition)||v.condition<0||v.condition>100||!Number.isInteger(v.fuelMl)||v.fuelMl<0||v.fuelMl>model.tank||v.fuelRemainder!==undefined&&(!Number.isFinite(v.fuelRemainder)||v.fuelRemainder<0||v.fuelRemainder>=1)||v.electricalLocked!==undefined&&v.electricalLocked!==true||typeof v.driver!=='string'||typeof v.passenger!=='string'||rear>0&&(!Array.isArray(v.rearPassengers)||v.rearPassengers.length!==rear||!v.rearPassengers.every(id=>typeof id==='string'))||rear===0&&v.rearPassengers!==undefined)throw Error('Повреждён транспорт '+v.id)
+  if(v.serviceOpen&&(roadCount(v)||Math.abs(v.speed)>.05))throw Error('Повреждён открытый сервисный лючок '+v.id)
   if(v.track){const lane=streetsOf(scene).byLane.get(v.track.lane);if(!lane||!Number.isFinite(v.track.deck)||!vanFitsLane(v,lane,model.physics))throw Error('Повреждён уровень автомобиля')}
   else if(carObstruction(scene,v,{x:Math.cos(v.yaw),y:Math.sin(v.yaw)},roadBounds(v).halfLength,roadBounds(v).halfWidth))throw Error('Автомобиль внутри препятствия')
   if(hullOverlap(v,bounds,w.sites[1],vanPhysics)||checked.some(a=>hullOverlap(v,bounds,a,roadBounds(a))))throw Error('Перекрываются сохранённые автомобили')

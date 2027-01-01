@@ -1,3 +1,4 @@
+import {roadServicePanelPrompt} from '../inventory/road-service-panel.ts'
 import {roadElectricalReach,roadCabService} from '../inventory/road-electrical-service.ts'
 import {roadCargoKey} from '../inventory/road-cargo.ts'
 import {nearRoadVehicle} from '../worldgen/road-control.ts'
@@ -53,8 +54,10 @@ export function quickOptions(w:World,id:string,view:InventoryView|undefined,hood
   const cargo:QuickOption={id:'cargo',icon:'cargo',label:spec.cargo.label,detail:spec.cargoLitres+' л · '+spec.cargo.maxLoadG/1000+' кг',reason:inside?'Сначала выйдите':road.driver||Math.abs(road.speed)>.05?'Остановите автомобиль и выйдите':!view?'Проверяем грузовой отсек…':!access?spec.cargo.bedEnd===undefined?'Подойдите к задней части':'Подойдите к открытому кузову':undefined,action:{kind:'cargo'}}
   const close=roadCargoOptions(w,id).find(o=>o.op==='road-cargo-close:'+road.id)
   const electrical:QuickOption[]=[],service=view?.roadService?.vehicle===road.id?view.roadService:undefined,here=roadElectricalReach(w,id,road)
-  if(here&&!service)electrical.push(unavailable('Пусковые узлы','hood','road-service','Читаем реальные детали…'))
-  if(service&&here){
+  const panel=roadServicePanelPrompt(w,id,!road.serviceOpen),panelLabel=(road.serviceOpen?'Закрыть ':'Открыть ')+(roadCabService(road)?'сервисный лючок':'капот')
+  if(!inside)electrical.push({id:'road-panel',icon:'hood',label:panelLabel,detail:road.serviceOpen?'Закрыть настоящий сервисный доступ':'Открыть для осмотра и замены установленных деталей',reason:panel?undefined:road.driver||Math.abs(road.speed)>.05?'Остановите автомобиль и выйдите':roadCabService(road)?'Подойдите к сервису сбоку кабины':'Подойдите к передней части автомобиля',action:panel?{kind:'vehicle',ticket:panel}:undefined})
+  if(road.serviceOpen&&here&&!service)electrical.push(unavailable('Пусковые узлы','hood','road-service','Читаем реальные детали…'))
+  if(road.serviceOpen&&service&&here){
    const owned=quickPersonal(view),wrench=owned.some(x=>x.v.definitionId==='tools_04'),blockedHands=(x:Owned|undefined)=>p.carry.hands>=2&&x?.root.kind!=='hands'
    for(const row of service.rows){
     const spare=owned.filter(x=>x.v.definitionId===row.definitionId&&x.v.durability>=(row.slot==='battery'?10:15)&&(row.slot!=='battery'||x.v.charge>=15)).sort((a,b)=>b.v.durability-a.v.durability)[0]
@@ -62,7 +65,7 @@ export function quickOptions(w:World,id:string,view:InventoryView|undefined,hood
    }
    const block=owned.find(x=>x.v.definitionId==='garage_12'&&x.v.charge>=1)
    if(block)electrical.push({id:'road-boost',icon:'hood',label:'Подзарядить АКБ',detail:'Реальный пусковой блок · '+Math.floor(block.v.charge)+' заряд(а)',reason:blockedHands(block)?'Освободите руки':!service.canBoost?'АКБ заряжена или разрушена':undefined,action:!blockedHands(block)&&service.canBoost&&service.boost?item(block,'UseItem',service.boost):undefined})
-  }else if(!inside&&!here)electrical.push(unavailable('Пусковые узлы','hood','road-service',roadCabService(road)?'Подойдите к сервису сбоку кабины':'Подойдите к передней части автомобиля'))
+  }
   return {title:roadVehicleLabel(road).toUpperCase(),subtitle:'Бензин '+fuelLitres(road.fuelMl)+' / '+fuelLitres(spec.tank)+' · состояние '+road.condition+'%',options:[seat,station,cargo,...electrical,...(close&&access?[{id:'cargo-close',icon:'cargo' as const,label:spec.cargo.bedEnd===undefined?'Закрыть отсек':'Закончить осмотр',detail:close.label,action:{kind:'room' as const,intent:exactIntentOf(close)}}]:[])]}
  }
  const privateItems=quickPersonal(view),hands=p.carry.hands

@@ -25,24 +25,40 @@ async function steer(v,target,near=.24){await v.page.bringToFront();const k=v.pa
  }assert.fail('native walk could not reach vehicle door '+JSON.stringify({target,p:[v.me.x,v.me.y]}))}finally{await k.up('c')}}
 const state=(w,id)=>w.roadVehicles.find(v=>v.id===id)
 await playtest({world,port:5392,production:true,viewport:{width:1280,height:720}},async({open,read,restart})=>{
- const a=await open('road-electrical-nose',ids[0]),b=await open('road-electrical-cab',ids[1]);await a.wait((_,w)=>state(w,aCar.id).electrical?.batteryFault==='charge'&&state(w,bCar.id).electrical?.starterFault,'actual independent startup faults');await b.wait((_,w)=>state(w,bCar.id).electrical?.starterFault,'peer sees real starter fault')
+ let a=await open('road-electrical-nose',ids[0]),b=await open('road-electrical-cab',ids[1]);await a.wait((_,w)=>state(w,aCar.id).electrical?.batteryFault==='charge'&&state(w,bCar.id).electrical?.starterFault,'actual independent startup faults');await b.wait((_,w)=>state(w,bCar.id).electrical?.starterFault,'peer sees real starter fault')
  for(const [x,caseData,slot,donor,old,style] of [[a,f,'battery',battery,oldBattery,'nose'],[b,g,'starter',starter,oldStarter,'cab-side']]){
   const page=x.page;await page.bringToFront();for(let i=0;i<5;i++)await page.mouse.wheel(0,-100)
   if(style==='cab-side')await page.locator('#use').filter({hasText:'стартер'}).waitFor()
-  await page.keyboard.press('v');const wheel=page.locator('#quickWheel');await wheel.waitFor();const cmd=wheel.locator(`[data-quick="road-${slot}"][aria-disabled="false"]`)
+  await x.shot('road-service-'+style+'-closed')
+  await page.keyboard.press('v');const wheel=page.locator('#quickWheel');await wheel.waitFor()
+  const panel=wheel.locator('[data-quick="road-panel"][aria-disabled="false"]'),cmd=wheel.locator(`[data-quick="road-${slot}"][aria-disabled="false"]`)
+  await panel.waitFor();assert.match(await panel.textContent(),style==='nose'?/Открыть капот/:/Открыть сервисный лючок/);assert.equal(await cmd.count(),0,'closed panel has no electrical repair action');await panel.click()
+  const other=x===a?b:a;await x.wait((_,w)=>state(w,caseData.v.id).serviceOpen,'actual real panel open '+style);await other.wait((_,w)=>state(w,caseData.v.id).serviceOpen,'other peer sees same panel open')
+  await x.shot('road-service-'+style+'-open');await page.keyboard.press('q');await page.keyboard.press('q');await page.waitForTimeout(120);await x.shot('road-service-'+style+'-open-opposite');await page.keyboard.press('q');await page.keyboard.press('q')
+  await page.keyboard.press('v');await wheel.waitFor()
   await cmd.waitFor();assert.equal(x.inventory.roadService.vehicle,caseData.v.id);assert.equal(x.inventory.roadService.access,style);assert.ok(!x.inventory.items.some(v=>v.id===old.id),'physical installed donor hidden from personal inventory')
   await x.shot('road-electrical-'+style+'-'+caseData.v.kind+'-fault');const count=x.receipts.length;await cmd.click()
   await x.wait(()=>x.receipts.length>count&&read().store.roadElectrical[caseData.v.id][slot]===donor.id,'actual timed physical replacement '+style,35000);assert.equal(x.receipts.at(-1).code,'OK')
   const save=read().store;assert.equal(save.items[donor.id].parent,roadElectricalKey(caseData.v.id));assert.equal(save.roots[save.items[old.id].parent].kind,'ground');assert.ok(verify(save));assert.deepEqual(save.equipment,initialVan.equipment);assert.equal(save.van.fuel,initialVan.fuel)
   if(x===a)assert.deepEqual(save.roadElectrical[bCar.id],initialOther,'independent second car remains untouched')
   await x.wait((_,w)=>!state(w,caseData.v.id).electrical,'actual healthy public startup after donor')
-  await page.keyboard.press('v');await wheel.waitFor();await wheel.locator(`[data-quick="road-${slot}"]`).waitFor();await x.shot('road-electrical-'+style+'-'+caseData.v.kind+'-repaired');await page.keyboard.press('Escape')
+  if(style==='cab-side')await page.setViewportSize({width:800,height:600})
+  await page.keyboard.press('v');await wheel.waitFor();await wheel.locator(`[data-quick="road-${slot}"]`).waitFor();await x.shot('road-electrical-'+style+'-'+caseData.v.kind+'-repaired')
+  if(style==='cab-side'){const box=await wheel.locator('.quick-wheel-shell').boundingBox();assert.ok(box.x>=0&&box.y>=0&&box.x+box.width<=801&&box.y+box.height<=601);await page.setViewportSize({width:1280,height:720})}
+  await panel.waitFor();assert.match(await panel.textContent(),/Закрыть/);await panel.click();await x.wait((_,w)=>!state(w,caseData.v.id).serviceOpen,'actual panel close');await other.wait((_,w)=>!state(w,caseData.v.id).serviceOpen,'other peer sees same close')
+  await x.shot('road-service-'+style+'-closed-after');await page.keyboard.press('v');await panel.waitFor();assert.match(await panel.textContent(),/Открыть/);await panel.click();await x.wait((_,w)=>state(w,caseData.v.id).serviceOpen,'actual reopen')
  }
+ // Genuine parked open state and physical donor identities survive the
+ // same saved-world restart, before boarding folds both real panels shut.
+ await a.wait(()=>read().roadVehicles.filter(v=>[aCar.id,bCar.id].includes(v.id)).every(v=>v.serviceOpen),'durable two open panels')
+ const prior=read(),exact=structuredClone(prior.store.roadElectrical),chargeA0=prior.store.items[battery.id].charge,chargeB0=prior.store.items[secondBattery.id].charge,oldParentA=prior.store.items[oldBattery.id].parent,oldParentB=prior.store.items[oldStarter.id].parent
+ await Promise.all([a.page.goto('about:blank'),b.page.goto('about:blank')]);await restart();a=await open('road-service-restored-nose',ids[0]);b=await open('road-service-restored-cab',ids[1]);await a.wait((_,w)=>state(w,aCar.id).serviceOpen&&state(w,bCar.id).serviceOpen,'restart both parked real panels');await b.wait((_,w)=>state(w,aCar.id).serviceOpen&&state(w,bCar.id).serviceOpen,'restored peer shared panels')
+ const restored=read().store;assert.deepEqual(restored.roadElectrical,exact);assert.equal(restored.items[battery.id].charge,chargeA0);assert.equal(restored.items[secondBattery.id].charge,chargeB0);assert.equal(restored.items[oldBattery.id].parent,oldParentA);assert.equal(restored.items[oldStarter.id].parent,oldParentB);assert.ok(verify(restored))
  // Genuine walking around the bonnet, cab-side case was already at the
  // real driver's door. All boarding and drive use actual native E/WASD.
  for(const point of f.path.slice(1))await steer(a,point)
- for(const [x,car] of [[a,aCar],[b,bCar]]){await x.page.bringToFront();await x.page.locator('#use').filter({hasText:'Сесть за руль'}).waitFor();await x.page.keyboard.press('e');await x.wait((_,w)=>state(w,car.id).driver===x.id,'actual restored startup '+car.kind)}
- await a.wait((_,w)=>state(w,aCar.id).driver===ids[0]&&state(w,bCar.id).driver===ids[1],'two genuine independent running vehicles')
+ for(const [x,car] of [[a,aCar],[b,bCar]]){await x.page.bringToFront();await x.page.locator('#use').filter({hasText:'Сесть за руль'}).waitFor();await x.page.keyboard.press('e');await x.wait((_,w)=>state(w,car.id).driver===x.id&&!state(w,car.id).serviceOpen,'actual restored startup with auto-close '+car.kind)}
+ await a.wait((_,w)=>state(w,aCar.id).driver===ids[0]&&state(w,bCar.id).driver===ids[1]&&!state(w,aCar.id).serviceOpen&&!state(w,bCar.id).serviceOpen,'two genuine independent running vehicles with closed panels')
  await a.wait(()=>{const z=read().store;return z.items[battery.id].charge>74&&z.items[battery.id].charge<77&&z.items[starter.id].durability<91&&z.items[secondBattery.id].charge>bCharge-3&&z.items[secondBattery.id].charge<bCharge},'actual ignition draw, starter wear and real belt charging both cars',10000)
  const early=read().store,fromA={...state(a.world,aCar.id)},fromB={...state(b.world,bCar.id)}
  await Promise.all([a.page.keyboard.down(f.input.key),b.page.keyboard.down(g.input.key)])
@@ -50,9 +66,7 @@ await playtest({world,port:5392,production:true,viewport:{width:1280,height:720}
  await a.wait((_,w)=>Math.abs(state(w,aCar.id).speed)<.05&&Math.abs(state(w,bCar.id).speed)<.05,'both parked')
  for(const [x,car] of [[a,aCar],[b,bCar]]){await x.page.bringToFront();await x.page.keyboard.press('e');await x.wait((_,w)=>!state(w,car.id).driver,'actual driver exit '+car.kind)}
  await a.wait(()=>{const w=read();return w.roadVehicles.every(v=>!v.driver)&&w.store.roadElectrical[aCar.id].battery===battery.id&&w.store.roadElectrical[bCar.id].starter===starter.id},'durable separate mounted parts and empty seats')
- const saved=read().store,exact=structuredClone(saved.roadElectrical),chargeA=saved.items[battery.id].charge,chargeB=saved.items[secondBattery.id].charge,oldParentA=saved.items[oldBattery.id].parent,oldParentB=saved.items[oldStarter.id].parent
- assert.equal(saved.van.fuel,initialVan.fuel);assert.deepEqual(saved.equipment,initialVan.equipment)
- await Promise.all([a.page.goto('about:blank'),b.page.goto('about:blank')]);await restart();const c=await open('road-electrical-restored',ids[0]);await c.wait((_,w)=>!state(w,aCar.id).driver&&!state(w,bCar.id).driver,'restored independent parked cars');const after=read().store
- assert.deepEqual(after.roadElectrical,exact);assert.equal(after.items[battery.id].charge,chargeA);assert.equal(after.items[secondBattery.id].charge,chargeB);assert.equal(after.items[oldBattery.id].parent,oldParentA);assert.equal(after.items[oldStarter.id].parent,oldParentB);assert.ok(verify(after));await c.shot('road-electrical-restored-after-repair')
- console.log('Actual OSM',aCar.kind,'nose and',bCar.kind,'cab-side V physical donor battery/starter swap, both real startup/fuel/motion, charge',early.items[battery.id].charge.toFixed(3),early.items[secondBattery.id].charge.toFixed(3),'restored',chargeA.toFixed(3),chargeB.toFixed(3),'old parts physically dropped, independent IDs and original van unchanged')
+ const saved=read().store,chargeA=saved.items[battery.id].charge,chargeB=saved.items[secondBattery.id].charge
+ assert.deepEqual(saved.roadElectrical,exact);assert.equal(saved.van.fuel,initialVan.fuel);assert.deepEqual(saved.equipment,initialVan.equipment);assert.equal(saved.items[oldBattery.id].parent,oldParentA);assert.equal(saved.items[oldStarter.id].parent,oldParentB);assert.ok(verify(saved))
+ console.log('Actual OSM',aCar.kind,'nose and',bCar.kind,'cab-side panels closed→open→real donor→close→reopen, both peers and restart keep real panel state; real E boarding auto-closes both, actual fuel/motion, charge',early.items[battery.id].charge.toFixed(3),early.items[secondBattery.id].charge.toFixed(3),'later',chargeA.toFixed(3),chargeB.toFixed(3),'old parts physically dropped, independent IDs and original van unchanged')
 })
