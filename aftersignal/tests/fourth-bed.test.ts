@@ -26,14 +26,14 @@ const importScene=(w:World)=>sceneOf(w)!
 function approach(w:World,id:string){const p=w.players[id],r=rescueAt(w)!,s=importScene(w),d=distance(p,r);if(d>1.3){const q={x:r.x+(p.x-r.x)*1.25/d,y:r.y+(p.y-r.y)*1.25/d,level:0};escort(w,id,[q])}assert.ok(nearFourthBed(w,id))}
 
 test('Native OSM found survivor: real continuous escort, paused restart, spare bed verification/restart and actual alternate neighbor relation exactly once',()=>{
- const {w,s,scene,npc,actor,home,board,door,outside,inside,access}=fourthBedWorld(['a','b']);const origin={x:npc.x,y:npc.y},ordinaryBed=s.baseClaims![board.id].bed
+ const {w,s,scene,npc,actor,home,board,door,outside,inside,access,inner:homePath}=fourthBedWorld(['a','b']);const origin={x:npc.x,y:npc.y},ordinaryBed=s.baseClaims![board.id].bed
  assert.equal(npc.phase,'waiting');assert.equal(npc.found,undefined);assert.equal(JSON.parse(worldFrame(w,'a')).campaign.fourthBed,undefined);assert.ok(JSON.parse(worldFrame(w,'a')).fourthBed)
  perform(w,'a','fourth-talk');const discovered=npc.found;const follow=perform(w,'a','fourth-follow');assert.equal(npc.leader,'a');assert.equal(useRoom(w,'a',exactIntentOf(follow)),false,'stale story action cannot change authority');assert.ok(!roomOptions(w,'b').some(o=>o.op==='fourth-follow'));assert.equal(npc.accepted,w.t)
  // Clone the exact actual found/accepted world once; different valid outcomes
  // are exclusive on each save, never reset a real NPC or duplicate reward.
  const alternative=restore(structuredClone(w),w.region,scene);for(const p of Object.values(alternative.players))p.online=true;assert.equal(rescueAt(alternative)!.phase,'waiting');assert.deepEqual({x:rescueAt(alternative)!.x,y:rescueAt(alternative)!.y},origin);perform(alternative,'a','fourth-follow')
  // The player advances along the actual original exterior and doorway.
- const path=[outside,inside,access];const result=escort(w,'a',path);assert.ok(result.travel>1&&planAt(scene,npc)?.id===home.id);assert.equal(isOpen(w,door,scene),true);approach(w,'a');perform(w,'a','fourth-bed');assert.equal(npc.phase,'to-bed');assert.notEqual(npc.target!.bed,ordinaryBed);assert.ok(rescueBedReserved(w,npc.target!.bed));const reserved=npc.target!.bed
+ const path=[outside,inside,...homePath.slice(1)];const result=escort(w,'a',path);assert.ok(result.travel>1&&planAt(scene,npc)?.id===home.id);assert.equal(isOpen(w,door,scene),true);approach(w,'a');perform(w,'a','fourth-bed');assert.equal(npc.phase,'to-bed');assert.notEqual(npc.target!.bed,ordinaryBed);assert.ok(rescueBedReserved(w,npc.target!.bed));const reserved=npc.target!.bed
  for(let n=0;n<1600&&npc.phase==='to-bed';n++)result.step();assert.equal(npc.phase,'settled');assert.ok(distance(npc,npc.target!.stand)<.02);assert.ok(rescueBedReserved(w,reserved));assert.equal(s.market!.relation,0);assert.equal(npc.found,discovered);const restored=restore(structuredClone(w),w.region,scene);assert.equal(rescueAt(restored)!.phase,'settled');assert.equal(rescueAt(restored)!.target!.bed,reserved);assert.ok(rescueBedReserved(restored,reserved));assert.equal(distance(rescueAt(restored)!,npc),0)
  // Actual second resolution to physical workshop resident: actual exterior
  // route and native interior path. No abstract delivery, no fake teleport.

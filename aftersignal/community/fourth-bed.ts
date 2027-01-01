@@ -7,7 +7,7 @@ import {distance,byId,around,clamp} from '../worldgen/spatial.ts'
 import {distance2,offset} from '../worldgen/shape.ts'
 import {floorOf,zoneAt} from '../interiors/layout.ts'
 import {interiorPath} from '../interiors/navigation.ts'
-import {eligibleBeds,bedroom,inspectBasePosition} from '../inventory/base-claim.ts'
+import {eligibleBeds,bedroom,inspectBasePosition,exits} from '../inventory/base-claim.ts'
 import {findBoardPlacementAt} from '../inventory/storage.ts'
 import {world as project} from '../interiors/geometry.ts'
 import {waterSupply} from '../survival/conditions.ts'
@@ -42,11 +42,15 @@ function durable(r:Rescue,s:Scene){
 /** Same exact existing base/board checks before offering this story. This
  * read-only geometric preflight uses position arguments, never a fake player
  * or temporary world mutation. Only a bounded nearby set is considered. */
-export function rescueCandidateClaim(w:World,s:Scene,plan:Plan){const f=floorOf(s,plan);if(!f||f.legacyFallback||eligibleBeds(w,s,f,plan).length<2||!plan.access)return
- const entryFit=inspectBasePosition(w,s,plan,position(plan.access));if('error' in entryFit||entryFit.beds<2)return
- const samples=[position(plan.access),...f.goals.map(g=>project(f.frame,g.local,f.level)),...f.fixtures.filter(v=>v.kind!=='cot').map(v=>v.stand)]
- for(let y=f.outline.bounds.bottom+.75;y<f.outline.bounds.top-.5;y+=1)for(let x=f.outline.bounds.left+.75;x<f.outline.bounds.right-.5;x+=1){if(samples.length>=112)break;samples.push(project(f.frame,{x,y},0))}
- for(const q of samples){if(planAt(s,q)?.id!==plan.id||!traversable(s,w,q,q,'walk')||!findBoardPlacementAt(w,q)?.wall)continue;const fit=inspectBasePosition(w,s,plan,q);if(!('error' in fit)&&fit.beds>=2)return q}
+export function rescueCandidateClaim(w:World,s:Scene,plan:Plan){const f=floorOf(s,plan);if(!f||f.legacyFallback)return
+ const beds=eligibleBeds(w,s,f,plan);if(beds.length<2||beds.filter(b=>exits(w,s,f,plan,b.stand).length).length<2)return
+ const samples=[...f.goals.map(g=>project(f.frame,g.local,f.level)),...f.fixtures.filter(v=>v.kind!=='cot').map(v=>v.stand)]
+ if(plan.access)samples.unshift(position(plan.access))
+ // Actual solid wall faces provide better candidate mounting approaches
+ // than an arbitrary dense grid. All go through the existing validator.
+ for(const e of [...f.walls,...(f.facade??plan.walls)])if(['inside','wall'].includes(e.kind)&&distance(e.a,e.b)>=1.3){const dx=e.b.x-e.a.x,dy=e.b.y-e.a.y,l=Math.hypot(dx,dy),mid=pointOf(e);for(const n of [-1,1])samples.push({x:mid.x-dy/l*.84*n,y:mid.y+dx/l*.84*n,level:0})}
+ for(let y=f.outline.bounds.bottom+.75;y<f.outline.bounds.top-.5;y+=.75)for(let x=f.outline.bounds.left+.75;x<f.outline.bounds.right-.5;x+=.75){if(samples.length>=160)break;samples.push(project(f.frame,{x,y},0))}
+ for(const q of samples.slice(0,160)){if(planAt(s,q)?.id!==plan.id||!traversable(s,w,q,q,'walk')||!findBoardPlacementAt(w,q)?.wall)continue;const fit=inspectBasePosition(w,s,plan,q);if(!('error' in fit)&&fit.beds>=2)return {at:q,fit}}
 }
 /** Deterministic once, only actual imported map districts; never generate a
  * replacement NPC or relocate an existing save. A previous escort pauses on
@@ -56,12 +60,12 @@ export function prepareFourthBed(w:World){
  const old=rescueAt(w)
  if(old){if(!durable(old,s))throw Error('Повреждена история «Четвёртая кровать»');old.motion.pace=0;if(old.phase==='escorting')stop(old);return}
  const start=w.sites[0].outside??w.sites[0],protectedBuildings=new Set([...w.sites.flatMap(v=>v.plan?[s.plans.get(v.plan)?.building]:[]),...s.map.spawn.map(v=>planAt(s,v)?.building)])
- const candidates=s.index.query(around(start,250)).filter(p=>p.level===0&&p.usable&&p.approach&&p.entry&&['house','detached','terrace','residential'].includes(p.kind)&&p.area>=85&&p.area<=350&&!protectedBuildings.has(p.building)).sort((a,b)=>distance(a.approach!,start)-distance(b.approach!,start)||byId(a,b))
- for(const plan of candidates.slice(0,32)){const q=position(plan.approach!),d=distance(q,start);if(d<4||d>250||planAt(s,q)||!traversable(s,w,q,q,'walk')||w.mobs.some(z=>z.hp>0&&distance(z,q)<8))continue
-  // Offer only if this actual house has a plausible spare-bed route. The
-  // player still must physically register a base and allocate a second bed.
-  const f=floorOf(s,plan);if(!f||f.legacyFallback||!plan.access||!traversable(s,w,q,position(plan.access),'unlocked')||!rescueCandidateClaim(w,s,plan))continue
-  const toward={x:plan.anchor.x-q.x,y:plan.anchor.y-q.y};w.campaign.fourthBed={...q,level:0,origin:plan.id,rev:1,created:w.t,phase:'waiting',motion:{yaw:Math.atan2(toward.y,toward.x),step:0,pace:0,crouch:0},trail:[],retryAt:0};return
+ const candidates=s.map.plans.filter(p=>p.level===0&&['house','detached','terrace','residential','apartments'].includes(p.kind)&&p.area>=85&&p.area<=500&&!protectedBuildings.has(p.building)).sort((a,b)=>distance(a.anchor,start)-distance(b.anchor,start)||byId(a,b))
+ for(const plan of candidates.slice(0,48)){const candidate=rescueCandidateClaim(w,s,plan);if(!candidate)continue
+  const exit=candidate.fit.ways[0],horizontal={x:exit.outside.x-exit.inside.x,y:exit.outside.y-exit.inside.y},length=Math.hypot(horizontal.x,horizontal.y)||1
+  const far={x:exit.outside.x+horizontal.x/length*.65,y:exit.outside.y+horizontal.y/length*.65,level:0},q=(!planAt(s,far)&&traversable(s,w,far,exit.outside,'walk'))?far:position(exit.outside)
+  if(distance(start,q)<4||planAt(s,q)||!traversable(s,w,q,q,'walk')||w.mobs.some(z=>z.hp>0&&distance(z,q)<8))continue
+  w.campaign.fourthBed={...q,level:0,origin:plan.id,rev:1,created:w.t,phase:'waiting',motion:{yaw:Math.atan2(plan.anchor.y-q.y,plan.anchor.x-q.x),step:0,pace:0,crouch:0},trail:[],retryAt:0};return
  }
 }
 export function nearFourthBed(w:World,id:string){const r=rescueAt(w)??w.fourthBed,p=live(w,id),s=sceneOf(w);return !!r&&!!p&&!!s&&onGround(p)&&distance(p,r)<=1.4&&traversable(s,w,p,r,'hand')}

@@ -46,7 +46,7 @@ export function eligibleBeds(w:World,s:Scene,f:Interior,p:Plan):BedPoint[]{
  }
  return result
 }
-function exits(w:World,s:Scene,f:Interior,p:Plan,from:Position){
+export function exits(w:World,s:Scene,f:Interior,p:Plan,from:Position){
  const result:{id:string,inside:Position,outside:Position}[]=[]
  for(const g of f.goals.filter(g=>g.type==='entry')){
   const e=(f.facade??p.walls).find(v=>v.id===g.id&&(v.kind==='door'||v.kind==='arch'))
