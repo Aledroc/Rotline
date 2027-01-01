@@ -87,6 +87,7 @@ export function planMap(c:CanvasRenderingContext2D,w:World,id:string,scene:Scene
   const [x,y]=xy(bounds.left,bounds.top)
   c.fillStyle=z===zone?'#37615b':'#22373b'
   c.fillRect(x,y,width(bounds)*k,depth(bounds)*k)
+  for(const ring of z.aprons??[]){outlinePath(c,[ring],xy);c.fill()}
  }
  if(k>=9){
   for(let x=Math.ceil(b.left);x<b.right;x++)pen('#e1edc913',1,[xy(x,b.bottom),xy(x,b.top)])

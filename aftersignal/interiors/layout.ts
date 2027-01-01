@@ -7,14 +7,16 @@ import {joinFacade} from './junctions.ts'
 import {attachEquipment,furnish} from './furniture.ts'
 import {centre,local,mid,inBox,world} from './geometry.ts'
 import {disconnected,logicalAccess,pass} from './navigation.ts'
-import {INTERIOR_VERSION,CLINICAL_INTERIOR_VERSION,CONNECTED_INTERIOR_VERSION,connectedInteriorVersion,clinicalInterior,policeInterior,COMPACT_INTERIOR_VERSION,compactInteriorVersion,SEMANTIC_INTERIOR_VERSION,OPEN_INTERIOR_VERSION,LEGACY_INTERIOR_VERSION} from './model.ts'
+import {INTERIOR_VERSION,POLICE_INTERIOR_VERSION,CLINICAL_INTERIOR_VERSION,CONNECTED_INTERIOR_VERSION,connectedInteriorVersion,clinicalInterior,policeInterior,contiguousPolice,COMPACT_INTERIOR_VERSION,compactInteriorVersion,SEMANTIC_INTERIOR_VERSION,OPEN_INTERIOR_VERSION,LEGACY_INTERIOR_VERSION} from './model.ts'
 import {openProgram} from './open-program.ts'
 import {floorCoverage} from './coverage.ts'
+import {facadeAprons,zoneContains} from './facade-aprons.ts'
+import {width,depth} from './geometry.ts'
 import type {Design,Interior,SiteContext,Trace,Zone} from './model.ts'
 
 function draft(d:Design,attempt:number,errors:Trace[]):Interior{
  const p=d.plan
- const hall:Zone={id:p.id+'/hall',kind:'hall',label:d.reference?'Коридор':d.program.entrance,
+ const hall:Zone={id:p.id+'/hall',kind:'hall',label:d.reference?'Коридор':contiguousPolice(d)?'Служебные переходы':d.program.entrance,
   floor:d.program.passage===1.2?'home':'public',bounds:d.outline.bounds,
   centre:{...p.anchor,level:p.level},story:d.program.story}
  const f:Interior={id:p.id,level:p.level,frame:d.frame,outline:d.outline,program:d.program,
@@ -47,7 +49,7 @@ export function trial(d:Design,attempt:number,errors:Trace[]=[]){
  const open=hall.openKind&&openProgram(d.program)
  const v4=compactInteriorVersion(d.interiorVersion)&&open&&open.style==='domestic'
  if(v4&&d.plan.area>=62&&(!rooms.some(r=>r.kind==='bedroom')||!rooms.some(r=>r.kind==='kitchen')||!rooms.some(r=>r.kind==='bath')))return fail('Не помещаются основные жилые комнаты')
- if(police&&(attempt===8||d.program.uses.some(t=>!rooms.some(r=>r.ref===t.ref))||(['duty','office','archive','changing','property','dispatch','break','bath',...(d.program.secure?['vault']:[])]).some(k=>!rooms.some(r=>r.kind===k))))return fail('Неполный функциональный участок')
+ if(police&&(attempt===8||contiguousPolice(d)&&d.program.uses.some(t=>['convenience','shop','supermarket'].includes(t.kind))&&!rooms.some(r=>r.kind==='groceries'&&r.open)||d.program.uses.some(t=>!rooms.some(r=>r.ref===t.ref))||(['duty','office','archive','changing','property','dispatch','break','bath',...(d.program.secure?['vault']:[]),...(contiguousPolice(d)?['interview','briefing']:[])]).some(k=>!rooms.some(r=>r.kind===k))))return fail('Неполный функциональный участок')
  if(clinical&&(attempt===8||rooms.length<Math.min(d.program.rooms.length,Math.max(3,Math.floor(d.plan.area/45)))))return fail('Неполное клиническое отделение')
  if(!rooms.length&&attempt<8&&(!open||open.rooms.length&&d.plan.area>=32&&attempt<5))return fail('Нет места для комнат')
  if(open&&open.style==='domestic'&&d.plan.area>=62&&rooms.length<2&&attempt<3)return fail('Мало жилых комнат')
@@ -70,7 +72,7 @@ export function trial(d:Design,attempt:number,errors:Trace[]=[]){
   if(d.program.uses.length&&f.unplaced.length)return fail('Не размещён арендатор клиники')
  }
  if(police){
-  const required={duty:'duty',office:'desk',archive:'files',changing:'locker',property:'locker',dispatch:'radio',break:'table',bath:'sink',vault:'lockbox',counter:'till',groceries:'shelf',waiting:'bench',stock:'shelf',study:'desk',court:'bench'}
+  const required={duty:'duty',office:'desk',archive:'files',changing:'locker',property:'locker',dispatch:'radio',break:'table',bath:'sink',vault:'lockbox',counter:'till',groceries:'shelf',waiting:'bench',stock:'shelf',study:'desk',interview:'table',briefing:'table',intake:'desk',staff:'locker',records:'desk',evidence:'locker',service:'maintenance',server:'fuse',court:'bench'}
   for(const z of f.zones.slice(1)){
    const object=required[z.kind as keyof typeof required]
    if(object&&!f.fixtures.some(v=>v.room===z.id&&v.kind===object))return fail('Не помещается основная мебель участка',z.id)
@@ -85,6 +87,7 @@ export function trial(d:Design,attempt:number,errors:Trace[]=[]){
  }
  if(d.reference&&f.zones.length!==9)return fail('Неполный учебный корпус')
  joinFacade(d.plan,f)
+ if(contiguousPolice(d))facadeAprons(f)
  for(const path of d.reserved){
   if(path.r<=.56&&path.a!==path.b&&f.goals.some(g=>g.type==='reserved'&&g.local===path.a)&&
    !pass(f,path.a,path.b,path.r>.5?.45:.32))return fail('Перекрыта доставка')
@@ -102,7 +105,8 @@ function generateFloor(d:Design):Result{
  const errors:Trace[]=[]
  if(!d.plan.usable||(!d.plan.entry&&!d.shafts.length))
   return {plan:d.plan,errors:[{attempt:0,cause:'Нет безопасного входа'}]}
- for(let attempt=0;attempt<=8;attempt++){
+ const b=d.outline.bounds,irregular=contiguousPolice(d)&&d.plan.area/Math.max(1,width(b)*depth(b))<.65
+ for(const attempt of irregular?[7,0,1,2,3,4,5,6,8]:[0,1,2,3,4,5,6,7,8]){
   const {f,error}=trial(d,attempt,errors)
   if(error){errors.push(error);continue}
   return {plan:d.plan,floor:f,errors}
@@ -132,7 +136,7 @@ export function prepareBuilding(plans:Plan[],ctx:SiteContext):Result[]{
  // rear-wing layout fails on this irregular footprint. Try legacy as a
  // whole stack so individual storeys never mix incompatible stair frames.
  if((compactInteriorVersion(ctx.interiorVersion)||ctx.interiorVersion===SEMANTIC_INTERIOR_VERSION||ctx.interiorVersion===OPEN_INTERIOR_VERSION&&designs.some(d=>openProgram(d.program)))&&!ctx.training&&results.some(r=>r.plan.usable&&(!r.floor||compactInteriorVersion(ctx.interiorVersion)&&r.floor.simplified&&designs.some(d=>d.plan.id===r.plan.id&&openProgram(d.program)?.style==='domestic')))){
-  const legacy=prepareBuilding(plans,{...ctx,interiorVersion:ctx.interiorVersion===INTERIOR_VERSION?CLINICAL_INTERIOR_VERSION:ctx.interiorVersion===CLINICAL_INTERIOR_VERSION?CONNECTED_INTERIOR_VERSION:ctx.interiorVersion===CONNECTED_INTERIOR_VERSION?COMPACT_INTERIOR_VERSION:ctx.interiorVersion===COMPACT_INTERIOR_VERSION?SEMANTIC_INTERIOR_VERSION:ctx.interiorVersion===SEMANTIC_INTERIOR_VERSION?OPEN_INTERIOR_VERSION:LEGACY_INTERIOR_VERSION})
+  const legacy=prepareBuilding(plans,{...ctx,interiorVersion:ctx.interiorVersion===INTERIOR_VERSION?POLICE_INTERIOR_VERSION:ctx.interiorVersion===POLICE_INTERIOR_VERSION?CLINICAL_INTERIOR_VERSION:ctx.interiorVersion===CLINICAL_INTERIOR_VERSION?CONNECTED_INTERIOR_VERSION:ctx.interiorVersion===CONNECTED_INTERIOR_VERSION?COMPACT_INTERIOR_VERSION:ctx.interiorVersion===COMPACT_INTERIOR_VERSION?SEMANTIC_INTERIOR_VERSION:ctx.interiorVersion===SEMANTIC_INTERIOR_VERSION?OPEN_INTERIOR_VERSION:LEGACY_INTERIOR_VERSION})
   const present=new Set(results.filter(r=>r.floor).map(r=>r.plan.id))
   if(legacy.some(r=>r.floor&&(!present.has(r.plan.id)||compactInteriorVersion(ctx.interiorVersion)&&results.some(v=>v.plan.id===r.plan.id&&v.floor?.simplified)&&!r.floor.simplified))){for(const r of legacy)if(r.floor)r.floor.legacyFallback=true;return legacy}
  }
@@ -140,7 +144,7 @@ export function prepareBuilding(plans:Plan[],ctx:SiteContext):Result[]{
 }
 export function zoneAt(f:Interior,p:XY){
  const q=local(f.frame,p)
- return f.zones.find(z=>z.kind!=='hall'&&inBox(q,z.bounds))??f.zones[0]
+ return f.zones.find(z=>z.kind!=='hall'&&zoneContains(z,q))??f.zones[0]
 }
 type LayoutMap={groups:Map<string,Plan[]>,results:Map<string,Result>,context:SiteContext,designs:Map<string,Design>}
 const prepared=new WeakMap<Scene,LayoutMap>()

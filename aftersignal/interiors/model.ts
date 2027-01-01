@@ -1,6 +1,6 @@
 import type {Piece,Plan,Position} from '../worldgen/scene.ts'
 import type {Bounds,XY} from '../worldgen/spatial.ts'
-import type {Edge,Shape} from '../worldgen/shape.ts'
+import type {Edge,Shape,Ring} from '../worldgen/shape.ts'
 import type {FixtureKind,Program,RoomKind,Surface} from './presets.ts'
 
 export const LEGACY_INTERIOR_VERSION=1
@@ -9,15 +9,17 @@ export const SEMANTIC_INTERIOR_VERSION=3
 export const COMPACT_INTERIOR_VERSION=4
 export const CONNECTED_INTERIOR_VERSION=5
 export const CLINICAL_INTERIOR_VERSION=6
-export const INTERIOR_VERSION=7
-export type InteriorVersion=1|2|3|4|5|6|7
-export const validInteriorVersion=(value:unknown):value is InteriorVersion=>value===LEGACY_INTERIOR_VERSION||value===OPEN_INTERIOR_VERSION||value===SEMANTIC_INTERIOR_VERSION||value===COMPACT_INTERIOR_VERSION||value===CONNECTED_INTERIOR_VERSION||value===CLINICAL_INTERIOR_VERSION||value===INTERIOR_VERSION
-export const openInteriorVersion=(value:InteriorVersion|undefined)=>value===OPEN_INTERIOR_VERSION||value===SEMANTIC_INTERIOR_VERSION||value===COMPACT_INTERIOR_VERSION||value===CONNECTED_INTERIOR_VERSION||value===CLINICAL_INTERIOR_VERSION||value===INTERIOR_VERSION
-export const semanticInteriorVersion=(value:InteriorVersion|undefined)=>value===SEMANTIC_INTERIOR_VERSION||value===COMPACT_INTERIOR_VERSION||value===CONNECTED_INTERIOR_VERSION||value===CLINICAL_INTERIOR_VERSION||value===INTERIOR_VERSION
-export const compactInteriorVersion=(value:InteriorVersion|undefined)=>value===COMPACT_INTERIOR_VERSION||value===CONNECTED_INTERIOR_VERSION||value===CLINICAL_INTERIOR_VERSION||value===INTERIOR_VERSION
-export const connectedInteriorVersion=(value:InteriorVersion|undefined)=>value===CONNECTED_INTERIOR_VERSION||value===CLINICAL_INTERIOR_VERSION||value===INTERIOR_VERSION
-export const clinicalInterior=(d:Design)=>(d.interiorVersion===CLINICAL_INTERIOR_VERSION||d.interiorVersion===INTERIOR_VERSION)&&!d.reference&&d.plan.area>=300&&(d.plan.kind==='hospital'||d.program.kind==='hospital')
-export const policeInterior=(d:Design)=>d.interiorVersion===INTERIOR_VERSION&&!d.reference&&d.plan.area>=300&&d.program.kind==='police'
+export const POLICE_INTERIOR_VERSION=7
+export const INTERIOR_VERSION=8
+export type InteriorVersion=1|2|3|4|5|6|7|8
+export const validInteriorVersion=(value:unknown):value is InteriorVersion=>value===LEGACY_INTERIOR_VERSION||value===OPEN_INTERIOR_VERSION||value===SEMANTIC_INTERIOR_VERSION||value===COMPACT_INTERIOR_VERSION||value===CONNECTED_INTERIOR_VERSION||value===CLINICAL_INTERIOR_VERSION||value===POLICE_INTERIOR_VERSION||value===INTERIOR_VERSION
+export const openInteriorVersion=(value:InteriorVersion|undefined)=>value===OPEN_INTERIOR_VERSION||value===SEMANTIC_INTERIOR_VERSION||value===COMPACT_INTERIOR_VERSION||value===CONNECTED_INTERIOR_VERSION||value===CLINICAL_INTERIOR_VERSION||value===POLICE_INTERIOR_VERSION||value===INTERIOR_VERSION
+export const semanticInteriorVersion=(value:InteriorVersion|undefined)=>value===SEMANTIC_INTERIOR_VERSION||value===COMPACT_INTERIOR_VERSION||value===CONNECTED_INTERIOR_VERSION||value===CLINICAL_INTERIOR_VERSION||value===POLICE_INTERIOR_VERSION||value===INTERIOR_VERSION
+export const compactInteriorVersion=(value:InteriorVersion|undefined)=>value===COMPACT_INTERIOR_VERSION||value===CONNECTED_INTERIOR_VERSION||value===CLINICAL_INTERIOR_VERSION||value===POLICE_INTERIOR_VERSION||value===INTERIOR_VERSION
+export const connectedInteriorVersion=(value:InteriorVersion|undefined)=>value===CONNECTED_INTERIOR_VERSION||value===CLINICAL_INTERIOR_VERSION||value===POLICE_INTERIOR_VERSION||value===INTERIOR_VERSION
+export const clinicalInterior=(d:Design)=>(d.interiorVersion===CLINICAL_INTERIOR_VERSION||d.interiorVersion===POLICE_INTERIOR_VERSION||d.interiorVersion===INTERIOR_VERSION)&&!d.reference&&d.plan.area>=300&&(d.plan.kind==='hospital'||d.program.kind==='hospital')
+export const policeInterior=(d:Design)=>(d.interiorVersion===POLICE_INTERIOR_VERSION||d.interiorVersion===INTERIOR_VERSION)&&!d.reference&&d.plan.area>=300&&d.program.kind==='police'
+export const contiguousPolice=(d:Design)=>d.interiorVersion===INTERIOR_VERSION&&policeInterior(d)
 export const internalWall=.10,externalWall=.18
 /** All rectangle bounds are local to the same building axes. Exterior shells stay in world metres. */
 export type Frame={origin:XY,right:XY,up:XY}
@@ -28,7 +30,7 @@ export type Partition=Piece & {
 }
 export type Zone={
  id:string,kind:RoomKind|'hall',label:string,floor:Surface,bounds:Bounds,centre:Position,
- door?:string,ref?:string,shared?:string[],story?:string,openKind?:RoomKind,open?:true
+ door?:string,ref?:string,shared?:string[],story?:string,openKind?:RoomKind,open?:true,aprons?:Ring[]
 }
 export type Accessory='key'|'patient'|'duty'|'technical'|'sterile'|'personal'
 export type Binding='main'|'case'|'bed'|'service'

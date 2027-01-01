@@ -12,7 +12,7 @@ import {interiorPath,logicalAccess,pass} from '../interiors/navigation.ts'
 import {centre,depth,enclosed,local,mid,width,world} from '../interiors/geometry.ts'
 import {distance} from '../worldgen/spatial.ts'
 import {profileOf} from '../inventory/profiles.ts'
-import {INTERIOR_VERSION,CLINICAL_INTERIOR_VERSION,type InteriorVersion,type Interior} from '../interiors/model.ts'
+import {POLICE_INTERIOR_VERSION,CLINICAL_INTERIOR_VERSION,type InteriorVersion,type Interior} from '../interiors/model.ts'
 const digest=(v:unknown)=>createHash('sha256').update(JSON.stringify(v??null)).digest('hex')
 const policeId='osm/way/978469681@0/0/0'
 const totalRole=(f:Interior)=>f.zones.slice(1).reduce((n,z)=>n+width(z.bounds)*depth(z.bounds),0)
@@ -24,7 +24,7 @@ function source(file:'city'|'rural'){
  return {groups,context,hashes}
 }
 test('Native V7 only large police; 84 exact accepted historical V1–6 fingerprints and 13 unchanged other floors',()=>{
- assert.equal(INTERIOR_VERSION,7);assert.equal(CLINICAL_INTERIOR_VERSION,6)
+ assert.equal(POLICE_INTERIOR_VERSION,7);assert.equal(CLINICAL_INTERIOR_VERSION,6)
  let historical=0,unchanged=0
  for(const file of ['city','rural'] as const){const {groups,context,hashes}=source(file)
   for(const plans of groups.values()){

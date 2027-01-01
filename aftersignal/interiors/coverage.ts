@@ -5,6 +5,7 @@ import {width,depth,inBox,world} from './geometry.ts'
 import {distance,type XY} from '../worldgen/spatial.ts'
 import {pass,interiorPath} from './navigation.ts'
 import type {Interior} from './model.ts'
+import {zoneContains} from './facade-aprons.ts'
 const neighbors=[[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,1],[1,-1],[-1,-1]] as const
 export type FloorPocket={area:number,centre:XY,zone:string}
 export type FloorCoverage={step:number,walkable:number,reachable:number,unreachable:number,pockets:FloorPocket[],thinResidual:number}
@@ -21,7 +22,7 @@ export function floorCoverage(f:Interior):FloorCoverage{
  for(let i=0;i<count;i++){
   const q=at(i)
   if(pass(f,q,q)){floor[i]=1;cells++}
-  else if(pass(f,q,q,.025)&&!f.zones.slice(1).some(z=>inBox(q,z.bounds)))thin++
+  else if(pass(f,q,q,.025)&&!f.zones.slice(1).some(z=>zoneContains(z,q)))thin++
  }
  const queue:number[]=[],push=(i:number)=>{if(!seen[i]){seen[i]=1;queue.push(i)}}
  for(const goal of f.goals){
@@ -51,7 +52,7 @@ export function floorCoverage(f:Interior):FloorCoverage{
   // unreachable; it is not mislabelled as a functional missing room.
   const q=at(group[Math.floor(group.length/2)]),goals=f.goals.slice().sort((a,b)=>distance(a.local,q)-distance(b.local,q)).slice(0,3)
   if(goals.some(g=>!!interiorPath(f,world(f.frame,g.local,f.level),world(f.frame,q,f.level)))){reached+=group.length;continue}
-  if(area>=.49)pockets.push({area,centre:q,zone:f.zones.slice(1).find(z=>inBox(q,z.bounds))?.kind??'hall'})
+  if(area>=.49)pockets.push({area,centre:q,zone:f.zones.slice(1).find(z=>zoneContains(z,q))?.kind??'hall'})
  }
  return {step,walkable:cells*step*step,reachable:reached*step*step,unreachable:(cells-reached)*step*step,pockets:pockets.sort((a,b)=>b.area-a.area),thinResidual:thin*step*step}
 }

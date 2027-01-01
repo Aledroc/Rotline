@@ -450,14 +450,17 @@ export function paintRooms(w:World,id:string,plan:Plan,f:Interior,tools:District
   const finish=roomFinish(z),{floor:base,seam:dark,pale}=finish,b=z.bounds,seen=shown.has(z.id)||z.open&&shown.has(f.zones[0].id)
   c.save()
   const poly=corners(b).map(v=>loc(v.x,v.y))
-  rect(c,seen?base:'#243538',poly,'#1c3238',1)
-  c.clip()
+  let floorBounds=b
+  if(z.aprons?.length){
+   const points=z.aprons.flat();floorBounds={left:Math.min(b.left,...points.map(v=>v[0])),right:Math.max(b.right,...points.map(v=>v[0])),bottom:Math.min(b.bottom,...points.map(v=>v[1])),top:Math.max(b.top,...points.map(v=>v[1]))}
+   c.beginPath();for(const ring of [poly,...z.aprons.map(r=>r.map(([x,y])=>loc(x,y)))]){ring.forEach(([x,y],i)=>{if(i)c.lineTo(x,y);else c.moveTo(x,y)});c.closePath()}c.fillStyle=seen?base:'#243538';c.fill('nonzero');c.clip('nonzero')
+  }else{rect(c,seen?base:'#243538',poly,'#1c3238',1);c.clip()}
   if(seen){
-   floorSeams(c,finish,b,loc)
+   floorSeams(c,finish,floorBounds,loc)
    for(const m of roomMarks(z))rect(c,m.colour,[loc(m.x,m.y),loc(m.x+m.w,m.y),loc(m.x+m.w,m.y+m.d),loc(m.x,m.y+m.d)])
-   for(let i=0;i<4;i++)line(c,i%2?dark+'40':pale+'66',k*.15,poly[i],poly[(i+1)%4])
+   if(!z.aprons?.length)for(let i=0;i<4;i++)line(c,i%2?dark+'40':pale+'66',k*.15,poly[i],poly[(i+1)%4])
   }else{
-   for(let i=0;i<4;i++)line(c,'#8ba69f29',1,poly[i],poly[(i+1)%4])
+   if(!z.aprons?.length)for(let i=0;i<4;i++)line(c,'#8ba69f29',1,poly[i],poly[(i+1)%4])
   }
   c.restore()
  }

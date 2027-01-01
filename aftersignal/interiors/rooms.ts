@@ -5,7 +5,7 @@ import {box,boxInside,centre,depth,enclosed,grid,inward,below,local,mid,width,wo
 import type {Design,Interior,Partition,Zone} from './model.ts'
 import {modules,type RoomKind} from './presets.ts'
 import {openProgram,type OpenProgram} from './open-program.ts'
-import {compactInteriorVersion,openInteriorVersion,clinicalInterior,policeInterior} from './model.ts'
+import {compactInteriorVersion,openInteriorVersion,clinicalInterior,policeInterior,contiguousPolice} from './model.ts'
 import {residentialRooms,clinicalBranchRooms,policeBranchRooms} from './residential.ts'
 
 export type Bay={bounds:Bounds,side:number,door:number,kind?:RoomKind,extra?:number,ref?:string,open?:true}
@@ -317,6 +317,16 @@ function vertical(f:Interior,z:Zone,x:number,y:number,u:number){
  }
  for(const v of ranges)add(f,z,point(x,v.y),point(x,v.u),'inside')
 }
+/** V8 only: back-to-back rooms can share exactly one horizontal inside
+ * seam, with both doors facing the separate hall routes. No duplicate wall. */
+function horizontalBack(f:Interior,z:Zone,y:number,left:number,right:number){
+ const ranges=[{l:left,r:right}]
+ for(const s of f.walls){if(s.kind!=='inside'||s.local.a.y!==y||s.local.b.y!==y)continue
+  const a=Math.min(s.local.a.x,s.local.b.x),b=Math.max(s.local.a.x,s.local.b.x)
+  for(let i=ranges.length-1;i>=0;i--){const r=ranges[i];if(r.r<=a||r.l>=b)continue;ranges.splice(i,1);if(r.l<a)ranges.push({l:r.l,r:a});if(r.r>b)ranges.push({l:b,r:r.r})}
+ }
+ for(const r of ranges)add(f,z,point(r.l,y),point(r.r,y),'inside')
+}
 function add(f:Interior,z:Zone,a:XY,b:XY,kind:Partition['kind'],normal?:XY){
  if(distance(a,b)<.01)return
  const id=f.id+'/partition/'+f.walls.length
@@ -347,7 +357,7 @@ export function partition(d:Design,f:Interior,bays:Bay[]){
   const y=s>0?bot:top,back=s>0?top:bot
   if(Math.abs(l-b.left)>.025)vertical(f,z,l,bot,top)
   if(Math.abs(u-b.right)>.025)vertical(f,z,u,bot,top)
-  if(Math.abs(back-(s>0?b.top:b.bottom))>.025)add(f,z,point(l,back),point(u,back),'inside')
+  if(Math.abs(back-(s>0?b.top:b.bottom))>.025){if(contiguousPolice(d))horizontalBack(f,z,back,l,u);else add(f,z,point(l,back),point(u,back),'inside')}
   const w=d.program.vehicle||d.reference||policeInterior(d)?1.2:.9
   let p=l
   const glass=kind==='duty'

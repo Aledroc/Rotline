@@ -10,7 +10,7 @@ import {interiorPath,pass} from '../interiors/navigation.ts'
 import {readyActor} from '../inventory/state.ts'
 import {rootOf,verify} from '../inventory/ledger.ts'
 import {playtest} from './playtest.mjs'
-const ids=Array.from({length:4},()=>randomUUID()),scene=buildScene('osm-47.231,9.546~map'),prior=sceneWithInteriors(scene,6),world=district(scene.map.header.id,scene);world.mobs=[];assert.equal(world.geo.interiors,7)
+const ids=Array.from({length:4},()=>randomUUID()),scene=sceneWithInteriors(buildScene('osm-47.231,9.546~map'),7),prior=sceneWithInteriors(scene,6),world=district(scene.map.header.id,scene);world.mobs=[];assert.equal(world.geo.interiors,7)
 const plan=scene.plans.get('osm/way/978469681@0/0/0'),old=floorOf(prior,prior.plans.get(plan.id)),f=floorOf(scene,plan);assert.ok(f&&!f.legacyFallback&&!f.simplified);const coverage=floorCoverage(old);assert.equal(coverage.unreachable,43.75);assert.equal(floorCoverage(f).unreachable,0)
 const point=q=>project(f.frame,q,f.level),zone=p=>zoneAt(f,p),distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)
 const route=(a,b)=>{const path=interiorPath(f,a,b);assert.ok(path,JSON.stringify({a,b}));return path.slice(1)}
