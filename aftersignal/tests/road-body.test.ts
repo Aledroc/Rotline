@@ -12,7 +12,7 @@ import {boardRoad,driveRoad,roadDoorPoint,parkRoad,leaveRoad} from '../worldgen/
 import {roadPrototype} from '../worldgen/road-vehicle-state.ts'
 import {normalizeYaw} from '../worldgen/van-dynamics.ts'
 import {streamState} from '../worldgen/sync.ts'
-import {grant,refresh} from '../inventory/actors.ts'
+import {grant,refresh,owned} from '../inventory/actors.ts'
 import {verify} from '../inventory/ledger.ts'
 import {setRoadServicePanel} from '../inventory/road-service-panel.ts'
 import {roadWorkshopRows} from '../hud/road-workshop.ts'
@@ -36,7 +36,7 @@ test('Actual swept OSM forward solid contact retains body damage and stops, hits
 test('Actual parked road body service exact condition token, real finite resources, no radiator/engine/other car magic, restart',()=>{
  const {world:w,scene,first:f,second:g}=roadElectricalFixture(['p','q']),s=w.store!,a=f.v,b=g.v,rad=roadRadiator(s,a)!,filter=roadOilFilter(s,a)!,wheel=roadWheelPart(s,a,'fl')!,van=structuredClone(s.van)
  a.condition=59;b.condition=64;rad.durability=61;s.roadOil![a.id].engine=76;const beforeOther=structuredClone(b),beforeFilter=filter.durability,beforeWheel=wheel.durability
- const metal=grant(w,'p','salvage_11'),fastener=grant(w,'p','salvage_12'),hammer=grant(w,'p','tools_01'),key=grant(w,'p','tools_04');refresh(w,'p');assert.equal(roadBodyServiceView(w,'p',a),undefined)
+ const metal=grant(w,'p','salvage_11'),fastener=grant(w,'p','salvage_12'),hammer=owned(s,'p','tools_01').find(x=>x.durability>0)??grant(w,'p','tools_01'),key=owned(s,'p','tools_04').find(x=>x.durability>0)??grant(w,'p','tools_04');refresh(w,'p');assert.equal(roadBodyServiceView(w,'p',a),undefined)
  assert.ok(setRoadServicePanel(w,'p',a,a.revision,true));assert.ok(setRoadServicePanel(w,'q',b,b.revision,true));const av=roadBodyServiceView(w,'p',a)!,bv=roadBodyServiceView(w,'q',b)!;assert.notEqual(serviceRoadBody(w,'q',metal,av.option),'');assert.notEqual(serviceRoadBody(w,'p',metal,bv.option),'')
  s.roadCooling![a.id].temp=101;assert.match(serviceRoadBody(w,'p',metal,av.option),/горячий/);s.roadCooling![a.id].temp=20
  const actions=quickOptions(w,'p',view(w,'p'),false);assert.equal(actions.options.find(x=>x.id==='road-body')?.action?.kind,'item');const row=roadWorkshopRows(a,roadElectricalServiceView(w,'p')!).find(r=>r.key==='body')!;assert.equal(row.value,59);assert.deepEqual(row.actions,['road-body']);assert.equal(serviceRoadBody(w,'p',metal,av.option),'');assert.equal(a.condition,77);assert.equal(s.items[metal.id],undefined);assert.equal(s.items[fastener.id],undefined);assert.ok(hammer.durability<100&&key.durability<100);assert.equal(rad.durability,61);assert.equal(s.roadOil![a.id].engine,76);assert.equal(filter.durability,beforeFilter);assert.equal(wheel.durability,beforeWheel);assert.equal(b.condition,beforeOther.condition)

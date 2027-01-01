@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import {randomUUID} from 'node:crypto'
-import {grant,refresh} from '../inventory/actors.ts'
+import {grant,refresh,owned} from '../inventory/actors.ts'
 import {verify} from '../inventory/ledger.ts'
 import {roadElectricalFixture} from '../tests/road-electrical-fixture.ts'
 import {roadCrashFixture,roadNosePath} from '../tests/road-body-fixture.ts'
@@ -10,7 +10,7 @@ import {playtest} from './playtest.mjs'
 // Real bundled OSM, one actual swept nose collision route and a different
 // cab-over body in a genuine saved damaged condition. No runtime teleports.
 const ids=[randomUUID(),randomUUID()],{world,scene,first:f,second:g}=roadElectricalFixture(ids),s=world.store,aCar=f.v,bCar=g.v,route=roadCrashFixture(world,scene,ids[0],aCar);bCar.condition=64
-const radA=roadRadiator(s,aCar),radB=roadRadiator(s,bCar),bodyStock=ids.map(id=>({metal:grant(world,id,'salvage_11'),fastener:grant(world,id,'salvage_12'),hammer:grant(world,id,'tools_01'),key:grant(world,id,'tools_04')}));for(const id of ids)refresh(world,id);assert.ok(verify(s))
+const radA=roadRadiator(s,aCar),radB=roadRadiator(s,bCar),bodyStock=ids.map(id=>({metal:grant(world,id,'salvage_11'),fastener:grant(world,id,'salvage_12'),hammer:owned(s,id,'tools_01').find(x=>x.durability>0)??grant(world,id,'tools_01'),key:owned(s,id,'tools_04').find(x=>x.durability>0)??grant(world,id,'tools_04')}));for(const id of ids)refresh(world,id);assert.ok(verify(s))
 const oldVan=structuredClone(s.van),oldEq=structuredClone(s.equipment),dirs=[{keys:['a'],x:-1,y:-1},{keys:['d'],x:1,y:1},{keys:['w'],x:-1,y:1},{keys:['s'],x:1,y:-1},{keys:['a','s'],x:1,y:-3},{keys:['d','w'],x:-1,y:3},{keys:['d','s'],x:3,y:-1},{keys:['a','w'],x:-3,y:1}]
 async function steer(v,target,near=.24){await v.page.bringToFront();const kb=v.page.keyboard;await kb.down('c');try{for(let i=0;i<80;i++){
  const x=target.x-v.me.x,y=target.y-v.me.y,d=Math.hypot(x,y);if(d<near)return;const dot=q=>(q.x*x+q.y*y)/Math.hypot(q.x,q.y),n=dirs.reduce((a,b)=>dot(a)>dot(b)?a:b)
