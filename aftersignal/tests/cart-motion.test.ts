@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {cartMotionFixture} from './cart-motion-fixture.ts'
 import {publicFootEligible,localFootKinematics,previewFoot,footCorrectionSafe} from '../network/preview-foot.ts'
 import {continuousPrediction,continuousLead} from '../network/continuous-prediction.ts'
+import type {MotionPoint} from '../network/local-prediction.ts'
 import {moveInScene,ordinaryWalk} from '../worldgen/locomotion.ts'
 import {cells,around,distance} from '../worldgen/spatial.ts'
 import {traversable} from '../worldgen/scene.ts'
@@ -26,7 +27,7 @@ test('real loaded worn cart speed, actual wider swept kernel, cold/track/unknown
  assert.deepEqual(predicted,authority,'one full quantum exact original cart motion')
  assert(footCorrectionSafe(scene,world,base,base,predicted,true))
  assert.equal(previewFoot(scene,world,base,base,control,50,kinetic.speed,true)?.track,undefined)
- const cap={...base};let at=cap
+ const cap={...base};let at:MotionPoint=cap
  for(let i=0;i<50;i++){const q=previewFoot(scene,world,base,at,control,50,kinetic.speed,true);if(q)at=q}
  assert(distance(base,at)<=continuousLead+.0001,'bounded speculative cart lead')
  const wall={...fixture.wall},native={...wall};moveInScene(scene,world,native,control,kinetic.speed,false,true)
