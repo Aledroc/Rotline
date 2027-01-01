@@ -78,6 +78,7 @@ import {contextPrompt} from './interiors/context-prompt.ts'
 import {zoneAt} from './interiors/layout.ts'
 import {floorAt,planAt,traversable} from './worldgen/scene.ts'
 import {visualHistory,type VisualEntity,type VisualPoint,type VisualMotion} from './network/visual-history.ts'
+import {fieldCameraZoom} from './hud/field-camera-zoom.ts'
 import {localPrediction,type MotionGrant} from './network/local-prediction.ts'
 import {previewWalk} from './network/preview-walk.ts'
 import {continuousPrediction} from './network/continuous-prediction.ts'
@@ -141,6 +142,8 @@ const id=slot?(localStorage['after-'+slot]??=newId()):(sessionStorage.player??=n
 const bindings=inputBindings(id,localStorage)
 const skySample=weatherSampler(),solarSky=solarSampler(),precipitation=makePrecipitation(),paintAmbient=makeAmbientLight(),vehicleHeadlightArt=makeVehicleHeadlightArt(),roadHeadlightArt=makeRoadHeadlightArt(vehicleHeadlightArt)
 let w:World&{roomCapacity?:number,inputAck?:number,motionGrant?:MotionGrant},ws:WebSocket,ac:AudioContext,angle=0,bag=false,zoom=21
+const fieldZoom=fieldCameraZoom(zoom)
+const fieldViewRadius=()=>Math.SQRT2*Math.hypot(innerWidth/2,innerHeight)/fieldZoom.conservative+5
 let mouse={x:0,y:0},aiming=false,lastAimSent=0
 let controlSeq=0,lastControlPacket:object|undefined
 let choice=0
@@ -207,6 +210,7 @@ function renderPoint(q:VisualPoint){
 }
 function resetPresentation(){
  if(visualFrame)cancelAnimationFrame(visualFrame)
+ fieldZoom.cancel()
  pendingHood=undefined;localCartMode=undefined;visualFrame=0;hudDirty=forcePaint=false;localVisualMotion=undefined;visuals.reset();infectedArt.reset();steerArt.reset();treadArt.reset();localPredictor.invalidate();routeFrame=undefined;shownOrigin=undefined;lastPaintAt=-Infinity
  visibleCache=new WeakMap()
 }
@@ -384,7 +388,7 @@ function openFieldPanel(panel:FieldPanel,healthTab:'wounds'|'stats'='wounds',rea
  if(panel==='health'){uiPlay('open',true);openHealth(healthTab,reading);draw();return}
  if(panel==='group'){aiming=false;actions.close();reloadChoices.close();keys.clear();send();uiPlay('open',true);party.open();return}
  if(w.players[id].vital.deceased)return
- aiming=false;actions.close();reloadChoices.close();bag=false;keys.clear();send()
+ aiming=false;actions.close();reloadChoices.close();bag=false;keys.clear();if(panel==='map'&&!showMap)fieldZoom.cancel();send()
  if(panel==='map'){showMap=!showMap;showFloor=false}
  else {showFloor=showMap=false
   if(panel==='journal')career.open(w.t)
@@ -715,7 +719,7 @@ function send(key='',ticket?:PrimaryTicket){
  const zone=key==='hit'?aimZone():undefined
  const a=zone??(key?vector(mouse.x-innerWidth/2,mouse.y-innerHeight/2):vector(held('KeyD')-held('KeyA'),held('KeyS')-held('KeyW')))
  const look=(aiming?aimZone():undefined)??vector(mouse.x-innerWidth/2,mouse.y-innerHeight/2)
- const viewRadius=Math.SQRT2*Math.hypot(innerWidth/2,innerHeight)/zoom+5
+ const viewRadius=fieldViewRadius()
  const wheelVehicle=ticket?.context.startsWith('["quick-vehicle",')||anyHoodToken(ticket?.context)||anyRoadPanelToken(ticket?.context)
  const packet={x:a.x,y:a.y,key,context:key==='KeyE'?ticket?.context:undefined,item:key==='KeyP'?inventory()[choice]:undefined,serial:w.offers.find(o=>o.to===id)?.serial,head:zone?.zone==='head',hitZone:zone?.zone,door:key==='KeyE'&&ticket&&!wheelVehicle?doorRequest(w,id):undefined,loot:key==='KeyE'&&ticket&&!wheelVehicle?lootRequest(w,id):undefined,aiming,aimX:look.x,aimY:look.y,run:keys.has('ShiftLeft'),slow:keys.has('KeyC'),quiet:keys.has('KeyZ'),resist:keys.has('Space'),autoResist:localStorage.getItem('autoResist')==='true',viewRadius}
  if(key)ws.send(JSON.stringify(packet));else sendControl(packet)
@@ -858,9 +862,9 @@ onkeyup=e=>{
  if(code==='KeyR'&&reloadChoices.release())send('KeyR')
  send()
 }
-onblur=()=>{pendingHood=undefined;heldRepeats.reset();quickWheel.close();localPredictor.suspend(performance.now());aiming=false;actions.close();reloadChoices.close();keys.clear();send()}
+onblur=()=>{fieldZoom.cancel();pendingHood=undefined;heldRepeats.reset();quickWheel.close();localPredictor.suspend(performance.now());aiming=false;actions.close();reloadChoices.close();keys.clear();send()}
 document.addEventListener('visibilitychange',()=>{
- pendingHood=undefined;heldRepeats.reset();quickWheel.close();localPredictor.suspend(performance.now());aiming=false;actions.close();reloadChoices.close();keys.clear();send()
+ fieldZoom.cancel();pendingHood=undefined;heldRepeats.reset();quickWheel.close();localPredictor.suspend(performance.now());aiming=false;actions.close();reloadChoices.close();keys.clear();send()
  if(document.hidden){resetPresentation();ac?.suspend()}
  else {ac?.resume();if(w&&!$('hud').hidden){captureVisual();draw()}}
 })
@@ -931,7 +935,13 @@ window.addEventListener('mouseup',e=>{if(e.button===2&&aiming){aiming=false;send
 canvas.onwheel=e=>{
  if(showMap&&showFloor)return
  if(showMap){e.preventDefault();if(scene)mapZoom(e.deltaY,e.clientX,e.clientY);return}
- zoom=Math.min(35,Math.max(11,zoom-Math.sign(e.deltaY)*2));if(w&&!$('hud').hidden)draw();send()
+ if(!w||$('hud').hidden)return
+ e.preventDefault()
+ if(!fieldZoom.wheel(e.deltaY,performance.now()))return
+ // Before any expanded paint, advertise the maximum of rendered/target
+ // world extents through the existing control packet, not every rAF.
+ if(profile){performance.mark('rotline.cameraZoomStart',{detail:{from:zoom,target:fieldZoom.target,viewRadius:fieldViewRadius()}});if(performance.getEntriesByName('rotline.cameraZoomStart').length>3000)performance.clearMarks('rotline.cameraZoomStart')}
+ send();draw()
 }
 function polygon(color:string,...points:number[][]){
  c.fillStyle=color;c.beginPath();for(const [x,y] of points)c.lineTo(x,y);c.closePath();c.fill()
@@ -956,14 +966,14 @@ function paintLabels(){
 }
 const profile=presentationProfile.has('profile')
 function localPresentationActive(now:number){return canPredictLocal()&&localPredictor.active(now)}
-function presentationActive(now:number){return visuals.active(now)||localPresentationActive(now)}
+function presentationActive(now:number){return visuals.active(now)||localPresentationActive(now)||!showMap&&fieldZoom.active}
 function schedulePresentation(force=false){
  if(force)forcePaint=true
  if(visualFrame||document.hidden||$('hud').hidden||!hudDirty&&!forcePaint&&(showMap||!presentationActive(performance.now())))return
  visualFrame=requestAnimationFrame(now=>{
   visualFrame=0
   if(document.hidden||$('hud').hidden)return
-  const local=!showMap&&localPresentationActive(now),active=!showMap&&presentationActive(now)
+  const local=!showMap&&(localPresentationActive(now)||fieldZoom.active),active=!showMap&&presentationActive(now)
   // One Canvas paint per actual animation frame. A fresh snapshot marks
   // HUD dirty, not a second immediate render. Held own input follows rAF
   // directly; remote-only visual updates retain the prior adaptive budget.
@@ -977,10 +987,14 @@ function schedulePresentation(force=false){
 function draw(){if(document.hidden)return;hudDirty=true;schedulePresentation(true)}
 function paintPresentation(updateHud:boolean){
  const start=performance.now();pictureAt=start;localVisualMotion=undefined
+ const camera=showMap?undefined:fieldZoom.paint(start)
+ if(camera)zoom=camera.zoom
  const paintedBefore=profile?infectedArt.activeStats().painted:0
  drawFrame(updateHud)
  lastPaintAt=start;lastPaintCost=Math.max(0,performance.now()-start)
+ if(camera?.settled)send() // one final interest correction, never per-frame
  if(profile){
+  if(camera?.changed||camera?.settled){performance.mark('rotline.cameraZoom',{detail:{zoom,target:fieldZoom.target,settled:camera.settled,viewRadius:fieldViewRadius(),angle}});if(performance.getEntriesByName('rotline.cameraZoom').length>3000)performance.clearMarks('rotline.cameraZoom')}
   performance.measure('rotline.draw',{start})
   const tag=updateHud?'rotline.snapshot':'rotline.visual'
   performance.measure(tag,{start})
