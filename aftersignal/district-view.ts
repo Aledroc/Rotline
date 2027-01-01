@@ -5,7 +5,7 @@ import {floorOf,layoutMap} from './interiors/layout.ts'
 import {exteriorFamilies,exteriorHeight,exteriorLayer,stackQuery,storeyHeight,type ExteriorLayer} from './district-stack.ts'
 import {localNames} from './worldgen/scenario.ts'
 import {ready,type World} from './sim.ts'
-import {around,byId,distance,type XY} from './worldgen/spatial.ts'
+import {around,byId,distance,type XY,type Bounds} from './worldgen/spatial.ts'
 import {outlinePath,lerp,offset,nearest,distance2,inShape,type Shape} from './worldgen/shape.ts'
 import {isOpen,planAt,pointOf,siteFor,traversable,waterAt,windowBoardHealth,type Scene,type Piece,type Plan} from './worldgen/scene.ts'
 import {approachFor,entrySign,paintApproach,paintFacadeDetail,paintRoofDetail} from './district-detail.ts'
@@ -17,6 +17,7 @@ import {appendShadow,canopyShadow,groundSun,shadowOffset,sweptShadow} from './wo
 import {weatherSampler} from './survival/weather.ts'
 
 export type DistrictTools={
+ groundTreads?:(c:CanvasRenderingContext2D,matrix:readonly [number,number,number,number,number,number],area:Bounds)=>void,
  highlight?:boolean,mountedShelves?:ReadonlyMap<string,GroundItem[]>,vehicleOccluders?:ExteriorLayer[],
  c:CanvasRenderingContext2D,k:number,rad:number,
  xy:(x:number,y:number,h?:number)=>number[],queue:(pos:XY,paint:()=>void)=>void,
@@ -208,6 +209,7 @@ export function drawDistrict(w:World,scene:Scene,id:string,goal:number,tools:Dis
   }else ground(0)
  }
  if(layer)c.drawImage(layer.image,x0-layer.tx-margin,y0-layer.ty-margin)
+ if(level===0&&!player.track)tools.groundTreads?.(c,M,area)
  if(terrain==='island'){
   for(let i=0;i<11;i++){
    const y=948+i*.72

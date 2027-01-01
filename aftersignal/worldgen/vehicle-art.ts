@@ -410,6 +410,14 @@ const civilBodies:Record<Exclude<RoadVehicleKind,'sedan'>,CivilBody>={
  boxtruck:{body:'#6d8a98',shade:'#4b626c',roof:'#a4b7b9',belt:'#334b51',bodyZ:1.20,axle:[-1.78,2.10],tyre:.48,cab:[.61,.80,1.88,2.83],windows:[[.83,.90,1.80,2.60]],cabHeight:2.27,doorCuts:[.74,2.68],handles:[1.28],loadBody:'box',highClearance:true},
  flatbed:{body:'#9c8c69',shade:'#6b6852',roof:'#bcb292',belt:'#4b5548',bodyZ:1.21,axle:[-2.02,2.12],tyre:.48,cab:[.73,.91,2.02,2.95],windows:[[.94,1.01,1.94,2.72]],doorCuts:[.88,2.80],handles:[1.43],bed:true,loadBody:'flatbed',highClearance:true}
 }
+/** Native rear axle and actual rubber contact width, shared only with
+ * transient ground tread presentation. No new physical dimensions. */
+const vanContact={axle:-1.47,side:.91,width:.24},sedanContact={axle:-1.34,side:.838,width:.156}
+const civilContacts=new Map<Exclude<RoadVehicleKind,'sedan'>,{axle:number,side:number,width:number}>()
+export function vehicleTyreContact(kind:'van'|RoadVehicleKind){
+ if(kind==='van')return vanContact;if(kind==='sedan')return sedanContact
+ let v=civilContacts.get(kind);if(!v){const W=roadPrototype(kind).bounds.halfWidth;v={axle:civilBodies[kind].axle[0],side:W*.895,width:W*.21};civilContacts.set(kind,v)}return v
+}
 function civilGeometry(kind:Exclude<RoadVehicleKind,'sedan'>,powered:boolean,damage:number,cargoOpen=false,steer:SteerLook=0){
  const d=civilBodies[kind],{halfLength:L,halfWidth:W,height:fullHeight}=roadPrototype(kind).bounds,H=d.cabHeight??fullHeight,Z=d.bodyZ,R=d.tyre,low=R*.78,nose=L-.025,rear=-nose,topWidth=W*.91,sideWidth=W*.965
  const [cr,rr,rf,cf]=d.cab,M:Facet[]=[],P=(p:V[],n:V,col:string,g=1,e=ink,w=.039)=>add(M,p,n,col,g,e,w)
