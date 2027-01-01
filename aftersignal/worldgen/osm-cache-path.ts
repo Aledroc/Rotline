@@ -1,3 +1,4 @@
+import bundles from './osm-bundles.json' with {type:'json'}
 /** Only caller-canonical coordinates, never user-provided file paths. The
  * existence hint chooses a worker lane; the worker still verifies the bytes,
  * centre, date and checksum, and must not go online if a hinted file vanishes. */
@@ -11,8 +12,9 @@ export function osmSnapshotFile(v:Centre){
  const id=v.lat.toFixed(6)+','+v.lon.toFixed(6)
  return join(dir,createHash('sha256').update(osmCacheVersion+'\0'+id).digest('hex')+'.osm-snapshot')
 }
+export const bundleAt=(v:Centre)=>bundles.find(b=>b.lat===v.lat&&b.lon===v.lon)
 export function bundledOsmCentre(v:Centre){
  const endpoint=process.env.ROTLINE_OSM_ENDPOINT?.trim()
- return v.lat===45.04&&v.lon===38.98&&(endpoint===undefined||endpoint===defaultOsmEndpoint||endpoint==='off')
+ return !!bundleAt(v)&&(endpoint===undefined||endpoint===defaultOsmEndpoint||endpoint==='off')
 }
 export function localOsmCentre(v:Centre){return bundledOsmCentre(v)||existsSync(osmSnapshotFile(v))}

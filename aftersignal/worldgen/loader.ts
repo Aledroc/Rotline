@@ -12,7 +12,7 @@ import {unpack} from './pack.ts'
 import {syntheticLayer} from './terrain.ts'
 import {generate,generateLive} from './generate.ts'
 import {loadOsmLayer} from './osm-provider.ts'
-import {localOsmCentre} from './osm-cache-path.ts'
+import {bundleAt,localOsmCentre} from './osm-cache-path.ts'
 import {districtLoads} from './district-loads.ts'
 import {createScene,type DistrictMap,type Scene} from './scene.ts'
 
@@ -37,10 +37,28 @@ export function buildScene(key:string,verify=false){
  return generate(layer,{name:terrainNames[terrain],id:key,kind:'synthetic',mode:'fill',lat,lon,
   source:'synthetic-v2',date:'',seed:key,terrain}).scene
 }
-export async function buildLiveScene(key:string,localOnly=false){
+export async function buildLiveScene(key:string,localOnly=false,rebuild=false){
  const spot=identify(key)
  if(!spot?.dynamic)return buildScene(key)
  const snapshot=await loadOsmLayer(spot,localOnly)
+ const bundle=bundleAt(spot)
+ if(!rebuild&&bundle?.archive&&bundle.source===snapshot.digest){
+  const packed=readFileSync(new URL('../geo/'+bundle.archive,import.meta.url))
+  if(createHash('sha256').update(packed).digest('hex')!==bundle.archiveSha)throw Error('Повреждён пакет OSM')
+  const data=JSON.parse(gunzipSync(packed).toString('utf8'))
+  const scene=unpack(data,'map')
+  if(scene.map.header.id!==key||scene.map.header.source!==snapshot.digest)throw Error('Не совпадает район OSM')
+  // The same version guard as saved worlds. Regenerate on a layout upgrade.
+  if(data.interiorVersion===scene.interiorVersion){
+   const {results}=layoutMap(scene)
+   for(const floor of data.floors as Interior[]){
+    const plan=scene.plans.get(floor.id)
+    if(!plan)throw Error('Неизвестный этаж пакета OSM')
+    results.set(floor.id,{plan,floor,errors:floor.errors})
+   }
+  }
+  return scene
+ }
  const {lat,lon}=spot
  // Geographical geometry is OSM; game roles/interiors remain authored.
  const terrain=Math.abs(lat)>=66.5?'polar':snapshot.layer.features.length>30?'city':snapshot.layer.features.length>0?'rural':'forest'

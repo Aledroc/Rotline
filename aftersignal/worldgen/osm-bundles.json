@@ -1,0 +1,26 @@
+[
+  {
+    "lat": 45.04,
+    "lon": 38.98,
+    "file": "krasnodar.json.gz",
+    "sha": "dcdb7b29c8017f914b3c952163613b910b0ac81cfc535a184885dedc87ea8595"
+  },
+  {
+    "lat": 48.505,
+    "lon": 44.4741,
+    "file": "volgograd-south.json.gz",
+    "sha": "59e55a3be94f034ac1d22af443131f58d3c84686d70fba998b2239a620dd8a72",
+    "archive": "volgograd-south.map.json.gz",
+    "archiveSha": "c3daafef670deeb2ec05fc48a620cdf4b9cadaf7ed3e2920b414bdcacc60193f",
+    "source": "b6c3bbdcaf422b7ce3a101d5ad137ee8b9d6db1d24b360e55ff695b1e1ed0bfb"
+  },
+  {
+    "lat": 48.712,
+    "lon": 44.498,
+    "file": "volgograd.json.gz",
+    "sha": "d584682ed866184a68fca3d3d15a67304f8fd76a9483aee064be24df89120012",
+    "archive": "volgograd.map.json.gz",
+    "archiveSha": "eb1409529684e20c84740cb336fec38230f9a0db396d3f05eab00ffee8c1cdbf",
+    "source": "3d7d8230bbadc38c8a340d577437db08d04e46a07e09791e3479a6533baf5858"
+  }
+]

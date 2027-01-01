@@ -10,7 +10,7 @@ import {projector,unwrap,type Location} from './geo.ts'
 import {worldBounds,grow} from './spatial.ts'
 import {extractLayer,type Layer,type Node,type Way,type Relation,type Tags} from './osm.ts'
 import {fuelTag} from './fuel-sites.ts'
-import {osmCacheVersion as queryVersion,defaultOsmEndpoint as defaultEndpoint,osmSnapshotFile,bundledOsmCentre} from './osm-cache-path.ts'
+import {osmCacheVersion as queryVersion,defaultOsmEndpoint as defaultEndpoint,osmSnapshotFile,bundleAt,bundledOsmCentre} from './osm-cache-path.ts'
 
 export const osmAttribution='© OpenStreetMap contributors',osmLicense='ODbL-1.0',osmCopyright='https://www.openstreetmap.org/copyright'
 const margin=48,rawLimit=24*1024*1024,headLimit=4096,elementLimit=250000,refLimit=1500000,downloadMs=57000,transferLimit=2*rawLimit,maxPosts=7,maxSplitDepth=2
@@ -428,8 +428,9 @@ export function loadOsmLayer(centre:Location,localOnly=false):Promise<OsmSnapsho
  const task=(async()=>{const hit=await readCache(file,centre);if(hit)return hit
   // A pinned world always wins. Explicit custom providers retain their own data.
   if(bundledOsmCentre(centre)){
-   const packed=await readFile(new URL('../geo/krasnodar.json.gz',import.meta.url))
-   if(sha(packed)!=='dcdb7b29c8017f914b3c952163613b910b0ac81cfc535a184885dedc87ea8595')throw err('INVALID','Повреждён снимок Краснодара')
+   const bundle=bundleAt(centre)!
+   const packed=await readFile(new URL('../geo/'+bundle.file,import.meta.url))
+   if(sha(packed)!==bundle.sha)throw err('INVALID','Повреждён встроенный снимок OSM')
    return snapshot(gunzipSync(packed,{maxOutputLength:rawLimit}),centre,false)
   }
   if(localOnly)throw err('CACHE','Закреплённый снимок OSM больше не доступен. Повторите выбор района.')
@@ -465,9 +466,10 @@ export async function pinImportedOsm(centre:Location,raw:Buffer,receipt:OsmImpor
  const pinned=await readCache(file,centre)
  if(pinned){if(pinned.digest!==sha(raw))throw err('CACHE','У района уже закреплён другой снимок; не заменяем сохранённый мир');return pinned}
  // The existing bundled city has an immutable source even without a cache.
- if(centre.lat===45.04&&centre.lon===38.98){
-  const packed=await readFile(new URL('../geo/krasnodar.json.gz',import.meta.url))
-  if(sha(gunzipSync(packed,{maxOutputLength:rawLimit}))!==sha(raw))throw err('CACHE','Встроенный Краснодар уже связан с исходной геометрией')
+ const bundle=bundleAt(centre)
+ if(bundle){
+  const packed=await readFile(new URL('../geo/'+bundle.file,import.meta.url))
+  if(sha(gunzipSync(packed,{maxOutputLength:rawLimit}))!==sha(raw))throw err('CACHE','Встроенный район уже связан с исходной геометрией')
  }
  const result=snapshot(raw,centre,false,parsed);result.imported=imported
  await budget(dir)

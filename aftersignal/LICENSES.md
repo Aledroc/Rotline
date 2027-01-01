@@ -354,3 +354,9 @@ geo/krasnodar.json.gz · © [OpenStreetMap contributors](https://www.openstreetm
 ### Районы OSM по запросу
 
 При настроенном разрешённом Overpass-провайдере новые географические участки извлекаются из OpenStreetMap для текущего 2 × 2 км района; сохраняются неизменяемые локальные снимки исходных данных с метаданными и SHA-256. © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). При распространении производной геобазы вместе с сервером необходимо предоставить её и исходный закреплённый снимок на тех же условиях. Игровая генерация и программный код остаются отдельными. Файл `tests/fixtures/osm-provider-krasnodar.json` — специально искусственная тестовая геометрия, не карта Краснодара и не OSM-данные.
+
+## Волгоград · © OpenStreetMap contributors · ODbL 1.0
+
+[Лицензия](https://www.openstreetmap.org/copyright). Выгрузки 01.01.2027, время получения по HTTP Date. Удалены сведения о редакторах, сохранены узлы, линии и полные мультиполигоны. Производные базы доступны в меню источников.
+- [Юг](https://api.openstreetmap.org/api/0.6/map.json?bbox=44.458,48.494,44.49,48.516) — geo/volgograd-south.json.gz
+- [Центр](https://api.openstreetmap.org/api/0.6/map.json?bbox=44.4834,48.7023,44.5126,48.7217) — geo/volgograd.json.gz

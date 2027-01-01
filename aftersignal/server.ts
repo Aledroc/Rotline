@@ -1,3 +1,4 @@
+import {bundledOsmCentre} from './worldgen/osm-cache-path.ts'
 import {roadDriver,roadSeat} from './worldgen/road-vehicle-state.ts'
 import {parkRoad} from './worldgen/road-control.ts'
 import {replaceSave} from './replace-save.ts'
@@ -93,10 +94,13 @@ const server=createServer(async (req,res)=>{
   const ticket=url.searchParams.get('preview')
   if(ticket!==null){
    if(!spot.dynamic||!previewTicketValid(ticket)){res.writeHead(400).end();return}
-   if(req.method==='DELETE'){asyncPreviews.release(key,ticket);res.writeHead(204,{'Cache-Control':'no-store'}).end();return}
+   const bundled=bundledOsmCentre(spot)
+   if(req.method==='DELETE'){if(!bundled)asyncPreviews.release(key,ticket);res.writeHead(204,{'Cache-Control':'no-store'}).end();return}
    if(req.method!=='GET'){res.writeHead(405,{'Allow':'GET, DELETE'}).end();return}
+   if(!bundled){
    const answer=await asyncPreviews.poll(key,ticket),status=answer.kind==='pending'?202:answer.kind==='ready'?200:503
    res.writeHead(status,{'Content-Type':'application/json','Cache-Control':'no-store'}).end(JSON.stringify(answer.body));return
+   }
   }
   if(req.method!=='GET'){res.writeHead(405,{'Allow':'GET'}).end();return}
   try{
