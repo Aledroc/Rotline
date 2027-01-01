@@ -43,7 +43,7 @@ export type Fluid={type:string,ml:number,quality:number,tempC:number,warm:number
 export type Bin={id:string,rev:number,contents:string[]}
 export type Thing=Bin & {
  definitionId:string,parent:string,slot:string,count:number,durability:number,dirt:number,wet:number,
- tempC:number,warm:number,born:number,aged:number,charge:number,fluid?:Fluid,keyOwner?:string,
+ tempC:number,warm:number,born:number,aged:number,charge:number,fluid?:Fluid,keyOwner?:string,rainFrame?:{dirt:number,overflowMl:number},
  tyrePressure?:number,tyrePunctured?:true,tyreStress?:number,spareRimCondition?:number,maxDurability?:number,severeRepair?:boolean,needsCycle?:boolean,magRounds?:number,leftByGroup?:boolean,sealed?:boolean,bound?:string,active?:boolean,cooled?:number,source?:string,cooked?:boolean,meal?:'stew',preserved?:'dried',ration?:1|2,prepared?:number,jammed?:boolean,storage?:StorageMount
 }
 export type RootKind='pocket'|'belt'|'body'|'hands'|'loaded'|'sling'|'overflow'|'site'|'ground'|'furniture'|
@@ -92,7 +92,7 @@ export type Equipment={
  weaponLoad?:{start:number,until:number,kind:'round'|'clip'|'magazine'|'packing'},
  clearJam?:{gun:string,until:number,hp:number},cycleWeapon?:{gun:string,until:number,hp:number},weaponCycle?:'needed'|'cycling',weaponFault?:'jammed'|'clearing'|'broken',weaponDef?:string,weaponAmmo?:string,weaponSpread?:number,weaponReserve?:number
 }
-export type GroundItem=Position & {id:string,definitionId:string,count:number,cart?:boolean,meal?:'stew',storage?:StorageMount & {filled:boolean},rain?:number,tentYaw?:number,bedding?:BedLook}
+export type GroundItem=Position & {id:string,definitionId:string,count:number,cart?:boolean,meal?:'stew',storage?:StorageMount & {filled:boolean},rain?:number,rainYaw?:number,rainClog?:number,tentYaw?:number,bedding?:BedLook}
 export type InventoryView={
  sizes:Record<string,{massG:number,volumeMl:number,useMs?:number,info?:string[]}>,rev:number,roots:Root[],items:Thing[],near:GroundItem[],carry:Carry,personal:string[],money:number,
  quotes?:Record<string,MarketQuote>,trader?:number,baseClaims?:BaseClaimsView,

@@ -34,7 +34,7 @@ export function rollDrops(w:World){
  const s=w.store!
  w.drops=Object.values(s.roots).filter(r=>r.kind==='ground'&&r.where&&r.contents.length).map(b=>{
   const rows=children(s,b),v=rows.find(x=>x.definitionId==='carry_12')??s.items[b.contents[0]]
-  return {...b.where!,id:b.id,definitionId:v.definitionId,count:b.contents.length,...(v.meal?{meal:v.meal}:{}),...(v.storage?{storage:{...v.storage,filled:!!v.contents.length}}:{}),...(b.tentYaw!==undefined?{tentYaw:b.tentYaw}:{}),...(b.bedYaw!==undefined&&isBedBase(v.definitionId)?{bedding:{kind:v.definitionId,yaw:b.bedYaw,blanket:rows.some(x=>x.definitionId==='camp_14'),pillow:rows.some(x=>x.definitionId==='home_02')}}:{}),...(b.rain?{rain:Math.ceil((v.fluid?.ml??0)/definition('camp_07').liquidMl*10)}:{}),...(v.definitionId==='carry_12'?{cart:true}:{})}
+  return {...b.where!,id:b.id,definitionId:v.definitionId,count:b.contents.length,...(v.meal?{meal:v.meal}:{}),...(v.storage?{storage:{...v.storage,filled:!!v.contents.length}}:{}),...(b.tentYaw!==undefined?{tentYaw:b.tentYaw}:{}),...(b.bedYaw!==undefined&&isBedBase(v.definitionId)?{bedding:{kind:v.definitionId,yaw:b.bedYaw,blanket:rows.some(x=>x.definitionId==='camp_14'),pillow:rows.some(x=>x.definitionId==='home_02')}}:{}),...(b.rain?{rain:Math.ceil((v.fluid?.ml??0)/definition(v.definitionId).liquidMl*10),...(b.rain.yaw!==undefined?{rainYaw:b.rain.yaw,rainClog:Math.round((v.rainFrame?.dirt??0)/10)}:{})}:{}),...(v.definitionId==='carry_12'?{cart:true}:{})}
  })
 }
 const tracked=['auto_01','power_05','clinic_05','clinic_06','clinic_12','drink_01','pantry_07','med_01','tools_04']

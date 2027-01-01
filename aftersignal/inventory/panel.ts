@@ -444,7 +444,7 @@ export function inventoryPanel(send:(packet:object)=>void,toggleCode=()=> 'KeyI'
   if(damaged&&isRoot(b))body.append(node('div','Смят грузовой отсек · заблокировано '+litres(cargoBlockedVolume(b))+(used>cap?' · переполнено на '+litres(used-cap)+'. Вещи можно выгрузить.':' · можно выгружать и ремонтировать.'),'cargo-block-warning'))
   if(!b.contents.length)body.append(node('div','Пусто','hint'))
   if(isRoot(b)){const actual=b.object==='built-storage'?items.get(b.contents[0])??b:b
-   if(!b.owner&&b.kind!=='market'&&!b.rain&&b.tentYaw===undefined&&b.bedYaw===undefined&&actual.contents.length){
+   if(!b.owner&&b.kind!=='market'&&!b.rain&&b.object!=='base-board'&&b.tentYaw===undefined&&b.bedYaw===undefined&&actual.contents.length){
     const take=button('Взять всё · '+actual.contents.length,()=>submit('TakeAll',actual),'full secondary');take.dataset.take=actual.id;body.append(take)
    }
   }
@@ -536,7 +536,7 @@ export function inventoryPanel(send:(packet:object)=>void,toggleCode=()=> 'KeyI'
  function recipeDetails(){
   if(!recipeId(focus)){detail.append(node('h3','Ремесло'),node('div','Выберите, что нужно сделать.','hint'));return}
   const r=recipes[focus],stock=recipeStock(current!.roots,current!.items,current!.personal),preview=recipePreview(stock,focus,current!.carry.hands,craftTarget,current!.craftHeat)
-  detail.append(node('h3',r.name),node('p',r.description,'hint'),node('div',preview.id==='cartDonor'?'Запчасть из донора':preview.id==='dryProduce'?'Одна порция из личных вещей':sharedConstructionRecipe(preview.id)?'Материалы · доски допустимо с пола':'Материалы · из личных вещей','sectionHead'))
+  detail.append(node('h3',r.name),node('p',r.description,'hint'),node('div',preview.id==='cartDonor'?'Запчасть из донора':preview.id==='dryProduce'?'Одна порция из личных вещей':sharedConstructionRecipe(preview.id)?(preview.id==='rainTank'||preview.id==='rainFrame'?'Материалы · крупные детали допустимо с пола':'Материалы · доски допустимо с пола'):'Материалы · из личных вещей','sectionHead'))
   for(const need of preview.requirements){
    const line=node('div',need.label??definition(need.id).name,'row');line.append(node('strong',(need.personal+need.ground)+'/'+need.count+(need.ground?' · на полу '+need.ground:need.nearby?' · рядом '+need.nearby:''),need.personal+need.ground<need.count?'trouble':''));detail.append(line)
   }
@@ -551,7 +551,7 @@ export function inventoryPanel(send:(packet:object)=>void,toggleCode=()=> 'KeyI'
   if(preview.id==='cartRepair'&&preview.target&&preview.plan){const part=preview.plan.materials.find(v=>v.definitionId===cartWheel),wheel=part&&items.get(part.id);if(wheel)detail.append(node('p','Прочность: '+Math.round(preview.target.durability)+' → '+Math.round(cartRestored(preview.target,wheel))+'% · ход '+Math.round(cartSpeedFactor(preview.target.durability)*100)+' → '+Math.round(cartSpeedFactor(cartRestored(preview.target,wheel))*100)+'% · груз остаётся.','hint'))}
   detail.append(node('div','Ориентир '+seconds(r.ms)+' · шум '+r.noise+' м · материалы списываются в конце.','hint'))
   if(preview.code)detail.append(node('p',reason(preview.code),'hint trouble'))
-  detail.append(node('p',sharedConstructionRecipe(preview.id)?(r.placement?'Положение проверяет сервер. ':'')+'Длинные доски можно оставить рядом на полу. Esc отменяет работу до расхода.':cartRecipe(preview.id)?'Тележка должна стоять рядом на земле. Ключ и детали у вас, обе руки свободны. Esc отменяет до расхода.':'Вещи рядом сначала перенесите к себе. Esc отменяет работу до расхода.','hint'))
+  detail.append(node('p',sharedConstructionRecipe(preview.id)?(r.placement?'Положение проверяет сервер. ':'')+(preview.id==='rainTank'||preview.id==='rainFrame'?'Крупные детали можно оставить рядом на полу. Для каркаса нужен пустой бак на земле. ':'Длинные доски можно оставить рядом на полу. ')+'Esc отменяет работу до расхода.':cartRecipe(preview.id)?'Тележка должна стоять рядом на земле. Ключ и детали у вас, обе руки свободны. Esc отменяет до расхода.':'Вещи рядом сначала перенесите к себе. Esc отменяет работу до расхода.','hint'))
   const act=button(r.name,()=>{
    const v=preview.target??preview.tool;if(!preview.plan||!v)return
    submit('Craft',parent(v),{option:preview.id,itemId:v.id,itemRev:v.rev})
@@ -649,6 +649,7 @@ export function inventoryPanel(send:(packet:object)=>void,toggleCode=()=> 'KeyI'
   if(root.tentYaw!==undefined&&d.id==='camp_01')attr('Укрытие','Развёрнуто · общая защита от дождя')
   if(d.liquidMl&&!v.ration)attr('Тара',litres(v.fluid?.ml??0)+' / '+litres(d.liquidMl))
   if(root.rain&&d.id==='camp_07'){attr('Дождесбор',litres(v.fluid?.ml??0)+' / 10 л');attr('Источник','Открытое ведро на улице')}
+  if(d.id==='camp_15'){attr('Каркас',v.rainFrame?(root.rain?'Развёрнут · 2 м²':'Сложен · тот же бак'):'Нужно собрать 2 м²');if(v.rainFrame){attr('Засор решётки',Math.round(v.rainFrame.dirt)+'%',v.rainFrame.dirt>40);attr('Перелив всего',litres(v.rainFrame.overflowMl));attr('Дождесбор',litres(v.fluid?.ml??0)+' / 80 л')}}
   if(v.fluid)attr('Качество',Math.round(v.fluid.quality)+'% · '+Math.round(v.fluid.tempC)+' °C',v.fluid.quality<80)
   attr('Прочность',Math.floor(v.durability)+' / '+(v.maxDurability??100)+'%',v.durability<35)
   if(d.charge||v.charge)attr(d.detail?.charges?'Дозы':'Заряд',Math.floor(v.charge)+(d.detail?.charges?'':d.id==='power_05'?' Вт·ч':'%'))
@@ -738,10 +739,10 @@ export function inventoryPanel(send:(packet:object)=>void,toggleCode=()=> 'KeyI'
   const beds=self&&isBedAccessory(d.id)?state.items.filter(b=>isBedBase(b.definitionId)&&rootFor(b).bedYaw!==undefined&&!rootFor(b).contents.some(id=>items.get(id)?.definitionId===d.id)):[]
   const addToBed=(target:Thing)=>button('Добавить к '+name(target),()=>act('UseItem',{option:'bed-add',other:ref(target)}),'full primary')
   const primary=self&&isBedAccessory(d.id)?beds.length?addToBed(beds[0]):button('Нужна свободная разложенная постель',()=>{},'full primary'):v.storage?.wall?button('Снять пустую полку · 2,5 с',()=>act('UseItem',{option:'unmount-storage'}),'full primary'):self?button(actionName(v)+' · '+seconds(state.sizes[v.id].useMs??actionMs(v)),submitUse,'full primary'):
-   button(root.rain?'Поднять ведро':v.storage?.kind==='crate'?'Поднять ящик целиком':'Забрать',()=>act('Retrieve',{count:amount()}),'full primary')
+   button(root.rain?(d.id==='camp_15'?'Сложить и забрать тот же бак':'Поднять ведро'):v.storage?.kind==='crate'?'Поднять ящик целиком':'Забрать',()=>act('Retrieve',{count:amount()}),'full primary')
   if(self&&isBedAccessory(d.id)){primary.disabled=!beds.length;for(const target of beds.slice(1))detail.append(contextControl(addToBed(target),'bed/'+target.id,true,'','',String(target.rev)));detail.append(node('p','Одна физическая принадлежность каждого вида на постель.','hint'))}
   if(self&&isBedBase(d.id))detail.append(node('p','Разложите на свободном полу или под палаткой. Сон использует настоящую постель, без мгновенного бонуса.','hint'))
-  if(self&&(d.action==='barter'||d.id===cartWheel))primary.hidden=true
+  if(self&&(d.action==='barter'||d.id===cartWheel||d.id==='camp_15'))primary.hidden=true
   if(d.id===cartId){
    const jump=(recipe:RecipeId)=>{craftTarget=v.id;change(3);choose(recipe,true)}
    if(cartFloor(v,root)){
@@ -751,6 +752,16 @@ export function inventoryPanel(send:(packet:object)=>void,toggleCode=()=> 'KeyI'
   }
   if(d.id===cartWheel)detail.append(node('p','Запчасть для ремонта складной тележки. Состояние колеса ограничивает результат.','hint'))
   if(self&&d.id==='camp_01')detail.append(node('p','Разворачивается на свободной площадке снаружи. Общая крыша для отдыха и сна, не одноразовое пополнение сил.','hint'))
+  if(d.id==='camp_15'){
+   if(!v.rainFrame&&!self&&root.kind==='ground'&&!v.fluid){detail.append(button('Собрать дождесборник · ремесло',()=>{craftTarget=v.id;change(3);choose('rainFrame',true)},'full secondary'))}
+   if(!v.rainFrame&&self)detail.append(node('p','Положите пустой бак на землю, затем соберите каркас 2 м².','hint'))
+   if(v.rainFrame&&!root.rain){const deploy=button('Развернуть сборник · 4 с',()=>act('UseItem',{option:'collect-large-rain'}),'full secondary');deploy.dataset.largeRain='deploy';detail.append(contextControl(deploy,'large-rain-deploy',true),node('p','Нужна свободная площадка 2 м² снаружи, вдали от дверей и дорог.','hint'))}
+   if(v.rainFrame&&root.rain){const clean=button('Очистить решётку · 2,5 с',()=>act('UseItem',{option:'rain-clean'}),'full secondary');clean.dataset.largeRain='clean';clean.disabled=v.rainFrame.dirt<=0||state.carry.hands>=2;detail.append(contextControl(clean,'large-rain-clean',true,'',clean.disabled?'Решётка чистая или руки заняты':''),node('p','Дождь пополняет до 80 л технической воды; на 1 мм чистая решётка собирает 1,6 л. Очистка решётки не делает воду питьевой.','hint'))
+    const vessels=state.items.filter(x=>x.id!==v.id&&!!rootFor(x).owner&&definition(x.definitionId).liquidMl>0&&definition(x.definitionId).id!=='garage_07'&&(!x.fluid||x.fluid.type===v.fluid?.type)&&(x.fluid?.ml??0)<definition(x.definitionId).liquidMl)
+    for(const to of vessels.slice(0,4)){const ml=Math.min(5000,v.fluid?.ml??0,definition(to.definitionId).liquidMl-(to.fluid?.ml??0));if(!ml)continue;const pour=button('Налить в '+name(to)+' · '+ml+' мл',()=>act('Pour',{count:ml,other:ref(to)}),'full secondary');pour.dataset.rainPour=to.id;detail.append(contextControl(pour,'large-rain-pour/'+to.id,false,'','',to.id+'@'+to.rev))}
+    detail.append(node('p','Полный бак тяжёлый: перелейте воду, прежде чем переносить.','hint'))
+   }
+  }
   if(self&&d.id==='camp_07'){
    const collect=button('Поставить открытое ведро под дождь',()=>act('UseItem',{option:'collect-rain'}),'full secondary')
    collect.disabled=!!v.fluid&&v.fluid.type!=='drink_01';detail.append(contextControl(collect,'collect-rain',true,'',collect.disabled?'Сначала освободите ведро от другого содержимого':''),node('p',collect.disabled?'Сначала освободите ведро от другого содержимого.':'На свободном месте снаружи дождь постепенно наполнит это же ведро. Вода техническая.','hint'))

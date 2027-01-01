@@ -13,7 +13,7 @@ const guard=['head','head','eyes','eyes','face','knees','arms','gloves','gloves'
 const slots:Record<string,string>={clinic_08:'face',clinic_09:'gloves',clinic_10:'coat',clinic_11:'side'}
 const liquidCapacity:Record<string,number>={
  kitchen_01:3200,kitchen_03:300,kitchen_04:850,kitchen_06:620,kitchen_11:1800,kitchen_12:720,
- garage_07:10000,camp_06:1000,camp_07:10000,farm_04:8000,home_10:1200
+ garage_07:10000,camp_06:1000,camp_07:10000,camp_15:80000,farm_04:8000,home_10:1200
 }
 const capacity:Record<string,number>={
  power_13:10,power_14:5,power_12:19,signal_02:20,signal_06:225,utility_02:19,
@@ -68,6 +68,7 @@ export function allowsLiquid(d:Definition,id:string){
  if(!d.liquidMl)return false
  if(d.id==='garage_07')return d.accepts?.includes(id)??false
  if(d.id==='camp_07')return fuelTypes.includes(id)||waterTypes.includes(id)
+ if(d.id==='camp_15')return waterTypes.includes(id)
  return definition(id).tag==='drink'
 }
 export const shelfLife=(temperature:number)=>temperature<=-1?.03:temperature<=6?.2:temperature>=30?1.8:1

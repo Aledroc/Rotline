@@ -4358,6 +4358,17 @@
    ],
    "icon": "assets/svg/items/auto_31/icon/main.svg",
    "floor": "assets/svg/items/auto_31/floor/main.svg"
+  },
+  "camp_15": {
+   "index": 394,
+   "material": "camp",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/camp_15/icon/main.svg",
+   "floor": "assets/svg/items/camp_15/floor/main.svg"
   }
  }
 }

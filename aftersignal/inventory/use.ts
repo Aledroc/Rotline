@@ -42,7 +42,7 @@ import {used} from '../characters/work.ts'
 import {actionName} from './verbs.ts'
 import {inReach} from './access.ts'
 import {removeShelf} from './storage.ts'
-import {deployRain} from './rain-collector.ts'
+import {deployRain,redeployLargeRain,cleanLargeRain} from './rain-collector.ts'
 import {attachBed,detachBed,foldBed,sleepBed} from './bedding.ts'
 import {foldTent,sleepTent} from './tent.ts'
 import {refillStation,stationGrade} from './fuel-station.ts'
@@ -112,7 +112,10 @@ export function applyItem(w:World,id:string,v:Thing,other:Thing|undefined,c:Requ
  if(c.option==='tent-fold'){const code=foldTent(w,id,v);return {code,message:code?undefined:'Палатка сложена · заберите тот же комплект'}}
  if(c.option==='tent-sleep'){const code=sleepTent(w,id,v);return {code,message:code?undefined:'Сон под тентом'}}
  if(c.option==='unmount-storage'){const code=removeShelf(w,id,v);return {code,message:code?undefined:'Полка снята · тот же предмет на земле'}}
+ if(c.option==='collect-large-rain'){const code=redeployLargeRain(w,id,v);return {code,message:code?undefined:'Сборник развёрнут · тот же бак 80 л'}}
+ if(c.option==='rain-clean'){const code=cleanLargeRain(w,id,v);return {code,message:code?undefined:'Решётка очищена · качество воды без изменений'}}
  if(c.option==='collect-rain'){const code=deployRain(w,id,v);return {code,message:code?undefined:'Ведро поставлено под дождь · до 10 л технической воды'}}
+ if(v.definitionId==='camp_15'&&c.option!=='empty')return {code:v.fluid?'Перелейте воду из большого бака в переносную тару':refill(w,id,v)}
  if(p.carry.hands>=2&&rootOf(s,v).kind!=='hands'&&!['equip','haul','deliver','cool'].includes(definition(v.definitionId).action))
   return {code:'NEED_HANDS'}
  const wasCooked=v.cooked,wasRation=!!v.ration

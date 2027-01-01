@@ -36,14 +36,14 @@ jobs:
           if ! probe; then npx playwright install-deps chromium; probe; fi
       - name: Scenario 1 - build
         run: npm run build && node assets.mjs
-      - name: Scenario 2 - actual base authority, physical board and legacy storage and water
-        run: node --test tests/base-claim.test.ts tests/built-storage.test.ts tests/craft.test.ts tests/water-reserve.test.ts
-      - name: Scenario 3 - actual two Chromium profiles in real OSM home and persistent physical board
+      - name: Scenario 2 - actual rain tank, physical frame, bounded collection, prior bucket and craft
+        run: node --test tests/large-rain.test.ts tests/rain-collector.test.ts tests/craft.test.ts tests/catalog.test.ts
+      - name: Scenario 3 - actual two player mapped rain assembly, collection, treatment, maintenance and restart
         run: |
           export WEBVIEW=$(node --input-type=module -e "import {chromium} from 'playwright'; console.log(chromium.executablePath())")
           test -x "$WEBVIEW"
           mkdir -p "${RUNNER_TEMP}/rotline-screens"
-          NODE_ENV=production ROTLINE_OSM_ENDPOINT=off MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-base-claim-browser.mjs
+          NODE_ENV=production ROTLINE_OSM_ENDPOINT=off MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-large-rain-browser.mjs
       - name: Preserve tracked development source for recovery
         run: git -C .. archive --format=zip --output="${RUNNER_TEMP}/rotline-source.zip" HEAD aftersignal AGENTS.md .agents/skills
       - uses: actions/upload-artifact@v4

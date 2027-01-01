@@ -7,7 +7,8 @@ import {cookingHeat,drain,nourishment} from './care.ts'
 import {freshness} from './climate.ts'
 import type {Request,Root} from './model.ts'
 import {cartRecipe,recipeId,recipePreview,recipes,recipeStock,type CraftPart,type CraftPlan} from './recipes.ts'
-import {sharedConstructionRecipe} from './recipes.ts'
+import {sharedConstructionRecipe,sharedGroundMaterial} from './recipes.ts'
+import {freeRainTank,largeRainPlacement,validLargeRainPlacement,mountLargeRain} from './rain-collector.ts'
 import {buildStorage,findStoragePlacement,validStoragePlacement,storageReason} from './storage.ts'
 import {freeHands} from '../survival/model.ts'
 import {cartFloor,cartDonor,cartWheel,cartRepairable,cartRestored,cartWheelImproves} from './cart-service.ts'
@@ -21,13 +22,13 @@ export function prepareCraft(w:World,id:string,c:Request,roots:Root[],allowed:Se
  const selected=item(s,c.itemId??'')
  if(!selected||!allowed.has(selected.id)||selected.parent!==c.from.id||selected.rev!==c.itemRev)return {code:'STALE_CONTAINER'}
  const parent=s.roots[c.from.id]??s.items[c.from.id]
- if(!parent||parent.rev!==c.from.rev||rootOf(s,parent).owner!==id&&!(cartRecipe(r)&&cartFloor(selected,rootOf(s,parent))))return {code:'STALE_CONTAINER'}
+ if(!parent||parent.rev!==c.from.rev||rootOf(s,parent).owner!==id&&!(cartRecipe(r)&&cartFloor(selected,rootOf(s,parent)))&&!(r==='rainFrame'&&freeRainTank(selected,rootOf(s,parent))))return {code:'STALE_CONTAINER'}
  const own=roots.filter(b=>b.owner===id)
  const sources=sharedConstructionRecipe(r)||cartRecipe(r)?roots:own
  // Ground boards are exact physical stock; a second construction job cannot
  // reserve the same instance while the first is progressing. The final
  // revision/ownership check also rejects concurrent pickup or window work.
- const reserved=new Set(Object.entries(w.players).filter(([key])=>key!==id).flatMap(([,a])=>{const craft=a.packing?.craft;return craft&&sharedConstructionRecipe(craft.recipe)?craft.materials.map(x=>x.id):craft&&cartRecipe(craft.recipe)&&craft.target?[craft.target.id]:[]}))
+ const reserved=new Set(Object.entries(w.players).filter(([key])=>key!==id).flatMap(([,a])=>{const craft=a.packing?.craft;return craft&&sharedConstructionRecipe(craft.recipe)?[...craft.materials.map(x=>x.id),...(craft.recipe==='rainFrame'&&craft.target?[craft.target.id]:[])]:craft&&cartRecipe(craft.recipe)&&craft.target?[craft.target.id]:[]}))
  const stock=recipeStock(sources,sources.flatMap(b=>inside(s,b).filter(v=>allowed.has(v.id)&&!reserved.has(v.id))),own.map(b=>b.id))
  const preview=recipePreview(stock,r,p.carry.hands,recipes[r].target?selected.id:undefined,cookingHeat(w,id))
  if(!preview.plan)return {code:preview.code}
@@ -38,14 +39,15 @@ export function prepareCraft(w:World,id:string,c:Request,roots:Root[],allowed:Se
   if(!place)return {code:storageReason(recipes[r].placement!)}
   preview.plan.placement=place
  }
+ if(r==='rainFrame'){const place=largeRainPlacement(w,id,rootOf(s,selected));if(!place)return {code:'Нужна открытая площадка 2 м² вдали от дверей и дорог'};preview.plan.rain=place}
  return {code:'',plan:preview.plan,ms:workTime(p,recipes[r].skill,recipes[r].ms),label:recipes[r].name}
 }
-function proof(w:World,id:string,part:CraftPart,allowed:Set<string>,liquid=false,shared=false,cart=false,loadedCart=false){
+function proof(w:World,id:string,part:CraftPart,allowed:Set<string>,liquid=false,shared=false,cart=false,loadedCart=false,rainTank=false){
  const s=w.store!,v=item(s,part.id)
  if(!v||!allowed.has(v.id)||v.parent!==part.parent||v.definitionId!==part.definitionId||v.rev!==part.revision||v.count<part.count||v.bound||v.keyOwner||v.contents.length&&!loadedCart||v.ration||(!liquid&&v.fluid)||v.magRounds||v.sealed)return undefined
  const root=rootOf(s,v)
- if(cart&&!cartFloor(v,root))return undefined
- if(root.owner!==id&&!(cart&&cartFloor(v,root))&&!(shared&&part.definitionId==='build_01'&&root.kind==='ground'&&!root.owner&&root.where))return undefined
+ if(cart&&!cartFloor(v,root)||rainTank&&!freeRainTank(v,root))return undefined
+ if(root.owner!==id&&!(cart&&cartFloor(v,root))&&!(shared&&root.kind==='ground'&&!root.owner&&root.where)&&!rainTank)return undefined
  return v
 }
 export function finishCraft(w:World,id:string,plan:CraftPlan,allowed:Set<string>){
@@ -53,8 +55,8 @@ export function finishCraft(w:World,id:string,plan:CraftPlan,allowed:Set<string>
  if(p.carry.hands>=2||(sharedConstructionRecipe(plan.recipe)||cartRecipe(plan.recipe))&&freeHands(p)<2)return {code:'NEED_HANDS'}
  if(recipe.placement&&(!plan.placement||plan.placement.kind!==recipe.placement||!validStoragePlacement(w,id,plan.placement)))return {code:storageReason(recipe.placement)}
  if(recipe.heat&&!cookingHeat(w,id))return {code:'Нужен очаг или питание базы'}
- const tool=proof(w,id,plan.tool,allowed),target=plan.target&&proof(w,id,plan.target,allowed,plan.recipe==='boil',false,cartRecipe(plan.recipe),plan.recipe==='cartRepair')
- const materials=plan.materials.map(part=>({part,v:proof(w,id,part,allowed,false,sharedConstructionRecipe(plan.recipe))})),water=(plan.liquids??[]).map(lot=>({lot,v:proof(w,id,lot.part,allowed,true)}))
+ const tool=proof(w,id,plan.tool,allowed),target=plan.target&&proof(w,id,plan.target,allowed,plan.recipe==='boil',false,cartRecipe(plan.recipe),plan.recipe==='cartRepair',plan.recipe==='rainFrame')
+ const materials=plan.materials.map(part=>({part,v:proof(w,id,part,allowed,false,sharedGroundMaterial(plan.recipe,part.definitionId))})),water=(plan.liquids??[]).map(lot=>({lot,v:proof(w,id,lot.part,allowed,true)}))
  if(!tool||tool.durability<=0||materials.some(({v})=>!v||v.durability<=0)||plan.target&&!target)return {code:'STALE_CONTAINER'}
  if(water.some(({lot,v})=>!v?.fluid||v.fluid.ml<lot.ml||v.fluid.type!==lot.type||v.fluid.quality!==lot.quality||v.fluid.quality<80))return {code:'STALE_CONTAINER'}
  if(plan.recipe==='stew'&&materials.some(({v})=>v!.cooked||v!.meal||freshness(v!)==='spoiled'))return {code:'WARM'}
@@ -87,12 +89,19 @@ export function finishCraft(w:World,id:string,plan:CraftPlan,allowed:Set<string>
   const code=nourishment(w,id,tool,target)
   return {code:code??'INCOMPATIBLE',id:target.id,message:code?undefined:'Вода очищена · качество 100% · '+(target.fluid?.ml??0)+' мл'}
  }
+ if(plan.recipe==='rainFrame'){
+  if(!target||!plan.rain||!validLargeRainPlacement(w,id,plan.rain,rootOf(s,target)))return {code:'Нужна открытая площадка 2 м² вдали от дверей и дорог'}
+  const code=mountLargeRain(w,id,target,plan.rain,true);if(code)return {code}
+  for(const {part,v} of materials)if(!consume(s,v!,part.count))throw Error('Rain frame reservation changed inside transaction')
+  wear(s,tool,2);practice(w,id,{skill:'building',op:'construct-rain-frame',object:target.id,source:recipe.name});rollDrops(w)
+  return {code:'',id:target.id,message:'Дождесборник 2 м² · тот же бак 80 л · техническая вода'}
+ }
  // All identities, counts, ownership, freshness and heat are valid before spending.
  for(const {part,v} of materials)if(!consume(s,v!,part.count))throw Error('Craft reservation changed inside transaction')
  for(const {lot,v} of water)if(!drain(s,v!,lot.ml))throw Error('Craft liquid reservation changed inside transaction')
- if(plan.recipe==='baseBoard'){
-  const output=grant(w,id,'home_11');wear(s,tool,1);practice(w,id,{skill:'building',op:'construct-base-board',object:output.id,source:recipe.name});rollDrops(w)
-  return {code:'',id:output.id,message:'Доска объявлений готова · '+(rootOf(s,output).owner===id?'в личных вещах':'на земле у ног')}
+ if(plan.recipe==='baseBoard'||plan.recipe==='rainTank'){
+  const output=grant(w,id,plan.recipe==='baseBoard'?'home_11':'camp_15');wear(s,tool,1);practice(w,id,{skill:'building',op:plan.recipe==='baseBoard'?'construct-base-board':'construct-rain-tank',object:output.id,source:recipe.name});rollDrops(w)
+  return {code:'',id:output.id,message:(plan.recipe==='baseBoard'?'Доска объявлений готова · ':'Бак 80 л готов · ')+(rootOf(s,output).owner===id?'в личных вещах':'на земле у ног')}
  }
  if(recipe.placement&&plan.placement){
   const output=buildStorage(w,id,plan.placement);wear(s,tool,2)

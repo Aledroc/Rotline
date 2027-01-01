@@ -314,6 +314,7 @@ function resize(shape,k,x=0){
 }
 export function layers(d){
  const n=d.number,id=d.id,tag=d.tag,color=colors[(n-1)%colors.length]
+ if(id==='camp_15')return three(P('M13 16Q32 6 51 16V52Q32 62 13 52Z','#5d7777',ink,2.4),P('M13 16Q32 7 51 16Q32 27 13 16Z','#a7b3a5',ink,1.3)+L('M14 30Q32 39 50 30M14 45Q32 54 50 45','#354b4c',3)+L('M19 24V44','#8ba499',2.2),R(27,10,10,6,2,steel)+L('M46 47V52H56V56',steel,4)+R(49,46,8,4,1,amber))
  if(tag==='auto'&&n>=21&&n<=23){
   // Native laminated windshields in three real compatibility sizes: a wide
   // tapered pane and black bonding rim, cold glass reflections and curvature.
