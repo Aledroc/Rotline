@@ -44,7 +44,7 @@ test('Q0.2 exact private inventory: only global rev excluded, complete original 
   assert.equal(gate.packet(changed,1).wire,wire(changed))
  }
  assert.equal(wire(first),keep,'never mutate input')
- const ambiguous=clone();Object.assign(ambiguous.sizes,{sample:{rev:ambiguous.rev,roots:[]}})
+ const ambiguous=clone();Object.assign(ambiguous.sizes,{sample:{other:true,rev:ambiguous.rev,roots:[]}})
  const failOpen=privateInventoryFrames();for(let i=0;i<2;i++)assert.equal(failOpen.packet(ambiguous,i).wire,wire(ambiguous),'nested identical marker is not a top-level guess')
  const tiny=privateInventoryFrames(1);for(let i=0;i<2;i++)assert.equal(tiny.packet(ownChanged,i).wire,wire(ownChanged),'oversize preserves native bytes')
  const reorder=Object.assign({rev:ownChanged.rev},ownChanged)
