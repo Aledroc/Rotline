@@ -36,15 +36,15 @@ jobs:
           if ! probe; then npx playwright install-deps chromium; probe; fi
       - name: Scenario 1 - build
         run: npm run build
-      - name: Scenario 2 - exact GDD starter debit, actual failed crank authority, charging and previous headlamps
+      - name: Scenario 2 - actual cooling fan intake filter mounted resources and previous component regressions
         run: |
-          node --test tests/vehicle-energy.test.ts tests/road-electrical.test.ts tests/van-electrical.test.ts tests/road-headlights.test.ts tests/van-headlights.test.ts
-      - name: Scenario 3 - actual Chromium road and original van explicit failed start, successful start, charge and restart
+          node --test tests/engine-air.test.ts tests/road-cooling.test.ts tests/road-electrical.test.ts tests/road-workshop.test.ts tests/engine-feed.test.ts
+      - name: Scenario 3 - actual Chromium low-speed overheating weak intake and physical service all scopes
         run: |
           export WEBVIEW=$(node --input-type=module -e "import {chromium} from 'playwright'; console.log(chromium.executablePath())")
           test -x "$WEBVIEW"
           mkdir -p "${RUNNER_TEMP}/rotline-screens"
-          NODE_ENV=production MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-vehicle-energy-browser.mjs
+          NODE_ENV=production MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-engine-air-browser.mjs
       - name: Preserve tracked development source for recovery
         run: git -C .. archive --format=zip --output="${RUNNER_TEMP}/rotline-source.zip" HEAD aftersignal AGENTS.md .agents/skills
       - uses: actions/upload-artifact@v4

@@ -1,3 +1,5 @@
+import {airDef,airHealthy,airLabels} from '../worldgen/engine-air-spec.ts'
+import {vanAirToken} from './van-air-service.ts'
 import {feedDef,feedMin,feedHealthy,feedLabel} from '../worldgen/engine-feed.ts'
 import {vanFeedToken} from './van-feed-service.ts'
 import {vanHoodOpen} from './van-hood.ts'
@@ -29,7 +31,7 @@ export function vehicleWorkshopView(w:World,id:string):VanWorkshopView|undefined
  const s=w.store;if(!s||!canOpenVanWorkshop(w,id))return
  const v=s.van,rows:WorkshopRow[]=[]
  const real=(key:string)=>{const item=s.items[s.equipment[key]];return item?.definitionId===key&&item.parent==='van/installed'?item:undefined}
- const known=['auto_01','auto_04','auto_05','auto_03','auto_08','auto_02','auto_09','auto_11']
+ const known=['auto_01','auto_04','auto_05','auto_03','auto_08','auto_02','auto_09','auto_06','auto_07','auto_11']
  const other=Object.keys(s.equipment).filter(key=>/^auto_\d\d$/.test(key)&&catalog.has(key)&&!known.includes(key)&&(!v.headlights||key!=='auto_19')&&!!real(key)).sort()
  for(const key of [...known,...other]){
   const item=real(key),row:WorkshopRow={key,label:definition(key).name,kind:'part'}
@@ -37,6 +39,7 @@ export function vehicleWorkshopView(w:World,id:string):VanWorkshopView|undefined
   else row.symptom='Состояние не зафиксировано'
   if(key==='auto_01'&&item){row.canBoost=item.durability>=10&&item.charge<batteryCapacity(item)-.01;row.charge=item.charge<15?'низкий (<15%)':item.charge<40?'15–39%':item.charge<75?'40–74%':'75–100%';if(batteryFailure(w)==='broken')row.symptom='АКБ разрушена';else if(item.charge<15)row.symptom='Нужен заряд';else if(item.durability<65)row.symptom='Предел заряда '+Math.floor(batteryCapacity(item))+'%'}
   if((key==='auto_02'||key==='auto_09')&&item){const slot=key===feedDef.plugs?'plugs':'pump';row.label=feedLabel[slot];if(vanHoodOpen(w))row.option=vanFeedToken(w,slot);row.symptom=item.durability<feedMin?(slot==='plugs'?'Нет зажигания':'Нет подачи топлива'):item.durability<feedHealthy?'Тяга ограничена':undefined}
+  if((key==='auto_06'||key==='auto_07')&&item){const slot=key===airDef.fan?'fan':'airFilter';row.label=airLabels[slot];if(vanHoodOpen(w))row.option=vanAirToken(w,slot);if(item.durability<airHealthy)row.symptom=slot==='fan'?'Нагрев на малой скорости':'Тяга меньше · расход выше'}
   if(key==='auto_04'&&item&&item.durability<15)row.symptom='Не запускает двигатель'
   if(key==='auto_05'&&item&&radiatorLeakRate(w)>0)row.symptom='Течь под капотом'
   if(key==='auto_03'&&item&&beltCondition(w)<15)row.symptom='Нет зарядки АКБ при работе мотора'

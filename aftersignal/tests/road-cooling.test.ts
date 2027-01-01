@@ -6,7 +6,7 @@ import {verify,rootOf,fluid,touch} from '../inventory/ledger.ts'
 import {commonFrame} from '../inventory/public.ts'
 import {view} from '../inventory/access.ts'
 import {quickOptions} from '../hud/quick-actions.ts'
-import {roadCoolingKey,roadRadiator,roadCoolantCapacity,roadCoolingFactor,roadCoolingRead,advanceRoadCooling,initializeRoadCooling,validRoadCooling,roadRadiatorLeakRate} from '../worldgen/road-cooling.ts'
+import {roadCoolingKey,roadRadiator,roadFan,initializeRoadFans,roadCoolantCapacity,roadCoolingFactor,roadCoolingRead,advanceRoadCooling,initializeRoadCooling,validRoadCooling,roadRadiatorLeakRate} from '../worldgen/road-cooling.ts'
 import {advanceRoadElectrical,roadElectricalPart} from '../worldgen/road-electrical.ts'
 import {roadElectricalServiceView} from '../inventory/road-electrical-service.ts'
 import {serviceRoadCooling,roadCoolingServiceView} from '../inventory/road-cooling-service.ts'
@@ -16,11 +16,11 @@ import {roadRunning} from '../worldgen/road-vehicle-state.ts'
 import {roadElectricalFixture} from './road-electrical-fixture.ts'
 test('Actual current fleet 11 physical radiators, finite per-body coolant, healthy additive legacy no reroll/other mounts/van changes',()=>{
  const {world:w,scene}=roadElectricalFixture(['p','q']),s=w.store!,fleet=w.roadVehicles!;assert.equal(fleet.length,11);assert.ok(validRoadCooling(s))
- const ids=new Set<string>(),caps=new Set<number>();for(const v of fleet){const p=roadRadiator(s,v)!;assert.ok(p&&p.definitionId==='auto_05'&&p.parent===roadCoolingKey(v.id)&&!ids.has(p.id));ids.add(p.id);const r=s.roadCooling![v.id];assert.equal(r.coolant,roadCoolantCapacity(v.kind));caps.add(r.coolant);assert.equal(r.temp,20);assert.equal(roadCoolingFactor(w,v),1);assert.equal(roadCoolingRead(w,v),undefined)}assert.equal(ids.size,11);assert.ok(caps.size>=6)
+ const ids=new Set<string>(),caps=new Set<number>();for(const v of fleet){const p=roadRadiator(s,v)!;assert.ok(p&&p.definitionId==='auto_05'&&p.parent===roadCoolingKey(v.id)&&!ids.has(p.id));ids.add(p.id);const fan=roadFan(s,v)!;assert.ok(fan&&fan.parent===roadCoolingKey(v.id)&&!ids.has(fan.id));ids.add(fan.id);const r=s.roadCooling![v.id];assert.equal(r.coolant,roadCoolantCapacity(v.kind));caps.add(r.coolant);assert.equal(r.temp,20);assert.equal(roadCoolingFactor(w,v),1);assert.equal(roadCoolingRead(w,v),undefined)}assert.equal(ids.size,22);assert.ok(caps.size>=6)
  const legacy=JSON.parse(JSON.stringify(w)) as typeof w,st=legacy.store!;for(const id of ids)delete st.items[id];for(const v of fleet)delete st.roots[roadCoolingKey(v.id)];delete st.roadCooling
  const oldVan=structuredClone(st.van),oldEq=structuredClone(st.equipment),oldElectrical=structuredClone(st.roadElectrical),oldWheels=structuredClone(st.roadWheels),oldBrakes=structuredClone(st.roadBrakes),oldCars=structuredClone(legacy.roadVehicles),oldCargo=Object.fromEntries(Object.entries(st.roots).filter(([id])=>id.endsWith('/cargo')))
  const saved=restore(legacy,w.region,scene),r=saved.store!;assert.deepEqual(saved.roadVehicles,oldCars);assert.deepEqual(r.van,oldVan);assert.deepEqual(r.equipment,oldEq);assert.deepEqual(r.roadElectrical,oldElectrical);assert.deepEqual(r.roadWheels,oldWheels);assert.deepEqual(r.roadBrakes,oldBrakes);for(const [id,b] of Object.entries(oldCargo))assert.deepEqual(r.roots[id],b)
- const mount=structuredClone(r.roadCooling),n=Object.keys(r.items).length;initializeRoadCooling(saved);assert.deepEqual(r.roadCooling,mount);assert.equal(Object.keys(r.items).length,n);assert.ok(verify(r))
+ const mount=structuredClone(r.roadCooling),n=Object.keys(r.items).length;initializeRoadCooling(saved);initializeRoadFans(saved);assert.deepEqual(r.roadCooling,mount);assert.equal(Object.keys(r.items).length,n);assert.ok(verify(r))
  const pub=JSON.parse(commonFrame(saved)+'}');assert.ok(!pub.roadCooling&&pub.roadVehicles.every((v:{cooling?:unknown})=>!v.cooling));for(const p of Object.values(mount!))assert.ok(!JSON.stringify(pub).includes('"'+p.part+'"'))
 })
 test('Actual separate running thermal systems, leak/derate/stall/cooldown and no electrical charging while latched; parked no new leakage',()=>{

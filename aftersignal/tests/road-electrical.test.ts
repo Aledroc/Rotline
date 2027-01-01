@@ -7,7 +7,7 @@ import {grant} from '../inventory/actors.ts'
 import {verify} from '../inventory/ledger.ts'
 import {view} from '../inventory/access.ts'
 import {commonFrame} from '../inventory/public.ts'
-import {initializeRoadElectrical,validRoadElectrical,roadElectricalKey,roadElectricalPart,roadElectricalRead,roadStartupReason,advanceRoadElectrical,roadServiceSlots,initializeRoadFeed} from '../worldgen/road-electrical.ts'
+import {initializeRoadElectrical,validRoadElectrical,roadElectricalKey,roadElectricalPart,roadElectricalRead,roadStartupReason,advanceRoadElectrical,roadServiceSlots,initializeRoadFeed,initializeRoadIntake} from '../worldgen/road-electrical.ts'
 import {roadElectricalServiceView,serviceRoadElectrical,roadCabService} from '../inventory/road-electrical-service.ts'
 import {roadDoorPoint,boardRoad,parkRoad,leaveRoad} from '../worldgen/road-control.ts'
 import {roadRunning} from '../worldgen/road-vehicle-state.ts'
@@ -16,13 +16,13 @@ test('Actual current fleet all independent mounted parts; old saves additive and
  const {world:w,scene}=roadElectricalFixture(['p','q']),s=w.store!,vehicles=w.roadVehicles!;assert.equal(vehicles.length,11)
  assert.ok(validRoadElectrical(s));assert.equal(Object.keys(s.roadElectrical!).length,11)
  const ids=new Set<string>();for(const v of vehicles){for(const k of roadServiceSlots){const p=roadElectricalPart(s,v,k)!;assert.ok(p&&p.parent===roadElectricalKey(v.id)&&!ids.has(p.id));ids.add(p.id)}assert.equal(roadStartupReason(w,v),'')}
- assert.equal(ids.size,55)
+ assert.equal(ids.size,66)
  const legacy=JSON.parse(JSON.stringify(w)) as typeof w,st=legacy.store!
  for(const id of ids)delete st.items[id];for(const v of vehicles)delete st.roots[roadElectricalKey(v.id)];delete st.roadElectrical
  const originalVan=structuredClone(st.van),equip=structuredClone(st.equipment),cargo=Object.fromEntries(Object.entries(st.roots).filter(([id])=>id.endsWith('/cargo'))),previous=structuredClone(legacy.roadVehicles)
  const loaded=restore(legacy,w.region,scene),r=loaded.store!;assert.ok(verify(r));assert.deepEqual(r.van,originalVan);assert.deepEqual(r.equipment,equip);assert.deepEqual(loaded.roadVehicles,previous)
  for(const [key,root] of Object.entries(cargo))assert.deepEqual(r.roots[key],root)
- const installed=structuredClone(r.roadElectrical),roots=Object.keys(r.roots).length,items=Object.keys(r.items).length;initializeRoadElectrical(loaded);initializeRoadFeed(loaded);assert.deepEqual(r.roadElectrical,installed);assert.equal(Object.keys(r.roots).length,roots);assert.equal(Object.keys(r.items).length,items)
+ const installed=structuredClone(r.roadElectrical),roots=Object.keys(r.roots).length,items=Object.keys(r.items).length;initializeRoadElectrical(loaded);initializeRoadFeed(loaded);initializeRoadIntake(loaded);assert.deepEqual(r.roadElectrical,installed);assert.equal(Object.keys(r.roots).length,roots);assert.equal(Object.keys(r.items).length,items)
  assert.ok(loaded.roadVehicles!.every(v=>roadStartupReason(loaded,v)===''))
  const publicFrame=JSON.parse(commonFrame(loaded)+'}');assert.ok(!publicFrame.store&&!publicFrame.roadElectrical);assert.ok(loaded.roadVehicles!.every(v=>!publicFrame.roadVehicles.find((q:{id:string})=>q.id===v.id)?.electrical));for(const p of Object.values(installed!))assert.ok(!JSON.stringify(publicFrame).includes(p.battery))
 })

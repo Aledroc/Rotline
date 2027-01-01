@@ -1,3 +1,6 @@
+import {vanFeedPart} from '../worldgen/engine-feed.ts'
+import {vanAirPart} from '../worldgen/engine-air.ts'
+import {airHealthy} from '../worldgen/engine-air-spec.ts'
 import type {World} from '../sim.ts'
 import type {Thing} from './model.ts'
 import {owned,wear,notify} from './actors.ts'
@@ -19,8 +22,8 @@ export function inspectVanStartingGear(w:World,id:string,precise:boolean,used?:T
   wear(s,meter,.25)
  }
  const fmt=(v:number)=>precise?Math.floor(Math.max(0,Math.min(100,v)))+'%':band(v)
- const summary='АКБ: заряд '+(battery?fmt(battery.charge):'нет')+' · Стартер: ресурс '+(starter?fmt(starter.durability):'нет')
- const symptom=!starter||starter.durability<15?'Стартер требует замены.':batteryFailure(w)==='broken'?'Замените разрушенную АКБ.':batteryFailure(w)?'Зарядите или замените АКБ.':beltCondition(w)<15?'Ремень изношен · зарядки не будет.':'Пусковые узлы исправны.'
+ const plugs=vanFeedPart(s,'plugs'),pump=vanFeedPart(s,'pump'),filter=vanAirPart(s,'airFilter'),summary='АКБ: заряд '+(battery?fmt(battery.charge):'нет')+' · Стартер: ресурс '+(starter?fmt(starter.durability):'нет')+' · Свечи '+(plugs?fmt(plugs.durability):'нет')+' · Насос '+(pump?fmt(pump.durability):'нет')+' · Воздушный фильтр '+(filter?fmt(filter.durability):'нет')
+ const problems=[!starter||starter.durability<15?'Стартер требует замены.':'',batteryFailure(w)==='broken'?'Замените разрушенную АКБ.':batteryFailure(w)?'Зарядите или замените АКБ.':'',beltCondition(w)<15?'Ремень изношен · зарядки не будет.':'',!plugs||plugs.durability<15?'Нет зажигания · свечи.':plugs.durability<65?'Свечи изношены.':'',!pump||pump.durability<15?'Нет подачи топлива · насос.':pump.durability<65?'Насос изношен.':'',filter&&filter.durability<airHealthy?'Воздушный фильтр загрязнён · расход выше.':''].filter(Boolean),symptom=problems.join(' ')||'Пусковые узлы исправны.'
  notify(w,id,summary+'. '+symptom,9)
  const prefix=precise?'Замер фургона: ':'Осмотр фургона: '
  p.notes=[...(p.notes??[]).filter(x=>!x.startsWith(prefix)),prefix+summary+'. '+symptom].slice(-30)
@@ -30,9 +33,9 @@ export function inspectVanStartingGear(w:World,id:string,precise:boolean,used?:T
 export function inspectVanCooling(w:World,id:string){
  const s=w.store,p=w.players[id];if(!s||!p)return
  const rad=s.items[s.equipment.auto_05]
- const summary='Радиатор '+(rad&&rad.durability>=35?'исправен':'изношен')+' · ОЖ '+(s.van.coolant/1000).toFixed(2)+' л.'
+ const fan=vanAirPart(s,'fan'),summary='Радиатор '+(rad&&rad.durability>=35?'исправен':'изношен')+' · Вентилятор '+(fan?Math.floor(fan.durability)+'%':'нет')+' · ОЖ '+(s.van.coolant/1000).toFixed(2)+' л.'
  const hint=radiatorLeakRate(w)>0?'Требуется замена радиатора.':s.van.coolant<500?'Долейте охлаждающую жидкость.':'Течь не обнаружена.'
- const thermal=coolingTemperature(w)>=94?' Мотор горячий.':''
+ const thermal=(coolingTemperature(w)>=94?' Мотор горячий.':'')+(fan&&fan.durability<airHealthy?' Слабый вентилятор · нагрев на малой скорости.':'')
  notify(w,id,summary+' '+hint+thermal,12)
  const prefix='Осмотр охлаждения: ';p.notes=[...(p.notes??[]).filter(x=>!x.startsWith(prefix)),prefix+summary+' '+hint+thermal].slice(-30)
 }

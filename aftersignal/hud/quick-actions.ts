@@ -80,7 +80,11 @@ export function quickOptions(w:World,id:string,view:InventoryView|undefined,hood
    const hot=cooling.hot?'Мотор горячий · дайте остыть':undefined,radiatorReason=hot??(cooling.radiator===100?'Радиатор исправен':!wrench?'Нужен гаечный ключ':!spare?'Нет исправного радиатора':held(spare)?'Освободите руки':undefined),pourReason=hot??(cooling.coolantMl>=cooling.capacityMl?'Бак ОЖ заполнен':!fluid?'Нужна охлаждающая жидкость':held(fluid)?'Освободите руки':undefined)
    const radiator:QuickOption={id:'road-radiator',icon:'hood',label:'Радиатор · '+cooling.radiator+'%',detail:spare?'Заменить на '+Math.floor(spare.v.durability)+'% · жидкость не восполняется':cooling.radiator<35?'Повреждён · возможна течь':'Установленный радиатор',reason:radiatorReason,action:!radiatorReason&&spare?item(spare,'UseItem',cooling.replace):undefined}
    const pour:QuickOption={id:'road-coolant-pour',icon:'can',label:'Долить ОЖ',detail:fluid?'Из своей тары '+fuelLitres(fluid.v.fluid!.ml)+' л · до 1 л за действие':'В бак из личной тары',reason:pourReason,action:!pourReason&&fluid?item(fluid,'UseItem',cooling.pour):undefined}
-  return {title:roadVehicleLabel(road).toUpperCase()+' · ОХЛАЖДЕНИЕ',subtitle:'Мотор '+cooling.tempC+' °C · ОЖ '+fuelLitres(cooling.coolantMl)+' / '+fuelLitres(cooling.capacityMl)+' л',options:[back,radiator,pour]}
+   const fanDonor=owned.filter(x=>x.v.definitionId==='auto_06'&&x.v.durability>cooling.fan).sort((a,b)=>b.v.durability-a.v.durability)[0],fanReason=hot??(cooling.fan===100?'Вентилятор исправен':!wrench?'Нужен гаечный ключ':!fanDonor?'Нет исправного вентилятора':held(fanDonor)?'Освободите руки':undefined)
+   const fan:QuickOption={id:'road-fan',icon:'hood',label:'Вентилятор · '+cooling.fan+'%',detail:fanDonor?'Заменить на '+Math.floor(fanDonor.v.durability)+'%':cooling.fan<65?'Нагрев на малой скорости':'Установленный вентилятор',reason:fanReason,action:!fanReason&&fanDonor?item(fanDonor,'UseItem',cooling.replaceFan):undefined}
+   const air=service?.rows.find(r=>r.slot==='airFilter'),airDonor=air&&owned.filter(x=>x.v.definitionId==='auto_07'&&x.v.durability>=1&&x.v.durability>air.value).sort((a,b)=>b.v.durability-a.v.durability)[0],airReason=hot??(!air?'Читаем установленный фильтр':air.value===100?'Фильтр исправен':!wrench?'Нужен гаечный ключ':!airDonor?'Нет исправного воздушного фильтра':held(airDonor)?'Освободите руки':undefined)
+   const filter:QuickOption={id:'road-airFilter',icon:'hood',label:'Воздушный фильтр · '+(air?.value??'—')+'%',detail:airDonor?'Заменить на '+Math.floor(airDonor.v.durability)+'%':air&&air.value<65?'Тяга меньше · расход выше':'Установленный фильтр',reason:airReason,action:!airReason&&air&&airDonor?item(airDonor,'UseItem',air.option):undefined}
+   return {title:roadVehicleLabel(road).toUpperCase()+' · ОХЛАЖДЕНИЕ И ВПУСК',subtitle:'Мотор '+cooling.tempC+' °C · ОЖ '+fuelLitres(cooling.coolantMl)+' / '+fuelLitres(cooling.capacityMl)+' л',options:[back,radiator,fan,filter,pour]}
   }
   const oil=service?.oil
   if(page?.vehicle===road.id&&page.section==='oil'&&road.serviceOpen&&here){
@@ -99,7 +103,7 @@ export function quickOptions(w:World,id:string,view:InventoryView|undefined,hood
    const owned=quickPersonal(view),wrench=owned.some(x=>x.v.definitionId==='tools_04'),blockedHands=(x:Owned|undefined)=>p.carry.hands>=2&&x?.root.kind!=='hands'
    if(page?.vehicle===road.id&&page.section==='electrical'){
     const nodes:QuickOption[]=[back]
-   for(const row of service.rows){
+   for(const row of service.rows.filter(r=>r.slot!=='airFilter')){
     const feed=row.slot==='plugs'||row.slot==='pump',hot=feed&&(service.cooling?.hot??false),spare=owned.filter(x=>x.v.definitionId===row.definitionId&&x.v.durability>=(row.slot==='battery'?10:15)&&(row.slot!=='battery'||x.v.charge>=15)&&(!feed||x.v.durability>row.value)).sort((a,b)=>b.v.durability-a.v.durability)[0]
     nodes.push({id:'road-'+row.slot,icon:'hood',label:row.label+' · '+row.value+'%',detail:(row.charge?'Заряд '+row.charge+' · ':'')+(spare?'Установить настоящий донор '+Math.floor(spare.v.durability)+'%':'Осмотр пускового узла'),reason:hot?'Мотор горячий · дайте остыть':blockedHands(spare)?'Освободите руки':!wrench?'Нужен гаечный ключ':!spare?'Нет исправной детали для замены':undefined,action:!hot&&!blockedHands(spare)&&wrench&&spare?item(spare,'UseItem',row.option):undefined})
    }
@@ -108,7 +112,7 @@ export function quickOptions(w:World,id:string,view:InventoryView|undefined,hood
     return {title:roadVehicleLabel(road).toUpperCase()+' · ПУСК И ПОДАЧА',subtitle:'Установленные АКБ, стартер, ремень, свечи и насос',options:nodes}
    }
    electrical.push({id:'road-electrical-page',icon:'hood',label:'Пуск и подача',detail:'АКБ · стартер · ремень · свечи · насос',action:{kind:'road-service-page',page:{vehicle:road.id,section:'electrical'}}})
-   if(cooling)electrical.push({id:'road-cooling-page',icon:'can',label:'Охлаждение',detail:'Мотор '+cooling.tempC+' °C · ОЖ '+fuelLitres(cooling.coolantMl)+' / '+fuelLitres(cooling.capacityMl)+' л',action:{kind:'road-service-page',page:{vehicle:road.id,section:'cooling'}}})
+   if(cooling)electrical.push({id:'road-cooling-page',icon:'can',label:'Охлаждение и впуск',detail:'Мотор '+cooling.tempC+' °C · ОЖ '+fuelLitres(cooling.coolantMl)+' / '+fuelLitres(cooling.capacityMl)+' л',action:{kind:'road-service-page',page:{vehicle:road.id,section:'cooling'}}})
    if(oil)electrical.push({id:'road-oil-page',icon:'can',label:'Масло и мотор',detail:'Масло '+fuelLitres(oil.oilMl)+' л · Двигатель '+oil.engine+'%',action:{kind:'road-service-page',page:{vehicle:road.id,section:'oil'}}})
    const body=service.body
    if(body&&body.condition<95){const metal=owned.find(x=>x.v.definitionId==='salvage_11'&&x.v.count>=1),fastener=owned.some(x=>x.v.definitionId==='salvage_12'&&x.v.count>=1),hammer=owned.some(x=>x.v.definitionId==='tools_01'),reason=body.hot?'Мотор горячий · дайте остыть':!metal||!fastener||!hammer||!wrench?'Нужны металл, крепёж, молоток и гаечный ключ':p.carry.hands>=2?'Освободите руки':undefined

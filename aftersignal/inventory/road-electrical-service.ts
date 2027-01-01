@@ -1,3 +1,4 @@
+import {airLabels} from '../worldgen/engine-air-spec.ts'
 import {feedLabel,feedMin} from '../worldgen/engine-feed-spec.ts'
 import {roadDoorOpen} from '../worldgen/road-door-geometry.ts'
 import {roadBodyServiceView,type RoadBodyServiceView} from './road-body-service.ts'
@@ -31,8 +32,8 @@ export function roadElectricalReach(w:World,id:string,v:RoadVehicle){
  if(roadCabService(v)){const door=roadElectricalPoint(v);return Math.hypot(p.x-door.x,p.y-door.y)<=.85&&q.y>=b.halfWidth*.8}
  return q.x>=b.halfLength*.72&&q.x<=b.halfLength+.9&&Math.abs(q.y)<=b.halfWidth*.86
 }
-const labels:Record<RoadElectricalSlot,string>={battery:'АКБ',starter:'Стартер',belt:'Ремень генератора',...feedLabel}
-const minimum:Record<RoadElectricalSlot,number>={battery:10,starter:15,belt:15,plugs:feedMin,pump:feedMin}
+const labels:Record<RoadElectricalSlot,string>={battery:'АКБ',starter:'Стартер',belt:'Ремень генератора',...feedLabel,airFilter:airLabels.airFilter}
+const minimum:Record<RoadElectricalSlot,number>={battery:10,starter:15,belt:15,plugs:feedMin,pump:feedMin,airFilter:1}
 const chargeBand=(p:number)=>p<15?'разряжена (<15%)':p<40?'низкий (15–39%)':p<75?'40–74%':'75–100%'
 export type RoadElectricalRow={slot:RoadElectricalSlot,label:string,definitionId:string,value:number,charge?:string,option:string}
 export type RoadElectricalServiceView={vehicle:string,label:string,access:'nose'|'cab-side',rows:RoadElectricalRow[],boost?:string,canBoost:boolean,cooling?:RoadCoolingServiceView,oil?:RoadOilServiceView,workshop?:RoadWorkshopRead,body?:RoadBodyServiceView}
@@ -70,8 +71,8 @@ export function serviceRoadElectrical(w:World,id:string,item:Thing,raw:unknown){
  }
  const slot=ref.slot,old=roadElectricalPart(s,v,slot),target=s.roots[roadElectricalKey(v.id)]
  if(!old||!target||item===old||item.definitionId!==roadElectricalDef[slot]||item.durability<minimum[slot]||slot==='battery'&&item.charge<15)return 'INCOMPATIBLE'
- if((slot==='plugs'||slot==='pump')&&(s.roadCooling?.[v.id]?.temp??20)>=95)return 'Мотор горячий · дайте остыть'
- if((slot==='plugs'||slot==='pump')&&item.durability<=old.durability)return 'INCOMPATIBLE'
+ if((slot==='plugs'||slot==='pump'||slot==='airFilter')&&(s.roadCooling?.[v.id]?.temp??20)>=95)return 'Мотор горячий · дайте остыть'
+ if((slot==='plugs'||slot==='pump'||slot==='airFilter')&&item.durability<=old.durability)return 'INCOMPATIBLE'
  const tool=owned(s,id,'tools_04').find(x=>x.durability>0);if(!tool)return 'Нужен гаечный ключ'
  const floor=ground(s,p),into=move(s,item,target,1,{preview:true}).code,out=move(s,old,floor,1,{preview:true}).code
  if(into||out)return into||out

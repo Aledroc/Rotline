@@ -1,3 +1,4 @@
+import {vanAirPart,wearIntake} from './engine-air.ts'
 import type {World} from '../sim.ts'
 import type {Ledger,Thing} from '../inventory/model.ts'
 import {issue,touch} from '../inventory/ledger.ts'
@@ -39,5 +40,5 @@ export function advanceVanFeed(w:World){
  if(!w.driver){clearVanFeedStall(w);return false}
  if(s.van.feedLocked)return true
  if(!s.van.fuel||s.van.heatLocked||s.van.electricalLocked||s.van.oilLocked)return false
- if(wearFeed(s,vanFeedPart(s,'plugs'),vanFeedPart(s,'pump'),w.sites[1].speed??0)){s.van.feedLocked=true;return true}return false
+ if(wearFeed(s,vanFeedPart(s,'plugs'),vanFeedPart(s,'pump'),w.sites[1].speed??0)){s.van.feedLocked=true;return true}wearIntake(s,vanAirPart(s,'airFilter'),w.sites[1].speed??0);return false
 }

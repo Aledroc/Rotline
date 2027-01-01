@@ -1,3 +1,5 @@
+import {airHealthy,fanHeatPenalty} from './engine-air-spec.ts'
+import {vanAirPart,wearFan} from './engine-air.ts'
 import type {World} from '../sim.ts'
 import {touch} from '../inventory/ledger.ts'
 
@@ -15,7 +17,7 @@ export function radiatorLeakRate(w:World){
 export function coolingStatus(w:World){
  const s=w.store;if(!s)return {}
  return {engineTempC:Math.round(coolingTemperature(w)/5)*5,...(s.van.heatLocked?{heatLocked:true as const}:{}),
-  ...(radiatorLeakRate(w)>0&&s.van.coolant>0?{coolantLeak:true as const}:{})}
+  ...((vanAirPart(s,'fan')?.durability??100)<airHealthy?{fanFault:true as const}:{}),...(radiatorLeakRate(w)>0&&s.van.coolant>0?{coolantLeak:true as const}:{})}
 }
 export function heatSpeedFactor(w:World){
  if(vanHeatLocked(w))return 0
@@ -27,7 +29,7 @@ export function heatSpeedFactor(w:World){
  * or replacing a part must never refill the fluid tank. */
 export function advanceVanCooling(w:World){
  const s=w.store;if(!s||!w.geo)return false
- const v=s.van,rad=s.items[s.equipment.auto_05]
+ const v=s.van,rad=s.items[s.equipment.auto_05],fan=vanAirPart(s,'fan')
  const running=!!w.driver&&v.fuel>0&&!v.heatLocked&&!v.electricalLocked&&!v.oilLocked&&!v.feedLocked
  const t=Number.isFinite(v.engineTemp)?Math.max(room,Math.min(130,v.engineTemp!)):room
  if(!running){
@@ -42,7 +44,7 @@ export function advanceVanCooling(w:World){
  // a player approaches it or while the world is unloaded.
  if(previous>0)v.coolant=Math.max(0,previous-radiatorLeakRate(w))
  const coolant=Math.max(0,Math.min(1,v.coolant/1200))
- const target=82+Math.min(6,speed*.5)+(1-coolant)*48
+ const target=82+Math.min(6,speed*.5)+(1-coolant)*48+fanHeatPenalty(fan?.durability??100,speed)
  v.engineTemp=approach(t,target,coolant>=1?1.7:4.5-2.5*coolant)
  // Physical wear from driving and the overheated operating interval.
  // Publish a ledger revision only on whole condition point crossings.
@@ -51,6 +53,7 @@ export function advanceVanCooling(w:World){
   rad.durability=Math.max(0,rad.durability-speed*.001-(v.engineTemp>=derate?.12:0))
   if(Math.floor(rad.durability)!==bucket)touch(s,rad)
  }
+ wearFan(s,fan,speed,v.engineTemp)
  if(v.engineTemp>=stop){v.heatLocked=true;return true}
  return false
 }

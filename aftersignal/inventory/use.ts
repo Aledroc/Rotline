@@ -1,3 +1,4 @@
+import {vanAirOption,serviceVanAir} from './van-air-service.ts'
 import {vanFeedOption,serviceVanFeed} from './van-feed-service.ts'
 import {vanHeadlightOption,serviceVanHeadlight} from './van-headlight-service.ts'
 import {roadHeadlightOption,serviceRoadHeadlight} from './road-headlight-service.ts'
@@ -67,6 +68,7 @@ function effect(w:World,id:string,v:Thing,other:Thing|undefined,c:Request){
 export function applyItem(w:World,id:string,v:Thing,other:Thing|undefined,c:Request){
  const p=w.players[id],s=w.store!
  const name=actionName(v),last=p.notes?.at(-1)
+ if(vanAirOption(c.option)){const code=serviceVanAir(w,id,v,c.option);return {code,message:code?undefined:'Конкретный вентилятор / фильтр заменён'}}
  if(vanFeedOption(c.option)){const code=serviceVanFeed(w,id,v,c.option);return {code,message:code?undefined:'Конкретный узел зажигания / подачи топлива заменён'}}
  if(vanHeadlightOption(c.option)){const code=serviceVanHeadlight(w,id,v,c.option);return {code,message:code?undefined:'Конкретная лампа фары фургона заменена'}}
  if(roadHeadlightOption(c.option)){const code=serviceRoadHeadlight(w,id,v,c.option);return {code,message:code?undefined:'Конкретная лампа фары заменена'}}
