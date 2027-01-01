@@ -63,10 +63,11 @@ export type Ledger={
 }
 export type Revision={id:string,rev:number}
 export type Operation='MoveItem'|'Split'|'Combine'|'Pour'|'UseItem'|'Drop'|'TakeAll'|'Search'|'Dismantle'|'OpenStorage'|
- 'Pin'|'Load'|'Unseal'|'Refill'|'Salvage'|'Retrieve'|'Trade'|'Craft'
+ 'Pin'|'Load'|'Unseal'|'Refill'|'Salvage'|'Retrieve'|'Trade'|'TradeBasket'|'Craft'
+export type TradeBasketRow={from:Revision,itemId:string,itemRev:number,count:number}
 export type Request={
  v:1,type:Operation,commandId:string,inputSeq:number,from:Revision,to?:Revision,
- itemId?:string,itemRev?:number,count?:number,other?:Revision,point?:{x:number,y:number},option?:string
+ itemId?:string,itemRev?:number,count?:number,other?:Revision,point?:{x:number,y:number},option?:string,basket?:TradeBasketRow[]
 }
 export type Receipt={
  commandId:string,code:string,state:number,from?:Revision,to?:Revision,itemId?:string,

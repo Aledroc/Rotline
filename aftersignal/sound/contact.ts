@@ -51,7 +51,7 @@ export function texture(e:Cue):FoleyKind{
   case 'refuel':return 'fuel'
   case 'boost':case 'generator-start':return 'motorStart'
   case 'generator-stop':return 'motorStop'
-  case 'read':case 'record':case 'Trade':case 'barter':case 'remember':case 'mark':case 'compass':case 'time':case 'spot':return 'paper'
+  case 'read':case 'record':case 'Trade':case 'TradeBasket':case 'barter':case 'remember':case 'mark':case 'compass':case 'time':case 'spot':return 'paper'
   case 'up':case 'down':case 'climb':return 'stepWood'
   case 'sow':case 'fertilize':case 'dry':case 'shelter':case 'release':return 'rustle'
   case 'fish':return 'water'

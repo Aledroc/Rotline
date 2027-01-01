@@ -25,9 +25,11 @@ import {prepareCraft,finishCraft} from './craft.ts'
 import {collectRain} from './rain-collector.ts'
 import {bedFoldMs,bedAddMs,bedDetachMs} from './bedding.ts'
 import {tentFoldMs} from './tent.ts'
+import {prepareBasket,finishBasket} from './market-basket.ts'
+import {basketLimit} from './market-price.ts'
 
 const operations=new Set(['MoveItem','Split','Combine','Pour','UseItem','Drop','TakeAll','Search','Dismantle',
- 'Pin','Load','Unseal','Refill','Salvage','Retrieve','Trade','Craft'])
+ 'Pin','Load','Unseal','Refill','Salvage','Retrieve','Trade','TradeBasket','Craft'])
 const stringId=(v:unknown)=>typeof v==='string'&&v.length>0&&v.length<=200
 const positive=(n:number)=>Number.isSafeInteger(n)&&n>=1
 const reference=(b:Revision)=>!!b&&stringId(b.id)&&Number.isSafeInteger(b.rev)&&b.rev>=0
@@ -38,6 +40,11 @@ export function validRequest(c:Request){
  if(c.count!==undefined&&(!positive(c.count)||c.count>100000))return false
  if(c.itemRev!==undefined&&(!Number.isSafeInteger(c.itemRev)||c.itemRev<0))return false
  if(c.point&&(!Number.isFinite(c.point.x)||!Number.isFinite(c.point.y)))return false
+ if(c.type==='TradeBasket'){
+  const rows=c.basket
+  return Array.isArray(rows)&&rows.length>=1&&rows.length<=basketLimit&&new Set(rows.map(r=>r?.itemId)).size===rows.length&&rows.every(r=>!!r&&reference(r.from)&&stringId(r.itemId)&&Number.isSafeInteger(r.itemRev)&&r.itemRev>=0&&positive(r.count)&&r.count<=100000)&&!c.to&&!c.other&&!c.count&&!c.itemId&&c.itemRev===undefined&&!c.point&&typeof c.option==='string'&&Number.isSafeInteger(Number(c.option))&&Number(c.option)>0
+ }
+ if(c.basket!==undefined)return false
  if(['Search','Dismantle','TakeAll'].includes(c.type))return true
  if(c.type==='Craft')return recipeId(c.option)&&stringId(c.itemId)&&Number.isSafeInteger(c.itemRev)&&!c.to&&!c.other&&!c.count&&!c.point
  if(!c.itemId||c.type==='MoveItem'&&(!c.count||!c.to))return false
@@ -70,9 +77,10 @@ export function stopInventory(w:World,id:string,code='INTERRUPTED'){
  return record(w,id,active.intent,code,partial,active.moved)
 }
 type Context=ReturnType<typeof reachables>
-function check(w:World,id:string,c:Request,ctx:Context){
+function check(w:World,id:string,c:Request,ctx:Context,basketCode?:string){
  const p=w.players[id],s=w.store!
  if(!p.online||p.wake||p.job||p.push||p.swing||p.vital.job||p.vital.drag||p.reloading||p.clearJam||p.cycleWeapon||p.singleLoad||p.longReload||p.magPrep||p.hp<=0||inAnyVehicle(w,id))return 'BUSY'
+ if(c.type==='TradeBasket')return basketCode??prepareBasket(w,id,c,ctx.allowed).code
  if(c.type==='Craft')return '' // exact private materials and target are verified by the craft plan
  if(c.type==='Search'||c.type==='Dismantle'){
   if((w.geo?.changes[c.from.id]?.rev??s.roots[c.from.id]?.rev??0)!==c.from.rev)return 'STALE_CONTAINER'
@@ -122,6 +130,7 @@ function info(w:World,id:string,c:Request,ctx:Context){
   case 'Pin':return {ms:0,label:'Отметка'}
   case 'Pour':return {ms:ms+Math.max(500,(c.count??1)*1.5),label:'Переливание'}
   case 'TakeAll':return {ms:400,label:'Забрать по очереди'}
+  case 'TradeBasket':return {ms:400,label:'Подтверждённый обмен'}
   case 'Salvage':return {ms:ms+2700,label:'Разобрать вещь'}
   case 'Split':return {ms:250,label:'Разделить'}
   case 'Combine':return {ms:250,label:'Соединить'}
@@ -195,7 +204,7 @@ export function advanceInventory(w:World,id:string,moving:boolean):Receipt|undef
   return stopInventory(w,id)
  if(w.t<q.until)return
  decay(w)
- const ctx=reachables(w,id),code=check(w,id,c,ctx)
+ const ctx=reachables(w,id),basket=c.type==='TradeBasket'?prepareBasket(w,id,c,ctx.allowed):undefined,code=check(w,id,c,ctx,basket?.code)
  if(code)return stopInventory(w,id,code)
  // An explicit transfer/treatment claims the already accrued rain before
  // moving or filtering. It is already a normal critical item transaction.
@@ -206,7 +215,9 @@ export function advanceInventory(w:World,id:string,moving:boolean):Receipt|undef
  const used=c.type==='UseItem'?s.items[c.itemId!]:undefined
  const sound=c.type==='Refill'&&c.option?.startsWith('station-')?'refuel':c.option==='collect-rain'?'place':c.option==='unmount-storage'?'remove-shelf':used?(used.cooked||used.ration?'eat':definition(used.definitionId).action):c.type
  let result:{code:string,id?:string,message?:string}
- if(c.type==='Craft'){
+ if(c.type==='TradeBasket'){
+  result=basket?.plan?finishBasket(w,id,basket.plan):{code:'BAD_COMMAND'}
+ }else if(c.type==='Craft'){
   result=q.craft?finishCraft(w,id,q.craft,ctx.allowed):{code:'BAD_COMMAND'}
  }else if(c.type==='Search'||c.type==='Dismantle'){
   result={code:search(w,id,c),message:c.type==='Search'?'Секция открыта':'Содержимое и материалы на полу'}
