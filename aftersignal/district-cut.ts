@@ -1,7 +1,7 @@
-import {axis,leftNormal,offset,inShape,inRing,lerp,edges,turn,clearance,orientedBox,xy as pairPoint,type Pair,type Shape} from './worldgen/shape.ts'
+import {axis,leftNormal,offset,inShape,inRing,lerp,edges,turn,clearance,orientedBox,intersects,xy as pairPoint,type Pair,type Shape} from './worldgen/shape.ts'
 import type {XY} from './worldgen/spatial.ts'
 import type {Plan,Piece} from './worldgen/scene.ts'
-import type {ExteriorLayer} from './district-stack.ts'
+import type {ExteriorFamily,ExteriorLayer} from './district-stack.ts'
 /** A cutaway is a property of a whole supporting wall line, not of its
  * individual window/door/solid fragments. Closing or breaking a window cannot
  * change the cut plane. Exterior foreground sides are determined by the true
@@ -140,6 +140,42 @@ export function clipVehicleBehindExteriors(c:CanvasRenderingContext2D,plans:read
   }
  }
  return {masks,hidesBody}
+}
+
+/** Exterior-only camera section. Along a real isometric camera ray, adding
+ * h to both signed ground axes cancels elevation h. Test the complete
+ * interval swept by the actor's 1.9m image (including its .32m collision
+ * footprint), not just base/mid/top samples. No level/shape mutation. */
+const obstructionEdges=new WeakMap<Plan,ReturnType<typeof edges>>()
+export function footLayerObstructs(layer:ExteriorLayer,player:XY,signs:XY){
+ if(layer.top<=.035)return false
+ const start=Math.max(.035,layer.base-1.9),end=layer.top,shape=layer.plan.shape,bounds=layer.plan.bounds
+ if(end<=start)return false
+ const side={x:signs.y/Math.SQRT2,y:-signs.x/Math.SQRT2}
+ for(const sample of [0,-.32,.32]){
+  const p=sample?offset(player,side,sample):player,a=offset(p,signs,start),b=offset(p,signs,end)
+  if(Math.max(a.x,b.x)<bounds.left||Math.min(a.x,b.x)>bounds.right||Math.max(a.y,b.y)<bounds.bottom||Math.min(a.y,b.y)>bounds.top)continue
+  if(inShape(a,shape)||inShape(b,shape))return true
+  let outline=obstructionEdges.get(layer.plan);if(!outline){outline=edges(shape);obstructionEdges.set(layer.plan,outline)}
+  if(outline.some(e=>intersects(a,b,e.a,e.b)))return true
+ }
+ return false
+}
+export type FootHighriseCut={layers:readonly ExteriorLayer[],firstBlocked:number,cutAt:number,local:boolean,omitted:number}
+/** An outdoor tower should not become a screen-wide glass ghost. Preserve
+ * the genuinely readable lower levels and one neutral *section plane* at
+ * the topmost retained slab; never call that slab the imported roof. Keep
+ * ordinary short buildings, occupied floors/vehicles and nonblocking
+ * views on their existing paths. Only screen-visible native family rows. */
+export function footHighriseCut(family:ExteriorFamily,layers:readonly ExteriorLayer[],player:XY,level:number,signs:XY):FootHighriseCut|undefined{
+ if(family.frontier-Math.max(level,family.minimum)<3)return
+ const blocked=layers.find(l=>footLayerObstructs(l,player,signs))
+ if(!blocked)return
+ const firstBlocked=blocked.plan.level,local=firstBlocked<=level,cutAt=local?level:firstBlocked-1
+ const kept=layers.filter(l=>l.plan.level<=cutAt).map(l=>l.plan.level===cutAt&&family.plans.some(p=>p.level===cutAt+1)?{...l,cutCap:true}:l)
+ // The bottom of a lifted/stepped family need not be visible on this view.
+ // Do not synthesize a lower floor or attach a fake cap to an absent layer.
+ return {layers:kept,firstBlocked,cutAt,local,omitted:layers.length-kept.length}
 }
 
 /** Exterior ghost reveal for a genuinely occupied vehicle only. A compact
