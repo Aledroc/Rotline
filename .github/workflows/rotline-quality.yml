@@ -36,29 +36,19 @@ jobs:
           if ! probe; then npx playwright install-deps chromium; probe; fi
       - name: Scenario 1 - build
         run: npm run build
-      - name: Scenario 2 - preflight exact current 12-model AOI eligible driver geometry
+      - name: Scenario 2 - focused signed steering and native pixel equality
         run: |
-          ROTLINE_PREFLIGHT_OUT="${RUNNER_TEMP}/fleet-aoi-preflight.json" node tools/test-fleet-aoi-preflight.mjs
-          cp "${RUNNER_TEMP}/fleet-aoi-preflight.json" "${RUNNER_TEMP}/rotline-profile-fleet-aoi-preflight.log"
-      - name: Scenario 3 - conditional real fleet AB/BA current AOI and actual browser
+          node --test tests/vehicle-steering-art.test.ts
+          git -C .. worktree add --detach "${RUNNER_TEMP}/wheel-baseline" c0ccd2fdf3b2581c4e65ed10cc2fc5109cb7629f
+          ln -s "$PWD/node_modules" "${RUNNER_TEMP}/wheel-baseline/aftersignal/node_modules"
+          mkdir -p "${RUNNER_TEMP}/rotline-screens"
+          ROTLINE_STEER_BASELINE="${RUNNER_TEMP}/wheel-baseline/aftersignal" MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-wheel-steering-visual.mjs
+      - name: Scenario 3 - actual Chromium two drivers forward/reverse axle and stop
         run: |
           export WEBVIEW=$(node --input-type=module -e "import {chromium} from 'playwright'; console.log(chromium.executablePath())")
           test -x "$WEBVIEW"
           mkdir -p "${RUNNER_TEMP}/rotline-screens"
-          set -o pipefail
-          counts=$(node -e 'const fs=require("node:fs");console.log(JSON.parse(fs.readFileSync(process.argv[1],"utf8")).filter(r=>r.worthMeasuring).map(r=>r.count).join(","))' "${RUNNER_TEMP}/fleet-aoi-preflight.json")
-          if [ -z "$counts" ]; then echo "FLEET_AOI_SKIPPED No scale with >=4 eligible remote drivers"; exit 0; fi
-          export ROTLINE_PROFILE_COUNTS="$counts" ROTLINE_PROFILE_DELTA=1 ROTLINE_PROFILE_ARMED=1 ROTLINE_PROFILE_MOTION=1 ROTLINE_PROFILE_VEHICLES=12 ROTLINE_PROFILE_FLEET_AOI_DIAG=1 ROTLINE_PROFILE_AOI_TEST=1 ROTLINE_PROFILE_AOI_DIAG=1
-          run_case() {
-            local name="$1" enabled="$2"
-            echo "FLEET_AOI_PAIR $name counts=$counts"
-            ROTLINE_PROFILE_AOI="$enabled" node tools/profile-live-server.mjs | tee "${RUNNER_TEMP}/rotline-profile-$name.log"
-          }
-          run_case ab-global 0
-          run_case ab-existing-aoi 1
-          run_case ba-existing-aoi 1
-          run_case ba-global 0
-          NODE_ENV=production MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-interest-browser.mjs
+          NODE_ENV=production MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-wheel-steering-browser.mjs
       - name: Preserve tracked development source for recovery
         run: git -C .. archive --format=zip --output="${RUNNER_TEMP}/rotline-source.zip" HEAD aftersignal AGENTS.md .agents/skills
       - uses: actions/upload-artifact@v4

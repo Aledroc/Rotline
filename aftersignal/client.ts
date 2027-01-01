@@ -49,6 +49,7 @@ import {paintInstalledGenerator} from './inventory/generator-art.ts'
 import {generatorPublic} from './inventory/generator-state.ts'
 import {paintRoadVehicle,paintVehicle,vanBounds} from './worldgen/vehicle-art.ts'
 import {frontDepthPoint,clipVehicleBehindExteriors} from './district-cut.ts'
+import {vehicleSteering,type SteeringPose} from './worldgen/vehicle-steering-art.ts'
 import type {ExteriorLayer} from './district-stack.ts'
 import {paintFuelPump} from './worldgen/fuel-art.ts'
 import {nearbyFuelStations,stationStock} from './worldgen/fuel-sites.ts'
@@ -134,6 +135,7 @@ const flowEnabled=new URLSearchParams(location.search).get('flow')==='1'
 const predictionEnabled=new URLSearchParams(location.search).get('prediction')!=='0'
 const interestEnabled=new URLSearchParams(location.search).get('aoi')==='1'
 const predictor=localPrediction()
+const steerArt=vehicleSteering()
 let motionSerial=0
 let pictureAt=0,visualFrame=0,lastPaintAt=-Infinity,lastPaintCost=0
 let shownOrigin:Point|undefined
@@ -162,7 +164,7 @@ function renderPoint(q:VisualPoint){
 }
 function resetPresentation(){
  if(visualFrame)cancelAnimationFrame(visualFrame)
- visualFrame=0;visuals.reset();infectedArt.reset();predictor.invalidate();routeFrame=undefined;shownOrigin=undefined;lastPaintAt=-Infinity
+ visualFrame=0;visuals.reset();infectedArt.reset();steerArt.reset();predictor.invalidate();routeFrame=undefined;shownOrigin=undefined;lastPaintAt=-Infinity
  visibleCache=new WeakMap()
 }
 function captureVisual(){
@@ -170,7 +172,7 @@ function captureVisual(){
  const items:VisualEntity[]=[];visibleCache=new WeakMap()
  infectedArt.observeCorpses(corpseVisuals,w.t)
  infectedArt.observe(w.mobs,w.t)
- if(document.hidden||showMap){visuals.reset();predictor.invalidate();return}
+ if(document.hidden||showMap){visuals.reset();steerArt.reset();predictor.invalidate();return}
  const nearby=(q:VisualPoint)=>dist(p,q)<rad&&(p.level??0)===(q.level??0)&&(p.track?.deck??0)===(q.track?.deck??0)
  for(const [key,a] of Object.entries(w.players))if(key===id||a.online&&nearby(a)&&visualVisible(a)){
   const car=inAnyVehicle(w,key),road=roadSeat(w,key)
@@ -186,6 +188,10 @@ function captureVisual(){
  const van=w.sites[1];if(van&&(inVan(w,id)||nearby(van)))items.push({key:'van',entity:van,kind:'vehicle',local:w.driver===id,maxSpeed:12,identity:w.driver,
   motion:{yaw:van.yaw??0,step:0,pace:Math.abs(van.speed??0),crouch:0}})
  for(const v of w.roadVehicles??[])if(roadSeat(w,id)?.vehicle===v||nearby(v))items.push({key:v.id,entity:v,kind:'vehicle',local:v.driver===id,maxSpeed:roadPrototype(v.kind).speed,identity:v.driver,motion:{yaw:v.yaw,step:0,pace:Math.abs(v.speed),crouch:0}})
+ const steering:SteeringPose[]=[]
+ if(van&&(inVan(w,id)||nearby(van)))steering.push({key:'van',x:van.x,y:van.y,yaw:van.yaw??0,speed:van.speed??0,level:van.level??0,deck:van.track?.deck??0,driver:w.driver,maxSpeed:12})
+ for(const v of w.roadVehicles??[])if(roadSeat(w,id)?.vehicle===v||nearby(v))steering.push({key:v.id,x:v.x,y:v.y,yaw:v.yaw,speed:v.speed,level:v.level??0,deck:v.track?.deck??0,driver:v.driver,maxSpeed:roadPrototype(v.kind).speed,maxYawRate:roadPrototype(v.kind).physics.maxYawRate})
+ steerArt.observe(steering,w.t)
  // A door/topology change invalidates every interpolation segment in this view.
  const doors=Object.entries(w.geo?.changes??{}).filter(([,v])=>v.open!==undefined||v.broken!==undefined||v.windowBoards!==undefined).map(([k,v])=>[k,v.open??false,v.broken??false,!!v.windowBoards]).sort((a,b)=>String(a[0]).localeCompare(String(b[0])))
  const topology=JSON.stringify([w.region,w.version,w.geo?.blocked??[],w.sites.map(s=>s.open),doors])
@@ -967,7 +973,7 @@ function drawFrame(updateHud:boolean){
   const [vx,vy]=xy(x,y);c.save()
   const clipped=clipVehicleBehindExteriors(c,vehicleOccluders,xy,{x:vx,y:vy,frontDepth:xy(front.x,front.y)[1]},k)
   const occupants=Object.fromEntries(roadSeats(v).flatMap((key,seat)=>{const a=w.players[key];return a?.online&&!a.vital.deceased?[[seat,{look:a.profile.look,clothing:a.clothing}]]:[]}))
-  paintRoadVehicle(c,vx,vy,k,angle,v.kind,{yaw,powered:roadRunning(v),condition:v.condition,cargoOpen:!!v.cargoOpen,occupants});c.restore()
+  paintRoadVehicle(c,vx,vy,k,angle,v.kind,{yaw,powered:roadRunning(v),condition:v.condition,cargoOpen:!!v.cargoOpen,steer:steerArt.look(v.id),occupants});c.restore()
   const own=roadSeat(w,id)?.vehicle===v,[u,z]=xy(x,y,roadBounds(v).height+.63)
   if((!clipped.hidesBody||own)&& (own||dist(p,v)<8||keys.has('AltLeft')))label(u,z,(own?(v.driver===id?'Водитель':'Пассажир')+' · '+Math.round(Math.abs(v.speed)*3.6)+' км/ч':roadVehicleLabel(v))+' · '+roadCount(v)+'/'+roadSeatCount(v),'#ffc373')
  })
@@ -985,7 +991,7 @@ function drawFrame(updateHud:boolean){
  c.save()
  const clipped=clipVehicleBehindExteriors(c,vehicleOccluders,xy,{x:vx,y:vy,frontDepth:xy(front.x,front.y)[1]},k)
  const occupants=Object.fromEntries(([0,1,2] as VanSeat[]).flatMap(seat=>{const actor=w.players[seatOccupant(w,seat)];return actor?.online&&!actor.vital.deceased?[[seat,{look:actor.profile.look,clothing:actor.clothing}]]:[]}))
- paintVehicle(c,vx,vy,k,angle,{powered:w.fixed,yaw,cargoOpen:w.vehicleStatus?.cargoOpen,frontBody:w.vehicleStatus?.frontBody,windows:w.vehicleStatus?.windows,wheelLooks:w.vehicleStatus?.wheelLooks,occupants})
+ paintVehicle(c,vx,vy,k,angle,{powered:w.fixed,yaw,cargoOpen:w.vehicleStatus?.cargoOpen,frontBody:w.vehicleStatus?.frontBody,windows:w.vehicleStatus?.windows,wheelLooks:w.vehicleStatus?.wheelLooks,steer:steerArt.look('van'),occupants})
  c.restore()
  const [u,v]=xy(x,y,2.7),speed=s.speed??0
  const occupancy=w.geo?' · '+vanCount(w)+'/'+vanCapacity:''
