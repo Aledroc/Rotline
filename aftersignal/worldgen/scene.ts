@@ -3,7 +3,7 @@ import type {RoadVehicleWorld} from './road-vehicle-state.ts'
 import {floorOf} from '../interiors/layout.ts'
 import {INTERIOR_VERSION,LEGACY_INTERIOR_VERSION,validInteriorVersion,type InteriorVersion} from '../interiors/model.ts'
 import {obstructed} from '../interiors/navigation.ts'
-import {byId,cells,around,contains,between,distance,grow,SpatialIndex,type Bounds,type XY} from './spatial.ts'
+import {byId,cells,around,contains,between,distance,grow,touches,SpatialIndex,type Bounds,type XY} from './spatial.ts'
 import {inShape,segmentDistance2,orientedBox,edges,intersects,lerp,offset,nearest,distance2,type Shape,type Edge} from './shape.ts'
 import {roadBox,type Road} from './roads.ts'
 import type {Solid} from './solids.ts'
@@ -51,6 +51,27 @@ export type Scene={
 }
 const scenes=new WeakMap<object,Scene>()
 const exactVisionOwners=new WeakMap<Scene,boolean>()
+// A direct actor-centre query may replace the second ray-area plan scan
+// ONLY when every immutable plan has valid enclosing bounds and its index
+// insertion rank can be reproduced. Historical/malformed scenes retain
+// exactly the existing candidate predicate.
+type VisionPlanRank={order:number,x0:number,y0:number,x1:number,y1:number}
+const exactVisionPlans=new WeakMap<Scene,ReadonlyMap<Plan,VisionPlanRank>>()
+function visionPlanRank(p:Plan,order:number,size:number):VisionPlanRank|undefined{
+ const b=p.bounds
+ if(!Number.isFinite(b.left)||!Number.isFinite(b.right)||!Number.isFinite(b.bottom)||!Number.isFinite(b.top)||
+    b.left>b.right||b.bottom>b.top||!Array.isArray(p.shape)||!p.shape.length)return
+ for(const ring of p.shape){
+  if(!Array.isArray(ring)||ring.length<3)return
+  for(const point of ring){
+   if(!Array.isArray(point)||point.length!==2)return
+   const [x,y]=point;if(!Number.isFinite(x)||!Number.isFinite(y)||x<b.left||x>b.right||y<b.bottom||y>b.top)return
+  }
+ }
+ // SpatialIndex.add uses grow(bounds,.001), cells()' half-open range.
+ const x0=Math.floor((b.left-.001)/size),y0=Math.floor((b.bottom-.001)/size)
+ return {order,x0,y0,x1:Math.max(x0,Math.ceil((b.right+.001)/size)-1),y1:Math.max(y0,Math.ceil((b.top+.001)/size)-1)}
+}
 export function sceneOf(w:GeoWorld){return scenes.get(w)}
 const interiorVariants=new WeakMap<Scene,Map<InteriorVersion,Scene>>()
 /** A scene's immutable geographic data may be shared; its interior layout
@@ -63,6 +84,7 @@ export function sceneWithInteriors(scene:Scene,version:InteriorVersion):Scene{
  if(old)return old
  const variant={...scene,interiorVersion:version}
  const exact=exactVisionOwners.get(scene);if(exact!==undefined)exactVisionOwners.set(variant,exact)
+ const direct=exactVisionPlans.get(scene);if(direct)exactVisionPlans.set(variant,direct)
  variants.set(version,variant);interiorVariants.set(variant,variants)
  return variant
 }
@@ -76,9 +98,12 @@ export function bindScene(w:GeoWorld,scene:Scene){
 }
 export function createScene(map:DistrictMap,warm?:Set<string>,interiorVersion:InteriorVersion=map.header.terrain==='training'?LEGACY_INTERIOR_VERSION:INTERIOR_VERSION):Scene{
  const plans=new Map<string,Plan>(),segments:Segment[]=[],byEntry=new Map<string,Piece>()
- let exactOwners=true
+ let exactOwners=true,exactPlans=true
+ const planRanks=new Map<Plan,VisionPlanRank>()
+ const planCellSize=32
  for(const p of map.plans){
   if(plans.has(p.id))throw Error('Повторный план '+p.id)
+  const rank=visionPlanRank(p,plans.size,planCellSize);if(rank)planRanks.set(p,rank);else exactPlans=false
   plans.set(p.id,p)
   for(const s of p.walls){
    if(s.owner!==p.id||s.level!==p.level||!s.id)exactOwners=false
@@ -86,11 +111,12 @@ export function createScene(map:DistrictMap,warm?:Set<string>,interiorVersion:In
    if(s.kind==='door'||s.kind==='arch')byEntry.set(s.id,s)
   }
  }
- const scene:Scene={map,plans,index:new SpatialIndex(map.plans,32,128),walls:new SpatialIndex(segments,12,128),
+ const scene:Scene={map,plans,index:new SpatialIndex(map.plans,planCellSize,128),walls:new SpatialIndex(segments,12,128),
   water:new SpatialIndex(map.masks.filter(m=>m.kind==='water'),64),
   obstacles:new SpatialIndex(map.masks,64),byEntry,
   roads:new SpatialIndex(map.roads.map(r=>({...r,bounds:roadBox(r)})),32),fuel:new SpatialIndex([],32),warm,interiorVersion}
  exactVisionOwners.set(scene,exactOwners)
+ if(exactOwners&&exactPlans)exactVisionPlans.set(scene,planRanks)
  installFuelStations(scene,map.fuelStations??makeFuelStations(scene))
  return scene
 }
@@ -166,24 +192,89 @@ export const blocking=(w:GeoWorld,p:Piece,kind:Passage,scene:Scene)=>{
  * No mutable passage result is cached; doors, glass, shutters and damage
  * still run through blocking for every ray. Ephemeral shoulder rays are
  * not actor identities and do not allocate memo rows. */
-type VisionPoint={x:number,y:number,level:number,entries:Map<Plan,boolean>}
-export type VisionMemo={scene:Scene,actors:WeakSet<Position>,points:WeakMap<Position,VisionPoint>}
-export function newVisionMemo(scene:Scene,actors:readonly Position[]):VisionMemo{
- return {scene,actors:new WeakSet(actors),points:new WeakMap()}
+type VisionPoint={x:number,y:number,level:number,entries:Map<Plan,boolean>,containing?:readonly Plan[]|null}
+type VisionStats={queries:number,outside:number,plans:number,fallback:number,crossed:number}
+export type VisionMemo={scene:Scene,actors:WeakSet<Position>,points:WeakMap<Position,VisionPoint>,stats?:VisionStats}
+export function newVisionMemo(scene:Scene,actors:readonly Position[],diagnostics=false):VisionMemo{
+ return {scene,actors:new WeakSet(actors),points:new WeakMap(),...(diagnostics?{stats:{queries:0,outside:0,plans:0,fallback:0,crossed:0}}:{})}
 }
-function pointInPlan(memo:VisionMemo,p:Position,plan:Plan){
- if(!memo.actors.has(p))return inShape(p,plan.shape)
+function visionPoint(memo:VisionMemo,p:Position){
+ if(!memo.actors.has(p))return
  const level=levelOf(p)
  let entry=memo.points.get(p)
  if(!entry||entry.x!==p.x||entry.y!==p.y||entry.level!==level){
   entry={x:p.x,y:p.y,level,entries:new Map()}
   memo.points.set(p,entry)
  }
+ return entry
+}
+function pointInPlan(memo:VisionMemo,p:Position,plan:Plan){
+ const entry=visionPoint(memo,p)
+ if(!entry)return inShape(p,plan.shape)
+ if(entry.containing)return entry.containing.includes(plan)
  const old=entry.entries.get(plan)
  if(old!==undefined)return old
  const value=inShape(p,plan.shape)
  if(entry.entries.size<24)entry.entries.set(plan,value)
  return value
+}
+/** Exact actual endpoint membership, independent of doors/furniture.
+ * At most one small native point query per unchanged actor pose. Unknown
+ * shoulder points and unusually overlapping/invalid plans keep old rays. */
+function containingVisionPlans(memo:VisionMemo,p:Position){
+ const v=visionPoint(memo,p)
+ if(!v)return
+ if(v.containing!==undefined)return v.containing??undefined
+ if(!Number.isFinite(v.x)||!Number.isFinite(v.y)||!Number.isFinite(v.level)){v.containing=null;return}
+ const found=memo.scene.index.query(around(p,.01)).filter(plan=>plan.level===v.level&&inShape(p,plan.shape))
+ if(found.length>24){v.containing=null;return}
+ v.containing=found
+ return found
+}
+/** Algebraic replacement for the existing exact ray-area plan predicate:
+ * after the unchanged continuous wall scan, only a containing endpoint or
+ * an actually intersected/passable owned aperture can request an interior
+ * floor. No line-of-sight result, live door state or AI decision is cached.
+ * Reproduce the original first bucket + insertion order for real overlap.
+ * Undefined means conservatively run the existing ray-area query. */
+function directInteriorVision(scene:Scene,w:GeoWorld,a:Position,b:Position,area:Bounds,crossed:Set<string>|undefined,memo:VisionMemo):boolean|undefined{
+ const ranks=exactVisionPlans.get(scene)
+ if(!ranks)return
+ const from=containingVisionPlans(memo,a),to=containingVisionPlans(memo,b)
+ if(!from||!to)return
+ if(memo.stats){memo.stats.queries++;if(crossed?.size)memo.stats.crossed++}
+ if(!from.length&&!to.length&&!crossed?.size){if(memo.stats)memo.stats.outside++;return false}
+ // At most a few actual physical plans. Do not construct giant sets for a
+ // malformed very-large aperture union, or use a rank outside the index.
+ if(from.length+to.length+(crossed?.size??0)>48)return
+ const candidates:Plan[]=[]
+ const add=(p:Plan)=>{if(!candidates.includes(p))candidates.push(p)}
+ for(const p of from)add(p)
+ for(const p of to)add(p)
+ if(crossed)for(const id of crossed){
+  const p=scene.plans.get(id)
+  if(!p||p.level!==levelOf(a))return
+  add(p)
+ }
+ const size=scene.index.size,x0=Math.floor(area.left/size),y0=Math.floor(area.bottom/size),
+  x1=Math.max(x0,Math.ceil(area.right/size)-1),y1=Math.max(y0,Math.ceil(area.top/size)-1)
+ const ordered:Array<{p:Plan,x:number,y:number,order:number}>=[]
+ for(const p of candidates){
+  const rank=ranks.get(p)
+  if(!rank)return
+  if(!touches(area,p.bounds))continue
+  const x=Math.max(x0,rank.x0),y=Math.max(y0,rank.y0)
+  if(x>Math.min(x1,rank.x1)||y>Math.min(y1,rank.y1))continue
+  ordered.push({p,x,y,order:rank.order})
+ }
+ if(ordered.length>1)ordered.sort((a,b)=>a.x-b.x||a.y-b.y||a.order-b.order)
+ if(memo.stats)memo.stats.plans+=ordered.length
+ for(const {p} of ordered){
+  const floor=floorOf(scene,p)
+  if(!floor){if(to.includes(p)&&!w.geo!.legacyHalls?.includes(p.id))return true}
+  else if(obstructed(floor,w,a,b,0,'vision'))return true
+ }
+ return false
 }
 /** One continuous capsule/segment predicate for motion, sight and reach. */
 export function traversable(scene:Scene,w:GeoWorld,a:Position,b:Position,kind:Passage='walk',ignore='',visionMemo?:VisionMemo){
@@ -222,14 +313,19 @@ export function traversable(scene:Scene,w:GeoWorld,a:Position,b:Position,kind:Pa
   }
   return blocking(w,s,kind,scene)&&segmentDistance2(a,b,s.a,s.b)<(r+(s.kind==='inside'?.05:.09))**2-1e-8
  }))return false
- if(w.geo?.interiors&&kind!=='car'&&scene.index.some(area,plan=>{
-  if(plan.level!==level)return false
-  const inA=exact?pointInPlan(exact,a,plan):inShape(a,plan.shape),inB=exact?pointInPlan(exact,b,plan):inShape(b,plan.shape)
-  if(!inA&&!inB&&!(exact?crossed?.has(plan.id):plan.walls.some(e=>e.kind!=='wall'&&intersects(a,b,e.a,e.b))))return false
-  const floor=floorOf(scene,plan)
-  if(!floor)return inB&&!w.geo!.legacyHalls?.includes(plan.id)
-  return obstructed(floor,w,a,b,r,kind,ignore)
- }))return false
+ if(w.geo?.interiors&&kind!=='car'){
+  const direct=exact?directInteriorVision(scene,w,a,b,area,crossed,exact):undefined
+  if(direct!==undefined)return !direct
+  if(exact?.stats)exact.stats.fallback++
+  if(scene.index.some(area,plan=>{
+   if(plan.level!==level)return false
+   const inA=exact?pointInPlan(exact,a,plan):inShape(a,plan.shape),inB=exact?pointInPlan(exact,b,plan):inShape(b,plan.shape)
+   if(!inA&&!inB&&!(exact?crossed?.has(plan.id):plan.walls.some(e=>e.kind!=='wall'&&intersects(a,b,e.a,e.b))))return false
+   const floor=floorOf(scene,plan)
+   if(!floor)return inB&&!w.geo!.legacyHalls?.includes(plan.id)
+   return obstructed(floor,w,a,b,r,kind,ignore)
+  }))return false
+ }
  return true
 }
 /** Same geometry and tolerance as carFits. Only a verified solid obstacle
