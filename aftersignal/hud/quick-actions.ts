@@ -213,7 +213,7 @@ export function quickOptions(w:World,id:string,view:InventoryView|undefined,hood
   return {title:roadVehicleLabel(road).toUpperCase(),subtitle:(road.locked?'ЗАПЕРТ · ':'')+'Бензин '+fuelLitres(road.fuelMl)+' / '+fuelLitres(spec.tank)+' · состояние '+road.condition+'%',options:exhaust?[...options.filter(o=>!o.reason||o.id==='cargo'),exhaust]:shock?[...options.filter(o=>!o.reason||o.id.startsWith('road-wheel')||o.id==='road-brakes'||o.id==='cargo'),shock]:options}
  }
  const privateItems=quickPersonal(view),hands=p.carry.hands
- const vanLift=liftedVehicle(w),vanHw=view?.vanHardware?.slot===shockVan?view.vanHardware:undefined
+ const vanLift=liftedVehicle(w),vanHw=view?.vanHardware&&view.vanHardware.slot===shockVan?view.vanHardware:undefined
  if(shockVan&&page?.vehicle==='van'&&page.section==='hardware'&&page.slot===shockVan)return {title:wheelLabel[shockVan].toUpperCase()+' · ФУРГОН',subtitle:vanLift?'На домкрате · колесо снято':'Ступица и диск',options:[pressureBack,...hardwareActions(vanHw,privateItems,hands,'van-hardware')]}
  if(shockVan&&!vanLift&&page?.vehicle==='van'&&page.section==='pressure'&&page.slot===shockVan){const r=view?.vanWheel?.slot===shockVan?view.vanWheel:undefined;return {title:wheelLabel[shockVan].toUpperCase()+' · ФУРГОН',subtitle:r?pressureText(r.pressure):'Читаем давление',options:[pressureBack,...vanTyreActions(r,privateItems,hands),...pressureActions(r?.pressure,privateItems,hands,'van-pressure')]}}
  const water=privateItems.find(x=>!!x.v.fluid&&waterTypes.includes(x.v.fluid.type)&&x.v.fluid.ml>0&&x.v.fluid.quality>=80&&freshness(x.v)!=='spoiled')
