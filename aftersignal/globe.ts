@@ -78,7 +78,7 @@ export function globe(){
  function setPreview(view?:LandingPreview){
   overview=view
   if(view&&city.shown()){lastCity=city.view();city.hide()}
-  canvas.hidden=city.shown()
+  canvas.hidden=city.shown();dialog.classList.toggle('cityBrowsing',city.shown())
   canvas.tabIndex=view?.landings.length?0:-1
   $('browseCity').hidden=!!view||city.shown()
   $('previewButtons').hidden=!view
@@ -414,7 +414,7 @@ export function globe(){
   draw()
  }
  dialog.onclose=()=>{
-  request++;cancelPreview();cache.clear();overview=undefined;city.hide();lastCity=undefined;canvas.hidden=false
+  request++;cancelPreview();cache.clear();overview=undefined;city.hide();lastCity=undefined;canvas.hidden=false;dialog.classList.remove('cityBrowsing')
   c.clearRect(0,0,600,600)
  }
  commit(region)

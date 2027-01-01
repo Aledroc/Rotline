@@ -172,3 +172,9 @@ body.large #mapHover{font-size:15px}
 #earth #cityControls button{width:auto;flex:none;min-height:32px;padding:5px 9px;margin:0;font:600 13px Arial;color:#e8dfc7}
 #earth #cityCoords{font:12px/1.25 monospace;color:#d4cda9;text-align:center;flex:1;min-width:125px}
 @media(max-width:820px){#earth #cityMap{width:min(90%,40vh)}}
+
+/* Keep the city view usable on compact landscape displays: the disabled
+   native confirmation must not float over the city search/title. */
+#earth.cityBrowsing #accept{position:static}
+@media(max-width:820px){#earth.cityBrowsing #cityMap{width:min(100%,52vh,600px)}}
+@media(min-width:650px) and (max-width:820px){#earth.cityBrowsing[open]{display:grid;grid-template-columns:minmax(0,1.08fr) minmax(270px,.92fr);gap:10px;align-items:start}#earth.cityBrowsing #cityMap{width:min(100%,56vh,600px)}#earth.cityBrowsing .visual{padding:5px}}

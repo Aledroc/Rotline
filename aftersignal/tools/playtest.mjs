@@ -13,7 +13,7 @@ export async function playtest({world,port,viewport={width:1280,height:720},prod
  const dir=mkdtempSync(join(tmpdir(),'rotline-play-')),base=join(dir,'world.json')
  const file=world?.region?base+'.'+world.region+'.world.json':base
  const executablePath=process.env.WEBVIEW||['/usr/bin/chromium','/usr/bin/google-chrome'].find(path=>existsSync(path))
- const errors=[],remainingHttp=expectedHttpFailures.slice()
+ const errors=[],expectedHttp=expectedHttpFailures.slice(),remainingHttp=expectedHttpFailures.slice()
  let restartInProgress=false,restartWindow=0,expectedDisconnects=0
  let browser,server
  const pages=[]
@@ -110,10 +110,10 @@ export async function playtest({world,port,viewport={width:1280,height:720},prod
    if(options.enter!==false)await view.enter()
    return view
   }
-  await run({open,read:()=>JSON.parse(readFileSync(file,'utf8')),restart:async(during)=>{check();restartInProgress=true;try{await stop();if(during)await during();await start()}finally{restartWindow=performance.now()+1500;restartInProgress=false}}})
+  await run({open,expectHttpFailure:(path,status)=>{assert.ok(path.startsWith('/')&&Number.isInteger(status)&&status>=400&&status<600);const e={path,status};expectedHttp.push(e);remainingHttp.push(e)},read:()=>JSON.parse(readFileSync(file,'utf8')),restart:async(during)=>{check();restartInProgress=true;try{await stop();if(during)await during();await start()}finally{restartWindow=performance.now()+1500;restartInProgress=false}}})
   check()
   assert.deepEqual(remainingHttp,[],'Every expected HTTP denial must actually occur')
-  if(expectedHttpFailures.length)console.log('Intentional HTTP denials:',expectedHttpFailures.map(e=>e.path+' '+e.status).join(', '))
+  if(expectedHttp.length)console.log('Intentional HTTP denials:',expectedHttp.map(e=>e.path+' '+e.status).join(', '))
   if(expectedDisconnects)console.log('Intentional server restart resource resets:',expectedDisconnects)
   console.log('Chromium '+browser.version()+' • профилей '+pages.length+' • исключений и ошибок консоли нет')
  }catch(error){
