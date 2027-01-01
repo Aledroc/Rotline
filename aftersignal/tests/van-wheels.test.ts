@@ -30,7 +30,7 @@ test('Each wheel is physical; the weakest limits speed; travel wear is batched b
  assert.equal(back.store!.van.wheelWear,0);assert.equal(back.store!.van.wheels!.rr,s.van.wheels!.rr);assert.ok(verify(back.store!))
 })
 test('Targeted physical replacement requires exact real wheel reach, tools and matching tyre; stale command and patch consume no wrong item',()=>{
- const {w,s,p}=ward(2);brakeFixture(w,scene,'p');Object.assign(p,vanShockPoint(w,'rl'))
+ const {w,s,p}=ward(2);w.fixed=true;s.items[s.equipment.auto_01].charge=80;brakeFixture(w,scene,'p');Object.assign(p,vanShockPoint(w,'rl'))
  const original=wheelAt(s,'rl')!;original.durability=0;wheelAt(s,'fl')!.durability=18;syncWheelCondition(s)
  assert.deepEqual(vanStatus(w)?.wheelLooks,[1,0,2,0]);const spare=grant(w,'p','auto_15');spare.durability=92
  const report=vanWheelView(w,'p')!;assert.equal(report.slot,'rl');const option=report.option;assert.match(wheelService(w,'p',spare,option),/домкрат/);assert.notEqual(garage(w,'p',spare,wheelOption('rl',0)),'')
