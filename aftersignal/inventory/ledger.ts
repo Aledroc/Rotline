@@ -1,3 +1,4 @@
+import {filterCapacityMl,validFilterResource} from './water-filter-state.ts'
 import {validBaseClaims,baseBoardRoot} from './base-claim-state.ts'
 import {cargoUsableVolume,validCargoBlock} from './cargo-volume.ts'
 import {validTowLedger} from '../worldgen/tow-state.ts'
@@ -87,7 +88,7 @@ function defaults(s:Ledger,d:string,parent:string,count:number,t:number):Thing{
  const def=definition(d),id='i'+(++s.serial).toString(36)
  if(item(s,id)||!Number.isSafeInteger(count)||count<=0||count>def.stack||fuelTypes.includes(d))throw Error('Некорректная стопка '+d)
  return {id,definitionId:d,parent,slot:id,count,durability:100,dirt:0,wet:0,tempC:20,warm:0,born:t,aged:t,charge:def.charge,
-  contents:[],rev:0,...(def.waterMl?{fluid:fluid(d,def.waterMl)}:{})}
+  contents:[],rev:0,...(d==='camp_08'?{filterMl:filterCapacityMl}:{}),...(def.waterMl?{fluid:fluid(d,def.waterMl)}:{})}
 }
 const slot=(v:Thing,dest:Root|Thing)=>!isItem(dest)&&dest.kind==='body'?definition(v.definitionId).slot:v.id
 /** Low-level constructor for trusted sources. Deposits from play always pass through move(). */
@@ -208,7 +209,7 @@ export function move(s:Ledger,v:Thing,dest:Root|Thing,count=v.count,options:Allo
  touch(s,src,changed,v)
  return {code:'',id:changed.id}
 }
-export const stackFields=['definitionId','durability','dirt','wet','tempC','warm','charge','keyOwner','sealed','bound','active','cooked','meal','preserved','ration','prepared','jammed','needsCycle','magRounds'] as const
+export const stackFields=['definitionId','durability','dirt','wet','tempC','warm','charge','keyOwner','filterMl','sealed','bound','active','cooked','meal','preserved','ration','prepared','jammed','needsCycle','magRounds'] as const
 export function compatible(a:Thing,b:Thing){
  return a!==b&&!a.fluid&&!b.fluid&&!a.contents.length&&!b.contents.length&&
   (a.maxDurability??100)===(b.maxDurability??100)&&!!a.severeRepair===!!b.severeRepair&&stackFields.every(k=>a[k]===b[k])&&
@@ -277,6 +278,7 @@ export function verify(s:Ledger){
    if(b.maxDurability!==undefined&&(!integer(b.maxDurability)||b.maxDurability<5||b.maxDurability>100||b.durability>b.maxDurability))throw Error('Предел прочности '+id)
    if(b.severeRepair!==undefined&&typeof b.severeRepair!=='boolean')throw Error('Ремонт предмета '+id)
    if(b.jammed!==undefined&&(typeof b.jammed!=='boolean'||d.tag!=='ranged'||d.number>8))throw Error('Задержка оружия '+id)
+   if(!validFilterResource(b))throw Error('Ресурс картриджа фильтра некорректен '+b.id)
    if(b.rainFrame&&(d.id!=='camp_15'||!valid(b.rainFrame.dirt)||b.rainFrame.dirt>100||!integer(b.rainFrame.overflowMl)||b.rainFrame.overflowMl>1e9))throw Error('Каркас дождесборника '+id)
    if(b.needsCycle!==undefined&&(typeof b.needsCycle!=='boolean'||!['ranged_04','ranged_06'].includes(d.id)))throw Error('Затвор оружия '+id)
    if(b.magRounds!==undefined&&(!integer(b.magRounds)||!magazineSpec(d.id)||b.magRounds>magazineSpec(d.id).capacity||b.count!==1))throw Error('Патроны в магазине '+id)

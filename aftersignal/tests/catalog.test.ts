@@ -96,8 +96,8 @@ function exercise(d:ReturnType<typeof definition>){
  if(a==='cook')make('kitchen_01')
  if(['season','cookTool','bake'].includes(a))other=make(a==='bake'?'pantry_05':'fresh_02')
  if(['brew','mix','filter','boil'].includes(a)){
-  other=make('drink_01')
-  if(['filter','boil'].includes(a))other.fluid!.quality=20
+  if(d.id==='camp_09'){other=make('camp_08');other.filterMl=500}
+  else {other=make('drink_01');if(['filter','boil'].includes(a))other.fluid!.quality=20}
  }
  if(a==='opener')other=make('cans_01')
  if(a==='fill'){

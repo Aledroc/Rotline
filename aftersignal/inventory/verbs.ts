@@ -28,6 +28,8 @@ export function actionName(v:Thing){
  if(isBedBase(d.id))return 'Разложить постель'
  if(isBedAccessory(d.id))return 'Добавить к постели'
  if(d.id==='camp_01')return 'Развернуть палатку'
+ if(d.id==='camp_08')return 'Фильтровать воду'
+ if(d.id==='camp_09')return 'Заменить картридж'
  if(v.ration)return 'Съесть порцию набора'
  if(v.preserved==='dried')return 'Съесть сушёную порцию'
  if(d.id==='power_15')return 'Смонтировать генератор снаружи'

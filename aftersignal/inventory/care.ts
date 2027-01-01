@@ -1,9 +1,10 @@
+import {conditionResource,filterReason,filterRemaining} from './water-filter-state.ts'
 import {clean,dress,functionOf} from '../survival/trauma.ts'
 import {besideFire,sharedMeal} from '../survival/conditions.ts'
 import {stoveHeat} from './stove.ts'
 import {practice,talent} from '../characters/growth.ts'
 import {definition,tickHour,waterTypes} from './catalog.ts'
-import {bin,consume,move,touch,line} from './ledger.ts'
+import {bin,consume,move,touch,line,rootOf} from './ledger.ts'
 import {carrying,grant,owned,wear,type Hero} from './actors.ts'
 import {freshness} from './climate.ts'
 import {change} from '../worldgen/scene.ts'
@@ -137,17 +138,28 @@ export function nourishment(w:World,id:string,v:Thing,other?:Thing):string|undef
    p.food=increase(p.food,d.action==='mix'?9:2)
    useUnit(s,v);return ''
   }
-  case 'boil':
   case 'filter':{
+   // Network actions reserve exact target and wait the physical volume-rate
+   // duration in commands.ts; the commit revalidates the same real IDs.
+   const blocked=filterReason(v,other,!!(other&&rootOf(s,other).rain))
+   if(blocked)return blocked
+   const target=other!
+   if(d.id==='camp_09'){
+    if(rootOf(s,target).owner!==id)return 'NO_ACCESS'
+    const ml=conditionResource(v.durability)
+    if(!consume(s,v))return 'NO_STOCK'
+    target.filterMl=ml;touch(s,target)
+   }else{
+    v.filterMl=filterRemaining(v)-target.fluid!.ml;target.fluid!.quality=100;touch(s,v,target)
+   }
+   return ''
+  }
+  case 'boil':{
    const vessel=other??owned(s,id).find(x=>x.fluid&&x.fluid.quality<80)
    if(!vessel?.fluid||!waterTypes.includes(vessel.fluid.type)||vessel.fluid.quality>=80)return 'Нужна ёмкость с технической водой'
    if(vessel.definitionId==='camp_15')return 'Перелейте техническую воду из бака в переносную тару для очистки'
-   if(d.action==='boil'&&!warm)return 'Нужен очаг'
-   vessel.fluid.quality=100
-   if(d.action==='boil')vessel.fluid.tempC=95
-   touch(s,vessel)
-   if(d.id==='camp_09')useUnit(s,v)
-   else wear(s,v,2)
+   if(!warm)return 'Нужен очаг'
+   vessel.fluid.quality=100;vessel.fluid.tempC=95;touch(s,vessel);wear(s,v,2)
    return ''
   }
  }

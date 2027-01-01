@@ -1,3 +1,4 @@
+import {conditionResource} from './water-filter-state.ts'
 import {initializeVanHardware,initializeRoadHardware} from '../worldgen/wheel-hardware.ts'
 import {initializeVanShocks,initializeRoadShocks} from '../worldgen/vehicle-suspension.ts'
 import {initializeVanMuffler,initializeRoadMufflers} from '../worldgen/vehicle-exhaust.ts'
@@ -115,7 +116,7 @@ export function restoreInventory(w:World){
  // Repair old first-section-only empty flags using already saved roots.
  // Do not touch items, tables or ownership during this compatibility pass.
  syncAllFixtureStock(w)
- for(const v of Object.values(s.items))syncCells(s,v)
+ for(const v of Object.values(s.items)){if(v.definitionId==='camp_08'&&v.filterMl===undefined)v.filterMl=conditionResource(v.durability);syncCells(s,v)}
  for(const p of Object.values(w.players)){delete p.packing}
  for(const b of Object.values(s.roots)){
   if(b.owner&&!Object.hasOwn(w.players,b.owner))throw Error('Владелец не найден')

@@ -1,9 +1,10 @@
+import {conditionResource,filterCapacityMl,filterDurationMs,filterReason,filterRemaining,isFilterSupply} from './water-filter-state.ts'
 import {cargoUsableVolume,cargoBlockedVolume} from './cargo-volume.ts'
 import {roadKeyLabel} from './road-lock.ts'
 import {bedComfort,bedWarmth,isBedBase,isBedAccessory} from './bedding-shape.ts'
 import {newId} from '../uuid.ts'
 import {clampWindowPosition,layoutKey,parseWindowLayout} from './window-layout.ts'
-import {catalog,definition,groups,tickHour} from './catalog.ts'
+import {catalog,definition,groups,tickHour,waterTypes} from './catalog.ts'
 import {actionName,actionMs} from './verbs.ts'
 import {lifeOf,freshness} from './climate.ts'
 import {compatible} from './ledger.ts'
@@ -72,6 +73,7 @@ export function inventoryPanel(send:(packet:object)=>void,toggleCode=()=> 'KeyI'
  const buttons=Array.from(el.querySelectorAll<HTMLButtonElement>('[data-rail]'))
  let current:InventoryView|undefined,items=new Map<string,Thing>(),roots=new Map<string,Root>()
  let page=0,focus='',compare='',queue='',pending='',fingerprint='',sequence=0,confirm='',lastHealth=0
+ let filterSelection:{item:string,target:string}|undefined
  let tradeSelection:{id:string,value:string}|undefined
  const basket=new Map<string,{count:number,buy:boolean,label:string}>()
  const basketButton=$<HTMLButtonElement>('kitBasket')
@@ -620,6 +622,9 @@ export function inventoryPanel(send:(packet:object)=>void,toggleCode=()=> 'KeyI'
    row.append(num);stats.append(row)
   }
   if(v.count>1)attr('Количество',String(v.count))
+  if(d.id==='camp_08'){attr('Ресурс картриджа',litres(filterRemaining(v))+' / '+litres(filterCapacityMl),!filterRemaining(v));attr('Скорость','4 л / игровой час')}
+  if(d.id==='camp_09')attr('Ресурс сменного',litres(conditionResource(v.durability))+' / '+litres(filterCapacityMl))
+
   if(magazineSpec(v.definitionId))attr(magazineSpec(v.definitionId).clip?'Патроны в обойме':'Патроны в магазине',String(v.magRounds??0)+' / '+magazineSpec(v.definitionId).capacity)
   attr('Вес и объём',grams(weight(v))+' · '+litres(state.sizes[v.id].volumeMl))
   attr('Длина и хват',comma(d.lengthMm/10)+' см · '+(d.hands===2?'две руки':'одна рука'))
@@ -776,7 +781,29 @@ export function inventoryPanel(send:(packet:object)=>void,toggleCode=()=> 'KeyI'
    const blocked=v.contents.length?'Сначала разгрузите полку.':state.carry.hands||!hasTool?'Освободите руки и возьмите отвёртку.':''
    primary.disabled=!!blocked;if(blocked)detail.append(node('p',blocked,'hint'))
   }
-  primary.id='kitUse';detail.append(contextControl(primary,'primary',!!v.storage?.wall||self&&isBedAccessory(d.id),'',primary.disabled?(v.storage?.wall?'Сначала разгрузите полку, освободите руки и возьмите отвёртку':'Нужна свободная разложенная постель'):''))
+  primary.id='kitUse'
+  if(self&&isFilterSupply(d.id)){
+   const replace=d.id==='camp_09'
+   const targets=state.items.filter(t=>t.id!==v.id&&rootFor(t).kind!=='market'&&(replace?t.definitionId==='camp_08'&&!!rootFor(t).owner:!!t.fluid&&waterTypes.includes(t.fluid.type)&&t.fluid.quality<80))
+   const why=(t:Thing|undefined)=>state.carry.hands>=2&&root.kind!=='hands'?'Освободите руки':filterReason(v,t,!!(t&&rootFor(t).rain))
+   const preferred=filterSelection?.item===v.id&&targets.find(t=>t.id===filterSelection!.target)||targets.find(t=>!why(t))||targets[0]
+   const label=node('label',replace?'Ваш фильтр':'Ёмкость с порцией');label.htmlFor='kitOther'
+   const select=options(targets.length?targets.map(t=>[t.id,name(t)+' · '+litres(replace?filterRemaining(t):t.fluid!.ml)] as [string,string]):[['',replace?'Нет вашего фильтра':'Нет технической воды']],'kitOther',label.textContent!)
+   select.disabled=!targets.length;select.value=preferred?preferred.id:''
+   const note=node('div','','hint');note.id='kitFilterHint';note.setAttribute('aria-live','polite')
+   const update=()=>{
+    filterSelection={item:v.id,target:select.value}
+    const target=items.get(select.value),reason=why(target)
+    primary.textContent=reason?actionName(v):actionName(v)+' · '+seconds(filterDurationMs(v,target!))
+    primary.disabled=!!reason||!!state.work||!!queue
+    note.textContent=reason|| (replace?'Расходуется один реальный картридж · новый ресурс '+litres(conditionResource(v.durability)):'Порция '+litres(target!.fluid!.ml)+' · остаток после очистки '+litres(filterRemaining(v)-target!.fluid!.ml)+' · не двигайтесь во время фильтрации')
+    note.classList.toggle('trouble',!!reason)
+    contextControl(primary,'primary',true,'#kitOther',reason)
+    if(!reason)delete primary.dataset.contextReason
+   }
+   select.onchange=update;detail.append(label,select,note,primary);update()
+   if(!replace)detail.append(node('p','Вручную — порция до 1 л. Большой бак и ведро не очищаются целиком: перелейте воду.','hint'))
+  }else detail.append(contextControl(primary,'primary',!!v.storage?.wall||self&&isBedAccessory(d.id),'',primary.disabled?(v.storage?.wall?'Сначала разгрузите полку, освободите руки и возьмите отвёртку':'Нужна свободная разложенная постель'):''))
   const count=node('input')
   count.id='kitCount';count.type='number';count.min='1';count.max=String(v.count);count.value=String(v.count)
   count.setAttribute('aria-label','Количество для переноса')
@@ -832,7 +859,7 @@ export function inventoryPanel(send:(packet:object)=>void,toggleCode=()=> 'KeyI'
    }
   }
   if(self){
-   if(['repair','dismantle','filter','boil','supplyCharge','wash','mend','diagnose','cleanTool','dry','cookTool','wipeTool','season','bake','measure'].includes(d.action)){
+   if(!isFilterSupply(d.id)&&['repair','dismantle','filter','boil','supplyCharge','wash','mend','diagnose','cleanTool','dry','cookTool','wipeTool','season','bake','measure'].includes(d.action)){
     const eligible=state.items.filter(x=>x.id!==v.id&&rootFor(x).kind!=='market')
     label('Цель действия','kitOther')
     bind(options([['','Автовыбор'],...eligible.map(x=>[x.id,name(x)] as [string,string])],'kitOther','Цель действия'))

@@ -19,7 +19,7 @@ await playtest({world,production:true,port:5466,viewport:{width:1280,height:720}
  const mounted=rootOf(read().store,read().store.items[tank]),yaw=mounted.rain.yaw;assert.ok(Number.isFinite(yaw)&&read().store.items[tank].rainFrame);assert.ok(verify(read().store))
  await select(b,1,tank);await b.wait(()=>b.inventory?.items.find(v=>v.id===tank)?.fluid?.ml>=1500,'actual native rain 2m² fills tank',40000);const before=read().store.items[tank];assert.ok(before.fluid.ml>=1500&&before.fluid.ml<5000);assert.ok(before.fluid.quality<80&&before.rainFrame.dirt>0);await b.shot('actual-large-rain-finite-water-ui')
  await click(b,'[data-rain-pour="'+bottle.id+'"]','actual 500ml transfer');assert.equal(read().store.items[bottle.id].fluid.ml,500);assert.equal(read().store.items[bottle.id].fluid.quality,45)
- await select(b,0,filter.id);await b.page.locator('#kitOther').selectOption(bottle.id);await click(b,'#kitUse','actual filter');assert.equal(read().store.items[bottle.id].fluid.quality,100)
+ await select(b,0,filter.id);await b.page.locator('#kitOther').selectOption(bottle.id);await click(b,'#kitUse','actual timed filter',30000);assert.equal(read().store.items[bottle.id].fluid.quality,100)
  // Same actual tank and source visible to both players. Native screen
  // cleaning changes clog only, not polluted water. Camera views show tarp.
  await select(b,1,tank);await b.page.locator('[data-large-rain="clean"]:enabled').waitFor();await click(b,'[data-large-rain="clean"]','actual shared screen clean');assert.ok(read().store.items[tank].rainFrame.dirt<1);assert.equal(read().store.items[tank].fluid.quality,45);await b.shot('actual-large-rain-cleaned-water-still-technical')
