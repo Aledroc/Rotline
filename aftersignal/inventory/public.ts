@@ -59,7 +59,7 @@ export function commonFrame(w:World,groupOwnerRoots=true){
   const weaponAmmo=weaponSpec?.round,weaponSpread=weaponSpec?accuracy(p,weaponSpec.spread):undefined
   const mag=weaponSpec&&magazineSpec(weaponSpec.mag)
   const weaponReserve=mag&&store?(p.bag[mag.round]??0)+owned(store,k,weaponSpec!.mag,rootsFor(k)).reduce((n,v)=>n+(v.magRounds??0),0):undefined
-  const {exposures,jumps,drain,down,job,syndrome,...status}=vital
+  const {exposures,jumps,drain,waterSampleTicks,down,job,syndrome,...status}=vital
   const symptom=syndrome&&w.t>=syndrome.symptoms?syndrome:undefined
   const health={...status,syndrome:symptom,down:down?{at:down.at,until:down.until,signal:down.signal}:undefined,
    job:job?{label:job.label,start:job.start,until:job.until}:undefined}

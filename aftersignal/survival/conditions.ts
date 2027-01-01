@@ -16,6 +16,7 @@ import {wound} from './trauma.ts'
 import {weapon} from '../reload.ts'
 import {armPain,clamp,type Environment} from './model.ts'
 import {weatherSampler} from './weather.ts'
+import {waterReserveScope} from './water-reserve.ts'
 import {thermalOutfit,thermalExposure,thermalColdRate,thermalItem,heatStressRate,heatWaterFactor,heatRecoveryFactor} from './thermal.ts'
 
 const weatherCache=new WeakMap<World,ReturnType<typeof weatherSampler>>()
@@ -159,11 +160,15 @@ export function metabolism(w:World,id:string,moving:boolean,running:boolean){
  const working=running||moving&&!!(p.bag.power_05||p.bag.auto_01||b.drag||p.carry.massG>p.carry.comfortG)
  const hot=b.heat??0
  const drain=3*(working?1.4:1)*(weather.tempC>=30?1.3:1)*heatWaterFactor(hot)
- b.waterCost+=drain*25/hour
- if(w.t-b.lastSample>=hour){
+ // Measure actual metabolism calls, never elapsed offline world time. Old
+ // saves retain completed samples; their unknown active partial is not
+ // extrapolated into a fake hourly rate after a reconnect.
+ if(b.waterSampleTicks===undefined){b.waterSampleTicks=0;b.waterCost=0}
+ b.waterSampleTicks++;b.waterCost+=drain*25/hour
+ if(b.waterSampleTicks>=hour){
   b.drain.push(Math.round(b.waterCost*10)/10)
   if(b.drain.length>6)b.drain.shift()
-  b.lastSample=w.t;b.waterCost=0
+  b.lastSample=w.t;b.waterSampleTicks=0;b.waterCost=0
  }
  p.water=clamp(p.water-drain/hour)
  p.food=clamp(p.food-2/hour)
@@ -181,18 +186,29 @@ export function metabolism(w:World,id:string,moving:boolean,running:boolean){
   if(!p.hp)b.deathReason=!p.water?'Обезвоживание':!p.food?'Истощение':'Переохлаждение'
  }
 }
+/** Six active in-game hours, including the actually measured fraction of
+ * the current hour; no offline time and no artificial per-frame projection.
+ * Before any real sample, use the same idle base/heat modifiers as metabolism. */
+function waterRate(p:Hero,tempC:number){
+ const b=p.vital,recent=b.drain.slice(-6),ticks=b.waterSampleTicks??0,fraction=Math.min(1,Math.max(0,ticks/hour))
+ let sum=recent.reduce((a,n)=>a+n,0),weight=recent.length
+ if(fraction>0){sum+=b.waterCost;weight+=fraction;if(recent.length===6){sum-=recent[0]*fraction;weight-=fraction}}
+ return weight>0?sum/weight:75*(tempC>=30?1.3:1)*heatWaterFactor(b.heat??0)
+}
 export function waterSupply(w:World){
- const s=w.store!,home=w.sites[0]
- let ml=s.base.water,rate=0,party=0
- const stored=Object.values(s.roots).filter(b=>b.where&&!b.unavailable&&dist(b.where,home)<=8&&
-  (b.kind==='ground'||b.opened&&(b.kind==='fridge'||b.kind==='furniture')))
- const items=stored.flatMap(b=>contents(s,b))
- for(const [id,p] of Object.entries(w.players))if(p.online&&!p.vital.deceased){
-  party++
-  const recent=p.vital.drain
-  rate+=recent.length?recent.reduce((a,b)=>a+b)/recent.length:75*(conditions(w).tempC>=30?1.3:1)
-  if(dist(p,home)<=8&&visible(w,p,home,false))items.push(...owned(s,id))
+ const s=w.store!,scope=waterReserveScope(w),counted=new Set<string>(),temp=conditions(w).tempC
+ let storedMl=0,carriedMl=0,rate=0,party=0
+ const potable=(v:ReturnType<typeof contents>[number])=>{
+  if(counted.has(v.id)||!v.fluid||!waterTypes.includes(v.fluid.type)||v.fluid.quality<80||freshness(v)==='spoiled')return 0
+  counted.add(v.id);return v.fluid.ml
  }
- for(const v of items)if(v.fluid&&waterTypes.includes(v.fluid.type)&&v.fluid.quality>=80&&freshness(v)!=='spoiled')ml+=v.fluid.ml
- return {ml,party,perHour:Math.round(rate*10)/10,hours:Math.floor(ml/(rate||75))}
+ // Same existing one scoped ledger-root pass only when base health view is
+ // requested; actual plan/floor coarse checks precede any geometry query.
+ for(const r of Object.values(s.roots))if(scope.stored(r))for(const v of contents(s,r))storedMl+=potable(v)
+ for(const [id,p] of Object.entries(w.players))if(p.online&&!p.vital.deceased){
+  party++;rate+=waterRate(p,temp)
+  if(scope.at(p))for(const v of owned(s,id))carriedMl+=potable(v)
+ }
+ const baseMl=s.base.water,ml=baseMl+storedMl+carriedMl
+ return {ml,party,perHour:Math.round(rate*10)/10,hours:rate>0?Math.floor(ml/rate):0,storedMl,carriedMl,baseMl,scope:scope.scope}
 }

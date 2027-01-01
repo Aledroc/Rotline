@@ -80,7 +80,8 @@ export function reserves(w:World,view:HealthView){
   const {hours,ml,party}=supply
   block.append(tag('div','ВОДА НА БАЗЕ','caption'),
    tag('h3',fmt(ml/1000,2)+' л · '+party+' чел.'),
-   tag('p','Запаса хватит на '+(hours>=24?Math.floor(hours/24)+' д. ':'')+hours%24+' ч при расходе '+fmt(supply.perHour,1)+' мл/ч.','sub'))
+   tag('p',party?'Запаса хватит на '+(hours>=24?Math.floor(hours/24)+' д. ':'')+hours%24+' ч при расходе '+fmt(supply.perHour,1)+' мл/ч.':'Нет активных участников для прогноза.','sub'),
+   tag('p',(supply.scope==='home'?'Этаж базы и площадка у входа':'Доступный запас рядом с базой')+' · '+fmt(supply.storedMl/1000,2)+' л в вещах; '+fmt(supply.carriedMl/1000,2)+' л у участников здесь'+(supply.baseMl?' · резерв '+fmt(supply.baseMl/1000,2)+' л':'')+'.','sub'))
  }
  if(w.settlement.debt)block.append(tag('p','Долг соседям · '+w.settlement.debt+' порц. галет','warning local'))
  return block

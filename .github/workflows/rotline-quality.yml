@@ -36,14 +36,14 @@ jobs:
           if ! probe; then npx playwright install-deps chromium; probe; fi
       - name: Scenario 1 - build
         run: npm run build && node assets.mjs
-      - name: Scenario 2 - actual native building skill thresholds, installed physical boards, legacy and geometry
-        run: node --test tests/building-skill.test.ts tests/window-reinforce.test.ts tests/infected-window-route.test.ts
-      - name: Scenario 3 - real Chromium building levels 2 3 and 7, actual doors and mounted window restart
+      - name: Scenario 2 - actual base floor water, active four-member need forecasts, offline and legacy
+        run: node --test tests/water-reserve.test.ts tests/survival.test.ts
+      - name: Scenario 3 - real Chromium four hot participants, physical bottle, offline and restart
         run: |
           export WEBVIEW=$(node --input-type=module -e "import {chromium} from 'playwright'; console.log(chromium.executablePath())")
           test -x "$WEBVIEW"
           mkdir -p "${RUNNER_TEMP}/rotline-screens"
-          NODE_ENV=production MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-building-skill-browser.mjs
+          NODE_ENV=production MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-water-reserve-browser.mjs
       - name: Preserve tracked development source for recovery
         run: git -C .. archive --format=zip --output="${RUNNER_TEMP}/rotline-source.zip" HEAD aftersignal AGENTS.md .agents/skills
       - uses: actions/upload-artifact@v4
