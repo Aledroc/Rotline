@@ -81,7 +81,7 @@ import {visualHistory,type VisualEntity,type VisualPoint,type VisualMotion} from
 import {localPrediction,type MotionGrant} from './network/local-prediction.ts'
 import {previewWalk} from './network/preview-walk.ts'
 import {continuousPrediction} from './network/continuous-prediction.ts'
-import {previewFoot,footCorrectionSafe,publicFootEligible,localFootSpeed} from './network/preview-foot.ts'
+import {previewFoot,footCorrectionSafe,publicFootEligible,localFootSpeed,previewProceduralFoot,proceduralCorrectionSafe} from './network/preview-foot.ts'
 import {planMap,guideTo} from './interiors/map.ts'
 import {localNames} from './worldgen/scenario.ts'
 import {reloadLabel} from './reload.ts'
@@ -182,7 +182,7 @@ function visualVisible(q:Point){
  const result=visible(w,w.players[id],q);visibleCache.set(q,result);return result
 }
 function canPredictLocal(){
- return predictionEnabled&&!!w&&!inAnyVehicle(w,id)&&!!scene?.warm&&!document.hidden&&!aiming&&!bag&&!showMap&&
+ return predictionEnabled&&!!w&&!inAnyVehicle(w,id)&&(grantPrediction?!!scene?.warm:!w.geo||!!scene?.warm)&&!document.hidden&&!aiming&&!bag&&!showMap&&
    !actions.visible()&&!reloadChoices.visible()&&!quickWheel.shown()&&!workshopShown()&&!pack.interactionActive()&&!health.shown()&&!career.shown()
 }
 function renderPoint(q:VisualPoint){
@@ -196,8 +196,8 @@ function renderPoint(q:VisualPoint){
  }
  const position=immediate.pose(pictureAt,(from,control,ms)=>{
   const speed=localFootSpeed(w,id,control)
-  return speed===undefined?undefined:previewFoot(scene!,w,q,from,control,ms,speed)
- },(from,to)=>footCorrectionSafe(scene!,w,q,from,to))
+  return speed===undefined?undefined:w.geo?previewFoot(scene!,w,q,from,control,ms,speed):previewProceduralFoot(w,q,from,control,ms,speed)
+ },(from,to)=>w.geo?footCorrectionSafe(scene!,w,q,from,to):proceduralCorrectionSafe(w,q,from,to))
  if(position){localVisualMotion=position.motion;return position}
  return view
 }
@@ -246,7 +246,7 @@ function captureVisual(){
  if(predictionEnabled){
   const authority={point:p,tick:w.t,ack:w.inputAck,serial:motionSerial,life:p.vital.life,topology}
   if(grantPrediction)predictor.accept(authority,w.motionGrant,capturedAt)
-  else immediate.accept({...authority,eligible:!!scene?.warm&&publicFootEligible(w,id),motion:p.motion},capturedAt)
+  else immediate.accept({...authority,eligible:(!w.geo||!!scene?.warm)&&publicFootEligible(w,id),motion:p.motion},capturedAt)
  }
 }
 const actions=roomMenu($('actions'),submitRoomIntent,bindings.hints)

@@ -39,12 +39,12 @@ jobs:
       - name: Scenario 2 - independent held-input clock and actual shared on-foot geometry
         run: |
           node --test tests/continuous-prediction.test.ts tests/preview-foot.test.ts tests/local-prediction.test.ts tests/visual-history.test.ts
-      - name: Scenario 3 - actual mapped client walking, gait, jitter, stall, collision and reconnect
+      - name: Scenario 3 - actual owner provider-off procedural walking, bounded sprint stall and real wall
         run: |
           export WEBVIEW=$(node --input-type=module -e "import {chromium} from 'playwright'; console.log(chromium.executablePath())")
           test -x "$WEBVIEW"
           mkdir -p "${RUNNER_TEMP}/rotline-screens"
-          NODE_ENV=production ROTLINE_OSM_ENDPOINT=off MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-continuous-motion-browser.mjs
+          NODE_ENV=production ROTLINE_OSM_ENDPOINT=off MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-procedural-motion-browser.mjs
       - name: Preserve tracked development source for recovery
         run: git -C .. archive --format=zip --output="${RUNNER_TEMP}/rotline-source.zip" HEAD aftersignal AGENTS.md .agents/skills
       - uses: actions/upload-artifact@v4

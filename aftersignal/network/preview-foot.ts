@@ -1,4 +1,4 @@
-import type {World} from '../sim.ts'
+import {clear,move,type World} from '../sim.ts'
 import type {GeoWorld,Scene,Position} from '../worldgen/scene.ts'
 import {traversable} from '../worldgen/scene.ts'
 import {inAnyVehicle} from '../worldgen/van-seats.ts'
@@ -14,7 +14,7 @@ import {continuousLead,type FootControl} from './continuous-prediction.ts'
  * collision geometry. No per-tick server grant or guessed inventory state. */
 export function publicFootEligible(w:World,id:string){
  const p=w.players[id],leg=p?.body.slice(6).some(z=>z.trauma>=45)
- return !!(w.geo&&p&&p.online&&p.hp>1&&!p.vital.deceased&&!p.vital.down&&!p.wake&&!p.track&&!inAnyVehicle(w,id)&&
+ return !!(p&&p.online&&p.hp>1&&!p.vital.deceased&&!p.vital.down&&!p.wake&&!p.track&&!inAnyVehicle(w,id)&&
  !p.vital.drag&&p.vital.pressure===undefined&&!p.vital.syndrome&&!p.job&&!p.packing&&!p.vital.job&&!p.vehicleBeltWork&&
  !p.reloading&&!p.weaponLoad&&p.weaponFault!=='clearing'&&p.weaponCycle!=='cycling'&&!p.push&&!p.swing&&!p.aiming&&
  !p.carry.cart&&!p.bag.power_05&&!p.bag.auto_01&&p.water>0&&p.food>=25&&p.energy>=20&&p.carry.comfortG>0&&
@@ -47,4 +47,24 @@ export function footCorrectionSafe(scene:Scene,w:GeoWorld,base:MotionPoint,from:
  const a:Position={x:from.x,y:from.y,level:from.level??0},b:Position={x:to.x,y:to.y,level:to.level??0}
  if(w.roadVehicles?.some(v=>roadHullContains(v,b,.32)&&(!roadHullContains(v,a,.32)||distance(b,v)<=distance(a,v))||roadDoorBlocksMove(v,a,b,.32)))return false
  return traversable(scene,w,a,b,'walk')
+}
+
+/** Legacy/no-geo procedural field uses the exact existing server axis kernel,
+ * not guessed map tiles. Only disposable coordinates, same public sites. */
+const proceduralReady=(w:World,base:MotionPoint,q:MotionPoint)=>!w.geo&&!q.track&&!base.track&&
+ (base.level??0)===0&&(q.level??0)===0&&distance(base,q)<=continuousLead+.0001&&Number.isFinite(q.x)&&Number.isFinite(q.y)
+export function previewProceduralFoot(w:World,base:MotionPoint,from:MotionPoint,control:FootControl,dt:number,speed:number):MotionPoint|undefined{
+ if(!proceduralReady(w,base,from)||!clear(w,from)||!Number.isFinite(dt)||dt<0||dt>1000/movementHz||!Number.isFinite(speed)||speed<0||speed>runningSpeed)return
+ const p:Position={x:from.x,y:from.y,level:0}
+ move(w,p,control,speed*dt*movementHz/1000)
+ // The speculative budget is a stop, never an invalidation/snap to authority.
+ return proceduralReady(w,base,p)?p:{x:from.x,y:from.y,level:0}
+}
+export function proceduralCorrectionSafe(w:World,base:MotionPoint,from:MotionPoint,to:MotionPoint){
+ if(!proceduralReady(w,base,from)||!proceduralReady(w,base,to))return false
+ // A local visual correction must not cross a solid procedural wall even
+ // when the two points themselves happened to be legal.
+ const n=Math.max(1,Math.ceil(distance(from,to)/.08))
+ for(let i=0;i<=n;i++)if(!clear(w,{x:from.x+(to.x-from.x)*i/n,y:from.y+(to.y-from.y)*i/n,level:0}))return false
+ return true
 }

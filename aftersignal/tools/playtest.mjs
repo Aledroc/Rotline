@@ -67,7 +67,7 @@ export async function playtest({world,port,viewport={width:1280,height:720},prod
     localStorage.setItem('after-'+slot,id)
     localStorage.setItem('district',region)
     localStorage.setItem('large',String(large))
-   },{slot,id,region:world.region,large:options.large})
+   },{slot,id,region:options.region??world.region,large:options.large})
    page.on('websocket',socket=>{
     const url=new URL(socket.url())
     if(url.pathname!=='/play')return
