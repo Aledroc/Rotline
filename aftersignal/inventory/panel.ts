@@ -604,27 +604,29 @@ export function inventoryPanel(send:(packet:object)=>void,toggleCode=()=> 'KeyI'
   const exchange=(label:string)=>{
    if(!trade)return
    const entry=state.roots.find(b=>b.kind==='market');if(!entry)return
-   const selection=tradeSelection?.id===v.id?tradeSelection:tradeSelection={id:v.id,value:'1'}
-   if(v.count===1&&selection.value!=='1'){selection.value='1';confirm=''}
+   // Capture the narrowed immutable row and quote for nested callbacks.
+   const rowItem=v,basis=trade,marketEntry=entry
+   const selection=tradeSelection?.id===rowItem.id?tradeSelection:tradeSelection={id:rowItem.id,value:'1'}
+   if(rowItem.count===1&&selection.value!=='1'){selection.value='1';confirm=''}
    const section=node('section','','tradeOffer'),caption=node('label','Количество для обмена');caption.htmlFor='kitTradeCount'
-   const count=node('input');count.id='kitTradeCount';count.type='number';count.min='1';count.max=String(v.count);count.step='1';count.value=selection.value
-   count.setAttribute('aria-label','Количество для обмена');count.disabled=v.count===1||!!trade.blocked
+   const count=node('input');count.id='kitTradeCount';count.type='number';count.min='1';count.max=String(rowItem.count);count.step='1';count.value=selection.value
+   count.setAttribute('aria-label','Количество для обмена');count.disabled=rowItem.count===1||!!basis.blocked
    const summary=node('div','','hint');summary.id='kitTradeTotal';summary.setAttribute('aria-live','polite')
-   const row=node('div','','bind'),all=button('Все '+v.count,()=>{count.value=String(v.count);select()},'');all.id='kitTradeAll';all.disabled=v.count===1||!!trade.blocked
+   const row=node('div','','bind'),all=button('Все '+rowItem.count,()=>{count.value=String(rowItem.count);select()},'');all.id='kitTradeAll';all.disabled=rowItem.count===1||!!basis.blocked
    row.append(count,all)
    const offer=button('',()=>{
     const choice=preview();if(choice.why||queue||current?.work)return
     if(confirm!==choice.token){confirm=choice.token;paintOffer();return}
     // The existing revisioned command is still authoritative. A stale offer
     // is never silently confirmed at a newly recomputed price or amount.
-    act('Trade',{count:choice.amount,to:ref(entry),option:String(choice.total)})
+    act('Trade',{count:choice.amount,to:ref(marketEntry),option:String(choice.total)})
     tradeSelection=undefined;offer.disabled=true;offer.textContent='Обмен…'
-   },'full '+(trade.buy?'primary':'secondary'));offer.id='kitTrade'
+   },'full '+(basis.buy?'primary':'secondary'));offer.id='kitTrade'
    function preview(){
-    const amount=Number(selection.value),valid=Number.isSafeInteger(amount)&&amount>=1&&amount<=v.count,total=valid?quoteAmount(trade,amount):0
-    const cash=trade.buy?state.money:state.trader??0
-    const why=trade.blocked?reason(trade.blocked):!valid?'Укажите от 1 до '+v.count+' шт.':total<=0?'Цена партии равна нулю':cash<total?trade.buy?'Не хватает ваших очков':'У каравана не хватает очков':''
-    const token='trade/'+JSON.stringify([v.id,v.rev,from.rev,entry.id,entry.rev,amount,total,trade.buy,state.money,state.trader])
+    const amount=Number(selection.value),valid=Number.isSafeInteger(amount)&&amount>=1&&amount<=rowItem.count,total=valid?quoteAmount(basis,amount):0
+    const cash=basis.buy?state.money:state.trader??0
+    const why=basis.blocked?reason(basis.blocked):!valid?'Укажите от 1 до '+rowItem.count+' шт.':total<=0?'Цена партии равна нулю':cash<total?basis.buy?'Не хватает ваших очков':'У каравана не хватает очков':''
+    const token='trade/'+JSON.stringify([rowItem.id,rowItem.rev,from.rev,marketEntry.id,marketEntry.rev,amount,total,basis.buy,state.money,state.trader])
     return {amount,valid,total,why,token}
    }
    function paintOffer(){
@@ -633,7 +635,7 @@ export function inventoryPanel(send:(packet:object)=>void,toggleCode=()=> 'KeyI'
     const title=label+' · '+(q.valid?q.amount+' шт. · '+q.total+' очк.':'выберите количество')
     offer.textContent=confirmed?'Подтвердить · '+title:title
     offer.disabled=!!q.why||!!queue||!!state.work
-    summary.textContent=(q.valid?(confirmed?'Подтвердите ещё раз · ':'Всего: ')+q.total+' очк. · Ваш баланс '+state.money+(q.why?'':' → '+(state.money+(trade.buy?-q.total:q.total)))+' · у каравана '+(state.trader??0)+(q.why?'':' → '+((state.trader??0)+(trade.buy?q.total:-q.total))):'Доступно: '+v.count+' шт.')+(q.why?' · '+q.why:'')
+    summary.textContent=(q.valid?(confirmed?'Подтвердите ещё раз · ':'Всего: ')+q.total+' очк. · Ваш баланс '+state.money+(q.why?'':' → '+(state.money+(basis.buy?-q.total:q.total)))+' · у каравана '+(state.trader??0)+(q.why?'':' → '+((state.trader??0)+(basis.buy?q.total:-q.total))):'Доступно: '+rowItem.count+' шт.')+(q.why?' · '+q.why:'')
     summary.classList.toggle('trouble',!!q.why)
     contextControl(offer,'trade',true,count.disabled?'#kitTrade':'#kitTradeCount',q.why,q.token,label)
     if(!q.why)delete offer.dataset.contextReason
