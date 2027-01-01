@@ -38,7 +38,14 @@ jobs:
         run: npm run build && node assets.mjs
       - name: Scenario 2 - exact paired towing ledger, shared swept motion, real follower obstruction, legacy physical cable and healthy vehicle regressions
         run: |
-          node --test tests/vehicle-towing.test.ts tests/van-dynamics.test.ts tests/road-vehicles.test.ts tests/vehicle-spare.test.ts
+          git -C .. worktree add --detach "${RUNNER_TEMP}/tow-baseline" 3cf335494cefdf0848e2a7692b2ec0e7ce2a9e0d
+          ln -s "$PWD/node_modules" "${RUNNER_TEMP}/tow-baseline/aftersignal/node_modules"
+          if (cd "${RUNNER_TEMP}/tow-baseline/aftersignal" && node --test tests/road-vehicles.test.ts) > "${RUNNER_TEMP}/rotline-profile-old-road-fixture.log" 2>&1; then
+            echo "Baseline old fixture unexpectedly passed; investigate prospective regression"; exit 1
+          fi
+          cat "${RUNNER_TEMP}/rotline-profile-old-road-fixture.log"
+          test "$(grep -c 'Error: Глушитель неизвестного автомобиля' "${RUNNER_TEMP}/rotline-profile-old-road-fixture.log")" -eq 2
+          node --test tests/vehicle-towing.test.ts tests/van-dynamics.test.ts tests/road-wheels.test.ts tests/vehicle-spare.test.ts
       - name: Scenario 3 - actual Chromium paired real bodies, native rope, physical same-ID restart and detach
         run: |
           export WEBVIEW=$(node --input-type=module -e "import {chromium} from 'playwright'; console.log(chromium.executablePath())")
