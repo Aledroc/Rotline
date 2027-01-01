@@ -23,7 +23,8 @@ import {definition,allowsLiquid,waterTypes} from '../inventory/catalog.ts'
 import {freshness} from '../inventory/climate.ts'
 import type {InventoryView,Thing,Root,Revision,Operation,Request} from '../inventory/model.ts'
 export type QuickIcon='wheel'|'seat'|'exit'|'hood'|'can'|'pump'|'cargo'|'water'|'food'|'light'
-export type QuickAction={kind:'vehicle',ticket:PrimaryTicket}|{kind:'room',intent:Intent}|{kind:'item',type:Operation,from:Revision,fields:Partial<Request>}|{kind:'hood',ticket:PrimaryTicket}|{kind:'cargo'}
+export type QuickPage={vehicle:string,section:'cooling'}
+export type QuickAction={kind:'road-service-page',page?:QuickPage}|{kind:'vehicle',ticket:PrimaryTicket}|{kind:'room',intent:Intent}|{kind:'item',type:Operation,from:Revision,fields:Partial<Request>}|{kind:'hood',ticket:PrimaryTicket}|{kind:'cargo'}
 export type QuickOption={id:string,icon:QuickIcon,label:string,detail:string,reason?:string,action?:QuickAction}
 export type QuickView={title:string,subtitle:string,options:QuickOption[]}
 type Owned={v:Thing,parent:Thing|Root,root:Root}
@@ -44,7 +45,7 @@ const unavailable=(label:string,icon:QuickIcon,id:string,reason:string):QuickOpt
 const qualified=(value:QuickOption,why?:string)=>why?{...value,reason:why,action:undefined}:value
 const dataKey=(v:QuickOption)=>JSON.stringify([v.id,v.reason??'',v.action??null])
 export const quickIdentity=dataKey
-export function quickOptions(w:World,id:string,view:InventoryView|undefined,hoodNear:boolean):QuickView{
+export function quickOptions(w:World,id:string,view:InventoryView|undefined,hoodNear:boolean,page?:QuickPage):QuickView{
  const p=w.players[id],van=w.sites[1],seated=inVan(w,id),same=(p.level??0)===(van.level??0)&&(p.track?.deck??0)===(van.track?.deck??0)
  const near=seated||same&&distance(p,van)<3.2&&visible(w,p,van),parked=!w.driver&&Math.abs(van.speed??0)<=.05
  const road=nearRoadVehicle(w,id)
@@ -59,6 +60,16 @@ export function quickOptions(w:World,id:string,view:InventoryView|undefined,hood
   const electrical:QuickOption[]=[],service=view?.roadService?.vehicle===road.id?view.roadService:undefined,here=roadElectricalReach(w,id,road)
   const panel=roadServicePanelPrompt(w,id,!road.serviceOpen),panelLabel=(road.serviceOpen?'Закрыть ':'Открыть ')+(roadCabService(road)?'сервисный лючок':'капот')
   if(!inside)electrical.push({id:'road-panel',icon:'hood',label:panelLabel,detail:road.serviceOpen?'Закрыть настоящий сервисный доступ':'Открыть для осмотра и замены установленных деталей',reason:panel?undefined:road.driver||Math.abs(road.speed)>.05?'Остановите автомобиль и выйдите':roadCabService(road)?'Подойдите к сервису сбоку кабины':'Подойдите к передней части автомобиля',action:panel?{kind:'vehicle',ticket:panel}:undefined})
+  const cooling=service?.cooling,back:QuickOption={id:'road-service-back',icon:'exit',label:'К узлам',detail:'Вернуться к быстрым действиям автомобиля',action:{kind:'road-service-page'}}
+  if(page?.vehicle===road.id&&page.section==='cooling'&&road.serviceOpen&&here){
+   if(!cooling)return {title:roadVehicleLabel(road).toUpperCase()+' · ОХЛАЖДЕНИЕ',subtitle:'Читаем реальные установленные детали',options:[back,unavailable('Радиатор','hood','road-radiator','Читаем установленный узел') ]}
+   const owned=quickPersonal(view),wrench=owned.some(x=>x.v.definitionId==='tools_04'),held=(x:Owned|undefined)=>p.carry.hands>=2&&x?.root.kind!=='hands'
+   const spare=owned.filter(x=>x.v.definitionId==='auto_05'&&x.v.durability>cooling.radiator).sort((a,b)=>b.v.durability-a.v.durability)[0],fluid=owned.filter(x=>x.v.fluid?.type==='garage_11'&&x.v.fluid.ml>0&&!x.v.ration).sort((a,b)=>b.v.fluid!.ml-a.v.fluid!.ml)[0]
+   const hot=cooling.hot?'Мотор горячий · дайте остыть':undefined,radiatorReason=hot??(cooling.radiator===100?'Радиатор исправен':!wrench?'Нужен гаечный ключ':!spare?'Нет исправного радиатора':held(spare)?'Освободите руки':undefined),pourReason=hot??(cooling.coolantMl>=cooling.capacityMl?'Бак ОЖ заполнен':!fluid?'Нужна охлаждающая жидкость':held(fluid)?'Освободите руки':undefined)
+   const radiator:QuickOption={id:'road-radiator',icon:'hood',label:'Радиатор · '+cooling.radiator+'%',detail:spare?'Заменить на '+Math.floor(spare.v.durability)+'% · жидкость не восполняется':cooling.radiator<35?'Повреждён · возможна течь':'Установленный радиатор',reason:radiatorReason,action:!radiatorReason&&spare?item(spare,'UseItem',cooling.replace):undefined}
+   const pour:QuickOption={id:'road-coolant-pour',icon:'can',label:'Долить ОЖ',detail:fluid?'Из своей тары '+fuelLitres(fluid.v.fluid!.ml)+' л · до 1 л за действие':'В бак из личной тары',reason:pourReason,action:!pourReason&&fluid?item(fluid,'UseItem',cooling.pour):undefined}
+   return {title:roadVehicleLabel(road).toUpperCase()+' · ОХЛАЖДЕНИЕ',subtitle:'Мотор '+cooling.tempC+' °C · ОЖ '+fuelLitres(cooling.coolantMl)+' / '+fuelLitres(cooling.capacityMl)+' л',options:[back,radiator,pour]}
+  }
   if(road.serviceOpen&&here&&!service)electrical.push(unavailable('Пусковые узлы','hood','road-service','Читаем реальные детали…'))
   if(road.serviceOpen&&service&&here){
    const owned=quickPersonal(view),wrench=owned.some(x=>x.v.definitionId==='tools_04'),blockedHands=(x:Owned|undefined)=>p.carry.hands>=2&&x?.root.kind!=='hands'
@@ -66,6 +77,7 @@ export function quickOptions(w:World,id:string,view:InventoryView|undefined,hood
     const spare=owned.filter(x=>x.v.definitionId===row.definitionId&&x.v.durability>=(row.slot==='battery'?10:15)&&(row.slot!=='battery'||x.v.charge>=15)).sort((a,b)=>b.v.durability-a.v.durability)[0]
     electrical.push({id:'road-'+row.slot,icon:'hood',label:row.label+' · '+row.value+'%',detail:(row.charge?'Заряд '+row.charge+' · ':'')+(spare?'Установить настоящий донор '+Math.floor(spare.v.durability)+'%':'Осмотр пускового узла'),reason:blockedHands(spare)?'Освободите руки':!wrench?'Нужен гаечный ключ':!spare?'Нет исправной детали для замены':undefined,action:!blockedHands(spare)&&wrench&&spare?item(spare,'UseItem',row.option):undefined})
    }
+   if(cooling)electrical.push({id:'road-cooling-page',icon:'can',label:'Охлаждение',detail:'Мотор '+cooling.tempC+' °C · ОЖ '+fuelLitres(cooling.coolantMl)+' / '+fuelLitres(cooling.capacityMl)+' л',action:{kind:'road-service-page',page:{vehicle:road.id,section:'cooling'}}})
    const block=owned.find(x=>x.v.definitionId==='garage_12'&&x.v.charge>=1)
    if(block)electrical.push({id:'road-boost',icon:'hood',label:'Подзарядить АКБ',detail:'Реальный пусковой блок · '+Math.floor(block.v.charge)+' заряд(а)',reason:blockedHands(block)?'Освободите руки':!service.canBoost?'АКБ заряжена или разрушена':undefined,action:!blockedHands(block)&&service.canBoost&&service.boost?item(block,'UseItem',service.boost):undefined})
   }

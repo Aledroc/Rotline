@@ -1,3 +1,4 @@
+import type {RoadCoolingMounted} from '../worldgen/road-cooling.ts'
 import type {RoadBrakeMounted} from '../worldgen/road-brakes.ts'
 import type {RoadWheelInstalled} from '../worldgen/road-wheels.ts'
 import type {RoadWheelServiceView} from './road-wheel-service.ts'
@@ -34,7 +35,7 @@ export type Ledger={
  version:number,serial:number,rev:number,seed:string,roots:Record<string,Root>,items:Record<string,Thing>,
  searched:Record<string,string[]>,receipts:Record<string,Receipt[]>,equipment:Record<string,string>,
  history:Record<string,string>,market?:{arrival:number,cash:number,trades:number,relation:number},van:{locked?:boolean,lockGeneration?:number,hoodOpen?:boolean,hoodGeneration?:number,tyre:'S'|'M'|'L',wheels?:Record<WheelSlot,string>,wheelGeneration?:Record<WheelSlot,number>,wheelMin?:number,wheelWear?:number,brakeGeneration?:number,brakeWear?:number,fuel:number,fuelRemainder?:number,diesel:number,oil:number,oilRemainder?:number,engineCondition?:number,frontBody?:number,windows?:Record<VanWindowSide,string>,windowOpen?:Record<VanWindowSide,boolean>,windowGeneration?:Record<VanWindowSide,number>,oilLocked?:boolean,coolant:number,engineTemp?:number,heatLocked?:boolean,electricalLocked?:boolean,service:number,tow:boolean},
- roadElectrical?:Record<string,RoadElectricalInstalled>,roadWheels?:Record<string,RoadWheelInstalled>,roadBrakes?:Record<string,RoadBrakeMounted>,refrigerators?:Record<string,ColdMount>,plots?:Plot[],
+ roadElectrical?:Record<string,RoadElectricalInstalled>,roadWheels?:Record<string,RoadWheelInstalled>,roadBrakes?:Record<string,RoadBrakeMounted>,roadCooling?:Record<string,RoadCoolingMounted>,refrigerators?:Record<string,ColdMount>,plots?:Plot[],
  spots?:Array<Position & {kind:string,until:number}>,
  base:{comfort:number,heat:number,wire:number,defence:number,crops:number,tended:number,water:number,log:string[]}
 }

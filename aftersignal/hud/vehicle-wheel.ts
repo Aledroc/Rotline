@@ -81,6 +81,9 @@ export function vehicleWheel(read:(snapshot:InventoryView|undefined)=>QuickView|
   if(!latest||quickIdentity(latest)!==quickIdentity(opt)){update(true);explain.textContent='Состояние изменилось · выберите снова';explain.classList.add('blocked');return}
   if(opt.reason||!opt.action){explain.textContent=opt.reason??'Действие недоступно';explain.classList.add('blocked');return}
   const action=opt.action
+  // Pure local navigation retains the actual private inventory subscription.
+  // Only gameplay actions close the wheel and issue their normal request.
+  if(action.kind==='road-service-page'){perform(action);update(true);return}
   close();perform(action)
  }
  closeButton.onclick=close

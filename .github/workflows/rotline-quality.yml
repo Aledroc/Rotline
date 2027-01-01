@@ -36,14 +36,19 @@ jobs:
           if ! probe; then npx playwright install-deps chromium; probe; fi
       - name: Scenario 1 - build
         run: npm run build
-      - name: Scenario 2 - focused actual independent brake kit energy, service, legacy and existing vehicles
-        run: node --test tests/road-brakes.test.ts tests/road-wheels.test.ts tests/van-brakes.test.ts tests/road-vehicles.test.ts
-      - name: Scenario 3 - actual Chromium two native road brake weak/repaired stop runs, physical V and restart
+      - name: Scenario 2 - focused actual mounted cooling, thermal state, service, legacy and native art
+        run: |
+          node --test tests/road-cooling.test.ts tests/road-electrical.test.ts tests/van-cooling.test.ts tests/road-brakes.test.ts
+          git -C .. worktree add --detach "${RUNNER_TEMP}/road-cooling-base" 9f38f9bd23944f9def3e70eae8882a2a3d6a795c
+          ln -s "$PWD/node_modules" "${RUNNER_TEMP}/road-cooling-base/aftersignal/node_modules"
+          mkdir -p "${RUNNER_TEMP}/rotline-screens"
+          ROTLINE_ROAD_COOLING_BASELINE="${RUNNER_TEMP}/road-cooling-base/aftersignal" MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-road-cooling-art.mjs
+      - name: Scenario 3 - actual Chromium two road engines heat stall, genuine separate radiator and fluid service, restart
         run: |
           export WEBVIEW=$(node --input-type=module -e "import {chromium} from 'playwright'; console.log(chromium.executablePath())")
           test -x "$WEBVIEW"
           mkdir -p "${RUNNER_TEMP}/rotline-screens"
-          NODE_ENV=production MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-road-brakes-browser.mjs
+          NODE_ENV=production MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-road-cooling-browser.mjs
       - name: Preserve tracked development source for recovery
         run: git -C .. archive --format=zip --output="${RUNNER_TEMP}/rotline-source.zip" HEAD aftersignal AGENTS.md .agents/skills
       - uses: actions/upload-artifact@v4

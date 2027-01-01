@@ -65,7 +65,7 @@ export function drawRoadStartup(w:World,v:RoadVehicle){
 /** Once per engine-second, independent actual belt and battery. No whole
  * ledger scan; starter condition matters only at ignition. */
 export function advanceRoadElectrical(w:World,v:RoadVehicle){
- const s=w.store;if(!s||!v.driver||!v.fuelMl||!v.condition)return false
+ const s=w.store;if(!s||!v.driver||!v.fuelMl||!v.condition||v.heatLocked)return false
  if(v.electricalLocked)return true
  const b=roadElectricalPart(s,v,'battery'),belt=roadElectricalPart(s,v,'belt')
  if(!b||b.durability<10){v.electricalLocked=true;return true}

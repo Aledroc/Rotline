@@ -1,3 +1,4 @@
+import {roadCoolingOption,serviceRoadCooling} from './road-cooling-service.ts'
 import {roadBrakeOption,serviceRoadBrake} from './road-brake-service.ts'
 import {roadWheelOption,serviceRoadWheel} from './road-wheel-service.ts'
 import {roadElectricalOption,serviceRoadElectrical} from './road-electrical-service.ts'
@@ -58,6 +59,7 @@ function effect(w:World,id:string,v:Thing,other:Thing|undefined,c:Request){
 export function applyItem(w:World,id:string,v:Thing,other:Thing|undefined,c:Request){
  const p=w.players[id],s=w.store!
  const name=actionName(v),last=p.notes?.at(-1)
+ if(roadCoolingOption(c.option)){const code=serviceRoadCooling(w,id,v,c.option);return {code,message:code?undefined:'Система охлаждения автомобиля обслужена'}}
  if(roadBrakeOption(c.option)){const code=serviceRoadBrake(w,id,v,c.option);return {code,message:code?undefined:'Тормозные колодки автомобиля заменены'}}
  if(roadWheelOption(c.option)){const code=serviceRoadWheel(w,id,v,c.option);return {code,message:code?undefined:'Конкретное колесо обслужено'}}
  if(roadElectricalOption(c.option)){const code=serviceRoadElectrical(w,id,v,c.option);return {code,message:code?undefined:'Пусковые узлы автомобиля обслужены'}}

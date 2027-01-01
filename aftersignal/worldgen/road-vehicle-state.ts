@@ -1,3 +1,4 @@
+import type {RoadCoolingRead} from './road-cooling.ts'
 import type {VanWheelLooks} from './van-wheels.ts'
 /** Independent, saved civilian road vehicles. The campaign van keeps its
  * existing mission identity and physical ledger. No borrowed van state. */
@@ -6,7 +7,7 @@ import type {Position} from './scene.ts'
 export const roadVehicleLimit=12
 import {roadPrototype,type RoadVehicleKind} from './road-prototypes.ts'
 export {sedanBounds,sedanPhysics,sedanTank,sedanMaxSpeed,roadPrototype,roadKinds,validRoadKind,type RoadVehicleKind} from './road-prototypes.ts'
-export type RoadVehicle=Position&{id:string,kind:RoadVehicleKind,yaw:number,speed:number,driver:string,passenger:string,rearPassengers?:string[],cargoOpen?:true,serviceOpen?:true,electricalLocked?:true,electrical?:RoadElectricalRead,wheelLooks?:VanWheelLooks,brakeWeak?:true,revision:number,fuelMl:number,fuelRemainder?:number,condition:number}
+export type RoadVehicle=Position&{id:string,kind:RoadVehicleKind,yaw:number,speed:number,driver:string,passenger:string,rearPassengers?:string[],cargoOpen?:true,serviceOpen?:true,electricalLocked?:true,electrical?:RoadElectricalRead,wheelLooks?:VanWheelLooks,brakeWeak?:true,heatLocked?:true,cooling?:RoadCoolingRead,revision:number,fuelMl:number,fuelRemainder?:number,condition:number}
 export type RoadVehicleWorld={roadVehicles?:readonly RoadVehicle[]}
 export const roadBounds=(v:RoadVehicle)=>roadPrototype(v.kind).bounds
 export const roadSeatCount=(v:RoadVehicle)=>roadPrototype(v.kind).seats.length
@@ -24,7 +25,7 @@ export function roadDriver(w:RoadVehicleWorld,id:string){const s=roadSeat(w,id);
 export const roadVehicleNumber=(v:RoadVehicle)=>v.id.split('/').at(-1)!.padStart(2,'0')
 export const roadVehicleLabel=(v:RoadVehicle)=>roadPrototype(v.kind).label+' '+roadVehicleNumber(v)
 export const roadCount=(v:RoadVehicle)=>Number(!!v.driver)+Number(!!v.passenger)+(v.rearPassengers?.reduce((n,id)=>n+Number(!!id),0)??0)
-export const roadRunning=(v:RoadVehicle)=>!!v.driver&&v.fuelMl>0&&v.condition>0&&!v.electricalLocked
+export const roadRunning=(v:RoadVehicle)=>!!v.driver&&v.fuelMl>0&&v.condition>0&&!v.electricalLocked&&!v.heatLocked
 export const sameDeck=(a:Position,b:Position)=>(a.level??0)===(b.level??0)&&(a.track?.deck??0)===(b.track?.deck??0)
 /** OBB separating-axis test with broadphase. Ground-car and bridge-car
  * can overlap in projection but must not collide on different decks. */

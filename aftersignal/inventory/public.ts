@@ -1,3 +1,4 @@
+import {roadCoolingRead} from '../worldgen/road-cooling.ts'
 import {roadBrakeWeak} from '../worldgen/road-brakes.ts'
 import {roadWheelLooks} from '../worldgen/road-wheels.ts'
 import {roadElectricalRead} from '../worldgen/road-electrical.ts'
@@ -58,7 +59,7 @@ export function commonFrame(w:World,groupOwnerRoots=true){
    packing:packing?{label:packing.label,start:packing.start,until:packing.until}:undefined}]
  }))
  const trades=offers.map(({instance,itemRev,...proposal})=>proposal)
- return JSON.stringify({...state,...(roadVehicles?{roadVehicles:roadVehicles.map(v=>{const {fuelRemainder,electrical:_,wheelLooks:__,brakeWeak:___,...state}=v,wear=roadElectricalRead(w,v),wheelLooks=roadWheelLooks(w,v),brakeWeak=roadBrakeWeak(w,v);return {...state,...(wear?{electrical:wear}:{}),...(wheelLooks?{wheelLooks}:{}),...(brakeWeak?{brakeWeak}:{})}})}:{}),vehicleStatus:vanStatus(w),mobs:mobs.map(({heard,heardSeq,sight,lootRoot,populationGroup,populationSlot,remoteGoal,remoteConsumed,rushReady,callReady,doorAttack,grasp,...mob})=>({...mob,...(doorAttack?{bashing:true}:{}),...(grasp?{grab:{target:grasp.target,locked:grasp.lockedAt!==undefined}}:{})})),noise:{x:0,y:0,end:0},settlement:{debt:settlement.debt},dead:dead.filter(b=>!b.down&&!b.converted),players:roster,offers:trades}).slice(0,-1)
+ return JSON.stringify({...state,...(roadVehicles?{roadVehicles:roadVehicles.map(v=>{const {fuelRemainder,electrical:_,wheelLooks:__,brakeWeak:___,cooling:____,...state}=v,wear=roadElectricalRead(w,v),wheelLooks=roadWheelLooks(w,v),brakeWeak=roadBrakeWeak(w,v),cooling=roadCoolingRead(w,v);return {...state,...(wear?{electrical:wear}:{}),...(wheelLooks?{wheelLooks}:{}),...(brakeWeak?{brakeWeak}:{}),...(cooling?{cooling}:{})}})}:{}),vehicleStatus:vanStatus(w),mobs:mobs.map(({heard,heardSeq,sight,lootRoot,populationGroup,populationSlot,remoteGoal,remoteConsumed,rushReady,callReady,doorAttack,grasp,...mob})=>({...mob,...(doorAttack?{bashing:true}:{}),...(grasp?{grab:{target:grasp.target,locked:grasp.lockedAt!==undefined}}:{})})),noise:{x:0,y:0,end:0},settlement:{debt:settlement.debt},dead:dead.filter(b=>!b.down&&!b.converted),players:roster,offers:trades}).slice(0,-1)
 }
 export function worldFrame(w:World,id:string,base=commonFrame(w),ack?:number,roomCapacity?:number,motion?:MotionGrant){
  const actor=w.players[id]

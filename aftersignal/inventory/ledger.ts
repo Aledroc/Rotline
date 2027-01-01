@@ -1,3 +1,4 @@
+import {validRoadCooling} from '../worldgen/road-cooling.ts'
 import {validRoadBrakes} from '../worldgen/road-brakes.ts'
 import {validRoadWheels} from '../worldgen/road-wheels.ts'
 import {validVanHood} from './van-hood.ts'
@@ -285,6 +286,7 @@ export function verify(s:Ledger){
  if(!validRoadElectrical(s))throw Error('Некорректные пусковые узлы автомобилей')
  if(!validRoadWheels(s))throw Error('Некорректные установленные шины дорожных машин')
  if(!validRoadBrakes(s))throw Error('Некорректные тормоза дорожных машин')
+ if(!validRoadCooling(s))throw Error('Некорректное охлаждение дорожных машин')
  if(!validVanWindows(s))throw Error('Некорректное состояние стёкол')
  for(const [id,mount] of Object.entries(s.refrigerators??{})){
   const root=mount&&s.roots[mount.root],block=root&&s.items[root.contents[0]]
