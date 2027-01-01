@@ -23,7 +23,15 @@ let found=false
 search:for(let y=962;y<=982;y++)for(let x=998;x<=1028;x++){
  Object.assign(p,{x,y})
  tiles.ready=new Set(cells(around(p,4)));tiles.warm=new Set(tiles.ready);tiles.serial=1
- if(localMotionGrant(world,id,input,1,new Set())){found=true;break search}
+ if(localMotionGrant(world,id,input,1,new Set())){
+  // The actual nearby peer is used for the old grant compatibility witness.
+  // Check its exact exterior clearance too, without changing production.
+  Object.assign(p,{x:x+.85,y:y+.25})
+  tiles.ready=new Set(cells(around(p,4)));tiles.warm=new Set(tiles.ready)
+  const peerEligible=!!localMotionGrant(world,id,input,1,new Set())
+  Object.assign(p,{x,y});tiles.ready=new Set(cells(around(p,4)));tiles.warm=new Set(tiles.ready)
+  if(peerEligible){found=true;break search}
+ }
 }
 assert.ok(found,'fixture requires genuinely eligible outdoor ground')
 const b=world.players[other]=spawnHero(world,'medic',0)
@@ -58,7 +66,7 @@ await playtest({world,port:5268},async({open})=>{
    })
   })
  }
- const a=await open('column-prediction',id,{query:'&columns=1&prediction=grant',beforeGoto:async page=>{
+ const a=await open('column-prediction',id,{query:'&columns=1',beforeGoto:async page=>{
   watch(page,'columns')
   await page.addInitScript(delay=>{
    const Native=WebSocket,send=Native.prototype.send
@@ -91,7 +99,7 @@ await playtest({world,port:5268},async({open})=>{
    }
   },inputDelay)
  }})
- const legacy=await open('ordinary-compact',other,{query:'&prediction=0',beforeGoto:page=>watch(page,'ordinary')})
+ const legacy=await open('ordinary-compact',other,{query:'&prediction=grant',beforeGoto:page=>watch(page,'ordinary')})
  const full=await open('legacy-full',oldId,{query:'&prediction=0',beforeGoto:async page=>{
   watch(page,'full')
   await page.addInitScript(()=>{
@@ -105,32 +113,38 @@ await playtest({world,port:5268},async({open})=>{
  await a.wait((me,w)=>Object.values(w.players).filter(p=>p.online).length===4,'mixed actual native roster')
  await full.wait((me,w)=>Object.values(w.players).filter(p=>p.online).length===4,'legacy actual native roster')
  const page=a.page
+ // Positive native old-grant witness stays separate from the current
+ // ordinary client-side movement. All four transports retain TEXT and
+ // peer-specific suffixes; neither non-grant peer receives the grant.
+ await legacy.page.bringToFront()
+ await legacy.page.keyboard.press('d')
+ await legacy.wait((_,w)=>w.motionGrant&&w.motionGrant.control.x===0&&w.motionGrant.control.y===0,'actual old compatibility peer has private grant')
+ assert.equal(a.world.motionGrant,undefined);assert.equal(full.world.motionGrant,undefined);assert.equal(acceptedPose.world.motionGrant,undefined)
+ const privateGrant=legacy.world.motionGrant
  await page.bringToFront()
- // establish a neutral acknowledged command and a fresh private grant
- await page.keyboard.press('d')
- await a.wait((me,w)=>w.motionGrant&&w.motionGrant.control.x===0&&w.motionGrant.control.y===0,'neutral outdoor motion grant')
- await page.waitForTimeout(100)
+ await a.wait((_,w)=>Number.isSafeInteger(w.inputAck),'current native initial ACK')
+ await page.waitForFunction(()=>performance.getEntriesByName('rotline.localPose').length>0)
  await page.keyboard.press('i');await page.locator('#kit .holdings').waitFor();await page.mouse.move(640,560)
- await a.wait((me,w)=>w.motionGrant&&w.motionGrant.control.x===0&&w.motionGrant.control.y===0,'grant with pinned windows')
  const initial={x:a.me.x,y:a.me.y,ack:a.world.inputAck}
- assert.equal(legacy.world.motionGrant,undefined)
+ assert.equal(a.world.motionGrant,undefined,'current client does not request the old server grant')
  if(process.env.ROTLINE_UTF8_FRAME==='1'){
   assert.equal(a.world.players[other].profile.name,'Ёлка','real Unicode peer name survives UTF-8 materialization')
   assert.equal(full.world.players[other].profile.call,'Север')
-  assert.equal(full.world.motionGrant,undefined);assert.equal(acceptedPose.world.motionGrant,undefined)
  }
- await page.evaluate(()=>performance.clearMarks('rotline.predicted'))
+ await page.evaluate(()=>{performance.clearMarks('rotline.predicted');performance.clearMarks('rotline.localPose')})
  await page.keyboard.down('d')
- // Evidence comes from the real rendered camera pose, not a server-side simulation.
- await page.waitForFunction(({x,y,ack})=>performance.getEntriesByName('rotline.predicted').some(({detail:d})=>d.authoritativeX===x&&d.authoritativeY===y&&d.seq>d.ack&&Math.hypot(d.x-x,d.y-y)>.001),initial,{timeout:3500})
- const evidence=await page.evaluate(({x,y,ack})=>performance.getEntriesByName('rotline.predicted').map(e=>e.detail).find(d=>d.authoritativeX===x&&d.authoritativeY===y&&d.seq>d.ack&&Math.hypot(d.x-x,d.y-y)>.001),initial)
+ // Current independent prediction, actual rendered pose/gait and seq above
+ // the authoritative ACK. No exact old-server grant anchor requirement.
+ await page.waitForFunction(()=>performance.getEntriesByName('rotline.localPose').some(({detail:d})=>d.seq>d.ack&&d.motion.pace>.3&&Math.hypot(d.x-d.authoritativeX,d.y-d.authoritativeY)>.01),undefined,{timeout:3500})
+ const evidence=await page.evaluate(()=>performance.getEntriesByName('rotline.localPose').map(e=>e.detail).find(d=>d.seq>d.ack&&d.motion.pace>.3&&Math.hypot(d.x-d.authoritativeX,d.y-d.authoritativeY)>.01))
  await a.wait(me=>Math.hypot(me.x-initial.x,me.y-initial.y)>.03,'authoritative movement follows delayed control')
  const marker=sent.at(-1)?.inputSeq??0
  await page.keyboard.up('d')
  await a.wait((me,w)=>{
   const released=sent.find(v=>v.inputSeq>marker&&v.x===0&&v.y===0)
-  return released&&w.inputAck>=released.inputSeq&&w.motionGrant&&w.motionGrant.control.x===0&&w.motionGrant.control.y===0
+  return released&&w.inputAck>=released.inputSeq
  },'authoritative ACK of actual delayed release packet')
+ await page.waitForFunction(()=>{const e=performance.getEntriesByName('rotline.localPose').at(-1)?.detail;return e&&e.motion.pace===0&&Math.hypot(e.x-e.authoritativeX,e.y-e.authoritativeY)<.18},undefined,{timeout:3500})
  const frozen={x:a.me.x,y:a.me.y}
  await page.waitForTimeout(450)
  assert.equal(a.me.x,frozen.x);assert.equal(a.me.y,frozen.y)
@@ -152,8 +166,10 @@ await playtest({world,port:5268},async({open})=>{
  // Real native input after the actual automatic resync, without old replay.
  const before={x:a.me.x,y:a.me.y};await page.keyboard.down('d')
  await a.wait(me=>Math.hypot(me.x-before.x,me.y-before.y)>.10,'native movement after automatic refresh')
+ const postMarker=sent.at(-1)?.inputSeq??0
  await page.keyboard.up('d')
- await a.wait((me,w)=>w.motionGrant?.control.x===0&&w.motionGrant?.control.y===0,'native post-refresh release')
+ await a.wait((_,w)=>{const released=sent.find(v=>v.inputSeq>postMarker&&v.x===0&&v.y===0);return released&&w.inputAck>=released.inputSeq},'native post-refresh release')
+ await page.waitForFunction(()=>performance.getEntriesByName('rotline.localPose').at(-1)?.detail.motion.pace===0,undefined,{timeout:2500})
  await a.shot('sparse-columns-resync-complete')
  // Same genuine profile reconnects through the normal menu, new fresh
  // negotiated full baseline (not a saved compact history or teleport).
@@ -181,5 +197,5 @@ await playtest({world,port:5268},async({open})=>{
  const actualWater=Math.ceil(a.world.players[other].water),displayed=Number(await reading.getAttribute('aria-valuenow'))
  assert.equal(displayed,actualWater);assert(displayed<90&&displayed>50)
  await a.shot('sparse-columns-actual-remote-health')
- console.log('ROTLINE_ACTUAL_SPARSE_COLUMNS_BROWSER '+JSON.stringify({inputDelay,evidence,pairs,afterPairs,dropped,selectedRemoteWater:displayed,columns:{full:observed.columns.full,compact:observed.columns.compact,sparse:observed.columns.sparse,refresh:observed.columns.refresh,connections:observed.columns.sockets},pose:{full:observed.pose.full,compact:observed.pose.compact},ordinary:{full:observed.ordinary.full,compact:observed.ordinary.compact},legacyFull:observed.full.full}))
+ console.log('ROTLINE_ACTUAL_SPARSE_COLUMNS_BROWSER '+JSON.stringify({inputDelay,evidence,privateGrant,modernIndependent:true,pairs,afterPairs,dropped,selectedRemoteWater:displayed,columns:{full:observed.columns.full,compact:observed.columns.compact,sparse:observed.columns.sparse,refresh:observed.columns.refresh,connections:observed.columns.sockets},pose:{full:observed.pose.full,compact:observed.pose.compact},ordinary:{full:observed.ordinary.full,compact:observed.ordinary.compact},legacyFull:observed.full.full}))
 })
