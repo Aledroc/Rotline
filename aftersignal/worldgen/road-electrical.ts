@@ -1,4 +1,5 @@
-import {feedSlots,feedDef,feedRead,feedReason,feedFactor,wearFeed,type FeedRead,type FeedSlot} from './engine-feed.ts'
+import {feedSlots,feedDef,feedRead,feedReason,feedFactor,type FeedRead,type FeedSlot} from './engine-feed-spec.ts'
+import {wearFeed} from './engine-feed.ts'
 /** Independent physical ignition/electrical system for each actual road
  * vehicle. Reuses the existing items and van component thresholds, never
  * swaps the global campaign van state. Legacy cars remain start-ready. */

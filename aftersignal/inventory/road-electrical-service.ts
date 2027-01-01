@@ -1,4 +1,4 @@
-import {feedLabel,feedMin} from '../worldgen/engine-feed.ts'
+import {feedLabel,feedMin} from '../worldgen/engine-feed-spec.ts'
 import {roadDoorOpen} from '../worldgen/road-door-geometry.ts'
 import {roadBodyServiceView,type RoadBodyServiceView} from './road-body-service.ts'
 import {readRoadWorkshop,type RoadWorkshopRead} from './road-workshop-view.ts'
