@@ -27,7 +27,7 @@ export function validRoadElectrical(s:Ledger){
   if(!validId(id)||!mounted||!Number.isSafeInteger(mounted.generation)||mounted.generation<0||root?.kind!=='installed'||root.owner||root.where)return false
   const slots=mounted.plugs===undefined&&mounted.pump===undefined?roadElectricalSlots:roadServiceSlots
   if(root.contents.length!==slots.length)return false
-  const items=slots.map(k=>s.items[mounted[k]])
+  const items=slots.map(k=>{const key=mounted[k];return key===undefined?undefined:s.items[key]})
   if(items.some((part,i)=>!part||part.definitionId!==roadElectricalDef[slots[i]]||part.parent!==root.id||part.count!==1||!root.contents.includes(part.id)||sharedEquipment.has(part.id))||new Set(items.map(p=>p?.id)).size!==slots.length)return false
  }
  for(const root of Object.values(s.roots))if(root.id.endsWith('/electrical-installed')&&!Object.hasOwn(s.roadElectrical??{},root.id.slice(0,-'/electrical-installed'.length)))return false
