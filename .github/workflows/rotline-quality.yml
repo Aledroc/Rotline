@@ -22,7 +22,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 5
+          fetch-depth: 6
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
@@ -36,19 +36,19 @@ jobs:
           if ! probe; then npx playwright install-deps chromium; probe; fi
       - name: Scenario 1 - build
         run: npm run build
-      - name: Scenario 2 - focused seated rig geometry and native exact historical parity
+      - name: Scenario 2 - focused real shared hood authority and original closed native parity
         run: |
-          node --test tests/vehicle-seat-art.test.ts
-          git -C .. worktree add --detach "${RUNNER_TEMP}/seat-baseline" fc3e19dfbdb5f9c91630a2ede07940eb7bb1e5a0
-          ln -s "$PWD/node_modules" "${RUNNER_TEMP}/seat-baseline/aftersignal/node_modules"
+          node --test tests/van-hood-state.test.ts tests/van-hood-ui.test.ts
+          git -C .. worktree add --detach "${RUNNER_TEMP}/hood-baseline" 564b092cafc1f828bd56b7420580f80faf56d2e1
+          ln -s "$PWD/node_modules" "${RUNNER_TEMP}/hood-baseline/aftersignal/node_modules"
           mkdir -p "${RUNNER_TEMP}/rotline-screens"
-          ROTLINE_SEAT_BASELINE="${RUNNER_TEMP}/seat-baseline/aftersignal" MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-vehicle-seat-art.mjs
-      - name: Scenario 3 - actual Chromium two drivers and two genuine passengers, moving and opposite windows
+          ROTLINE_HOOD_BASELINE="${RUNNER_TEMP}/hood-baseline/aftersignal" MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-van-hood-art.mjs
+      - name: Scenario 3 - actual Chromium two peers real shared hood, workshop repair, V close and restart
         run: |
           export WEBVIEW=$(node --input-type=module -e "import {chromium} from 'playwright'; console.log(chromium.executablePath())")
           test -x "$WEBVIEW"
           mkdir -p "${RUNNER_TEMP}/rotline-screens"
-          NODE_ENV=production MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-vehicle-seat-browser.mjs
+          NODE_ENV=production MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-van-hood-ui-browser.mjs
       - name: Preserve tracked development source for recovery
         run: git -C .. archive --format=zip --output="${RUNNER_TEMP}/rotline-source.zip" HEAD aftersignal AGENTS.md .agents/skills
       - uses: actions/upload-artifact@v4

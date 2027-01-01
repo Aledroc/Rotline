@@ -12,7 +12,7 @@ type V=[number,number,number]
 type S=[number,number]
 type Facet={pts:V[],normal:V,color:string,edge:string,weight:number,group:number,closed:boolean}
 type Surface=CanvasRenderingContext2D|OffscreenCanvasRenderingContext2D
-export type VehicleVisualState={powered:boolean,yaw?:number,cargoOpen?:boolean,frontBody?:number,windows?:VanWindowsRead,wheelLooks?:VanWheelLooks,steer?:SteerLook,occupants?:VanOccupants}
+export type VehicleVisualState={powered:boolean,yaw?:number,cargoOpen?:boolean,hoodOpen?:boolean,frontBody?:number,windows?:VanWindowsRead,wheelLooks?:VanWheelLooks,steer?:SteerLook,occupants?:VanOccupants}
 export const vanBounds={halfLength:2.4,halfWidth:1.04,height:2.08} as const
 const ink='#263336',rubber='#242b2b',glass='#334f54'
 const faceA='#8c9a8b',faceB='#697972',roof='#c6c6b3',trim='#4d5e59'
@@ -51,7 +51,7 @@ function steerFront(facets:Facet[],first:number,axle:number,centreY:number,look:
  }
 }
 
-function model(powered:boolean,cargoOpen=false,damage=0,panes:[number,number]=[0,0],wheels:VanWheelLooks=normalWheels,steer:SteerLook=0):Facet[]{
+function model(powered:boolean,cargoOpen=false,damage=0,panes:[number,number]=[0,0],wheels:VanWheelLooks=normalWheels,steer:SteerLook=0,hoodOpen=false):Facet[]{
  const M:Facet[]=[],P=(p:V[],n:V,col:string,g=1,e=ink,w=.045)=>add(M,p,n,col,g,e,w)
  // Closed chassis with separate rubber tyres and bumper/valance. Front/rear
  // taper inside the same authoritative collision rectangle.
@@ -214,6 +214,7 @@ function model(powered:boolean,cargoOpen=false,damage=0,panes:[number,number]=[0
  P([[1.18,-.67,1.802],[1.18,.69,1.802],[1.24,.61,1.74],[1.24,-.58,1.74]],[1,0,1],'#7a9391',4,'',0)
  P([[1.56,-.68,1.38],[1.60,-.68,1.345],[1.60,.69,1.345],[1.56,.69,1.38]],[1,0,1],'#253b3c',4,'',0)
  for(const y of [-.40,.40])line(M,[[1.61,y+.21,1.34],[1.45,y-.12,1.51]],[1,0,1],'#293b3c',.030,4)
+ if(!hoodOpen){
  P([[1.70,-.93,1.22],[2.12,-.86,1.12],[2.32,-.78,1.07],[2.32,.78,1.07],[2.12,.86,1.12],[1.70,.93,1.22]],[.16,0,1],'#bbc0ad',1)
  P([[1.77,-.73,1.21],[2.12,-.68,1.14],[2.16,.68,1.13],[1.77,.73,1.21]],[.16,0,1],'#b4bba9',2,'#85958b',.028)
  if(damage){
@@ -226,6 +227,50 @@ function model(powered:boolean,cargoOpen=false,damage=0,panes:[number,number]=[0
    line(M,[[1.83,.15,1.215],[2.05,.32,1.18],[2.28,.49,1.11]],n,'#c9c6ab',.029,4)
    cp(2.399,[[-.43,.59],[.47,.65],[.42,.54],[-.28,.50]],front,'#4a5b53',4,'#313f3c',.032)
   }
+ }
+ }else{
+  // Retain original cowl and nose frame. The actual compact installed
+  // engine, radiator, battery, oil filter and coolant bottle are visible
+  // below the hinged native bonnet; no fictional removed parts. All
+  // coordinates remain inside the original physical bounds and roof height.
+  const bay=[ [1.73,-.84,1.14],[2.28,-.73,1.035],[2.28,.73,1.035],[1.73,.84,1.14] ] as V[]
+  P(bay,[.16,0,1],'#263731',1,ink,.035)
+  for(const sign of [-1,1]){
+   P([[1.70,.93*sign,1.22],[2.12,.86*sign,1.12],[2.32,.78*sign,1.07],[2.28,.73*sign,1.035],[1.73,.84*sign,1.14]], [.16,0,1], '#8f9b8c',2,ink,.026)
+  }
+  const block=(x1:number,x2:number,y1:number,y2:number,z1:number,z2:number,col:string,side:string,top:string)=>{
+   P([[x1,y1,z2],[x2,y1,z2],[x2,y2,z2],[x1,y2,z2]],atop,top,2,ink,.018)
+   P([[x2,y1,z1],[x2,y2,z1],[x2,y2,z2],[x2,y1,z2]],front,col,2,ink,.016)
+   P([[x1,y2,z1],[x2,y2,z1],[x2,y2,z2],[x1,y2,z2]],[0,1,0],side,2,ink,.016)
+   P([[x1,y1,z1],[x2,y1,z1],[x2,y1,z2],[x1,y1,z2]],[0,-1,0],side,2,ink,.016)
+  }
+  // Finned radiator across the front and compact central engine head.
+  block(2.18,2.26,-.64,.64,1.00,1.095,'#52625b','#344642','#778780')
+  for(let j=0;j<7;j++)line(M,[[2.182,-.54+j*.18,1.098],[2.255,-.54+j*.18,1.098]],atop,'#a1a99a',.017,3)
+  block(1.81,2.105,-.235,.255,1.025,1.185,'#576862','#42524d','#89978d')
+  for(let j=0;j<4;j++)line(M,[[1.83,-.17+j*.12,1.188],[2.09,-.17+j*.12,1.188]],atop,'#aeb4a3',.023,3)
+  // Battery, two terminals, reservoir, oil filler/filter and routed hoses.
+  block(1.83,2.055,-.67,-.34,1.025,1.145,'#3b4540','#303d39','#666e64')
+  P([[1.85,-.63,1.151],[1.905,-.63,1.151],[1.905,-.565,1.151],[1.85,-.565,1.151]],atop,'#af6752',3,ink,.014)
+  P([[1.98,-.40,1.151],[2.035,-.40,1.151],[2.035,-.345,1.151],[1.98,-.345,1.151]],atop,'#b3b69e',3,ink,.014)
+  block(1.81,2.03,.38,.65,1.03,1.135,'#a7ad93','#7d8c7d','#c1c5a5')
+  block(1.88,1.96,.45,.53,1.135,1.161,'#46594e','#293a34','#687a6c')
+  block(2.055,2.135,.27,.39,1.035,1.13,'#595448','#3d493e','#818c76')
+  line(M,[[1.94,.26,1.19],[2.065,.31,1.155],[2.13,.37,1.13],[2.19,.37,1.105]],atop,'#253633',.037,3)
+  line(M,[[1.86,-.59,1.155],[1.76,-.38,1.15],[1.82,-.24,1.18]],atop,'#995a48',.027,3)
+  const hingeX=1.70,hingeZ=1.22,angle=-1.05,cs=Math.cos(angle),sn=Math.sin(angle)
+  const fold=([x,y,z]:V):V=>[hingeX+(x-hingeX)*cs+(z-hingeZ)*sn,y,hingeZ-(x-hingeX)*sn+(z-hingeZ)*cs]
+  const orig:V[]=[[1.70,-.93,1.22],[2.12,-.86,1.12],[2.32,-.78,1.07],[2.32,.78,1.07],[2.12,.86,1.12],[1.70,.93,1.22]],top=orig.map(fold),bottom=orig.map(([x,y,z])=>fold([x,y,z-.045]))
+  const n:V=[.16*cs+sn,0,-.16*sn+cs],under:V=[-n[0],0,-n[2]]
+  P(top,n,'#bbc0ad',4,ink,.041);P(bottom,under,'#68796e',4,ink,.038)
+  for(const side of [-1,1])line(M,[[1.77,.67*side,1.20],[2.25,.64*side,1.085]].map(fold),n,'#a1ad9b',.025,5)
+  for(const y of [-.40,.40])line(M,[[1.76,y,1.176],[2.23,y*.9,1.045]].map(fold),under,'#a3af9d',.026,5)
+  for(const side of [-1,1]){
+   for(const [k,j] of side===1?[[3,4],[4,5]]:[[0,1],[1,2]])P([top[k],top[j],bottom[j],bottom[k]],[0,side,0],'#829386',4,ink,.022)
+   const fixed:V=[2.19,.70*side,1.085],raised=fold([2.15,.70*side,1.075]);line(M,[fixed,raised],[0,side,.35],'#a2ac94',.034,4)
+  }
+  P([top[2],top[3],bottom[3],bottom[2]],[cs,0,-sn],'#829386',4,ink,.022)
+  if(damage){cp(2.397,[[-.40,.71],[-.12,.79],[.25,.73],[.12,.65]],front,'#68756a',3,'#465953',.027);if(damage===2)cp(2.399,[[-.43,.59],[.47,.65],[.42,.54],[-.28,.50]],front,'#4a5b53',4,'#313f3c',.032)}
  }
  return M
 }
@@ -256,8 +301,8 @@ function renderView(g:Surface,facets:Facet[],view:number){
   if(f.weight>0&&f.edge){g.strokeStyle=f.edge;g.lineWidth=f.weight;g.stroke()}
  }
 }
-function sprite(view:number,powered:boolean,cargoOpen:boolean,damage:number,panes:[number,number],wheels:VanWheelLooks,steer:SteerLook){
- const wheelKey=wheels.join(''),steerKey=steer?':steer'+steer:''
+function sprite(view:number,powered:boolean,cargoOpen:boolean,damage:number,panes:[number,number],wheels:VanWheelLooks,steer:SteerLook,hoodOpen=false){
+ const wheelKey=wheels.join(''),steerKey=(steer?':steer'+steer:'')+(hoodOpen?':hood':'')
  const key=view+':'+Number(powered)+':'+Number(cargoOpen)+':'+damage+':'+panes.join('')+':'+wheelKey+steerKey,stored=sprites.get(key)
  if(stored){sprites.delete(key);sprites.set(key,stored);return stored}
  const w=cargoOpen?openWidth:width
@@ -266,8 +311,8 @@ function sprite(view:number,powered:boolean,cargoOpen:boolean,damage:number,pane
  if(!g)return
  g.translate(w/2,oy);g.scale(density,density)
  const index=(cargoOpen?2:0)+Number(powered),variant=index+':'+damage+':'+panes.join('')+':'+wheelKey+steerKey
- let geometry=damage||panes[0]||panes[1]||wheelKey!=='0000'||steer?damagedModels.get(variant):models[index]
- if(!geometry){geometry=model(powered,cargoOpen,damage,panes,wheels,steer);if(damagedModels.size>=16)damagedModels.delete(damagedModels.keys().next().value!);damagedModels.set(variant,geometry)}
+ let geometry=damage||panes[0]||panes[1]||wheelKey!=='0000'||steer||hoodOpen?damagedModels.get(variant):models[index]
+ if(!geometry){geometry=model(powered,cargoOpen,damage,panes,wheels,steer,hoodOpen);if(damagedModels.size>=16)damagedModels.delete(damagedModels.keys().next().value!);damagedModels.set(variant,geometry)}
  renderView(g,geometry,view)
  if(sprites.size>=cacheMax)sprites.delete(sprites.keys().next().value!)
  sprites.set(key,b)
@@ -279,7 +324,7 @@ export function paintVehicle(c:CanvasRenderingContext2D,x:number,y:number,zoom:n
  const view=turnIndex(visual.yaw??0,camera)
  const condition=visual.frontBody??100,damage=condition<80?2:condition<95?1:0
  const wheels=visual.wheelLooks?.length===4&&visual.wheelLooks.every(n=>n===0||n===1||n===2)?visual.wheelLooks:normalWheels
- const b=sprite(view,visual.powered,!!visual.cargoOpen,damage,[vanWindowLook(visual.windows?.left),vanWindowLook(visual.windows?.right)],wheels,steerBand(visual.steer))
+ const b=sprite(view,visual.powered,!!visual.cargoOpen,damage,[vanWindowLook(visual.windows?.left),vanWindowLook(visual.windows?.right)],wheels,steerBand(visual.steer),!!visual.hoodOpen)
  if(!b)return
  const off=zoom/density,a=view*tau/viewCount,s=Math.sin(a),v=Math.cos(a)
  const ground=(x:number,y:number):S=>[zoom*((v+s)*x+(v-s)*y),zoom*((v-s)*x-(v+s)*y)*.5]

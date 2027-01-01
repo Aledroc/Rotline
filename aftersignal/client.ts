@@ -38,6 +38,7 @@ import {cameraTurn,paintPerson} from './characters/rig.ts'
 import {residentAt,residentActivity,residentWork,residentSpeed} from './community/resident.ts'
 import {inventoryPanel} from './inventory/panel.ts'
 import {vanWorkshopPanel} from './hud/van-workshop.ts'
+import {vanHoodPrompt,vanHoodOpen,vanHoodGeneration,vanHoodToken,anyHoodToken} from './inventory/van-hood.ts'
 import {canOpenVanWorkshop} from './inventory/van-workshop-view.ts'
 import {reloadMenu} from './inventory/reload-menu.ts'
 import {drawDrop} from './inventory/sprites.ts'
@@ -166,7 +167,7 @@ function renderPoint(q:VisualPoint){
 }
 function resetPresentation(){
  if(visualFrame)cancelAnimationFrame(visualFrame)
- visualFrame=0;visuals.reset();infectedArt.reset();steerArt.reset();treadArt.reset();predictor.invalidate();routeFrame=undefined;shownOrigin=undefined;lastPaintAt=-Infinity
+ pendingHood=undefined;visualFrame=0;visuals.reset();infectedArt.reset();steerArt.reset();treadArt.reset();predictor.invalidate();routeFrame=undefined;shownOrigin=undefined;lastPaintAt=-Infinity
  visibleCache=new WeakMap()
 }
 function captureVisual(){
@@ -225,13 +226,15 @@ function openVanCargo(){
  if(health.shown()||career.shown())return
  pack.open(w.players[id].hp,2);uiPlay('open',true);draw()
 }
-function openVanWorkshop(){
+let pendingHood:{generation:number,until:number}|undefined
+function openVanWorkshop(ticket?:PrimaryTicket){
  if(!w||!canOpenVanWorkshop(w,id)||contextBusy(w.players[id])||$('hud').hidden||document.hidden)return
  if(vanWorkshop.shown())return
  aiming=false;actions.close();reloadChoices.close();bag=false;showMap=showFloor=false;keys.clear();send()
  if(pack.shown())pack.close()
  if(health.shown()||career.shown())return
- vanWorkshop.open(w.players[id].hp);uiPlay('open',true);draw()
+ if(!vanHoodOpen(w)){const request=ticket??vanHoodPrompt(w,id,true);if(!request||pendingHood)return;pendingHood={generation:vanHoodGeneration(w)+1,until:w.t+80};send('KeyE',request);return}
+ pendingHood=undefined;vanWorkshop.open(w.players[id].hp);uiPlay('open',true);draw()
 }
 const quickWheel=vehicleWheel(snapshot=>{
  const p=w?.players[id]
@@ -242,7 +245,7 @@ const quickWheel=vehicleWheel(snapshot=>{
  if(action.kind==='vehicle'){send('KeyE',action.ticket);return}
  if(action.kind==='room'){submitRoomIntent(action.intent);return}
  if(action.kind==='item'){if(!pack.quick(action.type,action.from,action.fields))contextFeedback('Действие уже выполняется');return}
- if(action.kind==='hood'){openVanWorkshop();return}
+ if(action.kind==='hood'){openVanWorkshop(action.ticket);return}
  if(action.kind==='cargo'){openVanCargo();return}
 })
 function openQuickWheel(){
@@ -509,7 +512,7 @@ function connectSession(url:string,region:string,epoch:number,proof?:string){
  if(packet.boundary){predictor.suspend(performance.now());boundaryUntil=performance.now()+900;return}
  if(packet.directions){mapView.directions=packet.directions;return}
  if(packet.conflict){
-  uiPlay('deny')
+  pendingHood=undefined;uiPlay('deny')
   predictor.suspend(performance.now())
   conflictUntil=performance.now()+2400
   conflictText=packet.conflict==='context'?'Действие изменилось · выберите снова':packet.conflict==='room'?'Действие отменено • состояние объекта изменилось':packet.conflict==='door'?'Дверь уже сдвинули':'Обыск отменён • содержимое уже изменилось'
@@ -524,6 +527,7 @@ function connectSession(url:string,region:string,epoch:number,proof?:string){
   scene=bindScene(w,scene)
  }
  captureVisual()
+ if(pendingHood){const request=pendingHood,g=vanHoodGeneration(w);if(vanHoodOpen(w)&&g===request.generation&&canOpenVanWorkshop(w,id)){pendingHood=undefined;openVanWorkshop()}else if(g>=request.generation||w.t>request.until||!canOpenVanWorkshop(w,id))pendingHood=undefined}
  if(flowEnabled&&document.hidden&&(hiddenFrameAck<0||w.t-hiddenFrameAck>=2)){hiddenFrameAck=w.t;socket.send(JSON.stringify({type:'FrameAck',frameAck:w.t}))}
  if(!welcomed){
   if(proof&&!profileAccess)showProfileAccess(undefined,'Сервер не подтвердил защиту профиля: возможен старый протокол.')
@@ -628,7 +632,7 @@ function submitContext(ticket:PrimaryTicket){
   return
  }
  if(ticket.context===contextId('van-cargo',w.sites[1].id)){openVanCargo();return}
- if(ticket.context===contextId('van-hood',w.sites[1].id)){openVanWorkshop();return}
+ if(vanHoodToken(ticket.context)){openVanWorkshop(ticket);return}
  if(ticket.intent){submitRoomIntent(ticket.intent);return}
  send('KeyE',ticket)
 }
@@ -640,7 +644,7 @@ function send(key='',ticket?:PrimaryTicket){
  const a=zone??(key?vector(mouse.x-innerWidth/2,mouse.y-innerHeight/2):vector(held('KeyD')-held('KeyA'),held('KeyS')-held('KeyW')))
  const look=(aiming?aimZone():undefined)??vector(mouse.x-innerWidth/2,mouse.y-innerHeight/2)
  const viewRadius=Math.SQRT2*Math.hypot(innerWidth/2,innerHeight)/zoom+5
- const wheelVehicle=ticket?.context.startsWith('["quick-vehicle",')
+ const wheelVehicle=ticket?.context.startsWith('["quick-vehicle",')||anyHoodToken(ticket?.context)
  const packet={x:a.x,y:a.y,key,context:key==='KeyE'?ticket?.context:undefined,item:key==='KeyP'?inventory()[choice]:undefined,serial:w.offers.find(o=>o.to===id)?.serial,head:zone?.zone==='head',hitZone:zone?.zone,door:key==='KeyE'&&ticket&&!wheelVehicle?doorRequest(w,id):undefined,loot:key==='KeyE'&&ticket&&!wheelVehicle?lootRequest(w,id):undefined,aiming,aimX:look.x,aimY:look.y,run:keys.has('ShiftLeft'),slow:keys.has('KeyC'),quiet:keys.has('KeyZ'),resist:keys.has('Space'),autoResist:localStorage.getItem('autoResist')==='true',viewRadius}
  if(key)ws.send(JSON.stringify(packet));else sendControl(packet)
 }
@@ -785,9 +789,9 @@ onkeyup=e=>{
  if(code==='KeyR'&&reloadChoices.release())send('KeyR')
  send()
 }
-onblur=()=>{heldRepeats.reset();quickWheel.close();predictor.suspend(performance.now());aiming=false;actions.close();reloadChoices.close();keys.clear();send()}
+onblur=()=>{pendingHood=undefined;heldRepeats.reset();quickWheel.close();predictor.suspend(performance.now());aiming=false;actions.close();reloadChoices.close();keys.clear();send()}
 document.addEventListener('visibilitychange',()=>{
- heldRepeats.reset();quickWheel.close();aiming=false;actions.close();reloadChoices.close();keys.clear();send()
+ pendingHood=undefined;heldRepeats.reset();quickWheel.close();aiming=false;actions.close();reloadChoices.close();keys.clear();send()
  if(document.hidden){resetPresentation();ac?.suspend()}
  else {ac?.resume();if(w&&!$('hud').hidden){captureVisual();draw()}}
 })
@@ -994,7 +998,7 @@ function drawFrame(updateHud:boolean){
  c.save()
  const clipped=clipVehicleBehindExteriors(c,vehicleOccluders,xy,{x:vx,y:vy,frontDepth:xy(front.x,front.y)[1]},k)
  const occupants=Object.fromEntries(([0,1,2] as VanSeat[]).flatMap(seat=>{const actor=w.players[seatOccupant(w,seat)];return actor?.online&&!actor.vital.deceased?[[seat,{look:actor.profile.look,clothing:actor.clothing}]]:[]}))
- paintVehicle(c,vx,vy,k,angle,{powered:w.fixed,yaw,cargoOpen:w.vehicleStatus?.cargoOpen,frontBody:w.vehicleStatus?.frontBody,windows:w.vehicleStatus?.windows,wheelLooks:w.vehicleStatus?.wheelLooks,steer:steerArt.look('van'),occupants})
+ paintVehicle(c,vx,vy,k,angle,{powered:w.fixed,yaw,cargoOpen:w.vehicleStatus?.cargoOpen,hoodOpen:w.vehicleStatus?.hoodOpen,frontBody:w.vehicleStatus?.frontBody,windows:w.vehicleStatus?.windows,wheelLooks:w.vehicleStatus?.wheelLooks,steer:steerArt.look('van'),occupants})
  c.restore()
  const [u,v]=xy(x,y,2.7),speed=s.speed??0
  const occupancy=w.geo?' · '+vanCount(w)+'/'+vanCapacity:''

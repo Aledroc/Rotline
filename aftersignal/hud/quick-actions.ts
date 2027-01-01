@@ -6,6 +6,7 @@ import {roadSeat,roadVehicleLabel,roadPrototype} from '../worldgen/road-vehicle-
  * and the same existing protocol/room revisions as the full panels. */
 import {quickVehicleInteraction,visible,type World} from '../sim.ts'
 import {inVan} from '../worldgen/van-seats.ts'
+import {vanHoodPrompt,vanHoodOpen} from '../inventory/van-hood.ts'
 import {vanLocked} from '../inventory/van-lock.ts'
 import {nearVanHull} from '../worldgen/van-resources.ts'
 import {distance} from '../worldgen/spatial.ts'
@@ -17,7 +18,7 @@ import {definition,allowsLiquid,waterTypes} from '../inventory/catalog.ts'
 import {freshness} from '../inventory/climate.ts'
 import type {InventoryView,Thing,Root,Revision,Operation,Request} from '../inventory/model.ts'
 export type QuickIcon='seat'|'exit'|'hood'|'can'|'pump'|'cargo'|'water'|'food'|'light'
-export type QuickAction={kind:'vehicle',ticket:PrimaryTicket}|{kind:'room',intent:Intent}|{kind:'item',type:Operation,from:Revision,fields:Partial<Request>}|{kind:'hood'}|{kind:'cargo'}
+export type QuickAction={kind:'vehicle',ticket:PrimaryTicket}|{kind:'room',intent:Intent}|{kind:'item',type:Operation,from:Revision,fields:Partial<Request>}|{kind:'hood',ticket:PrimaryTicket}|{kind:'cargo'}
 export type QuickOption={id:string,icon:QuickIcon,label:string,detail:string,reason?:string,action?:QuickAction}
 export type QuickView={title:string,subtitle:string,options:QuickOption[]}
 type Owned={v:Thing,parent:Thing|Root,root:Root}
@@ -77,11 +78,12 @@ export function quickOptions(w:World,id:string,view:InventoryView|undefined,hood
   const atPump=pumpChoices.find(o=>!o.reason)??pumpChoices[0]
   const stationOption:QuickOption=atPump?{id:'station',icon:'pump',label:'Заправка АЗС',detail:atPump.tool??atPump.label,reason:atPump.reason,action:!atPump.reason?{kind:'room',intent:exactIntentOf(atPump)}:undefined}:
    unavailable('Заправка АЗС','pump','station',seated?'Сначала выйдите':'Подгоните фургон к колонке')
-  const hood:QuickOption={id:'hood',icon:'hood',label:'Капот',detail:'Осмотр и обслуживание узлов',reason:seated?'Сначала выйдите':!parked?'Остановите фургон и выйдите':locked?'Фургон заперт':!hoodNear?'Подойдите к передней части фургона':!visible(w,p,van,false)?'Нет доступа к капоту':undefined,action:{kind:'hood'}}
+  const hoodTicket=vanHoodPrompt(w,id,true),closeTicket=vanHoodPrompt(w,id,true,true),hood:QuickOption={id:'hood',icon:'hood',label:vanHoodOpen(w)?'Капот · узлы':'Капот',detail:vanHoodOpen(w)?'Капот открыт · осмотр и обслуживание':'Открыть капот и осмотреть узлы',reason:seated?'Сначала выйдите':!parked?'Остановите фургон и выйдите':locked?'Фургон заперт':!hoodNear?'Подойдите к передней части фургона':!hoodTicket?'Нет доступа к капоту':undefined,action:hoodTicket?{kind:'hood',ticket:hoodTicket}:undefined}
+  const closeHood:QuickOption={id:'hood-close',icon:'hood',label:'Закрыть капот',detail:'Закрыть настоящий капот фургона',action:closeTicket?{kind:'vehicle',ticket:closeTicket}:undefined,reason:closeTicket?undefined:'Подойдите к открытому капоту'}
   const cargoAt=(key:string)=>!!view&&(view.roots.some(r=>r.kind==='vehicle'&&r.id===key&&!r.unavailable)||view.contacts.some(c=>c.id===key&&!c.reason))
   const cargo=cargoAt('van/trunk'),glove=cargoAt('van/glove')
   const trunk:QuickOption={id:'cargo',icon:'cargo',label:!cargo&&glove?'Бардачок':'Багажник',detail:cargo?'Задние двери · 540 л':glove?'Передняя боковая дверь':'Физические грузовые отделения',reason:seated?'Сначала выйдите':!parked?'Остановите фургон и выйдите':locked?'Фургон заперт':notRead??(!cargo&&!glove?'Подойдите к задним дверям или бардачку':undefined),action:{kind:'cargo'}}
-  return {title:'ФУРГОН',subtitle:locked?'Фургон заперт':tank!==undefined?'Бензин '+fuelLitres(tank)+' / 55 л':'Транспорт рядом',options:[seatOption,hood,fuel,stationOption,fill,trunk]}
+  return {title:'ФУРГОН',subtitle:locked?'Фургон заперт':tank!==undefined?'Бензин '+fuelLitres(tank)+' / 55 л':'Транспорт рядом',options:[seatOption,hood,...(vanHoodOpen(w)?[closeHood]:[]),fuel,stationOption,fill,trunk]}
  }
  return {title:'БЫСТРЫЕ ДЕЙСТВИЯ',subtitle:'Личные вещи и местные ресурсы',options:[
   qualified({id:'drink',icon:'water',label:'Выпить',detail:water?definition(water.v.definitionId).name+' · '+fuelLitres(water.v.fluid!.ml)+' чистой воды':'100 мл из своей ёмкости',action:water?item(water):undefined},p.water>=100?'Жажды нет':notRead??(!water?'Нет доступной чистой воды':held(water))),

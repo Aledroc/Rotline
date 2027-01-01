@@ -6,6 +6,7 @@ import {vanCount} from '../worldgen/van-seats.ts'
 import type {Ledger,Thing} from './model.ts'
 import {touch,line} from './ledger.ts'
 import {owned,notify} from './actors.ts'
+import {closeVanHood} from './van-hood.ts'
 import {closeVehicleCargo} from './van-cargo.ts'
 import {emit} from '../sound/events.ts'
 import {contextId,type PrimaryTicket} from '../interiors/context.ts'
@@ -48,7 +49,7 @@ export function setVanLock(w:World,id:string,mode:LockMode,expected:number,key?:
  if(vanLocked(w)===locked){notify(w,id,locked?'Фургон уже заперт':'Фургон уже открыт');return ''}
  // Close access before invalidating its exact revisions. Concurrent queued
  // item transfers reevaluate reachability and do not touch hidden cargo.
- if(locked)closeVehicleCargo(w)
+ if(locked){closeVehicleCargo(w);closeVanHood(w)}
  s.van.locked=locked;s.van.lockGeneration=expected+1
  const roots=['van/installed','van/glove','van/trunk'].flatMap(k=>s.roots[k]?[s.roots[k]]:[])
  if(roots.length)touch(s,...roots)

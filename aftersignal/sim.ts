@@ -1,4 +1,5 @@
 import {bedAt} from './inventory/bedding-shape.ts'
+import {vanHoodPrompt,quickHoodOpenToken,quickHoodCloseToken,anyHoodToken} from './inventory/van-hood.ts'
 import {tentAt} from './inventory/tent-shape.ts'
 import {vanDoorSeat} from './worldgen/van-seat-door.ts'
 import {inAnyVehicle,inVan,passengerSeat,vanSeatLabel,seatRevision,vanCount,type VanPassengers} from './worldgen/van-seats.ts'
@@ -288,6 +289,8 @@ export function quickVehicleInteraction(w:World,id:string){
 }
 const quickVehicleToken=(value:unknown)=>typeof value==='string'&&value.startsWith('["quick-vehicle",')
 function chosenInteraction(w:World,id:string,token:unknown){
+ if(quickHoodOpenToken(token))return vanHoodPrompt(w,id,true,false)
+ if(quickHoodCloseToken(token))return vanHoodPrompt(w,id,true,true)
  return quickVehicleToken(token)?quickVehicleInteraction(w,id):interaction(w,id)
 }
 export function interaction(w:World,id:string,options?:Option[]):(PrimaryTicket & {run:()=>unknown})|undefined{
@@ -371,9 +374,7 @@ export function interaction(w:World,id:string,options?:Option[]):(PrimaryTicket 
  if(w.geo&&p.online&&nearVanRear(w,p)&&visible(w,p,van,false)){
  return {context:contextId('van-cargo',van.id),label:'Багажник · грузовой отсек',run:()=>{}}
  }
- if(w.geo&&p.online&&nearVanHood(w,p)&&visible(w,p,van,false)){
- return {context:contextId('van-hood',van.id),label:'Осмотреть капот · состояние машины',run:()=>{}}
- }
+ const hood=vanHoodPrompt(w,id);if(hood)return hood
  const parked=vehicleInteraction(w,id,false)
  if(parked)return parked
  if(w.geo?.interiors)return roomPrompt(w,id,defaultRoomOption(w,id,options))
@@ -453,7 +454,7 @@ export function action(w:World,id:string,key:string,aim:Point,head=false,zone?:H
  if(key==='KeyL'){observe(w,id);return}
  if(key==='KeyT'&&beginSleep(w,id)){emit(w,{x:p.x,y:p.y,level:p.level,track:p.track,t:w.t,type:'use',action:'rest',radius:2});return}
  function sound(type:string,pos:Point=p,radius?:number,action?:string){emit(w,{x:pos.x,y:pos.y,type,t:w.t,level:p.level,radius,...(action?{action}:{})})}
- if(key==='KeyE'){const a=chosenInteraction(w,id,expectedContext);if(a){const seated=inAnyVehicle(w,id);a.run();if(!('intent' in a)){const after=inAnyVehicle(w,id);sound('use',p,seated!==after?3:undefined,seated!==after?(after?'vehicle-enter':'vehicle-exit'):undefined)}}}
+ if(key==='KeyE'){const a=chosenInteraction(w,id,expectedContext);if(a){const seated=inAnyVehicle(w,id);a.run();if(!('intent' in a)&&!anyHoodToken(a.context)){const after=inAnyVehicle(w,id);sound('use',p,seated!==after?3:undefined,seated!==after?(after?'vehicle-enter':'vehicle-exit'):undefined)}}}
  if(w.power&&withinReach(w,p,w.sites[0])){
  const c=w.campaign
  if((key==='Digit4'||key==='Digit5')&&w.sent&&!c.won&&!c.carrier&&!c.cargo&&c.uptime>=4*hour&&!c.scheduled)

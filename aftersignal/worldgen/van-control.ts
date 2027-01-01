@@ -1,4 +1,5 @@
 /** Authoritative van adapter for geographic districts. The archived flat
+import {closeVanHood} from '../inventory/van-hood.ts'
  * district keeps its old movement/reach behaviour for saved routes. */
 import {visible} from '../sim.ts'
 import type {World,Point} from '../sim.ts'
@@ -56,7 +57,7 @@ export function driveVan(w:World,id:string,d:Point,tiles:RegionStream|undefined,
 function driverReady(w:World){return !(w.geo?batteryFailure(w):!w.fixed)&&vanHasFuel(w)&&!starterFailed(w)&&!vanHeatLocked(w)&&!electricalStalled(w)&&!oilFailure(w)&&!oilStalled(w)}
 function takeDriver(w:World,id:string){
  if(!driverReady(w)||!drawStartup(w))return false
- parkVan(w);closeVehicleCargo(w);wearStarter(w);w.driver=id;w.fixed=true
+ parkVan(w);closeVehicleCargo(w);closeVanHood(w);wearStarter(w);w.driver=id;w.fixed=true
  const p=w.players[id];Object.assign(p,position(w.sites[1]));p.aiming=false;p.motion.pace=0;p.motion.quiet=false
  return true
 }
@@ -83,7 +84,7 @@ export function boardPassenger(w:World,id:string,target?:1|2){
  if(passengerReason(w,id,target))return false
  const p=w.players[id],seat=vanDoorSeat(w,p) as 1|2
  ;(w.vanPassengers??=['',''])[seat-1]=id
- closeVehicleCargo(w);Object.assign(p,position(w.sites[1]));p.aiming=false;p.motion.pace=0;p.motion.quiet=false
+ closeVehicleCargo(w);closeVanHood(w);Object.assign(p,position(w.sites[1]));p.aiming=false;p.motion.pace=0;p.motion.quiet=false
  seatChanged(w);return true
 }
 export function switchVanSeatReason(w:World,id:string,target:VanSeat){

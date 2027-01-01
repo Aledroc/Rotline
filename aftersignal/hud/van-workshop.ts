@@ -1,4 +1,5 @@
 import type {InventoryView,Operation,Receipt,Request,Revision,Thing} from '../inventory/model.ts'
+import {vanHoodOpen} from '../inventory/van-hood.ts'
 import type {WorkshopRow} from '../inventory/van-workshop-view.ts'
 import {definition} from '../inventory/catalog.ts'
 import {vanWindowLook,type VanWindowsRead} from '../worldgen/van-windows.ts'
@@ -76,14 +77,14 @@ const markers:Marker[]=[
 export function vanWorkshopPanel(send:(packet:object)=>void,quick:Quick,diagnose:Diagnose){
  const popup=document.getElementById('vanWorkshop')!
  const title=el('h2','Механика · Фургон');title.id='vehicleTitle'
- const header=el('header');const lead=el('div');lead.append(title,el('small','СОСТОЯНИЕ УЗЛОВ · КАПОТ'))
+ const header=el('header');const lead=el('div');lead.append(title,el('small','СОСТОЯНИЕ УЗЛОВ · КАПОТ ОТКРЫТ'))
  const engine=el('div','','engine')
- const closeButton=button('×',()=>close(true),'close');closeButton.setAttribute('aria-label','Закрыть капот')
+ const closeButton=button('×',()=>close(true),'close');closeButton.setAttribute('aria-label','Закрыть окно механики')
  header.append(lead,engine,closeButton)
  const shell=el('div','','vehicle-shell'),sketch=el('div','','sketch'),sprite=document.createElement('canvas');sprite.width=172;sprite.height=104;sprite.setAttribute('aria-label','Фургон из игры');sprite.style.width='100%'
  // The miniature uses exactly the same mesh, palette, and cached render as the world.
  const g=sprite.getContext('2d');let miniBand=''
- function mini(condition=100,windows?:VanWindowsRead){const band=(condition<80?2:condition<95?1:0)+':'+vanWindowLook(windows?.left)+':'+vanWindowLook(windows?.right);if(!g||band===miniBand)return;miniBand=band;g.clearRect(0,0,sprite.width,sprite.height);paintVehicle(g,86,73,13,0,{powered:false,yaw:-.4,frontBody:condition,windows})}
+ function mini(condition=100,windows?:VanWindowsRead){const band=(condition<80?2:condition<95?1:0)+':'+vanWindowLook(windows?.left)+':'+vanWindowLook(windows?.right);if(!g||band===miniBand)return;miniBand=band;g.clearRect(0,0,sprite.width,sprite.height);paintVehicle(g,86,73,13,0,{powered:false,yaw:-.4,frontBody:condition,windows,hoodOpen:true})}
  mini()
  const figure=el('figure');figure.innerHTML=planArt
  const pinLayer=svgEl('g',{class:'pins'});figure.querySelector('svg')!.append(pinLayer)
@@ -118,7 +119,7 @@ export function vanWorkshopPanel(send:(packet:object)=>void,quick:Quick,diagnose
  function update(w:World,id:string,attacked:boolean){
   if(!shown())return
   const p=w.players[id]
-  if(!p||attacked||p.hp<wasHealth-1||!canOpenVanWorkshop(w,id)){close(true);return}
+  if(!p||attacked||p.hp<wasHealth-1||!canOpenVanWorkshop(w,id)||!vanHoodOpen(w)){close(true);return}
   wasHealth=p.hp
   const job=p.job??p.packing
   const nowBusy=!!job||!!pending||performance.now()<awaitStart
