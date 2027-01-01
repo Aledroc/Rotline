@@ -1,6 +1,7 @@
 import type {Mob,World} from '../sim.ts'
 import {identifyMob} from '../characters/defence.ts'
 import {notify} from '../inventory/actors.ts'
+import {destroyWindowStock} from '../interiors/window-stock.ts'
 import {emit} from '../sound/events.ts'
 import {distance} from '../worldgen/spatial.ts'
 import {change,isOpen,localWalls,pointOf,sceneOf,setOpen,traversable,windowBoardHealth} from '../worldgen/scene.ts'
@@ -33,7 +34,8 @@ export function bashHeardDoor(w:World,m:Mob){
  const state=w.geo!.changes[door.id]??{}
  if(window){
   const hp=Math.max(0,windowBoardHealth(w,door)-10)
-  change(w,door.id,{windowBoards:hp,...(hp?{}:{open:true,broken:true,cleaned:false})})
+  if(!hp&&state.windowMounted)destroyWindowStock(w,door.id)
+  change(w,door.id,{windowBoards:hp,...(hp?{}:{open:true,broken:true,cleaned:false,...(state.windowMounted?{windowMounted:false}:{})})})
   emit(w,{...at,t:w.t,type:'bash',radius:14,emitter:identifyMob(w,m)})
   if(!hp){delete m.doorAttack;for(const [id,p] of Object.entries(w.players))if(p.online&&distance(p,at)<20)notify(w,id,'Укрепление окна разрушено',20)}
   w.settlement.changes++

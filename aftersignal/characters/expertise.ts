@@ -68,7 +68,7 @@ export function fieldInsights(w:World,id:string):Insight{
   if(battery&&talent(p,'mechanics',2))hints.push('Диагностика · батарея '+Math.floor(battery.charge)+'% · износ '+Math.round(100-battery.durability)+'%')
   if(level(p,'driving')>=3&&w.geo)hints.push('Отпускание педали · '+(cfg.drive**2/(2*vanPhysics.idleBrake)).toFixed(1)+' м с '+Math.round(cfg.drive*3.6)+' км/ч')
  }
- return {hints,near:near?onFoot(near):undefined,streets:p.book.streets,skills:[level(p,'medicine'),level(p,'stealth')]}
+ return {hints,near:near?onFoot(near):undefined,streets:p.book.streets,skills:[level(p,'medicine'),level(p,'stealth'),level(p,'building')]}
 }
 export function itemInsight(w:World,id:string,v:Thing){
  const p=w.players[id],d=definition(v.definitionId),info:string[]=hygieneHint(d.id)

@@ -43,7 +43,7 @@ import type {Fixture,Interior} from './model.ts'
 import {freeHands as clinicHands} from '../survival/model.ts'
 import {clinicKey,supplyKey,clinicCap,clinicSpeech,nearClinic,donateClinic,openClinic,type Supply} from '../community/clinic.ts'
 import {residentAt,residentKey,nearResident,talkResident} from '../community/resident.ts'
-import {bindWindowJob,finishWindowJob,reserveWindow,windowOp,windowReason,windowStrength,boltStrength} from './window-work.ts'
+import {bindWindowJob,finishWindowJob,reserveWindow,windowOp,windowReason,windowStrength,boltGain,boardRecovery} from './window-work.ts'
 import {kitchenStove,stoveTicks,stoveReason,stoveStatus,reserveStove,bindStoveJob,finishStove,extinguishStove} from '../inventory/stove.ts'
 import {ordinaryFridge,mountColdPower,switchColdPower,removeColdPower} from '../inventory/refrigerator.ts'
 import {medicalRoom,isMedicalStorage} from "../survival/medical-station.ts"
@@ -135,14 +135,14 @@ export function portalOptions(w:World,id:string,e:Piece){
     tool:state.strength?'Крепления · '+state.strength+' HP':p.role==='carpenter'?'Слабое крепление · можно укрепить':
      p.role==='keeper'?e.heavy?'Громкая · 12 м':'Тихая · 3 м':undefined}))
   if(!state.broken)list.push(pick('install-door-bolt','Установить засов',10,()=>{},{
-   manual:true,hands:2,noise:12,tool:'Металлолом / засов / 4 шурупа · +'+boltStrength+' прочности',reason:windowReason(w,id,e,'install-door-bolt')||undefined}))
+   manual:true,hands:2,noise:12,tool:'Металлолом / засов / 4 шурупа · +'+boltGain(w,id,e)+' HP',reason:windowReason(w,id,e,'install-door-bolt')||undefined}))
  }else if(e.kind==='window'||e.kind==='glass'){
   if(e.kind==='window'&&!e.interior){
    const hp=windowBoardHealth(w,e)
    if(hp){
     const title='Укрепление · '+hp+'/'+windowStrength
     list.push(pick('inspect',title,0,()=>note(w,p,title),{hands:0}))
-    list.push(pick('remove-window-boards','Снять доски',4,()=>{}, {manual:true,hands:2,noise:10,tool:'Молоток · возврат до одной доски',reason:windowReason(w,id,e,'remove-window-boards')||undefined}))
+    list.push(pick('remove-window-boards','Снять доски',4,()=>{}, {manual:true,hands:2,noise:10,tool:'Молоток · возврат '+boardRecovery(w,id,e)+' из 2 досок'+(boardRecovery(w,id,e)===2?' · навык 7':''),reason:windowReason(w,id,e,'remove-window-boards')||undefined}))
     return list // no opening, smashing or climbing through an intact board layer
    }
    list.push(pick('board-window','Заколотить окно',9,()=>{}, {manual:true,hands:2,noise:20,tool:'2 доски рядом / 4 гвоздя / молоток',reason:windowReason(w,id,e,'board-window')||undefined}))

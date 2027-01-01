@@ -1,4 +1,5 @@
-import {practice} from '../characters/growth.ts'
+import {practice,level} from '../characters/growth.ts'
+import {installedWindow,installWindowStock,removeWindowStock,recoveredWindowCount} from './window-stock.ts'
 import {owned,ground,refresh,rollDrops,wear} from '../inventory/actors.ts'
 import {consume,inside,issue,item,line,rootOf} from '../inventory/ledger.ts'
 import type {Thing} from '../inventory/model.ts'
@@ -10,6 +11,11 @@ import {freeHands} from '../survival/model.ts'
 
 export const windowStrength=80
 export const boltStrength=60
+export const skilledBoltStrength=80
+export const maxBoltStrength=120
+const buildingLevel=(w:World,id:string)=>w.players[id]?.skills?level(w.players[id],'building'):w.insights?.skills[2]??0
+export const boltGain=(w:World,id:string,piece:Piece)=>Math.max(0,Math.min(maxBoltStrength-(w.geo?.changes[piece.id]?.strength??0),buildingLevel(w,id)>=3?skilledBoltStrength:boltStrength))
+export const boardRecovery=(w:World,id:string,piece:Piece)=>recoveredWindowCount(windowBoardHealth(w,piece),buildingLevel(w,id)>=7,!!w.geo?.changes[piece.id]?.windowMounted)
 export const windowOps=['board-window','remove-window-boards','install-door-bolt'] as const
 export type WindowOp=typeof windowOps[number]
 export const windowOp=(op:unknown):op is WindowOp=>windowOps.includes(op as WindowOp)
@@ -35,7 +41,7 @@ export function windowReason(w:World,id:string,piece:Piece,op:WindowOp){
   const state=w.geo!.changes[piece.id]??{}
   if(piece.kind!=='door'||state.broken)return 'Нужна целая дверь'
   if(isOpen(w,piece))return 'Сначала закройте дверь'
-  if((state.strength??0)>60)return 'Крепления уже усилены'
+  if(!boltGain(w,id,piece))return 'Крепления уже усилены · предел 120 HP'
   if(!p.bag.tools_02)return 'Нужна отвёртка в личных вещах'
   if(!p.bag.salvage_11||!p.bag.build_09||(p.bag.build_07??0)<4)return 'Нужны металлолом, засов и 4 шурупа'
   if(!doorwayFree(piece,[...Object.values(w.players).filter(v=>v.online),...w.mobs]))return 'Дверной проём занят'
@@ -77,7 +83,7 @@ export function reserveWindow(w:World,id:string,piece:Piece,op:WindowOp):WorkPla
   }
   return {op,pieces,tool:ref(tool)}
  }
- if(op==='remove-window-boards')return {op,pieces:[],tool:ref(tool)}
+ if(op==='remove-window-boards'){if(w.geo?.changes[piece.id]?.windowMounted&&!installedWindow(w,piece.id))return 'Установленные доски недоступны';return {op,pieces:[],tool:ref(tool)}}
  const nearby=Object.values(s.roots).filter(b=>b.kind==='ground'&&!b.unavailable&&b.where&&groundReach(w,id,b.where)).flatMap(b=>inside(s,b).filter(v=>v.definitionId==='build_01'&&accessible(w,id,v,true)))
  const boards=[...personal.filter(v=>v.definitionId==='build_01'),...nearby].slice(0,2)
  if(boards.length<2)return 'Нужны две доступные доски · положите их рядом на пол'
@@ -96,20 +102,27 @@ export function finishWindowJob(w:World,id:string,job:NonNullable<World['players
  const tool=proof(plan.tool),items=plan.pieces.map(part=>({part,v:proof(part,plan.op!=='install-door-bolt')}))
  if(!tool||items.some(x=>!x.v))return 'Материалы изменились · ничего не потрачено'
  // Single synchronous completion after all IDs, amounts, reach and geometry
- // have been rechecked, including the shared ground boards. No partial charge.
- for(const {part,v} of items)if(!consume(s,v!,part.count))throw Error('Window reservation changed during transaction')
+ // have been rechecked, including the shared ground boards. Only new
+ // installations mount actual boards; old scalar layers retain old behavior.
  if(plan.op==='install-door-bolt'){
-  const strength=w.geo!.changes[piece.id]?.strength??0
-  change(w,piece.id,{strength:strength+boltStrength});wear(s,tool,2)
+  const gain=boltGain(w,id,piece),strength=w.geo!.changes[piece.id]?.strength??0
+  if(!gain)return 'Крепления уже усилены'
+  for(const {part,v} of items)if(!consume(s,v!,part.count))throw Error('Window reservation changed during transaction')
+  change(w,piece.id,{strength:strength+gain});wear(s,tool,2)
   practice(w,id,{skill:'building',op:'install-door-bolt',object:piece.id,source:'Усилен засов'})
  }else if(plan.op==='board-window'){
-  change(w,piece.id,{windowBoards:windowStrength});wear(s,tool,2)
+  const boards=items.filter(x=>x.v!.definitionId==='build_01').map(x=>x.v!)
+  if(!installWindowStock(s,piece.id,boards))return 'Доски или усиление изменились · ничего не потрачено'
+  for(const {part,v} of items)if(v!.definitionId!=='build_01'&&!consume(s,v!,part.count))throw Error('Window reservation changed during transaction')
+  change(w,piece.id,{windowBoards:windowStrength,windowMounted:true});wear(s,tool,2)
   practice(w,id,{skill:'building',op:'board-window',object:piece.id,source:'Закрыто окно'})
  }else{
-  const salvage=windowBoardHealth(w,piece)>=40
-  change(w,piece.id,{windowBoards:0});wear(s,tool,1)
-  if(salvage)issue(s,ground(s,p,'После снятия укрепления'),'build_01',1,w.t)
+  const health=windowBoardHealth(w,piece),mounted=!!w.geo!.changes[piece.id]?.windowMounted
+  if(mounted){if(!removeWindowStock(w,id,piece.id,health,buildingLevel(w,id)>=7))return 'Установленные доски изменились · ничего не потрачено'}
+  else if(health>=40)issue(s,ground(s,p,'После снятия укрепления'),'build_01',1,w.t)
+  change(w,piece.id,{windowBoards:0,...(mounted?{windowMounted:false}:{})});wear(s,tool,1)
  }
+
  refresh(w,id);rollDrops(w)
  return ''
 }

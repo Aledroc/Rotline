@@ -1,3 +1,4 @@
+import {validateWindowStocks} from './interiors/window-stock.ts'
 import {towFollower} from './worldgen/tow-state.ts'
 import {validateTowWorld} from './worldgen/towing.ts'
 import {liftedVehicle} from './worldgen/wheel-hardware-state.ts'
@@ -198,6 +199,7 @@ w.lamps??=false
 w.region??=''
 checkLots(w)
 restoreInventory(w)
+validateWindowStocks(w)
 validateTowWorld(w,scene)
 validatePopulation(w)
 validateLives(w)

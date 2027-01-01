@@ -7,6 +7,7 @@ import {issue,verify} from '../inventory/ledger.ts'
 import {initialize} from '../inventory/state.ts'
 import {change,windowBoardHealth} from '../worldgen/scene.ts'
 import {windowFixture} from '../tests/window-reinforce-fixture.ts'
+import {windowStockKey} from '../interiors/window-stock.ts'
 import {playtest} from './playtest.mjs'
 
 const scene=buildScene('training'),world=district('training',scene),ids=[randomUUID(),randomUUID()]
@@ -30,7 +31,7 @@ await playtest({world,port:5287},async({open,read,restart})=>{
  await a.wait((p,w)=>!p.job&&w.geo.changes[key]?.windowBoards===80,'one complete reinforcement',16000)
  await b.wait((p,w)=>w.geo.changes[key]?.windowBoards===80,'same state remote')
  assert.equal(windowBoardHealth(a.world,f.second),80);assert.equal(windowBoardHealth(a.world,f.pier),0)
- assert.ok(boards.every(v=>!read().store.items[v.id]));assert.equal(read().store.items[tools[0].nails.id],undefined);assert.equal(read().store.items[tools[1].nails.id].count,4)
+ assert.ok(boards.every(v=>read().store.items[v.id]?.parent===windowStockKey(key)));assert.equal(read().store.items[tools[0].nails.id],undefined);assert.equal(read().store.items[tools[1].nails.id].count,4)
  await a.page.bringToFront();await a.shot('window-boarded')
  const sockets=[0,0],frames=[a.frames,b.frames]
  for(const [i,v] of [a,b].entries())v.page.on('websocket',socket=>{if(new URL(socket.url()).pathname==='/play')sockets[i]++})
@@ -38,7 +39,7 @@ await playtest({world,port:5287},async({open,read,restart})=>{
  await a.page.locator('#task').waitFor();await choose(a,'Снять доски')
  await b.wait((_,w)=>w.geo.changes[key]?.windowBoards===0,'shared removal',12000)
  const saved=read();assert.equal(saved.geo.changes[key].broken,true);assert.equal(saved.geo.changes[key].open,true)
- assert.equal(Object.values(saved.store.items).filter(v=>v.definitionId==='build_01').length,1);assert.ok(verify(saved.store))
+ assert.equal(Object.values(saved.store.items).filter(v=>v.definitionId==='build_01').length,1);assert.equal(saved.store.items[boards[0].id],undefined);assert.ok(saved.store.items[boards[1].id]);assert.equal(saved.store.roots[windowStockKey(key)],undefined);assert.ok(verify(saved.store))
  await a.shot('window-cleared')
  console.log('Actual split-window geometry: two clients, one shared construction, no duplicate material, same window survives restart, one salvaged board, original broken/open state restored and pier unchanged')
 })
