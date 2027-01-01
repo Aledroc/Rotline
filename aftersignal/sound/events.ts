@@ -7,8 +7,8 @@ export function emit(w:World,cue:Omit<Cue,'seq'>){
  const seq=++w.eventSerial
  w.events.push({...cue,seq})
 }
-export function newCues(){
- let last=0
+export function newCues(initial=0){
+ let last=initial
  return (events:Cue[])=>{
   const result=events.filter(e=>e.seq>last)
   for(const e of result)last=Math.max(last,e.seq)

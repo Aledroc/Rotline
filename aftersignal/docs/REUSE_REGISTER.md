@@ -598,3 +598,9 @@ Q2.2 GDD cranking/energy (01.01.2027): current official [PZ Stable42.23](https:/
 
 
 Q2.2 fan and air intake (01.01.2027): current official [PZ Stable42.23](https://projectzomboid.com/blog/status-and-build-history/), current CDDA [faults_vehicles.json](https://github.com/CleverRaven/Cataclysm-DDA/blob/97ed9515e6b55689cb6f945726b2dd8f6a46c6ba/data/json/faults/faults_vehicles.json) expired air filter actual fuel-efficiency failure, separate fuel filter power fault; design reference only, adapted to GDD §11.2 useful fan at idle + modest intake traction/fuel penalty, healthy native Rotline model unchanged and actual physical service reused. No imported C++/assets. Fan airflow explicitly native game-scale formula (not claim copied from CDDA).
+
+
+### Q0.2 reliable one-time contacts / latest-state lane (candidate)
+- Current official Colyseus state synchronization: https://docs.colyseus.io/state and one-time state vs messages https://docs.colyseus.io/faq (conceptual reference, no dependency/copied code); 0.17 explicit after-next-patch semantics https://0-17.docs.colyseus.io/room (historical documented ordering example).
+- WebSocket local queued bytes are not peer receive ACK: https://developer.mozilla.org/en-US/docs/Web/API/WebSocket/bufferedAmount ; pinned MIT ws8.23.4 official https://github.com/websockets/ws/releases/tag/8.23.4 ; native RFC6902 history remains pinned vendored MIT fast-json-patch3.1.1. No private ws internals in production control.
+- Existing Rotline audible()/newCues(), native contact voice/audio cache, recipientFrame and shared roomSnapshots reused directly. Explicit experimental negotiation; max one extra tick only under pending local writer, unknown state mandatory. Current PZ42.23/CDDA82d5aa4 conceptual environment/perception preservation, no borrowed assets/code. Skills performance-optimization, audio-design, input-systems, web-game-playtest.

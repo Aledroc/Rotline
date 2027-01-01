@@ -25,6 +25,7 @@ import {trainingCoach} from './tutorial/coach.ts'
 import {newId} from './uuid.ts'
 import {snapshotReader} from './network/snapshots.ts'
 import {poseSnapshotReader} from './network/pose-snapshots.ts'
+import {eventLaneReader,eventLaneClose} from './network/event-lane.ts'
 import {RecoveryPlan,ReceiveWatch} from './network/recovery.ts'
 import {deviceProof,safeProofTransport,type ProfileAccess} from './network/profile-proof.ts'
 import type {CorpseVisual} from './infected/corpses.ts'
@@ -155,6 +156,8 @@ const flowEnabled=new URLSearchParams(location.search).get('flow')==='1'
 const predictionEnabled=new URLSearchParams(location.search).get('prediction')!=='0'
 const interestEnabled=new URLSearchParams(location.search).get('aoi')==='1'
 const poseEnabled=presentationProfile.get('pose')==='1'&&!flowEnabled&&!interestEnabled
+const eventLaneEnabled=presentationProfile.get('eventLane')==='1'&&!poseEnabled&&!flowEnabled&&!interestEnabled
+let heardMemory:{epoch:number,region:string,tick:number,seq:number}|undefined
 const predictor=localPrediction()
 const steerArt=vehicleSteering(),treadArt=vehicleTreads()
 let motionSerial=0
@@ -420,7 +423,7 @@ function showSessionMenu(code:number,refreshRules=code===1000||code===4005||code
  $('start').style.display='flex';$('hud').hidden=true;mapInterface.hide();$('osmCredit').hidden=true;$('injuryHint').hidden=true
  $('info').textContent=code===1000?'Сеанс завершён. Можно войти снова.':code===4005?'Проверьте условия мира. Их уже задал другой игрок.':code===4004?'Проверьте профессию и код сборки.':code===4006?(party.active()?'Нет безопасной достижимой точки рядом с группой. Попробуйте позже или покиньте группу в меню «Группа» для обычного входа.':'Нет безопасной свободной точки появления. Попробуйте позже.'):code===4001?'Герой уже в игре или достигнут предел сервера. Попробуйте позже.':
   code===4002?'Район не найден. Проверьте точку на суше.':
-  code===4003?'Не удалось загрузить сохранение или снимок. Попробуйте позже.':code===4008?'Группа не готова: проверьте код и дождитесь друга в мире.':code===4007?'Ключ профиля района отсутствует или неверен. Используйте исходный браузер и HTTPS (или localhost); UUID не даёт доступ.':'Связь потеряна. Войдите снова.'
+  code===eventLaneClose?'Очередь игровых событий повреждена или переполнена. Повторите вход без экспериментального режима.':code===4003?'Не удалось загрузить сохранение или снимок. Попробуйте позже.':code===4008?'Группа не готова: проверьте код и дождитесь друга в мире.':code===4007?'Ключ профиля района отсутствует или неверен. Используйте исходный браузер и HTTPS (или localhost); UUID не даёт доступ.':'Связь потеряна. Войдите снова.'
  if(refreshRules&&!pageLeaving&&!document.hidden)void rules.refresh()
 }
 function cancelSession(){
@@ -458,7 +461,7 @@ $('enter').onclick=async()=>{
  const region=selected(),epoch=recovery.begin(),landing=readLanding(localStorage,region)
  // Capture the exact world/profile once. A retry never changes region, role or
  // permissions and never resends an old action/receipt/held input.
- const url=(location.protocol==='https:'?'wss://':'ws://')+location.host+'/play?region='+encodeURIComponent(region)+'&id='+id+'&build='+roster.code()+rules.query()+'&control=2&snapshot=1'+(poseEnabled?'&pose=1':'')+(flowEnabled?'&flow=1':'')+(predictionEnabled?'&motion=1':'')+(interestEnabled?'&aoi=1':'')+(corpseEnabled?'&corpses=1':'')+(proof?'&auth=1':'')+(party.active()?'&party=1':'')+(landing?'&landing='+encodeURIComponent(landing.id):'')
+ const url=(location.protocol==='https:'?'wss://':'ws://')+location.host+'/play?region='+encodeURIComponent(region)+'&id='+id+'&build='+roster.code()+rules.query()+'&control=2&snapshot=1'+(poseEnabled?'&pose=1':'')+(eventLaneEnabled?'&eventLane=1':'')+(flowEnabled?'&flow=1':'')+(predictionEnabled?'&motion=1':'')+(interestEnabled?'&aoi=1':'')+(corpseEnabled?'&corpses=1':'')+(proof?'&auth=1':'')+(party.active()?'&party=1':'')+(landing?'&landing='+encodeURIComponent(landing.id):'')
  connectSession(url,region,epoch,proof)
 }
 // Do not accept clicks until module initialization has installed the handler.
@@ -473,7 +476,8 @@ function connectSession(url:string,region:string,epoch:number,proof?:string){
  keys.clear();heldRepeats.reset();aiming=false;actions.close();bag=false;showMap=showFloor=false;scene=undefined;mapView.zoom=region===TRAINING?6:1;mapView.x=mapView.y=0;mapView.directions=undefined;mapView.hover=undefined
  $('hud').classList.remove('mapOpen')
  ac??=new AudioContext();ac.resume()
- const stream=newCues(),fx=contacts(ac,32-2-ambientLoopBudget-uiVoiceBudget),localSfx=sceneSfx(ac,(w,key,ang,cue)=>fx.play(w,key,ang,cue))
+ const discrete=eventLaneReader();let stream=newCues(),laneActive=false
+ const fx=contacts(ac,32-2-ambientLoopBudget-uiVoiceBudget),localSfx=sceneSfx(ac,(w,key,ang,cue)=>fx.play(w,key,ang,cue))
  const atmosphere=ambientAudio(ac,ambience.prefs()),listen=ambientReader()
  activeAtmosphere=atmosphere
  const motor=ac.createOscillator(),volume=ac.createGain()
@@ -496,7 +500,7 @@ function connectSession(url:string,region:string,epoch:number,proof?:string){
  function finish(code:number,refreshRules?:boolean){
   if(finished)return
   finished=true;window.clearInterval(heartbeat)
-  if(socket.readyState<2)try{socket.close(code===1000?1000:4000,code===1000?'Leaving':'Receive timeout')}catch{}
+  if(socket.readyState<2)try{socket.close(code===1000?1000:code===eventLaneClose?eventLaneClose:4000,code===1000?'Leaving':code===eventLaneClose?'Invalid event sequence':'Receive timeout')}catch{}
   motor.stop();volume.disconnect();localSfx.close();fx.close();atmosphere.close()
   if(activeAtmosphere===atmosphere)activeAtmosphere=undefined
   if(ws!==socket)return
@@ -519,6 +523,10 @@ function connectSession(url:string,region:string,epoch:number,proof?:string){
    retryTimer=undefined
    if(recovery.active(epoch))connectSession(url,region,epoch,proof)
   },retry.delay)
+ }
+ function rememberCues(tick:number,seq:number){
+  const prior=heardMemory?.epoch===epoch&&heardMemory.region===region?heardMemory:undefined
+  heardMemory={epoch,region,tick:Math.max(tick,prior?.tick??0),seq:Math.max(seq,prior?.seq??0)}
  }
  finishSession=finish
  ws.onmessage=e=>{
@@ -553,9 +561,30 @@ function connectSession(url:string,region:string,epoch:number,proof?:string){
   if(roadWorkshop.shown())roadWorkshop.fail(conflictText);else if(vanWorkshop.shown())vanWorkshop.fail(conflictText)
   return
  }
+ if(Object.hasOwn(packet,'eventBatches')){
+  const batches=laneActive?discrete.read(packet):undefined
+  if(!batches){finish(eventLaneClose);return}
+  for(const batch of batches){
+   const fresh=new Set(stream(batch.contacts.map(c=>c.cue)).map(c=>c.seq))
+   if(batch.contacts.some(c=>c.attacked&&fresh.has(c.cue.seq))){
+    pack.update(batch.hp,batch.tick,true);quickWheel.close();vanWorkshop.close(true);roadWorkshop.close(true);career.close()
+   }
+   for(const c of batch.contacts)if(fresh.has(c.cue.seq))fx.playPrepared(c.cue,angle,c.prepared)
+   if(fresh.size)rememberCues(batch.tick,Math.max(...fresh))
+  }
+  return
+ }
  const state=snapshots.read(packet)
  if(!state)return
  w=state as unknown as World&{roomCapacity?:number,inputAck?:number,motionGrant?:MotionGrant}
+ if(packet.eventLaneV1===1){
+  if(!eventLaneEnabled){finish(eventLaneClose);return}
+  if(!laneActive){
+   laneActive=true;discrete.start(w.t,w.events)
+   if(heardMemory?.epoch===epoch&&heardMemory.region===region&&w.t>=heardMemory.tick&&w.eventSerial>=heardMemory.seq)stream=newCues(heardMemory.seq)
+   else heardMemory=undefined
+  }else if(w.events.length){finish(eventLaneClose);return}
+ }else if(laneActive){finish(eventLaneClose);return}
  if(w.geo){
   if(!scene){ws.send(JSON.stringify({type:'MapRefresh'}));return}
   scene=bindScene(w,scene)
@@ -573,6 +602,7 @@ function connectSession(url:string,region:string,epoch:number,proof?:string){
  if(welcomed!==actor.vital.life){roster.sync(actor.profile);welcomed=actor.vital.life;send()}
  if(health.update(w))openHealth()
  const fresh=stream(w.events)
+ if(laneActive&&fresh.length)rememberCues(w.t,Math.max(...fresh.map(c=>c.seq)))
  const attacked=fresh.some(a=>a.type==='hurt'&&dist(a,actor)<.5&&a.level===actor.level)
  pack.update(actor.hp,w.t,attacked)
  if(attacked)quickWheel.close();else quickWheel.update()

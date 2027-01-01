@@ -4,7 +4,7 @@ import type {InterestMob,InterestBudget} from './interest.ts'
 type JsonObject=Record<string,any>
 const localKeys=['projectiles','events','fires','blood','insights','drops','inputAck','roomCapacity','motionGrant','fourthBed'] as const
 const interestKeys=['interestV1','interestGroup','interestBase','interestPatch','interestMobs'] as const
-const metaKeys=['snapshotV1','snapshotTick','snapshotBase','snapshotPatch',...interestKeys] as const
+const metaKeys=['snapshotV1','snapshotTick','snapshotBase','snapshotPatch',...interestKeys,'eventLaneV1'] as const
 const own=(o:object,k:string)=>Object.hasOwn(o,k)
 const keyframeTicks=100
 /** Exact composition of consecutive trusted server RFC6902 patches. Keep
@@ -41,7 +41,7 @@ export function roomSnapshots(){
  function reset(){history.clear();historyBytes=0;patchHistory.clear();patchBytes=0;previousTick=undefined;lastKeyframe=-Infinity}
  function remember(from:number,to:number,json:string){if(!chainEnabled||!chainRequested)return;const bytes=json.length*2;if(bytes>maxPatchBytes)return;patchHistory.set(from,{to,json,bytes});patchBytes+=bytes;while(patchHistory.size>maxHistory||patchBytes>maxPatchBytes){const key=patchHistory.keys().next().value!;patchBytes-=patchHistory.get(key)!.bytes;patchHistory.delete(key)}}
  function chained(from:number,to:number){if(!chainEnabled||!chainRequested)return;const parts:string[]=[];let cursor=from;for(let i=0;i<maxChain&&cursor<to;i++){const p=patchHistory.get(cursor);if(!p||p.to<=cursor||p.to>to)return;const body=p.json.slice(1,-1);if(body)parts.push(body);cursor=p.to}if(cursor===to)return '['+parts.join(',')+']'}
- function capture(commonPrefix:string,tick:number,enabled:boolean,interestEnabled=false,requestChain=true){
+ function capture(commonPrefix:string,tick:number,enabled:boolean,interestEnabled=false,requestChain=true,inspectPrimary?:(operations:ReturnType<typeof compare>)=>void){
   chainRequested=requestChain;if(!requestChain&&patchHistory.size){patchHistory.clear();patchBytes=0}
   if(!enabled){reset();return undefined}
   const current=JSON.parse(commonPrefix+'}') as JsonObject
@@ -73,6 +73,7 @@ export function roomSnapshots(){
    if(!source||alternatives>=maxAlternates){byBase.set(base,undefined);return undefined}
    alternatives++;stats.comparisons++
    const operations=compare(source.value,current,false),json=JSON.stringify(operations)
+   if(base===previousTick)inspectPrimary?.(operations)
    const prefix=start+json,result=prefix.length<full.length*.80?prefix:undefined
    byBase.set(base,result);operationsByBase?.set(base,operations)
    if(result&&base===previousTick)remember(base,tick,json)

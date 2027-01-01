@@ -11,7 +11,10 @@ import {disconnect,successor} from './survival/lifecycle.ts'
 import {decodeProfile} from './characters/creation.ts'
 import {pickBonus,staffInfo} from './characters/growth.ts'
 import {limited,type Profile} from './characters/catalog.ts'
-import {commonFrame,commonState,worldFrame} from './inventory/public.ts'
+import {commonFrame,commonState,worldFrame,recipientFrame} from './inventory/public.ts'
+import {audible} from './sound/propagation.ts'
+import {prepareContact} from './sound/contact.ts'
+import {EventLane,eventLaneClose,eventLaneRequested,criticalPresentation} from './network/event-lane.ts'
 import {localMotionGrant} from './network/local-motion-grant.ts'
 import {predictionBackoff,predictionDeadline} from './network/prediction-budget.ts'
 import {parkVan} from './worldgen/van-control.ts'
@@ -181,6 +184,8 @@ let lastWall=performance.now()
 const clients=new Map<import('ws').WebSocket,string>()
 const profileAccess=new WeakMap<import('ws').WebSocket,ProfileAccess>()
 const flowClients=new Map<import('ws').WebSocket,FrameFlow>()
+const eventClients=new Map<import('ws').WebSocket,EventLane>()
+let criticalPresentationTick=-Infinity
 const compactClients=new WeakSet<import('ws').WebSocket>()
 const poseClients=new Set<import('ws').WebSocket>()
 const interestClients=new Set<import('ws').WebSocket>()
@@ -237,6 +242,7 @@ function join(ws:import('ws').WebSocket,req:import('node:http').IncomingMessage,
  if(url.searchParams.get('snapshot')==='1'&&process.env.ROTLINE_SNAPSHOT_DELTA!=='0'){
   compactClients.add(ws)
   if(poseRequested(url.searchParams,process.env.ROTLINE_POSE_VECTOR==='1'))poseClients.add(ws)
+  if(eventLaneRequested(url.searchParams,process.env.ROTLINE_EVENT_LANE==='1'))eventClients.set(ws,new EventLane())
   if(url.searchParams.get('flow')==='1'&&url.searchParams.get('control')==='2'&&process.env.ROTLINE_FRAME_FLOW!=='0')flowClients.set(ws,new FrameFlow())
   if(scene&&w.geo&&url.searchParams.get('aoi')==='1'&&process.env.ROTLINE_INTEREST_AOI!=='0')interestClients.add(ws)
  }
@@ -408,7 +414,7 @@ function join(ws:import('ws').WebSocket,req:import('node:http').IncomingMessage,
   return
  }
  })
- ws.once('close',()=>{if(clients.get(ws)!==id)return;parties.disconnect(ws);flowClients.delete(ws);poseClients.delete(ws);interestClients.delete(ws);interestSent.delete(ws);if(interestClients.size<2)interests.reset();if(motionClients.delete(ws))motionClientCount--;stopInventory(w,id);disconnect(w,id);clients.delete(ws);inputs.delete(id);p.online=false;p.aiming=false;p.wake=0;delete p.job;delete p.push;w.offers=w.offers.filter(o=>o.from!==id&&o.to!==id);dropCargo(w,id);if(w.driver===id)w.driver='';save();if(!clients.size)rooms.delete(key)})
+ ws.once('close',()=>{if(clients.get(ws)!==id)return;parties.disconnect(ws);flowClients.delete(ws);eventClients.delete(ws);poseClients.delete(ws);interestClients.delete(ws);interestSent.delete(ws);if(interestClients.size<2)interests.reset();if(motionClients.delete(ws))motionClientCount--;stopInventory(w,id);disconnect(w,id);clients.delete(ws);inputs.delete(id);p.online=false;p.aiming=false;p.wake=0;delete p.job;delete p.push;w.offers=w.offers.filter(o=>o.from!==id&&o.to!==id);dropCargo(w,id);if(w.driver===id)w.driver='';save();if(!clients.size)rooms.delete(key)})
 }
 function step(){
  if(!inputs.size)return
@@ -472,7 +478,8 @@ function step(){
   if(compactClients.has(ws)){compactEnabled=true;break}
  }
  const msg=publicState?ordinaryNeeded||!projectedPose?JSON.stringify(publicState).slice(0,-1):'':commonFrame(w)
- const snapshot=snapshots.capture(msg,w.t,compactEnabled,interestClients.size>1,flowClients.size>0)
+ const snapshot=snapshots.capture(msg,w.t,compactEnabled,interestClients.size>1,flowClients.size>0,eventClients.size?ops=>{if(criticalPresentation(ops))criticalPresentationTick=w.t}:undefined)
+ if(eventClients.size&&!snapshot?.compact)criticalPresentationTick=w.t
  const poseSnapshot=projectedPose?(poseSnapshots??=roomSnapshots()).capture(projectedPose.common,w.t,true,false,false):undefined
  if(!poseSnapshot)poseSnapshots=undefined
  // A nonfinite/missing underlying coordinate cannot be represented. Send
@@ -510,7 +517,15 @@ function step(){
     if(typeof writable==='number'){profiler.sample('socketWritableBytes',writable);profiler.sample('socketSenderBytes',Math.max(0,queued-writable))}
    }
   }
-  if(ws.readyState!==1||ws.bufferedAmount>=65536)continue
+  const lane=eventClients.get(ws)
+  if(ws.readyState!==1)continue
+  if(lane?.established){
+   const laneAt=profiler?performance.now():0,actor=w.players[id],cues=audible(w,id)
+   const result=lane.collect(w.t,actor.hp,cues,c=>prepareContact(w,id,c),c=>c.type==='hurt'&&Math.hypot(c.x-actor.x,c.y-actor.y)<.5&&c.level===actor.level)
+   if(profiler){profiler.sample('laneObserveMs',performance.now()-laneAt);profiler.sample('laneCollected',result.count);profiler.sample('laneQueueBytes',lane.bytes)}
+   if(!result.ok){profiler?.sample('laneOverflow',1);ws.close(eventLaneClose,'Reliable event backlog');continue}
+  }
+  if(ws.bufferedAmount>=65536){if(lane)profiler?.sample('laneSocketBlocked',1);continue}
   const access=profileAccess.get(ws)
   if(access){ws.send(JSON.stringify({profileAccess:access}));profileAccess.delete(ws)}
   const input=inputs.get(id)!
@@ -548,6 +563,20 @@ function step(){
   }
   const flow=flowClients.get(ws)
   if(flow){profiler?.sample('flowPending',flow.pending());if(!flow.canSend()){profiler?.sample('flowSkipped',1);continue}}
+  const deltaAck=applied.get(ws)
+  // Keep the original ancillary packets first. Discrete observed contacts
+  // are sent reliably and independently of the replaceable latest state.
+  let projectedRecipient:ReturnType<typeof recipientFrame>|undefined
+  let laneState:Parameters<EventLane['sent']>[0]|undefined
+  if(lane){
+   const pending=lane.take()
+   if(pending){ws.send(pending.packet,error=>{if(error){profiler?.sample('laneSendError',1);ws.close(eventLaneClose,'Reliable event send failed')}});if(profiler){const bytes=Buffer.byteLength(pending.packet);profiler.wire(bytes);profiler.sample('laneBytes',bytes);profiler.sample('laneSentCues',pending.count);profiler.sample('laneBatches',pending.batches)}}
+   projectedRecipient=recipientFrame(w,id,lane.established?[]:undefined)
+   laneState={tick:w.t,ack:deltaAck,signature:projectedRecipient.left+projectedRecipient.right,projectiles:projectedRecipient.projectiles,hp:w.players[id].hp}
+   const previous=snapshotSent.get(ws),reason=lane.reason({...laneState,criticalTick:previous===undefined?w.t:criticalPresentationTick,privateScreen:screen.health||screen.open||screen.journal||!!screen.waiting.size})
+   profiler?.sample(`laneReason.${reason}`,1)
+   if(reason==='coalesce'){profiler?.sample('laneCoalesced',1);continue}
+  }
   const vector=poseClients.has(ws)
   const delta=compactClients.has(ws)&&(vector?poseSnapshot:snapshot)
   let prefix=vector&&poseFallback?poseFallback:msg
@@ -562,14 +591,15 @@ function step(){
     else interestSent.delete(ws)
    }else prefix=delta.compactFor(tick)??delta.full
   }
-  const ack=applied.get(ws),grantAt=deadline!==undefined&&motionClients.has(ws)?performance.now():Infinity
+  const ack=deltaAck,grantAt=deadline!==undefined&&motionClients.has(ws)?performance.now():Infinity
   const motion=deadline!==undefined&&grantAt<deadline&&grantAt-(heartbeatAt.get(ws)??-Infinity)<250?localMotionGrant(w,id,input,ack,graspTargets):undefined
-  const frame=worldFrame(w,id,prefix,ack,roomCapacity,motion)
+  const frame=worldFrame(w,id,prefix,ack,roomCapacity,motion,projectedRecipient,!!lane)
   if(profiler){profiler.sample('frame',performance.now()-frameStart);profiler.wire(Buffer.byteLength(frame))}
   if(profiler&&ack!==undefined&&ackSent?.get(ws)!==ack){const at=ackAt?.get(ws);if(at!==undefined)profiler.sample('inputToFrame',performance.now()-at);ackSent?.set(ws,ack)}
-  if(profileCauses){
-   const sendAt=performance.now()
-   ws.send(frame,error=>{profiler!.sample('worldSendCallbackMs',performance.now()-sendAt);if(error)profiler!.sample('worldSendCallbackError',1)})
+  if(lane&&laneState){if(!lane.established)lane.initialize(projectedRecipient!.events);lane.sent(laneState)}
+  if(profileCauses||lane){
+   const sendAt=profileCauses?performance.now():0
+   ws.send(frame,error=>{lane?.settled();if(lane&&error){profiler?.sample('laneSendError',1);ws.close(eventLaneClose,'Latest state send failed')}if(profileCauses){profiler!.sample('worldSendCallbackMs',performance.now()-sendAt);if(error)profiler!.sample('worldSendCallbackError',1)}})
   }else ws.send(frame)
   flow?.sent(w.t)
   if(delta)snapshotSent.set(ws,w.t)
