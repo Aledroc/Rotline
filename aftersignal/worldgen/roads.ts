@@ -141,8 +141,11 @@ export function roadNetwork(roads:Road[]){
   }
  }
  /** Connect points in the middle of lanes, respecting the direction at both ends. */
- function betweenPoints(a:XY,b:XY,policy:Travel,levelA=0,levelB=0,max=120){
-  const first=closest(a,levelA,policy,max),last=closest(b,levelB,policy,max)
+ function betweenPoints(a:XY,b:XY,policy:Travel,levelA=0,levelB=0,max=120,local?:{startLane?:string,endLane?:string,maxNodes?:number}){
+  // Optional actual lane anchors / bounded search for local AI. Existing
+  // player cartography and road routing retain their original defaults.
+  const anchor=(p:XY,level:number,id?:string)=>{if(!id)return closest(p,level,policy,max);const lane=byLane.get(id);if(!lane||lane.level!==level||!allowed(lane,policy))return;const q=nearest(p,lane),d=distance(p,q);if(d>max)return;return {lane,p:q,distance:d,id:distance(q,lane.a)<=distance(q,lane.b)?lane.from:lane.to}}
+  const first=anchor(a,levelA,local?.startLane),last=anchor(b,levelB,local?.endLane)
   if(!first||!last)return
   const p=first.p,q=last.p,start=first.lane,end=last.lane
   const options:Route[]=[]
@@ -165,9 +168,11 @@ export function roadNetwork(roads:Road[]){
    if(one&&distance(q,exit)>.01&&(to===end.from?end.oneway<0:end.oneway>0))continue
    ends.set(to,distance(q,exit))
   }
-  while(queue.heap.length){
+  let expanded=0
+  while(queue.heap.length&&expanded<(local?.maxNodes??Infinity)){
    const {value:{node,cost}}=queue.pop()
    if(cost!==costs.get(node))continue
+   expanded++
    if(ends.has(node)){
     const points=[q,positions.get(node)!],ids=[end.id]
     let cursor=node

@@ -25,7 +25,7 @@ import {body,zones,vital,settlement,defaultRules,type Remains,type Rules} from '
 import {wound,bleed} from './survival/trauma.ts'
 import {emit,type Cue} from './sound/events.ts'
 import {hear,type SoundStep} from './sound/propagation.ts'
-import {direction as infectedDirection} from './infected/navigation.ts'
+import {direction as infectedDirection,followingDeckRoute} from './infected/navigation.ts'
 import {detect,createSenseRoster,type Sight} from './infected/perception.ts'
 import {followStock,populate,releaseStock,type Origin} from './infected/origin.ts'
 import {call,pace,type Form} from './infected/forms.ts'
@@ -87,7 +87,7 @@ import {advanceVanElectrical,batteryFailure,electricalStalled} from './worldgen/
 import {advanceVanCooling,vanHeatLocked} from './worldgen/van-cooling.ts'
 import {boardVan,boardPassenger,passengerReason,driveVan,leaveVan,parkVan,vanExitPoint,vanCrankToken,vanCrankPrompt} from './worldgen/van-control.ts'
 import {driveRoad,parkRoad,roadInteraction,spawnRoadVehicles,roadCrankToken,roadCrankPrompt} from './worldgen/road-control.ts'
-import {roadSeat,type RoadVehicle} from './worldgen/road-vehicle-state.ts'
+import {roadSeat,sameDeck,type RoadVehicle} from './worldgen/road-vehicle-state.ts'
 import {roleName} from './worldgen/roles.ts'
 import {stream} from './worldgen/spatial.ts'
 import type {RegionStream} from './worldgen/sync.ts'
@@ -479,7 +479,7 @@ export function action(w:World,id:string,key:string,aim:Point,head=false,zone?:H
  }
  if(key==='KeyL'){observe(w,id);return}
  if(key==='KeyT'&&beginSleep(w,id)){emit(w,{x:p.x,y:p.y,level:p.level,track:p.track,t:w.t,type:'use',action:'rest',radius:2});return}
- function sound(type:string,pos:Point=p,radius?:number,action?:string){emit(w,{x:pos.x,y:pos.y,type,t:w.t,level:p.level,radius,...(action?{action}:{})})}
+ function sound(type:string,pos:Point=p,radius?:number,action?:string){emit(w,{x:pos.x,y:pos.y,type,t:w.t,level:p.level,...(pos===p&&p.track?{track:p.track}:{}),radius,...(action?{action}:{})})}
  if(key==='KeyE'){const a=chosenInteraction(w,id,expectedContext);if(a){const seated=inAnyVehicle(w,id);a.run();if(!('intent' in a)&&!anyHoodToken(a.context)&&!anyRoadPanelToken(a.context)&&!roadCrankToken(a.context)&&!vanCrankToken(a.context)&&!beltToken(a.context)){const after=inAnyVehicle(w,id);sound('use',p,seated!==after?3:undefined,seated!==after?(after?'vehicle-enter':'vehicle-exit'):undefined)}}}
  if(w.power&&withinReach(w,p,w.sites[0])){
  const c=w.campaign
@@ -938,7 +938,7 @@ export function tick(w:World,inputs:Map<string,Input>,detail?:SimDetail){
  if(detail)detail.mobPassage+=performance.now()-passageStart
  if(passage?.advanced)continue
  if(!p&&!passage?.point&&w.geo)reachedSound(w,z)
- const remembered=z.heard&&z.heard.until>w.t&&(z.heard.seq!==z.sight?.investigatedSeq||z.heard.gate||z.heard.steps||z.heard.finishPortal||z.heard.nextLevel!==undefined)&&dist(z,z.heard)>.85?z.heard:undefined
+ const remembered=z.heard&&z.heard.until>w.t&&(z.heard.seq!==z.sight?.investigatedSeq||z.heard.gate||z.heard.steps||z.heard.finishPortal||z.heard.nextLevel!==undefined)&&(dist(z,z.heard)>.85||!sameDeck(z,z.heard))?z.heard:undefined
  const legacy=!w.geo&&w.noise.end>w.t&&(w.noise.level??0)===(z.level??0)&&dist(w.noise,z)<28?w.noise:undefined
  const search=!p&&!remembered&&w.geo?(searchLastSeen(w,z)??(!passage?.point?searchHeard(w,z):undefined)):undefined
  const q=w.geo?p??passage?.point??remembered??search:legacy??p
@@ -949,7 +949,7 @@ export function tick(w:World,inputs:Map<string,Input>,detail?:SimDetail){
  if(q===p&&!z.cool&&!z.arms?.every(damage=>damage>=45)&&dist(z,p)<=1.25&&visible(w,z,p,false)){
  const dx=p.x-z.x,dy=p.y-z.y,len=Math.hypot(dx,dy)
  z.strike={start:w.t,target:focus!,x:len?dx/len:1,y:len?dy/len:0,hit:false}
- }else if(dist(z,q)>(passage?.point===q ? .16 : .85)){
+ }else if(dist(z,q)>(passage?.point===q ? .16 : .85)||!sameDeck(z,q)){
   const beforeX=z.x,beforeY=z.y
   const pathStart=detail?performance.now():0
   const heading=infectedDirection(w,z,q)
@@ -957,7 +957,7 @@ export function tick(w:World,inputs:Map<string,Input>,detail?:SimDetail){
    // Build once, only when ordinary movement needs the local neighborhood.
    // Physical window/stair/door routes, tracked lanes and single bodies retain
    // the original heading; dynamic crowd spacing never changes their state.
-   const separate=w.geo&&w.mobs.length>1&&!z.track&&!passage?.point&&!(z.heard?.gate&&z.heard.until>w.t)
+   const separate=w.geo&&w.mobs.length>1&&!z.track&&!followingDeckRoute(z)&&!passage?.point&&!(z.heard?.gate&&z.heard.until>w.t)
    if(separate)crowd??=crowdGrid(w.mobs)
    move(w,z,separate&&crowd?crowdHeading(w,crowd,z,heading):heading,pace(w,z,!!p))
   }

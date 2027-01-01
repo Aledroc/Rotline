@@ -9,6 +9,6 @@ export function alertGroup(w:World,source:Mob){
  for(const mob of w.mobs){
   if(mob===source||mob.populationGroup!==group||dist(mob,source)>12||
    mob.heard&&mob.heard.until>w.t||!visible(w,mob,source))continue
-  mob.heard={x:source.x,y:source.y,level:source.level??0,until:w.t+100,seq:0}
+  mob.heard={x:source.x,y:source.y,level:source.level??0,...(source.track?{track:{...source.track}}:{}),until:w.t+100,seq:0}
  }
 }

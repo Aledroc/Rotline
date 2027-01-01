@@ -7,6 +7,7 @@ import {around,between,distance,type XY} from '../worldgen/spatial.ts'
 import {axis,inShape,intersects,leftNormal,offset,turn} from '../worldgen/shape.ts'
 import {windowBoardHealth,isOpen,levelOf,planAt,pointOf,sceneOf,type Piece,type Plan,type Position,type Scene} from '../worldgen/scene.ts'
 import type {Cue} from './events.ts'
+import {trackedLane} from '../worldgen/transport.ts'
 
 export const radii:Record<string,number>={
  step:5,glass:32,suspension:8,tyrePuncture:8,motor:18,horn:80,call:45,noise:28,shot:58,crack:26,hit:7,push:5,
@@ -294,7 +295,11 @@ export function hear(w:World,cue:Cue,listener:Position,followSameFloor=false){
   source={scene,origin:{x:cue.x,y:cue.y,level:levelOf(cue),space:planAt(scene,cue)?.id??'',stable:true}}
   sources.set(cue,source)
  }
- return propagate(w,cue,listener,loudness(cue),source.origin,followSameFloor)
+ const arrival=propagate(w,cue,listener,loudness(cue),source.origin,followSameFloor)
+ // Only an already measured DIRECT source may carry its real deck receipt;
+ // never reveal the source lane behind a wall/portal or invent a crossing.
+ if(arrival&&!arrival.gate&&!arrival.steps&&cue.track&&Math.hypot(arrival.x-cue.x,arrival.y-cue.y)<1e-6&&trackedLane(scene,cue))return {...arrival,track:{...cue.track}}
+ return arrival
 }
 const arrivals=new WeakMap<Cue,Map<string,Cue|null>>()
 export function audible(w:World,id:string){
@@ -308,8 +313,8 @@ export function audible(w:World,id:string){
    if(!a)map.set(id,null)
    else{
     const {x,y,level,cost,loss}=a
-    const {emitter,...publicCue}=cue
-    map.set(id,{...publicCue,x,y,level,cost,loss,radius:loudness(cue),indirect:!!a.gate||cost>distance(cue,w.players[id])+3.01})
+    const {emitter,track:_sourceTrack,...publicCue}=cue
+    map.set(id,{...publicCue,x,y,level,...(a.track?{track:a.track}:{}),cost,loss,radius:loudness(cue),indirect:!!a.gate||cost>distance(cue,w.players[id])+3.01})
    }
   }
   const event=map.get(id)

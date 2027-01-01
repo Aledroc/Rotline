@@ -40,7 +40,7 @@ export function trackProgress(w:World,id:string,x:number,y:number,car:boolean,sp
  const loaded=p.carry.massG>p.carry.comfortG*.5||p.carry.cart||w.campaign.carrier===id||p.bag.clinic_12>0
  if(oldStep!==Math.floor(m.step*2)){
   const noise=stepNoise(p,sprint,m.crouch>.5,!!loaded)
-  emit(w,{x:p.x,y:p.y,level:p.level,type:'step',t:w.t,radius:noise})
+  emit(w,{x:p.x,y:p.y,level:p.level,track:p.track,type:'step',t:w.t,radius:noise})
  }
  if(!loaded){
   delete b.walkFrom;b.distance=0;return

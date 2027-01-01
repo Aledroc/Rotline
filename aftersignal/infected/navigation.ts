@@ -2,6 +2,8 @@ import type {Mob,Point,World} from '../sim.ts'
 import {distance,stream} from '../worldgen/spatial.ts'
 import {passageRevision,sceneOf,traversable,type Position,type Scene} from '../worldgen/scene.ts'
 import {findRoute} from '../worldgen/route.ts'
+import {clearDeckRoute,deckDirection,possibleWaterRoute} from './bridge-route.ts'
+export {followingDeckRoute} from './bridge-route.ts'
 
 type Route={target:Position,points:Point[],next:number,until:number}
 const routes=new WeakMap<Mob,Route>()
@@ -24,7 +26,13 @@ export function direction(w:World,m:Mob,target:Position):Point|undefined{
  const scene=sceneOf(w)
  if(!scene)return {x:target.x-m.x,y:target.y-m.y}
  if((target.level??0)!==(m.level??0))return
- if(traversable(scene,w,m,target))return {x:target.x-m.x,y:target.y-m.y}
+ if(!m.track&&!target.track&&traversable(scene,w,m,target)){clearDeckRoute(m);return {x:target.x-m.x,y:target.y-m.y}}
+ // Direct tracked XY visibility is not an actual connected lane route.
+ // Reuse the native foot graph only for genuine decks or obstructing water.
+ if(m.track||target.track||possibleWaterRoute(scene,m,target)){
+  const heading=deckDirection(w,scene,m,target,routePeriod(w,m));if(heading)return heading
+  if(m.track||target.track)return
+ }
  // A heard opening can lie inside the wall itself. Prefer the closest
  // reachable point on the listener's side when the straight approach is clear.
  if(!traversable(scene,w,target,target)){

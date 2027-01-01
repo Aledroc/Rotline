@@ -1,6 +1,9 @@
 import {dist,type Mob,type World} from '../sim.ts'
 import {localWalls,pointOf,sceneOf,traversable,type Position} from '../worldgen/scene.ts'
 import {stream} from '../worldgen/spatial.ts'
+import {sameDeck} from '../worldgen/road-vehicle-state.ts'
+import {trackedLane} from '../worldgen/transport.ts'
+import {nearest,axis,offset} from '../worldgen/shape.ts'
 
 /** Search only around the last position actually seen; never consult the target's
  * current position. Points are real, accessible openings or nearby ground. */
@@ -8,7 +11,7 @@ export function search(w:World,m:Mob):Position|undefined{
  const sight=m.sight,last=sight?.last,scene=sceneOf(w)
  if(!sight||!last||!scene)return
  if((last.level??0)!==(m.level??0))return
- if(!sight.search&&dist(m,last)>.85){
+ if(!sight.search&&(dist(m,last)>.85||!sameDeck(m,last))){
   // Avoid retaining an unreachable memory indefinitely after the original window.
   if(w.t>last.until+1200){delete sight.last;return}
   return last
@@ -33,7 +36,8 @@ export function search(w:World,m:Mob):Position|undefined{
    if(candidates.length>=6)break
   }
   // Outdoors, or where no exit is reachable, check nearby accessible ground.
-  if(!candidates.length)for(let i=0;i<8;i++){
+  if(!candidates.length&&m.track){const lane=trackedLane(scene,m);if(lane){const u=axis(lane.a,lane.b);for(const d of [-3,3]){const point={...nearest(offset(last,u,d),lane),level:m.level??0,track:{...m.track}};if(dist(m,point)>.85&&traversable(scene,w,m,point))candidates.push(point)}}}
+  if(!candidates.length&&!m.track)for(let i=0;i<8;i++){
    const angle=i*Math.PI/4,point={x:last.x+Math.cos(angle)*3,y:last.y+Math.sin(angle)*3,level:m.level??0}
    if(traversable(scene,w,m,point))candidates.push(point)
   }

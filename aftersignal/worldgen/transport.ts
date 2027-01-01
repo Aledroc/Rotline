@@ -15,10 +15,17 @@ export function streetsOf(scene:Scene){
  }
  return graph
 }
-const raised=(l:Lane)=>!!l.level||l.za!==l.zb||l.bridge||l.tunnel
+export const raised=(l:Lane)=>!!l.level||l.za!==l.zb||l.bridge||l.tunnel
 const widthAt=(lane:Lane,padding:number)=>lane.width/2-padding
 const fits=(lane:Lane,q:XY,padding:number)=>widthAt(lane,padding)>=0&&distance2(q,lane.a,lane.b)<=widthAt(lane,padding)**2
-const trackOf=(lane:Lane):Track=>({lane:lane.id,deck:lane.level||lane.za||lane.zb||(lane.tunnel?-1:1)})
+export const trackOf=(lane:Lane):Track=>({lane:lane.id,deck:lane.level||lane.za||lane.zb||(lane.tunnel?-1:1)})
+/** Validate an actual native deck receipt against its immutable lane and
+ * current physical position. No new track is granted by this query. */
+export function trackedLane(scene:Scene,p:Position){
+ if(!p.track||(p.level??0)!==0)return
+ const lane=streetsOf(scene).byLane.get(p.track.lane)
+ return lane&&raised(lane)&&trackOf(lane).deck===p.track.deck&&fits(lane,p,0)?lane:undefined
+}
 const goingIn=(lane:Lane,from:XY,to:XY,end:'a'|'b')=>{
  const start=lane[end],other=end==='a'?lane.b:lane.a
  const u=(other.x-start.x)*(to.x-from.x)+(other.y-start.y)*(to.y-from.y)

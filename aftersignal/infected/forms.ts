@@ -27,11 +27,11 @@ export function pace(w:World,m:Mob,chasing:boolean){
 export function call(w:World,m:Mob,detected:boolean){
  if(m.form!=='caller')return
  if(m.callAt&&w.t>=m.callAt){
-  emit(w,{x:m.x,y:m.y,level:m.level,t:w.t,type:'call',radius:45,emitter:identifyMob(w,m)})
+  emit(w,{x:m.x,y:m.y,level:m.level,track:m.track,t:w.t,type:'call',radius:45,emitter:identifyMob(w,m)})
   delete m.callAt
  }
  if(detected&&!m.callAt&&w.t>=(m.callReady??0)){
   m.callAt=w.t+20;m.callReady=w.t+360
-  emit(w,{x:m.x,y:m.y,level:m.level,t:w.t,type:'breath',radius:8,emitter:identifyMob(w,m)})
+  emit(w,{x:m.x,y:m.y,level:m.level,track:m.track,t:w.t,type:'breath',radius:8,emitter:identifyMob(w,m)})
  }
 }

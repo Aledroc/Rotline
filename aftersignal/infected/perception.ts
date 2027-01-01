@@ -21,10 +21,10 @@ function stationaryMemo(w:World,m:Mob){
  }else stationaryMemos.set(m,{world:w,scene,geo:w.geo,changes:w.geo.changes,revision,x:m.x,y:m.y,level,deck,tracked})
 }
 function exactVisible(w:World,m:Mob,p:Position,d:number,dx:number,dy:number,id:string,memo?:StationaryMemo,geometry?:VisionMemo){
- if(!memo)return visible(w,m,p,true,geometry)||visible(w,m,d?{x:p.x-dy/d*.22,y:p.y+dx/d*.22,level:p.level}:p,true,geometry)
+ if(!memo)return visible(w,m,p,true,geometry)||visible(w,m,d?{x:p.x-dy/d*.22,y:p.y+dx/d*.22,level:p.level,track:p.track}:p,true,geometry)
  const rows=memo.rows??=new Map(),old=rows.get(id),level=p.level??0,deck=p.track?.deck??0,tracked=!!p.track
  if(old&&old.x===p.x&&old.y===p.y&&old.level===level&&old.deck===deck&&old.tracked===tracked)return old.seen
- const seen=visible(w,m,p,true,geometry)||visible(w,m,d?{x:p.x-dy/d*.22,y:p.y+dx/d*.22,level:p.level}:p,true,geometry)
+ const seen=visible(w,m,p,true,geometry)||visible(w,m,d?{x:p.x-dy/d*.22,y:p.y+dx/d*.22,level:p.level,track:p.track}:p,true,geometry)
  if(old)Object.assign(old,{x:p.x,y:p.y,level,deck,tracked,seen})
  else if(rows.size<stationaryLimit)rows.set(id,{x:p.x,y:p.y,level,deck,tracked,seen})
  return seen
@@ -115,7 +115,7 @@ export function detect(w:World,m:Mob,players=Object.entries(w.players),roster?:S
  if(focus){
   const p=w.players[focus]
   delete state.search;delete state.soundSearch
-  state.last={x:p.x,y:p.y,level:p.level,until:w.t+200}
+  state.last={x:p.x,y:p.y,level:p.level,...(p.track?{track:{...p.track}}:{}),until:w.t+200}
  }
  return focus
 }

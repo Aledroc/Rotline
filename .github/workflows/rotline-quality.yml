@@ -36,22 +36,23 @@ jobs:
           if ! probe; then npx playwright install-deps chromium; probe; fi
       - name: Scenario 1 - build
         run: npm run build && node assets.mjs
-      - name: Scenario 2 - native real OSM occupied ground reveal and unchanged ordinary clipping/cutaway
+      - name: Scenario 2 - actual OSM native bridge, closure and private deck receipt, existing navigation and same-runner 120 infected profile
         run: |
           set -o pipefail
-          node --test tests/camera-cut.test.ts tests/vehicle-house-depth.test.ts tests/exterior-stack.test.ts
-          node tools/test-occupied-vehicle-ghost-raster.mjs
-      - name: Scenario 3 - paired actual same real OSM occupied ghost facade old and new; opposite view, passenger, real travel, interior
+          node --test tests/infected-bridge.test.ts tests/infected-navigation.test.ts tests/infected-search.test.ts tests/propagation.test.ts
+          candidate="$PWD"
+          git -C .. worktree add --detach "${RUNNER_TEMP}/rotline-bridge-baseline" e4eb8072834e605909824d2baa9f2114ae286468
+          ln -s "$PWD/node_modules" "${RUNNER_TEMP}/rotline-bridge-baseline/aftersignal/node_modules"
+          cp tests/infected-bridge-fixture.ts "${RUNNER_TEMP}/rotline-bridge-baseline/aftersignal/tests/"
+          cp tools/profile-infected-bridge.mjs "${RUNNER_TEMP}/rotline-bridge-baseline/aftersignal/tools/"
+          ( cd "${RUNNER_TEMP}/rotline-bridge-baseline/aftersignal"; ROTLINE_BRIDGE_VARIANT=old ROTLINE_BRIDGE_REPORT="${RUNNER_TEMP}/rotline-bridge-old.json" node tools/profile-infected-bridge.mjs )
+          ROTLINE_BRIDGE_VARIANT=new ROTLINE_BRIDGE_REPORT="${RUNNER_TEMP}/rotline-bridge-new.json" node tools/profile-infected-bridge.mjs
+      - name: Scenario 3 - real Chromium two native players and actual infected pedestrian bridge travel, private track and genuine far-bank exits
         run: |
           export WEBVIEW=$(node --input-type=module -e "import {chromium} from 'playwright'; console.log(chromium.executablePath())")
           test -x "$WEBVIEW"
           mkdir -p "${RUNNER_TEMP}/rotline-screens"
-          candidate="$PWD"
-          git -C .. worktree add --detach "${RUNNER_TEMP}/rotline-ghost-baseline" b2820756325544af3a026cf29d82fbde2c6ff2fa
-          ln -s "$PWD/node_modules" "${RUNNER_TEMP}/rotline-ghost-baseline/aftersignal/node_modules"
-          ( cd "${RUNNER_TEMP}/rotline-ghost-baseline/aftersignal"; npm run build; NODE_ENV=production ROTLINE_GHOST_VARIANT=old ROTLINE_GHOST_REPORT="${RUNNER_TEMP}/rotline-ghost-old.json" MAP_OUT="${RUNNER_TEMP}/rotline-screens" node "$candidate/tools/test-occupied-vehicle-ghost-browser.mjs" )
-          NODE_ENV=production ROTLINE_GHOST_VARIANT=new ROTLINE_GHOST_REPORT="${RUNNER_TEMP}/rotline-ghost-new.json" MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-occupied-vehicle-ghost-browser.mjs
-          node tools/compare-occupied-vehicle-ghost.mjs "${RUNNER_TEMP}/rotline-ghost-old.json" "${RUNNER_TEMP}/rotline-ghost-new.json"
+          NODE_ENV=production MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-infected-bridge-browser.mjs
       - name: Preserve tracked development source for recovery
         run: git -C .. archive --format=zip --output="${RUNNER_TEMP}/rotline-source.zip" HEAD aftersignal AGENTS.md .agents/skills
       - uses: actions/upload-artifact@v4
