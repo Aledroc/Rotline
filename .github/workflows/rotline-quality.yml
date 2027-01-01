@@ -36,18 +36,17 @@ jobs:
           if ! probe; then npx playwright install-deps chromium; probe; fi
       - name: Scenario 1 - build
         run: npm run build
-      - name: Scenario 2 - exact raw path attribution and same-runner single versus bounded actual generators
+      - name: Scenario 2 - exact structural vectors and compressed actual captured native frames
         run: |
-          node --test tests/profile-packet-paths.test.mjs tests/snapshot-delta.test.ts
-          # Identical native protocol, fixture, input timing and worker reader.
-          ROTLINE_PROFILE_PEER_GROUP=0 ROTLINE_PROFILE_COUNTS=16,32,64 node tools/profile-distributed-fleet.mjs | tee "${RUNNER_TEMP}/rotline-profile-distributed-single.log"
-          ROTLINE_PROFILE_PEER_GROUP=16 ROTLINE_PROFILE_COUNTS=16,32,64 node tools/profile-distributed-fleet.mjs | tee "${RUNNER_TEMP}/rotline-profile-distributed-bounded.log"
-      - name: Scenario 3 - actual native four-profile representative fleet survival scene
+          node --test tests/pose-vector-micro.test.mjs tests/snapshot-delta.test.ts
+          ROTLINE_CAPTURE_DIR="${RUNNER_TEMP}/rotline-pose-capture" ROTLINE_PROFILE_PEER_GROUP=16 ROTLINE_PROFILE_COUNTS=16,32 node tools/profile-distributed-fleet.mjs | tee "${RUNNER_TEMP}/rotline-profile-pose-capture.log"
+          node tools/test-position-vector-capture-micro.mjs "${RUNNER_TEMP}/rotline-pose-capture" | tee "${RUNNER_TEMP}/rotline-profile-pose-micro.log"
+      - name: Scenario 3 - actual native position and authoritative delayed input release
         run: |
           export WEBVIEW=$(node --input-type=module -e "import {chromium} from 'playwright'; console.log(chromium.executablePath())")
           test -x "$WEBVIEW"
           mkdir -p "${RUNNER_TEMP}/rotline-screens"
-          NODE_ENV=production ROTLINE_OSM_ENDPOINT=off MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-fleet-stress-browser.mjs
+          NODE_ENV=production ROTLINE_OSM_ENDPOINT=off ROTLINE_PLAYTEST_LATENCY=150 MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-prediction-visual.mjs
       - name: Preserve tracked development source for recovery
         run: git -C .. archive --format=zip --output="${RUNNER_TEMP}/rotline-source.zip" HEAD aftersignal AGENTS.md .agents/skills
       - uses: actions/upload-artifact@v4
@@ -58,6 +57,7 @@ jobs:
             ${{ runner.temp }}/rotline-profile-*.log
             ${{ runner.temp }}/rotline-profile-detail.log
             ${{ runner.temp }}/rotline-screens
+            ${{ runner.temp }}/rotline-pose-capture
             ${{ runner.temp }}/rotline-source.zip
           if-no-files-found: warn
           retention-days: 7

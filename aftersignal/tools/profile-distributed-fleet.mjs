@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import {mkdtempSync,writeFileSync,readFileSync,existsSync,rmSync} from 'node:fs'
+import {mkdtempSync,writeFileSync,readFileSync,existsSync,rmSync,mkdirSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {fileURLToPath} from 'node:url'
@@ -17,6 +17,7 @@ import {makeFleetStress,fleetRegion} from '../tests/fleet-stress-fixture.ts'
 const counts=(process.env.ROTLINE_PROFILE_COUNTS??'16,32,64').split(',').map(Number)
 const size=Number(process.env.ROTLINE_PROFILE_PEER_GROUP??16),root=mkdtempSync(join(tmpdir(),'rotline-distributed-profile-')),base=join(root,'world.json'),port=5208
 assert.ok(Number.isInteger(size)&&size>=0&&size<=16,'0=one generator or actual groups of at most 16')
+const captureDir=process.env.ROTLINE_CAPTURE_DIR;if(captureDir)mkdirSync(captureDir,{recursive:true})
 const source=naturalFleet(),saveFile=base+'.'+fleetRegion+'.world.json',workerFile=fileURLToPath(new URL('./profile-fleet-worker.mjs',import.meta.url))
 const durableFuel=()=>{const file=JSON.parse(readFileSync(saveFile,'utf8')),wal=existsSync(saveFile+'.wal')?JSON.parse(readFileSync(saveFile+'.wal','utf8')):undefined,state=wal&&wal.t>=file.t?wal:file;return {tick:state.t,byId:new Map([['van',state.store.van.fuel],...(state.roadVehicles??[]).map(v=>[v.id,v.fuelMl])])}}
 const pct=(values,p)=>{const a=values.filter(Number.isFinite).sort((a,b)=>a-b);return a.length?Math.round(a[Math.max(0,Math.ceil(a.length*p)-1)]*100)/100:null}
@@ -47,7 +48,7 @@ async function run(count){
    })
    child.once('error',e=>group.fatal=e.message)
    child.once('exit',(code,signal)=>{if(!cleanup&&!group.finished)group.fatal='generator exited '+code+'/'+signal})
-   child.send({type:'init',config:{group:i,region:fleetRegion,port,count,firstIndex:first}})
+   child.send({type:'init',config:{group:i,region:fleetRegion,port,count,firstIndex:first,...(captureDir?{capturePath:join(captureDir,'fleet-'+count+'-worker'+i+'.jsonl')}:{})}})
   }
   const check=()=>{if(serverError)throw Error(serverError);for(const g of groups)if(g.fatal)throw Error('generator '+g.i+': '+g.fatal)}
   const take=(g,type,index)=>{check();const i=g.messages.findIndex(m=>m.type===type&&(index===undefined||m.index===index));return i>=0?g.messages.splice(i,1)[0]:undefined}

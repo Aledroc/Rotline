@@ -2,6 +2,7 @@ import {WebSocket} from 'ws'
 import {once} from 'node:events'
 import {monitorEventLoopDelay} from 'node:perf_hooks'
 import {availableParallelism} from 'node:os'
+import {writeFileSync} from 'node:fs'
 import {snapshotReader} from '../network/snapshots.ts'
 import {buildScene} from '../worldgen/loader.ts'
 import {bindScene} from '../worldgen/scene.ts'
@@ -12,7 +13,7 @@ import {packetPaths} from './profile-packet-paths.mjs'
 // One isolated headless load GENERATOR process. It uses exactly the ordinary
 // native decoder and real sockets; no server hooks, omitted frames, injected
 // actor state, changed input rate, simulated ACKs or renderer claims.
-let cfg,scene,movementStart=Infinity,sampleStart=Infinity,sampleEpoch,boundaryTick
+let cfg,scene,movementStart=Infinity,sampleStart=Infinity,sampleEpoch,boundaryTick,captured=[]
 let peers=new Map(),vehicles=new Map(),vehicleWitnessTick=-Infinity,maxVehicles={present:0,drivers:0,moving:0}
 let liveWeather={min:Infinity,max:0},liveMobs={min:Infinity,max:0},minAlive=Infinity,maxAlive=0,maxVisibleFires=0,armedCoverage=0
 let pathSamples={pre:{compact:0,full:0,stats:{}},fresh:{compact:0,full:0,stats:{}}},pathAttributionMs=[],decodeMs=[],receiverWritable=[],receiverBuffered=[],socketReadable=[],generator=monitorEventLoopDelay({resolution:10}),cpuStart
@@ -53,7 +54,7 @@ async function connect(index,id,slot){
  ws.on('close',(code,reason)=>tell('peerClose',{index,code,reason:reason.toString()}))
  ws.on('message',raw=>{
   const start=Number.isFinite(sampleStart)?performance.now():0
-  let packet=JSON.parse(raw.toString()),t=p.t,m=p.m,pathElapsed=0
+  const wireText=raw.toString();let packet=JSON.parse(wireText),t=p.t,m=p.m,pathElapsed=0
   if(packet.tiles){ws.send(JSON.stringify({type:'MapReady',serial:packet.tiles.serial}));return}
   if(packet.snapshotV1===1){
    t.negotiatedFrames++;if(Array.isArray(packet.snapshotPatch))t.deltaFrames++
@@ -76,6 +77,9 @@ async function connect(index,id,slot){
   }
   if(Object.values(packet.players).filter(a=>a.online).length!==cfg.count||!Number.isFinite(sampleStart))return
   const fresh=boundaryTick===undefined||packet.t>boundaryTick
+  // Test-only bounded actual decoded packets and original wire text. Keep
+  // detached native decoder outputs, serialize after the measured window.
+  if(fresh&&cfg.capturePath&&index===cfg.firstIndex&&captured.length<32)captured.push({raw:wireText,frame:packet})
   if(fresh){witness(packet);maxVisibleFires=Math.max(maxVisibleFires,packet.fires?.length??0)
    armedCoverage=Math.max(armedCoverage,Object.values(packet.players).filter(a=>typeof a.weaponReserve==='number').length)}
   const now=performance.now(),actor=packet.players[id],ack=packet.inputAck
@@ -120,7 +124,7 @@ async function connect(index,id,slot){
  tell('connected',{index,id})
 }
 function startSample(epoch,tick){
- sampleEpoch=Date.now();sampleStart=performance.now();boundaryTick=tick;cpuStart=process.cpuUsage();generator.reset()
+ sampleEpoch=Date.now();sampleStart=performance.now();boundaryTick=tick;cpuStart=process.cpuUsage();generator.reset();captured=[]
  pathSamples={pre:{compact:0,full:0,stats:{}},fresh:{compact:0,full:0,stats:{}}};pathAttributionMs=[];decodeMs=[];receiverWritable=[];receiverBuffered=[];socketReadable=[];vehicles.clear();vehicleWitnessTick=-Infinity;maxVehicles={present:0,drivers:0,moving:0}
  liveWeather={min:Infinity,max:0};liveMobs={min:Infinity,max:0};minAlive=Infinity;maxAlive=0;maxVisibleFires=armedCoverage=0
  for(const p of peers.values()){
@@ -140,7 +144,7 @@ function finish(epoch){
   generatorLoop:{p95:generator.percentile(95)/1e6,p99:generator.percentile(99)/1e6,max:generator.max/1e6},
   availableCpus:availableParallelism(),heapMiB:process.memoryUsage().heapUsed/2**20,rssMiB:process.memoryUsage().rss/2**20,cpuMs:(cpu.user+cpu.system)/1000,
   decodeMs,pathAttributionMs,receiverWritable,receiverBuffered,socketReadable,pathSamples,rows,witness:{lastTick:vehicleWitnessTick,maxVehicles,vehicles:[...vehicles.values()],liveWeather,liveMobs,minAlive,maxAlive,maxVisibleFires},armedCoverage}
- generator.disable();tell('result',{result})
+ generator.disable();if(cfg.capturePath)writeFileSync(cfg.capturePath,captured.map(v=>JSON.stringify(v)).join('\n')+'\n');tell('result',{result})
 }
 process.on('message',async msg=>{
  try{
