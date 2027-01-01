@@ -84,7 +84,7 @@ export function inventoryPanel(send:(packet:object)=>void,toggleCode=()=> 'KeyI'
   basketButton.textContent=(basket.size?(direction?'Покупка':'Продажа'):'Сделка')+' · '+basket.size+'/'+basketLimit+' поз.'
   basketButton.setAttribute('aria-pressed',String(basketMode))
  }
- basketButton.onclick=()=>{if(!current?.roots.some(r=>r.kind==='market'))return;basketMode=true;confirm='';inspector.hidden=false;detail.scrollTop=0;basketShortcut();details();detail.querySelector<HTMLButtonElement>('#kitBasketCommit')?.focus({preventScroll:true})}
+ basketButton.onclick=()=>{if(!current?.roots.some(r=>r.kind==='market'))return;basketMode=true;confirm='';if(!queue&&!current?.work)message('');inspector.hidden=false;detail.scrollTop=0;basketShortcut();details();detail.querySelector<HTMLButtonElement>('#kitBasketCommit')?.focus({preventScroll:true})}
  let order:string[]=[],scroll=[0,0,0,0],memory=['','','',''],craftTarget='',personalKey='',nearKey='',nearScroll=0
  let dragged:{id:string,rev:number,from:Revision,count:number}|undefined,deferPaint=false
  const dock=$('kitDock'),rails=[el.querySelector<HTMLElement>('.holdings')!,loot],dockButtons=[$('kitDockPersonal'),$('kitDockNearby')],pins=[$('kitPinPersonal'),$('kitPinNearby')]
@@ -676,7 +676,7 @@ export function inventoryPanel(send:(packet:object)=>void,toggleCode=()=> 'KeyI'
     tradeSelection=undefined;offer.disabled=true;offer.textContent='Обмен…'
    },'full '+(basis.buy?'primary':'secondary'));offer.id='kitTrade'
    const add=button('',()=>{const q=preview(),direction=basket.values().next().value?.buy;if(!q.valid||basis.blocked||queue||current?.work||direction!==undefined&&direction!==basis.buy||basket.size>=basketLimit&&!basket.has(rowItem.id))return
-    basket.set(rowItem.id,{count:q.amount,buy:basis.buy,label:name(rowItem)});confirm='';basketShortcut();paintOffer();message('В сделке '+basket.size+' из '+basketLimit+' позиций')
+    basket.set(rowItem.id,{count:q.amount,buy:basis.buy,label:name(rowItem)});confirm='';basketShortcut();paintOffer()
    },'full secondary');add.id='kitBasketAdd'
    const basketHint=node('small','','hint');basketHint.hidden=true
    function preview(){
