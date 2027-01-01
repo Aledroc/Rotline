@@ -1,4 +1,4 @@
-import {inAnyVehicle} from '../worldgen/van-seats.ts'
+import {inAnyVehicle,inMobVehicle} from '../worldgen/van-seats.ts'
 import {emit} from '../sound/events.ts'
 import {dist,move,visible,type Mob,type Point,type World} from '../sim.ts'
 import {level,practice} from './growth.ts'
@@ -54,14 +54,15 @@ export function advancePush(w:World,id:string){
 }
 
 export type Avoidance={at:number,x:number,y:number,seen:boolean}
-export function observeThreat(w:World,m:Mob,focus?:string,players=Object.entries(w.players)){
+export function observeThreat(w:World,m:Mob,focus?:string,players=Object.entries(w.players),initialOccupants?:ReadonlySet<string>){
  const uid=identifyMob(w,m)
  for(const [id,p] of players){
-  if(!p.online||p.hp<=0||p.wake||inAnyVehicle(w,id))continue
+  if(!p.online||p.hp<=0||p.wake)continue
   const entry=p.book.avoiding?.[uid]
   // Without an existing entry, only focused or crouched actors can create one.
   // A visibility ray for anyone else cannot affect progress, XP or state.
   if(!entry&&focus!==id&&!(p.motion.crouch>.5))continue
+  if(inMobVehicle(w,id,initialOccupants))continue
   const d=dist(m,p)
   if(entry&&w.t-entry.at>400){
    delete p.book.avoiding![uid]

@@ -23,3 +23,23 @@ export const vanCount=(w:Seats)=>Number(!!w.driver)+Number(!!w.vanPassengers?.[0
 
 /** Generic cabin protection/access. Original van-specific operations keep inVan. */
 export const inAnyVehicle=(w:Seats&RoadVehicleWorld,id:string)=>inVan(w,id)||!!roadSeat(w,id)
+
+/** The synchronous infected pass starts AFTER all native vehicle/actor
+ * commands. No infected action can board a new occupant; injuries can remove
+ * existing occupants. Only initially off-foot IDs may skip traversal of the
+ * fleet. Initially occupied IDs still use the original live lookup. Never
+ * reuse this set across ticks, actions, reconnects or player movement. */
+export function initialMobVehicleOccupants(w:Seats&RoadVehicleWorld){
+ const ids=new Set<string>()
+ if(w.driver)ids.add(w.driver)
+ for(const id of w.vanPassengers??[])if(id)ids.add(id)
+ for(const v of w.roadVehicles??[]){
+  if(v.driver)ids.add(v.driver)
+  if(v.passenger)ids.add(v.passenger)
+  for(const id of v.rearPassengers??[])if(id)ids.add(id)
+ }
+ return ids
+}
+export function inMobVehicle(w:Seats&RoadVehicleWorld,id:string,initial?:ReadonlySet<string>){
+ return (!initial||initial.has(id))&&inAnyVehicle(w,id)
+}

@@ -1,4 +1,4 @@
-import {inAnyVehicle} from '../worldgen/van-seats.ts'
+import {inMobVehicle} from '../worldgen/van-seats.ts'
 import {dist,visible,type Mob,type World} from '../sim.ts'
 import {solarSampler} from '../worldgen/solar.ts'
 import {sceneOf,geometryRevision,type Scene,type Position,type VisionMemo} from '../worldgen/scene.ts'
@@ -97,7 +97,7 @@ export function infectedSightRange(w:World){
  return minutes<360||minutes>=1200?8:24
 }
 /** Detection and last-seen position belong to this body, including across saves. */
-export function detect(w:World,m:Mob,players=Object.entries(w.players),roster?:SenseRoster,geometry?:VisionMemo,range=infectedSightRange(w)){
+export function detect(w:World,m:Mob,players=Object.entries(w.players),roster?:SenseRoster,geometry?:VisionMemo,range=infectedSightRange(w),initialOccupants?:ReadonlySet<string>){
  geometry?.actors.add(m)
  const state=m.sight??={yaw:0,progress:{}}
  const facingX=Math.cos(state.yaw),facingY=Math.sin(state.yaw),cone=Math.cos(55*Math.PI/180)
@@ -105,7 +105,7 @@ export function detect(w:World,m:Mob,players=Object.entries(w.players),roster?:S
  const candidates=roster?.nearby(m,range)
  const memo=stationaryMemo(w,m)
  for(const [id,p] of candidates??players){
-  if(!p.online||p.hp<=0||inAnyVehicle(w,id)){delete state.progress[id];continue}
+  if(!p.online||p.hp<=0||inMobVehicle(w,id,initialOccupants)){delete state.progress[id];continue}
   const d=dist(m,p),dx=p.x-m.x,dy=p.y-m.y
   const crouch=p.motion.crouch>.5?.7:1
   const r=range*crouch
@@ -130,7 +130,7 @@ export function detect(w:World,m:Mob,players=Object.entries(w.players),roster?:S
   for(const id of Object.keys(state.progress)){
    const p=roster!.members.get(id)
    if(tested.has(id)||!p)continue
-   if(!p.online||p.hp<=0||inAnyVehicle(w,id)){delete state.progress[id];continue}
+   if(!p.online||p.hp<=0||inMobVehicle(w,id,initialOccupants)){delete state.progress[id];continue}
    const value=Math.max(0,(state.progress[id]??0)-1/60)
    if(value)state.progress[id]=value;else delete state.progress[id]
   }

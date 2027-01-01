@@ -16,7 +16,7 @@ import {bedAt} from './inventory/bedding-shape.ts'
 import {vanHoodPrompt,quickHoodOpenToken,quickHoodCloseToken,anyHoodToken} from './inventory/van-hood.ts'
 import {tentAt} from './inventory/tent-shape.ts'
 import {vanDoorSeat} from './worldgen/van-seat-door.ts'
-import {inAnyVehicle,inVan,passengerSeat,vanSeatLabel,seatRevision,vanCount,type VanPassengers} from './worldgen/van-seats.ts'
+import {inAnyVehicle,inMobVehicle,initialMobVehicleOccupants,inVan,passengerSeat,vanSeatLabel,seatRevision,vanCount,type VanPassengers} from './worldgen/van-seats.ts'
 import {advanceAid} from './survival/aid.ts'
 import {attach,collapse,endOfLife,followTurned,movable,releaseDrag} from './survival/lifecycle.ts'
 import {canSprint,grip,metabolism,conditions,sheltered} from './survival/conditions.ts'
@@ -869,6 +869,10 @@ export function tick(w:World,inputs:Map<string,Input>,detail?:SimDetail){
  // The synchronous mob loop cannot add or remove a player; keep ordered actor references.
  // HP/online/driver conditions are still read for every body after each attack.
  const playerEntries=Object.entries(w.players)
+ // A bounded pass-local negative membership proof, not a persistent vehicle
+ // index. Boarding can only happen before this synchronous loop; strike and
+ // grasp check live occupancy and collapse may remove it (never add it).
+ const initialOccupants=playerEntries.length>=8&&w.mobs.length>=8&&(w.roadVehicles?.length??0)>=4?initialMobVehicleOccupants(w):undefined
  const senseRoster=w.geo?createSenseRoster(playerEntries):undefined
  const visionScene=w.geo&&typeof process!=='undefined'&&process.env.ROTLINE_VISION_EXACT!=='0'?sceneOf(w):undefined
  const visionGeometry=visionScene?newVisionMemo(visionScene,playerEntries.map(([,p])=>p)):undefined
@@ -921,11 +925,11 @@ export function tick(w:World,inputs:Map<string,Input>,detail?:SimDetail){
  z.strike=undefined
  }
  const perceptionStart=detail?performance.now():0
- let focus=w.geo?detect(w,z,playerEntries,senseRoster,visionGeometry,sightRange):undefined
+ let focus=w.geo?detect(w,z,playerEntries,senseRoster,visionGeometry,sightRange,initialOccupants):undefined
  if(!w.geo){
   let nearest=13
   for(const [id,a] of playerEntries){
-   if(!a.online||a.hp<=0||inAnyVehicle(w,id))continue
+   if(!a.online||a.hp<=0||inMobVehicle(w,id,initialOccupants))continue
    const d=dist(a,z)
    if(d<nearest&&visible(w,z,a)){nearest=d;focus=id}
   }
@@ -947,7 +951,7 @@ export function tick(w:World,inputs:Map<string,Input>,detail?:SimDetail){
  const search=!p&&!remembered&&w.geo?(searchLastSeen(w,z)??(!passage?.point?searchHeard(w,z):undefined)):undefined
  const q=w.geo?p??passage?.point??remembered??search:legacy??p
  const threatStart=detail?performance.now():0
- observeThreat(w,z,q===p?focus:undefined,playerEntries)
+ observeThreat(w,z,q===p?focus:undefined,playerEntries,initialOccupants)
  if(detail)detail.mobThreat+=performance.now()-threatStart
  if(!q)continue
  if(q===p&&!z.cool&&!z.arms?.every(damage=>damage>=45)&&dist(z,p)<=1.25&&visible(w,z,p,false)){
