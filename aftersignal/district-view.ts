@@ -2,6 +2,7 @@ import {paintRooms} from './interiors/render.ts'
 import {wallFinish} from "./interiors/finishes.ts"
 import {wallCutHeight,wallRenderStrips,projectionBounds,occupiedSilhouetteOverlap,frontDepthPoint,exteriorWallFacing,revealOverlaps,removeOccupiedVehicleGhost,type VehicleGhostReveal} from './district-cut.ts'
 import {floorOf,layoutMap} from './interiors/layout.ts'
+import {partyRuns,partySlabs} from './district-party.ts'
 import {exteriorFamilies,exteriorHeight,exteriorLayer,stackQuery,storeyHeight,type ExteriorLayer} from './district-stack.ts'
 import {localNames} from './worldgen/scenario.ts'
 import {ready,type World} from './sim.ts'
@@ -412,11 +413,25 @@ export function drawDistrict(w:World,scene:Scene,id:string,goal:number,tools:Dis
    if(tools.highlight){const [u,v]=pos(shelf,1.3);label(u,v,shelf.storage?.kind==='board'?'Доска убежища':'Полка','#99e4c4')}
   })
  }
- for(const stack of visibleStacks){
+ const prepared=visibleStacks.map(stack=>{
   const {family,visible}=stack
   const primary=visible.find(v=>v.plan.level===level)?.plan??visible[0].plan
   const cutLayers=visible.filter(({plan:p})=>p===home||!w.geo?.interiors&&active.has(p.id)&&p.walls.some(e=>distance2(player,e.a,e.b)<1.9**2))
-  const cutSet=new Set(cutLayers.map(v=>v.plan.id))
+  const cutSet=new Set(cutLayers.map(v=>v.plan.id)),outside=visible.filter(layer=>!cutSet.has(layer.plan.id))
+  // Original visibility/ghost policy stays exact. A cut/ghost is never
+  // moved into an opaque exterior group or painted through as a normal roof.
+  const obscures=outside.some(({plan:p,base,top})=>{
+   const covers=(h:number)=>inShape({x:player.x+signs.x*h,y:player.y+signs.y*h},p.shape)
+   return covers(top)||(family.plans.length>1&&(covers(base)||covers((top+base)/2)))
+  })
+  return {...stack,primary,cutLayers,outside,obscures}
+ })
+ const runs=partyRuns(scene,prepared.map(s=>({id:s.family.id,layers:s.outside,opaque:!s.cutLayers.length&&!s.obscures&&!occluding.has(s.family.id)&&!!s.outside.length})))
+ const joined=new Map<number,{first:number,last:number,members:{layer:ExteriorLayer,walls:readonly Piece[]}[]}>()
+ for(const run of runs){const group={...run,members:[]};for(let i=run.first;i<=run.last;i++)joined.set(i,group)}
+ for(const [stackIndex,stack] of prepared.entries()){
+  const {family,primary,cutLayers,outside,obscures}=stack
+  const group=joined.get(stackIndex)
   for(const {plan:p} of cutLayers){
    const index=w.sites.findIndex(s=>s.plan===p.id),isHere=p===home
    const floor=w.geo?.interiors?floorOf(scene,p):undefined
@@ -427,14 +442,7 @@ export function drawDistrict(w:World,scene:Scene,id:string,goal:number,tools:Dis
     else if(w.geo.legacyHalls?.includes(p.id))fixtures(p,index)
    }else if(!w.geo?.interiors&&(isHere||p.access&&distance(p.access,player)<3))fixtures(p,index)
   }
-  const outside=visible.filter(layer=>!cutSet.has(layer.plan.id))
   if(outside.length){
-   // The original single-storey reveal remains exact; tall structures may
-   // obscure the actor from any real floor slab, not just ground+3.1m.
-   const obscures=outside.some(({plan:p,base,top})=>{
-    const covers=(h:number)=>inShape({x:player.x+signs.x*h,y:player.y+signs.y*h},p.shape)
-    return covers(top)||(family.plans.length>1&&(covers(base)||covers((top+base)/2)))
-   })
    const multistorey=family.plans.length>1
    // Existing resolved facade receipts are read-only here: exterior drawing
    // must never prepare an upstairs interior. Cache exact order/facing by
@@ -442,7 +450,7 @@ export function drawDistrict(w:World,scene:Scene,id:string,goal:number,tools:Dis
    const faces=outside.map(layer=>{
     const p=layer.plan,floor=w.geo?.interiors?layoutMap(scene).results.get(p.id)?.floor:undefined
     const source=floor?.facade??p.walls
-    return {layer,faces:multistorey?sortedExteriorFaces(p,source,signs):{all:source.slice().sort((a,b)=>depth(pointOf(a))-depth(pointOf(b))),front:[],apertures:[]}}
+    return {layer,faces:multistorey||group?sortedExteriorFaces(p,source,signs):{all:source.slice().sort((a,b)=>depth(pointOf(a))-depth(pointOf(b))),front:[],apertures:[]}}
    })
    // Open, broken or transparent aperture means a far wall might genuinely
    // be visible through it; keep all surfaces for that entire family.
@@ -454,7 +462,17 @@ export function drawDistrict(w:World,scene:Scene,id:string,goal:number,tools:Dis
      for(const shape of roofs)paving(p,top,true,shape)
     }
    }
-   if(occluding.has(family.id))fadedExteriors.push(()=>multistorey?compositeStack(.28,paint):fadeOccupied(primary,paint))
+   if(group){
+    tools.vehicleOccluders?.push(...outside)
+    for(const {layer,faces:parts} of faces)group.members.push({layer,walls:closed?parts.front:parts.all})
+    // At a common screen pixel a roof at the top of a storey is closer
+    // than every wall point of that slab, even in a different building.
+    // Paint the genuine connected opaque floors together, not whole stacks.
+    if(stackIndex===group.last)for(const slab of partySlabs(scene,group.members,signs)){
+     for(const {layer,wall:s} of slab.walls)wall(layer.plan,s,false,true,layer.base)
+     for(const layer of slab.roofs)for(const shape of layer.roofs)paving(layer.plan,layer.top,true,shape)
+    }
+   }else if(occluding.has(family.id))fadedExteriors.push(()=>multistorey?compositeStack(.28,paint):fadeOccupied(primary,paint))
    else{
     if(!obscures)tools.vehicleOccluders?.push(...outside)
     const local=obscures&&tools.occupiedVehicleReveal?(occupiedReveal??=tools.occupiedVehicleReveal()):undefined

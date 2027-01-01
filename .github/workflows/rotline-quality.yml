@@ -36,14 +36,14 @@ jobs:
           if ! probe; then npx playwright install-deps chromium; probe; fi
       - name: Scenario 1 - build
         run: npm run build && node assets.mjs
-      - name: Scenario 2 - exact V1–9 historical layouts and native V10 complete house and office topology
-        run: node --test tests/interior-architecture-v10.test.ts
-      - name: Scenario 3 - real V9/V10 same location Chromium native house and office doors, stairs and restart
+      - name: Scenario 2 - actual adjacent equal and unequal OSM exterior slabs, established roof and cutaway contracts
+        run: node --test tests/exterior-party-depth.test.ts tests/exterior-stack.test.ts tests/camera-cut.test.ts
+      - name: Scenario 3 - same actual rain collector pose, original camera angles and native two-player restart
         run: |
           export WEBVIEW=$(node --input-type=module -e "import {chromium} from 'playwright'; console.log(chromium.executablePath())")
           test -x "$WEBVIEW"
           mkdir -p "${RUNNER_TEMP}/rotline-screens"
-          NODE_ENV=production ROTLINE_OSM_ENDPOINT=off MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-interior-architecture-v10-browser.mjs
+          NODE_ENV=production ROTLINE_OSM_ENDPOINT=off MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-neighbor-party-depth-browser.mjs
       - name: Preserve tracked development source for recovery
         run: git -C .. archive --format=zip --output="${RUNNER_TEMP}/rotline-source.zip" HEAD aftersignal AGENTS.md .agents/skills
       - uses: actions/upload-artifact@v4
