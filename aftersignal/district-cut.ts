@@ -153,13 +153,21 @@ export function occupiedVehicleReveal(p:XY,yaw:number,halfLength:number,halfWidt
  return {ring,screen,k}
 }
 export function revealOverlaps(reveal:VehicleGhostReveal,screen:ScreenBounds){const a=reveal.screen;return a.left<screen.right&&a.right>screen.left&&a.top<screen.bottom&&a.bottom>screen.top}
-/** Remove only the local projected vehicle/ground shape from a completed
- * already-faded stack scratch. Rounded, softly feathered geometric edge;
- * no coloured border, no extra bitmap, no clearing world or opaque walls. */
-export function removeOccupiedVehicleGhost(c:CanvasRenderingContext2D,reveal:VehicleGhostReveal){
- const {ring,k}=reveal;if(ring.length<3)return
- c.save();c.globalCompositeOperation='destination-out';c.globalAlpha=1;c.strokeStyle='#000';c.fillStyle='#000';c.lineJoin='round';c.lineCap='round'
- c.beginPath();for(const [i,[x,y]] of ring.entries())if(i)c.lineTo(x,y);else c.moveTo(x,y);c.closePath()
- for(let i=0;i<6;i++){c.lineWidth=(2.20-i*.34)*k;c.globalAlpha=[.10,.14,.18,.24,.34,.65][i];c.stroke()}
- c.globalAlpha=1;c.fill();c.restore()
+/** Local vertical camera cutaway through only the already-faded actual
+ * foreground family. The width is the physical padded hull projection; the
+ * opening runs to BOTH real stack edges, never an isolated opaque car pasted
+ * into a closed hole halfway up a facade. One continuous alpha gradient,
+ * no coloured border, stepped strokes, extra bitmap or world erasure. */
+export function occupiedGhostSection(reveal:VehicleGhostReveal,stack:ScreenBounds,width:number,height:number):ScreenBounds|undefined{
+ const left=Math.max(0,reveal.screen.left),right=Math.min(width,reveal.screen.right),top=Math.max(0,stack.top-2),bottom=Math.min(height,stack.bottom+2)
+ if(left>=right||top>=bottom)return
+ return {left,right,top,bottom}
+}
+export function removeOccupiedVehicleGhost(c:CanvasRenderingContext2D,reveal:VehicleGhostReveal,stack:ScreenBounds){
+ const section=occupiedGhostSection(reveal,stack,c.canvas.width,c.canvas.height);if(!section)return
+ const {left,right,top,bottom}=section,a=reveal.screen,feather=Math.min(reveal.k*1.10,(a.right-a.left)/2),f=feather/(a.right-a.left)
+ c.save();c.globalCompositeOperation='destination-out';c.globalAlpha=1
+ const gradient=c.createLinearGradient(a.left,0,a.right,0)
+ for(const [at,value] of [[0,0],[f*.25,.10],[f*.50,.50],[f*.75,.90],[f,1],[1-f,1],[1-f*.75,.90],[1-f*.50,.50],[1-f*.25,.10],[1,0]])gradient.addColorStop(at,'rgba(0,0,0,'+value+')')
+ c.fillStyle=gradient;c.fillRect(left,top,right-left,bottom-top);c.restore();return section
 }

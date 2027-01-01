@@ -101,14 +101,14 @@ export function drawDistrict(w:World,scene:Scene,id:string,goal:number,tools:Dis
  // Multistorey ghosting must apply opacity to one completed silhouette,
  // not to hundreds of overlapping window/wall/roof primitives. Reuse one
  // bounded canvas per real main context; no per-stack allocations.
- function compositeStack(alpha:number,paint:()=>void,reveal?:VehicleGhostReveal){
+ function compositeStack(alpha:number,paint:()=>void,reveal?:VehicleGhostReveal,stack?:ExteriorLayer['screen']){
   const target=c
   let image=fadeScratch.get(target);if(!image){image=document.createElement('canvas');fadeScratch.set(target,image)}
   if(image.width!==W||image.height!==H){image.width=W;image.height=H}
   const ctx=image.getContext('2d')
   if(!ctx){target.save();target.globalAlpha*=alpha;paint();target.restore();return}
   ctx.save();ctx.resetTransform();ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over';ctx.clearRect(0,0,W,H);ctx.lineCap=target.lineCap;ctx.lineJoin=target.lineJoin
-  c=ctx;try{paint();if(reveal){const start=tools.profile?performance.now():0;removeOccupiedVehicleGhost(ctx,reveal);if(tools.profile)performance.measure('rotline.occupiedVehicleGhost',{start,end:performance.now(),detail:{width:Math.ceil(reveal.screen.right-reveal.screen.left),height:Math.ceil(reveal.screen.bottom-reveal.screen.top)}})}}finally{c=target;ctx.restore()}
+  c=ctx;try{paint();if(reveal&&stack){const start=tools.profile?performance.now():0,section=removeOccupiedVehicleGhost(ctx,reveal,stack);if(tools.profile&&section)performance.measure('rotline.occupiedVehicleGhost',{start,end:performance.now(),detail:{width:Math.ceil(section.right-section.left),height:Math.ceil(section.bottom-section.top)}})}}finally{c=target;ctx.restore()}
   target.save();target.globalAlpha*=alpha;target.drawImage(image,0,0);target.restore()
  }
 
@@ -458,7 +458,8 @@ export function drawDistrict(w:World,scene:Scene,id:string,goal:number,tools:Dis
     if(!obscures)tools.vehicleOccluders?.push(...outside)
     const local=obscures&&tools.occupiedVehicleReveal?(occupiedReveal??=tools.occupiedVehicleReveal()):undefined
     const reveal=local&&outside.some(layer=>layer.screen&&revealOverlaps(local,layer.screen))?local:undefined
-    if(obscures&&(multistorey||reveal))compositeStack(.48,paint,reveal)
+    const slice=reveal?outside.reduce((a,l)=>{const b=l.screen!;return {left:Math.min(a.left,b.left),right:Math.max(a.right,b.right),top:Math.min(a.top,b.top),bottom:Math.max(a.bottom,b.bottom)}},{left:Infinity,right:-Infinity,top:Infinity,bottom:-Infinity}):undefined
+    if(obscures&&(multistorey||reveal))compositeStack(.48,paint,reveal,slice)
     else{c.save();if(obscures)c.globalAlpha=.48;paint();c.restore()}
    }
   }
