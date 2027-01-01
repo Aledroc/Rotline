@@ -1,7 +1,7 @@
 import type {Thing} from '../inventory/model.ts'
 /** Abstract gameplay pressure in percent of the tyre's normal inflation;
  * not real engineering PSI. Missing fields are the exact old full tyre. */
-export const pressureDefs=['auto_14','auto_15','auto_16'] as const
+export const pressureDefs=['auto_14','auto_15','auto_16','auto_18'] as const
 export const tyrePressure=(p:Thing|undefined)=>p?.tyrePressure??100
 export const pressureFactor=(p:number)=>p>=70?1:.22+.78*Math.max(0,p/70)
 export const tyrePressureBand=(n:number)=>n===0?'Спущена':n<30?'Критически низкое':n<70?'Низкое':n<100?'Ниже нормы':'Норма'

@@ -4,28 +4,35 @@ import {addRoot,issue,touch} from '../inventory/ledger.ts'
 import {roadVehicleLabel,validRoadKind,type RoadVehicle} from './road-vehicle-state.ts'
 import {roadWheelSize} from './road-prototypes.ts'
 import {wheelSlots,wheelAt,type WheelSlot} from './van-wheels.ts'
-import {roadWheelPart} from './road-wheels.ts'
-import {hardwareRoot,rimDefinition,wheelHardware,type WheelHardware} from './wheel-hardware-state.ts'
+import {roadWheelPart,roadWheelKey} from './road-wheels.ts'
+import {hardwareRoot,rimDefinition,wheelHardware,isSpare,rimCondition,setRimCondition,type WheelHardware} from './wheel-hardware-state.ts'
 import {tyrePressure} from './tyre-pressure-state.ts'
 export function hubPart(s:Ledger,id:string,k:WheelSlot):Thing|undefined{
  const p=s.items[wheelHardware(s,id)?.hubs[k]??''];return p?.definitionId==='auto_13'&&p.parent===hardwareRoot(id)&&p.count===1?p:undefined
 }
 export function rimPart(s:Ledger,id:string,k:WheelSlot,size:'S'|'M'|'L'):Thing|undefined{
- const r=wheelHardware(s,id),p=s.items[r?.rims[k]??''];return p?.parent===hardwareRoot(id)&&p.count===1&&(p.definitionId===rimDefinition(size)||(id==='van'&&r?.legacyRim===k&&r.legacyRimId===p.id&&p.definitionId==='auto_17'))?p:undefined
+ const r=wheelHardware(s,id),p=s.items[r?.rims[k]??''];if(!p||p.count!==1)return
+ if(isSpare(p)){const tyre=id==='van'?s.van.wheels?.[k]:s.roadWheels?.[id]?.mounted[k];return size==='M'&&tyre===p.id&&p.parent===(id==='van'?'van/installed':roadWheelKey(id))?p:undefined}
+ return p.parent===hardwareRoot(id)&&(p.definitionId===rimDefinition(size)||(id==='van'&&r?.legacyRim===k&&r.legacyRimId===p.id&&p.definitionId==='auto_17'))?p:undefined
 }
 export function syncHardware(s:Ledger,id:string,size:'S'|'M'|'L'){
  const r=wheelHardware(s,id);if(!r)return
- r.hubMin=Math.min(...wheelSlots.map(k=>hubPart(s,id,k)?.durability??0));r.rimMin=Math.min(...wheelSlots.map(k=>rimPart(s,id,k,size)?.durability??(r.removed?.slot===k?100:0)))
+ r.hubMin=Math.min(...wheelSlots.map(k=>hubPart(s,id,k)?.durability??0));r.rimMin=Math.min(...wheelSlots.map(k=>rimCondition(rimPart(s,id,k,size))??(r.removed?.slot===k&&!r.removed.phase?100:0)))
 }
 function valid(s:Ledger,id:string,size:'S'|'M'|'L',r:WheelHardware,whole:boolean){
  const root=s.roots[hardwareRoot(id)];if(!r||!root||root.kind!=='installed'||root.owner||root.where||!r.hubs||!r.rims||!r.generation||Object.keys(r.hubs).length!==4||Object.keys(r.rims).length!==4||Object.keys(r.generation).length!==4)return false
- const removed=r.removed,slots=removed?[removed.slot]:[];if(removed&&(!wheelSlots.includes(removed.slot)||typeof removed.jack!=='string'))return false
- if(r.legacyRim!==undefined&&(id!=='van'||r.legacyRim!=='fl'||size==='M'||typeof r.legacyRimId!=='string'||r.rims.fl&&r.rims.fl!==r.legacyRimId||!r.rims.fl&&removed?.slot!=='fl'))return false
+ const removed=r.removed,missing=removed&&!removed.phase?removed.slot:undefined
+ if(removed&&(!wheelSlots.includes(removed.slot)||typeof removed.jack!=='string'||removed.phase!==undefined&&!['prepared','fitted'].includes(removed.phase)||removed.operator!==undefined&&(typeof removed.operator!=='string'||!removed.operator||removed.operator.length>200)))return false
+ if(r.legacyRim!==undefined&&(id!=='van'||r.legacyRim!=='fl'||size==='M'||typeof r.legacyRimId!=='string'||r.rims.fl&&r.rims.fl!==r.legacyRimId||!r.rims.fl&&missing!=='fl'))return false
  if(r.legacyRim===undefined&&r.legacyRimId!==undefined)return false
  const tyreMount=id==='van'?s.van.wheels:s.roadWheels?.[id]?.mounted;if(!tyreMount)return false
- const ids:string[]=[];for(const k of wheelSlots){const h=hubPart(s,id,k),rim=rimPart(s,id,k,size),lift=slots.includes(k);if(!h||!Number.isSafeInteger(r.generation[k])||r.generation[k]<0||!root.contents.includes(h.id)||(!rim&&(!lift||r.rims[k]!==''))||rim&&!root.contents.includes(rim.id)||lift&&tyreMount[k]!==''||!lift&&!tyreMount[k])return false;ids.push(h.id);if(rim)ids.push(rim.id)}
- if(removed){const jack=s.items[removed.jack];if(!jack||jack.definitionId!=='garage_01'||jack.parent!==root.id||jack.count!==1||!root.contents.includes(jack.id))return false;ids.push(jack.id)}
- if(new Set(ids).size!==ids.length||whole&&root.contents.length!==ids.length||r.hubMin!==Math.min(...wheelSlots.map(k=>hubPart(s,id,k)?.durability??0))||r.rimMin!==Math.min(...wheelSlots.map(k=>rimPart(s,id,k,size)?.durability??(removed?.slot===k?100:0))))return false
+ const ids:string[]=[],rootIds:string[]=[]
+ for(const k of wheelSlots){const h=hubPart(s,id,k),rim=rimPart(s,id,k,size),empty=missing===k,tyre=s.items[tyreMount[k]]
+  if(!h||!Number.isSafeInteger(r.generation[k])||r.generation[k]<0||!root.contents.includes(h.id)||(!rim&&(!empty||r.rims[k]!==''))||rim&&!isSpare(rim)&&!root.contents.includes(rim.id)||empty&&tyreMount[k]!==''||!empty&&!tyreMount[k]||isSpare(tyre)&&(!rim||rim!==tyre||size!=='M')||isSpare(rim)&&rim!==tyre)return false
+  ids.push(h.id);rootIds.push(h.id);if(rim){ids.push(rim.id);if(rim.parent===root.id)rootIds.push(rim.id)}
+ }
+ if(removed){const jack=s.items[removed.jack];if(!jack||jack.definitionId!=='garage_01'||jack.parent!==root.id||jack.count!==1||!root.contents.includes(jack.id))return false;ids.push(jack.id);rootIds.push(jack.id)}
+ if(new Set(ids).size!==ids.length||whole&&root.contents.length!==rootIds.length||r.hubMin!==Math.min(...wheelSlots.map(k=>hubPart(s,id,k)?.durability??0))||r.rimMin!==Math.min(...wheelSlots.map(k=>rimCondition(rimPart(s,id,k,size))??(missing===k?100:0))))return false
  return !ids.some(id=>Object.values(s.equipment).includes(id))
 }
 export function validVanHardware(s:Ledger){const r=s.van.hardware;if(!r)return true;return valid(s,'van',s.van.tyre,r,false)}
@@ -54,7 +61,7 @@ export function initializeRoadHardware(w:World){
 /** Already verified actual local solid tyre contact, not every body impact. */
 export function damageWheelHardware(w:World,v:RoadVehicle|undefined,k:WheelSlot,speed:number){
  const s=w.store,id=v?.id??'van',size=v?roadWheelSize(v.kind):s?.van.tyre;if(!s||!size||!wheelHardware(s,id)||Math.abs(speed)<4)return
- const hub=hubPart(s,id,k),rim=rimPart(s,id,k,size);if(!hub||!rim)return;const d=Math.abs(speed),was=rim.durability;rim.durability=Math.max(0,was-Math.round(d*2));if(was!==rim.durability)touch(s,rim)
+ const hub=hubPart(s,id,k),rim=rimPart(s,id,k,size);if(!hub||!rim)return;const d=Math.abs(speed),was=rimCondition(rim)!;setRimCondition(rim,Math.max(0,was-Math.round(d*2)));if(was!==rimCondition(rim))touch(s,rim)
  const old=hub.durability;if(was<65||d>8)hub.durability=Math.max(0,hub.durability-Math.round(d*.7));if(old!==hub.durability)touch(s,hub);syncHardware(s,id,size)
 }
 /** Rim running against ground on an actual flat tyre. Only low-pressure or
@@ -68,7 +75,7 @@ export function wearFlatHardware(w:World,pose:object,metres:number,v?:RoadVehicl
  const d=(travel.get(pose)??0)+metres;if(d<1){travel.set(pose,d);return}travel.delete(pose)
  const size=v?roadWheelSize(v.kind):s.van.tyre;let changed=false
  for(const k of wheelSlots){const p=v?roadWheelPart(s,v,k):wheelAt(s,k);if(!p||p.durability>0&&tyrePressure(p)>=25)continue;const rim=rimPart(s,id,k,size),h=hubPart(s,id,k);if(!rim||!h)continue
-  const old=rim.durability;rim.durability=Math.max(0,old-d*.08);if(Math.floor(old)!==Math.floor(rim.durability))touch(s,rim);if(old!==rim.durability)changed=true
-  if(rim.durability<40){const before=h.durability;h.durability=Math.max(0,before-d*.03);if(Math.floor(before)!==Math.floor(h.durability))touch(s,h);if(before!==h.durability)changed=true}
+  const old=rimCondition(rim)!;setRimCondition(rim,Math.max(0,old-d*.08));if(Math.floor(old)!==Math.floor(rimCondition(rim)!))touch(s,rim);if(old!==rimCondition(rim))changed=true
+  if(rimCondition(rim)!<40){const before=h.durability;h.durability=Math.max(0,before-d*.03);if(Math.floor(before)!==Math.floor(h.durability))touch(s,h);if(before!==h.durability)changed=true}
  }if(changed)syncHardware(s,id,size)
 }

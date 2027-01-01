@@ -1,3 +1,4 @@
+import {liftedWheel} from '../worldgen/wheel-hardware-state.ts'
 import type {World} from '../sim.ts'
 import type {Thing} from './model.ts'
 import type {RoadVehicle} from '../worldgen/road-vehicle-state.ts'
@@ -29,6 +30,7 @@ export function serviceTyrePressure(w:World,id:string,tool:Thing,raw:unknown):{c
  const s=w.store,p=w.players[id],mode:Mode|undefined=tool.definitionId==='garage_05'?'measure':tool.definitionId==='garage_03'?'pump':undefined
  if(!s||!p||!mode||!tyrePressureOption(raw))return {code:'NO_ACCESS'}
  const isVan=(raw as string).startsWith('["van-tyre-pressure",'),v=isVan?undefined:nearRoadVehicle(w,id),k=isVan?vanShockReach(w,id):v&&roadWheelReach(w,id,v);if(!k)return {code:'NO_ACCESS'}
+ if(liftedWheel(s,v?.id??'van'))return {code:'Машина на домкрате · завершите работу через V'}
  const part=isVan?wheelAt(s,k):roadWheelPart(s,v!,k),gen=isVan?s.van.wheelGeneration:s.roadWheels?.[v!.id]?.generation;if(!part||!gen)return {code:'NO_TARGET'}
  if((isVan?vanToken(w,k,gen[k],mode):roadToken(v!,k,gen[k],mode))!==raw)return {code:'STALE_CONTAINER'}
  if(s.items[tool.id]!==tool||rootOf(s,tool).owner!==id||tool.bound||tool.keyOwner||tool.count!==1||tool.durability<=0||p.carry.hands>=2&&rootOf(s,tool).kind!=='hands')return {code:'NO_ACCESS'}

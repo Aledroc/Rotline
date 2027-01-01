@@ -36,19 +36,19 @@ jobs:
           if ! probe; then npx playwright install-deps chromium; probe; fi
       - name: Scenario 1 - build
         run: npm run build && node assets.mjs
-      - name: Scenario 2 - actual independent mounted hubs, rims, jack and native raster parity, legacy pressure and workshop
+      - name: Scenario 2 - exact timed M spare joint physical ID, wheel support phases, actual partner, legacy and native art
         run: |
-          node --test tests/wheel-hardware.test.ts tests/vehicle-pressure.test.ts tests/road-wheels.test.ts tests/van-wheels.test.ts tests/road-workshop.test.ts
-          git -C .. worktree add --detach "${RUNNER_TEMP}/wheel-hardware-baseline" c254480594514df2126ef4927238289a82e5329d
-          ln -s "$PWD/node_modules" "${RUNNER_TEMP}/wheel-hardware-baseline/aftersignal/node_modules"
+          node --test tests/vehicle-spare.test.ts tests/wheel-hardware.test.ts tests/vehicle-pressure.test.ts tests/road-wheels.test.ts tests/van-wheels.test.ts tests/road-workshop.test.ts
+          git -C .. worktree add --detach "${RUNNER_TEMP}/wheel-spare-baseline" ad1e4203523c2c673cc527463595894f0c527626
+          ln -s "$PWD/node_modules" "${RUNNER_TEMP}/wheel-spare-baseline/aftersignal/node_modules"
           mkdir -p "${RUNNER_TEMP}/rotline-screens"
-          ROTLINE_HARDWARE_BASELINE="${RUNNER_TEMP}/wheel-hardware-baseline/aftersignal" MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-wheel-hardware-art.mjs
-      - name: Scenario 3 - actual Chromium independent road and original wheel disassembly, physical pickup, native stage and restart
+          ROTLINE_SPARE_BASELINE="${RUNNER_TEMP}/wheel-spare-baseline/aftersignal" MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-wheel-spare-art.mjs
+      - name: Scenario 3 - actual Chromium two actors interruption, 4s M spare assist, same combined ID and legacy rear retrieval
         run: |
           export WEBVIEW=$(node --input-type=module -e "import {chromium} from 'playwright'; console.log(chromium.executablePath())")
           test -x "$WEBVIEW"
           mkdir -p "${RUNNER_TEMP}/rotline-screens"
-          NODE_ENV=production MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-wheel-hardware-browser.mjs
+          NODE_ENV=production MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-vehicle-spare-browser.mjs
       - name: Preserve tracked development source for recovery
         run: git -C .. archive --format=zip --output="${RUNNER_TEMP}/rotline-source.zip" HEAD aftersignal AGENTS.md .agents/skills
       - uses: actions/upload-artifact@v4

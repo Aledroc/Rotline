@@ -1,3 +1,4 @@
+import {hasLegacySpare,legacySpareReason,retrieveLegacySpare} from '../inventory/legacy-spare.ts'
 import {reachableVanHeadlight,vanHeadlightSwitchReach,toggleVanHeadlights} from '../inventory/van-headlight-service.ts'
 import {vanHeadlightRead,damageVanHeadlight} from '../worldgen/van-headlights.ts'
 import {reachableRoadHeadlight,roadHeadlightSwitchReach,toggleRoadHeadlights} from '../inventory/road-headlight-service.ts'
@@ -45,7 +46,7 @@ import {medicalRoom,isMedicalStorage} from "../survival/medical-station.ts"
 import {vanLocked,vanLockReach,lockGeneration,projectedVanKey,setVanLock} from '../inventory/van-lock.ts'
 import {reachableVanWindow,inspectVanWindow,replaceSelectedVanWindow} from '../inventory/van-window-service.ts'
 import {vanWindowRead,vanWindowLabel,vanWindowPoint,damageVanWindow,toggleVanWindow} from '../worldgen/van-windows.ts'
-import {canReachVehicleBay,closeVehicleBay} from '../inventory/van-cargo.ts'
+import {canReachVehicleBay,closeVehicleBay,vehicleBayApproach} from '../inventory/van-cargo.ts'
 import {nearVanHull,nearVanRear} from '../worldgen/van-resources.ts'
 import {inspectVanStartingGear,inspectVanCooling,inspectVanOil,inspectVanBrakes,inspectVanBody} from '../inventory/van-workshop.ts'
 import {visible} from '../sim.ts'
@@ -426,6 +427,11 @@ export function roadWindowOptions(w:World,id:string){
   if(!seated&&!row.open)list.push(pick('road-window-smash','Разбить стекло',.6,()=>{if(current())damageRoadWindow(w,v,slot,100)},{manual:true,hands:2,noise:26,reason:p.carry.hands>=2?'Освободите руки':p.vital.pressure!==undefined?'Рука занята · H':armPain(p)>=70?'Сильная травма руки':undefined,tool:label+' · '+row.condition+'%'}))}
  return list
 }
+export function vanLegacySpareOptions(w:World,id:string):Option[]{
+ const p=w.players[id],van=w.sites[1];if(!p||!hasLegacySpare(w)||!vehicleBayApproach(w,id,'van/trunk'))return []
+ const generation=lockGeneration(w),seat=seatRevision(w),pick=choice(w,p,{id:'workshop/van-stored-spare/'+generation+'/'+seat},'Фургон · старая запаска M',van)
+ return [pick('van-spare-retrieve','Снять запаску M с держателя',3,()=>{const reason=retrieveLegacySpare(w,id);note(w,p,reason||'Запаска M · та же физическая деталь оставлена на земле')},{manual:true,hands:2,tool:'Старая установленная запаска · на землю',reason:legacySpareReason(w,id)})]
+}
 export function roomOptions(w:World,id:string){
  const p=w.players[id]
  if(!p||!w.geo?.interiors||!p.online)return []
@@ -436,10 +442,10 @@ export function roomOptions(w:World,id:string){
    return pick('van-seat-'+seat,vanSeatLabel[seat]+' · '+name,0,()=>{if(!switchVanSeat(w,id,seat,generation))note(w,p,'Место изменилось · выберите снова')},{hands:0,manual:true,reason:switchVanSeatReason(w,id,seat)||undefined})
   }),...vanHeadlightOptions(w,id)]
  }
- if(p.track)return [...roadCargoOptions(w,id),...roadWindowOptions(w,id),...roadFrontGlassOptions(w,id),...roadRearGlassOptions(w,id),...roadHeadlightOptions(w,id),...vanHeadlightOptions(w,id),...roadLockOptions(w,id),...roadDoorOptions(w,id)]
+ if(p.track)return [...roadCargoOptions(w,id),...roadWindowOptions(w,id),...roadFrontGlassOptions(w,id),...roadRearGlassOptions(w,id),...roadHeadlightOptions(w,id),...vanHeadlightOptions(w,id),...vanLegacySpareOptions(w,id),...roadLockOptions(w,id),...roadDoorOptions(w,id)]
  const f=floorAt(w,p)
  const list=f?nearbyFixtures(w,p).flatMap(v=>fixtureOptions(w,id,f,v)):[]
- list.push(...clinicOptions(w,id),...roadCargoOptions(w,id),...roadWindowOptions(w,id),...roadFrontGlassOptions(w,id),...roadRearGlassOptions(w,id),...roadHeadlightOptions(w,id),...vanHeadlightOptions(w,id),...roadLockOptions(w,id),...roadDoorOptions(w,id))
+ list.push(...clinicOptions(w,id),...roadCargoOptions(w,id),...roadWindowOptions(w,id),...roadFrontGlassOptions(w,id),...roadRearGlassOptions(w,id),...roadHeadlightOptions(w,id),...vanHeadlightOptions(w,id),...vanLegacySpareOptions(w,id),...roadLockOptions(w,id),...roadDoorOptions(w,id))
  const van=w.sites[1],pane=reachableVanWindow(w,id),locked=vanLocked(w),reach=vanLockReach(w,id)
  if(reach){
   const generation=lockGeneration(w),pick=choice(w,p,{id:'workshop/van-lock/'+generation},'Замки фургона',pane?vanWindowPoint(w,pane):van)

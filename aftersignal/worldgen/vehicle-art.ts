@@ -63,9 +63,14 @@ function strippedWheel(M:Facet[],a:number,side:number,y:number,r:number,look:Whe
  const n:V=[0,side,0],P=(p:V[],normal:V,col:string,edge=ink,weight=.027)=>add(M,p,normal,col,0,edge,weight),at=(x:number,z:number,depth=y*.94):V=>[a+x,side*depth,z],disc=(radius:number,depth:number)=>Array.from({length:12},(_,i)=>at(Math.cos(i*tau/12)*radius,r+Math.sin(i*tau/12)*radius,depth))
  const rr=look===4?r*.60:r*.24;P(disc(rr,y*.86),n,'#2d3837');P(disc(rr*.88,y*.94),n,'#828b7b','#293735',.035);P(disc(r*.20,y*.95),n,'#485750','#a0a18a',.023);P(disc(r*.085,y*.956),n,'#b4b29a')
  for(let k=0;k<5;k++){const t=k*tau/5,x=Math.cos(t)*rr*.63,z=r+Math.sin(t)*rr*.63;P([at(x-.022,z-.022),at(x+.022,z-.022),at(x+.022,z+.022),at(x-.022,z+.022)],n,'#d0cab0',ink,.012)}
- // Native jack is held just inboard of the actual exposed hub, with base
- // and top pad under the sill. Does not alter the authoritative hull/deck.
- const j=a+(a>0?-.23:.23),jy=side*y*.78,h=r*.80,foot=.16,point=(x:number,z:number):V=>[j+x,jy,z]
+ mountedJack(M,a,side,y,r)
+}
+function mountedJack(M:Facet[],a:number,side:number,y:number,r:number,full=false){
+ const n:V=[0,side,0],P=(p:V[],normal:V,col:string,edge=ink,weight=.027)=>add(M,p,normal,col,0,edge,weight)
+ // In the removed state retain the exact approved small jack. While the
+ // tyre is mounted, the support sits further along the actual sill, outside
+ // the tyre's silhouette and never follows steering.
+ const j=a+(a>0?-1:1)*(full?r+.18:.23),jy=side*y*(full?.94:.78),h=r*.80,foot=.16,point=(x:number,z:number):V=>[j+x,jy,z]
  P([[j-foot,jy-side*.08,.025],[j+foot,jy-side*.08,.025],[j+foot,jy+side*.08,.025],[j-foot,jy+side*.08,.025]],[0,0,1],'#9c7d54',ink,.025)
  line(M,[point(-.125,.05),point(.11,h),point(-.11,h),point(.125,.05)],n,'#766a54',.055,0);line(M,[point(-.15,.06),point(.15,.06)],n,'#b1a080',.036,0);line(M,[point(-.105,h),point(.105,h)],n,'#a9a38d',.045,0)
 }
@@ -80,8 +85,8 @@ function model(powered:boolean,cargoOpen=false,damage=0,panes:[number,number]=[0
   const l=(xz:number[][],width:number,col=ink,w=.023,g=3)=>line(M,py(xz,width),n,col,w,g)
   for(const a of [-1.47,1.43]){
    const wheelStart=M.length
-   const rings=[.79,.925,1.03],radius=.425,look=wheelLookAt(wheels,a,side)
-   if(look>=3){strippedWheel(M,a,side,1.03,.447,look);continue}
+   const rings=[.79,.925,1.03],radius=.425,raw=wheelLookAt(wheels,a,side),look=(raw>=5?raw-5:raw) as WheelLook
+   if(raw===3||raw===4){strippedWheel(M,a,side,1.03,.447,raw);continue}
    const tire=(r:number,y:number,offset=0):V[]=>Array.from({length:16},(_,i)=>[a+r*Math.cos(i*tau/16+offset),y*side,.447+r*Math.sin(i*tau/16+offset)] as V)
    // Keep the original rim and hub centred. Only the rubber contour and
    // local sidewall details change. A zero-condition tyre is still mounted,
@@ -115,7 +120,7 @@ function model(powered:boolean,cargoOpen=false,damage=0,panes:[number,number]=[0
    P(tire(radius*.37,rings[2]+.005),n,'#354346',0,'#77817a',.023)
    P(tire(radius*.12,rings[2]+.006),n,'#8e9282',0,ink,.019)
    for(let i=0;i<6;i++){const t=i*tau/6;line(M,[[a+.125*Math.cos(t),side*1.037,.447+.125*Math.sin(t)],[a+.217*Math.cos(t),side*1.037,.447+.217*Math.sin(t)]],n,'#99a49a',.036,0)}
-   if(a>0)steerFront(M,wheelStart,a,side*.91,steer,vanBounds.halfWidth)
+   if(a>0)steerFront(M,wheelStart,a,side*.91,steer,vanBounds.halfWidth);if(raw>=5)mountedJack(M,a,side,1.03,.447,true)
   }
   // Body cut-outs around both tyres: actual arch rather than a square on top.
   const skirt=[[-2.35,.51],[-2.07,.35],[-1.95,.35],[-1.92,.58],[-1.82,.77],[-1.65,.88],[-1.45,.91],[-1.23,.86],[-1.07,.73],[-.99,.53],[-.98,.33],[.92,.33],[.93,.55],[1.04,.76],[1.21,.88],[1.44,.91],[1.65,.86],[1.83,.71],[1.89,.52],[1.9,.35],[2.25,.42],[2.36,.63],[2.34,1.05],[1.83,1.15],[-2.34,1.15]]
@@ -348,7 +353,7 @@ function sprite(view:number,powered:boolean,cargoOpen:boolean,damage:number,pane
 export function paintVehicle(c:CanvasRenderingContext2D,x:number,y:number,zoom:number,camera:number,visual:VehicleVisualState){
  const view=turnIndex(visual.yaw??0,camera)
  const condition=visual.frontBody??100,damage=condition<80?2:condition<95?1:0
- const wheels=visual.wheelLooks?.length===4&&visual.wheelLooks.every(n=>n===0||n===1||n===2||n===3||n===4)?visual.wheelLooks:normalWheels
+ const wheels=visual.wheelLooks?.length===4&&visual.wheelLooks.every(n=>Number.isInteger(n)&&n>=0&&n<=7)?visual.wheelLooks:normalWheels
  const b=sprite(view,visual.powered,!!visual.cargoOpen,damage,[vanWindowLook(visual.windows?.left),vanWindowLook(visual.windows?.right)],wheels,steerBand(visual.steer),!!visual.hoodOpen,visual.headlights)
  if(!b)return
  const off=zoom/density,a=view*tau/viewCount,s=Math.sin(a),v=Math.cos(a)
@@ -464,14 +469,14 @@ function sedanModel(powered:boolean,damage:number,cargoOpen=false,steer:SteerLoo
   const p=(xz:number[][],width:number,col:string,g=1,e=ink,w=.038)=>P(py(xz,width),n,col,g,e,w)
   const l=(xz:number[][],width:number,col=ink,w=.023,g=3)=>line(M,py(xz,width),n,col,w,g)
   for(const a of roadWheelAxles('sedan')){
-   const wheelStart=M.length,look=wheelLookAt(wheels,a,side)
-   if(look>=3){strippedWheel(M,a,side,.916,.36,look);continue}
+   const wheelStart=M.length,raw=wheelLookAt(wheels,a,side),look=(raw>=5?raw-5:raw) as WheelLook
+   if(raw===3||raw===4){strippedWheel(M,a,side,.916,.36,raw);continue}
    const ring=(r:number,y:number):V[]=>Array.from({length:16},(_,i)=>[a+r*Math.cos(i*tau/16),side*y,look===2&&r>.30?Math.max(.070,.36+r*Math.sin(i*tau/16)):.36+r*Math.sin(i*tau/16)] as V)
    const inner=ring(.334,.76),outer=ring(.34,.916)
    for(let i=0;i<16;i++){const j=(i+1)%16,t=(i+.5)*tau/16;P([inner[i],inner[j],outer[j],outer[i]],[Math.cos(t),side*.16,Math.sin(t)],i%2?'#353b38':'#303733',0,rubber,.015)}
    P(outer,n,look===2?'#383c37':look===1?'#303b39':rubber,0,ink,.035);roadTyreWear(M,a,side,.917,.36,look);P(ring(.215,.92),n,metal,0,'#2c3634',.038);P(ring(.145,.921),n,'#4e5854',0,'#acac95',.025);P(ring(.061,.922),n,'#9b9d8e',0,ink,.023)
    for(let i=0;i<5;i++){const t=i*tau/5;line(M,[[a+.092*Math.cos(t),side*.923,.36+.092*Math.sin(t)],[a+.156*Math.cos(t),side*.923,.36+.156*Math.sin(t)]],n,'#c1beaa',.025,0)}
-   if(a>0)steerFront(M,wheelStart,a,side*.84,steer,roadPrototype('sedan').bounds.halfWidth)
+   if(a>0)steerFront(M,wheelStart,a,side*.84,steer,roadPrototype('sedan').bounds.halfWidth);if(raw>=5)mountedJack(M,a,side,.916,.36,true)
   }
   const sideStart=M.length
   // Wheel arch cuts expose tyre silhouettes; the low rocker and door stamp
@@ -602,14 +607,14 @@ function civilGeometry(kind:Exclude<RoadVehicleKind,'sedan'>,powered:boolean,dam
   const side=(xz:number[][],col:string,g=1,w=sideWidth,e=ink,stroke=.035)=>P(py(xz,w),n,col,g,e,stroke)
   const edge=(xz:number[][],col=ink,w=.026,y=sideWidth+.005,g=3)=>line(M,py(xz,y),n,col,w,g)
   for(const a of d.axle){
-   const wheelStart=M.length,look=wheelLookAt(wheels,a,sign)
-   if(look>=3){strippedWheel(M,a,sign,W,R,look);continue}
+   const wheelStart=M.length,raw=wheelLookAt(wheels,a,sign),look=(raw>=5?raw-5:raw) as WheelLook
+   if(raw===3||raw===4){strippedWheel(M,a,sign,W,R,raw);continue}
    const ring=(r:number,w:number)=>Array.from({length:16},(_,i)=>[a+r*Math.cos(i*tau/16),w*sign,look===2&&r>R*.84?Math.max(R*.19,R+r*Math.sin(i*tau/16)):R+r*Math.sin(i*tau/16)] as V)
    const inner=ring(R,W*.79),outer=ring(R,W),th=ring(R*.93,W)
    for(let i=0;i<16;i++){const j=(i+1)%16,t=(i+.5)*tau/16;P([inner[i],inner[j],outer[j],outer[i]],[Math.cos(t),sign*.14,Math.sin(t)],i%2?'#313b3b':'#293335',0,rubber,.015)}
    P(outer,n,look===2?'#383c37':look===1?'#303b39':rubber,0,ink,.035);P(th,n,look===2?'#43473d':look===1?'#3d4b44':'#35403f',0,'#1c2929',.023);roadTyreWear(M,a,sign,W+.001,R,look);P(ring(R*.56,W+.001),n,'#666e68',0,'#9b9e8e',.025);P(ring(R*.24,W+.002),n,'#3e4b48',0,ink,.018)
    for(let i=0;i<5;i++){const t=i*tau/5;line(M,[[a+R*.25*Math.cos(t),sign*(W+.003),R+R*.25*Math.sin(t)],[a+R*.49*Math.cos(t),sign*(W+.003),R+R*.49*Math.sin(t)]],n,'#a5a79a',.023,0)}
-   if(a>0)steerFront(M,wheelStart,a,sign*W*.895,steer,W)
+   if(a>0)steerFront(M,wheelStart,a,sign*W*.895,steer,W);if(raw>=5)mountedJack(M,a,sign,W,R,true)
   }
   const sideStart=M.length
   const arch=(x:number)=>Array.from({length:9},(_,i)=>[x+(R+.055)*Math.cos(Math.PI-i*Math.PI/8),R+(R+.055)*Math.sin(Math.PI-i*Math.PI/8)])

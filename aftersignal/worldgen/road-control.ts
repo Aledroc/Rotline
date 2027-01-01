@@ -146,7 +146,7 @@ function boardingReason(w:World,id:string,v:RoadVehicle,seat:number|undefined){
  const p=w.players[id]
  if(!p?.online||p.hp<=0||p.vital.down||p.vital.deceased||p.vital.drag||p.wake||p.job||p.packing||p.reloading||p.clearJam||p.cycleWeapon||p.singleLoad||p.longReload||p.magPrep||p.push||p.swing||inAnyVehicle(w,id))return 'Действие недоступно'
  if(v.locked)return 'Автомобиль заперт'
- if(liftedVehicle(w,v))return 'Машина на домкрате · соберите колесо'
+ if(liftedVehicle(w,v))return 'Машина на домкрате · завершите работу'
  if(p.carry.cart)return 'Сначала оставьте тележку'
  if(seat===undefined||roadDoorSeat(v,p)!==seat||!visible(w,p,v,false))return 'Подойдите к боковой двери нужного места'
  if(Math.abs(v.speed)>.05)return 'Дождитесь остановки машины'

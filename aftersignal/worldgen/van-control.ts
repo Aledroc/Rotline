@@ -98,7 +98,7 @@ export function boardVan(w:World,id:string){
 /** A cold/engine-less vehicle can still be occupied from the matching
  * passenger door. A driver need not already be present. */
 export function passengerReason(w:World,id:string,target?:1|2){
- if(liftedVehicle(w))return 'Фургон на домкрате · соберите колесо'
+ if(liftedVehicle(w))return 'Фургон на домкрате · завершите работу'
  const p=w.players[id],van=w.sites[1],seat=p&&vanDoorSeat(w,p)
  if(!w.geo||!p?.online||p.hp<=0||p.vital.down||p.vital.deceased||inAnyVehicle(w,id)||!nearVanHull(w,p,1.1)||!visible(w,p,van,false))return 'Подойдите к фургону'
  if(vanLocked(w))return 'Фургон заперт'

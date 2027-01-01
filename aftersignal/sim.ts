@@ -279,7 +279,7 @@ function vehicleInteraction(w:World,id:string,occupant:boolean):(PrimaryTicket &
   return
  }
  const lockedVan=vanLockedPrompt(w,id);if(lockedVan)return lockedVan
- if(w.geo&&!w.driver&&liftedVehicle(w)&&nearVanHull(w,p,1.1)&&visible(w,p,van,false))return {context:contextId('van-jack',van.id,liftedVehicle(w)),label:'Фургон на домкрате',reason:'Соберите колесо через V',run:()=>{}}
+ if(w.geo&&!w.driver&&liftedVehicle(w)&&nearVanHull(w,p,1.1)&&visible(w,p,van,false))return {context:contextId('van-jack',van.id,liftedVehicle(w)),label:'Фургон на домкрате',reason:'Завершите работу через V',run:()=>{}}
  if(w.geo&&!w.driver&&(doorSeat===1||doorSeat===2)&&visible(w,p,van,false)){
   const reason=passengerReason(w,id,doorSeat)
   return {context:contextId('board-passenger',van.id,seatRevision(w),doorSeat,reason),label:reason||'Сесть пассажиром · '+vanSeatLabel[doorSeat],reason:reason||undefined,run:()=>boardPassenger(w,id,doorSeat)}

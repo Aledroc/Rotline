@@ -1,5 +1,5 @@
 import {hubPart,rimPart} from '../worldgen/wheel-hardware.ts'
-import {removedWheel} from '../worldgen/wheel-hardware-state.ts'
+import {removedWheel,liftedWheel,rimCondition,isSpare} from '../worldgen/wheel-hardware-state.ts'
 import {tyrePressure,tyrePressureBand} from '../worldgen/tyre-pressure-state.ts'
 import {vanShock,vanPayload} from '../worldgen/vehicle-suspension.ts'
 import {vanMuffler,vanExhaustFactor,engineHearingBase} from '../worldgen/vehicle-exhaust.ts'
@@ -39,7 +39,7 @@ export function vehicleWorkshopView(w:World,id:string):VanWorkshopView|undefined
  const v=s.van,rows:WorkshopRow[]=[]
  const real=(key:string)=>{const item=s.items[s.equipment[key]];return item?.definitionId===key&&item.parent==='van/installed'?item:undefined}
  const known=['auto_01','auto_04','auto_05','auto_03','auto_08','auto_02','auto_09','auto_06','auto_07','auto_10']
- const other=Object.keys(s.equipment).filter(key=>/^auto_\d\d$/.test(key)&&catalog.has(key)&&key!=='auto_11'&&!known.includes(key)&&(!v.headlights||key!=='auto_19')&&!!real(key)).sort()
+ const other=Object.keys(s.equipment).filter(key=>/^auto_\d\d$/.test(key)&&catalog.has(key)&&key!=='auto_11'&&key!=='auto_18'&&!known.includes(key)&&(!v.headlights||key!=='auto_19')&&!!real(key)).sort()
  for(const key of [...known,...other]){
   const item=real(key),row:WorkshopRow={key,label:definition(key).name,kind:'part'}
   if(item)row.value=clamp(item.durability)
@@ -56,10 +56,10 @@ export function vehicleWorkshopView(w:World,id:string):VanWorkshopView|undefined
  }
  const wheels:WorkshopRow[]=wheelSlots.map(slot=>{
   const part=wheelAt(s,slot),value=part?Math.ceil(part.durability):undefined
-  return {key:'wheel-'+slot,label:wheelLabel[slot]+' · '+v.tyre,kind:'wheel',definitionId:wheelDef(s),pressureBand:part?(part.durability<=0?'Разрушена':tyrePressureBand(tyrePressure(part))):removedWheel(s,'van')===slot?'Колесо снято':undefined,punctured:!!part?.tyrePunctured,value,
-   symptom:value===undefined?removedWheel(s,'van')===slot?'Снято · домкрат':'Неизвестно':value===0?'Разрушено':value<35?'Снижает скорость':undefined}
+  return {key:'wheel-'+slot,label:wheelLabel[slot]+' · '+(isSpare(part)?'Запаска M':v.tyre),kind:'wheel',definitionId:wheelDef(s),pressureBand:part?(part.durability<=0?'Разрушена':tyrePressureBand(tyrePressure(part))):removedWheel(s,'van')===slot?'Колесо снято':undefined,punctured:!!part?.tyrePunctured,value,
+   symptom:value===undefined?removedWheel(s,'van')===slot?'Снято · домкрат':'Неизвестно':liftedWheel(s,'van')===slot?'На домкрате':value===0?'Разрушено':value<35?'Снижает скорость':undefined}
  })
- if(v.hardware)for(const slot of wheelSlots){const hub=hubPart(s,'van',slot),rim=rimPart(s,'van',slot,v.tyre),label=wheelLabel[slot].toLocaleLowerCase('ru');rows.push({key:'hub-'+slot,label:'Ступица · '+label,kind:'hardware',value:hub?Math.floor(hub.durability):undefined,symptom:hub&&hub.durability<35?'Ограничение скорости':undefined},{key:'rim-'+slot,label:'Диск · '+label,kind:'hardware',value:rim?Math.floor(rim.durability):undefined,symptom:!rim?'Снят · домкрат':rim.durability<35?'Деформация · ограничение скорости':undefined})}
+ if(v.hardware)for(const slot of wheelSlots){const hub=hubPart(s,'van',slot),rim=rimPart(s,'van',slot,v.tyre),label=wheelLabel[slot].toLocaleLowerCase('ru');rows.push({key:'hub-'+slot,label:'Ступица · '+label,kind:'hardware',value:hub?Math.floor(hub.durability):undefined,symptom:hub&&hub.durability<35?'Ограничение скорости':undefined},{key:'rim-'+slot,label:(isSpare(rim)?'Диск запаски · ':'Диск · ')+label,kind:'hardware',value:rim?Math.floor(rimCondition(rim)!):undefined,symptom:!rim?'Снят · домкрат':rimCondition(rim)!<35?'Деформация · ограничение скорости':undefined})}
  if(v.shocks)for(const slot of wheelSlots){const p=vanShock(s,slot);if(p)rows.push({key:'shock-'+slot,label:'Амортизатор · '+wheelLabel[slot].toLocaleLowerCase('ru'),kind:'shock',value:Math.floor(p.durability),symptom:p.durability<65?'Неустойчива на неровностях':undefined})}
  const brakes:WorkshopRow[]=(['front','rear'] as const).map(axle=>{const n=brakeCondition(s,axle);return {key:'brake-'+axle,label:axle==='front'?'Передние тормоза':'Задние тормоза',kind:'brake',value:n===undefined?undefined:clamp(n),symptom:n!==undefined&&n<65?'Удлинён тормозной путь · общее усилие '+Math.round(brakeFactor(w)*100)+'%':undefined}})
  rows.splice(known.length-1,0,{key:'engine',label:'Двигатель',kind:'engine',value:Math.floor(engineHealth(w)),symptom:oilFailure(w)==='engine'?'Не запускается':engineHealth(w)<65?'Ограничивает скорость':undefined},...wheels,...vanWindowSides.map(side=>{const row=vanWindowRead(w,side);return {key:'glass-'+side,label:vanWindowLabel[side],kind:'window' as const,open:row.open,value:row.condition,symptom:row.condition===0?'Разбито':row.open?'Открыто · ветер':row.condition<65?'Трещины':undefined}}),{key:'front-body',label:'Передняя часть кузова',kind:'body',value:Math.floor(frontBody(w)),symptom:bodySpeedFactor(w)<1?'Ограничение скорости '+Math.round(bodySpeedFactor(w)*100)+'%':undefined},...brakes)

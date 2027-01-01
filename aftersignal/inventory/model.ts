@@ -40,7 +40,7 @@ export type Bin={id:string,rev:number,contents:string[]}
 export type Thing=Bin & {
  definitionId:string,parent:string,slot:string,count:number,durability:number,dirt:number,wet:number,
  tempC:number,warm:number,born:number,aged:number,charge:number,fluid?:Fluid,keyOwner?:string,
- tyrePressure?:number,tyrePunctured?:true,tyreStress?:number,maxDurability?:number,severeRepair?:boolean,needsCycle?:boolean,magRounds?:number,leftByGroup?:boolean,sealed?:boolean,bound?:string,active?:boolean,cooled?:number,source?:string,cooked?:boolean,meal?:'stew',preserved?:'dried',ration?:1|2,prepared?:number,jammed?:boolean,storage?:StorageMount
+ tyrePressure?:number,tyrePunctured?:true,tyreStress?:number,spareRimCondition?:number,maxDurability?:number,severeRepair?:boolean,needsCycle?:boolean,magRounds?:number,leftByGroup?:boolean,sealed?:boolean,bound?:string,active?:boolean,cooled?:number,source?:string,cooked?:boolean,meal?:'stew',preserved?:'dried',ration?:1|2,prepared?:number,jammed?:boolean,storage?:StorageMount
 }
 export type RootKind='pocket'|'belt'|'body'|'hands'|'loaded'|'sling'|'overflow'|'site'|'ground'|'furniture'|
  'remains'|'stock'|'installed'|'vehicle'|'fridge'|'shipment'|'market'|'bed'
