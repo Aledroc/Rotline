@@ -1,3 +1,4 @@
+import {solarMaxW,solarCapacityWh} from './solar-panel-state.ts'
 import {conditionResource,filterCapacityMl,filterDurationMs,filterReason,filterRemaining,isFilterSupply} from './water-filter-state.ts'
 import {cargoUsableVolume,cargoBlockedVolume} from './cargo-volume.ts'
 import {roadKeyLabel} from './road-lock.ts'
@@ -73,6 +74,7 @@ export function inventoryPanel(send:(packet:object)=>void,toggleCode=()=> 'KeyI'
  const buttons=Array.from(el.querySelectorAll<HTMLButtonElement>('[data-rail]'))
  let current:InventoryView|undefined,items=new Map<string,Thing>(),roots=new Map<string,Root>()
  let page=0,focus='',compare='',queue='',pending='',fingerprint='',sequence=0,confirm='',lastHealth=0
+ let solarSelection:{panel:string,block:string}|undefined
  let filterSelection:{item:string,target:string}|undefined
  let tradeSelection:{id:string,value:string}|undefined
  const basket=new Map<string,{count:number,buy:boolean,label:string}>()
@@ -391,7 +393,7 @@ export function inventoryPanel(send:(packet:object)=>void,toggleCode=()=> 'KeyI'
  function isRoot(b:Root|Thing):b is Root{return 'kind' in b}
  function contentsOf(b:Root|Thing){return b.contents.map(id=>items.get(id)).filter((v):v is Thing=>!!v)}
  function eligibleTarget(b:Root|Thing){
-  if(isRoot(b))return !['market','overflow'].includes(b.kind)&&!b.rain&&b.tentYaw===undefined&&b.bedYaw===undefined&&b.object!=='built-storage'&&b.object!=='base-board'
+  if(isRoot(b))return !['market','overflow'].includes(b.kind)&&!b.rain&&!b.solar&&b.tentYaw===undefined&&b.bedYaw===undefined&&b.object!=='built-storage'&&b.object!=='base-board'
   const d=definition(b.definitionId);return !!d.capacityMl&&!b.sealed&&(!d.accepts||d.id==='clinic_05')
  }
  function dropTarget(el:HTMLElement,id:string){
@@ -446,7 +448,7 @@ export function inventoryPanel(send:(packet:object)=>void,toggleCode=()=> 'KeyI'
   if(damaged&&isRoot(b))body.append(node('div','Смят грузовой отсек · заблокировано '+litres(cargoBlockedVolume(b))+(used>cap?' · переполнено на '+litres(used-cap)+'. Вещи можно выгрузить.':' · можно выгружать и ремонтировать.'),'cargo-block-warning'))
   if(!b.contents.length)body.append(node('div','Пусто','hint'))
   if(isRoot(b)){const actual=b.object==='built-storage'?items.get(b.contents[0])??b:b
-   if(!b.owner&&b.kind!=='market'&&!b.rain&&b.object!=='base-board'&&b.tentYaw===undefined&&b.bedYaw===undefined&&actual.contents.length){
+   if(!b.owner&&b.kind!=='market'&&!b.rain&&!b.solar&&b.object!=='base-board'&&b.tentYaw===undefined&&b.bedYaw===undefined&&actual.contents.length){
     const take=button('Взять всё · '+actual.contents.length,()=>submit('TakeAll',actual),'full secondary');take.dataset.take=actual.id;body.append(take)
    }
   }
@@ -672,6 +674,17 @@ export function inventoryPanel(send:(packet:object)=>void,toggleCode=()=> 'KeyI'
    attr('Разница веса',(delta>0?'+':'')+grams(delta))
    attr('Разница объёма',(d.volumeMl*v.count-definition(reference.definitionId).volumeMl*reference.count)+' мл')
   }
+  if(d.id==='power_16'&&root.solar){
+   const panel=root.solar,connected=panel.wh!==undefined,free=state.carry.hands<1,heading=node('div','Дневная мощность '+Math.round(panel.watts)+' / '+solarMaxW+' Вт','sectionHead');heading.dataset.solarWatts=String(Math.round(panel.watts));detail.append(heading);
+   const charge=node('div',connected?'Накопитель '+Math.floor(panel.wh!)+' / '+solarCapacityWh+' Вт·ч':'Накопитель не подключён','hint');charge.dataset.solarWh=connected?String(Math.floor(panel.wh!)):'none';detail.append(charge);
+   const donors=state.items.filter(t=>t.definitionId==='power_05'&&!!rootFor(t).owner&&t.durability>0&&!t.bound&&!t.active&&t.charge<=solarCapacityWh);
+   if(connected){const detach=button('Отсоединить блок · 1,8 с',()=>act('UseItem',{option:'solar-detach'}),'full primary');detach.dataset.solarAction='detach';detach.disabled=!free;detail.append(contextControl(detach,'solar-detach',true,'',detach.disabled?'Освободите обе руки':''))}
+   else{const donor=options(donors.length?donors.map(t=>[t.id,name(t)+' · '+Math.floor(t.charge)+' Вт·ч'] as [string,string]):[['','Нет совместимого блока']],'solarBlock','Резервный блок');const chosen=solarSelection?.panel===v.id&&donors.find(t=>t.id===solarSelection!.block)||donors.find(t=>rootFor(t).kind==='hands')||donors[0];donor.value=chosen?.id??'';donor.disabled=!donors.length;detail.append(donor);const connect=button('Подключить блок · 2 с',()=>{const t=items.get(donor.value);if(t)act('UseItem',{option:'solar-attach',other:ref(t)})},'full primary');connect.dataset.solarAction='attach';const note=node('div','','hint');const update=()=>{solarSelection={panel:v.id,block:donor.value};const t=items.get(donor.value),blocked=!t?'Нужен ваш резервный блок':!free&&rootFor(t).kind!=='hands'?'Освободите обе руки':'';connect.disabled=!!blocked;connect.title=blocked;note.textContent=blocked};donor.onchange=update;update();detail.append(contextControl(connect,'solar-attach',true,'#solarBlock',connect.title),note)}
+   const clean=button('Очистить стекло · 2,5 с',()=>act('UseItem',{option:'solar-clean'}),'full secondary');clean.dataset.solarAction='clean';clean.disabled=state.carry.hands>=2||v.dirt+panel.snow<=.01;detail.append(contextControl(clean,'solar-clean',true,'',clean.disabled?'Чистое стекло или руки заняты':''));
+   const fold=button('Сложить модуль · 3 с',()=>act('UseItem',{option:'solar-fold'}),'full secondary');fold.dataset.solarAction='fold';fold.disabled=connected||!free;detail.append(contextControl(fold,'solar-fold',true,'',connected?'Сначала отсоедините блок':'Освободите обе руки'));
+   attr('Тень',Math.round(panel.shade*100)+'%');attr('Погода',Math.round(panel.cloud*100)+'% · осадки');attr('Снег на стекле',Math.round(panel.snow)+'%');attr('Потери при заряде','10%');detail.append(stats,node('p','Модуль заряжает только подключённый физический блок. Ночью выработка нулевая. Чтобы переставить, отсоедините блок и сложите модуль.','hint'));for(const t of state.alerts.slice(-2))detail.append(node('div',hint(t),'hint'));detail.scrollTop=y;return
+  }
+  if(self&&d.id==='power_16'&&state.solarDeploy){const deploy=button('Развернуть модуль · 4 с',()=>act('UseItem',{option:'solar-deploy'}),'full primary');deploy.id='kitUse';deploy.dataset.solarAction='deploy';deploy.disabled=v.durability<=0||state.carry.hands>=1&&root.kind!=='hands';detail.append(contextControl(deploy,'solar-deploy',true,'',deploy.disabled?'Нужны целый модуль и обе руки':''),node('p','Нужна открытая площадка снаружи вдали от дверей и проезда. После установки подключите отдельный резервный блок.','hint'),stats);detail.append(button('На землю',()=>act('Drop',{count:1}),'full secondary'));detail.scrollTop=y;return}
   if(!filterWork){detail.append(stats);for(const tip of state.sizes[v.id].info??[])detail.append(node('div',hint(tip),'hint'))}
   const exchange=(label:string)=>{
    if(!trade)return
@@ -840,7 +853,7 @@ export function inventoryPanel(send:(packet:object)=>void,toggleCode=()=> 'KeyI'
   const targets:[string,string][]=[]
   for(const b of state.roots){
    if(['overflow','market'].includes(b.kind))continue
-   if(b.id!==from.id&&b.object!=='built-storage'&&b.object!=='base-board'&&!b.rain&&b.tentYaw===undefined&&b.bedYaw===undefined&&!v.storage?.wall)targets.push([b.id,b.label])
+   if(b.id!==from.id&&b.object!=='built-storage'&&b.object!=='base-board'&&!b.rain&&!b.solar&&b.tentYaw===undefined&&b.bedYaw===undefined&&!v.storage?.wall)targets.push([b.id,b.label])
    for(const t of state.items){
     const type=definition(t.definitionId)
     if(v.storage?.wall||t.id===v.id||t.id===v.parent||rootFor(t).id!==b.id||!type.capacityMl||t.sealed||type.accepts&&type.id!=='clinic_05')continue

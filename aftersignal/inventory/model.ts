@@ -38,6 +38,7 @@ import type {StorageMount} from './storage.ts'
 import type {BedLook} from './bedding-shape.ts'
 import type {RainCatchment} from './rain-collector.ts'
 import type {ColdMount} from './refrigerator.ts'
+import type {SolarMount,SolarLook} from './solar-panel-state.ts'
 
 export type Fluid={type:string,ml:number,quality:number,tempC:number,warm:number}
 export type Bin={id:string,rev:number,contents:string[]}
@@ -52,7 +53,7 @@ export type Root=Bin & {
  kind:RootKind,label:string,capacityMl:number,lengthMm:number,maxLoadG:number,owner?:string,cargoBlocked?:number,
  where?:Position,object?:string,slot?:string,opened?:boolean,open?:boolean,cold?:number,
  searchMs?:number,unavailable?:boolean,profile?:string,misses?:number[],tableVersion?:number,lastCold?:number,
- infectedCorpse?:CorpseLook,rain?:RainCatchment,tentYaw?:number,bedYaw?:number
+ infectedCorpse?:CorpseLook,solar?:SolarMount,rain?:RainCatchment,tentYaw?:number,bedYaw?:number
 }
 export type Ledger={
  version:number,serial:number,rev:number,seed:string,roots:Record<string,Root>,items:Record<string,Thing>,
@@ -92,10 +93,10 @@ export type Equipment={
  weaponLoad?:{start:number,until:number,kind:'round'|'clip'|'magazine'|'packing'},
  clearJam?:{gun:string,until:number,hp:number},cycleWeapon?:{gun:string,until:number,hp:number},weaponCycle?:'needed'|'cycling',weaponFault?:'jammed'|'clearing'|'broken',weaponDef?:string,weaponAmmo?:string,weaponSpread?:number,weaponReserve?:number
 }
-export type GroundItem=Position & {id:string,definitionId:string,count:number,cart?:boolean,meal?:'stew',storage?:StorageMount & {filled:boolean},rain?:number,rainYaw?:number,rainClog?:number,tentYaw?:number,bedding?:BedLook}
+export type GroundItem=Position & {id:string,definitionId:string,count:number,cart?:boolean,meal?:'stew',storage?:StorageMount & {filled:boolean},rain?:number,rainYaw?:number,rainClog?:number,solar?:SolarLook,tentYaw?:number,bedding?:BedLook}
 export type InventoryView={
  sizes:Record<string,{massG:number,volumeMl:number,useMs?:number,info?:string[]}>,rev:number,roots:Root[],items:Thing[],near:GroundItem[],carry:Carry,personal:string[],money:number,
- quotes?:Record<string,MarketQuote>,trader?:number,baseClaims?:BaseClaimsView,
+ quotes?:Record<string,MarketQuote>,trader?:number,baseClaims?:BaseClaimsView,solarDeploy?:boolean,
  workshop?:VanWorkshopView,cargoRepair?:CargoRepairView,roadShock?:ShockServiceView,vanShock?:ShockServiceView,vanBrake?:VanBrakeView,vanWheel?:VanWheelView,vanHardware?:HardwareView,roadHardware?:HardwareView,roadMuffler?:MufflerServiceView,vanMuffler?:MufflerServiceView,roadService?:RoadElectricalServiceView,roadWheel?:RoadWheelServiceView,roadWindow?:RoadWindowServiceView,roadFrontGlass?:RoadFrontGlassServiceView,roadRearGlass?:RoadRearGlassServiceView,roadHeadlight?:RoadHeadlightServiceView,vanHeadlight?:VanHeadlightServiceView,craftHeat?:boolean,work?:{start:number,until:number,label:string,commandId:string},pinned:string[],alerts:string[],
  contacts:{id:string,rev:number,label:string,ms:number,reason?:string,section?:number,break?:boolean,vehicle?:true}[]
 }

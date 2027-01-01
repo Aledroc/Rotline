@@ -1,3 +1,4 @@
+import {solarView} from './solar-panel.ts'
 import {claimView} from './base-claim-state.ts'
 import {cargoRepairView} from './cargo-damage-service.ts'
 import {hardwareView} from './wheel-hardware-service.ts'
@@ -29,7 +30,7 @@ import {distance} from '../worldgen/spatial.ts'
 import {nearbyFixtures} from '../interiors/actions.ts'
 import {searchable,sections,materialize,vehicleStore} from '../interiors/supplies.ts'
 import {syncFixtureStock,syncAllFixtureStock} from './fixture-stock.ts'
-import {change,floorAt,type Position} from '../worldgen/scene.ts'
+import {change,floorAt,sceneOf,type Position} from '../worldgen/scene.ts'
 import {children,inside,bin,line,move,touch,issue,mass,used,volume} from './ledger.ts'
 import {setLid} from './climate.ts'
 import {ground,pockets,wear,carrying,rollDrops} from './actors.ts'
@@ -103,9 +104,9 @@ export function view(w:World,id:string):InventoryView{
  }))
  return {sizes,rev:s.rev,roots:roots.map(b=>{
   const {profile,misses,infectedCorpse,...visible}=b
-  return {...visible,contents:b.contents.slice()}
+  return {...visible,...(b.solar?{solar:solarView(w,b)}:{}),contents:b.contents.slice()}
  }),items,near:w.drops.filter(b=>inReach(w,id,b)),carry:p.carry,personal:roots.filter(b=>b.owner===id).map(b=>b.id),
- workshop:vehicleWorkshopView(w,id),cargoRepair:cargoRepairView(w,id),roadShock:roadShockServiceView(w,id),vanShock:vanShockServiceView(w,id),vanBrake:vanBrakeView(w,id),vanWheel:vanWheelView(w,id),vanHardware:hardwareView(w,id,true),roadHardware:hardwareView(w,id),roadMuffler:roadMufflerServiceView(w,id),vanMuffler:vanMufflerServiceView(w,id),roadService:roadElectricalServiceView(w,id),roadWheel:roadWheelServiceView(w,id),roadWindow:roadWindowServiceView(w,id),roadFrontGlass:roadFrontGlassServiceView(w,id),roadRearGlass:roadRearGlassServiceView(w,id),roadHeadlight:roadHeadlightServiceView(w,id),vanHeadlight:vanHeadlightServiceView(w,id),craftHeat:cookingHeat(w,id),quotes,trader:trader?s.market?.cash:undefined,money:p.marketCredit??0,pinned:p.pinned??[],alerts:(p.notes??[]).slice(-4),contacts,baseClaims:claimView(s,id,boardIds),
+ workshop:vehicleWorkshopView(w,id),cargoRepair:cargoRepairView(w,id),roadShock:roadShockServiceView(w,id),vanShock:vanShockServiceView(w,id),vanBrake:vanBrakeView(w,id),vanWheel:vanWheelView(w,id),vanHardware:hardwareView(w,id,true),roadHardware:hardwareView(w,id),roadMuffler:roadMufflerServiceView(w,id),vanMuffler:vanMufflerServiceView(w,id),roadService:roadElectricalServiceView(w,id),roadWheel:roadWheelServiceView(w,id),roadWindow:roadWindowServiceView(w,id),roadFrontGlass:roadFrontGlassServiceView(w,id),roadRearGlass:roadRearGlassServiceView(w,id),roadHeadlight:roadHeadlightServiceView(w,id),vanHeadlight:vanHeadlightServiceView(w,id),craftHeat:cookingHeat(w,id),quotes,trader:trader?s.market?.cash:undefined,money:p.marketCredit??0,pinned:p.pinned??[],alerts:(p.notes??[]).slice(-4),contacts,baseClaims:claimView(s,id,boardIds),solarDeploy:!!sceneOf(w)&&w.region!=='training',
  ...(q?{work:{commandId:q.intent.commandId,label:q.label,start:q.start,until:q.until}}:{})}
 }
 export function search(w:World,id:string,intent:Request){

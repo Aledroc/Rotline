@@ -1,3 +1,4 @@
+import {solarObject,solarPowerRoot,solarPowerPrefix,solarCapacityWh,validSolarMount} from './solar-panel-state.ts'
 import {filterCapacityMl,validFilterResource} from './water-filter-state.ts'
 import {validBaseClaims,baseBoardRoot} from './base-claim-state.ts'
 import {cargoUsableVolume,validCargoBlock} from './cargo-volume.ts'
@@ -169,6 +170,7 @@ export function move(s:Ledger,v:Thing,dest:Root|Thing,count=v.count,options:Allo
  const src=bin(s,v.parent)
  if(!src||bin(s,dest.id)!==dest||item(s,v.id)!==v||!src.contents.includes(v.id))return {code:'NOT_FOUND'}
  if(!Number.isSafeInteger(count)||count<=0||count>v.count||src===dest&&count===v.count)return {code:'BAD_COUNT'}
+ if(!options.internal&&(!isItem(src)&&(src.solar||src.id.startsWith(solarPowerPrefix))||!isItem(dest)&&(dest.solar||dest.id.startsWith(solarPowerPrefix))))return {code:'RESERVED'}
  if(v.storage?.wall||!isItem(src)&&(src.tentYaw!==undefined||src.bedYaw!==undefined&&!(options.internal&&isBedAccessory(v.definitionId)&&!isItem(dest)&&dest.kind==='ground'&&!dest.object)))return {code:'RESERVED'} // unmount empty shelf before transport
  if(!isItem(dest)&&dest.bedYaw!==undefined&&!(options.internal&&isBedAccessory(v.definitionId)))return {code:'NO_SLOT'}
  if(!isItem(dest)&&['built-storage','rain-collector','camp-shelter',baseBoardRoot].includes(dest.object??'')&&dest.contents.length)return {code:'NO_SLOT'}
@@ -267,6 +269,7 @@ export function verify(s:Ledger){
    if(!integer(b.count)||b.count<1||b.count>d.stack||fuelTypes.includes(d.id)||!Number.isFinite(b.tempC)||
     !valid(b.charge)||!valid(b.warm)||!integer(b.born)||!integer(b.aged)||b.aged<b.born||
     ![b.durability,b.dirt,b.wet].every(n=>valid(n)&&n<=100))throw Error('Состояние '+id)
+   if(b.bound==='deployed-solar'&&!rootOf(s,b).solar||b.bound==='solar-reserve'&&!rootOf(s,b).id.startsWith(solarPowerPrefix))throw Error('Солнечная деталь без установки '+id)
    if(b.storage!==undefined){
     const m=b.storage,r=rootOf(s,b)
     if(!Number.isFinite(m.yaw)||!(m.kind==='crate'&&d.id==='home_05'&&!m.wall||m.kind==='shelf'&&d.id==='home_06'&&typeof m.wall==='string'&&m.wall&&r.kind==='ground'&&r.object==='built-storage'&&b.bound==='mounted-storage'||m.kind==='board'&&d.id==='home_11'&&typeof m.wall==='string'&&m.wall&&(m.side===1||m.side===-1)&&r.kind==='ground'&&r.object===baseBoardRoot&&b.bound==='mounted-base-board'))throw Error('Размещение мебели '+id)
@@ -291,6 +294,8 @@ export function verify(s:Ledger){
    if(!validCargoBlock(b))throw Error('Повреждён грузовой отсек '+id)
    if(b.bedYaw!==undefined){const rows=children(s,b);if(!Number.isFinite(b.bedYaw)||b.kind!=='ground'||b.object!=='portable-bed'||!b.where||b.where.track||!rows[0]||!isBedBase(rows[0].definitionId)||rows.length>3||rows.some((v,i)=>!v||v.bound!=='deployed-bed'||i>0&&!isBedAccessory(v.definitionId))||new Set(rows.map(v=>v.definitionId)).size!==rows.length)throw Error('Разложенная постель '+id)}
    if(b.tentYaw!==undefined){const v=s.items[b.contents[0]];if(!Number.isFinite(b.tentYaw)||b.kind!=='ground'||b.object!=='camp-shelter'||!b.where||b.where.level||b.where.track||b.contents.length!==1||v?.definitionId!=='camp_01'||v?.bound!=='deployed-tent')throw Error('Развёрнутая палатка '+id)}
+   if(b.solar){const r=b.solar,v=s.items[b.contents[0]];if(b.kind!=='ground'||b.object!==solarObject||!b.where||b.where.level||b.where.track||b.contents.length!==1||v?.definitionId!=='power_16'||v.bound!=='deployed-solar'||!validSolarMount(r))throw Error('Солнечный модуль '+id)}
+   if(b.id.startsWith(solarPowerPrefix)){const panel=s.roots[b.object??''],v=s.items[b.contents[0]];if(!panel?.solar||b.id!==solarPowerRoot(panel.id)||b.kind!=='installed'||b.owner||!b.where||!panel.where||b.where.x!==panel.where.x||b.where.y!==panel.where.y||b.where.level!==panel.where.level||b.contents.length!==1||v?.definitionId!=='power_05'||v.bound!=='solar-reserve'||v.active||v.charge>solarCapacityWh||s.equipment.power_05===v.id)throw Error('Солнечный накопитель '+id)}
    if(b.rain){const r=b.rain,v=s.items[b.contents[0]],large=r.yaw!==undefined;if(b.kind!=='ground'||b.object!=='rain-collector'||!b.where||b.contents.length!==1||!integer(r.sampled)||!integer(r.published)||r.published>r.sampled||!valid(r.pending)||r.pending>(large?1e9:10000)||!(large?v?.definitionId==='camp_15'&&!!v.rainFrame&&Number.isFinite(r.yaw)&&valid(r.depth??0)&&(r.depth??0)<=1e6&&!b.where.level&&!b.where.track:v?.definitionId==='camp_07'&&r.depth===undefined))throw Error('Дождесборник '+id)}
   }
   for(const key of b.contents){

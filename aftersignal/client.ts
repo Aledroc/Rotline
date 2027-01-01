@@ -53,6 +53,7 @@ import {reloadMenu} from './inventory/reload-menu.ts'
 import {drawDrop} from './inventory/sprites.ts'
 import {paintStorage} from './inventory/storage-art.ts'
 import {paintRainBucket,paintLargeRain,largeRainArtBounds} from './inventory/rain-art.ts'
+import {paintSolarPanel,solarArtBounds} from './inventory/solar-art.ts'
 import {paintTent} from './inventory/tent-art.ts'
 import {tentAt,underTent,tentL,tentB,tentHeight,type TentPose} from './inventory/tent-shape.ts'
 import {paintInstalledGenerator} from './inventory/generator-art.ts'
@@ -1194,12 +1195,14 @@ function drawFrame(updateHud:boolean){
   const projected=!near?undefined:drop.bedding&&bedding?boxRoofProjection(drop,drop.bedding.yaw,bedding.l+.08,bedding.b+.07,bedding.h+.10,xy):
    drop.tentYaw!==undefined?boxRoofProjection(drop,drop.tentYaw,tentL+.10,tentB+.08,tentHeight,xy):
    drop.storage?.kind==='crate'?boxRoofProjection(drop,drop.storage.yaw,.41,.275,.415,xy):
+   drop.solar?boxRoofProjection(drop,drop.solar.yaw,solarArtBounds.halfLength,solarArtBounds.halfWidth,solarArtBounds.height,xy):
    drop.rainYaw!==undefined?boxRoofProjection(drop,drop.rainYaw,rain.halfLength,rain.halfWidth,rain.height,xy):
    drop.rain!==undefined?boxRoofProjection(drop,0,.18,.18,.255,xy):spriteRoofProjection(x,y,drop.cart?k*2:k*1.35)
   const paint=()=>{
    if(drop.bedding)paintBedding(c,{...drop,bedding:drop.bedding},xy)
    else if(drop.tentYaw!==undefined)paintTent(c,drop as typeof drop & TentPose,xy,underTent(drop as typeof drop & TentPose,p))
    else if(drop.storage)paintStorage(c,drop,xy)
+   else if(drop.solar)paintSolarPanel(c,drop as typeof drop & {solar:NonNullable<typeof drop.solar>},xy)
    else if(drop.rainYaw!==undefined)paintLargeRain(c,drop,xy)
    else if(drop.rain!==undefined)paintRainBucket(c,drop,xy)
    else drawDrop(c,x,y,drop.meal==='stew'?'kitchen_06':drop.definitionId,drop.cart?k*2:k*1.35)

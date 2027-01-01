@@ -1,0 +1,22 @@
+import assert from 'node:assert/strict'
+import {randomUUID} from 'node:crypto'
+import {actualSolarWorld} from '../tests/base-solar-fixture.ts'
+import {rootOf,verify} from '../inventory/ledger.ts'
+import {solarPowerRoot} from '../inventory/solar-panel-state.ts'
+import {playtest} from './playtest.mjs'
+// Actual imported district, explicit deterministic clear midday weather.
+// Real native UI -> timed physical deployment / peer attach / charge /
+// cleanup / save-restart / detach + same panel recovery, no fake charge.
+const ids=[randomUUID(),randomUUID()],{w:world,scene,at,peer,panel,block}=actualSolarWorld(ids)
+const select=async(v,rail,id)=>{await v.page.bringToFront();if(!await v.page.locator('#kit').isVisible())await v.page.keyboard.press('i');await v.page.locator('#kitList .line').first().waitFor();await v.page.locator('[data-rail="'+rail+'"]').click();const row=v.page.locator('#kit [data-id="'+id+'"]');await row.waitFor();await row.click()}
+const click=async(v,selector,label,ms=20000)=>{const n=v.receipts.length;await v.page.locator(selector).click();await v.wait(()=>v.receipts.length>n,label,ms);const r=v.receipts.at(-1);assert.equal(r.code,'OK',r.message);return r}
+await playtest({world,production:true,port:5470,viewport:{width:1280,height:720}},async({open,read,restart})=>{
+ const a=await open('solar-builder',ids[0]),b=await open('solar-neighbor',ids[1]);await a.wait(p=>Math.hypot(p.x-at.x,p.y-at.y)<.2,'actual solar site');await b.wait(p=>Math.hypot(p.x-peer.x,p.y-peer.y)<.2,'actual nearby peer')
+ await select(a,0,panel.id);await click(a,'[data-solar-action="deploy"]','actual open panel');const made=rootOf(read().store,read().store.items[panel.id]);assert.ok(made.solar&&made.solar.watts>170);assert.equal(read().store.items[panel.id].bound,'deployed-solar')
+ await select(b,1,panel.id);await b.page.locator('#solarBlock').selectOption(block.id);await click(b,'[data-solar-action="attach"]','actual peer mounts same reserve block');assert.equal(read().store.items[block.id].parent,solarPowerRoot(made.id));await b.wait(()=>Number(b.inventory?.roots?.find(r=>r.id===made.id)?.solar?.wh)>105,'actual finite charge',35000);const charge=read().store.items[block.id].charge;assert.ok(charge>105&&charge<600);await b.shot('actual-base-solar-charge')
+ await b.page.locator('[data-solar-action="clean"]:enabled').waitFor();await click(b,'[data-solar-action="clean"]','real clean solar glass');assert.ok(read().store.items[panel.id].dirt<.02);assert.ok(await b.page.locator('[data-solar-action="fold"]').isDisabled())
+ await a.page.bringToFront();if(await a.page.locator('#kit').isVisible())await a.page.keyboard.press('i');await a.page.mouse.move(640,350);for(let n=0;n<5;n++)await a.page.mouse.wheel(0,-100);await a.page.waitForTimeout(300);await a.shot('actual-base-solar-mounted');await a.page.keyboard.press('x');await a.page.waitForTimeout(300);await a.shot('actual-base-solar-opposite')
+ await Promise.all([a,b].map(v=>v.page.goto('about:blank')));await restart();const next=await open('solar-restored',ids[0]);await next.wait((p,v)=>v.drops.some(d=>d.id===made.id&&d.solar?.connected),'same actual connected panel restart');assert.equal(read().store.items[block.id].parent,solarPowerRoot(made.id));assert.ok(read().store.items[block.id].charge>=charge);assert.ok(verify(read().store));const before=read().store.items[block.id].charge
+ await next.page.setViewportSize({width:800,height:600});await select(next,1,panel.id);await next.shot('actual-base-solar-compact');await click(next,'[data-solar-action="detach"]','actual block disconnected');assert.equal(rootOf(read().store,read().store.items[block.id]).kind,'ground');assert.ok(read().store.items[block.id].charge>=before);await click(next,'[data-solar-action="fold"]','actual module folded');await select(next,1,panel.id);await click(next,'#kitUse','same module taken');assert.equal(rootOf(read().store,read().store.items[panel.id]).owner,next.id);assert.equal(read().store.roots[solarPowerRoot(made.id)],undefined);assert.equal(rootOf(read().store,read().store.items[block.id]).kind,'ground');assert.ok(verify(read().store));await next.shot('actual-base-solar-recovered')
+ console.log('ROTLINE_ACTUAL_BASE_SOLAR_BROWSER '+JSON.stringify({actualMap:scene.map.header.id,panel:panel.id,block:block.id,initial:100,charged:charge,final:read().store.items[block.id].charge,actualRestart:true,actualPeer:true,actualFold:true,nativeProfiles:3,weatherFixture:'explicit clear midday',noGlobalCircuit:true}))
+})
