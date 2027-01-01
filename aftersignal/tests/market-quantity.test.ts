@@ -18,7 +18,15 @@ function commit(f:ReturnType<typeof quantityFixture>,id:string,c:Request){
  const active=f.w.players[id].packing;assert.ok(active);f.w.t=active.until;advanceInventory(f.w,id,false)
  const receipt=byCommand(f.s,id,c.commandId);assert.ok(receipt);return receipt
 }
-const physical=(f:ReturnType<typeof quantityFixture>)=>JSON.stringify([f.s.serial,f.s.rev,f.s.items,f.s.roots,f.s.market,f.ids.map(id=>f.w.players[id].marketCredit)])
+// advanceInventory performs the existing elapsed-time `decay` before every
+// completion (even a rejected one). Compare all economic/physical fields
+// including IDs, counts, parent/slot, revisions, condition, fluid amount and
+// charges; exclude only the documented continuously advancing thermal clock.
+const physical=(f:ReturnType<typeof quantityFixture>)=>{
+ const items=Object.fromEntries(Object.entries(f.s.items).map(([id,{aged,tempC,warm,fluid,...v}])=>{if(!fluid)return [id,v];const {tempC:temperature,warm:thermal,...liquid}=fluid;return [id,{...v,fluid:liquid}]}))
+ const roots=Object.fromEntries(Object.entries(f.s.roots).map(([id,{lastCold,cold,...v}])=>[id,v]))
+ return JSON.stringify([f.s.serial,f.s.rev,items,roots,f.s.market,f.ids.map(id=>f.w.players[id].marketCredit)])
+}
 test('Native daily finite shipment exact amount rounds once; purchase3=35 not36, sale2=17 not18, stale/duplicate and physical IDs persist',()=>{
  const f=quantityFixture(),{w,s,counter,stock}=f,preview=view(w,'p').quotes![stock.id];assert.equal(preview.stock,4);assert.equal(preview.value,12);assert.equal(quoteAmount(preview,3),35);assert.notEqual(quoteAmount(preview,3),preview.value*3)
  assert.equal(cost([{value:3,count:3,condition:.5,scarcity:1,relation:1}]),5)
