@@ -1,3 +1,4 @@
+import {vanShock,vanPayload} from '../worldgen/vehicle-suspension.ts'
 import {vanMuffler,vanExhaustFactor,engineHearingBase} from '../worldgen/vehicle-exhaust.ts'
 import {fuelLineCondition,fuelLineLeakRate} from '../worldgen/fuel-line.ts'
 import {vanFuelLineToken} from './fuel-line-service.ts'
@@ -21,7 +22,7 @@ import {engineHealth,oilFilter,oilPressure,oilLeakRate,oilFailure} from '../worl
 import {batteryFailure,beltCondition,batteryCapacity} from '../worldgen/van-electrical.ts'
 import {wheelSlots,wheelAt,wheelLabel,wheelDef,wheelOption} from '../worldgen/van-wheels.ts'
 import {definition,catalog} from './catalog.ts'
-export type WorkshopRow={key:string,label:string,kind:'part'|'wheel'|'fluid'|'engine'|'body'|'window'|'lamp'|'fuel-line'|'muffler',lit?:boolean,definitionId?:string,option?:string,repairCap?:number,open?:boolean,canBoost?:boolean,value?:number,maximum?:number,charge?:string,symptom?:string}
+export type WorkshopRow={key:string,label:string,kind:'part'|'wheel'|'fluid'|'engine'|'body'|'window'|'lamp'|'fuel-line'|'muffler'|'shock',lit?:boolean,definitionId?:string,option?:string,repairCap?:number,open?:boolean,canBoost?:boolean,value?:number,maximum?:number,charge?:string,payloadPct?:number,symptom?:string}
 export type VanWorkshopView={headlights?:RoadHeadlightRead,rows:WorkshopRow[],temperature:number,blocked:boolean}
 /** Inventory view contains only the current local hood readout, not a remote
  * installed root. Physical parts remain inaccessible to arbitrary transfers. */
@@ -56,10 +57,11 @@ export function vehicleWorkshopView(w:World,id:string):VanWorkshopView|undefined
   return {key:'wheel-'+slot,label:wheelLabel[slot]+' · '+v.tyre,kind:'wheel',definitionId:wheelDef(s),option:wheelOption(slot,v.wheelGeneration?.[slot]??0),repairCap:part?Math.min(85,part.maxDurability??100):undefined,value,
    symptom:value===undefined?'Неизвестно':value===0?'Разрушено':value<35?'Снижает скорость':undefined}
  })
+ if(v.shocks)for(const slot of wheelSlots){const p=vanShock(s,slot);if(p)rows.push({key:'shock-'+slot,label:'Амортизатор · '+wheelLabel[slot].toLocaleLowerCase('ru'),kind:'shock',value:Math.floor(p.durability),symptom:p.durability<65?'Неустойчива на неровностях':undefined})}
  const brakes=rows.splice(known.indexOf('auto_11'),1)[0]
  rows.splice(known.length-1,0,{key:'engine',label:'Двигатель',kind:'engine',value:Math.floor(engineHealth(w)),symptom:oilFailure(w)==='engine'?'Не запускается':engineHealth(w)<65?'Ограничивает скорость':undefined},...wheels,...vanWindowSides.map(side=>{const row=vanWindowRead(w,side);return {key:'glass-'+side,label:vanWindowLabel[side],kind:'window' as const,open:row.open,value:row.condition,symptom:row.condition===0?'Разбито':row.open?'Открыто · ветер':row.condition<65?'Трещины':undefined}}),{key:'front-body',label:'Передняя часть кузова',kind:'body',value:Math.floor(frontBody(w)),symptom:bodySpeedFactor(w)<1?'Ограничение скорости '+Math.round(bodySpeedFactor(w)*100)+'%':undefined},brakes)
  rows.push({key:'fuel-line',label:'Топливная линия',kind:'fuel-line',value:fuelLineCondition(v.fuelLine),option:vanHoodOpen(w)?vanFuelLineToken(w):undefined,symptom:fuelLineLeakRate(v.fuelLine)?'Течь · '+fuelLineLeakRate(v.fuelLine)+' мл/с даже на стоянке':undefined},
-  {key:'garage_08',label:'Бензин',kind:'fluid',value:v.fuel,maximum:55000},
+  {key:'garage_08',label:'Бензин',kind:'fluid',value:v.fuel,maximum:55000,payloadPct:Math.round(vanPayload(w)*100)},
   {key:'garage_10',label:'Моторное масло',kind:'fluid',value:v.oil,maximum:4500,symptom:oilPressure(w)<.6?'Низкое давление масла':oilLeakRate(w)>0?'Течь масла':undefined},
   {key:'garage_11',label:'Охлаждающая жидкость',kind:'fluid',value:v.coolant,maximum:6000})
  const headlights=v.headlights?vanHeadlightRead(w):undefined

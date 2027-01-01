@@ -1,3 +1,4 @@
+import {vanPayload,roughVehicleSurface,suspensionHandling,accumulateShockTravel,impactShocks,flushShockWear} from './vehicle-suspension.ts'
 import {exhaustRearImpact,impactVanExhaust} from './vehicle-exhaust.ts'
 import {fuelLineNoseImpact} from './fuel-line.ts'
 import {feedReason} from './engine-feed-spec.ts'
@@ -31,7 +32,7 @@ import {roadBlocksVan} from './road-control.ts'
 const radius=Math.hypot(vanPhysics.halfLength,vanPhysics.halfWidth)+.09
 const position=(p:Position)=>({x:p.x,y:p.y,level:p.level??0,track:p.track?{...p.track}:undefined})
 export function parkVan(w:World){
- if(w.geo&&w.store){if(w.store.van.wheelWear)flushWheelWear(w.store);if(w.store.van.brakeWear)flushBrakeWear(w.store)}
+ if(w.geo&&w.store){if(w.store.van.wheelWear)flushWheelWear(w.store);if(w.store.van.brakeWear)flushBrakeWear(w.store);flushShockWear(w.store,w.store.van.shocks,'van/installed')}
  const van=w.sites[1];let yaw=van.yaw
  // Old raised-road saves had only a centre/deck, no physical facing. Initialise
  // their missing angle along the saved lane, not across the railing.
@@ -56,12 +57,15 @@ export function driveVan(w:World,id:string,d:Point,tiles:RegionStream|undefined,
  const scene=sceneOf(w),van=w.sites[1],p=w.players[id]
  if(!p||w.driver!==id)return
  if(!scene||!vanHasFuel(w)||vanHeatLocked(w)||electricalStalled(w)||oilStalled(w)||vanFeedStalled(w)){parkVan(w);return}
+ const load=vanPayload(w),shocks=w.store?.van.shocks,rough=roughVehicleSurface(scene,van),handling=suspensionHandling(load,shocks?.min??100,rough),start={x:van.x,y:van.y}
  let impact=0,frontSolid=false,rearSolid=false
  const collided=(speed:number,front:boolean,rear:boolean)=>{impact=speed;frontSolid=front;rearSolid=rear}
- const next=advanceVan(van,d,(from,to)=>surface(scene,w,from,to,tiles,collided),vanSpeedLimit(w,maxSpeed),hz,brakeFactor(w),w.geo&&w.store?energy=>wearBrakes(w.store!,energy):undefined)
+ const next=advanceVan(van,d,(from,to)=>surface(scene,w,from,to,tiles,collided),vanSpeedLimit(w,maxSpeed),hz,brakeFactor(w),w.geo&&w.store?energy=>wearBrakes(w.store!,energy):undefined,vanPhysics,handling)
  Object.assign(van,next);Object.assign(p,position(next));syncVanPassengers(w)
  if(impact>=3)impactVanFront(w,impact,frontSolid)
  if(impact<=-3)impactVanExhaust(w,impact,rearSolid)
+ if(Math.abs(impact)>6)impactShocks(w,shocks,'van/installed',impact,frontSolid,rearSolid)
+ accumulateShockTravel(w,van,shocks,'van/installed',Math.hypot(van.x-start.x,van.y-start.y),rough,load)
 }
 function driverReady(w:World){return !(w.geo?batteryFailure(w):!w.fixed)&&vanHasFuel(w)&&!starterFailed(w)&&!vanHeatLocked(w)&&!electricalStalled(w)&&!oilFailure(w)&&!oilStalled(w)&&!vanFeedRead(w).feedFault&&!vanFeedStalled(w)}
 function takeDriver(w:World,id:string){

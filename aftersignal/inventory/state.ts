@@ -1,3 +1,4 @@
+import {initializeVanShocks,initializeRoadShocks} from '../worldgen/vehicle-suspension.ts'
 import {initializeVanMuffler,initializeRoadMufflers} from '../worldgen/vehicle-exhaust.ts'
 import {initializeVanAir} from '../worldgen/engine-air.ts'
 import {initializeRoadFans} from '../worldgen/road-cooling.ts'
@@ -83,7 +84,7 @@ export function initialize(w:World,secret?:string,legacy=false){
  if(!w.store){
   w.store=ledger(secret??newId())
   initialSupplies(w,w.store)
-  initializeRoadCargo(w,legacy);initializeRoadElectrical(w);initializeRoadWheels(w);initializeRoadBrakes(w);initializeRoadCooling(w);initializeRoadOil(w);initializeRoadWindows(w);initializeRoadLocks(w);initializeRoadFrontGlass(w);initializeRoadRearGlass(w);initializeRoadHeadlights(w);initializeVanHeadlights(w);initializeRoadFeed(w);initializeVanFeed(w);initializeRoadFans(w);initializeRoadIntake(w);initializeVanAir(w);initializeRoadMufflers(w);initializeVanMuffler(w)
+  initializeRoadCargo(w,legacy);initializeRoadElectrical(w);initializeRoadWheels(w);initializeRoadBrakes(w);initializeRoadCooling(w);initializeRoadOil(w);initializeRoadWindows(w);initializeRoadLocks(w);initializeRoadFrontGlass(w);initializeRoadRearGlass(w);initializeRoadHeadlights(w);initializeVanHeadlights(w);initializeRoadFeed(w);initializeVanFeed(w);initializeRoadFans(w);initializeRoadIntake(w);initializeVanAir(w);initializeRoadMufflers(w);initializeVanMuffler(w);initializeRoadShocks(w);initializeVanShocks(w)
  }
  caravan(w)
  for(const id of Object.keys(w.players))equip(w,id)
@@ -106,7 +107,7 @@ function ensureVanPart(s:Ledger,def:string){
 export function restoreInventory(w:World){
  if(w.store)verify(w.store)
  const s=initialize(w,undefined,true)
- initializeRoadCargo(w,true);initializeRoadElectrical(w);initializeRoadWheels(w);initializeRoadBrakes(w);initializeRoadCooling(w);initializeRoadOil(w);initializeRoadWindows(w);initializeRoadLocks(w);initializeRoadFrontGlass(w);initializeRoadRearGlass(w);initializeRoadHeadlights(w);initializeVanHeadlights(w);initializeRoadFeed(w);initializeVanFeed(w);initializeRoadFans(w);initializeRoadIntake(w);initializeVanAir(w);initializeRoadMufflers(w);initializeVanMuffler(w)
+ initializeRoadCargo(w,true);initializeRoadElectrical(w);initializeRoadWheels(w);initializeRoadBrakes(w);initializeRoadCooling(w);initializeRoadOil(w);initializeRoadWindows(w);initializeRoadLocks(w);initializeRoadFrontGlass(w);initializeRoadRearGlass(w);initializeRoadHeadlights(w);initializeVanHeadlights(w);initializeRoadFeed(w);initializeVanFeed(w);initializeRoadFans(w);initializeRoadIntake(w);initializeVanAir(w);initializeRoadMufflers(w);initializeVanMuffler(w);initializeRoadShocks(w);initializeVanShocks(w)
  if(w.geo&&!w.driver){delete s.van.electricalLocked;delete s.van.oilLocked;delete s.van.feedLocked}
  if(w.geo){ensureVanPart(s,'auto_03');ensureVanPart(s,'auto_04');ensureVanPart(s,'auto_05');ensureVanPart(s,'auto_08');ensureVanPart(s,'auto_11');s.van.engineCondition??=100;s.van.frontBody??=100;initializeWheels(s);initializeVanWindows(s)}
  // Repair old first-section-only empty flags using already saved roots.

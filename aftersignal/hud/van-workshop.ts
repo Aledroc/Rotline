@@ -43,7 +43,7 @@ function stateLabel(row:WorkshopRow){
 }
 const groups=[
  {name:'Двигатель и электрика',keys:['engine','auto_01','auto_04','auto_05','auto_03','auto_08','auto_02','auto_09','auto_06','auto_07']},
- {name:'Ходовая часть',keys:['auto_11','auto_10','wheel-fl','wheel-fr','wheel-rl','wheel-rr']},
+ {name:'Ходовая часть',keys:['auto_11','auto_10','wheel-fl','wheel-fr','wheel-rl','wheel-rr','shock-fl','shock-fr','shock-rl','shock-rr']},
  {name:'Кузов и стёкла',keys:['front-body','glass-left','glass-right','lamp-left','lamp-right']},
  {name:'Рабочие жидкости',keys:['fuel-line','garage_08','garage_10','garage_11']}
 ]
@@ -76,6 +76,7 @@ const markers:Marker[]=[
  rect('wheel-fr',115,61,23,48,undefined),
  rect('wheel-rl',18,222,23,48,undefined),
  rect('wheel-rr',115,222,23,48,undefined),
+ rect('shock-fl',5,76,11,18),rect('shock-fr',140,76,11,18),rect('shock-rl',5,236,11,18),rect('shock-rr',140,236,11,18),
  rect('auto_11',54,184,48,16,'ТК','M59 187v10m38-10v10'),
  rect('fuel-line',54,205,48,13,'ТЛ'),
  rect('garage_08',51,229,54,25,'БАК','M57 235h42m-42 14h42'),rect('auto_10',53,258,50,12,'ГЛ')
@@ -209,7 +210,9 @@ export function vanWorkshopPanel(send:(packet:object)=>void,quick:Quick,diagnose
   const s=view,row=s?.workshop?.rows.find(r=>r.key===key);if(!s||!row)return
   const heading=el('div','','node-heading'),title=el('strong',row.label+' · '+value(row),'node-title'),status=el('span',stateLabel(row),'node-state');status.dataset.state=level(row);heading.append(title,status);info.replaceChildren(heading)
   if(row.charge)info.append(el('span','Заряд АКБ: '+row.charge+' • точный замер мультиметром','node-sub'))
+  if(row.payloadPct!==undefined)info.append(el('span','Груз '+row.payloadPct+'% · до +25% дорожного расхода при полной загрузке','node-sub'))
   if(row.symptom)info.append(el('span',row.symptom,'node-sub'))
+  if(row.kind==='shock')info.append(el('span','Подойдите к соответствующему колесу · V. Нужен исправный амортизатор, домкрат и ключ. Неровности и груз сильнее влияют при износе.','node-sub'))
   if(row.kind==='muffler')info.append(el('span','Глушитель M расположен сзади. Выйдите, дождитесь остывания и подойдите к заднему бамперу · V. Нужен совместимый донор и ключ.','node-sub'))
   if(row.kind==='lamp')info.append(el('span','Подойдите к соответствующей фаре спереди · V. Выключите фары; лампа и отвёртка.','node-sub'))
   const items=mine(s),wrench=items.some(x=>x.definitionId==='tools_04'&&x.durability>0),jack=items.some(x=>x.definitionId==='garage_01'&&x.durability>0),wheelKey=items.some(x=>['tools_04','garage_02'].includes(x.definitionId)&&x.durability>0),meter=items.some(x=>x.definitionId==='tools_16'&&x.durability>0)

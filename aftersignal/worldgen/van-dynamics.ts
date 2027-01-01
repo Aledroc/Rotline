@@ -10,6 +10,7 @@ type VehiclePhysics={ [K in keyof typeof vanPhysics]:number }
 const clamp=(v:number,lo:number,hi:number)=>Math.max(lo,Math.min(hi,v))
 export const normalizeYaw=(value:unknown)=>typeof value==='number'&&Number.isFinite(value)?((value+Math.PI)%tau+tau)%tau-Math.PI:0
 const approach=(value:number,target:number,delta:number)=>value+clamp(target-value,-delta,delta)
+export type VehicleHandling={accel:number,brake:number,targetSpeed:number,steer:number}
 export type VanMotion={yaw?:number,speed?:number}
 export type VanPose=Position&{yaw:number,speed:number}
 export type VanSurface={level:number,track?:Track}
@@ -30,7 +31,7 @@ export function vanVelocity(v:VanMotion):XY{
  const yaw=normalizeYaw(v.yaw),speed=Number.isFinite(v.speed)?v.speed!:0
  return {x:Math.cos(yaw)*speed,y:Math.sin(yaw)*speed}
 }
-export function advanceVan(state:Position&VanMotion,input:XY,guard:VanGuard,maxSpeed=12,hz=20,brakeFactor=1,onBraking?:(energy:number)=>void,physics:VehiclePhysics=vanPhysics):VanPose{
+export function advanceVan(state:Position&VanMotion,input:XY,guard:VanGuard,maxSpeed=12,hz=20,brakeFactor=1,onBraking?:(energy:number)=>void,physics:VehiclePhysics=vanPhysics,handling?:VehicleHandling):VanPose{
  const corner=Math.hypot(physics.halfLength,physics.halfWidth)
  const dt=1/hz,maxReverse=Math.min(physics.maxReverse,maxSpeed*.45)
  let current:VanPose={x:state.x,y:state.y,level:state.level??0,track:state.track,
@@ -44,20 +45,20 @@ export function advanceVan(state:Position&VanMotion,input:XY,guard:VanGuard,maxS
   // Slow into a strong turn instead of strafing. Holding the reverse
   // direction brakes to zero first, then backs up with a lower limit.
   const alignment=.35+.65*Math.max(0,Math.cos(turn))
-  target=(reverse?-maxReverse:maxSpeed)*alignment
+  target=(reverse?-maxReverse:maxSpeed)*alignment*(handling?.targetSpeed??1)
  }
  const changingGear=current.speed*target<0
  if(changingGear)target=0
  const braking=!hasInput||changingGear||Math.abs(target)<Math.abs(current.speed)
  const grip=clamp(Number.isFinite(brakeFactor)?brakeFactor:1,.28,1)
- const acceleration=braking?(!hasInput?physics.idleBrake:physics.brake)*grip:physics.accel
+ const acceleration=braking?(!hasInput?physics.idleBrake:physics.brake)*grip*(handling?.brake??1):physics.accel*(handling?.accel??1)
  const previous=current.speed
  let speed=approach(current.speed,target,acceleration*dt)
  if(Math.abs(speed)<1e-7)speed=0
  const metres=(current.speed+speed)*dt*.5
  // Stationary cars cannot rotate in place; the turn radius couples yaw to
  // actual travel, even when backing up. Steering never changes lateral speed.
- const limit=Math.min(physics.maxYawRate*dt,Math.abs(metres)/physics.minTurnRadius)
+ const limit=Math.min(physics.maxYawRate*dt,Math.abs(metres)/physics.minTurnRadius)*(handling?.steer??1)
  const delta=hasInput&&!changingGear?clamp(turn,-limit,limit):0
  if(Math.abs(metres)<1e-8&&Math.abs(delta)<1e-8)return {...current,speed}
  // The existing wall clearance is .09m. Bound the maximum travel of any

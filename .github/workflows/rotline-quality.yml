@@ -36,15 +36,20 @@ jobs:
           if ! probe; then npx playwright install-deps chromium; probe; fi
       - name: Scenario 1 - build
         run: npm run build && node assets.mjs
-      - name: Scenario 2 - actual compatible physical exhaust hearing regression (paired load verified unchanged production in prior CI)
+      - name: Scenario 2 - physical suspension/cargo, existing related collision/workshop and a same-runner real 16-client 12-car load pair
         run: |
-          node --test tests/vehicle-exhaust.test.ts tests/fuel-line.test.ts tests/foley-coverage.test.ts tests/road-workshop.test.ts tests/road-rear-glass.test.ts
-      - name: Scenario 3 - actual Chromium class compatible exterior rear service and genuine rough and healthy WebAudio motor loop
+          node --test tests/vehicle-suspension.test.ts tests/road-body.test.ts tests/road-workshop.test.ts tests/foley-coverage.test.ts
+          git -C .. worktree add --detach "${RUNNER_TEMP}/suspension-base" 2ca064dfdd42c9f6d5fa0830e189854e05a3c710
+          ln -s "$PWD/node_modules" "${RUNNER_TEMP}/suspension-base/aftersignal/node_modules"
+          export ROTLINE_PROFILE_VEHICLES=12 ROTLINE_PROFILE_COUNTS=16 ROTLINE_PROFILE_DELTA=1 ROTLINE_PROFILE_ARMED=1
+          (cd "${RUNNER_TEMP}/suspension-base/aftersignal" && node tools/profile-live-server.mjs) | tee "${RUNNER_TEMP}/rotline-profile-suspension-base.log"
+          node tools/profile-live-server.mjs | tee "${RUNNER_TEMP}/rotline-profile-suspension-current.log"
+      - name: Scenario 3 - actual Chromium independent corners, loaded driving, original van workshop and restart
         run: |
           export WEBVIEW=$(node --input-type=module -e "import {chromium} from 'playwright'; console.log(chromium.executablePath())")
           test -x "$WEBVIEW"
           mkdir -p "${RUNNER_TEMP}/rotline-screens"
-          NODE_ENV=production MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-vehicle-exhaust-browser.mjs
+          NODE_ENV=production MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-vehicle-suspension-browser.mjs
       - name: Preserve tracked development source for recovery
         run: git -C .. archive --format=zip --output="${RUNNER_TEMP}/rotline-source.zip" HEAD aftersignal AGENTS.md .agents/skills
       - uses: actions/upload-artifact@v4

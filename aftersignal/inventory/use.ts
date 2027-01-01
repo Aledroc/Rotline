@@ -1,3 +1,4 @@
+import {shockOption,serviceShock} from './shock-service.ts'
 import {mufflerOption,serviceMuffler} from './muffler-service.ts'
 import {fuelLineOption,serviceFuelLine} from './fuel-line-service.ts'
 import {vanAirOption,serviceVanAir} from './van-air-service.ts'
@@ -77,6 +78,7 @@ export function applyItem(w:World,id:string,v:Thing,other:Thing|undefined,c:Requ
  if(roadRearGlassOption(c.option)){const code=serviceRoadRearGlass(w,id,v,c.option);return {code,message:code?undefined:'Конкретное заднее стекло заменено'}}
  if(roadFrontGlassOption(c.option)){const code=serviceRoadFrontGlass(w,id,v,c.option);return {code,message:code?undefined:'Конкретное лобовое стекло заменено'}}
  if(roadWindowOption(c.option)){const code=serviceRoadWindow(w,id,v,c.option);return {code,message:code?undefined:'Конкретное пассажирское стекло заменено'}}
+ if(shockOption(c.option)){const code=serviceShock(w,id,v,c.option);return {code,message:code?undefined:'Конкретный амортизатор заменён'}}
  if(mufflerOption(c.option)){const code=serviceMuffler(w,id,v,c.option);return {code,message:code?undefined:'Конкретный глушитель заменён'}}
  if(fuelLineOption(c.option)){const code=serviceFuelLine(w,id,v,c.option);return {code,message:code?undefined:'Топливная линия герметична · израсходованы трубка и крепёж'}}
  if(roadBodyOption(c.option)){const code=serviceRoadBody(w,id,v,c.option);return {code,message:code?undefined:'Кузов восстановлен · израсходован металл и крепёж'}}

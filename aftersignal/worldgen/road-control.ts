@@ -1,3 +1,4 @@
+import {initializeRoadShocks,roadPayload,payloadFuel,roughVehicleSurface,suspensionHandling,accumulateShockTravel,impactShocks,flushShockWear,shockKey} from './vehicle-suspension.ts'
 import {initializeRoadMufflers,exhaustRearImpact,impactRoadExhaust} from './vehicle-exhaust.ts'
 import {fuelLineNoseImpact,validFuelLine} from './fuel-line.ts'
 import {intakeTraction,intakeFuel} from './engine-air-spec.ts'
@@ -131,7 +132,7 @@ export function spawnRoadVehicles(w:World,scene:Scene,requested=roadParkingTarge
   }
   if(!found&&kinds.length===1)break
  }
- if(parked.length){w.roadVehicles=parked;if(w.store){initializeRoadElectrical(w);initializeRoadWheels(w);initializeRoadBrakes(w);initializeRoadCooling(w);initializeRoadOil(w);initializeRoadWindows(w);initializeRoadLocks(w);initializeRoadFrontGlass(w);initializeRoadRearGlass(w);initializeRoadHeadlights(w);initializeRoadFeed(w);initializeRoadFans(w);initializeRoadIntake(w);initializeRoadMufflers(w)}}
+ if(parked.length){w.roadVehicles=parked;if(w.store){initializeRoadElectrical(w);initializeRoadWheels(w);initializeRoadBrakes(w);initializeRoadCooling(w);initializeRoadOil(w);initializeRoadWindows(w);initializeRoadLocks(w);initializeRoadFrontGlass(w);initializeRoadRearGlass(w);initializeRoadHeadlights(w);initializeRoadFeed(w);initializeRoadFans(w);initializeRoadIntake(w);initializeRoadMufflers(w);initializeRoadShocks(w)}}
 }
 export function nearRoadVehicle(w:World,id:string){
  const p=w.players[id],seat=roadSeat(w,id);if(seat)return seat.vehicle
@@ -199,7 +200,7 @@ export function leaveRoad(w:World,id:string,forced=false){
  const seat=roadSeat(w,id);if(!seat)return false
  const v=seat.vehicle;if(!forced&&Math.abs(v.speed)>.05)return false
  const p=w.players[id],q=roadExitPoint(w,id);if(!forced&&(!q||!p))return false
- parkRoad(v);if(p)Object.assign(p,q??position(v));setRoadSeat(v,seat.seat,'');if(seat.seat===0){delete v.electricalLocked;delete v.oilLocked;delete v.feedLocked;flushRoadWheelWear(w,v);flushRoadBrakeWear(w,v)}v.revision++
+ parkRoad(v);if(p)Object.assign(p,q??position(v));setRoadSeat(v,seat.seat,'');if(seat.seat===0){delete v.electricalLocked;delete v.oilLocked;delete v.feedLocked;flushRoadWheelWear(w,v);flushRoadBrakeWear(w,v);if(w.store)flushShockWear(w.store,w.store.roadShocks?.[v.id],shockKey(v.id))}v.revision++
  return true
 }
 export function roadInteraction(w:World,id:string):(PrimaryTicket&{run:()=>unknown})|undefined{
@@ -216,7 +217,7 @@ export function roadBlocksVan(w:World,pose:VanPose){return !!w.roadVehicles?.som
 export function driveRoad(w:World,id:string,v:RoadVehicle,d:Point,tiles:RegionStream|undefined,hz:number){
  const scene=sceneOf(w),p=w.players[id];if(!scene||!p||v.driver!==id)return
  if(!roadRunning(v)){parkRoad(v);return}
- const model=roadPrototype(v.kind),bounds=model.bounds,reach=radius(v),start={x:v.x,y:v.y},air=roadIntakeDeficit(w,v);let impact=0,frontSolid=false,rearSolid=false
+ const model=roadPrototype(v.kind),bounds=model.bounds,reach=radius(v),start={x:v.x,y:v.y},air=roadIntakeDeficit(w,v),load=roadPayload(w,v),shocks=w.store?.roadShocks?.[v.id],rough=roughVehicleSurface(scene,v),handling=suspensionHandling(load,shocks?.min??100,rough);let impact=0,frontSolid=false,rearSolid=false
  const next=advanceVan(v,d,(from,to)=>{
   if(tiles&&!canAdvance(tiles,to,reach))return
   const track=nextSurface(scene,w,from,to,true,bounds.halfWidth);if(track===null)return
@@ -224,12 +225,12 @@ export function driveRoad(w:World,id:string,v:RoadVehicle,d:Point,tiles:RegionSt
   else {const blocked=carObstruction(scene,to,{x:Math.cos(to.yaw),y:Math.sin(to.yaw)},roadBounds(v).halfLength,roadBounds(v).halfWidth);if(blocked){if(blocked==='solid'){impact=to.speed;frontSolid=fuelLineNoseImpact(scene,to,bounds);rearSolid=exhaustRearImpact(scene,to,bounds)}return}}
   const checked={...to,track};if(hullOverlap(checked,bounds,w.sites[1],vanPhysics)||(w.roadVehicles??[]).some(q=>q!==v&&(hullOverlap(checked,bounds,q,roadBounds(q))||roadDoorBlocksHull(q,checked,bounds)))){impact=to.speed;return}
   return {level:from.level??0,track}
- },model.speed*Math.max(.28,v.condition/100)*roadWheelFactor(w,v)*roadCoolingFactor(w,v)*roadOilFactor(w,v)*roadFeedFactor(w,v)*intakeTraction(air),hz,roadBrakeFactor(w,v),energy=>wearRoadBrakes(w,v,energy),model.physics)
+ },model.speed*Math.max(.28,v.condition/100)*roadWheelFactor(w,v)*roadCoolingFactor(w,v)*roadOilFactor(w,v)*roadFeedFactor(w,v)*intakeTraction(air),hz,roadBrakeFactor(w,v),energy=>wearRoadBrakes(w,v,energy),model.physics,handling)
  Object.assign(v,next);Object.assign(p,position(v))
  for(let seat=1;seat<model.seats.length;seat++){const rider=roadSeatOccupant(v,seat);if(rider&&w.players[rider]?.online){const q=w.players[rider];Object.assign(q,position(v));q.motion.pace=0;q.aiming=false}}
- if(Math.abs(impact)>=3){impactRoadBody(w,v,impact,frontSolid);impactRoadExhaust(w,v,impact,rearSolid)}
- const meters=Math.hypot(v.x-start.x,v.y-start.y);accumulateRoadWheelWear(w,v,meters)
- const remainder=v.fuelRemainder??0,idle=model.idleMl/hz,travel=meters*model.travelMl,use=air?remainder+(idle+travel)*intakeFuel(air):remainder+idle+travel,amount=Math.floor(use)
+ if(Math.abs(impact)>=3){impactRoadBody(w,v,impact,frontSolid);impactRoadExhaust(w,v,impact,rearSolid);impactShocks(w,shocks,shockKey(v.id),impact,frontSolid,rearSolid)}
+ const meters=Math.hypot(v.x-start.x,v.y-start.y);accumulateRoadWheelWear(w,v,meters);accumulateShockTravel(w,v,shocks,shockKey(v.id),meters,rough,load)
+ const remainder=v.fuelRemainder??0,idle=model.idleMl/hz,travel=meters*model.travelMl*payloadFuel(load),use=air?remainder+(idle+travel)*intakeFuel(air):remainder+idle+travel,amount=Math.floor(use)
  v.fuelRemainder=use-amount;v.fuelMl=Math.max(0,v.fuelMl-amount)
  if(!v.fuelMl||!v.condition){parkRoad(v);if(!v.fuelMl)v.fuelRemainder=0}
 }
@@ -251,7 +252,7 @@ export function restoreRoadVehicles(w:World,scene?:Scene){
   if(v.track){const lane=streetsOf(scene).byLane.get(v.track.lane);if(!lane||!Number.isFinite(v.track.deck)||!vanFitsLane(v,lane,model.physics))throw Error('Повреждён уровень автомобиля')}
   else if(carObstruction(scene,v,{x:Math.cos(v.yaw),y:Math.sin(v.yaw)},roadBounds(v).halfLength,roadBounds(v).halfWidth))throw Error('Автомобиль внутри препятствия')
   if(hullOverlap(v,bounds,w.sites[1],vanPhysics)||checked.some(a=>hullOverlap(v,bounds,a,roadBounds(a))))throw Error('Перекрываются сохранённые автомобили')
-  checked.push(v);ids.add(v.id);if(v.yaw< -Math.PI||v.yaw>Math.PI)v.yaw=normalizeYaw(v.yaw);parkRoad(v);delete v.feedLocked;delete v.electricalLocked;delete v.electrical;delete v.wheelLooks;delete v.brakeWeak;delete v.cooling;delete v.oil;delete v.windows;delete v.frontGlass;delete v.rearGlass;delete v.headlights;delete v.exhaustNoise
+  checked.push(v);ids.add(v.id);if(v.yaw< -Math.PI||v.yaw>Math.PI)v.yaw=normalizeYaw(v.yaw);parkRoad(v);delete v.feedLocked;delete v.electricalLocked;delete v.electrical;delete v.wheelLooks;delete v.brakeWeak;delete v.cooling;delete v.oil;delete v.windows;delete v.frontGlass;delete v.rearGlass;delete v.headlights;delete v.exhaustNoise;delete v.payloadPct;delete v.shockWeak
   for(const id of roadSeats(v))if(id){if(!Object.hasOwn(w.players,id)||actors.has(id)||w.driver===id||w.vanPassengers?.includes(id))throw Error('Повреждены места автомобиля');actors.add(id)}
  }
  // Only explicitly saved open leaves need validation. Static geometry and

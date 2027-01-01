@@ -1,3 +1,4 @@
+import {validRoadShocks,validVanShocks} from '../worldgen/vehicle-suspension.ts'
 import {validRoadMufflers,validVanMuffler} from '../worldgen/vehicle-exhaust.ts'
 import {validFuelLine} from '../worldgen/fuel-line.ts'
 import {validVanAir} from '../worldgen/engine-air.ts'
@@ -299,6 +300,7 @@ export function verify(s:Ledger){
  if(!validRoadRearGlass(s))throw Error('Некорректные задние стёкла дорожных машин')
  if(!validVanAir(s))throw Error('Некорректные вентилятор / фильтр фургона')
  if(!validVanFeed(s))throw Error('Некорректные узлы подачи фургона')
+ if(!validVanShocks(s)||!validRoadShocks(s))throw Error('Некорректная подвеска')
  if(!validVanMuffler(s)||!validRoadMufflers(s))throw Error('Некорректный глушитель')
  if(!validVanHeadlights(s))throw Error('Некорректные фары фургона')
  if(!validRoadHeadlights(s))throw Error('Некорректные фары дорожных машин')

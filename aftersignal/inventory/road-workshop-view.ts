@@ -1,3 +1,4 @@
+import {roadShock,roadPayload} from '../worldgen/vehicle-suspension.ts'
 import {roadMuffler,roadExhaustFactor,mufflerLabel,engineHearingBase} from '../worldgen/vehicle-exhaust.ts'
 import {roadHeadlightRead} from '../worldgen/road-headlights.ts'
 import {roadRearGlassRead,roadRearGlassLabel,roadRearGlassSlots,type RoadRearGlassSlot} from '../worldgen/road-rear-glass.ts'
@@ -12,11 +13,11 @@ import {wheelSlots,type WheelSlot} from '../worldgen/van-wheels.ts'
 /** Read actual protected mounted wheels and brake kit only as part of the
  * existing private opened service view. No IDs, no remote access or tokens
  * that could allow a wheel repair through the bonnet. */
-export type RoadWorkshopRead={revision:number,wheels:Record<WheelSlot,number>,size:'S'|'M'|'L',brakes:number,muffler?:{label:string,condition:number,factor:number,radius:number},frontGlass?:{label:string,condition:number,missing?:true},headlights?:{left:number,right:number,on:boolean,lit:number},rearGlass?:{slot:RoadRearGlassSlot,label:string,condition:number,missing?:true}[],glass:{slot:RoadWindowSlot,label:string,condition:number,open:boolean}[]}
+export type RoadWorkshopRead={revision:number,wheels:Record<WheelSlot,number>,size:'S'|'M'|'L',brakes:number,shocks?:Record<WheelSlot,number>,payloadPct?:number,muffler?:{label:string,condition:number,factor:number,radius:number},frontGlass?:{label:string,condition:number,missing?:true},headlights?:{left:number,right:number,on:boolean,lit:number},rearGlass?:{slot:RoadRearGlassSlot,label:string,condition:number,missing?:true}[],glass:{slot:RoadWindowSlot,label:string,condition:number,open:boolean}[]}
 export function readRoadWorkshop(w:World,v:RoadVehicle):RoadWorkshopRead|undefined{
  const s=w.store;if(!s)return
  const parts=wheelSlots.map(slot=>roadWheelPart(s,v,slot)),brake=roadBrakeCondition(s,v);if(parts.some(x=>!x)||brake===undefined)return
  const wheels=Object.fromEntries(wheelSlots.map((k,i)=>[k,Math.floor(parts[i]!.durability)])) as Record<WheelSlot,number>
- const exhaust=roadMuffler(s,v),factor=roadExhaustFactor(w,v)
- return {revision:v.revision,wheels,size:roadWheelSize(v.kind),brakes:Math.floor(brake),...(exhaust?{muffler:{label:mufflerLabel(v.kind),condition:Math.floor(exhaust.durability),factor,radius:engineHearingBase*factor}}:{}),frontGlass:{label:roadFrontGlassLabel(v.kind),...roadFrontGlassRead(w,v)},headlights:roadHeadlightRead(w,v),rearGlass:roadRearGlassSlots(v.kind).map(slot=>({slot,label:roadRearGlassLabel(v.kind,slot),...roadRearGlassRead(w,v,slot)})),glass:roadWindowSlots(v.kind).map(slot=>{const r=roadWindowRead(w,v,slot);return {slot,label:roadWindowLabel(slot),condition:r.condition,open:r.open}})}
+ const exhaust=roadMuffler(s,v),factor=roadExhaustFactor(w,v),shocks=s.roadShocks?.[v.id],payloadPct=Math.round(roadPayload(w,v)*100)
+ return {revision:v.revision,wheels,size:roadWheelSize(v.kind),brakes:Math.floor(brake),payloadPct,...(shocks?{shocks:Object.fromEntries(wheelSlots.map(k=>[k,Math.floor(roadShock(s,v,k)?.durability??0)])) as Record<WheelSlot,number>}:{}),...(exhaust?{muffler:{label:mufflerLabel(v.kind),condition:Math.floor(exhaust.durability),factor,radius:engineHearingBase*factor}}:{}),frontGlass:{label:roadFrontGlassLabel(v.kind),...roadFrontGlassRead(w,v)},headlights:roadHeadlightRead(w,v),rearGlass:roadRearGlassSlots(v.kind).map(slot=>({slot,label:roadRearGlassLabel(v.kind,slot),...roadRearGlassRead(w,v,slot)})),glass:roadWindowSlots(v.kind).map(slot=>{const r=roadWindowRead(w,v,slot);return {slot,label:roadWindowLabel(slot),condition:r.condition,open:r.open}})}
 }

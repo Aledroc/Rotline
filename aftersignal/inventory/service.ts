@@ -140,6 +140,7 @@ export function garage(w:World,id:string,v:Thing,option?:string):string|undefine
  if(d.action==='fill'&&v.fluid&&!fuelTypes.includes(v.fluid.type))return drink(w,id,v)
  if(!['install','service','boost','tow','refuel','fill'].includes(d.action))return
  if(w.geo&&['auto_02','auto_09','auto_06','auto_07'].includes(d.id))return 'Откройте капот · выберите реальный узел'
+ if(w.geo&&d.id==='auto_12')return 'Подойдите к нужному колесу · V: заменить амортизатор'
  if(w.geo&&mufflerDefs.some(k=>k===d.id))return 'Подойдите сзади к подходящему автомобилю · V: заменить'
  if(w.geo&&d.id==='auto_19')return 'Подойдите к соответствующей фаре · V: заменить'
  if(rearGlassDefs.some(k=>k===d.id))return 'Подойдите к заднему стеклу подходящего автомобиля · V: заменить'

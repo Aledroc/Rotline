@@ -9,7 +9,7 @@ import {windowBoardHealth,isOpen,levelOf,planAt,pointOf,sceneOf,type Piece,type 
 import type {Cue} from './events.ts'
 
 export const radii:Record<string,number>={
- step:5,glass:32,motor:18,horn:80,call:45,noise:28,shot:58,crack:26,hit:7,push:5,
+ step:5,glass:32,suspension:8,motor:18,horn:80,call:45,noise:28,shot:58,crack:26,hit:7,push:5,
  gate:17,bash:14,hurt:9,scrape:5,shuffle:5,attack:4,breath:8,grasp:6,use:3
 }
 export const loudness=(e:Cue)=>e.radius??radii[e.type]??4
