@@ -28,7 +28,7 @@ export function heatSpeedFactor(w:World){
 export function advanceVanCooling(w:World){
  const s=w.store;if(!s||!w.geo)return false
  const v=s.van,rad=s.items[s.equipment.auto_05]
- const running=!!w.driver&&v.fuel>0&&!v.heatLocked&&!v.electricalLocked&&!v.oilLocked
+ const running=!!w.driver&&v.fuel>0&&!v.heatLocked&&!v.electricalLocked&&!v.oilLocked&&!v.feedLocked
  const t=Number.isFinite(v.engineTemp)?Math.max(room,Math.min(130,v.engineTemp!)):room
  if(!running){
   if(t>room)v.engineTemp=approach(t,room,t>=85?2.5:1.0)

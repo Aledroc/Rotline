@@ -11,7 +11,7 @@ import {initializeRoadCooling,roadCoolingFactor} from './road-cooling.ts'
 import {initializeRoadBrakes,roadBrakeFactor,wearRoadBrakes,flushRoadBrakeWear} from './road-brakes.ts'
 import {initializeRoadWheels,roadWheelFactor,accumulateRoadWheelWear,flushRoadWheelWear} from './road-wheels.ts'
 import {closeRoadServicePanel} from '../inventory/road-service-panel.ts'
-import {initializeRoadElectrical,roadStartupReason,drawRoadStartup} from './road-electrical.ts'
+import {initializeRoadElectrical,initializeRoadFeed,roadFeedFactor,roadStartupReason,drawRoadStartup} from './road-electrical.ts'
 import {closeRoadCargo,roadCargoRear} from '../inventory/road-cargo.ts'
 import {around,stream,byId} from './spatial.ts'
 import type {Road} from './roads.ts'
@@ -124,7 +124,7 @@ export function spawnRoadVehicles(w:World,scene:Scene,requested=roadParkingTarge
   }
   if(!found&&kinds.length===1)break
  }
- if(parked.length){w.roadVehicles=parked;if(w.store){initializeRoadElectrical(w);initializeRoadWheels(w);initializeRoadBrakes(w);initializeRoadCooling(w);initializeRoadOil(w);initializeRoadWindows(w);initializeRoadLocks(w);initializeRoadFrontGlass(w);initializeRoadRearGlass(w);initializeRoadHeadlights(w)}}
+ if(parked.length){w.roadVehicles=parked;if(w.store){initializeRoadElectrical(w);initializeRoadWheels(w);initializeRoadBrakes(w);initializeRoadCooling(w);initializeRoadOil(w);initializeRoadWindows(w);initializeRoadLocks(w);initializeRoadFrontGlass(w);initializeRoadRearGlass(w);initializeRoadHeadlights(w);initializeRoadFeed(w)}}
 }
 export function nearRoadVehicle(w:World,id:string){
  const p=w.players[id],seat=roadSeat(w,id);if(seat)return seat.vehicle
@@ -149,7 +149,7 @@ function boardingReason(w:World,id:string,v:RoadVehicle,seat:number|undefined){
 export function boardRoad(w:World,id:string,v:RoadVehicle,seat:number,revision:number){
  if(!w.roadVehicles?.includes(v)||v.revision!==revision||boardingReason(w,id,v,seat))return false
  if(!closeRoadDoors(w,v,id,true))return false
- if(seat===0){if(!drawRoadStartup(w,v))return false;delete v.electricalLocked;closeRoadCargo(w,v)}
+ if(seat===0){if(!drawRoadStartup(w,v))return false;delete v.electricalLocked;delete v.feedLocked;closeRoadCargo(w,v)}
  closeRoadGlove(w,v);closeRoadServicePanel(w,v);setRoadSeat(v,seat,id);if(seat===0)v.speed=0
  v.revision++;const p=w.players[id];Object.assign(p,position(v));p.aiming=false;p.motion.pace=0;p.motion.quiet=false
  return true
@@ -180,7 +180,7 @@ export function leaveRoad(w:World,id:string,forced=false){
  const seat=roadSeat(w,id);if(!seat)return false
  const v=seat.vehicle;if(!forced&&Math.abs(v.speed)>.05)return false
  const p=w.players[id],q=roadExitPoint(w,id);if(!forced&&(!q||!p))return false
- parkRoad(v);if(p)Object.assign(p,q??position(v));setRoadSeat(v,seat.seat,'');if(seat.seat===0){delete v.electricalLocked;delete v.oilLocked;flushRoadWheelWear(w,v);flushRoadBrakeWear(w,v)}v.revision++
+ parkRoad(v);if(p)Object.assign(p,q??position(v));setRoadSeat(v,seat.seat,'');if(seat.seat===0){delete v.electricalLocked;delete v.oilLocked;delete v.feedLocked;flushRoadWheelWear(w,v);flushRoadBrakeWear(w,v)}v.revision++
  return true
 }
 export function roadInteraction(w:World,id:string):(PrimaryTicket&{run:()=>unknown})|undefined{
@@ -205,7 +205,7 @@ export function driveRoad(w:World,id:string,v:RoadVehicle,d:Point,tiles:RegionSt
   else {const blocked=carObstruction(scene,to,{x:Math.cos(to.yaw),y:Math.sin(to.yaw)},roadBounds(v).halfLength,roadBounds(v).halfWidth);if(blocked){if(blocked==='solid'){impact=to.speed;frontSolid=roadRadiatorImpact(scene,v,to)}return}}
   const checked={...to,track};if(hullOverlap(checked,bounds,w.sites[1],vanPhysics)||(w.roadVehicles??[]).some(q=>q!==v&&(hullOverlap(checked,bounds,q,roadBounds(q))||roadDoorBlocksHull(q,checked,bounds)))){impact=to.speed;return}
   return {level:from.level??0,track}
- },model.speed*Math.max(.28,v.condition/100)*roadWheelFactor(w,v)*roadCoolingFactor(w,v)*roadOilFactor(w,v),hz,roadBrakeFactor(w,v),energy=>wearRoadBrakes(w,v,energy),model.physics)
+ },model.speed*Math.max(.28,v.condition/100)*roadWheelFactor(w,v)*roadCoolingFactor(w,v)*roadOilFactor(w,v)*roadFeedFactor(w,v),hz,roadBrakeFactor(w,v),energy=>wearRoadBrakes(w,v,energy),model.physics)
  Object.assign(v,next);Object.assign(p,position(v))
  for(let seat=1;seat<model.seats.length;seat++){const rider=roadSeatOccupant(v,seat);if(rider&&w.players[rider]?.online){const q=w.players[rider];Object.assign(q,position(v));q.motion.pace=0;q.aiming=false}}
  if(Math.abs(impact)>=3)impactRoadBody(w,v,impact,frontSolid)
@@ -223,7 +223,7 @@ export function restoreRoadVehicles(w:World,scene?:Scene){
  for(const v of w.roadVehicles){
   if(!validRoadKind(v.kind)||v.locked!==undefined&&v.locked!==true||v.gloveOpen!==undefined&&v.gloveOpen!==true||v.cargoOpen!==undefined&&v.cargoOpen!==true||v.serviceOpen!==undefined&&v.serviceOpen!==true)throw Error('Неизвестный тип автомобиля '+v.kind)
   const model=roadPrototype(v.kind),bounds=model.bounds,rear=model.seats.length-2
-  if(typeof v.id!=='string'||!new RegExp('^road/'+v.kind+'/[1-9][0-9]?$').test(v.id)||ids.has(v.id)||![v.x,v.y,v.yaw,v.speed,v.condition,v.fuelMl,v.revision].every(Number.isFinite)||!onMap(scene,v,radius(v))||v.level!==0||!Number.isSafeInteger(v.revision)||v.revision<0||!Number.isInteger(v.condition)||v.condition<0||v.condition>100||!Number.isInteger(v.fuelMl)||v.fuelMl<0||v.fuelMl>model.tank||v.fuelRemainder!==undefined&&(!Number.isFinite(v.fuelRemainder)||v.fuelRemainder<0||v.fuelRemainder>=1)||v.electricalLocked!==undefined&&v.electricalLocked!==true||v.heatLocked!==undefined&&v.heatLocked!==true||v.oilLocked!==undefined&&v.oilLocked!==true||typeof v.driver!=='string'||typeof v.passenger!=='string'||rear>0&&(!Array.isArray(v.rearPassengers)||v.rearPassengers.length!==rear||!v.rearPassengers.every(id=>typeof id==='string'))||rear===0&&v.rearPassengers!==undefined)throw Error('Повреждён транспорт '+v.id)
+  if(typeof v.id!=='string'||!new RegExp('^road/'+v.kind+'/[1-9][0-9]?$').test(v.id)||ids.has(v.id)||![v.x,v.y,v.yaw,v.speed,v.condition,v.fuelMl,v.revision].every(Number.isFinite)||!onMap(scene,v,radius(v))||v.level!==0||!Number.isSafeInteger(v.revision)||v.revision<0||!Number.isInteger(v.condition)||v.condition<0||v.condition>100||!Number.isInteger(v.fuelMl)||v.fuelMl<0||v.fuelMl>model.tank||v.fuelRemainder!==undefined&&(!Number.isFinite(v.fuelRemainder)||v.fuelRemainder<0||v.fuelRemainder>=1)||v.feedLocked!==undefined&&v.feedLocked!==true||v.electricalLocked!==undefined&&v.electricalLocked!==true||v.heatLocked!==undefined&&v.heatLocked!==true||v.oilLocked!==undefined&&v.oilLocked!==true||typeof v.driver!=='string'||typeof v.passenger!=='string'||rear>0&&(!Array.isArray(v.rearPassengers)||v.rearPassengers.length!==rear||!v.rearPassengers.every(id=>typeof id==='string'))||rear===0&&v.rearPassengers!==undefined)throw Error('Повреждён транспорт '+v.id)
   if(!validRoadDoorState(v))throw Error('Повреждены боковые двери '+v.id)
   if(v.locked&&(roadCount(v)||Math.abs(v.speed)>.05||v.serviceOpen||v.gloveOpen||v.cargoOpen&&model.cargo.bedEnd===undefined))throw Error('Повреждён запертый автомобиль '+v.id)
   if(v.gloveOpen&&(roadCount(v)||Math.abs(v.speed)>.05))throw Error('Повреждён открытый бардачок '+v.id)
@@ -231,7 +231,7 @@ export function restoreRoadVehicles(w:World,scene?:Scene){
   if(v.track){const lane=streetsOf(scene).byLane.get(v.track.lane);if(!lane||!Number.isFinite(v.track.deck)||!vanFitsLane(v,lane,model.physics))throw Error('Повреждён уровень автомобиля')}
   else if(carObstruction(scene,v,{x:Math.cos(v.yaw),y:Math.sin(v.yaw)},roadBounds(v).halfLength,roadBounds(v).halfWidth))throw Error('Автомобиль внутри препятствия')
   if(hullOverlap(v,bounds,w.sites[1],vanPhysics)||checked.some(a=>hullOverlap(v,bounds,a,roadBounds(a))))throw Error('Перекрываются сохранённые автомобили')
-  checked.push(v);ids.add(v.id);if(v.yaw< -Math.PI||v.yaw>Math.PI)v.yaw=normalizeYaw(v.yaw);parkRoad(v);delete v.electricalLocked;delete v.electrical;delete v.wheelLooks;delete v.brakeWeak;delete v.cooling;delete v.oil;delete v.windows;delete v.frontGlass;delete v.rearGlass;delete v.headlights
+  checked.push(v);ids.add(v.id);if(v.yaw< -Math.PI||v.yaw>Math.PI)v.yaw=normalizeYaw(v.yaw);parkRoad(v);delete v.feedLocked;delete v.electricalLocked;delete v.electrical;delete v.wheelLooks;delete v.brakeWeak;delete v.cooling;delete v.oil;delete v.windows;delete v.frontGlass;delete v.rearGlass;delete v.headlights
   for(const id of roadSeats(v))if(id){if(!Object.hasOwn(w.players,id)||actors.has(id)||w.driver===id||w.vanPassengers?.includes(id))throw Error('Повреждены места автомобиля');actors.add(id)}
  }
  // Only explicitly saved open leaves need validation. Static geometry and

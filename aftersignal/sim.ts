@@ -1,3 +1,5 @@
+import {advanceRoadFeed} from './worldgen/road-electrical.ts'
+import {advanceVanFeed,vanFeedRead,vanFeedStalled,feedReason} from './worldgen/engine-feed.ts'
 import {advanceVanHeadlights} from './worldgen/van-headlights.ts'
 import {advanceRoadHeadlights} from './worldgen/road-headlights.ts'
 import {advanceRoadOil} from './worldgen/road-oil.ts'
@@ -265,7 +267,7 @@ function vehicleInteraction(w:World,id:string,occupant:boolean):(PrimaryTicket &
  if(occupant){
  if(inVan(w,id)){
   const seat=passengerSeat(w,id),rolling=seat!==undefined&&Math.abs(van.speed??0)>.05,exit=rolling?undefined:vanExitPoint(w,id)
-  return {context:contextId('exit-vehicle',van.id,seat??0,rolling,!!exit),label:rolling?'Выход после остановки':exit?(seat===undefined&&vanHeatLocked(w)?'Выйти · дать мотору остыть':seat===undefined&&electricalStalled(w)?'Выйти · пропала зарядка':seat===undefined&&oilStalled(w)?'Выйти · проверьте масло':'Выйти'):'Нет места для выхода',reason:rolling?'Дождитесь полной остановки':exit?undefined:'Сначала остановитесь там, где есть свободный проход',run:()=>leaveVan(w,id)}
+  return {context:contextId('exit-vehicle',van.id,seat??0,rolling,!!exit),label:rolling?'Выход после остановки':exit?(seat===undefined&&vanHeatLocked(w)?'Выйти · дать мотору остыть':seat===undefined&&electricalStalled(w)?'Выйти · пропала зарядка':seat===undefined&&oilStalled(w)?'Выйти · проверьте масло':seat===undefined&&vanFeedStalled(w)?'Выйти · проверьте подачу и зажигание':'Выйти'):'Нет места для выхода',reason:rolling?'Дождитесь полной остановки':exit?undefined:'Сначала остановитесь там, где есть свободный проход',run:()=>leaveVan(w,id)}
  }
  if(w.geo&&w.driver&&!vanLocked(w)&&nearVanHull(w,p,1.1)&&visible(w,p,van,false)){
   const reason=doorSeat===0?'Место водителя занято':doorSeat===undefined?'Подойдите к пассажирской двери':passengerReason(w,id,doorSeat)
@@ -281,10 +283,10 @@ function vehicleInteraction(w:World,id:string,occupant:boolean):(PrimaryTicket &
  if(dist(p,van)<3.2&&!w.driver&&visible(w,p,van)){
  if(w.geo&&doorSeat!==0)return {context:contextId('driver-door',van.id,seatRevision(w)),label:'Подойдите к левой водительской двери',reason:'Место водителя доступно у передней левой двери',run:()=>{}}
  const repair=p.bag.auto_01&&p.bag.tools_04,hasFuel=vanHasFuel(w),fault=starterFailed(w),hot=vanHeatLocked(w)
- const battery=batteryFailure(w),ready=w.geo?!battery:w.fixed,replace=!ready&&!!repair,lube=oilFailure(w)
+ const battery=batteryFailure(w),ready=w.geo?!battery:w.fixed,replace=!ready&&!!repair,lube=oilFailure(w),feed=vanFeedRead(w).feedFault
  const problem=battery==='broken'?'АКБ разрушена':battery==='missing'?'Нет батареи':w.fixed?'АКБ разряжена':'Нужна батарея из мастерской'
- return {context:contextId('van',van.id,seatRevision(w),ready,!!repair,hasFuel,fault,hot,battery,lube),label:ready?(hot?'Двигатель перегрет':lube==='oil'?'Нет давления масла':lube==='engine'?'Двигатель повреждён':fault?'Двигатель не схватывает':hasFuel?'Сесть за руль':'Нет топлива · заправьте фургон'):replace?'Установить батарею':problem,
-  reason:ready&&hot?'Дайте мотору остыть · проверьте охлаждение':ready&&lube?'Проверьте смазку и ресурс мотора в капоте':ready&&fault?'Щелчок под капотом · удерживайте E для осмотра':ready&&!hasFuel?'Нет топлива · используйте ёмкость с бензином':!ready&&!replace?(w.geo?'Осмотрите капот · зарядите или замените АКБ':problem):undefined,run:()=>{
+ return {context:contextId('van',van.id,seatRevision(w),ready,!!repair,hasFuel,fault,hot,battery,lube,feed),label:ready?(hot?'Двигатель перегрет':lube==='oil'?'Нет давления масла':lube==='engine'?'Двигатель повреждён':fault?'Двигатель не схватывает':feed?feedReason(feed):hasFuel?'Сесть за руль':'Нет топлива · заправьте фургон'):replace?'Установить батарею':problem,
+  reason:ready&&hot?'Дайте мотору остыть · проверьте охлаждение':ready&&lube?'Проверьте смазку и ресурс мотора в капоте':ready&&fault?'Щелчок под капотом · удерживайте E для осмотра':ready&&feed?'Осмотрите свечи и насос под капотом':ready&&!hasFuel?'Нет топлива · используйте ёмкость с бензином':!ready&&!replace?(w.geo?'Осмотрите капот · зарядите или замените АКБ':problem):undefined,run:()=>{
  if(ready){if(hasFuel)boardVan(w,id)}
  else if(replace){readyActor(w,id);installSource(w,id,'auto_01')}
  }}}
@@ -681,7 +683,7 @@ export function tick(w:World,inputs:Map<string,Input>,detail?:SimDetail){
   if(w.cold===0)w.spoiled=true
  }
  w.t++
- if(w.geo&&w.store&&w.t%20===0){const overheat=advanceVanCooling(w),electrical=advanceVanElectrical(w),oil=advanceVanOil(w),lights=advanceVanHeadlights(w);if(overheat||electrical||oil||lights)parkVan(w);for(const v of w.roadVehicles??[]){const hot=advanceRoadCooling(w,v),oil=advanceRoadOil(w,v),electrical=v.driver&&advanceRoadElectrical(w,v),lights=advanceRoadHeadlights(w,v);if(hot||oil||electrical||lights)parkRoad(v)}}
+ if(w.geo&&w.store&&w.t%20===0){const feed=advanceVanFeed(w),overheat=advanceVanCooling(w),electrical=advanceVanElectrical(w),oil=advanceVanOil(w),lights=advanceVanHeadlights(w);if(feed||overheat||electrical||oil||lights)parkVan(w);for(const v of w.roadVehicles??[]){const feed=advanceRoadFeed(w,v),hot=advanceRoadCooling(w,v),oil=advanceRoadOil(w,v),electrical=v.driver&&advanceRoadElectrical(w,v),lights=advanceRoadHeadlights(w,v);if(feed||hot||oil||electrical||lights)parkRoad(v)}}
  advanceProjectiles(w)
  if(w.store&&w.t%20===0){const decayStart=detail?performance.now():0;decay(w);caravan(w);if(detail)detail.inventoryDecay+=performance.now()-decayStart}
  if(w.offers.length)w.offers=w.offers.filter(o=>o.until>w.t&&canGive(w,o.from,o.to,o.item))

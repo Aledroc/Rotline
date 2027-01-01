@@ -1,3 +1,4 @@
+import {vanFeedRead,vanFeedStalled,clearVanFeedStall} from './engine-feed.ts'
 import {roadDoorNear} from './road-door-geometry.ts'
 /** Authoritative van adapter for geographic districts. The archived flat
  * district keeps its old movement/reach behaviour for saved routes. */
@@ -48,14 +49,14 @@ function surface(scene:Scene,w:World,from:VanPose,next:VanPose,tiles?:RegionStre
 export function driveVan(w:World,id:string,d:Point,tiles:RegionStream|undefined,maxSpeed:number,hz:number){
  const scene=sceneOf(w),van=w.sites[1],p=w.players[id]
  if(!p||w.driver!==id)return
- if(!scene||!vanHasFuel(w)||vanHeatLocked(w)||electricalStalled(w)||oilStalled(w)){parkVan(w);return}
+ if(!scene||!vanHasFuel(w)||vanHeatLocked(w)||electricalStalled(w)||oilStalled(w)||vanFeedStalled(w)){parkVan(w);return}
  let impact=0
  const collided=(speed:number)=>{impact=speed}
  const next=advanceVan(van,d,(from,to)=>surface(scene,w,from,to,tiles,collided),vanSpeedLimit(w,maxSpeed),hz,brakeFactor(w),w.geo&&w.store?energy=>wearBrakes(w.store!,energy):undefined)
  Object.assign(van,next);Object.assign(p,position(next));syncVanPassengers(w)
  if(impact>=3)impactVanFront(w,impact)
 }
-function driverReady(w:World){return !(w.geo?batteryFailure(w):!w.fixed)&&vanHasFuel(w)&&!starterFailed(w)&&!vanHeatLocked(w)&&!electricalStalled(w)&&!oilFailure(w)&&!oilStalled(w)}
+function driverReady(w:World){return !(w.geo?batteryFailure(w):!w.fixed)&&vanHasFuel(w)&&!starterFailed(w)&&!vanHeatLocked(w)&&!electricalStalled(w)&&!oilFailure(w)&&!oilStalled(w)&&!vanFeedRead(w).feedFault&&!vanFeedStalled(w)}
 function takeDriver(w:World,id:string){
  if(!driverReady(w)||!drawStartup(w))return false
  parkVan(w);closeVehicleCargo(w);closeVanHood(w);wearStarter(w);w.driver=id;w.fixed=true
@@ -105,7 +106,7 @@ export function switchVanSeat(w:World,id:string,target:VanSeat,expected:number){
  const from=vanSeat(w,id)!
  if(target===0){if(!takeDriver(w,id))return false;w.vanPassengers![from-1]=''}
  else {
-  if(from===0){parkVan(w);w.driver='';clearElectricalStall(w);clearOilStall(w)}
+  if(from===0){parkVan(w);w.driver='';clearElectricalStall(w);clearOilStall(w);clearVanFeedStall(w)}
   else w.vanPassengers![from-1]=''
   ;(w.vanPassengers??=['',''])[target-1]=id
  }
@@ -151,6 +152,6 @@ export function leaveVan(w:World,id:string,forced=false){
  if(!forced&&(!p||!point))return false
  if(p&&w.geo)Object.assign(p,point??position(w.sites[1]))
  if(seat!==undefined)w.vanPassengers![seat-1]=''
- else {w.driver='';clearElectricalStall(w);clearOilStall(w)}
+ else {w.driver='';clearElectricalStall(w);clearOilStall(w);clearVanFeedStall(w)}
  seatChanged(w);return true
 }

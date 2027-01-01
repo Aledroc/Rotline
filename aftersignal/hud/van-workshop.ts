@@ -41,7 +41,7 @@ function stateLabel(row:WorkshopRow){
  return state==='warn'?'Износ':'Норма'
 }
 const groups=[
- {name:'Двигатель и электрика',keys:['engine','auto_01','auto_04','auto_05','auto_03','auto_08']},
+ {name:'Двигатель и электрика',keys:['engine','auto_01','auto_04','auto_05','auto_03','auto_08','auto_02','auto_09']},
  {name:'Ходовая часть',keys:['auto_11','wheel-fl','wheel-fr','wheel-rl','wheel-rr']},
  {name:'Кузов и стёкла',keys:['front-body','glass-left','glass-right','lamp-left','lamp-right']},
  {name:'Рабочие жидкости',keys:['garage_08','garage_10','garage_11']}
@@ -68,6 +68,7 @@ const markers:Marker[]=[
  rect('engine',50,95,43,29,'ДВ','M55 100h33m-33 5h33m-33 12h33'),
  rect('auto_08',97,95,18,29,'Ф'),
  rect('garage_10',52,134,18,14,'М'),
+ rect('auto_02',50,125,43,9,'СВ'),rect('auto_09',81,134,23,14,'ТН'),
  {key:'glass-left',shape:'path',attrs:{d:'M36 129h9v34h-9z'}},
  {key:'glass-right',shape:'path',attrs:{d:'M111 129h9v34h-9z'}},
  rect('wheel-fl',18,61,23,48,undefined),
@@ -217,13 +218,13 @@ export function vanWorkshopPanel(send:(packet:object)=>void,quick:Quick,diagnose
   else if(row.key==='front-body')buttons.push(action('Осмотреть кузов · 3 с','van-body'))
   else if(row.key==='auto_11')buttons.push(action('Осмотреть тормоза · 3 с','van-brakes'))
   else if(['engine','garage_10','auto_08'].includes(row.key))buttons.push(action('Осмотреть смазку · 3 с','van-oil'))
-  const candidates=items.filter(v=>row.kind==='wheel'?v.definitionId===row.definitionId&&v.durability>0:row.kind==='part'?v.definitionId===row.key&&v.durability>0&&(row.key!=='auto_01'||v.charge>=15&&v.durability>=10):v.fluid?.type===row.key&&v.fluid.ml>0)
-  const thermal=(['auto_05','garage_11','auto_08','garage_10','engine','front-body'].includes(row.key))&&s.workshop!.temperature>=95
+  const candidates=items.filter(v=>row.kind==='wheel'?v.definitionId===row.definitionId&&v.durability>0:row.kind==='part'?v.definitionId===row.key&&v.durability>0&&(row.key!=='auto_01'||v.charge>=15&&v.durability>=10)&&(!['auto_02','auto_09'].includes(row.key)||v.durability>=15&&v.durability>(row.value??0)):v.fluid?.type===row.key&&v.fluid.ml>0)
+  const thermal=(['auto_05','garage_11','auto_08','garage_10','engine','front-body','auto_02','auto_09'].includes(row.key))&&s.workshop!.temperature>=95
   for(const v of candidates){
    const label=row.kind!=='fluid'?'Установить '+Math.floor(v.durability)+'% · '+((s.sizes[v.id]?.useMs??900)/1000).toFixed(1).replace('.',',')+' с':
     'Долить '+litres(Math.min(1000,v.fluid!.ml,Math.max(0,row.maximum!-row.value!)))+' из '+definition(v.definitionId).name.toLowerCase()
    const b=button(label,()=>use(v,row.option),'vehicle-action primary');b.dataset.replacement=v.id
-   b.disabled=busy||!!pending||!!thermal||row.kind==='wheel'&&(!jack||!wheelKey)||row.kind==='part'&&(row.key==='auto_11'?(!jack||!wheelKey||s.carry.hands>=2):!wrench)||row.kind==='fluid'&&row.value!>=row.maximum!
+   b.disabled=busy||!!pending||!!thermal||row.kind==='wheel'&&(!jack||!wheelKey)||row.kind==='part'&&(row.key==='auto_11'?(!jack||!wheelKey||s.carry.hands>=2):!wrench)||row.kind==='fluid'&&row.value!>=row.maximum!||['auto_02','auto_09'].includes(row.key)&&!row.option
    buttons.push(b)
   }
   if(row.kind==='engine'){
@@ -235,6 +236,7 @@ export function vanWorkshopPanel(send:(packet:object)=>void,quick:Quick,diagnose
    if(!allowed)info.append(el('span','Не хватает: '+missing.join(', ')+'.','node-sub'));else if(row.value!>=price.cap)info.append(el('span','Такое обслуживание пока не требуется.','node-sub'))
    if(gasket){const b=button('Обслужить двигатель · 18 с',()=>use(gasket,'van-engine-service'),'vehicle-action primary');b.dataset.engineService=gasket.id;b.disabled=busy||!!pending||!allowed||thermal||row.value!>=price.cap;buttons.push(b)}
   }
+  if(['auto_02','auto_09'].includes(row.key))info.append(el('span','Ниже 15% двигатель не запускается; ниже 65% уменьшается тяга. Замена исправной деталью и гаечным ключом при остывшем моторе.','node-sub'))
   if(row.kind==='window'){info.append(el('span','Открытое или разбитое стекло пропускает ветер и дождь. Подойдите к соответствующей двери: удерживайте E для осмотра, закрытия или замены. Нужны дверное стекло, отвёртка и ключ.','node-sub'))}
   if(row.kind==='body'){
    const price=frontServicePrice,metal=items.find(v=>v.definitionId==='salvage_11'&&v.durability>0&&v.count>=price.metal),fix=items.some(v=>v.definitionId==='salvage_12'&&v.durability>0&&v.count>=price.fastener),hammer=items.some(v=>v.definitionId==='tools_01'&&v.durability>0)

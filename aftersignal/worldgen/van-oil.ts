@@ -45,7 +45,7 @@ export function advanceVanOil(w:World){
  const v=s.van
  if(!w.driver){clearOilStall(w);return false}
  if(v.oilLocked)return true
- if(v.fuel<=0||v.heatLocked||v.electricalLocked)return false
+ if(v.fuel<=0||v.heatLocked||v.electricalLocked||v.feedLocked)return false
  const filter=oilFilter(w),speed=Math.abs(w.sites[1].speed??0)
  const previous=Math.max(0,Number.isFinite(v.oilRemainder)?v.oilRemainder!:0)
  const usage=previous+.12+speed*.035+oilLeakRate(w)

@@ -30,7 +30,7 @@ export function clearElectricalStall(w:World){
 export function electricalStatus(w:World){
  const failure=batteryFailure(w),s=w.store
  const battery=batteryPart(w),generatorFault=beltCondition(w)<15
- const charging=!!(s&&battery&&battery.charge<batteryCapacity(battery)&&w.driver&&s.van.fuel>0&&!s.van.heatLocked&&!s.van.electricalLocked&&!s.van.oilLocked&&!generatorFault)
+ const charging=!!(s&&battery&&battery.charge<batteryCapacity(battery)&&w.driver&&s.van.fuel>0&&!s.van.heatLocked&&!s.van.electricalLocked&&!s.van.oilLocked&&!s.van.feedLocked&&!generatorFault)
  return {...(failure?{batteryFault:failure}:{}),...(electricalStalled(w)?{electricalLocked:true as const}:{}),...(generatorFault?{generatorFault:true as const}:{}),...(charging?{charging:true as const}:{})}
 }
 /** Successful ignition uses the physical battery; no charge spent on failed
@@ -50,7 +50,7 @@ export function advanceVanElectrical(w:World){
  const s=w.store;if(!s||!w.geo)return false
  if(!w.driver){clearElectricalStall(w);return false}
  if(s.van.electricalLocked)return true
- if(s.van.fuel<=0||s.van.heatLocked||s.van.oilLocked)return false
+ if(s.van.fuel<=0||s.van.heatLocked||s.van.oilLocked||s.van.feedLocked)return false
  const battery=batteryPart(w)
  if(!battery||battery.durability<10){s.van.electricalLocked=true;return true}
  const belt=s.items[s.equipment.auto_03]

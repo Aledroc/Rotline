@@ -1,3 +1,4 @@
+import {vanFeedOption,serviceVanFeed} from './van-feed-service.ts'
 import {vanHeadlightOption,serviceVanHeadlight} from './van-headlight-service.ts'
 import {roadHeadlightOption,serviceRoadHeadlight} from './road-headlight-service.ts'
 import {roadRearGlassOption,serviceRoadRearGlass} from './road-rear-glass-service.ts'
@@ -66,6 +67,7 @@ function effect(w:World,id:string,v:Thing,other:Thing|undefined,c:Request){
 export function applyItem(w:World,id:string,v:Thing,other:Thing|undefined,c:Request){
  const p=w.players[id],s=w.store!
  const name=actionName(v),last=p.notes?.at(-1)
+ if(vanFeedOption(c.option)){const code=serviceVanFeed(w,id,v,c.option);return {code,message:code?undefined:'Конкретный узел зажигания / подачи топлива заменён'}}
  if(vanHeadlightOption(c.option)){const code=serviceVanHeadlight(w,id,v,c.option);return {code,message:code?undefined:'Конкретная лампа фары фургона заменена'}}
  if(roadHeadlightOption(c.option)){const code=serviceRoadHeadlight(w,id,v,c.option);return {code,message:code?undefined:'Конкретная лампа фары заменена'}}
  if(roadRearGlassOption(c.option)){const code=serviceRoadRearGlass(w,id,v,c.option);return {code,message:code?undefined:'Конкретное заднее стекло заменено'}}

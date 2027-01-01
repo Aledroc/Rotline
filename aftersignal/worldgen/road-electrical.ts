@@ -1,3 +1,4 @@
+import {feedSlots,feedDef,feedRead,feedReason,feedFactor,wearFeed,type FeedRead,type FeedSlot} from './engine-feed.ts'
 /** Independent physical ignition/electrical system for each actual road
  * vehicle. Reuses the existing items and van component thresholds, never
  * swaps the global campaign van state. Legacy cars remain start-ready. */
@@ -7,11 +8,12 @@ import {addRoot,issue,touch} from '../inventory/ledger.ts'
 import {batteryCapacity,type BatteryFailure} from './van-electrical.ts'
 import {roadVehicleLabel,type RoadVehicle,validRoadKind} from './road-vehicle-state.ts'
 export const roadElectricalSlots=['battery','starter','belt'] as const
-export type RoadElectricalSlot=typeof roadElectricalSlots[number]
-export type RoadElectricalInstalled=Record<RoadElectricalSlot,string>&{generation:number}
-export const roadElectricalDef:Record<RoadElectricalSlot,string>={battery:'auto_01',starter:'auto_04',belt:'auto_03'}
+export const roadServiceSlots=[...roadElectricalSlots,...feedSlots] as const
+export type RoadElectricalSlot=typeof roadServiceSlots[number]
+export type RoadElectricalInstalled=Record<typeof roadElectricalSlots[number],string>&Partial<Record<FeedSlot,string>>&{generation:number}
+export const roadElectricalDef:Record<RoadElectricalSlot,string>={battery:'auto_01',starter:'auto_04',belt:'auto_03',...feedDef}
 export const roadElectricalKey=(id:string)=>id+'/electrical-installed'
-export type RoadElectricalRead={batteryFault?:BatteryFailure,starterFault?:true,generatorFault?:true}
+export type RoadElectricalRead=FeedRead&{batteryFault?:BatteryFailure,starterFault?:true,generatorFault?:true}
 export function roadElectricalPart(s:Ledger,v:RoadVehicle,k:RoadElectricalSlot):Thing|undefined{
  const key=s.roadElectrical?.[v.id]?.[k],p=key?s.items[key]:undefined
  return p?.definitionId===roadElectricalDef[k]&&p.parent===roadElectricalKey(v.id)?p:undefined
@@ -22,9 +24,11 @@ export function validRoadElectrical(s:Ledger){
  const sharedEquipment=new Set(Object.values(s.equipment))
  for(const [id,mounted] of Object.entries(s.roadElectrical??{})){
   const root=s.roots[roadElectricalKey(id)]
-  if(!validId(id)||!mounted||!Number.isSafeInteger(mounted.generation)||mounted.generation<0||root?.kind!=='installed'||root.owner||root.where||root.contents.length!==3)return false
-  const items=roadElectricalSlots.map(k=>s.items[mounted[k]])
-  if(items.some((part,i)=>!part||part.definitionId!==roadElectricalDef[roadElectricalSlots[i]]||part.parent!==root.id||part.count!==1||!root.contents.includes(part.id)||sharedEquipment.has(part.id))||new Set(items.map(p=>p?.id)).size!==3)return false
+  if(!validId(id)||!mounted||!Number.isSafeInteger(mounted.generation)||mounted.generation<0||root?.kind!=='installed'||root.owner||root.where)return false
+  const slots=mounted.plugs===undefined&&mounted.pump===undefined?roadElectricalSlots:roadServiceSlots
+  if(root.contents.length!==slots.length)return false
+  const items=slots.map(k=>s.items[mounted[k]])
+  if(items.some((part,i)=>!part||part.definitionId!==roadElectricalDef[slots[i]]||part.parent!==root.id||part.count!==1||!root.contents.includes(part.id)||sharedEquipment.has(part.id))||new Set(items.map(p=>p?.id)).size!==slots.length)return false
  }
  for(const root of Object.values(s.roots))if(root.id.endsWith('/electrical-installed')&&!Object.hasOwn(s.roadElectrical??{},root.id.slice(0,-'/electrical-installed'.length)))return false
  return true
@@ -45,16 +49,35 @@ export function initializeRoadElectrical(w:World){
   installed[v.id]={battery:battery.id,starter:starter.id,belt:belt.id,generation:0};touch(s,battery,starter,belt)
  }
 }
+// Add after every previously established physical root; existing item IDs,
+ // cargo stock, old battery/starter/belt charge/condition and revs retained.
+export function initializeRoadFeed(w:World){
+ const s=w.store;if(!s||!w.roadVehicles?.length)return
+ for(const v of w.roadVehicles){const r=s.roadElectrical?.[v.id],root=s.roots[roadElectricalKey(v.id)];if(!r||!root)throw Error('Нет пусковых узлов '+v.id)
+  if(r.plugs!==undefined||r.pump!==undefined){if(!roadElectricalPart(s,v,'plugs')||!roadElectricalPart(s,v,'pump'))throw Error('Потеряны узлы подачи '+v.id);continue}
+  r.plugs=issue(s,root,feedDef.plugs).id;r.pump=issue(s,root,feedDef.pump).id
+ }
+}
+export function roadFeedRead(w:World,v:RoadVehicle):FeedRead{
+ const s=w.store;return s?feedRead(roadElectricalPart(s,v,'plugs'),roadElectricalPart(s,v,'pump')):v.electrical??{}
+}
+export function roadFeedFactor(w:World,v:RoadVehicle){const s=w.store;return s?feedFactor(roadElectricalPart(s,v,'plugs'),roadElectricalPart(s,v,'pump')):1}
+export function advanceRoadFeed(w:World,v:RoadVehicle){
+ const s=w.store;if(!s||!v.driver||!v.fuelMl||!v.condition||v.heatLocked||v.oilLocked||v.electricalLocked)return false
+ if(v.feedLocked)return true
+ if(wearFeed(s,roadElectricalPart(s,v,'plugs'),roadElectricalPart(s,v,'pump'),v.speed)){v.feedLocked=true;return true}return false
+}
 export function roadElectricalRead(w:World,v:RoadVehicle):RoadElectricalRead|undefined{
  const s=w.store;if(!s)return v.electrical
  const b=roadElectricalPart(s,v,'battery'),st=roadElectricalPart(s,v,'starter'),belt=roadElectricalPart(s,v,'belt')
  const batteryFault:BatteryFailure|undefined=!b?'missing':b.durability<10?'broken':b.charge<15?'charge':undefined,starterFault=!st||st.durability<15,generatorFault=!belt||belt.durability<15
- if(!batteryFault&&!starterFault&&!generatorFault)return
- return {...(batteryFault?{batteryFault}:{}),...(starterFault?{starterFault:true as const}:{}),...(generatorFault?{generatorFault:true as const}:{})}
+ const feed=roadFeedRead(w,v);if(!batteryFault&&!starterFault&&!generatorFault&&!feed.feedFault&&!feed.feedWeak)return
+ return {...feed,...(batteryFault?{batteryFault}:{}),...(starterFault?{starterFault:true as const}:{}),...(generatorFault?{generatorFault:true as const}:{})}
 }
 export function roadStartupReason(w:World,v:RoadVehicle){
  const f=roadElectricalRead(w,v);if(f?.batteryFault)return f.batteryFault==='charge'?'Разряжена АКБ':f.batteryFault==='broken'?'АКБ разрушена':'Нет АКБ'
  if(f?.starterFault)return 'Двигатель не схватывает · стартер'
+ if(f?.feedFault)return feedReason(f.feedFault)
  return ''
 }
 export function drawRoadStartup(w:World,v:RoadVehicle){
@@ -65,7 +88,7 @@ export function drawRoadStartup(w:World,v:RoadVehicle){
 /** Once per engine-second, independent actual belt and battery. No whole
  * ledger scan; starter condition matters only at ignition. */
 export function advanceRoadElectrical(w:World,v:RoadVehicle){
- const s=w.store;if(!s||!v.driver||!v.fuelMl||!v.condition||v.heatLocked||v.oilLocked)return false
+ const s=w.store;if(!s||!v.driver||!v.fuelMl||!v.condition||v.heatLocked||v.oilLocked||v.feedLocked)return false
  if(v.electricalLocked)return true
  const b=roadElectricalPart(s,v,'battery'),belt=roadElectricalPart(s,v,'belt')
  if(!b||b.durability<10){v.electricalLocked=true;return true}

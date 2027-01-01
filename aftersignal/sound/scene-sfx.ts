@@ -52,10 +52,10 @@ export function infectedFoley(play:Play){
  return {update,reset:()=>{tracks.clear();last=-Infinity},tracked:()=>tracks.size}
 }
 /** Authoritative public vehicle state, including a seated driver after a stall. */
-export const engineRunning=(w:World)=>!!w.driver&&w.fixed&&(w.vehicleStatus?.fuelMl??1)>0&&!w.vehicleStatus?.heatLocked&&!w.vehicleStatus?.electricalLocked&&!w.vehicleStatus?.oilLocked
+export const engineRunning=(w:World)=>!!w.driver&&w.fixed&&(w.vehicleStatus?.fuelMl??1)>0&&!w.vehicleStatus?.heatLocked&&!w.vehicleStatus?.electricalLocked&&!w.vehicleStatus?.oilLocked&&!w.vehicleStatus?.feedLocked
 export function engineTransition(prior:boolean|undefined,w:World){
  const running=engineRunning(w)
- return prior===undefined||prior===running?undefined:running?'motorStart':(w.vehicleStatus?.heatLocked||w.vehicleStatus?.electricalLocked||w.vehicleStatus?.oilLocked)?'motorStall':'motorStop'
+ return prior===undefined||prior===running?undefined:running?'motorStart':(w.vehicleStatus?.heatLocked||w.vehicleStatus?.electricalLocked||w.vehicleStatus?.oilLocked||w.vehicleStatus?.feedLocked)?'motorStall':'motorStop'
 }
 export function sceneSfx(ac:AudioContext,play:Play){
  let engine:AudioBufferSourceNode|undefined,gain:GainNode|undefined,filter:BiquadFilterNode|undefined,pan:StereoPannerNode|undefined,buffer:AudioBuffer|undefined
@@ -79,7 +79,7 @@ export function sceneSfx(ac:AudioContext,play:Play){
   const road=own??(!inVan(w,id)&&other&&(!engineRunning(w)||!sameFloor(p,original)||near2(p,other)<near2(p,original))?other:undefined)
   const van=road??original,running=road?roadRunning(road):engineRunning(w),vehicleId=road?.id??'van'
   const distance=dist(p,van),same=sameFloor(p,van),audible=same&&distance<30
-  const cue=priorId!==vehicleId?(priorId!==undefined&&running?'motorStart':undefined):road?(prior===undefined||prior===running?undefined:running?'motorStart':road.fuelMl&&road.condition?'motorStop':'motorStall'):engineTransition(prior,w)
+  const cue=priorId!==vehicleId?(priorId!==undefined&&running?'motorStart':undefined):road?(prior===undefined||prior===running?undefined:running?'motorStart':road.fuelMl&&road.condition&&!road.feedLocked?'motorStop':'motorStall'):engineTransition(prior,w)
 
   if(cue&&audible)play(w,id,angle,{x:van.x,y:van.y,level:van.level,track:van.track,t:w.t,seq:++serial,type:cue,radius:30})
   prior=running;priorId=vehicleId

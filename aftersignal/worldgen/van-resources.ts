@@ -1,3 +1,4 @@
+import {vanFeedRead,vanFeedFactor,vanFeedStalled,type FeedRead} from './engine-feed.ts'
 import {vanHeadlightPublic} from './van-headlights.ts'
 import type {RoadHeadlightRead} from './road-headlights.ts'
 import type {World} from '../sim.ts'
@@ -13,14 +14,14 @@ import {vanHoodOpen,vanHoodGeneration} from '../inventory/van-hood.ts'
 import {vanLocked,lockGeneration} from '../inventory/van-lock.ts'
 import {touch} from '../inventory/ledger.ts'
 import {coolingStatus,vanHeatLocked,heatSpeedFactor} from './van-cooling.ts'
-export type VanStatus={headlights?:RoadHeadlightRead,locked?:true,lockGeneration?:number,hoodOpen?:true,hoodGeneration?:number,fuelMl:number,oilMl:number,engineCondition?:number,oilFault?:OilFailure,oilLocked?:true,oilLeak?:true,lowOilPressure?:true,coolantMl:number,service:number,tyre?:number,wheelLooks?:VanWheelLooks,brakeCondition?:number,frontBody?:number,windows?:VanWindowsRead,cargoOpen?:true,starterFault?:true,batteryFault?:BatteryFailure,electricalLocked?:true,generatorFault?:true,charging?:true,engineTempC?:number,heatLocked?:true,coolantLeak?:true,low:boolean,lowFluids:boolean}
+export type VanStatus=FeedRead&{feedLocked?:true,headlights?:RoadHeadlightRead,locked?:true,lockGeneration?:number,hoodOpen?:true,hoodGeneration?:number,fuelMl:number,oilMl:number,engineCondition?:number,oilFault?:OilFailure,oilLocked?:true,oilLeak?:true,lowOilPressure?:true,coolantMl:number,service:number,tyre?:number,wheelLooks?:VanWheelLooks,brakeCondition?:number,frontBody?:number,windows?:VanWindowsRead,cargoOpen?:true,starterFault?:true,batteryFault?:BatteryFailure,electricalLocked?:true,generatorFault?:true,charging?:true,engineTempC?:number,heatLocked?:true,coolantLeak?:true,low:boolean,lowFluids:boolean}
 
 /** Coarse shared vehicle inspection data, not ledger identities. Ceil fuel
  * display so the last fraction of a liter never masquerades as an empty tank. */
 export function vanStatus(w:World):VanStatus|undefined{
  const s=w.store;if(!w.geo||!s)return
  const tyre=weakestWheelCondition(s),wheelLooks=vanWheelLooks(s),headlights=vanHeadlightPublic(w)
- return {...(vanLocked(w)?{locked:true as const}:{}),...(lockGeneration(w)?{lockGeneration:lockGeneration(w)}:{}),...(vanHoodOpen(w)?{hoodOpen:true as const}:{}),...(vanHoodGeneration(w)?{hoodGeneration:vanHoodGeneration(w)}:{}),...(headlights?{headlights}:{}),...coolingStatus(w),...electricalStatus(w),...oilStatus(w),...brakeStatus(w),...bodyStatus(w),...vanWindowsStatus(w),...(s.roots["van/trunk"]?.opened&&s.roots["van/trunk"].open?{cargoOpen:true as const}:{}),...(starterFailed(w)?{starterFault:true as const}:{}),fuelMl:Math.ceil(s.van.fuel/100)*100,oilMl:Math.ceil(s.van.oil/100)*100,coolantMl:Math.ceil(s.van.coolant/100)*100,service:Math.ceil(s.van.service),tyre:tyre===undefined?undefined:Math.floor(tyre),...(wheelLooks?{wheelLooks}:{}),low:s.van.fuel<=500,lowFluids:s.van.oil<300||s.van.coolant<500}
+ return {...(vanLocked(w)?{locked:true as const}:{}),...(lockGeneration(w)?{lockGeneration:lockGeneration(w)}:{}),...(vanHoodOpen(w)?{hoodOpen:true as const}:{}),...(vanHoodGeneration(w)?{hoodGeneration:vanHoodGeneration(w)}:{}),...(headlights?{headlights}:{}),...vanFeedRead(w),...(vanFeedStalled(w)?{feedLocked:true as const}:{}),...coolingStatus(w),...electricalStatus(w),...oilStatus(w),...brakeStatus(w),...bodyStatus(w),...vanWindowsStatus(w),...(s.roots["van/trunk"]?.opened&&s.roots["van/trunk"].open?{cargoOpen:true as const}:{}),...(starterFailed(w)?{starterFault:true as const}:{}),fuelMl:Math.ceil(s.van.fuel/100)*100,oilMl:Math.ceil(s.van.oil/100)*100,coolantMl:Math.ceil(s.van.coolant/100)*100,service:Math.ceil(s.van.service),tyre:tyre===undefined?undefined:Math.floor(tyre),...(wheelLooks?{wheelLooks}:{}),low:s.van.fuel<=500,lowFluids:s.van.oil<300||s.van.coolant<500}
 }
 export function nearVanHull(w:World,p:Position,reach=.85){const v=w.sites[1];if((p.level??0)!==(v.level??0)||(p.track?.deck??0)!==(v.track?.deck??0))return false;const yaw=normalizeYaw(v.yaw),dx=p.x-v.x,dy=p.y-v.y;const forward=Math.abs(dx*Math.cos(yaw)+dy*Math.sin(yaw)),side=Math.abs(-dx*Math.sin(yaw)+dy*Math.cos(yaw));return Math.hypot(Math.max(0,forward-vanPhysics.halfLength),Math.max(0,side-vanPhysics.halfWidth))<=reach}
 /** Nose-only reach. The native art and physics both use local +X as front. */
@@ -64,14 +65,14 @@ export function vanSpeedLimit(w:World,base:number){
  const t=weakestWheelCondition(w.store),s=w.store.van
  const tyre=t===undefined?1:Math.max(.22,Math.min(1,t/35))
  const fluids=s.coolant<500?.65:1
- return base*tyre*fluids*heatSpeedFactor(w)*oilThrottleFactor(w)*bodySpeedFactor(w)
+ return base*tyre*fluids*heatSpeedFactor(w)*oilThrottleFactor(w)*bodySpeedFactor(w)*vanFeedFactor(w)
 }
 /** Fictional gameplay quantities, in integer ml. Fractional remainder is
  * persisted to prevent losing fuel by stepping or reconnecting at low speed. */
 export function burnVanFuel(w:World,meters:number,hz:number){
  const s=w.store;if(!w.geo||!s||!w.driver)return true
  const van=s.van,old=van.fuel
- if(old<=0||vanHeatLocked(w)||electricalStalled(w)||oilStalled(w))return false
+ if(old<=0||vanHeatLocked(w)||electricalStalled(w)||oilStalled(w)||vanFeedStalled(w))return false
  const remainder=Number.isFinite(van.fuelRemainder)?Math.max(0,van.fuelRemainder!):0
  const use=remainder+.20/hz+Math.max(0,meters)*.90
  const amount=Math.floor(use);van.fuelRemainder=use-amount

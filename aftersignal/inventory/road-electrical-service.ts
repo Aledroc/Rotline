@@ -1,3 +1,4 @@
+import {feedLabel,feedMin} from '../worldgen/engine-feed.ts'
 import {roadDoorOpen} from '../worldgen/road-door-geometry.ts'
 import {roadBodyServiceView,type RoadBodyServiceView} from './road-body-service.ts'
 import {readRoadWorkshop,type RoadWorkshopRead} from './road-workshop-view.ts'
@@ -9,7 +10,7 @@ import {roadBounds,localVehiclePoint,nearRoadHull,roadVehicleLabel,roadCount,typ
 import {roadDoorPoint,nearRoadVehicle} from '../worldgen/road-control.ts'
 import {roadServiceAccess} from '../worldgen/road-prototypes.ts'
 import {inAnyVehicle} from '../worldgen/van-seats.ts'
-import {roadElectricalSlots,roadElectricalDef,roadElectricalKey,roadElectricalPart,type RoadElectricalSlot} from '../worldgen/road-electrical.ts'
+import {roadServiceSlots,roadElectricalDef,roadElectricalKey,roadElectricalPart,type RoadElectricalSlot} from '../worldgen/road-electrical.ts'
 import {batteryCapacity} from '../worldgen/van-electrical.ts'
 import {owned,ground,wear,refresh,rollDrops} from './actors.ts'
 import {consume,move,rootOf,touch} from './ledger.ts'
@@ -30,8 +31,8 @@ export function roadElectricalReach(w:World,id:string,v:RoadVehicle){
  if(roadCabService(v)){const door=roadElectricalPoint(v);return Math.hypot(p.x-door.x,p.y-door.y)<=.85&&q.y>=b.halfWidth*.8}
  return q.x>=b.halfLength*.72&&q.x<=b.halfLength+.9&&Math.abs(q.y)<=b.halfWidth*.86
 }
-const labels:Record<RoadElectricalSlot,string>={battery:'АКБ',starter:'Стартер',belt:'Ремень генератора'}
-const minimum:Record<RoadElectricalSlot,number>={battery:10,starter:15,belt:15}
+const labels:Record<RoadElectricalSlot,string>={battery:'АКБ',starter:'Стартер',belt:'Ремень генератора',...feedLabel}
+const minimum:Record<RoadElectricalSlot,number>={battery:10,starter:15,belt:15,plugs:feedMin,pump:feedMin}
 const chargeBand=(p:number)=>p<15?'разряжена (<15%)':p<40?'низкий (15–39%)':p<75?'40–74%':'75–100%'
 export type RoadElectricalRow={slot:RoadElectricalSlot,label:string,definitionId:string,value:number,charge?:string,option:string}
 export type RoadElectricalServiceView={vehicle:string,label:string,access:'nose'|'cab-side',rows:RoadElectricalRow[],boost?:string,canBoost:boolean,cooling?:RoadCoolingServiceView,oil?:RoadOilServiceView,workshop?:RoadWorkshopRead,body?:RoadBodyServiceView}
@@ -44,12 +45,12 @@ export function roadElectricalServiceView(w:World,id:string):RoadElectricalServi
  const v=nearRoadVehicle(w,id);if(!v?.serviceOpen||!roadElectricalReach(w,id,v))return
  const record=s.roadElectrical?.[v.id],b=roadElectricalPart(s,v,'battery');if(!record||!b)return
  const rows:RoadElectricalRow[]=[]
- for(const slot of roadElectricalSlots){const part=roadElectricalPart(s,v,slot);if(!part)return;rows.push({slot,label:labels[slot],definitionId:roadElectricalDef[slot],value:Math.floor(part.durability),...(slot==='battery'?{charge:chargeBand(part.charge)}:{}),option:option(v,record.generation,slot)})}
+ for(const slot of roadServiceSlots){const part=roadElectricalPart(s,v,slot);if(!part)return;rows.push({slot,label:labels[slot],definitionId:roadElectricalDef[slot],value:Math.floor(part.durability),...(slot==='battery'?{charge:chargeBand(part.charge)}:{}),option:option(v,record.generation,slot)})}
  return {vehicle:v.id,label:roadVehicleLabel(v),access:roadCabService(v)?'cab-side':'nose',rows,boost:option(v,record.generation,'boost'),canBoost:b.durability>=10&&b.charge<batteryCapacity(b)-.01,cooling:roadCoolingServiceView(w,id,v),oil:roadOilServiceView(w,id,v),workshop:readRoadWorkshop(w,v),body:roadBodyServiceView(w,id,v)}
 }
 function parse(raw:unknown){
  if(!roadElectricalOption(raw)||typeof raw!=='string'||raw.length>200)return
- try{const a=JSON.parse(raw);if(!Array.isArray(a)||a.length!==5||a[0]!=='road-electrical'||typeof a[1]!=='string'||!Number.isSafeInteger(a[2])||!Number.isSafeInteger(a[3])||!['battery','starter','belt','boost'].includes(a[4]))return;return {id:a[1] as string,revision:a[2] as number,generation:a[3] as number,slot:a[4] as RoadElectricalSlot|'boost'}}catch{return}
+ try{const a=JSON.parse(raw);if(!Array.isArray(a)||a.length!==5||a[0]!=='road-electrical'||typeof a[1]!=='string'||!Number.isSafeInteger(a[2])||!Number.isSafeInteger(a[3])||![...roadServiceSlots,'boost'].includes(a[4]))return;return {id:a[1] as string,revision:a[2] as number,generation:a[3] as number,slot:a[4] as RoadElectricalSlot|'boost'}}catch{return}
 }
 /** Existing UseItem transaction reserves actual item and owner revisions.
  * Completion revalidates exact road ID, physical access, vehicle revision,
@@ -69,6 +70,8 @@ export function serviceRoadElectrical(w:World,id:string,item:Thing,raw:unknown){
  }
  const slot=ref.slot,old=roadElectricalPart(s,v,slot),target=s.roots[roadElectricalKey(v.id)]
  if(!old||!target||item===old||item.definitionId!==roadElectricalDef[slot]||item.durability<minimum[slot]||slot==='battery'&&item.charge<15)return 'INCOMPATIBLE'
+ if((slot==='plugs'||slot==='pump')&&(s.roadCooling?.[v.id]?.temp??20)>=95)return 'Мотор горячий · дайте остыть'
+ if((slot==='plugs'||slot==='pump')&&item.durability<=old.durability)return 'INCOMPATIBLE'
  const tool=owned(s,id,'tools_04').find(x=>x.durability>0);if(!tool)return 'Нужен гаечный ключ'
  const floor=ground(s,p),into=move(s,item,target,1,{preview:true}).code,out=move(s,old,floor,1,{preview:true}).code
  if(into||out)return into||out
