@@ -1,3 +1,4 @@
+import {leakTyrePressure} from '../worldgen/tyre-pressure.ts'
 import {definition,shelfLife,tickHour} from './catalog.ts'
 import {children,isItem,line,rootOf,touch} from './ledger.ts'
 import type {World} from '../sim.ts'
@@ -88,6 +89,7 @@ export function decay(w:World){
  const handled=advanceLocalFridges(w)
  for(const b of Object.values(s.roots))if(b.contents.length||b.cold!==undefined){if(!handled.has(b.id))ageStock(w,b);if(b.rain)collectRain(w,b)}
  for(const box of Object.values(s.items)){
+  if(box.tyrePunctured)leakTyrePressure(w,box)
   if(box.definitionId!=='clinic_05'||!box.sealed)continue
   const b=rootOf(s,box)
   if(coldSource(w,b)||b.id==='site/4/case'){box.cooled=w.t;continue}

@@ -1,3 +1,4 @@
+import {tyrePressure,tyrePressureBand} from '../worldgen/tyre-pressure-state.ts'
 import {vanShock,vanPayload} from '../worldgen/vehicle-suspension.ts'
 import {vanMuffler,vanExhaustFactor,engineHearingBase} from '../worldgen/vehicle-exhaust.ts'
 import {fuelLineCondition,fuelLineLeakRate} from '../worldgen/fuel-line.ts'
@@ -20,9 +21,9 @@ import {frontBody,bodySpeedFactor} from '../worldgen/van-body.ts'
 import {brakeCondition,brakeFactor} from '../worldgen/van-brakes.ts'
 import {engineHealth,oilFilter,oilPressure,oilLeakRate,oilFailure} from '../worldgen/van-oil.ts'
 import {batteryFailure,beltCondition,batteryCapacity} from '../worldgen/van-electrical.ts'
-import {wheelSlots,wheelAt,wheelLabel,wheelDef,wheelOption} from '../worldgen/van-wheels.ts'
+import {wheelSlots,wheelAt,wheelLabel,wheelDef} from '../worldgen/van-wheels.ts'
 import {definition,catalog} from './catalog.ts'
-export type WorkshopRow={key:string,label:string,kind:'part'|'wheel'|'fluid'|'engine'|'body'|'window'|'lamp'|'fuel-line'|'muffler'|'shock'|'brake',lit?:boolean,definitionId?:string,option?:string,repairCap?:number,open?:boolean,canBoost?:boolean,value?:number,maximum?:number,charge?:string,payloadPct?:number,symptom?:string}
+export type WorkshopRow={key:string,label:string,kind:'part'|'wheel'|'fluid'|'engine'|'body'|'window'|'lamp'|'fuel-line'|'muffler'|'shock'|'brake',lit?:boolean,definitionId?:string,option?:string,repairCap?:number,open?:boolean,canBoost?:boolean,value?:number,maximum?:number,charge?:string,payloadPct?:number,pressureBand?:string,punctured?:boolean,symptom?:string}
 export type VanWorkshopView={headlights?:RoadHeadlightRead,rows:WorkshopRow[],temperature:number,blocked:boolean}
 /** Inventory view contains only the current local hood readout, not a remote
  * installed root. Physical parts remain inaccessible to arbitrary transfers. */
@@ -53,7 +54,7 @@ export function vehicleWorkshopView(w:World,id:string):VanWorkshopView|undefined
  }
  const wheels:WorkshopRow[]=wheelSlots.map(slot=>{
   const part=wheelAt(s,slot),value=part?Math.ceil(part.durability):undefined
-  return {key:'wheel-'+slot,label:wheelLabel[slot]+' · '+v.tyre,kind:'wheel',definitionId:wheelDef(s),option:wheelOption(slot,v.wheelGeneration?.[slot]??0),repairCap:part?Math.min(85,part.maxDurability??100):undefined,value,
+  return {key:'wheel-'+slot,label:wheelLabel[slot]+' · '+v.tyre,kind:'wheel',definitionId:wheelDef(s),pressureBand:part?(part.durability<=0?'Разрушена':tyrePressureBand(tyrePressure(part))):undefined,punctured:!!part?.tyrePunctured,value,
    symptom:value===undefined?'Неизвестно':value===0?'Разрушено':value<35?'Снижает скорость':undefined}
  })
  if(v.shocks)for(const slot of wheelSlots){const p=vanShock(s,slot);if(p)rows.push({key:'shock-'+slot,label:'Амортизатор · '+wheelLabel[slot].toLocaleLowerCase('ru'),kind:'shock',value:Math.floor(p.durability),symptom:p.durability<65?'Неустойчива на неровностях':undefined})}

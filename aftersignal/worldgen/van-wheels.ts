@@ -1,9 +1,11 @@
+import {tyrePressure,pressureLook} from './tyre-pressure-state.ts'
 import type {Ledger,Thing} from '../inventory/model.ts'
 import {issue,touch} from '../inventory/ledger.ts'
 
 /** Rotline van local +X is front. Wheel slots are separate physical mounted
  * items, not visual-only hitpoints. A slot generation changes on manual work,
  * independently of the condition and revisions of any other part. */
+export const vanWheelAxles=[-1.47,1.43] as const
 export const wheelSlots=['fl','fr','rl','rr'] as const
 export type WheelSlot=typeof wheelSlots[number]
 export type WheelLook=0|1|2 // normal, worn, destroyed but still mounted
@@ -16,7 +18,7 @@ export const wheelAt=(s:Ledger,k:WheelSlot):Thing|undefined=>s.van.wheels?s.item
  * unknown, rather than inventing individual damage from a weakest scalar. */
 export function vanWheelLooks(s:Ledger):VanWheelLooks|undefined{
  if(!s.van.wheels)return
- const band=(k:WheelSlot):WheelLook|undefined=>{const n=wheelAt(s,k)?.durability;return typeof n==='number'&&Number.isFinite(n)?n<=0?2:n<35?1:0:undefined}
+ const band=(k:WheelSlot):WheelLook|undefined=>{const n=wheelAt(s,k)?.durability;return typeof n==='number'&&Number.isFinite(n)?Math.max(pressureLook(wheelAt(s,k)),n<=0?2:n<35?1:0) as WheelLook:undefined}
  const fl=band('fl'),fr=band('fr'),rl=band('rl'),rr=band('rr')
  if(fl!==undefined&&fr!==undefined&&rl!==undefined&&rr!==undefined)return [fl,fr,rl,rr]
 }
@@ -25,11 +27,11 @@ export function validInstalledWheels(s:Ledger){
  if(!v.wheels)return true // older saves are migrated exactly once
  const entries=wheelSlots.map(k=>wheelAt(s,k))
  return entries.every((p,i)=>p?.parent==='van/installed'&&p.definitionId===wheelDef(s)&&p.count===1&&Number.isSafeInteger(v.wheelGeneration?.[wheelSlots[i]])&&v.wheelGeneration![wheelSlots[i]]>=0)&&
-  new Set(entries.map(p=>p?.id)).size===4&&Object.keys(v.wheels).length===4&&
+  new Set(entries.map(p=>p?.id)).size===4&&Object.keys(v.wheels).length===4&&(v.wheelPressureMin??100)===Math.min(...entries.map(tyrePressure))&&
   (v.wheelWear===undefined||Number.isFinite(v.wheelWear)&&v.wheelWear>=0&&v.wheelWear<.1)
 }
 export function syncWheelCondition(s:Ledger){
- if(s.van.wheels)s.van.wheelMin=Math.min(...wheelSlots.map(k=>wheelAt(s,k)?.durability??0))
+ if(s.van.wheels){const parts=wheelSlots.map(k=>wheelAt(s,k)),pressure=Math.min(...parts.map(tyrePressure));s.van.wheelMin=Math.min(...parts.map(p=>p?.durability??0));if(pressure<100)s.van.wheelPressureMin=pressure;else delete s.van.wheelPressureMin}
 }
 /** The old aggregate item represented the four wheels on the car. Keep its
  * exact ID as the front-left element and duplicate its condition to the
@@ -55,6 +57,7 @@ export function initializeWheels(s:Ledger){
  v.wheels=mounted;v.wheelGeneration={fl:0,fr:0,rl:0,rr:0};v.wheelWear=0;syncWheelCondition(s)
 }
 /** Hot path is one scalar lookup, no new array or item scan per tick. */
+export const weakestWheelPressure=(s:Ledger)=>s.van.wheelPressureMin??100
 export function weakestWheelCondition(s:Ledger){
  if(s.van.wheels)return s.van.wheelMin??0
  return s.items[s.equipment[wheelDef(s)]]?.durability

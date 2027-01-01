@@ -1,3 +1,4 @@
+import {pressureRead,type TyrePressureRead} from './tyre-pressure-service.ts'
 import {axleOf,brakeAxleLabel,type BrakeAxle} from '../worldgen/brake-axle.ts'
 import {roadBrakeCondition,roadBrakeMount} from '../worldgen/road-brakes.ts'
 import {visible,type World} from '../sim.ts'
@@ -27,13 +28,13 @@ export function roadWheelReach(w:World,id:string,v:RoadVehicle):WheelSlot|undefi
  const k=(f?'f':'r')+(q.y>0?'l':'r') as WheelSlot
  if(visible(w,p,roadWheelPoint(v,k,.015),false))return k
 }
-export type RoadWheelServiceView={vehicle:string,slot:WheelSlot,label:string,size:'S'|'M'|'L',definitionId:string,value:number,repairable:boolean,option:string,brake?:{axle:BrakeAxle,label:string,value:number,option:string}}
+export type RoadWheelServiceView={vehicle:string,slot:WheelSlot,label:string,size:'S'|'M'|'L',definitionId:string,value:number,repairable:boolean,option:string,pressure:TyrePressureRead,brake?:{axle:BrakeAxle,label:string,value:number,option:string}}
 export function roadWheelServiceView(w:World,id:string):RoadWheelServiceView|undefined{
  const s=w.store,v=nearRoadVehicle(w,id);if(!s||!v)return
  const k=roadWheelReach(w,id,v);if(!k)return
  const r=s.roadWheels?.[v.id],part=roadWheelPart(s,v,k);if(!r||!part)return
  const value=Math.floor(part.durability),axle=axleOf(k),brake=roadBrakeCondition(s,v,axle),brakeGen=roadBrakeMount(s,v.id,axle)?.generation
- return {vehicle:v.id,slot:k,label:wheelLabel[k],size:roadWheelSize(v.kind),definitionId:roadWheelDef(v.kind),value,repairable:part.durability>0&&part.durability<Math.min(85,part.maxDurability??100),option:contextId('road-wheel',v.id,v.revision,k,r.generation[k]),...(brake!==undefined&&brakeGen!==undefined?{brake:{axle,label:brakeAxleLabel[axle],value:Math.floor(brake),option:contextId('road-brakes-axle',v.id,v.revision,k,brakeGen)}}:{})}
+ return {vehicle:v.id,slot:k,label:wheelLabel[k],size:roadWheelSize(v.kind),definitionId:roadWheelDef(v.kind),value,repairable:part.durability>0&&(!!part.tyrePunctured||part.durability<Math.min(85,part.maxDurability??100)),pressure:pressureRead(w,v,k,part,r.generation[k]),option:contextId('road-wheel',v.id,v.revision,k,r.generation[k]),...(brake!==undefined&&brakeGen!==undefined?{brake:{axle,label:brakeAxleLabel[axle],value:Math.floor(brake),option:contextId('road-brakes-axle',v.id,v.revision,k,brakeGen)}}:{})}
 }
 export const roadWheelOption=(v:unknown)=>typeof v==='string'&&v.startsWith('["road-wheel",')
 function parse(raw:unknown){
@@ -54,9 +55,9 @@ export function serviceRoadWheel(w:World,id:string,item:Thing,raw:unknown){
  if(!jack||!key)return 'Нужны домкрат и гаечный/баллонный ключ'
  if(patch){
   if(part.durability<=0)return 'Шина разрушена · нужна замена'
-  const max=Math.min(85,part.maxDurability??100);if(part.durability>=max)return 'NO_NEED'
+  const max=Math.min(85,part.maxDurability??100);if(!part.tyrePunctured&&part.durability>=max)return 'NO_NEED'
   if(!consume(s,item))return 'NO_STOCK'
-  part.durability=Math.min(max,part.durability+20);touch(s,part)
+  if(part.durability<max)part.durability=Math.min(max,part.durability+20);delete part.tyrePunctured;delete part.tyreStress;touch(s,part) // patch seals, never inflates
  }else{
   const floor=ground(s,p),into=move(s,item,target,1,{preview:true}).code,out=move(s,part,floor,1,{preview:true}).code;if(into||out)return into||out
   if(move(s,part,floor).code)return 'NO_VOLUME'

@@ -3,7 +3,7 @@ import type {Thing} from './model.ts'
 import type {Position} from '../worldgen/scene.ts'
 import {roadShock,vanShock,shockKey,syncShockMin,flushShockWear} from '../worldgen/vehicle-suspension.ts'
 import {roadWheelReach,roadWheelPoint} from './road-wheel-service.ts'
-import {wheelLabel,type WheelSlot} from '../worldgen/van-wheels.ts'
+import {wheelLabel,vanWheelAxles,type WheelSlot} from '../worldgen/van-wheels.ts'
 import {inAnyVehicle,vanCount,seatRevision} from '../worldgen/van-seats.ts'
 import {vanPhysics,normalizeYaw} from '../worldgen/van-dynamics.ts'
 import {sameDeck,localVehiclePoint} from '../worldgen/road-vehicle-state.ts'
@@ -19,7 +19,7 @@ import {practice} from '../characters/growth.ts'
 
 /** Actual original van native wheel centres (-1.47/+1.43) from its
  * established vehicle-art.ts mesh, same outside clearance as road wheels. */
-export const vanShockAxles=[-1.47,1.43] as const
+export const vanShockAxles=vanWheelAxles
 export function vanShockPoint(w:World,k:WheelSlot,outside=.48):Position{
  const v=w.sites[1],x=vanShockAxles[k.startsWith('f')?1:0],y=(k.endsWith('l')?1:-1)*(vanPhysics.halfWidth+outside),c=Math.cos(normalizeYaw(v.yaw)),s=Math.sin(normalizeYaw(v.yaw))
  return {x:v.x+x*c-y*s,y:v.y+x*s+y*c,level:v.level,track:v.track}

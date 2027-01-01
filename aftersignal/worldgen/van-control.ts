@@ -1,3 +1,4 @@
+import {stressWornTyres,impactTyreCorners} from './tyre-pressure.ts'
 import {vanPayload,roughVehicleSurface,suspensionHandling,accumulateShockTravel,impactShocks,flushShockWear} from './vehicle-suspension.ts'
 import {exhaustRearImpact,impactVanExhaust} from './vehicle-exhaust.ts'
 import {fuelLineNoseImpact} from './fuel-line.ts'
@@ -44,12 +45,12 @@ function railFits(scene:Scene,p:VanPose,track:Track){
  if(!lane)return false
  return vanFitsLane(p,lane)
 }
-function surface(scene:Scene,w:World,from:VanPose,next:VanPose,tiles?:RegionStream,solid?:(speed:number,frontSolid:boolean,rearSolid:boolean)=>void):VanSurface|undefined{
+function surface(scene:Scene,w:World,from:VanPose,next:VanPose,tiles?:RegionStream,solid?:(speed:number,frontSolid:boolean,rearSolid:boolean,pose?:VanPose)=>void):VanSurface|undefined{
  if(tiles&&!canAdvance(tiles,next,radius))return
  const track=nextSurface(scene,w,from,next,true)
  if(track===null)return
  if(track){if(!onMap(scene,next,radius)||!railFits(scene,next,track))return}
- else {const blocked=carObstruction(scene,next,{x:Math.cos(next.yaw),y:Math.sin(next.yaw)});if(blocked){if(blocked==='solid')solid?.(next.speed,next.speed>6&&fuelLineNoseImpact(scene,next,vanPhysics),exhaustRearImpact(scene,next,vanPhysics));return}}
+ else {const blocked=carObstruction(scene,next,{x:Math.cos(next.yaw),y:Math.sin(next.yaw)});if(blocked){if(blocked==='solid')solid?.(next.speed,next.speed>6&&fuelLineNoseImpact(scene,next,vanPhysics),exhaustRearImpact(scene,next,vanPhysics),next);return}}
  if(roadBlocksVan(w,{...next,track})){solid?.(next.speed,false,false);return}
  return {level:from.level??0,track}
 }
@@ -58,14 +59,15 @@ export function driveVan(w:World,id:string,d:Point,tiles:RegionStream|undefined,
  if(!p||w.driver!==id)return
  if(!scene||!vanHasFuel(w)||vanHeatLocked(w)||electricalStalled(w)||oilStalled(w)||vanFeedStalled(w)){parkVan(w);return}
  const load=vanPayload(w),shocks=w.store?.van.shocks,rough=roughVehicleSurface(scene,van),handling=suspensionHandling(load,shocks?.min??100,rough),start={x:van.x,y:van.y}
- let impact=0,frontSolid=false,rearSolid=false
- const collided=(speed:number,front:boolean,rear:boolean)=>{impact=speed;frontSolid=front;rearSolid=rear}
+ let impact=0,frontSolid=false,rearSolid=false,tyreImpact:VanPose|undefined
+ const collided=(speed:number,front:boolean,rear:boolean,pose?:VanPose)=>{impact=speed;frontSolid=front;rearSolid=rear;tyreImpact=pose}
  const next=advanceVan(van,d,(from,to)=>surface(scene,w,from,to,tiles,collided),vanSpeedLimit(w,maxSpeed),hz,brakeFactor(w),w.geo&&w.store?energy=>wearBrakes(w.store!,energy):undefined,vanPhysics,handling)
  Object.assign(van,next);Object.assign(p,position(next));syncVanPassengers(w)
  if(impact>=3)impactVanFront(w,impact,frontSolid)
  if(impact<=-3)impactVanExhaust(w,impact,rearSolid)
  if(Math.abs(impact)>6)impactShocks(w,shocks,'van/installed',impact,frontSolid,rearSolid)
- accumulateShockTravel(w,van,shocks,'van/installed',Math.hypot(van.x-start.x,van.y-start.y),rough,load)
+ impactTyreCorners(w,scene,tyreImpact)
+ const metres=Math.hypot(van.x-start.x,van.y-start.y);accumulateShockTravel(w,van,shocks,'van/installed',metres,rough,load);stressWornTyres(w,scene,van,metres)
 }
 function driverReady(w:World){return !(w.geo?batteryFailure(w):!w.fixed)&&vanHasFuel(w)&&!starterFailed(w)&&!vanHeatLocked(w)&&!electricalStalled(w)&&!oilFailure(w)&&!oilStalled(w)&&!vanFeedRead(w).feedFault&&!vanFeedStalled(w)}
 function takeDriver(w:World,id:string){

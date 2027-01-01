@@ -1,3 +1,4 @@
+import {validTyrePressure} from '../worldgen/tyre-pressure-state.ts'
 import {validRoadShocks,validVanShocks} from '../worldgen/vehicle-suspension.ts'
 import {validRoadMufflers,validVanMuffler} from '../worldgen/vehicle-exhaust.ts'
 import {validFuelLine} from '../worldgen/fuel-line.ts'
@@ -264,6 +265,7 @@ export function verify(s:Ledger){
    if(b.preserved!==undefined&&!validPreserved(b))throw Error('Сушёная порция '+id)
    if(b.meal!==undefined&&(b.meal!=='stew'||b.definitionId!=='fresh_01'||b.cooked!==true))throw Error('Приготовленная порция '+id)
    if(b.ration!==undefined&&(d.id!=='kitchen_12'||b.ration!==1&&b.ration!==2||b.fluid||b.count!==1))throw Error('Походный набор '+id)
+   if(!validTyrePressure(b))throw Error('Состояние давления шины '+id)
    if(b.maxDurability!==undefined&&(!integer(b.maxDurability)||b.maxDurability<5||b.maxDurability>100||b.durability>b.maxDurability))throw Error('Предел прочности '+id)
    if(b.severeRepair!==undefined&&typeof b.severeRepair!=='boolean')throw Error('Ремонт предмета '+id)
    if(b.jammed!==undefined&&(typeof b.jammed!=='boolean'||d.tag!=='ranged'||d.number>8))throw Error('Задержка оружия '+id)

@@ -212,6 +212,7 @@ export function vanWorkshopPanel(send:(packet:object)=>void,quick:Quick,diagnose
   if(row.charge)info.append(el('span','Заряд АКБ: '+row.charge+' • точный замер мультиметром','node-sub'))
   if(row.payloadPct!==undefined)info.append(el('span','Груз '+row.payloadPct+'% · до +25% дорожного расхода при полной загрузке','node-sub'))
   if(row.symptom)info.append(el('span',row.symptom,'node-sub'))
+  if(row.kind==='wheel')info.append(el('span','Давление: '+(row.pressureBand??'неизвестно')+(row.punctured?' · прокол, утечка':'')+'. Подойдите к этому колесу · V: шина, манометр, насос.','node-sub'))
   if(row.kind==='brake')info.append(el('span','Подойдите к колесу нужной оси · V. Исправный тормозной комплект, домкрат и ключ. Осмотр здесь общий, замена на месте.','node-sub'))
   if(row.kind==='shock')info.append(el('span','Подойдите к соответствующему колесу · V. Нужен исправный амортизатор, домкрат и ключ. Неровности и груз сильнее влияют при износе.','node-sub'))
   if(row.kind==='muffler')info.append(el('span','Глушитель M расположен сзади. Выйдите, дождитесь остывания и подойдите к заднему бамперу · V. Нужен совместимый донор и ключ.','node-sub'))
@@ -226,7 +227,7 @@ export function vanWorkshopPanel(send:(packet:object)=>void,quick:Quick,diagnose
   else if(row.key==='front-body')buttons.push(action('Осмотреть кузов · 3 с','van-body'))
   else if(row.kind==='brake')buttons.push(action('Осмотреть тормоза · 3 с','van-brakes'))
   else if(['engine','garage_10','auto_08'].includes(row.key))buttons.push(action('Осмотреть смазку · 3 с','van-oil'))
-  const candidates=items.filter(v=>row.kind==='wheel'?v.definitionId===row.definitionId&&v.durability>0:row.kind==='part'?v.definitionId===row.key&&v.durability>0&&(row.key!=='auto_01'||v.charge>=15&&v.durability>=10)&&(!['auto_02','auto_09'].includes(row.key)||v.durability>=15&&v.durability>(row.value??0))&&(!['auto_06','auto_07'].includes(row.key)||v.durability>(row.value??0)):v.fluid?.type===row.key&&v.fluid.ml>0)
+  const candidates=items.filter(v=>row.kind==='wheel'?false:row.kind==='part'?v.definitionId===row.key&&v.durability>0&&(row.key!=='auto_01'||v.charge>=15&&v.durability>=10)&&(!['auto_02','auto_09'].includes(row.key)||v.durability>=15&&v.durability>(row.value??0))&&(!['auto_06','auto_07'].includes(row.key)||v.durability>(row.value??0)):v.fluid?.type===row.key&&v.fluid.ml>0)
   const thermal=(['auto_05','garage_11','auto_08','garage_10','engine','front-body','auto_02','auto_09','auto_06','auto_07','fuel-line'].includes(row.key))&&s.workshop!.temperature>=95
   for(const v of candidates){
    const label=row.kind!=='fluid'?'Установить '+Math.floor(v.durability)+'% · '+((s.sizes[v.id]?.useMs??900)/1000).toFixed(1).replace('.',',')+' с':
@@ -262,16 +263,11 @@ export function vanWorkshopPanel(send:(packet:object)=>void,quick:Quick,diagnose
    else if(row.value!>=price.cap)info.append(el('span','Рихтовка пока не требуется.','node-sub'))
    if(metal){const b=button('Восстановить кузов · 18 с',()=>use(metal,'van-body-service'),'vehicle-action primary');b.dataset.bodyService=metal.id;b.disabled=busy||!!pending||!!thermal||!!missing.length||row.value!>=price.cap;buttons.push(b)}
   }
-  if(row.kind==='wheel'){
-   const repair=items.find(v=>v.definitionId==='garage_06'&&v.durability>0)
-   if(repair){const b=button('Залатать шину (+20, до '+(row.repairCap??85)+'%)',()=>use(repair,row.option),'vehicle-action');b.dataset.repair=repair.id;b.disabled=busy||!!pending||!jack||!wheelKey||row.value===undefined||row.value<=0||row.value>=(row.repairCap??85);buttons.push(b)}
-   if(!jack||!wheelKey)info.append(el('span','Нужны домкрат и гаечный или баллонный ключ.','node-sub'))
-   if(row.value===0)info.append(el('span','Разрушенное колесо только заменить.','node-sub'))
-  }
+  if(row.kind==='wheel'&&row.value===0)info.append(el('span','Разрушенное колесо только заменить у самого колеса.','node-sub'))
   if(row.key==='auto_11'){info.append(el('span','Износ колодок увеличивает тормозной путь. Замена: домкрат и гаечный/баллонный ключ.','node-sub'));if(s.carry.hands>=2)info.append(el('span','Освободите руки.','node-sub'))}
   if(row.kind==='part'&&row.key!=='auto_11'&&!wrench)info.append(el('span','Для замены нужен гаечный ключ.','node-sub'))
   if(thermal)info.append(el('span','Сначала дайте мотору остыть.','node-sub'))
-  if(!candidates.length&&row.kind!=='brake'&&row.kind!=='shock'&&row.kind!=='muffler'&&row.kind!=='engine'&&row.kind!=='body'&&row.kind!=='window'&&row.kind!=='lamp')info.append(el('span',row.kind!=='fluid'?'Нет подходящей запасной детали.':'Нет подходящей жидкости в личной таре.','node-sub'))
+  if(!candidates.length&&row.kind!=='wheel'&&row.kind!=='brake'&&row.kind!=='shock'&&row.kind!=='muffler'&&row.kind!=='engine'&&row.kind!=='body'&&row.kind!=='window'&&row.kind!=='lamp')info.append(el('span',row.kind!=='fluid'?'Нет подходящей запасной детали.':'Нет подходящей жидкости в личной таре.','node-sub'))
   const observations=(s.alerts??[]).filter(t=>['auto_01','auto_04','auto_02','auto_09','auto_07','fuel-line'].includes(row.key)?t.startsWith('Осмотр фургона:')||t.startsWith('Замер фургона:'):['auto_05','auto_06','garage_11'].includes(row.key)?t.startsWith('Осмотр охлаждения:'):['engine','garage_10','auto_08'].includes(row.key)?t.startsWith('Осмотр смазки:'):row.kind==='brake'?t.startsWith('Осмотр тормозов:'):row.key==='front-body'?t.startsWith('Осмотр кузова:'):false)
   if(observations.length)info.append(el('small','ПОСЛЕДНЕЕ НАБЛЮДЕНИЕ · '+observations.at(-1)!.replace(/^[^:]+: /,''),'observation'))
   commands.replaceChildren(...buttons)

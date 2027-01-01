@@ -1,48 +1,37 @@
 import type {World} from '../sim.ts'
 import type {Thing} from './model.ts'
-import {chooseWheel,flushWheelWear,initializeWheels,syncWheelCondition,wheelAt,wheelDef,wheelLabel} from '../worldgen/van-wheels.ts'
+import {flushWheelWear,syncWheelCondition,wheelAt,wheelDef,wheelLabel,type WheelSlot} from '../worldgen/van-wheels.ts'
+import {vanShockReach} from './shock-service.ts'
+import {seatRevision} from '../worldgen/van-seats.ts'
+import {lockGeneration} from './van-lock.ts'
+import {vanHoodGeneration} from './van-hood.ts'
+import {contextId} from '../interiors/context.ts'
+import {pressureRead,type TyrePressureRead} from './tyre-pressure-service.ts'
 import {owned,wear,ground,refresh,rollDrops} from './actors.ts'
-import {consume,move,rootOf,touch} from './ledger.ts'
+import {consume,rootOf,touch} from './ledger.ts'
 import {practice} from '../characters/growth.ts'
-
-/** Called only by the existing geographic garage reach/visibility/parking
- * guard. Commands still belong to the existing inventory authority. */
+import {exchangeFixedGlass} from './road-front-glass-service.ts'
+const token=(w:World,k:WheelSlot,g:number)=>contextId('van-wheel-physical',seatRevision(w),lockGeneration(w),vanHoodGeneration(w),k,g)
+export const vanWheelOption=(v:unknown)=>typeof v==='string'&&v.startsWith('["van-wheel-physical",')
+export type VanWheelView={slot:WheelSlot,label:string,size:'S'|'M'|'L',definitionId:string,value:number,repairable:boolean,option:string,pressure:TyrePressureRead}
+export function vanWheelView(w:World,id:string):VanWheelView|undefined{
+ const s=w.store,k=vanShockReach(w,id);if(!s||!k)return
+ const part=wheelAt(s,k),g=s.van.wheelGeneration?.[k];if(!part||g===undefined)return
+ return {slot:k,label:wheelLabel[k],size:s.van.tyre,definitionId:wheelDef(s),value:Math.floor(part.durability),repairable:part.durability>0&&(!!part.tyrePunctured||part.durability<Math.min(85,part.maxDurability??100)),option:token(w,k,g),pressure:pressureRead(w,undefined,k,part,g)}
+}
+/** Actual native corner, not the former arbitrary bonnet or weakest slot. */
 export function wheelService(w:World,id:string,v:Thing,option?:string){
- const s=w.store!,p=w.players[id]
- if(rootOf(s,v).owner!==id)return 'NO_ACCESS'
- if(v.durability<=0)return 'BROKEN'
- const patch=v.definitionId==='garage_06'
- if(!patch&&v.definitionId!==wheelDef(s))return 'Нужна шина '+s.van.tyre
- initializeWheels(s);flushWheelWear(s)
- const slot=chooseWheel(s,option)
- if(!slot)return 'STALE_CONTAINER'
- const current=wheelAt(s,slot);if(!current||v===current)return 'NO_TARGET'
- const tools=owned(s,id)
- const jack=tools.find(v=>v.definitionId==='garage_01'&&v.durability>0)
- const key=tools.find(v=>['garage_02','tools_04'].includes(v.definitionId)&&v.durability>0)
+ const s=w.store,p=w.players[id],k=vanShockReach(w,id);if(!s||!p||!k||!vanWheelOption(option)||!s.van.wheelGeneration)return 'NO_ACCESS'
+ if(token(w,k,s.van.wheelGeneration[k])!==option)return 'STALE_CONTAINER'
+ if(s.items[v.id]!==v||rootOf(s,v).owner!==id||v.bound||v.keyOwner||v.durability<=0||p.carry.hands>=2&&rootOf(s,v).kind!=='hands')return 'NO_ACCESS'
+ const patch=v.definitionId==='garage_06';if(!patch&&v.definitionId!==wheelDef(s))return 'Нужна шина '+s.van.tyre
+ flushWheelWear(s);const current=wheelAt(s,k),dest=s.roots['van/installed'];if(!current||!dest||v===current)return 'NO_TARGET'
+ const tools=owned(s,id),jack=tools.find(v=>v.definitionId==='garage_01'&&v.durability>0),key=tools.find(v=>['garage_02','tools_04'].includes(v.definitionId)&&v.durability>0)
  if(!jack||!key)return 'Нужны домкрат и гаечный/баллонный ключ'
  if(patch){
-  if(current.durability<=0)return 'Шина разрушена · нужна замена'
-  const max=Math.min(85,current.maxDurability??100)
-  if(current.durability>=max)return 'NO_NEED'
-  // Consumed only on a committed repair; original mounted item is retained.
-  if(!consume(s,v))return 'NO_STOCK'
-  current.durability=Math.min(max,current.durability+20);touch(s,current)
- }else{
-  const dest=s.roots['van/installed'],oldWhere=ground(s,p)
-  // Check both physical moves before committing the synchronous swap.
-  // Old tyre stays at the mechanic's feet, never enters another slot.
-  const into=move(s,v,dest,1,{preview:true}).code,out=move(s,current,oldWhere,1,{preview:true}).code
-  if(into||out)return into||out
-  if(move(s,current,oldWhere).code)return 'NO_VOLUME'
-  const result=move(s,v,dest)
-  if(result.code){move(s,current,dest,1,{internal:true});return result.code}
-  s.van.wheels![slot]=v.id
- }
- s.van.wheelGeneration![slot]++
- syncWheelCondition(s)
- wear(s,jack,.4);wear(s,key,.2)
- practice(w,id,{skill:'mechanics',op:'service',object:'van/wheel/'+slot,source:wheelLabel[slot]+' колесо',kind:'expert'})
- refresh(w,id);rollDrops(w)
- return ''
+  if(current.durability<=0)return 'Шина разрушена · нужна замена';const max=Math.min(85,current.maxDurability??100)
+  if(!current.tyrePunctured&&current.durability>=max)return 'NO_NEED';if(!consume(s,v))return 'NO_STOCK'
+  if(current.durability<max)current.durability=Math.min(max,current.durability+20);delete current.tyrePunctured;delete current.tyreStress;touch(s,current) // patch seals, never inflates
+ }else{const result=exchangeFixedGlass(s,v,current,dest,ground(s,p));if(result)return result;s.van.wheels![k]=v.id}
+ s.van.wheelGeneration[k]++;syncWheelCondition(s);wear(s,jack,.4);wear(s,key,.2);practice(w,id,{skill:'mechanics',op:'service',object:'van/wheel/'+k,source:wheelLabel[k]+' колесо',kind:'expert'});refresh(w,id);rollDrops(w);return ''
 }

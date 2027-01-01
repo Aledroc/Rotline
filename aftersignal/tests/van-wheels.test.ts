@@ -8,6 +8,9 @@ import {wheelLookAt} from '../worldgen/vehicle-art.ts'
 import {grant,refresh,carrying} from '../inventory/actors.ts'
 import {verify,rootOf,issue} from '../inventory/ledger.ts'
 import {garage} from '../inventory/service.ts'
+import {wheelService,vanWheelView} from '../inventory/van-wheel-service.ts'
+import {vanShockPoint} from '../inventory/shock-service.ts'
+import {brakeFixture} from './van-brake-fixture.ts'
 import {restore} from '../persistence.ts'
 import {vehicleWorkshopView} from '../inventory/van-workshop-view.ts'
 
@@ -26,19 +29,15 @@ test('Each wheel is physical; the weakest limits speed; travel wear is batched b
  const back=restore(JSON.parse(JSON.stringify(w)),'training',scene)
  assert.equal(back.store!.van.wheelWear,0);assert.equal(back.store!.van.wheels!.rr,s.van.wheels!.rr);assert.ok(verify(back.store!))
 })
-test('Targeted physical replacement requires tools and matching tyre; stale command and patch consume no wrong item',()=>{
- const {w,s,p}=ward(2);const f=vanFixture(w,scene,'p','q');Object.assign(p,{x:f.start.x+2.85,y:f.start.y})
- const original=wheelAt(s,'rl')!;original.durability=0;wheelAt(s,'fr')!.durability=18;syncWheelCondition(s)
- assert.deepEqual(vanStatus(w)?.wheelLooks,[0,1,2,0])
- const spare=grant(w,'p','auto_15');spare.durability=92
- const option=wheelOption('rl',0)
- assert.match(garage(w,'p',spare,option)??'',/домкрат/)
+test('Targeted physical replacement requires exact real wheel reach, tools and matching tyre; stale command and patch consume no wrong item',()=>{
+ const {w,s,p}=ward(2);brakeFixture(w,scene,'p');Object.assign(p,vanShockPoint(w,'rl'))
+ const original=wheelAt(s,'rl')!;original.durability=0;wheelAt(s,'fl')!.durability=18;syncWheelCondition(s)
+ assert.deepEqual(vanStatus(w)?.wheelLooks,[1,0,2,0]);const spare=grant(w,'p','auto_15');spare.durability=92
+ const report=vanWheelView(w,'p')!;assert.equal(report.slot,'rl');const option=report.option;assert.match(wheelService(w,'p',spare,option),/домкрат/);assert.notEqual(garage(w,'p',spare,wheelOption('rl',0)),'')
  const jack=grant(w,'p','garage_01');if(!carrying(s,'p','tools_04'))grant(w,'p','tools_04')
- assert.equal(garage(w,'p',spare,option),'');assert.equal(wheelAt(s,'rl')!.id,spare.id);assert.equal(rootOf(s,original).kind,'ground')
- assert.ok(jack.durability<100);assert.equal(wheelAt(s,'fr')!.durability,18);assert.equal(wheelAt(s,'rr')!.durability,100)
- assert.deepEqual(vanStatus(w)?.wheelLooks,[0,1,0,0])
- const kit=grant(w,'p','garage_06');assert.equal(garage(w,'p',kit,option),'STALE_CONTAINER');assert.ok(s.items[kit.id])
- const target=wheelAt(s,'fr')!;assert.equal(garage(w,'p',kit,wheelOption('fr',0)),'');assert.equal(wheelAt(s,'fr')!.id,target.id);assert.equal(target.durability,38);assert.equal(s.items[kit.id],undefined)
+ assert.equal(wheelService(w,'p',spare,option),'');assert.equal(wheelAt(s,'rl')!.id,spare.id);assert.equal(rootOf(s,original).kind,'ground')
+ assert.ok(jack.durability<100);assert.equal(wheelAt(s,'fl')!.durability,18);assert.equal(wheelAt(s,'rr')!.durability,100);assert.deepEqual(vanStatus(w)?.wheelLooks,[1,0,0,0])
+ const kit=grant(w,'p','garage_06');assert.equal(wheelService(w,'p',kit,option),'STALE_CONTAINER');assert.ok(s.items[kit.id]);Object.assign(p,vanShockPoint(w,'fl'));const current=vanWheelView(w,'p')!;assert.equal(current.slot,'fl');const target=wheelAt(s,'fl')!;assert.equal(wheelService(w,'p',kit,current.option),'');assert.equal(wheelAt(s,'fl')!.id,target.id);assert.equal(target.durability,38);assert.equal(s.items[kit.id],undefined)
  assert.deepEqual(vanStatus(w)?.wheelLooks,[0,0,0,0]);assert.ok(vanSpeedLimit(w,12)>10);assert.ok(verify(s))
 })
 test('An old aggregate remains mounted at the same condition after one migration; no extra portable spares or refreshed wheels on reload',()=>{
