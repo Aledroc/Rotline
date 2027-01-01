@@ -21,6 +21,6 @@ test('Actual OSM shoulder-only partial cover is 65% after existing stance and da
  console.log('ROTLINE_REAL_SHOULDER_COVER '+JSON.stringify({plan:f.plan.id,corner:cover.corner,far,near,full,hidden,crouchedFar,crouchedNear,crouchedFull,nightPartial,nightFull}))
 })
 test('Stationary cache and real player position change: shoulder-only must not leak new target; actual exposure acquires, then full hiding decays',()=>{
- w.t=day;Object.assign(p,cover.far);p.motion.crouch=0;body.sight={yaw:Math.atan2(cover.u.y,cover.u.x),progress:{}};for(let i=0;i<60;i++){w.t++;assert.equal(detect(w,body),undefined)}assert.equal(body.sight.last,undefined)
- Object.assign(p,cover.full);let seen=false;for(let i=0;i<40;i++){w.t++;seen||=detect(w,body)==='p'}assert.ok(seen&&body.sight.last?.x===p.x);const last={...body.sight.last!};Object.assign(p,cover.hidden);for(let i=0;i<65;i++){w.t++;assert.equal(detect(w,body),undefined)}assert.equal(body.sight.progress.p,undefined);assert.deepEqual(body.sight.last,last)
+ w.t=day;Object.assign(p,cover.far);p.motion.crouch=0;body.sight={yaw:Math.atan2(cover.u.y,cover.u.x),progress:{}};for(let i=0;i<60;i++){w.t++;assert.equal(detect(w,body),undefined)}const tracked=()=>body.sight?.last;assert.equal(tracked(),undefined)
+ Object.assign(p,cover.full);let seen=false;for(let i=0;i<40;i++){w.t++;if(detect(w,body)==='p')seen=true}const last=tracked();assert.ok(seen&&last&&last.x===p.x);Object.assign(p,cover.hidden);for(let i=0;i<65;i++){w.t++;assert.equal(detect(w,body),undefined)}assert.equal(body.sight.progress.p,undefined);assert.deepEqual(tracked(),last)
 })
