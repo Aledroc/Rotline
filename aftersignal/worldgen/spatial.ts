@@ -84,6 +84,10 @@ export class SpatialIndex<T extends {bounds:Bounds}> {
   * on every query. add() invalidates membership before inserting. */
  private unionLimit:number
  private unions=new Map<string,T[]>()
+ // Static immutable-level view of the EXISTING ordered broad-phase union.
+ // Lazily created only by exact vision, never at scene/renderer creation.
+ // Weak keys expire with union FIFO eviction or add() invalidation.
+ private levelViews?:WeakMap<T[],Map<number,readonly T[]>>
  private minCellX=Infinity
  private minCellY=Infinity
  private maxCellX=-Infinity
@@ -142,6 +146,37 @@ export class SpatialIndex<T extends {bounds:Bounds}> {
   const candidates=this.candidateUnion(b)
   if(!candidates)return this.query(b).some(predicate)
   for(const v of candidates)if(touches(b,v.bounds)&&predicate(v))return true
+  return false
+ }
+ /** Static same-level predicate. Only immutable Scene segment levels
+  * call this. Reuse the already cached union identities, not another
+  * spatial index or ray result. Filtering cannot change original relative
+  * insertion order; exact bounds and live predicate still run each ray.
+  * Small/oversized/nonstatic windows retain bounded exact iteration. */
+ someStaticLevel(b:Bounds,level:number,predicate:(v:T)=>boolean){
+  const candidates=this.candidateUnion(b)
+  const atLevel=(v:T)=>(v as T&{level?:number}).level===level
+  if(!candidates)return this.query(b).some(v=>atLevel(v)&&predicate(v))
+  if(!candidates.length)return false
+  if(candidates.length<8||candidates.length>512||!Number.isFinite(level)){
+   for(const v of candidates)if(atLevel(v)&&touches(b,v.bounds)&&predicate(v))return true
+   return false
+  }
+  const views=this.levelViews??=new WeakMap<T[],Map<number,readonly T[]>>()
+  let levels=views.get(candidates)
+  if(!levels){levels=new Map();views.set(candidates,levels)}
+  let row=levels.get(level)
+  if(!row){
+   // No unbounded cross-floor cache in an unusual high-rise. The
+   // original exact level predicate is cheap fallback after the cap.
+   if(levels.size>=8){
+    for(const v of candidates)if(atLevel(v)&&touches(b,v.bounds)&&predicate(v))return true
+    return false
+   }
+   row=candidates.filter(atLevel)
+   levels.set(level,row.length===candidates.length?candidates:row)
+  }
+  for(const v of row)if(touches(b,v.bounds)&&predicate(v))return true
   return false
  }
  query(b:Bounds){

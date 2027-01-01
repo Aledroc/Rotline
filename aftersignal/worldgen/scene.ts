@@ -211,7 +211,7 @@ export function traversable(scene:Scene,w:GeoWorld,a:Position,b:Position,kind:Pa
  // aperture observed in this same ray instead of rescanning plan.walls.
  const exact=kind==='vision'&&!ignore&&visionMemo?.scene===scene&&exactVisionOwners.get(scene)&&w.geo?.interiors?visionMemo:undefined
  let crossed:Set<string>|undefined
- if(scene.walls.some(area,s=>{
+ const wallBlocks=(s:Segment)=>{
   if(s.level!==level||s.id===ignore)return false
   if(!r){
    if(!exact)return intersects(a,b,s.a,s.b)&&blocking(w,s,kind,scene)
@@ -221,7 +221,8 @@ export function traversable(scene:Scene,w:GeoWorld,a:Position,b:Position,kind:Pa
    return false
   }
   return blocking(w,s,kind,scene)&&segmentDistance2(a,b,s.a,s.b)<(r+(s.kind==='inside'?.05:.09))**2-1e-8
- }))return false
+ }
+ if(exact?scene.walls.someStaticLevel(area,level,wallBlocks):scene.walls.some(area,wallBlocks))return false
  if(w.geo?.interiors&&kind!=='car'&&scene.index.some(area,plan=>{
   if(plan.level!==level)return false
   const inA=exact?pointInPlan(exact,a,plan):inShape(a,plan.shape),inB=exact?pointInPlan(exact,b,plan):inShape(b,plan.shape)

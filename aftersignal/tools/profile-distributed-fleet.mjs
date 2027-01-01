@@ -9,7 +9,6 @@ import {setTimeout as delay} from 'node:timers/promises'
 import {availableParallelism} from 'node:os'
 import {naturalFleet} from '../tests/road-density-fixture.ts'
 import {makeFleetStress,fleetRegion} from '../tests/fleet-stress-fixture.ts'
-import {latestCheckpoint} from '../persistence/checkpoint-record.ts'
 
 // Same existing seeded real 12-car/120-infected/storm/2-fire fixture.
 // Same exact native WS decoder and real 100ms input heartbeat per peer.
@@ -19,12 +18,12 @@ const counts=(process.env.ROTLINE_PROFILE_COUNTS??'16,32,64').split(',').map(Num
 const size=Number(process.env.ROTLINE_PROFILE_PEER_GROUP??16),root=mkdtempSync(join(tmpdir(),'rotline-distributed-profile-')),base=join(root,'world.json'),port=5208
 assert.ok(Number.isInteger(size)&&size>=0&&size<=16,'0=one generator or actual groups of at most 16')
 const captureDir=process.env.ROTLINE_CAPTURE_DIR;if(captureDir)mkdirSync(captureDir,{recursive:true})
-const pairedPose=process.env.ROTLINE_PROFILE_POSE_PAIRS==='1',pairedBinary=process.env.ROTLINE_PROFILE_BINARY_PAIRS==='1',paired=pairedPose||pairedBinary
-assert.ok(!(pairedPose&&pairedBinary),'one isolated paired cause at a time')
-const baselineSource=pairedBinary?process.env.ROTLINE_PROFILE_BINARY_BASELINE:process.env.ROTLINE_PROFILE_POSE_BASELINE
+const pairedPose=process.env.ROTLINE_PROFILE_POSE_PAIRS==='1',pairedVision=process.env.ROTLINE_PROFILE_VISION_PAIRS==='1',paired=pairedPose||pairedVision
+assert.ok(!(pairedPose&&pairedVision),'one isolated paired cause at a time')
+const baselineSource=pairedVision?process.env.ROTLINE_PROFILE_VISION_BASELINE:process.env.ROTLINE_PROFILE_POSE_BASELINE
 if(paired)assert.ok(baselineSource&&existsSync(join(baselineSource,'server.ts')),'exact archived accepted baseline required')
 const source=naturalFleet(),saveFile=base+'.'+fleetRegion+'.world.json',workerFile=fileURLToPath(new URL('./profile-fleet-worker.mjs',import.meta.url))
-const durableFuel=()=>{const latest=latestCheckpoint(saveFile).latest;assert.ok(latest);const state=latest.state;return {tick:state.t,format:latest.format,byId:new Map([['van',state.store.van.fuel],...(state.roadVehicles??[]).map(v=>[v.id,v.fuelMl])])}}
+const durableFuel=()=>{const file=JSON.parse(readFileSync(saveFile,'utf8')),wal=existsSync(saveFile+'.wal')?JSON.parse(readFileSync(saveFile+'.wal','utf8')):undefined,state=wal&&wal.t>=file.t?wal:file;return {tick:state.t,byId:new Map([['van',state.store.van.fuel],...(state.roadVehicles??[]).map(v=>[v.id,v.fuelMl])])}}
 const pct=(values,p)=>{const a=values.filter(Number.isFinite).sort((a,b)=>a-b);return a.length?Math.round(a[Math.max(0,Math.ceil(a.length*p)-1)]*100)/100:null}
 const gauge=values=>({samples:values.length,p50:pct(values,.5),p95:pct(values,.95),p99:pct(values,.99),max:pct(values,1)})
 async function waitFor(get,label,timeout){
@@ -40,7 +39,7 @@ async function run(count,pose=false,pair='single',candidate=pose){
  const groups=[],groupSize=size||count,boarded=new Set(),profiles=[]
  let server,cleanup=false,serverError
  const started=performance.now()
- console.log('ROTLINE_FLEET_PAIR_START '+JSON.stringify({count,pose,pair,candidate,mode:pairedBinary?'durable-binary':pairedPose?'pose':'single'}))
+ console.log('ROTLINE_FLEET_PAIR_START '+JSON.stringify({count,pose,pair,candidate,mode:pairedVision?'vision':pairedPose?'pose':'single'}))
  try{
   for(let first=0;first<count;first+=groupSize){
    const end=Math.min(count,first+groupSize),i=groups.length,child=fork(workerFile,[],{stdio:['ignore','inherit','inherit','ipc']})
@@ -61,7 +60,7 @@ async function run(count,pose=false,pair='single',candidate=pose){
   await Promise.all(groups.map(g=>waitFor(()=>take(g,'ready'),'worker ready '+g.i,90000)))
   // Warm actual independent read-only scene consumers before starting the
   // real server, identically in both arms. Never disable server gameplay.
-  server=spawn(process.execPath,['server.ts'],{...(paired&&!candidate?{cwd:baselineSource}:{}),env:{...process.env,ROTLINE_DURABLE_BINARY:pairedBinary&&candidate?'1':'0',ROTLINE_POSE_VECTOR:pose?'1':'0',SIM_ONLY:'1',FAST_TEST:'',ROTLINE_PROFILE:'1',ROTLINE_PROFILE_SIM:'1',ROTLINE_PROFILE_CAUSES:'1',ROTLINE_ROOM_LIMIT:'0',PORT:String(port),SAVE:base},stdio:['ignore','pipe','inherit']})
+  server=spawn(process.execPath,['server.ts'],{...(paired&&!candidate?{cwd:baselineSource}:{}),env:{...process.env,ROTLINE_POSE_VECTOR:pose?'1':'0',SIM_ONLY:'1',FAST_TEST:'',ROTLINE_PROFILE:'1',ROTLINE_PROFILE_SIM:'1',ROTLINE_PROFILE_CAUSES:'1',ROTLINE_ROOM_LIMIT:'0',PORT:String(port),SAVE:base},stdio:['ignore','pipe','inherit']})
   let ready=false,buffer=''
   server.stdout.on('data',chunk=>{
    buffer+=chunk.toString()
@@ -118,7 +117,7 @@ async function run(count,pose=false,pair='single',candidate=pose){
   }
   const all=r=>results.flatMap(r)
   const postFrames=rows.map(r=>r.traffic.frames-r.traffic.preBoundaryFrames)
-  const report={count,pose,pair,candidate,checkpointFormats:[durableStart.format,durable.format],groupSize,workers:groups.length,mode:groups.length===1?'single-generator':'bounded-process-generators',sameRunnerCpus:availableParallelism(),elapsedMs:performance.now()-started,warmupComplete,warmupWallMs,boundaryTick,serverLastTick:serverLast,sampleWallMs:finishEpoch-sampleEpoch,movementScheduleDelayMs:moveMessages.map(m=>m.delayMs),sampleStartIpcDelayMs:sampleMessages.map(m=>m.delayMs),profiles:records,fleet,complete:warmupComplete&&records.length>=1&&rows.length===count&&rows.every(r=>r.traffic.frames-r.traffic.preBoundaryFrames>5),closedPeers:groups.flatMap(g=>g.closed),peerErrors:groups.flatMap(g=>g.peerErrors),
+  const report={count,pose,pair,candidate,groupSize,workers:groups.length,mode:groups.length===1?'single-generator':'bounded-process-generators',sameRunnerCpus:availableParallelism(),elapsedMs:performance.now()-started,warmupComplete,warmupWallMs,boundaryTick,serverLastTick:serverLast,sampleWallMs:finishEpoch-sampleEpoch,movementScheduleDelayMs:moveMessages.map(m=>m.delayMs),sampleStartIpcDelayMs:sampleMessages.map(m=>m.delayMs),profiles:records,fleet,complete:warmupComplete&&records.length>=1&&rows.length===count&&rows.every(r=>r.traffic.frames-r.traffic.preBoundaryFrames>5),closedPeers:groups.flatMap(g=>g.closed),peerErrors:groups.flatMap(g=>g.peerErrors),
    clients:{count:rows.length,minFrames:Math.min(...rows.map(r=>r.traffic.frames)),minPostBoundaryFrames:Math.min(...postFrames),clientsPostBoundary:postFrames.filter(n=>n>0).length,staleFrames:stale,lastTickLag:gauge(lag),messageWindowTCPKBps:gauge(wireDecoded.map(n=>n/1000)),actualWallReadWireKBps:gauge(wireWall.map(n=>n/1000)),resyncs:rows.reduce((n,r)=>n+r.traffic.resyncs,0),poseFrames:rows.reduce((n,r)=>n+r.traffic.poseFrames,0),poseDeltas:rows.reduce((n,r)=>n+r.traffic.poseDeltaFrames,0),ordinaryNegotiated:rows.reduce((n,r)=>n+r.traffic.negotiatedFrames-r.traffic.poseFrames,0),commanded:rows.filter(r=>r.motion.motionSent>0).length,actuallyReceivedFreshMovement:rows.filter(r=>r.motion.postTravel>.2).length,ackClients:rows.filter(r=>r.motion.ackSamples.length>0).length,ackMs:gauge(ack),preWindowAcks:rows.reduce((n,r)=>n+r.motion.preWindowAcks,0),unknownAck:rows.reduce((n,r)=>n+r.motion.ackUnknown,0),heartbeatGapMs:gauge(pulse),heartbeatOver250:pulse.filter(n=>n>250).length,clientsHeartbeatOver250:rows.filter(r=>r.motion.pulseGaps.some(n=>n>250)).length,sendMinusAck:gauge(rows.map(r=>Math.max(0,r.motion.lastSent-r.motion.lastAck))),maxClientSendQueue:Math.max(...rows.map(r=>r.motion.maxSendQueue)),frameGapMs:gauge(rows.flatMap(r=>r.motion.gaps)),tickGap:gauge(rows.flatMap(r=>r.motion.tickGaps))},
    generator:{loopEach:results.map(r=>({group:r.group,peers:r.rows.length,loop:r.generatorLoop,cpuMs:r.cpuMs,rssMiB:r.rssMiB,heapMiB:r.heapMiB,sampleWallMs:r.sampleWallMs,finishDelayMs:r.finishDelayMs})),decodeMs:gauge(all(r=>r.decodeMs)),pathAttributionMs:gauge(all(r=>r.pathAttributionMs)),receiverWritableBytes:gauge(all(r=>r.receiverWritable)),receiverBufferedBytes:gauge(all(r=>r.receiverBuffered)),socketReadableBytes:gauge(all(r=>r.socketReadable)),pathSamples,armedCoverage:Math.max(...results.map(r=>r.armedCoverage))}}
   console.log('ROTLINE_DISTRIBUTED_FLEET '+JSON.stringify(report))

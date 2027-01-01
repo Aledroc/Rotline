@@ -1,4 +1,3 @@
-import {readCheckpoint} from './persistence/checkpoint-record.ts'
 import {spawn} from 'node:child_process'
 import {once} from 'node:events'
 import {randomUUID} from 'node:crypto'
@@ -40,7 +39,7 @@ try{
  check(b.world)
  check(JSON.parse(readFileSync(SAVE+'.wal')))
  assert.ok(existsSync(SAVE+'.wal'))
- assert.equal(readCheckpoint(SAVE).state.players[ids[0]].bag.drink_01,1)
+ assert.equal(JSON.parse(readFileSync(SAVE)).players[ids[0]].bag.drink_01,1)
  await stop()
  await start()
  const [c,d]=await pair()
@@ -56,13 +55,13 @@ try{
  // A local close frame can arrive before the server's close listener commits the snapshot.
  const limit=performance.now()+5000
  while(performance.now()<limit){
-  const current=readCheckpoint(SAVE).state
+  const current=JSON.parse(readFileSync(SAVE))
   if(!existsSync(SAVE+'.wal')&&ids.every(id=>!current.players[id].online))break
   await delay(15)
  }
  assert.ok(!existsSync(SAVE+'.wal'))
- assert.ok(ids.every(id=>!readCheckpoint(SAVE).state.players[id].online))
- check(readCheckpoint(SAVE).state)
+ assert.ok(ids.every(id=>!JSON.parse(readFileSync(SAVE)).players[id].online))
+ check(JSON.parse(readFileSync(SAVE)))
  console.log('SAVE-01 • передача, аварийный рестарт, повтор и снимок')
 }finally{
  if(server?.exitCode===null&&!server.killed)await stop()

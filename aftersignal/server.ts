@@ -1,6 +1,6 @@
 import {roadDriver,roadSeat} from './worldgen/road-vehicle-state.ts'
 import {parkRoad} from './worldgen/road-control.ts'
-import {checkpointExists,latestCheckpoint,encodeBinaryCheckpoint,durableReplaceCheckpoint,materializeCheckpoint} from './persistence/checkpoint-record.ts'
+import {replaceSave} from './replace-save.ts'
 import {Parties} from './network/party.ts'
 import {partySpawn} from './network/party-spawn.ts'
 import {landingAnchor,landingPreview} from './worldgen/landing.ts'
@@ -34,7 +34,7 @@ import type {Scene} from './worldgen/scene.ts'
 import {dropCargo} from './campaign.ts'
 import {regions,revision} from './regions.ts'
 import {createServer} from 'node:http'
-import {existsSync,unlinkSync} from 'node:fs'
+import {existsSync,readFileSync,writeFileSync,unlinkSync} from 'node:fs'
 import {WebSocketServer} from 'ws'
 import {serve} from './http-static.ts'
 import {locationKey,legacyLocationKey} from "./earth.ts"
@@ -60,7 +60,6 @@ const roomCapacity=Number(process.env.ROTLINE_ROOM_LIMIT??0)
 // Legacy UUID knowledge is not ownership. Explicit claiming is OFF by default.
 const allowLegacyProfileClaim=process.env.ROTLINE_ALLOW_LEGACY_PROFILE_CLAIM==='1'
 if(!Number.isSafeInteger(roomCapacity)||roomCapacity<0)throw Error('ROTLINE_ROOM_LIMIT must be a non-negative integer')
-const binaryDurability=process.env.ROTLINE_DURABLE_BINARY==='1'
 const production=process.env.NODE_ENV==='production'
 const app=production||process.env.SIM_ONLY?undefined:await (await import('vite')).createServer({server:{fs:{deny:['**/*.osm.pbf','**/*world.json*','**/.env*','**/.git/**']},middlewareMode:true,hmr:false,ws:{port:Number(process.env.PORT||5173)+10000,host:'127.0.0.1'}},appType:'spa'})
 const points=directory(process.env.SAVE||'world.json')
@@ -76,10 +75,9 @@ const server=createServer(async (req,res)=>{
   if(!validPlace(key)){res.writeHead(400).end();return}
   try{
    const active=rooms.get(key)
-   const {file,journal}=files(key)
-   const latest=active?undefined:latestCheckpoint(file,journal).latest
-   const exists=!!active||!!latest
-   const rules=active?.rules??latest?.state.rules??defaultRules(key)
+   const {latest}=files(key)
+   const exists=!!active||existsSync(latest)
+   const rules=active?.rules??(exists?JSON.parse(readFileSync(latest,'utf8')).rules:undefined)??defaultRules(key)
    res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'})
    res.end(JSON.stringify({exists,rules:{mode:rules.mode,spread:rules.spread}}))
   }catch(error){console.error('Не загружены правила мира',error);res.writeHead(503).end()}
@@ -128,19 +126,16 @@ function files(key:string){
 const base=process.env.SAVE||'world.json'
 const file=key?base+'.'+key+(regions[key]?'.'+revision:'')+'.world.json':base
 const journal=file+'.wal'
-return {file,journal}
+const latest=existsSync(journal)&&(!existsSync(file)||JSON.parse(readFileSync(journal,'utf8')).t>=JSON.parse(readFileSync(file,'utf8')).t)?journal:file
+return {file,journal,latest}
 }
 function room(key:string,scene?:Scene,rule?:Rules){
-const {file,journal}=files(key)
-const {latest,mainFormat}=latestCheckpoint(file,journal),exists=!!latest
-const w:World=latest?restore(latest.state,key,scene):district(key,scene,rule??defaultRules(key))
+const {file,journal,latest}=files(key)
+const exists=existsSync(latest)
+const w:World=exists?restore(JSON.parse(readFileSync(latest,'utf8')),key,scene):district(key,scene,rule??defaultRules(key))
 scene=sceneOf(w)
 if(rule&&!exists)w.rules=rule
 initialize(w)
-// Disabling opt-in still recovers and validates the exact latest state.
-// Only AFTER normal restore succeeds materialize its original normalized
-// data, before the session; do not destroy an invalid input record.
-if(!binaryDurability&&mainFormat==='binary'&&latest)materializeCheckpoint(file,journal,latest)
 function spawn(role:string,profile?:Profile,preferred?:import('./worldgen/scene.ts').Position){
  const index=inputs.size,p=spawnHero(w,role,index,profile)
  if(!scene){p.x+=([0,-1.15,1.15,0][index]||0);if(index===3)p.y+=.9}
@@ -166,23 +161,19 @@ const checkpoints=periodicCheckpoints(file,{
  completed:ms=>profiler?.sample('checkpointAsync',ms),
  failed:error=>console.error('Не записана периодическая копия мира',error)
 })
-function commit(path:string,forceJSON=false){
+function commit(path:string){
  const started=profiler?performance.now():0
- // Same current critical publication boundary. Binary is operator-only
- // and never changes the legacy trade journal or clean-close JSON export.
- // On an unsupported graph fall back to the original JSON serializer.
- const binary=path===file&&binaryDurability&&!forceJSON?encodeBinaryCheckpoint(w):undefined
- const data=binary??JSON.stringify(w)
+ const data=JSON.stringify(w)
  if(profiler)profiler.sample('serialize',performance.now()-started)
- if(profileCauses){profiler!.sample('checkpointRecordBytes',Buffer.byteLength(data));profiler!.sample('checkpointBinary',binary?1:0)}
  const writing=profiler?performance.now():0
- let written=0
- durableReplaceCheckpoint(path,data,profileCauses?()=>{written=performance.now()}:undefined)
+ writeFileSync(path+'.tmp',data,{flush:true})
+ const written=profileCauses?performance.now():0
+ replaceSave(path)
  if(profiler){const finished=performance.now();profiler.sample('write',finished-writing);if(profileCauses){profiler.sample('writeFlush',written-writing);profiler.sample('writeRename',finished-written)}}
 }
-function save(forceJSON=false){
+function save(){
  checkpoints.invalidate()
- commit(file,forceJSON)
+ commit(file)
  if(existsSync(journal))unlinkSync(journal)
 }
 let dirty=false
@@ -417,7 +408,7 @@ function join(ws:import('ws').WebSocket,req:import('node:http').IncomingMessage,
   return
  }
  })
- ws.once('close',()=>{if(clients.get(ws)!==id)return;parties.disconnect(ws);flowClients.delete(ws);poseClients.delete(ws);interestClients.delete(ws);interestSent.delete(ws);if(interestClients.size<2)interests.reset();if(motionClients.delete(ws))motionClientCount--;stopInventory(w,id);disconnect(w,id);clients.delete(ws);inputs.delete(id);p.online=false;p.aiming=false;p.wake=0;delete p.job;delete p.push;w.offers=w.offers.filter(o=>o.from!==id&&o.to!==id);dropCargo(w,id);if(w.driver===id)w.driver='';save(true);if(!clients.size)rooms.delete(key)})
+ ws.once('close',()=>{if(clients.get(ws)!==id)return;parties.disconnect(ws);flowClients.delete(ws);poseClients.delete(ws);interestClients.delete(ws);interestSent.delete(ws);if(interestClients.size<2)interests.reset();if(motionClients.delete(ws))motionClientCount--;stopInventory(w,id);disconnect(w,id);clients.delete(ws);inputs.delete(id);p.online=false;p.aiming=false;p.wake=0;delete p.job;delete p.push;w.offers=w.offers.filter(o=>o.from!==id&&o.to!==id);dropCargo(w,id);if(w.driver===id)w.driver='';save();if(!clients.size)rooms.delete(key)})
 }
 function step(){
  if(!inputs.size)return
@@ -600,7 +591,7 @@ sockets.on('connection',async(ws,req)=>{
  if(!rules&&(url.searchParams.has('mode')||url.searchParams.has('spread'))){ws.close(4005);return}
  const code=url.searchParams.get('build')
  try{
- if(!rooms.has(key)&&!checkpointExists(files(key).file,files(key).journal)&&(!/^[a-f0-9-]{36}$/.test(url.searchParams.get('id')??'')||
+ if(!rooms.has(key)&&!existsSync(files(key).latest)&&(!/^[a-f0-9-]{36}$/.test(url.searchParams.get('id')??'')||
     code!==null&&!decodeProfile(code,limited(key)))){ws.close(code!==null?4004:4001);return}
   const proof=await receiveProfileProof(ws,url.searchParams.get('auth'))
   if(proof===null||ws.readyState!==1)return

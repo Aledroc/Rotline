@@ -1,4 +1,3 @@
-import {readCheckpoint} from '../persistence/checkpoint-record.ts'
 import {snapshotReader} from '../network/snapshots.ts'
 import {poseSnapshotReader} from '../network/pose-snapshots.ts'
 import {chromium} from 'playwright'
@@ -112,7 +111,7 @@ export async function playtest({world,port,viewport={width:1280,height:720},prod
    if(options.enter!==false)await view.enter()
    return view
   }
-  await run({open,expectHttpFailure:(path,status)=>{assert.ok(path.startsWith('/')&&Number.isInteger(status)&&status>=400&&status<600);const e={path,status};expectedHttp.push(e);remainingHttp.push(e)},read:()=>readCheckpoint(file).state,readRecord:()=>readCheckpoint(file),restart:async(during)=>{check();restartInProgress=true;try{await stop();if(during)await during();await start()}finally{restartWindow=performance.now()+1500;restartInProgress=false}}})
+  await run({open,expectHttpFailure:(path,status)=>{assert.ok(path.startsWith('/')&&Number.isInteger(status)&&status>=400&&status<600);const e={path,status};expectedHttp.push(e);remainingHttp.push(e)},read:()=>JSON.parse(readFileSync(file,'utf8')),restart:async(during)=>{check();restartInProgress=true;try{await stop();if(during)await during();await start()}finally{restartWindow=performance.now()+1500;restartInProgress=false}}})
   check()
   assert.deepEqual(remainingHttp,[],'Every expected HTTP denial must actually occur')
   if(expectedHttp.length)console.log('Intentional HTTP denials:',expectedHttp.map(e=>e.path+' '+e.status).join(', '))

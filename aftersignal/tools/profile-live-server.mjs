@@ -1,4 +1,3 @@
-import {latestCheckpoint} from '../persistence/checkpoint-record.ts'
 import assert from 'node:assert/strict'
 import {mkdtempSync,writeFileSync,readFileSync,existsSync,rmSync} from 'node:fs'
 import {tmpdir} from 'node:os'
@@ -46,7 +45,7 @@ const root=mkdtempSync(join(tmpdir(),'rotline-profile-'))
 const base=join(root,'world.json'),port=5204,key=fleetMode?fleetRegion:'training'
 const source=fleetMode?naturalFleet():undefined,scene=source?.scene??buildScene(key),centre={x:1013.7,y:971,level:0}
 const saveFile=base+'.'+key+'.world.json'
-const durableFuel=()=>{const state=latestCheckpoint(saveFile).latest.state;return {tick:state.t,byId:new Map([['van',state.store.van.fuel],...(state.roadVehicles??[]).map(v=>[v.id,v.fuelMl])])}}
+const durableFuel=()=>{const file=JSON.parse(readFileSync(saveFile,'utf8')),wal=existsSync(saveFile+'.wal')?JSON.parse(readFileSync(saveFile+'.wal','utf8')):undefined,state=wal&&wal.t>=file.t?wal:file;return {tick:state.t,byId:new Map([['van',state.store.van.fuel],...(state.roadVehicles??[]).map(v=>[v.id,v.fuelMl])])}}
 async function run(stress,count=4){
  const ids=Array.from({length:count},(_,i)=>'00000000-0000-4000-8000-'+String(i+1).padStart(12,'0'))
  const fixture=fleetMode?makeFleetStress(source,ids,arm):undefined,w=fixture?.world??district(key,scene)

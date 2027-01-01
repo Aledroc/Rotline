@@ -1,4 +1,3 @@
-import {readCheckpoint} from './persistence/checkpoint-record.ts'
 import {spawn} from 'node:child_process'
 import {once} from 'node:events'
 import {randomUUID} from 'node:crypto'
@@ -53,7 +52,7 @@ const first=JSON.stringify({x:0,y:0,key:'KeyE',inputSeq:1})
 a.send(first)
 await waitForState(()=>a.world.sites[0].open&&b.world.sites[0].open&&a.world.inputAck===1,'Общая дверь')
 assert.ok(!('inputAck' in b.world))
-assert.ok(!('inputAck' in readCheckpoint(SAVE).state))
+assert.ok(!('inputAck' in JSON.parse(readFileSync(SAVE))))
 const opened=a.world.t
 a.send(first)
 await waitForState(()=>a.world.t>opened+2,'Проверка повтора команды')
@@ -69,7 +68,7 @@ await waitForState(()=>a.conflicts+b.conflicts>=3,'Отклонены устар
 assert.equal(a.conflicts+b.conflicts,3)
 await delay(200)
 for(const socket of [a,b])for(const id of ids)assert.ok(socket.world.players[id].y>918)
-assert.deepEqual(readCheckpoint(SAVE).state.players[ids[0]].bag,a.world.players[ids[0]].bag)
+assert.deepEqual(JSON.parse(readFileSync(SAVE)).players[ids[0]].bag,a.world.players[ids[0]].bag)
 assert.ok(a.world.sites[0].empty&&b.world.sites[0].empty)
 assert.equal(Object.values(a.world.players).reduce((n,p)=>n+(p.bag.signal_01||0),0),1)
 const extra=[randomUUID(),randomUUID()]
@@ -104,7 +103,7 @@ assert.deepEqual(r.world.players[ids[0]].bag,a.world.players[ids[0]].bag)
 r.close()
 await delay(200)
 await stop()
-const fixture=readCheckpoint(SAVE).state
+const fixture=JSON.parse(readFileSync(SAVE))
 fixture.version=2
 for(const z of fixture.mobs)z.hp=3
 for(const p of Object.values(fixture.players))delete p.body
@@ -138,7 +137,7 @@ back.close()
 await once(back,'close')
 await stop()
 // В версии 7 общий флаг позволял сдать груз другому клиенту без переноса.
-const old=readCheckpoint(SAVE).state
+const old=JSON.parse(readFileSync(SAVE))
 old.version=7
 delete old.campaign.reserveUsed
 Object.assign(old.campaign,{reserve:true,aid:true})
