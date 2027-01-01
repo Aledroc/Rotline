@@ -54,7 +54,7 @@ await playtest({world,port:5268},async({open})=>{
    })
   })
  }
- const a=await open('pose-prediction',id,{query:'&pose=1',beforeGoto:async page=>{
+ const a=await open('pose-prediction',id,{query:'&pose=1&prediction=grant',beforeGoto:async page=>{
   watch(page,'pose')
   await page.addInitScript(delay=>{
    const Native=WebSocket,send=Native.prototype.send

@@ -56,7 +56,7 @@ await playtest({world,port:5268},async({open})=>{
    })
   })
  }
- const a=await open('column-prediction',id,{query:'&columns=1',beforeGoto:async page=>{
+ const a=await open('column-prediction',id,{query:'&columns=1&prediction=grant',beforeGoto:async page=>{
   watch(page,'columns')
   await page.addInitScript(delay=>{
    const Native=WebSocket,send=Native.prototype.send

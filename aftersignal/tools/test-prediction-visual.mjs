@@ -28,7 +28,7 @@ readyActor(world,other)
 world.mobs=[]
 await playtest({world,port:5268},async({open})=>{
  const sent=[]
- const a=await open('prediction',id,{beforeGoto:async page=>{
+ const a=await open('prediction',id,{query:'&prediction=grant',beforeGoto:async page=>{
   page.on('websocket',socket=>{
    if(new URL(socket.url()).pathname!=='/play')return
    socket.on('framesent',({payload})=>{const frame=JSON.parse(payload.toString());if(Number.isSafeInteger(frame.inputSeq)&&!frame.key)sent.push(frame)})

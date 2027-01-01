@@ -608,6 +608,11 @@ Q2.2 fan and air intake (01.01.2027): current official [PZ Stable42.23](https://
 - Existing Rotline audible()/newCues(), native contact voice/audio cache, recipientFrame and shared roomSnapshots reused directly. Explicit experimental negotiation; max one extra tick only under pending local writer, unknown state mandatory. Current PZ42.23/CDDA82d5aa4 conceptual environment/perception preservation, no borrowed assets/code. Skills performance-optimization, audio-design, input-systems, web-game-playtest.
 
 
-### Q0.2 exact sparse numeric columns (candidate)
+### Q0.2 exact sparse numeric columns (VERIFIED strict opt-in 927dc9 / CI53190308250)
 - Current primary references: https://docs.colyseus.io/state (native schema/field synchronization conceptual only), existing pinned https://www.rfc-editor.org/rfc/rfc6902 and https://www.rfc-editor.org/rfc/rfc7692, Node24.24.0 https://nodejs.org/download/release/latest-v24.x/docs/api/zlib.html#zlibdeflaterawsyncbuffer-options, exact native accepted Rotline poseSnapshotReader/roomSnapshots. No external code/deps; private suffix/auth/native scope unchanged.
 - Actual saved native 93 packets, exact all full/delta public/recipient state, sparse unchanged/changed real IEEE values, compressed payload (not TCP) incremental vs accepted pose15.1/20.5/19.1%, interleaved codec timing qualified. Actual representative pair and native mixed evidence pending. Skills performance-optimization,input-systems,web-game-playtest. Event lane rejected and removed; remote needs projection rejected as too-small real compressed gain, no data omitted.
+
+
+### Q0.3 urgent independent local presentation (candidate)
+- Official MDN animation frame monotonic timestamps and refresh-rate independence: https://developer.mozilla.org/en-US/docs/Web/API/Window/requestAnimationFrame . Current official Colyseus client prediction and reconciliation: https://docs.colyseus.io/netcode/client-prediction (conceptual reference, no dependency/copied code); existing Rotline native movement kernel, control/ACK and visualHistory reused.
+- Own local gait/yaw and legal checked movement separate from server effects, 750ms/2.7m bounded own prediction only, remote max150ms unchanged, no per-tick server grant for normal client. Prior grant mode explicit compatibility. Current PZ42.23/CDDA82d5aa4 conceptual locality references; skills input-systems/game-feel/performance-optimization/web-game-playtest. Actual build/native test pending.

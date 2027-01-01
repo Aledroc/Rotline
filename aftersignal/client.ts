@@ -77,9 +77,11 @@ import {samePrimary,roomPhase,contextId,type PrimaryTicket} from './interiors/co
 import {contextPrompt} from './interiors/context-prompt.ts'
 import {zoneAt} from './interiors/layout.ts'
 import {floorAt,planAt,traversable} from './worldgen/scene.ts'
-import {visualHistory,type VisualEntity,type VisualPoint} from './network/visual-history.ts'
+import {visualHistory,type VisualEntity,type VisualPoint,type VisualMotion} from './network/visual-history.ts'
 import {localPrediction,type MotionGrant} from './network/local-prediction.ts'
 import {previewWalk} from './network/preview-walk.ts'
+import {continuousPrediction} from './network/continuous-prediction.ts'
+import {previewFoot,footCorrectionSafe,publicFootEligible,localFootSpeed} from './network/preview-foot.ts'
 import {planMap,guideTo} from './interiors/map.ts'
 import {localNames} from './worldgen/scenario.ts'
 import {reloadLabel} from './reload.ts'
@@ -153,14 +155,19 @@ const vehicleActorArt=vehicleActorCompositor(undefined,presentationProfile.has('
 let corpseVisuals:CorpseVisual[]=[]
 const corpseEnabled=new URLSearchParams(location.search).get('corpses')!=='0'
 const flowEnabled=new URLSearchParams(location.search).get('flow')==='1'
-const predictionEnabled=new URLSearchParams(location.search).get('prediction')!=='0'
+const predictionEnabled=presentationProfile.get('prediction')!=='0'
+// The previous grant-limited visual mode is an explicit compatibility
+// comparison only. Normal play predicts locally without asking the server
+// for an extra per-tick expensive certificate.
+const grantPrediction=predictionEnabled&&presentationProfile.get('prediction')==='grant'
 const interestEnabled=new URLSearchParams(location.search).get('aoi')==='1'
 const poseEnabled=presentationProfile.get('pose')==='1'&&!flowEnabled&&!interestEnabled
 const columnsEnabled=presentationProfile.get('columns')==='1'&&!poseEnabled&&!flowEnabled&&!interestEnabled
-const predictor=localPrediction()
+const predictor=localPrediction(),immediate=continuousPrediction()
+const localPredictor=grantPrediction?predictor:immediate
 const steerArt=vehicleSteering(),treadArt=vehicleTreads()
 let motionSerial=0
-let pictureAt=0,visualFrame=0,lastPaintAt=-Infinity,lastPaintCost=0
+let pictureAt=0,visualFrame=0,lastPaintAt=-Infinity,lastPaintCost=0,hudDirty=false,forcePaint=false,localVisualMotion:VisualMotion|undefined
 let shownOrigin:Point|undefined
 const clinicLook={...defaultLook,build:0,face:1,hair:3,beard:0,skin:3,hairColor:5,topColor:5,pantsColor:4}
 const clinicClothes={coat:'clinic_10',shirt:'wear_02',pants:'wear_12',feet:'guard_12'}
@@ -183,12 +190,20 @@ function renderPoint(q:VisualPoint){
  if(q!==w.players[id]||!predictionEnabled)return view
  const confirmed=visuals.pose(q,pictureAt,true)
  if(!canPredictLocal())return view
- const position=predictor.pose(pictureAt,(from,control,ms)=>previewWalk(scene!,w,q,from,control,ms))
- return position?{x:position.x,y:position.y,motion:confirmed.motion}:view
+ if(grantPrediction){
+  const position=predictor.pose(pictureAt,(from,control,ms)=>previewWalk(scene!,w,q,from,control,ms))
+  return position?{x:position.x,y:position.y,motion:confirmed.motion}:view
+ }
+ const position=immediate.pose(pictureAt,(from,control,ms)=>{
+  const speed=localFootSpeed(w,id,control)
+  return speed===undefined?undefined:previewFoot(scene!,w,q,from,control,ms,speed)
+ },(from,to)=>footCorrectionSafe(scene!,w,q,from,to))
+ if(position){localVisualMotion=position.motion;return position}
+ return view
 }
 function resetPresentation(){
  if(visualFrame)cancelAnimationFrame(visualFrame)
- pendingHood=undefined;visualFrame=0;visuals.reset();infectedArt.reset();steerArt.reset();treadArt.reset();predictor.invalidate();routeFrame=undefined;shownOrigin=undefined;lastPaintAt=-Infinity
+ pendingHood=undefined;visualFrame=0;hudDirty=forcePaint=false;localVisualMotion=undefined;visuals.reset();infectedArt.reset();steerArt.reset();treadArt.reset();localPredictor.invalidate();routeFrame=undefined;shownOrigin=undefined;lastPaintAt=-Infinity
  visibleCache=new WeakMap()
 }
 function captureVisual(){
@@ -196,7 +211,7 @@ function captureVisual(){
  const items:VisualEntity[]=[];visibleCache=new WeakMap()
  infectedArt.observeCorpses(corpseVisuals,w.t)
  infectedArt.observe(w.mobs,w.t)
- if(document.hidden||showMap){visuals.reset();steerArt.reset();treadArt.suspend(w.t);predictor.invalidate();return}
+ if(document.hidden||showMap){visuals.reset();steerArt.reset();treadArt.suspend(w.t);localPredictor.invalidate();return}
  const nearby=(q:VisualPoint)=>dist(p,q)<rad&&(p.level??0)===(q.level??0)&&(p.track?.deck??0)===(q.track?.deck??0)
  for(const [key,a] of Object.entries(w.players))if(key===id||a.online&&nearby(a)&&visualVisible(a)){
   const car=inAnyVehicle(w,key),road=roadSeat(w,key)
@@ -228,7 +243,11 @@ function captureVisual(){
   if(!scene||!w.geo||spec.kind==='vehicle'||a.track||b.track)return !extra
   return traversable(scene,w,a,b,spec.kind==='cart'?'cart':'walk')
  })
- if(predictionEnabled)predictor.accept({point:p,tick:w.t,ack:w.inputAck,serial:motionSerial,life:p.vital.life,topology},w.motionGrant,capturedAt)
+ if(predictionEnabled){
+  const authority={point:p,tick:w.t,ack:w.inputAck,serial:motionSerial,life:p.vital.life,topology}
+  if(grantPrediction)predictor.accept(authority,w.motionGrant,capturedAt)
+  else immediate.accept({...authority,eligible:!!scene?.warm&&publicFootEligible(w,id),motion:p.motion},capturedAt)
+ }
 }
 const actions=roomMenu($('actions'),submitRoomIntent,bindings.hints)
 const usePrompt=contextPrompt($('use'),submitContext,openContextMenu,()=>send('Escape'),()=>bindings.label('KeyE'),bindings.hints)
@@ -460,7 +479,7 @@ $('enter').onclick=async()=>{
  const region=selected(),epoch=recovery.begin(),landing=readLanding(localStorage,region)
  // Capture the exact world/profile once. A retry never changes region, role or
  // permissions and never resends an old action/receipt/held input.
- const url=(location.protocol==='https:'?'wss://':'ws://')+location.host+'/play?region='+encodeURIComponent(region)+'&id='+id+'&build='+roster.code()+rules.query()+'&control=2&snapshot=1'+(poseEnabled?'&pose=1':'')+(columnsEnabled?'&columns=1':'')+(flowEnabled?'&flow=1':'')+(predictionEnabled?'&motion=1':'')+(interestEnabled?'&aoi=1':'')+(corpseEnabled?'&corpses=1':'')+(proof?'&auth=1':'')+(party.active()?'&party=1':'')+(landing?'&landing='+encodeURIComponent(landing.id):'')
+ const url=(location.protocol==='https:'?'wss://':'ws://')+location.host+'/play?region='+encodeURIComponent(region)+'&id='+id+'&build='+roster.code()+rules.query()+'&control=2&snapshot=1'+(poseEnabled?'&pose=1':'')+(columnsEnabled?'&columns=1':'')+(flowEnabled?'&flow=1':'')+(grantPrediction?'&motion=1':'')+(interestEnabled?'&aoi=1':'')+(corpseEnabled?'&corpses=1':'')+(proof?'&auth=1':'')+(party.active()?'&party=1':'')+(landing?'&landing='+encodeURIComponent(landing.id):'')
  connectSession(url,region,epoch,proof)
 }
 // Do not accept clicks until module initialization has installed the handler.
@@ -484,7 +503,7 @@ function connectSession(url:string,region:string,epoch:number,proof?:string){
  volume.gain.value=0
  motor.connect(volume).connect(ac.destination)
  motor.start()
- controlSeq=0;lastControlPacket=undefined;corpseVisuals=[];resetPresentation();predictor.reset();motionSerial=0
+ controlSeq=0;lastControlPacket=undefined;corpseVisuals=[];resetPresentation();localPredictor.reset();motionSerial=0
  ws=new WebSocket(url)
  const socket=ws,watch=new ReceiveWatch(performance.now())
  if(proof)socket.onopen=()=>{if(!finished&&ws===socket&&recovery.active(epoch))socket.send(JSON.stringify({type:'ProfileProof',token:proof}))}
@@ -508,7 +527,7 @@ function connectSession(url:string,region:string,epoch:number,proof?:string){
   coach.disconnect()
   // Existing queued/held actions and prediction never cross transports. The
   // server's close path decides whether a previously sent action committed.
-  keys.clear();heldRepeats.reset();aiming=false;lastControlPacket=undefined;corpseVisuals=[];resetPresentation();predictor.reset();motionSerial=0
+  keys.clear();heldRepeats.reset();aiming=false;lastControlPacket=undefined;corpseVisuals=[];resetPresentation();localPredictor.reset();motionSerial=0
   bag=false;showMap=showFloor=false;actions.close();usePrompt.clear();reloadChoices.close()
   quickWheel.close();help.hide();health.reset();roster.reset();career.close();closeWorkshops();pack.reset()
   $('start').style.display='flex';$('hud').hidden=true;mapInterface.hide();$('osmCredit').hidden=true;$('injuryHint').hidden=true
@@ -540,16 +559,16 @@ function connectSession(url:string,region:string,epoch:number,proof?:string){
  if(packet.reloadSources){reloadChoices.receive(packet.reloadSources);return}
  if(packet.receipt){const r=packet.receipt;const key=String(r.commandId??r.id??'');if(!key||!uiReceipts.has(key)){if(key){uiReceipts.add(key);while(uiReceipts.size>64)uiReceipts.delete(uiReceipts.values().next().value!)};uiPlay(r.code==='OK'?'confirm':r.code==='INTERRUPTED'?'tap':'deny')}coach.receipt(r);vanWorkshop.receipt(r);roadWorkshop.receipt(r);pack.receipt(r);return}
  if(packet.tiles){
-  motionSerial=packet.tiles.serial;predictor.invalidate()
+  motionSerial=packet.tiles.serial;localPredictor.invalidate()
   scene=receiveTiles(scene,decodeTiles(packet.tiles))
   ws.send(JSON.stringify({type:'MapReady',serial:packet.tiles.serial}))
   return
  }
- if(packet.boundary){predictor.suspend(performance.now());boundaryUntil=performance.now()+900;return}
+ if(packet.boundary){localPredictor.suspend(performance.now());boundaryUntil=performance.now()+900;return}
  if(packet.directions){mapView.directions=packet.directions;return}
  if(packet.conflict){
   pendingHood=undefined;uiPlay('deny')
-  predictor.suspend(performance.now())
+  localPredictor.suspend(performance.now())
   conflictUntil=performance.now()+2400
   conflictText=packet.conflict==='context'?'Действие изменилось · выберите снова':packet.conflict==='room'?'Действие отменено • состояние объекта изменилось':packet.conflict==='door'?'Дверь уже сдвинули':'Обыск отменён • содержимое уже изменилось'
   if(roadWorkshop.shown())roadWorkshop.fail(conflictText);else if(vanWorkshop.shown())vanWorkshop.fail(conflictText)
@@ -596,8 +615,13 @@ function connectSession(url:string,region:string,epoch:number,proof?:string){
  ws.onclose=e=>finish(e.code)
 }
 const matrix=new Matrix()
-function vector(x:number,y:number){return matrix.applyInverse({x,y})}
+function setProjectionMatrix(){
+ const a=Math.PI*angle/2,cs=Math.cos(a),sn=Math.sin(a),k=zoom
+ matrix.set(k*(cs+sn),k*(cs-sn)/2,k*(cs-sn),-k*(cs+sn)/2,0,0)
+}
+function vector(x:number,y:number){setProjectionMatrix();return matrix.applyInverse({x,y})}
 function aimZone(){
+ setProjectionMatrix()
  const p=w.players[id]
  let best=Infinity,match:{x:number,y:number,zone:HitZone,dx:number,dy:number,r:number,viewX:number,viewY:number}|undefined
  for(const m of w.mobs){
@@ -620,7 +644,7 @@ function sendControl(packet:object){
  if(ws?.readyState!==1)return
  lastControlPacket=packet
  const seq=++controlSeq
- const changed=predictionEnabled&&predictor.record(seq,packet,performance.now())
+ const changed=predictionEnabled&&localPredictor.record(seq,packet,performance.now())
  ws.send(JSON.stringify({...packet,inputSeq:seq,...(flowEnabled&&w?{frameAck:w.t}:{})}))
  if(changed)schedulePresentation(true)
 }
@@ -647,7 +671,7 @@ function contextFeedback(text:string){
 }
 function submitRoomIntent(intent:Intent){
  if(ws?.readyState!==1||!w||$('hud').hidden||document.hidden)return
- if(predictionEnabled){predictor.suspend(performance.now());schedulePresentation(true)}
+ if(predictionEnabled){localPredictor.suspend(performance.now());schedulePresentation(true)}
  ws.send(JSON.stringify({x:0,y:0,key:'RoomUse',intent}))
 }
 function showContextMenu(){
@@ -678,7 +702,7 @@ function submitContext(ticket:PrimaryTicket){
 }
 function send(key='',ticket?:PrimaryTicket){
  if(ws?.readyState!==1||!w||$('hud').hidden)return
- if(key&&predictionEnabled){predictor.suspend(performance.now());schedulePresentation(true)}
+ if(key&&predictionEnabled){localPredictor.suspend(performance.now());schedulePresentation(true)}
  const held=(s:string)=>+keys.has(s)
  const zone=key==='hit'?aimZone():undefined
  const a=zone??(key?vector(mouse.x-innerWidth/2,mouse.y-innerHeight/2):vector(held('KeyD')-held('KeyA'),held('KeyS')-held('KeyW')))
@@ -826,9 +850,9 @@ onkeyup=e=>{
  if(code==='KeyR'&&reloadChoices.release())send('KeyR')
  send()
 }
-onblur=()=>{pendingHood=undefined;heldRepeats.reset();quickWheel.close();predictor.suspend(performance.now());aiming=false;actions.close();reloadChoices.close();keys.clear();send()}
+onblur=()=>{pendingHood=undefined;heldRepeats.reset();quickWheel.close();localPredictor.suspend(performance.now());aiming=false;actions.close();reloadChoices.close();keys.clear();send()}
 document.addEventListener('visibilitychange',()=>{
- pendingHood=undefined;heldRepeats.reset();quickWheel.close();aiming=false;actions.close();reloadChoices.close();keys.clear();send()
+ pendingHood=undefined;heldRepeats.reset();quickWheel.close();localPredictor.suspend(performance.now());aiming=false;actions.close();reloadChoices.close();keys.clear();send()
  if(document.hidden){resetPresentation();ac?.suspend()}
  else {ac?.resume();if(w&&!$('hud').hidden){captureVisual();draw()}}
 })
@@ -923,21 +947,28 @@ function paintLabels(){
  c.restore()
 }
 const profile=presentationProfile.has('profile')
-function presentationActive(now:number){return visuals.active(now)||canPredictLocal()&&predictor.active(now)}
+function localPresentationActive(now:number){return canPredictLocal()&&localPredictor.active(now)}
+function presentationActive(now:number){return visuals.active(now)||localPresentationActive(now)}
 function schedulePresentation(force=false){
- if(visualFrame||document.hidden||showMap||$('hud').hidden||!force&&!presentationActive(performance.now()))return
+ if(force)forcePaint=true
+ if(visualFrame||document.hidden||$('hud').hidden||!hudDirty&&!forcePaint&&(showMap||!presentationActive(performance.now())))return
  visualFrame=requestAnimationFrame(now=>{
   visualFrame=0
-  if(document.hidden||showMap||$('hud').hidden)return
-  // Prefer 60 Hz. A heavy Canvas frame never triggers a busy loop.
-  const budget=Math.max(16,Math.min(50,lastPaintCost*1.45))
-  if(now-lastPaintAt>=budget||!presentationActive(now))paintPresentation(false)
+  if(document.hidden||$('hud').hidden)return
+  const local=!showMap&&localPresentationActive(now),active=!showMap&&presentationActive(now)
+  // One Canvas paint per actual animation frame. A fresh snapshot marks
+  // HUD dirty, not a second immediate render. Held own input follows rAF
+  // directly; remote-only visual updates retain the prior adaptive budget.
+  const budget=local?0:Math.max(16,Math.min(50,lastPaintCost*1.45))
+  if(hudDirty||forcePaint||now-lastPaintAt>=budget||!active){
+   const update=hudDirty;hudDirty=forcePaint=false;paintPresentation(update)
+  }
   schedulePresentation()
  })
 }
-function draw(){if(document.hidden)return;paintPresentation(true);schedulePresentation()}
+function draw(){if(document.hidden)return;hudDirty=true;schedulePresentation(true)}
 function paintPresentation(updateHud:boolean){
- const start=performance.now();pictureAt=start
+ const start=performance.now();pictureAt=start;localVisualMotion=undefined
  const paintedBefore=profile?infectedArt.activeStats().painted:0
  drawFrame(updateHud)
  lastPaintAt=start;lastPaintCost=Math.max(0,performance.now()-start)
@@ -949,9 +980,13 @@ function paintPresentation(updateHud:boolean){
   performance.mark('rotline.infectedTiles',{detail:{...infected,drawn:infected.painted-paintedBefore}})
   if(performance.getEntriesByName('rotline.infectedTiles').length>3000)performance.clearMarks('rotline.infectedTiles')
   const p=w.players[id]
-  if(predictionEnabled&&w.motionGrant&&shownOrigin&&Math.hypot(shownOrigin.x-p.x,shownOrigin.y-p.y)>.001){
-   performance.mark('rotline.predicted',{detail:{x:shownOrigin.x,y:shownOrigin.y,authoritativeX:p.x,authoritativeY:p.y,ack:w.inputAck,seq:controlSeq}})
+  if(predictionEnabled&&shownOrigin&&(grantPrediction?!!w.motionGrant:!!localVisualMotion)&&Math.hypot(shownOrigin.x-p.x,shownOrigin.y-p.y)>.001){
+   performance.mark('rotline.predicted',{detail:{x:shownOrigin.x,y:shownOrigin.y,authoritativeX:p.x,authoritativeY:p.y,ack:w.inputAck,seq:controlSeq,tick:w.t,motion:localVisualMotion,grant:!!w.motionGrant}})
    if(performance.getEntriesByName('rotline.predicted').length>3000)performance.clearMarks('rotline.predicted')
+  }
+  if(!grantPrediction&&predictionEnabled&&shownOrigin&&localVisualMotion){
+   performance.mark('rotline.localPose',{detail:{x:shownOrigin.x,y:shownOrigin.y,authoritativeX:p.x,authoritativeY:p.y,tick:w.t,ack:w.inputAck,seq:controlSeq,motion:localVisualMotion}})
+   if(performance.getEntriesByName('rotline.localPose').length>3000)performance.clearMarks('rotline.localPose')
   }
   for(const name of ['rotline.draw',tag,'rotline.vehicleActorMask','rotline.occupiedVehicleGhost'])if(performance.getEntriesByName(name).length>3000)performance.clearMeasures(name)
  }

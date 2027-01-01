@@ -7,7 +7,7 @@ import {carFits,onMap,traversable,type GeoWorld,type Position,type Scene} from '
 import {nextSurface} from './transport.ts'
 import {canAdvance,type RegionStream} from './sync.ts'
 import type {XY} from './spatial.ts'
-export const movementHz=20,ordinaryWalk=3.6
+export const movementHz=20,ordinaryWalk=3.6,runningSpeed=6,slowWalk=1.7,quietWalk=.9
 export type DestinationGuard=(point:XY,radius:number)=>boolean
 export function movementTarget(p:XY,d:XY,speed:number,hz=movementHz):XY{
  const k=speed/hz/(Math.hypot(d.x,d.y)||1)

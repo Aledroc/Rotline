@@ -1,0 +1,50 @@
+import type {World} from '../sim.ts'
+import type {GeoWorld,Scene,Position} from '../worldgen/scene.ts'
+import {traversable} from '../worldgen/scene.ts'
+import {inAnyVehicle} from '../worldgen/van-seats.ts'
+import {roadHullContains} from '../worldgen/road-vehicle-state.ts'
+import {roadDoorBlocksMove} from '../worldgen/road-door-geometry.ts'
+import {movementHz,ordinaryWalk,runningSpeed,slowWalk,quietWalk,moveInScene} from '../worldgen/locomotion.ts'
+import {around,cells,distance} from '../worldgen/spatial.ts'
+import {armPain} from '../survival/model.ts'
+import type {MotionPoint} from './local-prediction.ts'
+import {continuousLead,type FootControl} from './continuous-prediction.ts'
+
+/** Eligibility uses only the actual published local actor and real loaded
+ * collision geometry. No per-tick server grant or guessed inventory state. */
+export function publicFootEligible(w:World,id:string){
+ const p=w.players[id],leg=p?.body.slice(6).some(z=>z.trauma>=45)
+ return !!(w.geo&&p&&p.online&&p.hp>1&&!p.vital.deceased&&!p.vital.down&&!p.wake&&!p.track&&!inAnyVehicle(w,id)&&
+ !p.vital.drag&&p.vital.pressure===undefined&&!p.vital.syndrome&&!p.job&&!p.packing&&!p.vital.job&&!p.vehicleBeltWork&&
+ !p.reloading&&!p.weaponLoad&&p.weaponFault!=='clearing'&&p.weaponCycle!=='cycling'&&!p.push&&!p.swing&&!p.aiming&&
+ !p.carry.cart&&!p.bag.power_05&&!p.bag.auto_01&&p.water>0&&p.food>=25&&p.energy>=20&&p.carry.comfortG>0&&
+ Number.isFinite(p.carry.massG)&&Number.isFinite(p.carry.comfortG)&&p.carry.massG<=p.carry.comfortG*.95&&!leg&&armPain(p)<70&&
+ !p.body.some(z=>z.loss>0||z.pain>=70)&&!w.mobs.some(z=>z.grab?.target===id))
+}
+export function localFootSpeed(w:World,id:string,control:FootControl){
+ const p=w.players[id]
+ if(control.quiet)return quietWalk
+ if(control.slow)return slowWalk
+ // Exact ordinary healthy sprint branch. Exhausted low-alertness burst
+ // timing is server-authoritative rather than guessing a hidden timer.
+ if(control.run&&!p.winded){if(p.alertness<10)return;return runningSpeed}
+ return ordinaryWalk
+}
+function ready(scene:Scene,base:MotionPoint,q:MotionPoint,pad=.41){
+ return !!scene.warm&&!q.track&&(q.level??0)===(base.level??0)&&distance(base,q)<=continuousLead+.0001&&cells(around(q,pad)).every(c=>scene.warm!.has(c))
+}
+export function previewFoot(scene:Scene,w:GeoWorld,base:MotionPoint,from:MotionPoint,control:FootControl,dt:number,speed:number):MotionPoint|undefined{
+ if(!ready(scene,base,from)||!Number.isFinite(dt)||dt<0||dt>1000/movementHz||!Number.isFinite(speed)||speed<0||speed>runningSpeed)return
+ const p:Position={x:from.x,y:from.y,level:from.level??0},next={...p}
+ // The native continuous capsule/axis fallback, scaled only for the
+ // fractional display interval. No authoritative state, jobs or audio.
+ moveInScene(scene,w,next,control,speed*dt*movementHz/1000,false,false,undefined,(q,pad)=>ready(scene,base,{...q,level:p.level},pad),movementHz)
+ if(next.track||!ready(scene,base,next)||!traversable(scene,w,p,next,'walk'))return
+ return next
+}
+export function footCorrectionSafe(scene:Scene,w:GeoWorld,base:MotionPoint,from:MotionPoint,to:MotionPoint){
+ if(!ready(scene,base,to)||from.track||(from.level??0)!==(to.level??0))return false
+ const a:Position={x:from.x,y:from.y,level:from.level??0},b:Position={x:to.x,y:to.y,level:to.level??0}
+ if(w.roadVehicles?.some(v=>roadHullContains(v,b,.32)&&(!roadHullContains(v,a,.32)||distance(b,v)<=distance(a,v))||roadDoorBlocksMove(v,a,b,.32)))return false
+ return traversable(scene,w,a,b,'walk')
+}

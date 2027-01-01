@@ -36,19 +36,15 @@ jobs:
           if ! probe; then npx playwright install-deps chromium; probe; fi
       - name: Scenario 1 - build
         run: npm run build
-      - name: Scenario 2 - exact sparse numeric columns and paired actual 16/32/64 default fleet
+      - name: Scenario 2 - independent held-input clock and actual shared on-foot geometry
         run: |
-          node --test tests/sparse-columns.test.ts tests/snapshot-delta.test.ts
-          mkdir -p "${RUNNER_TEMP}/rotline-column-base"
-          git -C .. archive d1630ca0c72bed7d9387301e65e7f619d76a2143 aftersignal | tar -x -C "${RUNNER_TEMP}/rotline-column-base"
-          ln -s "$PWD/node_modules" "${RUNNER_TEMP}/rotline-column-base/aftersignal/node_modules"
-          ROTLINE_PROFILE_COLUMN_PAIRS=1 ROTLINE_PROFILE_COLUMN_BASELINE="${RUNNER_TEMP}/rotline-column-base/aftersignal" ROTLINE_PROFILE_PEER_GROUP=16 ROTLINE_PROFILE_COUNTS=16,32,64 node tools/profile-distributed-fleet.mjs | tee "${RUNNER_TEMP}/rotline-profile-sparse-columns-pairs.log"
-      - name: Scenario 3 - native columns, accepted pose, ordinary, legacy, input and real patient readings
+          node --test tests/continuous-prediction.test.ts tests/preview-foot.test.ts tests/local-prediction.test.ts tests/visual-history.test.ts
+      - name: Scenario 3 - actual mapped client walking, gait, jitter, stall, collision and reconnect
         run: |
           export WEBVIEW=$(node --input-type=module -e "import {chromium} from 'playwright'; console.log(chromium.executablePath())")
           test -x "$WEBVIEW"
           mkdir -p "${RUNNER_TEMP}/rotline-screens"
-          NODE_ENV=production ROTLINE_COLUMN_VECTOR=1 ROTLINE_POSE_VECTOR=1 ROTLINE_PLAYTEST_LATENCY=150 ROTLINE_OSM_ENDPOINT=off MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-sparse-columns-browser.mjs
+          NODE_ENV=production ROTLINE_OSM_ENDPOINT=off MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-continuous-motion-browser.mjs
       - name: Preserve tracked development source for recovery
         run: git -C .. archive --format=zip --output="${RUNNER_TEMP}/rotline-source.zip" HEAD aftersignal AGENTS.md .agents/skills
       - uses: actions/upload-artifact@v4

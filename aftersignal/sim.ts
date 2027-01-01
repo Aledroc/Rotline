@@ -82,7 +82,7 @@ import {intersection} from './geometry.ts'
 import {bindScene,carFits,onMap,change,doorwayFree,isOpen,nearbyDoor,planAt,sceneOf,setOpen,siteFor,traversable,newVisionMemo,
  type VisionMemo,type GeoState,type GeoSite,type Scene,type Position,type Landmark} from './worldgen/scene.ts'
 import type {Track} from './worldgen/transport.ts'
-import {moveInScene,movementTarget,movementHz,ordinaryWalk} from './worldgen/locomotion.ts'
+import {moveInScene,movementTarget,movementHz,ordinaryWalk,runningSpeed,slowWalk,quietWalk} from './worldgen/locomotion.ts'
 import {vanLocked,vanLockedPrompt} from './inventory/van-lock.ts'
 import {nearVanHull,nearVanHood,nearVanRear,vanHasFuel,starterFailed,type VanStatus} from './worldgen/van-resources.ts'
 import {advanceVanOil,oilFailure,oilStalled} from './worldgen/van-oil.ts'
@@ -95,7 +95,7 @@ import {roleName} from './worldgen/roles.ts'
 import {stream} from './worldgen/spatial.ts'
 import type {RegionStream} from './worldgen/sync.ts'
 import data from './data.json' with {type:'json'}
-export const cfg={version:20,hz:movementHz,walk:ordinaryWalk,run:6,drive:12,reach:2.6,attack:12}
+export const cfg={version:20,hz:movementHz,walk:ordinaryWalk,run:runningSpeed,drive:12,reach:2.6,attack:12}
 export type Point={x:number,y:number}
 export const dist=(a:Point,b:Point)=>Math.hypot(a.x-b.x,a.y-b.y)
 import {localNames,fieldSupplies} from './worldgen/scenario.ts'
@@ -823,7 +823,7 @@ export function tick(w:World,inputs:Map<string,Input>,detail?:SimDetail){
  p.motion.quiet=!passenger&&!!d.quiet
  if(passenger){p.aiming=false;p.motion.pace=0}
  const sprint=!p.aiming&&!p.vital.drag&&p.vital.pressure===undefined&&!p.push&&!p.swing&&!d.quiet&&ratio<=1.3&&!p.carry.cart&&leg<70&&d.run&&!d.slow&&!p.winded&&!car&&!passenger&&canSprint(p,w.t)
- const speed=(p.vital.drag?.7:d.quiet?.9:d.slow?1.7:p.carry.cart?2.45:sprint?cfg.run:p.bag.power_05?2.7:cfg.walk)*(ratio>1?.85:1)*(p.carry.cart?cartSpeedFactor(p.carry.cartCondition):1)
+ const speed=(p.vital.drag?.7:d.quiet?quietWalk:d.slow?slowWalk:p.carry.cart?2.45:sprint?cfg.run:p.bag.power_05?2.7:cfg.walk)*(ratio>1?.85:1)*(p.carry.cart?cartSpeedFactor(p.carry.cartCondition):1)
  const injured=p.body.some(z=>z.loss>=.5)
  const {x,y}=p
  const playerMoveStart=detail?performance.now():0,vehicleMoveRev=detail&&car?w.store?.rev??0:0
