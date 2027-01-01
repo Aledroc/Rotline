@@ -59,7 +59,7 @@ export function gameRules(place:()=>string){
   dialog.showModal()
  }
  get('closeRules').onclick=get('acceptRules').onclick=()=>dialog.close()
- get('earth').addEventListener('close',refresh)
+ get('earth').addEventListener('close',()=>{if(!get('earth').hasAttribute('data-enter'))void refresh()})
  void refresh()
  return {refresh,ready:()=>ready&&key===place(),query:()=>{
   const rule=key===place()?state:defaultRules(place())

@@ -581,10 +581,6 @@ function connectSession(url:string,region:string,epoch:number,proof?:string){
  const state=snapshots.read(packet)
  if(!state)return
  w=state as unknown as World&{roomCapacity?:number,inputAck?:number,motionGrant?:MotionGrant}
- const fallback=identify(region)?.dynamic&&w.region!==region
- const worldNotice=$('worldNotice')
- worldNotice.hidden=!fallback
- if(fallback)worldNotice.textContent='OSM недоступен · вы вошли в отдельную игровую модель района'
  if(w.geo){
   if(!scene){ws.send(JSON.stringify({type:'MapRefresh'}));return}
   scene=bindScene(w,scene)

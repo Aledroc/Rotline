@@ -6,7 +6,7 @@ import {gunzipSync} from 'node:zlib'
 import {Worker,isMainThread,workerData,parentPort} from 'node:worker_threads'
 import {locationKey} from '../earth.ts'
 import {trainingLayer} from './training.ts'
-import {identify,known,OSM,terrainNames,TRAINING} from './catalog.ts'
+import {identify,OSM,terrainNames,TRAINING} from './catalog.ts'
 import {attachView,firstView,type InitialView} from './sync.ts'
 import {unpack} from './pack.ts'
 import {syntheticLayer} from './terrain.ts'
@@ -85,5 +85,6 @@ export const loadSceneStatus=scheduledScene.status
 export function loadScene(key:string,signal?:AbortSignal):Promise<Scene>{
  const spot=identify(key)
  if(!spot)return Promise.reject(Error('Неверный код района'))
- return scheduledScene(key,()=>key===TRAINING||!!known(key)||!!spot.dynamic&&localOsmCentre(spot),signal)
+ // Match buildLiveScene: only dynamic districts can require an external source.
+ return scheduledScene(key,()=>!spot.dynamic||localOsmCentre(spot),signal)
 }

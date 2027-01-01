@@ -129,6 +129,7 @@ export function globe(){
  function loadedPreview(data:LandingPreview){
   failedAuto.delete(data.header.id);automatic=''
   if(data.header.kind==='osm'&&identify(pending)?.dynamic){
+   $('fastSpawn').textContent='Войти в район OSM →'
    const h=data.header
    $('details').textContent=[h.testFixture?'ТЕСТОВАЯ карта, не география города':'Снимок OSM '+h.date+' · география района',h.modeled?'Контуров OSM — '+(h.count-h.modeled)+' · игровой лагерь — '+h.modeled+' здания':'Контуров '+h.count+' · назначения известны у '+h.coverage+'%','Интерьеры, население и игровой сценарий смоделированы.'].join('\n')
    accept.disabled=false;accept.textContent='Выбрать район →';$('queue').hidden=true
@@ -236,6 +237,7 @@ export function globe(){
   if(!keepCity){city.hide();lastCity=undefined;adjacent=undefined}
   $('zoomDistrict').textContent=keepCity?'Загрузить выбранный район 2 × 2 км':'Приблизить район до домов'
   recovery(false);accept.textContent='Выбрать район →'
+  $('fastSpawn').hidden=true
   pending='';notice.textContent='';$('details').textContent=''
   $('choices').replaceChildren()
   $('shore').hidden=$('synthetic').hidden=mode.hidden=terrain.hidden=$('pointTools').hidden=accept.disabled=true
@@ -289,6 +291,18 @@ export function globe(){
   }else{
    const remote=['island','forest','polar'].includes(terrain.value)
    $('details').textContent='Отдельная игровая модель.'+(remote?'\nПолевой старт без уличной сети.':'\nДома и дороги смоделированы.')+' Новое сохранение.'
+  }
+  const fast=$('fastSpawn')
+  fast.hidden=false
+  fast.textContent=dynamic?'Играть сразу · отдельная модель без OSM':mapped?'Войти в район OSM →':'Играть в модели →'
+  fast.onclick=()=>{
+   if(!dialog.open||!pending||fast.hidden)return
+   dialog.dataset.enter='1'
+   if(dynamic&&accept.disabled){
+    const model=coords+'~'+terrain.value
+    commit(model)
+   }else accept.click()
+   dialog.addEventListener('close',()=>{delete dialog.dataset.enter;$('enter').click()},{once:true})
   }
   if(showDistrict)queuePreview(pending)
   $('zoomDistrict').hidden=false;pinList();draw()

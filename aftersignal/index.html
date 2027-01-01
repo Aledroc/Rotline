@@ -15,7 +15,7 @@ section{width:min(440px,90vw)}article{display:grid;grid-template-columns:1fr 1fr
 #enter{width:100%;background:#ffb463;color:#101b1e;text-align:center;border:0;padding:19px}#enter:hover{background:#ffce90}
 footer{position:absolute;bottom:4%;right:4%;font:13px monospace;letter-spacing:2px}
 #hud{pointer-events:none}aside{position:absolute;background:#0b181ce8;padding:16px 21px;border-left:3px solid #ffb463;line-height:1.6;white-space:pre-line}
-#worldNotice{position:absolute;top:72px;left:70px;max-width:min(420px,calc(100vw - 90px));margin:0;padding:8px 12px;background:#24372beF;border:1px solid #c5a96c;color:#f0dcad;font:12px/1.35 monospace;pointer-events:none}
+body #earth #fastSpawn{background:#ffbf71;color:#16261e;padding:12px}
 #task{top:22px;left:22px}#clock{top:22px;right:22px;font-size:15px}#keys{bottom:0;width:100%;text-align:center;font:14px monospace;border:0}#use{bottom:16%;left:50%;transform:translateX(-50%)}#bag{max-height:calc(100vh - 200px);overflow:auto;pointer-events:auto;top:110px;right:22px}aside:empty{display:none}
 @media(max-height:650px){h1{font-size:52px;margin:12px 0}p{margin:10px 0}footer{display:none}}
 
@@ -164,7 +164,6 @@ body.large #keys{max-height:none;padding:0}body.large #openControls{font-size:1.
 <button id="cancelReconnect" hidden>Отменить повторный вход</button>
 <p id="info">Учебный район · Совместный мир</p><p id="profileProtection" role="status" hidden></p><footer><button id="survivalRules" aria-haspopup="dialog">Настройки мира</button><button id="ambienceStart" type="button" aria-haspopup="dialog">Звук</button><button id="sources">Авторы и источники</button></footer></section></div>
 <div id="hud" hidden>
- <p id="worldNotice" role="status" hidden></p>
  <nav id="fieldNav" aria-label="Быстрые разделы"><button type="button" data-field-panel="kit"><kbd>I</kbd><span>Вещи</span></button><button type="button" data-field-panel="health"><kbd>H</kbd><span>Здоровье</span></button><button type="button" data-field-panel="journal"><kbd>J</kbd><span>Дневник</span></button><button type="button" data-field-panel="map"><kbd>M</kbd><span>Карта</span></button><button type="button" data-field-panel="group"><span>Группа</span></button></nav>
  <aside id="task"><button id="objectiveTrack" type="button" aria-pressed="false" title="Показать или скрыть маршрут текущего задания">Задания</button><div id="taskInfo"></div></aside>
  <aside id="keys" class="field-console" aria-label="Полевой планшет">
@@ -282,6 +281,7 @@ body.large #keys{max-height:none;padding:0}body.large #openControls{font-size:1.
 <div id="real"></div>
 <select id="pinlist" hidden aria-label="Сохранённые точки"></select>
 <b id="place" aria-live="polite"></b>
+<button hidden id="fastSpawn"></button>
 <select id="mode" hidden aria-label="Режим генерации"><option value="map">По данным карты</option><option value="fill">Заполнить пробелы</option></select>
 <select id="terrain" hidden aria-label="Предварительная местность"></select>
 <p id="details" role="status"></p>
