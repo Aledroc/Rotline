@@ -45,7 +45,7 @@ export function partyPanel(id:string,region:()=>string,proof:()=>string|undefine
   busy=true;render();notice(action==='status'?'Проверяем группу…':'Подключаемся…')
   try{
    if(action==='status'){const expired=await reconcile();notice(expired?'Группа или приглашение больше не доступны. Герой сохранён.':'');return}
-   const fields=action==='resolve'?{code:input.value.trim().toUpperCase()}:action==='accept'||action==='cancel'?{ticket:pending!.ticket}:{}
+   const fields:Record<string,string>=action==='resolve'?{code:input.value.trim().toUpperCase()}:action==='accept'||action==='cancel'?{ticket:pending!.ticket}:{}
    const result=await request(action,fields)
    if(action==='leave'||action==='cancel'){saveGroup(undefined);notice(action==='leave'?'Вы покинули группу.':'Приглашение отменено.');return}
    if(previewValid(result)&&action==='resolve'){savePreview(result);notice('Подтвердите участие. До подтверждения вы не в группе.');return}
