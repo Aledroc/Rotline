@@ -34,20 +34,24 @@ jobs:
           npx playwright install chromium
           probe() { node --input-type=module -e "import {chromium} from 'playwright'; const b=await chromium.launch({executablePath:chromium.executablePath(),headless:true,args:['--no-sandbox']}); await b.close()"; }
           if ! probe; then npx playwright install-deps chromium; probe; fi
-      - name: Scenario 1 - build
-        run: npm run build
-      - name: Scenario 2 - focused actual per-road wheel mounts, service, motion and historical native raster
+      - name: Scenario 1 - build current and exact old visual baseline
         run: |
-          node --test tests/road-wheels.test.ts tests/road-electrical.test.ts tests/road-vehicles.test.ts
-          git -C .. worktree add --detach "${RUNNER_TEMP}/road-wheel-base" 4ebe3e0c7637e8fa4a19a5e2078e09f8b42054dc
-          ln -s "$PWD/node_modules" "${RUNNER_TEMP}/road-wheel-base/aftersignal/node_modules"
-          ROTLINE_ROAD_WHEEL_BASELINE="${RUNNER_TEMP}/road-wheel-base/aftersignal" MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-road-wheel-art.mjs
-      - name: Scenario 3 - actual Chromium two road models FL replacement and RL patch, reduced driving cap, restart
+          npm run build
+          git -C .. worktree add --detach "${RUNNER_TEMP}/actor-depth-base" d2eaad0da854b670b7553eacf1bcb3c88f7723e3
+          ln -s "$PWD/node_modules" "${RUNNER_TEMP}/actor-depth-base/aftersignal/node_modules"
+          (cd "${RUNNER_TEMP}/actor-depth-base/aftersignal" && npm run build)
+      - name: Scenario 2 - focused exact vehicle actor local depth and original building/seat geometry
+        run: node --test tests/vehicle-actor-depth.test.ts tests/vehicle-house-depth.test.ts tests/vehicle-seat-art.test.ts
+      - name: Scenario 3 - actual same-runner old/new Chromium near-side actor repro and render measurements
         run: |
           export WEBVIEW=$(node --input-type=module -e "import {chromium} from 'playwright'; console.log(chromium.executablePath())")
           test -x "$WEBVIEW"
           mkdir -p "${RUNNER_TEMP}/rotline-screens"
-          NODE_ENV=production MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-road-wheels-browser.mjs
+          export MAP_OUT="${RUNNER_TEMP}/rotline-screens"
+          script="$PWD/tools/test-vehicle-actor-depth-browser.mjs"
+          (cd "${RUNNER_TEMP}/actor-depth-base/aftersignal" && NODE_ENV=production ROTLINE_DEPTH_VARIANT=old ROTLINE_DEPTH_RESULT="${RUNNER_TEMP}/rotline-profile-depth-old.log" node "$script")
+          NODE_ENV=production ROTLINE_DEPTH_VARIANT=new ROTLINE_DEPTH_RESULT="${RUNNER_TEMP}/rotline-profile-depth-new.log" node "$script"
+          node tools/compare-vehicle-actor-depth.mjs "${RUNNER_TEMP}/rotline-profile-depth-old.log" "${RUNNER_TEMP}/rotline-profile-depth-new.log"
       - name: Preserve tracked development source for recovery
         run: git -C .. archive --format=zip --output="${RUNNER_TEMP}/rotline-source.zip" HEAD aftersignal AGENTS.md .agents/skills
       - uses: actions/upload-artifact@v4

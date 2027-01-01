@@ -1,3 +1,4 @@
+import {vehicleActorCompositor,vehicleActorLayer,addVehicleActorMask,type VehicleActorLayer} from './vehicle-actor-depth.ts'
 import {anyRoadPanelToken} from './inventory/road-service-panel.ts'
 import {roadCargoPoint} from './inventory/road-cargo.ts'
 import {roadSeat,roadCount,roadRunning,roadVehicleLabel,roadBounds,roadPrototype,roadSeats,roadSeatCount,sameDeck} from './worldgen/road-vehicle-state.ts'
@@ -133,6 +134,7 @@ let showMap=false,showFloor=false
 const visuals=visualHistory()
 const presentationProfile=new URLSearchParams(location.search)
 const infectedArt=infectedRenderer(!presentationProfile.has('profile')||presentationProfile.get('tilePool')!=='0',presentationProfile.has('profile'))
+const vehicleActorArt=vehicleActorCompositor(undefined,presentationProfile.has('profile'))
 let corpseVisuals:CorpseVisual[]=[]
 const corpseEnabled=new URLSearchParams(location.search).get('corpses')!=='0'
 const flowEnabled=new URLSearchParams(location.search).get('flow')==='1'
@@ -869,7 +871,7 @@ function paintPresentation(updateHud:boolean){
    performance.mark('rotline.predicted',{detail:{x:shownOrigin.x,y:shownOrigin.y,authoritativeX:p.x,authoritativeY:p.y,ack:w.inputAck,seq:controlSeq}})
    if(performance.getEntriesByName('rotline.predicted').length>3000)performance.clearMarks('rotline.predicted')
   }
-  for(const name of ['rotline.draw',tag])if(performance.getEntriesByName(name).length>3000)performance.clearMeasures(name)
+  for(const name of ['rotline.draw',tag,'rotline.vehicleActorMask'])if(performance.getEntriesByName(name).length>3000)performance.clearMeasures(name)
  }
 }
 // Free survival keeps the optional story available without a permanent
@@ -936,7 +938,7 @@ function drawFrame(updateHud:boolean){
  const rand=(x:number,y:number)=>Math.abs(Math.sin(x*128.3+y*71.7)*43758)%1
  const osm=regions[w.region]
  const blocksX=[913,965,1017,1069],blocksY=[906,934,962,990,1018]
- const objects:[number,()=>void][]=[]
+ const objects:[number,()=>void][]=[],vehicleActorLayers:VehicleActorLayer[]=[]
  function queue(q:Point,f:()=>void){objects.push([actorXY(q)[1],f])}
  const groundDrops:typeof w.drops=[],mountedShelves=new Map<string,typeof w.drops>(),vehicleOccluders:ExteriorLayer[]=[]
  for(const drop of w.drops??[]){
@@ -976,12 +978,13 @@ function drawFrame(updateHud:boolean){
  for(const v of w.roadVehicles??[]){
  if(dist(v,p)>rad+12||!sameDeck(v,p))continue
  const pose=renderPoint(v),{x,y}=pose,yaw=pose.motion?.yaw??v.yaw
- const front=frontDepthPoint(orientedBox({x,y},{x:Math.cos(yaw),y:Math.sin(yaw)},roadBounds(v).halfLength,roadBounds(v).halfWidth),xy)
+ const bounds=roadBounds(v),hull=orientedBox({x,y},{x:Math.cos(yaw),y:Math.sin(yaw)},bounds.halfLength,bounds.halfWidth),front=frontDepthPoint(hull,xy),localDepth=vehicleActorLayer(hull,{x,y,level:v.level,track:v.track},xy,k,bounds.halfLength,bounds.halfWidth,bounds.height,!!v.cargoOpen,!!v.serviceOpen)
+ vehicleActorLayers.push(localDepth)
  queue(front,()=>{
   const [vx,vy]=xy(x,y);c.save()
   const clipped=clipVehicleBehindExteriors(c,vehicleOccluders,xy,{x:vx,y:vy,frontDepth:xy(front.x,front.y)[1]},k)
   const occupants=Object.fromEntries(roadSeats(v).flatMap((key,seat)=>{const a=w.players[key];return a?.online&&!a.vital.deceased?[[seat,{look:a.profile.look,clothing:a.clothing}]]:[]}))
-  paintRoadVehicle(c,vx,vy,k,angle,v.kind,{yaw,powered:roadRunning(v),condition:v.condition,cargoOpen:!!v.cargoOpen,serviceOpen:!!v.serviceOpen,wheelLooks:v.wheelLooks,steer:steerArt.look(v.id),occupants});c.restore()
+  vehicleActorArt.paint(c,localDepth,g=>paintRoadVehicle(g,vx,vy,k,angle,v.kind,{yaw,powered:roadRunning(v),condition:v.condition,cargoOpen:!!v.cargoOpen,serviceOpen:!!v.serviceOpen,wheelLooks:v.wheelLooks,steer:steerArt.look(v.id),occupants}));c.restore()
   const own=roadSeat(w,id)?.vehicle===v,[u,z]=xy(x,y,roadBounds(v).height+.63)
   if((!clipped.hidesBody||own)&& (own||dist(p,v)<8||keys.has('AltLeft')))label(u,z,(own?(v.driver===id?'Водитель':'Пассажир')+' · '+Math.round(Math.abs(v.speed)*3.6)+' км/ч':roadVehicleLabel(v))+' · '+roadCount(v)+'/'+roadSeatCount(v),'#ffc373')
  })
@@ -993,13 +996,14 @@ function drawFrame(updateHud:boolean){
  // A long vehicle is sorted by the actual camera-facing ground corner of
  // its oriented collision hull, not by the sprite centre or its roof.
  const yaw=vehiclePose?.motion?.yaw??s.yaw??0
- const front=frontDepthPoint(orientedBox({x,y},{x:Math.cos(yaw),y:Math.sin(yaw)},vanBounds.halfLength,vanBounds.halfWidth),xy)
+ const hull=orientedBox({x,y},{x:Math.cos(yaw),y:Math.sin(yaw)},vanBounds.halfLength,vanBounds.halfWidth),front=frontDepthPoint(hull,xy),localDepth=vehicleActorLayer(hull,{x,y,level:s.level,track:s.track},xy,k,vanBounds.halfLength,vanBounds.halfWidth,vanBounds.height,!!w.vehicleStatus?.cargoOpen,!!w.vehicleStatus?.hoodOpen)
+ vehicleActorLayers.push(localDepth)
  queue(front,()=>{
  const [vx,vy]=xy(x,y)
  c.save()
  const clipped=clipVehicleBehindExteriors(c,vehicleOccluders,xy,{x:vx,y:vy,frontDepth:xy(front.x,front.y)[1]},k)
  const occupants=Object.fromEntries(([0,1,2] as VanSeat[]).flatMap(seat=>{const actor=w.players[seatOccupant(w,seat)];return actor?.online&&!actor.vital.deceased?[[seat,{look:actor.profile.look,clothing:actor.clothing}]]:[]}))
- paintVehicle(c,vx,vy,k,angle,{powered:w.fixed,yaw,cargoOpen:w.vehicleStatus?.cargoOpen,hoodOpen:w.vehicleStatus?.hoodOpen,frontBody:w.vehicleStatus?.frontBody,windows:w.vehicleStatus?.windows,wheelLooks:w.vehicleStatus?.wheelLooks,steer:steerArt.look('van'),occupants})
+ vehicleActorArt.paint(c,localDepth,g=>paintVehicle(g,vx,vy,k,angle,{powered:w.fixed,yaw,cargoOpen:w.vehicleStatus?.cargoOpen,hoodOpen:w.vehicleStatus?.hoodOpen,frontBody:w.vehicleStatus?.frontBody,windows:w.vehicleStatus?.windows,wheelLooks:w.vehicleStatus?.wheelLooks,steer:steerArt.look('van'),occupants}))
  c.restore()
  const [u,v]=xy(x,y,2.7),speed=s.speed??0
  const occupancy=w.geo?' · '+vanCount(w)+'/'+vanCapacity:''
@@ -1142,21 +1146,23 @@ function drawFrame(updateHud:boolean){
   if(resting){queue(resting,()=>{paintBedSleeper(c,resting,xy,actor.profile.look,actor.clothing,w.t*.05);if(!self||keys.has('AltLeft'))label(x,y-k*.9,actor.profile.call+' · сон','#d3cba8')});return}
   const turn=cameraTurn(m.yaw,angle,turns.get(key))
   turns.set(key,turn)
+  const shove=actor.push,elapsed=shove?w.t-shove.start:0
+  const thrust=shove?Math.max(0,elapsed<=4?elapsed/4:1-(elapsed-4)/(shove.duration-4)):0
+  const swing=actor.swing,phase=swing?Math.max(0,w.t-swing.start):0
+  const swingPose=swing?Math.max(0,Math.min(1,phase/swing.windup,(swing.duration-phase)/Math.max(1,swing.duration-swing.windup))):0
+  const hold=thrust?undefined:swing?.weaponDef??(actor.ammo?actor.carry.held?.startsWith('ranged_')?actor.carry.held:'ranged_01':actor.carry.held)
+  const body=(g:CanvasRenderingContext2D)=>paintPerson(g,x,y,k*1.225*1.75,actor.profile.look,actor.clothing,{
+   turn,time:w.t*.05,step:m.step,walk:Math.min(1,m.pace/1.65),crouch:m.crouch,hold,
+   down:!!actor.vital.down,push:thrust,swing:swingPose,action:actor.job||actor.packing||actor.vital.job?1:0,hurt:health.privacy()?[]:actor.body.flatMap((b,i)=>b.loss>0?[i]:[])
+  })
+  addVehicleActorMask(vehicleActorLayers,actor,x,y,k*1.05,body)
   queue(actor,()=>{
    c.save()
    c.lineWidth=1.5
    oval(x,y,k*.7,k*.28,'#10191788')
    c.strokeStyle=self?'#ffcb74':'#7bdfc4'
    c.beginPath();c.ellipse(x,y,k*.82,k*.36,0,0,7);c.stroke()
-   const shove=actor.push,elapsed=shove?w.t-shove.start:0
-   const thrust=shove?Math.max(0,elapsed<=4?elapsed/4:1-(elapsed-4)/(shove.duration-4)):0
-   const swing=actor.swing,phase=swing?Math.max(0,w.t-swing.start):0
-   const swingPose=swing?Math.max(0,Math.min(1,phase/swing.windup,(swing.duration-phase)/Math.max(1,swing.duration-swing.windup))):0
-   const hold=thrust?undefined:swing?.weaponDef??(actor.ammo?actor.carry.held?.startsWith('ranged_')?actor.carry.held:'ranged_01':actor.carry.held)
-   paintPerson(c,x,y,k*1.225*1.75,actor.profile.look,actor.clothing,{
-    turn,time:w.t*.05,step:m.step,walk:Math.min(1,m.pace/1.65),crouch:m.crouch,hold,
-    down:!!actor.vital.down,push:thrust,swing:swingPose,action:actor.job||actor.packing||actor.vital.job?1:0,hurt:health.privacy()?[]:actor.body.flatMap((b,i)=>b.loss>0?[i]:[])
-   })
+   body(c)
    if(actor.vital.down)label(x,y-k*1.45,'SOS · '+Math.ceil((actor.vital.down.until-w.t)/20)+' с','#ffc59f')
    else if(!self||keys.has('AltLeft'))label(x,y-k*2.35,actor.profile.call,self?'#ffcc7c':'#a0ebd4')
    c.restore()
@@ -1165,9 +1171,11 @@ function drawFrame(updateHud:boolean){
  const clinic=w.campaign.clinic
  if(clinic&&!w.geo?.changes[clinic.cot]?.broken&&dist(p,clinic.where)<rad&&visualVisible(clinic.where)){
   const [x,y]=xy(clinic.where.x,clinic.where.y)
+  const body=(g:CanvasRenderingContext2D)=>paintPerson(g,x,y,k*1.225*1.75,clinicLook,clinicClothes,{turn:cameraTurn(clinic.yaw,angle),time:w.t*.05,step:0,walk:0,crouch:0})
+  addVehicleActorMask(vehicleActorLayers,clinic.where,x,y,k*.9,body)
   queue(clinic.where,()=>{
    oval(x,y,k*.7,k*.28,'#10191788')
-   paintPerson(c,x,y,k*1.225*1.75,clinicLook,clinicClothes,{turn:cameraTurn(clinic.yaw,angle),time:w.t*.05,step:0,walk:0,crouch:0})
+   body(c)
    if(dist(p,clinic.where)<4||keys.has('AltLeft')){
     const ready=clinic.openedAt!==undefined&&clinic.water&&clinic.dressing
     label(x,y-k*2.35,'Лампа · '+(ready?'приём':'ждёт припасы'),ready?'#b9e3be':'#e2cb94')
@@ -1179,15 +1187,17 @@ function drawFrame(updateHud:boolean){
  if(resident&&dist(p,resident)<rad&&visualVisible(resident)){
   const pose=renderPoint(resident),m=pose.motion??resident.motion,[x,y]=xy(pose.x,pose.y)
   const turn=cameraTurn(m.yaw,angle,turns.get('resident'));turns.set('resident',turn)
+  const body=(g:CanvasRenderingContext2D)=>paintPerson(g,x,y,k*1.225*1.75,residentLook,residentClothes,{turn,time:w.t*.05,step:m.step,walk:Math.min(1,m.pace/1.65),crouch:m.crouch,activity:m.pace>.025?undefined:residentWork(resident,w.t)})
+  addVehicleActorMask(vehicleActorLayers,resident,x,y,k*.9,body)
   queue(resident,()=>{
    oval(x,y,k*.7,k*.28,'#10191788')
-   paintPerson(c,x,y,k*1.225*1.75,residentLook,residentClothes,{turn,time:w.t*.05,step:m.step,
-    walk:Math.min(1,m.pace/1.65),crouch:m.crouch,activity:m.pace>.025?undefined:residentWork(resident,w.t)})
+   body(c)
    if(dist(p,resident)<3.8||keys.has('AltLeft'))label(x,y-k*2.35,'Лев · '+(resident.talkUntil>w.t?'разговаривает':residentActivity(resident)),'#d7e6c6')
   })
  }
  for(const z of w.mobs)if(dist(p,z)<rad&&visualVisible(z)){
   const [x,y]=actorXY(z)
+  addVehicleActorMask(vehicleActorLayers,z,x,y,k*1.15,g=>infectedArt.paintMask(g,z,x,y,k,w.t,angle,health.privacy()))
   queue(z,()=>infectedArt.paint(c,z,x,y,k,w.t,angle,health.privacy()))
  }
  for(const [key,a] of Object.entries(w.players))if(key!==id&&(a.online||a.vital.down)&&!inAnyVehicle(w,key)&&visualVisible(a))survivor(key)

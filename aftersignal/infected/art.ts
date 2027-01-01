@@ -299,6 +299,13 @@ export function infectedRenderer(reuseActiveTiles=true,diagnose=false){
  function paint(c:CanvasRenderingContext2D,m:Mob,x:number,y:number,k:number,t:number,camera:number,privacy:boolean){
   const p=get(m,t,camera,privacy);if(p){if(diagnose)activePaints++;paintPose(c,p,x,y,k)}
  }
+ /** Exact same native active body tile. For a proven earlier foreground
+  * actor, erase only its actual silhouette from a temporary vehicle layer;
+  * never punch a hole for the separate ground shadow or call marker. */
+ function paintMask(c:CanvasRenderingContext2D,m:Mob,x:number,y:number,k:number,t:number,camera:number,privacy:boolean){
+  const p=get(m,t,camera,privacy),b=p&&tile(p);if(!b)return
+  const sc=k/20;c.save();c.translate(x,y);c.scale(sc,sc);c.drawImage(b.image,-pivotX,-pivotY,cell,cell);c.restore()
+ }
  /** Original coat/head/limb geometry, projected along the ground plane with
   * a centred pivot. Independent cache prevents corpses evicting active gait art. */
  function remainsTile(p:Pose){
@@ -340,7 +347,7 @@ export function infectedRenderer(reuseActiveTiles=true,diagnose=false){
   const j=joints(p),points=offsets(p,j),r=[.38,.42,.23,.23,.21,.21],size=Math.max(.7,1-p.ground/8)
   return zones.map((zone,i)=>({zone,x:points[i][0]/20,y:points[i][1]/20,r:r[i]*size}))
  }
- return {observe,observeCorpses,paint,paintCorpse,parts,reset,corpseStats,activeStats}
+ return {observe,observeCorpses,paint,paintMask,paintCorpse,parts,reset,corpseStats,activeStats}
 }
 
 
