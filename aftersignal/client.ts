@@ -8,7 +8,7 @@ import {anyRoadPanelToken} from './inventory/road-service-panel.ts'
 import {roadCargoPoint} from './inventory/road-cargo.ts'
 import {roadSeat,roadCount,roadRunning,roadVehicleLabel,roadBounds,roadPrototype,roadSeats,roadSeatCount,sameDeck} from './worldgen/road-vehicle-state.ts'
 import {nearRoadVehicle} from './worldgen/road-control.ts'
-import {bedAt} from './inventory/bedding-shape.ts'
+import {bedAt,bedSpecs} from './inventory/bedding-shape.ts'
 import {paintBedding,paintBedSleeper} from './inventory/bedding-art.ts'
 import {partyPanel} from './hud/party.ts'
 import {readLanding} from './worldgen/landing.ts'
@@ -52,13 +52,14 @@ import {canOpenVanWorkshop} from './inventory/van-workshop-view.ts'
 import {reloadMenu} from './inventory/reload-menu.ts'
 import {drawDrop} from './inventory/sprites.ts'
 import {paintStorage} from './inventory/storage-art.ts'
-import {paintRainBucket,paintLargeRain} from './inventory/rain-art.ts'
+import {paintRainBucket,paintLargeRain,largeRainArtBounds} from './inventory/rain-art.ts'
 import {paintTent} from './inventory/tent-art.ts'
-import {tentAt,underTent,type TentPose} from './inventory/tent-shape.ts'
+import {tentAt,underTent,tentL,tentB,tentHeight,type TentPose} from './inventory/tent-shape.ts'
 import {paintInstalledGenerator} from './inventory/generator-art.ts'
 import {generatorPublic} from './inventory/generator-state.ts'
 import {paintRoadVehicle,paintVehicle,vanBounds,vehicleTyreContact} from './worldgen/vehicle-art.ts'
 import {frontDepthPoint,clipVehicleBehindExteriors,occupiedVehicleReveal} from './district-cut.ts'
+import {worldRoofDepth,actorRoofProjection,spriteRoofProjection,boxRoofProjection} from './district-roof-depth.ts'
 import {vehicleSteering} from './worldgen/vehicle-steering-art.ts'
 import {vehicleTreads,type TreadPose} from './worldgen/vehicle-treads.ts'
 import {groundTreadSurface} from './worldgen/vehicle-tread-surface.ts'
@@ -974,7 +975,7 @@ function drawFrame(updateHud:boolean){
  // ground hull, never create a cutout around a merely nearby parked car.
  const ownRoad=roadSeat(w,id)?.vehicle,ownVehicle=ownRoad??(inVan(w,id)?w.sites[1]:undefined),ownBounds=ownRoad?roadBounds(ownRoad):vanBounds
  const reveal=scene&&ownVehicle?()=>{const q=renderPoint(ownVehicle),yaw=q.motion?.yaw??ownVehicle.yaw??0;return occupiedVehicleReveal(q,yaw,ownBounds.halfLength,ownBounds.halfWidth,ownBounds.height,xy,k)}:undefined
- if(scene)drawDistrict(w,scene,id,trackObjective()?goal.i:-2,{c,xy,k,rad,queue,box,label,glow,profile,occupiedVehicleReveal:reveal,highlight:keys.has('AltLeft'),mountedShelves,vehicleOccluders,groundTreads:treadArt.paint})
+ if(scene)drawDistrict(w,scene,id,{c,xy,k,rad,queue,box,label,glow,profile,occupiedVehicleReveal:reveal,highlight:keys.has('AltLeft'),mountedShelves,vehicleOccluders,groundTreads:treadArt.paint})
  else for(let x=Math.floor(p.x)-rad;x<p.x+rad;x++)for(let y=Math.floor(p.y)-rad;y<p.y+rad;y++){
  const [u,v]=xy(x,y)
  if(u< -100||u>W+100||v< -80||v>H+170)continue
@@ -995,6 +996,7 @@ function drawFrame(updateHud:boolean){
  }c.globalAlpha=1})
  }}
  }
+ const roofDepth=worldRoofDepth(vehicleOccluders,xy,k)
  if(!w.region)for(let x=Math.floor((p.x-rad)/4)*4;x<p.x+rad;x+=4){
  const y=909+(x-900)*.4
  polygon('#b5a570',xy(x,y),xy(x+2,y+.8),xy(x+2,y+.94),xy(x,y+.14))
@@ -1122,8 +1124,6 @@ function drawFrame(updateHud:boolean){
  for(let j=0;j<4;j++)box(x-3+j*1.6,y+4,.67,.68,1.22,'#616764','#232729','#3c4243')
  }else for(let j=0;j<3;j++)box(x-3+j*2,y+4,.85,.58,2.1,'#778788','#425259','#56646a')
  }
- const [u,v]=xy(x,y,near?3.5:4.7)
- if(i<5||near)label(u,v,(names[i]??"Дом")+(i===0&&w.power?' • 220 В':''),trackObjective()&&i===goal.i?'#ffbf6a':'#edecd6')
  if(!near&&matrix.d>0)return
  const [m,n]=xy(x,y-6,.15);oval(m,n,5,3,s.open?'#7b816d':'#886c50')
  })
@@ -1140,14 +1140,24 @@ function drawFrame(updateHud:boolean){
   oval(x,y-size*.24,size*.24,size*.36,'#ffe693')
  }
  for(const drop of groundDrops)if(visible(w,p,drop))queue(drop,()=>{
-  const [x,y]=xy(drop.x,drop.y)
-  if(drop.bedding)paintBedding(c,{...drop,bedding:drop.bedding},xy)
-  else if(drop.tentYaw!==undefined)paintTent(c,drop as typeof drop & TentPose,xy,underTent(drop as typeof drop & TentPose,p))
-  else if(drop.storage)paintStorage(c,drop,xy)
-  else if(drop.rainYaw!==undefined)paintLargeRain(c,drop,xy)
-  else if(drop.rain!==undefined)paintRainBucket(c,drop,xy)
-  else drawDrop(c,x,y,drop.meal==='stew'?'kitchen_06':drop.definitionId,drop.cart?k*2:k*1.35)
-  if(keys.has('AltLeft'))label(x,y-k*1.6,(drop.bedding?'Разложенная постель':drop.tentYaw!==undefined?'Развёрнутая палатка':drop.rainYaw!==undefined?'Дождесборник · 80 л':drop.rain!==undefined?'Дождевое ведро':drop.meal==='stew'?'Овощная похлёбка':title(drop.definitionId))+' · '+bindings.label('KeyI'),'#99e4c4')
+  const [x,y]=xy(drop.x,drop.y),bedding=drop.bedding&&bedSpecs[drop.bedding.kind],rain=largeRainArtBounds
+  // Avoid allocating oriented shapes for the many drops nowhere near an opaque roof.
+  const near=roofDepth.mightOverlap({left:x-3*k,right:x+3*k,top:y-3*k,bottom:y+2*k})
+  const projected=!near?undefined:drop.bedding&&bedding?boxRoofProjection(drop,drop.bedding.yaw,bedding.l+.08,bedding.b+.07,bedding.h+.10,xy):
+   drop.tentYaw!==undefined?boxRoofProjection(drop,drop.tentYaw,tentL+.10,tentB+.08,tentHeight,xy):
+   drop.storage?.kind==='crate'?boxRoofProjection(drop,drop.storage.yaw,.41,.275,.415,xy):
+   drop.rainYaw!==undefined?boxRoofProjection(drop,drop.rainYaw,rain.halfLength,rain.halfWidth,rain.height,xy):
+   drop.rain!==undefined?boxRoofProjection(drop,0,.18,.18,.255,xy):spriteRoofProjection(x,y,drop.cart?k*2:k*1.35)
+  const paint=()=>{
+   if(drop.bedding)paintBedding(c,{...drop,bedding:drop.bedding},xy)
+   else if(drop.tentYaw!==undefined)paintTent(c,drop as typeof drop & TentPose,xy,underTent(drop as typeof drop & TentPose,p))
+   else if(drop.storage)paintStorage(c,drop,xy)
+   else if(drop.rainYaw!==undefined)paintLargeRain(c,drop,xy)
+   else if(drop.rain!==undefined)paintRainBucket(c,drop,xy)
+   else drawDrop(c,x,y,drop.meal==='stew'?'kitchen_06':drop.definitionId,drop.cart?k*2:k*1.35)
+  }
+  let hidden=false;if(projected)hidden=roofDepth.draw(c,projected,paint);else paint()
+  if(!hidden&&keys.has('AltLeft'))label(x,y-k*1.6,(drop.bedding?'Разложенная постель':drop.tentYaw!==undefined?'Развёрнутая палатка':drop.rainYaw!==undefined?'Дождесборник · 80 л':drop.rain!==undefined?'Дождевое ведро':drop.meal==='stew'?'Овощная похлёбка':title(drop.definitionId))+' · '+bindings.label('KeyI'),'#99e4c4')
  })
  if(scene)for(const station of nearbyFuelStations(scene,p,rad))if(visible(w,p,station))queue(station,()=>{
   const petrol=stationStock(w,station,'petrol'),diesel=stationStock(w,station,'diesel')
@@ -1175,18 +1185,20 @@ function drawFrame(updateHud:boolean){
   const [x,y]=xy(p.mark.x,p.mark.y)
   glow(x,y,28,'#64e0c274');label(x,y-25,p.mark.label,'#99e4c4')
  }
- for(const b of [...w.dead,...Object.values(w.players).filter(a=>!a.online&&Object.values(a.bag).some(Boolean))]){if(visible(w,p,b))box(b.x,b.y,.4,.36,.6,'#c1a577','#765637','#927345')}
+ for(const b of [...w.dead,...Object.values(w.players).filter(a=>!a.online&&Object.values(a.bag).some(Boolean))])if(visible(w,p,b))roofDepth.draw(c,boxRoofProjection(b,0,.4,.36,.6,xy),()=>box(b.x,b.y,.4,.36,.6,'#c1a577','#765637','#927345'))
  // The remains are ground props, below every queued live actor/furniture.
  // They never enter Mob targeting, visual interpolation or collision data.
  for(const body of corpseVisuals)if(dist(p,body)<rad+2&&visualVisible(body)){
-  const [x,y]=xy(body.x,body.y);infectedArt.paintCorpse(c,body,x,y,k,w.t,angle,health.privacy())
+  const [x,y]=xy(body.x,body.y);roofDepth.draw(c,actorRoofProjection(x,y,k,true),()=>infectedArt.paintCorpse(c,body,x,y,k,w.t,angle,health.privacy()))
  }
  function survivor(key:string){
   const actor=w.players[key],self=key===id,pose=renderPoint(actor),m=pose.motion??actor.motion
   if(actor.vital.deceased)return
   const [x,y]=xy(pose.x,pose.y)
   const resting=actor.wake&&!actor.vital.down?bedAt(w,actor):undefined
-  if(resting){queue(resting,()=>{paintBedSleeper(c,resting,xy,actor.profile.look,actor.clothing,w.t*.05);if(!self||keys.has('AltLeft'))label(x,y-k*.9,actor.profile.call+' · сон','#d3cba8')});return}
+  if(resting){queue(resting,()=>{const paint=()=>paintBedSleeper(c,resting,xy,actor.profile.look,actor.clothing,w.t*.05);let hidden=false
+   if(self)paint();else{const b=bedSpecs[resting.bedding.kind];hidden=roofDepth.draw(c,boxRoofProjection(resting,resting.bedding.yaw,b.l,b.b,b.h+.18,xy),paint)}
+   if(!hidden&&(!self||keys.has('AltLeft')))label(x,y-k*.9,actor.profile.call+' · сон','#d3cba8')});return}
   const turn=cameraTurn(m.yaw,angle,turns.get(key))
   turns.set(key,turn)
   const shove=actor.push,elapsed=shove?w.t-shove.start:0
@@ -1200,15 +1212,17 @@ function drawFrame(updateHud:boolean){
   })
   addVehicleActorMask(vehicleActorLayers,actor,x,y,k*1.05,body)
   queue(actor,()=>{
-   c.save()
-   c.lineWidth=1.5
-   oval(x,y,k*.7,k*.28,'#10191788')
-   c.strokeStyle=self?'#ffcb74':'#7bdfc4'
-   c.beginPath();c.ellipse(x,y,k*.82,k*.36,0,0,7);c.stroke()
-   body(c)
-   if(actor.vital.down)label(x,y-k*1.45,'SOS · '+Math.ceil((actor.vital.down.until-w.t)/20)+' с','#ffc59f')
-   else if(!self||keys.has('AltLeft'))label(x,y-k*2.35,actor.profile.call,self?'#ffcc7c':'#a0ebd4')
-   c.restore()
+   const paint=()=>{
+    c.save();c.lineWidth=1.5
+    oval(x,y,k*.7,k*.28,'#10191788');c.strokeStyle=self?'#ffcb74':'#7bdfc4'
+    c.beginPath();c.ellipse(x,y,k*.82,k*.36,0,0,7);c.stroke();body(c);c.restore()
+   }
+   let hidden=false
+   // Own actor retains the exact existing ghost/cutaway visibility. Only
+   // other bodies behind actual opaque roofs are physically occluded.
+   if(self)paint();else hidden=roofDepth.draw(c,actorRoofProjection(x,y,k,!!actor.vital.down),paint)
+   if(!hidden&&actor.vital.down)label(x,y-k*1.45,'SOS · '+Math.ceil((actor.vital.down.until-w.t)/20)+' с','#ffc59f')
+   else if(!hidden&&(!self||keys.has('AltLeft')))label(x,y-k*2.35,actor.profile.call,self?'#ffcc7c':'#a0ebd4')
   })
  }
  const clinic=w.campaign.clinic
@@ -1217,9 +1231,8 @@ function drawFrame(updateHud:boolean){
   const body=(g:CanvasRenderingContext2D)=>paintPerson(g,x,y,k*1.225*1.75,clinicLook,clinicClothes,{turn:cameraTurn(clinic.yaw,angle),time:w.t*.05,step:0,walk:0,crouch:0})
   addVehicleActorMask(vehicleActorLayers,clinic.where,x,y,k*.9,body)
   queue(clinic.where,()=>{
-   oval(x,y,k*.7,k*.28,'#10191788')
-   body(c)
-   if(dist(p,clinic.where)<4||keys.has('AltLeft')){
+   const hidden=roofDepth.draw(c,actorRoofProjection(x,y,k),()=>{oval(x,y,k*.7,k*.28,'#10191788');body(c)})
+   if(!hidden&&(dist(p,clinic.where)<4||keys.has('AltLeft'))){
     const ready=clinic.openedAt!==undefined&&clinic.water&&clinic.dressing
     label(x,y-k*2.35,'Лампа · '+(ready?'приём':'ждёт припасы'),ready?'#b9e3be':'#e2cb94')
     label(x,y-k*1.9,'Вода '+clinic.water+' · бинты '+clinic.dressing,'#d3d9cd')
@@ -1233,21 +1246,20 @@ function drawFrame(updateHud:boolean){
   const body=(g:CanvasRenderingContext2D)=>paintPerson(g,x,y,k*1.225*1.75,residentLook,residentClothes,{turn,time:w.t*.05,step:m.step,walk:Math.min(1,m.pace/1.65),crouch:m.crouch,activity:m.pace>.025?undefined:residentWork(resident,w.t)})
   addVehicleActorMask(vehicleActorLayers,resident,x,y,k*.9,body)
   queue(resident,()=>{
-   oval(x,y,k*.7,k*.28,'#10191788')
-   body(c)
-   if(dist(p,resident)<3.8||keys.has('AltLeft'))label(x,y-k*2.35,'Лев · '+(resident.talkUntil>w.t?'разговаривает':residentActivity(resident)),'#d7e6c6')
+   const hidden=roofDepth.draw(c,actorRoofProjection(x,y,k),()=>{oval(x,y,k*.7,k*.28,'#10191788');body(c)})
+   if(!hidden&&(dist(p,resident)<3.8||keys.has('AltLeft')))label(x,y-k*2.35,'Лев · '+(resident.talkUntil>w.t?'разговаривает':residentActivity(resident)),'#d7e6c6')
   })
  }
  for(const z of w.mobs)if(dist(p,z)<rad&&visualVisible(z)){
   const [x,y]=actorXY(z)
   addVehicleActorMask(vehicleActorLayers,z,x,y,k*1.15,g=>infectedArt.paintMask(g,z,x,y,k,w.t,angle,health.privacy()))
-  queue(z,()=>infectedArt.paint(c,z,x,y,k,w.t,angle,health.privacy()))
+  queue(z,()=>roofDepth.draw(c,actorRoofProjection(x,y,k,z.form==='crawling'),()=>infectedArt.paint(c,z,x,y,k,w.t,angle,health.privacy())))
  }
  for(const [key,a] of Object.entries(w.players))if(key!==id&&(a.online||a.vital.down)&&!inAnyVehicle(w,key)&&visualVisible(a))survivor(key)
  if(!inAnyVehicle(w,id)&&p.online)survivor(id)
  for(const hero of Object.values(w.players))if(hero.online&&hero.carry?.cart&&visualVisible(hero)){
   const [x,y]=actorXY(hero)
-  queue(hero,()=>drawDrop(c,x-k,y+2,'carry_12',k*2))
+  queue(hero,()=>{const paint=()=>drawDrop(c,x-k,y+2,'carry_12',k*2);if(hero===p)paint();else roofDepth.draw(c,spriteRoofProjection(x-k,y+2,k*2),paint)})
  }
  objects.sort((a,b)=>a[0]-b[0]).forEach(o=>o[1]())
  const sky=skySample(w.t,w.region,w.geo?.seed,w.geo?.climateProfile,w.geo?.calendarStart),solar=solarSky(w.t,scene?.map.header.lat,w.geo?.calendarStart)

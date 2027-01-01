@@ -4,14 +4,12 @@ import {wallCutHeight,wallRenderStrips,projectionBounds,occupiedSilhouetteOverla
 import {floorOf,layoutMap} from './interiors/layout.ts'
 import {partyRuns,partySlabs} from './district-party.ts'
 import {exteriorFamilies,exteriorHeight,exteriorLayer,stackQuery,storeyHeight,type ExteriorLayer} from './district-stack.ts'
-import {localNames} from './worldgen/scenario.ts'
 import {ready,type World} from './sim.ts'
 import {around,byId,distance,type XY,type Bounds} from './worldgen/spatial.ts'
 import {outlinePath,lerp,offset,nearest,distance2,inShape,type Shape} from './worldgen/shape.ts'
 import {isOpen,planAt,pointOf,siteFor,traversable,waterAt,windowBoardHealth,type Scene,type Piece,type Plan} from './worldgen/scene.ts'
 import {approachFor,entrySign,paintApproach,paintFacadeDetail,paintRoofDetail} from './district-detail.ts'
 import {floraForView,isCanopy,canopyHeight,paintCanopy,paintGroundFlora} from './district-flora.ts'
-import {roleName} from './worldgen/roles.ts'
 import {paintStorage} from './inventory/storage-art.ts'
 import type {GroundItem} from './inventory/model.ts'
 import {appendShadow,canopyShadow,groundSun,shadowOffset,sweptShadow} from './worldgen/shadows.ts'
@@ -46,7 +44,7 @@ function sortedExteriorFaces(plan:Plan,source:readonly Piece[],signs:XY){
 }
 const mathNoise=(x:number,y:number)=>Math.abs(Math.sin(x*128.3+y*71.7)*43758)%1
 /** Local metric geometry, projected by the same camera as the hero and vehicle. */
-export function drawDistrict(w:World,scene:Scene,id:string,goal:number,tools:DistrictTools){
+export function drawDistrict(w:World,scene:Scene,id:string,tools:DistrictTools){
  const {xy,k,rad,queue,box,glow,label}=tools
  let c=tools.c
  const player=w.players[id],level=player.level??0,home=planAt(scene,player)
@@ -415,7 +413,6 @@ export function drawDistrict(w:World,scene:Scene,id:string,goal:number,tools:Dis
  }
  const prepared=visibleStacks.map(stack=>{
   const {family,visible}=stack
-  const primary=visible.find(v=>v.plan.level===level)?.plan??visible[0].plan
   const cutLayers=visible.filter(({plan:p})=>p===home||!w.geo?.interiors&&active.has(p.id)&&p.walls.some(e=>distance2(player,e.a,e.b)<1.9**2))
   const cutSet=new Set(cutLayers.map(v=>v.plan.id)),outside=visible.filter(layer=>!cutSet.has(layer.plan.id))
   // Original visibility/ghost policy stays exact. A cut/ghost is never
@@ -424,13 +421,14 @@ export function drawDistrict(w:World,scene:Scene,id:string,goal:number,tools:Dis
    const covers=(h:number)=>inShape({x:player.x+signs.x*h,y:player.y+signs.y*h},p.shape)
    return covers(top)||(family.plans.length>1&&(covers(base)||covers((top+base)/2)))
   })
-  return {...stack,primary,cutLayers,outside,obscures}
+  return {...stack,cutLayers,outside,obscures}
  })
  const runs=partyRuns(scene,prepared.map(s=>({id:s.family.id,layers:s.outside,opaque:!s.cutLayers.length&&!s.obscures&&!occluding.has(s.family.id)&&!!s.outside.length})))
  const joined=new Map<number,{first:number,last:number,members:{layer:ExteriorLayer,walls:readonly Piece[]}[]}>()
  for(const run of runs){const group={...run,members:[]};for(let i=run.first;i<=run.last;i++)joined.set(i,group)}
  for(const [stackIndex,stack] of prepared.entries()){
-  const {family,primary,cutLayers,outside,obscures}=stack
+  const {family,visible,cutLayers,outside,obscures}=stack
+  const primary=visible.find(v=>v.plan.level===level)?.plan??visible[0].plan
   const group=joined.get(stackIndex)
   for(const {plan:p} of cutLayers){
    const index=w.sites.findIndex(s=>s.plan===p.id),isHere=p===home
@@ -482,14 +480,7 @@ export function drawDistrict(w:World,scene:Scene,id:string,goal:number,tools:Dis
     else{c.save();if(obscures)c.globalAlpha=.48;paint();c.restore()}
    }
   }
-  const p=primary,index=w.sites.findIndex(s=>s.plan===p.id),close=p.level===level&&p.walls.some(e=>distance2(player,e.a,e.b)<1.9**2)
-  if(p!==home&&(index>=0||close)){
-   let name=index>=0?localNames(w)[index]:roleName(p.uses[0]?.kind??p.kind)
-   if(index===3||p.uses.some(u=>u.kind==='police'))name+=' · '+(p.area>=180?'районный':'малый')
-   const spot=p.approach??p.anchor
-   const [u,v]=pos(spot,4.7+Math.max(0,family.frontier-level)*storeyHeight)
-   if(u>0&&u<W&&v>0&&v<H)label(u,v,name+(index===0&&w.power?' • 220 В':''),index===goal?'#ffbf6a':'#edecd6')
-  }
+  // Building functions belong to the map and native contextual UI, not hovering text over a real roof.
  }
  for(const paint of fadedExteriors)paint()
 }

@@ -1,4 +1,5 @@
 import type {GroundItem} from './model.ts'
+export const largeRainArtBounds={halfLength:2/(4*.7),halfWidth:.7,height:1.75} as const
 /** A small actual open enamel bucket in projected world metres. Contents
  * are rendered coarsely, never as a spatial interaction highlight. */
 export function paintRainBucket(c:CanvasRenderingContext2D,v:GroundItem,xy:(x:number,y:number,h?:number)=>number[]){
@@ -21,7 +22,7 @@ export function paintLargeRain(c:CanvasRenderingContext2D,v:GroundItem,xy:(x:num
  const yaw=v.rainYaw??0,cs=Math.cos(yaw),sn=Math.sin(yaw),point=(x:number,y:number,z=0)=>xy(v.x+x*cs-y*sn,v.y+x*sn+y*cs,z)
  const poly=(ps:number[][],fill:string,stroke='#263934',sw=.9)=>{c.beginPath();ps.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.closePath();c.fillStyle=fill;c.fill();c.strokeStyle=stroke;c.lineWidth=sw;c.stroke()}
  const line=(a:number[],b:number[],col:string,width:number)=>{c.beginPath();c.moveTo(a[0],a[1]);c.lineTo(b[0],b[1]);c.strokeStyle=col;c.lineWidth=width;c.stroke()}
- const L=2/(4*.7),B=.7,h=(y:number)=>y>0?1.38:1.75,ring=(r:number,z:number)=>Array.from({length:16},(_,i)=>{const a=i/16*Math.PI*2;return point(Math.cos(a)*r,.12+Math.sin(a)*r,z)})
+ const {halfLength:L,halfWidth:B,height}=largeRainArtBounds,h=(y:number)=>y>0?1.38:height,ring=(r:number,z:number)=>Array.from({length:16},(_,i)=>{const a=i/16*Math.PI*2;return point(Math.cos(a)*r,.12+Math.sin(a)*r,z)})
  c.save();poly([point(-L,-B,-.01),point(L,-B,-.01),point(L,B,-.01),point(-L,B,-.01)],'#17272444','#17272422')
  const posts=[[-L,-B],[L,-B],[L,B],[-L,B]].map(([x,y])=>({a:point(x,y,0),b:point(x,y,h(y)),x,y})).sort((a,b)=>a.a[1]-b.a[1]);for(const p of posts.slice(0,2)){line(p.a,p.b,'#483b2d',3.3);line(p.a,p.b,'#a08765',1.8)}
  const bottom=ring(.24,.02),top=ring(.245,.73),faces=bottom.map((p,i)=>{const j=(i+1)%bottom.length;return {i,y:(p[1]+bottom[j][1])/2,points:[p,bottom[j],top[j],top[i]]}}).sort((a,b)=>a.y-b.y)
