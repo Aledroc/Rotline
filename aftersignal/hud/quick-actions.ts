@@ -24,7 +24,7 @@ import {freshness} from '../inventory/climate.ts'
 import type {InventoryView,Thing,Root,Revision,Operation,Request} from '../inventory/model.ts'
 export type QuickIcon='wheel'|'seat'|'exit'|'hood'|'can'|'pump'|'cargo'|'water'|'food'|'light'
 export type QuickPage={vehicle:string,section:'cooling'|'oil'}
-export type QuickAction={kind:'road-service-page',page?:QuickPage}|{kind:'vehicle',ticket:PrimaryTicket}|{kind:'room',intent:Intent}|{kind:'item',type:Operation,from:Revision,fields:Partial<Request>}|{kind:'hood',ticket:PrimaryTicket}|{kind:'cargo'}
+export type QuickAction={kind:'road-workshop',vehicle:string,revision:number}|{kind:'road-service-page',page?:QuickPage}|{kind:'vehicle',ticket:PrimaryTicket}|{kind:'room',intent:Intent}|{kind:'item',type:Operation,from:Revision,fields:Partial<Request>}|{kind:'hood',ticket:PrimaryTicket}|{kind:'cargo'}
 export type QuickOption={id:string,icon:QuickIcon,label:string,detail:string,reason?:string,action?:QuickAction}
 export type QuickView={title:string,subtitle:string,options:QuickOption[]}
 type Owned={v:Thing,parent:Thing|Root,root:Root}
@@ -83,6 +83,7 @@ export function quickOptions(w:World,id:string,view:InventoryView|undefined,hood
   }
   if(road.serviceOpen&&here&&!service)electrical.push(unavailable('Пусковые узлы','hood','road-service','Читаем реальные детали…'))
   if(road.serviceOpen&&service&&here){
+   if(service.workshop?.revision===road.revision)electrical.push({id:'road-workshop',icon:'hood',label:'Механика',detail:'Все реальные узлы · состояние и обслуживание',action:{kind:'road-workshop',vehicle:road.id,revision:road.revision}})
    const owned=quickPersonal(view),wrench=owned.some(x=>x.v.definitionId==='tools_04'),blockedHands=(x:Owned|undefined)=>p.carry.hands>=2&&x?.root.kind!=='hands'
    for(const row of service.rows){
     const spare=owned.filter(x=>x.v.definitionId===row.definitionId&&x.v.durability>=(row.slot==='battery'?10:15)&&(row.slot!=='battery'||x.v.charge>=15)).sort((a,b)=>b.v.durability-a.v.durability)[0]

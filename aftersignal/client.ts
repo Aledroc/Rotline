@@ -39,6 +39,8 @@ import {jobs,defaultLook} from './characters/catalog.ts'
 import {cameraTurn,paintPerson} from './characters/rig.ts'
 import {residentAt,residentActivity,residentWork,residentSpeed} from './community/resident.ts'
 import {inventoryPanel} from './inventory/panel.ts'
+import {roadWorkshopPanel} from './hud/road-workshop.ts'
+import {roadElectricalReach} from './inventory/road-electrical-service.ts'
 import {vanWorkshopPanel} from './hud/van-workshop.ts'
 import {vanHoodPrompt,vanHoodOpen,vanHoodGeneration,vanHoodToken,anyHoodToken} from './inventory/van-hood.ts'
 import {canOpenVanWorkshop} from './inventory/van-workshop-view.ts'
@@ -158,7 +160,7 @@ function visualVisible(q:Point){
 }
 function canPredictLocal(){
  return predictionEnabled&&!!w&&!inAnyVehicle(w,id)&&!!scene?.warm&&!document.hidden&&!aiming&&!bag&&!showMap&&
-   !actions.visible()&&!reloadChoices.visible()&&!quickWheel.shown()&&!vanWorkshop.shown()&&!pack.interactionActive()&&!health.shown()&&!career.shown()
+   !actions.visible()&&!reloadChoices.visible()&&!quickWheel.shown()&&!workshopShown()&&!pack.interactionActive()&&!health.shown()&&!career.shown()
 }
 function renderPoint(q:VisualPoint){
  const view=visuals.pose(q,pictureAt,q===w.players[id]&&aiming)
@@ -221,18 +223,29 @@ const vanWorkshop=vanWorkshopPanel(packet=>{if(ws?.readyState===1)ws.send(JSON.s
  if(!option)return false
  submitRoomIntent(exactIntentOf(option));return true
 })
+const roadWorkshop=roadWorkshopPanel(packet=>{if(ws?.readyState===1)ws.send(JSON.stringify(packet))},(type,from,fields)=>pack.quick(type,from,fields))
+const workshopShown=()=>vanWorkshop.shown()||roadWorkshop.shown()
+function closeWorkshops(cancel=false){if(vanWorkshop.shown())vanWorkshop.close(cancel);if(roadWorkshop.shown())roadWorkshop.close(cancel)}
+function openRoadWorkshop(vehicle:string,revision:number){
+ if(!w||contextBusy(w.players[id])||$('hud').hidden||document.hidden||workshopShown()||health.shown()||career.shown())return
+ const road=nearRoadVehicle(w,id);if(!road||road.id!==vehicle||road.revision!==revision||!road.serviceOpen||!roadElectricalReach(w,id,road))return
+ if(pack.shown())pack.close()
+ aiming=false;actions.close();reloadChoices.close();bag=false;showMap=showFloor=false;keys.clear();send()
+ pack.dock(false,w.players[id].hp)
+ if(roadWorkshop.open(w,id,vehicle,revision)){uiPlay('open',true);draw()}
+}
 function openVanCargo(){
  if(!w||contextBusy(w.players[id])||$('hud').hidden||document.hidden||pack.fieldBlocked())return
  if(pack.shown())pack.close(false)
  aiming=false;actions.close();reloadChoices.close();bag=false;showMap=showFloor=false;keys.clear();send()
- if(vanWorkshop.shown())vanWorkshop.close(true)
+ if(workshopShown())closeWorkshops(true)
  if(health.shown()||career.shown())return
  pack.open(w.players[id].hp,2);uiPlay('open',true);draw()
 }
 let pendingHood:{generation:number,until:number}|undefined
 function openVanWorkshop(ticket?:PrimaryTicket){
  if(!w||!canOpenVanWorkshop(w,id)||contextBusy(w.players[id])||$('hud').hidden||document.hidden)return
- if(vanWorkshop.shown())return
+ if(workshopShown())return
  aiming=false;actions.close();reloadChoices.close();bag=false;showMap=showFloor=false;keys.clear();send()
  if(pack.shown())pack.close()
  if(health.shown()||career.shown())return
@@ -246,6 +259,7 @@ const quickWheel=vehicleWheel(snapshot=>{
  return quickOptions(w,id,snapshot,nearVanHood(w,p),roadQuickPage)
 },open=>{if(!open)roadQuickPage=undefined;if(ws?.readyState===1)ws.send(JSON.stringify({type:'Inventory',open}))},action=>{
  if(ws?.readyState!==1||!w||document.hidden)return
+ if(action.kind==='road-workshop'){openRoadWorkshop(action.vehicle,action.revision);return}
  if(action.kind==='road-service-page'){roadQuickPage=action.page;return}
  if(action.kind==='vehicle'){send('KeyE',action.ticket);return}
  if(action.kind==='room'){submitRoomIntent(action.intent);return}
@@ -255,7 +269,7 @@ const quickWheel=vehicleWheel(snapshot=>{
 })
 function openQuickWheel(){
  const p=w?.players[id]
- if(!p?.online||p.hp<=0||p.vital.down||p.vital.deceased||contextBusy(p)||vanWorkshop.shown()||showMap||document.hidden||document.querySelector('dialog[open]'))return
+ if(!p?.online||p.hp<=0||p.vital.down||p.vital.deceased||contextBusy(p)||workshopShown()||showMap||document.hidden||document.querySelector('dialog[open]'))return
  if(pack.shown())pack.close(false)
  aiming=false;keys.clear();actions.close();reloadChoices.close();bag=false;send()
  pack.dock(false,p.hp)
@@ -306,7 +320,7 @@ function openHealth(tab:'wounds'|'stats'='wounds',reading?:string){
  quickWheel.close()
  if(!w||ws?.readyState!==1||$('hud').hidden)return
  aiming=false;actions.close();reloadChoices.close();bag=false;showFloor=showMap=false;keys.clear();send()
- if(vanWorkshop.shown())vanWorkshop.close(true)
+ if(workshopShown())closeWorkshops(true)
  if(pack.shown())pack.reset()
  if(career.shown())career.close()
  health.open(tab,reading)
@@ -317,7 +331,7 @@ const help=controlHelp($('openControls'),$('controlsWindow') as HTMLDialogElemen
 // actual panel transitions, including neutral input and clearing aim.
 function openFieldPanel(panel:FieldPanel,healthTab:'wounds'|'stats'='wounds',reading?:string){
  quickWheel.close()
- if(!w||$('hud').hidden||document.hidden||document.querySelector('dialog[open]')||vanWorkshop.shown()||pack.fieldBlocked()||career.shown())return
+ if(!w||$('hud').hidden||document.hidden||document.querySelector('dialog[open]')||workshopShown()||pack.fieldBlocked()||career.shown())return
  if(pack.shown()&&panel!=='kit')pack.close(false)
  if(panel==='health'){uiPlay('open',true);openHealth(healthTab,reading);draw();return}
  if(panel==='group'){aiming=false;actions.close();reloadChoices.close();keys.clear();send();uiPlay('open',true);party.open();return}
@@ -479,7 +493,7 @@ function connectSession(url:string,region:string,epoch:number,proof?:string){
   // server's close path decides whether a previously sent action committed.
   keys.clear();heldRepeats.reset();aiming=false;lastControlPacket=undefined;corpseVisuals=[];resetPresentation();predictor.reset();motionSerial=0
   bag=false;showMap=showFloor=false;actions.close();usePrompt.clear();reloadChoices.close()
-  quickWheel.close();help.hide();health.reset();roster.reset();career.close();vanWorkshop.close();pack.reset()
+  quickWheel.close();help.hide();health.reset();roster.reset();career.close();closeWorkshops();pack.reset()
   $('start').style.display='flex';$('hud').hidden=true;mapInterface.hide();$('osmCredit').hidden=true;$('injuryHint').hidden=true
   const retry=recovery.lost(epoch,code)
   if(!retry){showSessionMenu(code,refreshRules);return}
@@ -505,9 +519,9 @@ function connectSession(url:string,region:string,epoch:number,proof?:string){
  if(Array.isArray(packet.corpseVisuals)){corpseVisuals=packet.corpseVisuals;return}
  if(packet.health){health.receive(packet.health,packet.viewSeq);coach.panel('health',health.shown());return}
  if(packet.sheet){career.receive(packet.sheet);coach.panel('journal',career.shown());return}
- if(packet.inventory){quickWheel.receive(packet.inventory);coach.inventory(packet.inventory,pack.shown());if(vanWorkshop.shown())vanWorkshop.receive(packet.inventory);else pack.receive(packet.inventory);return}
+ if(packet.inventory){quickWheel.receive(packet.inventory);coach.inventory(packet.inventory,pack.shown());if(roadWorkshop.shown())roadWorkshop.receive(packet.inventory);else if(vanWorkshop.shown())vanWorkshop.receive(packet.inventory);else pack.receive(packet.inventory);return}
  if(packet.reloadSources){reloadChoices.receive(packet.reloadSources);return}
- if(packet.receipt){const r=packet.receipt;const key=String(r.commandId??r.id??'');if(!key||!uiReceipts.has(key)){if(key){uiReceipts.add(key);while(uiReceipts.size>64)uiReceipts.delete(uiReceipts.values().next().value!)};uiPlay(r.code==='OK'?'confirm':r.code==='INTERRUPTED'?'tap':'deny')}coach.receipt(r);vanWorkshop.receipt(r);pack.receipt(r);return}
+ if(packet.receipt){const r=packet.receipt;const key=String(r.commandId??r.id??'');if(!key||!uiReceipts.has(key)){if(key){uiReceipts.add(key);while(uiReceipts.size>64)uiReceipts.delete(uiReceipts.values().next().value!)};uiPlay(r.code==='OK'?'confirm':r.code==='INTERRUPTED'?'tap':'deny')}coach.receipt(r);vanWorkshop.receipt(r);roadWorkshop.receipt(r);pack.receipt(r);return}
  if(packet.tiles){
   motionSerial=packet.tiles.serial;predictor.invalidate()
   scene=receiveTiles(scene,decodeTiles(packet.tiles))
@@ -521,7 +535,7 @@ function connectSession(url:string,region:string,epoch:number,proof?:string){
   predictor.suspend(performance.now())
   conflictUntil=performance.now()+2400
   conflictText=packet.conflict==='context'?'Действие изменилось · выберите снова':packet.conflict==='room'?'Действие отменено • состояние объекта изменилось':packet.conflict==='door'?'Дверь уже сдвинули':'Обыск отменён • содержимое уже изменилось'
-  if(vanWorkshop.shown())vanWorkshop.fail(conflictText)
+  if(roadWorkshop.shown())roadWorkshop.fail(conflictText);else if(vanWorkshop.shown())vanWorkshop.fail(conflictText)
   return
  }
  const state=snapshots.read(packet)
@@ -547,8 +561,8 @@ function connectSession(url:string,region:string,epoch:number,proof?:string){
  const attacked=fresh.some(a=>a.type==='hurt'&&dist(a,actor)<.5&&a.level===actor.level)
  pack.update(actor.hp,w.t,attacked)
  if(attacked)quickWheel.close();else quickWheel.update()
- vanWorkshop.update(w,id,attacked)
- pack.dock(!quickWheel.shown()&&!vanWorkshop.shown()&&!showMap&&!help.shown()&&!health.shown()&&!career.shown()&&!ambience.shown()&&!party.shown()&&!actor.vital.deceased,actor.hp,actor.carry.massG,actor.carry.comfortG)
+ vanWorkshop.update(w,id,attacked);roadWorkshop.update(w,id,attacked)
+ pack.dock(!quickWheel.shown()&&!workshopShown()&&!showMap&&!help.shown()&&!health.shown()&&!career.shown()&&!ambience.shown()&&!party.shown()&&!actor.vital.deceased,actor.hp,actor.carry.massG,actor.carry.comfortG)
  if(attacked)career.close()
  for(const a of fresh)fx.play(w,id,angle,a)
  localSfx.update(w,id,angle,performance.now(),document.hidden)
@@ -596,7 +610,7 @@ function contextBusy(p:World['players'][string]){
 function readContext(){
  const p=w.players[id]
  const present=!!(p?.online&&p.hp>0&&!p.vital.down&&!p.vital.deceased&&!contextBusy(p)&&
-  !w.mobs.some(z=>z.grab?.target===id)&&!quickWheel.shown()&&!showMap&&!document.hidden&&!vanWorkshop.shown()&&!pack.fieldBlocked()&&!health.shown()&&!career.shown())
+  !w.mobs.some(z=>z.grab?.target===id)&&!quickWheel.shown()&&!showMap&&!document.hidden&&!workshopShown()&&!pack.fieldBlocked()&&!health.shown()&&!career.shown())
  const allowed=present&&!!w.geo?.interiors&&(inAnyVehicle(w,id)||!p.track)
  // The same nearby list is reused for HUD primary/alternatives and open
  // menu. Do not separately recompute it for each row or render frame.
@@ -668,8 +682,8 @@ onkeydown=e=>{
   if(e.repeat&&raw!=='Tab')e.preventDefault()
   return
  }
- if(vanWorkshop.shown()){
-  if(raw==='Escape'||code==='KeyE'){e.preventDefault();if(!e.repeat)vanWorkshop.close(true)}
+ if(workshopShown()){
+  if(raw==='Escape'||code==='KeyE'){e.preventDefault();if(!e.repeat)closeWorkshops(true)}
   else if(!['Tab','Enter','Space','ArrowUp','ArrowDown'].includes(raw))e.preventDefault()
   return
  }
@@ -786,7 +800,7 @@ onkeyup=e=>{
  heldRepeats.release(e.code)
  if(code)keys.delete(code)
  if(pack.shown()&&held){send();return}
- if(quickWheel.shown()||vanWorkshop.shown()||help.shown()||pack.fieldBlocked()||career.shown()||health.shown()||ambience.shown()||party.shown())return
+ if(quickWheel.shown()||workshopShown()||help.shown()||pack.fieldBlocked()||career.shown()||health.shown()||ambience.shown()||party.shown())return
  if(code==='KeyE'){
   const tap=actions.release()
   if(tap?.value)submitContext(tap.value)
@@ -810,7 +824,7 @@ canvas.onmousemove=e=>{
 canvas.oncontextmenu=e=>e.preventDefault()
 canvas.onmousedown=e=>{
  mouse={x:e.clientX,y:e.clientY}
- if(document.hidden||showMap||quickWheel.shown()||vanWorkshop.shown()||actions.visible()||reloadChoices.visible()||pack.fieldBlocked()||career.shown()||health.shown()||ambience.shown()||party.shown())return
+ if(document.hidden||showMap||quickWheel.shown()||workshopShown()||actions.visible()||reloadChoices.visible()||pack.fieldBlocked()||career.shown()||health.shown()||ambience.shown()||party.shown())return
  if(e.button===2){actions.cancelPending();e.preventDefault();aiming=true;send()}
  else if(e.button===0){actions.cancelPending();send('hit')}
 }

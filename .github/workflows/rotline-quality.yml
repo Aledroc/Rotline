@@ -36,19 +36,15 @@ jobs:
           if ! probe; then npx playwright install-deps chromium; probe; fi
       - name: Scenario 1 - build
         run: npm run build
-      - name: Scenario 2 - focused actual mounted oil, pressure, physical engine service, legacy and native art
-        run: |
-          node --test tests/road-oil.test.ts tests/van-oil.test.ts tests/road-cooling.test.ts tests/road-electrical.test.ts
-          git -C .. worktree add --detach "${RUNNER_TEMP}/road-oil-base" 74fd3b958240895d19cdcde2600691f5b3d881b7
-          ln -s "$PWD/node_modules" "${RUNNER_TEMP}/road-oil-base/aftersignal/node_modules"
-          mkdir -p "${RUNNER_TEMP}/rotline-screens"
-          ROTLINE_ROAD_OIL_BASELINE="${RUNNER_TEMP}/road-oil-base/aftersignal" MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-road-oil-art.mjs
-      - name: Scenario 3 - actual Chromium two road engines oil stall, physical filter and oil/engine recovery, restart
+      - name: Scenario 2 - focused private road inspector, real service tokens, existing road and original van
+        run: node --test tests/road-workshop.test.ts tests/road-oil.test.ts tests/road-cooling.test.ts tests/van-hood-ui.test.ts
+      - name: Scenario 3 - actual Chromium road inspector service, two native bodies, third peer invalidation and original van
         run: |
           export WEBVIEW=$(node --input-type=module -e "import {chromium} from 'playwright'; console.log(chromium.executablePath())")
           test -x "$WEBVIEW"
           mkdir -p "${RUNNER_TEMP}/rotline-screens"
-          NODE_ENV=production MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-road-oil-browser.mjs
+          NODE_ENV=production MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-road-workshop-browser.mjs
+          NODE_ENV=production MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-van-hood-ui-browser.mjs
       - name: Preserve tracked development source for recovery
         run: git -C .. archive --format=zip --output="${RUNNER_TEMP}/rotline-source.zip" HEAD aftersignal AGENTS.md .agents/skills
       - uses: actions/upload-artifact@v4

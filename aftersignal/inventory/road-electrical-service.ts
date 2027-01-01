@@ -1,9 +1,10 @@
+import {readRoadWorkshop,type RoadWorkshopRead} from './road-workshop-view.ts'
 import {roadOilServiceView,type RoadOilServiceView} from './road-oil-service.ts'
 import {roadCoolingServiceView,type RoadCoolingServiceView} from './road-cooling-service.ts'
 import {visible,type World} from '../sim.ts'
 import type {Position} from '../worldgen/scene.ts'
 import {roadBounds,localVehiclePoint,nearRoadHull,roadVehicleLabel,roadCount,type RoadVehicle} from '../worldgen/road-vehicle-state.ts'
-import {roadDoorPoint} from '../worldgen/road-control.ts'
+import {roadDoorPoint,nearRoadVehicle} from '../worldgen/road-control.ts'
 import {roadServiceAccess} from '../worldgen/road-prototypes.ts'
 import {inAnyVehicle} from '../worldgen/van-seats.ts'
 import {roadElectricalSlots,roadElectricalDef,roadElectricalKey,roadElectricalPart,type RoadElectricalSlot} from '../worldgen/road-electrical.ts'
@@ -31,18 +32,18 @@ const labels:Record<RoadElectricalSlot,string>={battery:'АКБ',starter:'Ста
 const minimum:Record<RoadElectricalSlot,number>={battery:10,starter:15,belt:15}
 const chargeBand=(p:number)=>p<15?'разряжена (<15%)':p<40?'низкий (15–39%)':p<75?'40–74%':'75–100%'
 export type RoadElectricalRow={slot:RoadElectricalSlot,label:string,definitionId:string,value:number,charge?:string,option:string}
-export type RoadElectricalServiceView={vehicle:string,label:string,access:'nose'|'cab-side',rows:RoadElectricalRow[],boost?:string,canBoost:boolean,cooling?:RoadCoolingServiceView,oil?:RoadOilServiceView}
+export type RoadElectricalServiceView={vehicle:string,label:string,access:'nose'|'cab-side',rows:RoadElectricalRow[],boost?:string,canBoost:boolean,cooling?:RoadCoolingServiceView,oil?:RoadOilServiceView,workshop?:RoadWorkshopRead}
 function option(v:RoadVehicle,g:number,slot:RoadElectricalSlot| 'boost'){return contextId('road-electrical',v.id,v.revision,g,slot)}
 export const roadElectricalOption=(v:unknown)=>typeof v==='string'&&v.startsWith('["road-electrical",')
 /** Only nearby, accessible peers receive condition readouts. Mounted roots
  * remain private/installed and are never exposed as transferable inventory. */
 export function roadElectricalServiceView(w:World,id:string):RoadElectricalServiceView|undefined{
  const s=w.store,p=w.players[id];if(!s||!p)return
- const v=(w.roadVehicles??[]).find(x=>x.serviceOpen&&roadElectricalReach(w,id,x));if(!v)return
+ const v=nearRoadVehicle(w,id);if(!v?.serviceOpen||!roadElectricalReach(w,id,v))return
  const record=s.roadElectrical?.[v.id],b=roadElectricalPart(s,v,'battery');if(!record||!b)return
  const rows:RoadElectricalRow[]=[]
  for(const slot of roadElectricalSlots){const part=roadElectricalPart(s,v,slot);if(!part)return;rows.push({slot,label:labels[slot],definitionId:roadElectricalDef[slot],value:Math.floor(part.durability),...(slot==='battery'?{charge:chargeBand(part.charge)}:{}),option:option(v,record.generation,slot)})}
- return {vehicle:v.id,label:roadVehicleLabel(v),access:roadCabService(v)?'cab-side':'nose',rows,boost:option(v,record.generation,'boost'),canBoost:b.durability>=10&&b.charge<batteryCapacity(b)-.01,cooling:roadCoolingServiceView(w,id,v),oil:roadOilServiceView(w,id,v)}
+ return {vehicle:v.id,label:roadVehicleLabel(v),access:roadCabService(v)?'cab-side':'nose',rows,boost:option(v,record.generation,'boost'),canBoost:b.durability>=10&&b.charge<batteryCapacity(b)-.01,cooling:roadCoolingServiceView(w,id,v),oil:roadOilServiceView(w,id,v),workshop:readRoadWorkshop(w,v)}
 }
 function parse(raw:unknown){
  if(!roadElectricalOption(raw)||typeof raw!=='string'||raw.length>200)return
