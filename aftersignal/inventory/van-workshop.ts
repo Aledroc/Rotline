@@ -1,3 +1,4 @@
+import {fuelLineCondition,fuelLineLeakRate} from '../worldgen/fuel-line.ts'
 import {vanFeedPart} from '../worldgen/engine-feed.ts'
 import {vanAirPart} from '../worldgen/engine-air.ts'
 import {airHealthy} from '../worldgen/engine-air-spec.ts'
@@ -22,8 +23,8 @@ export function inspectVanStartingGear(w:World,id:string,precise:boolean,used?:T
   wear(s,meter,.25)
  }
  const fmt=(v:number)=>precise?Math.floor(Math.max(0,Math.min(100,v)))+'%':band(v)
- const plugs=vanFeedPart(s,'plugs'),pump=vanFeedPart(s,'pump'),filter=vanAirPart(s,'airFilter'),summary='АКБ: заряд '+(battery?fmt(battery.charge):'нет')+' · Стартер: ресурс '+(starter?fmt(starter.durability):'нет')+' · Свечи '+(plugs?fmt(plugs.durability):'нет')+' · Насос '+(pump?fmt(pump.durability):'нет')+' · Воздушный фильтр '+(filter?fmt(filter.durability):'нет')
- const problems=[!starter||starter.durability<15?'Стартер требует замены.':'',batteryFailure(w)==='broken'?'Замените разрушенную АКБ.':batteryFailure(w)?'Зарядите или замените АКБ.':'',beltCondition(w)<15?'Ремень изношен · зарядки не будет.':'',!plugs||plugs.durability<15?'Нет зажигания · свечи.':plugs.durability<65?'Свечи изношены.':'',!pump||pump.durability<15?'Нет подачи топлива · насос.':pump.durability<65?'Насос изношен.':'',filter&&filter.durability<airHealthy?'Воздушный фильтр загрязнён · расход выше.':''].filter(Boolean),symptom=problems.join(' ')||'Пусковые узлы исправны.'
+ const plugs=vanFeedPart(s,'plugs'),pump=vanFeedPart(s,'pump'),filter=vanAirPart(s,'airFilter'),summary='АКБ: заряд '+(battery?fmt(battery.charge):'нет')+' · Стартер: ресурс '+(starter?fmt(starter.durability):'нет')+' · Свечи '+(plugs?fmt(plugs.durability):'нет')+' · Насос '+(pump?fmt(pump.durability):'нет')+' · Воздушный фильтр '+(filter?fmt(filter.durability):'нет')+' · Топливная линия '+fmt(fuelLineCondition(s.van.fuelLine))
+ const problems=[!starter||starter.durability<15?'Стартер требует замены.':'',batteryFailure(w)==='broken'?'Замените разрушенную АКБ.':batteryFailure(w)?'Зарядите или замените АКБ.':'',beltCondition(w)<15?'Ремень изношен · зарядки не будет.':'',!plugs||plugs.durability<15?'Нет зажигания · свечи.':plugs.durability<65?'Свечи изношены.':'',!pump||pump.durability<15?'Нет подачи топлива · насос.':pump.durability<65?'Насос изношен.':'',filter&&filter.durability<airHealthy?'Воздушный фильтр загрязнён · расход выше.':'',fuelLineLeakRate(s.van.fuelLine)?'Течь топлива сохраняется на стоянке.':''].filter(Boolean),symptom=problems.join(' ')||'Пусковые узлы исправны.'
  notify(w,id,summary+'. '+symptom,9)
  const prefix=precise?'Замер фургона: ':'Осмотр фургона: '
  p.notes=[...(p.notes??[]).filter(x=>!x.startsWith(prefix)),prefix+summary+'. '+symptom].slice(-30)

@@ -1,3 +1,4 @@
+import {validFuelLine} from '../worldgen/fuel-line.ts'
 import {validVanAir} from '../worldgen/engine-air.ts'
 import {validVanFeed} from '../worldgen/engine-feed.ts'
 import {validVanHeadlights} from '../worldgen/van-headlights.ts'
@@ -289,6 +290,7 @@ export function verify(s:Ledger){
  if(!validInstalledWheels(s))throw Error('Некорректные установленные колёса')
  if(!validOilState(s))throw Error('Некорректное состояние двигателя')
  if(!validBrakeState(s))throw Error('Некорректное состояние тормозов')
+ if(!validFuelLine(s.van.fuelLine))throw Error('Некорректная топливная линия фургона')
  if(!validFrontBody(s))throw Error('Некорректное состояние кузова')
  if(!validVanLock(s))throw Error('Некорректное состояние замка фургона')
  if(!validVanHood(s))throw Error('Некорректное состояние капота фургона')

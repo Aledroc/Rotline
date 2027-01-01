@@ -27,7 +27,7 @@ await playtest({world:w,port:5383,production:true},async({open,read,restart})=>{
  assert.equal(await panel.locator('[data-part="auto_05"] .reading').textContent(),'64%');assert.equal(await panel.locator('[data-part="wheel-fl"] .reading').textContent(),'100%')
  assert.ok(!a.inventory.items.some(v=>v.id===old.id));assert.ok(!b.inventory?.workshop)
  assert.equal(await panel.locator('.part-group').count(),4)
- assert.equal(await panel.locator('[data-marker]').count(),23)
+ assert.equal(await panel.locator('[data-marker]').count(),24)
  assert.equal(await panel.locator('[data-part]').count(),23)
  assert.equal(await panel.locator('[data-part="auto_04"] .part-status').textContent(),'Критично')
  await panel.locator('[data-marker="auto_04"]').click()

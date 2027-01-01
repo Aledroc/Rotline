@@ -1,3 +1,4 @@
+import {advanceVanFuelLeak,advanceRoadFuelLeak} from './worldgen/fuel-line.ts'
 import {advanceRoadFeed} from './worldgen/road-electrical.ts'
 import {advanceVanFeed,vanFeedRead,vanFeedStalled,feedReason} from './worldgen/engine-feed.ts'
 import {advanceVanHeadlights} from './worldgen/van-headlights.ts'
@@ -685,7 +686,7 @@ export function tick(w:World,inputs:Map<string,Input>,detail?:SimDetail){
   if(w.cold===0)w.spoiled=true
  }
  w.t++
- if(w.geo&&w.store&&w.t%20===0){const feed=advanceVanFeed(w),overheat=advanceVanCooling(w),electrical=advanceVanElectrical(w),oil=advanceVanOil(w),lights=advanceVanHeadlights(w);if(feed||overheat||electrical||oil||lights)parkVan(w);for(const v of w.roadVehicles??[]){const feed=advanceRoadFeed(w,v),hot=advanceRoadCooling(w,v),oil=advanceRoadOil(w,v),electrical=v.driver&&advanceRoadElectrical(w,v),lights=advanceRoadHeadlights(w,v);if(feed||hot||oil||electrical||lights)parkRoad(v)}}
+ if(w.geo&&w.store&&w.t%20===0){const fuelEmpty=advanceVanFuelLeak(w),feed=advanceVanFeed(w),overheat=advanceVanCooling(w),electrical=advanceVanElectrical(w),oil=advanceVanOil(w),lights=advanceVanHeadlights(w);if(fuelEmpty||feed||overheat||electrical||oil||lights)parkVan(w);for(const v of w.roadVehicles??[]){const fuelEmpty=advanceRoadFuelLeak(v),feed=advanceRoadFeed(w,v),hot=advanceRoadCooling(w,v),oil=advanceRoadOil(w,v),electrical=v.driver&&advanceRoadElectrical(w,v),lights=advanceRoadHeadlights(w,v);if(fuelEmpty||feed||hot||oil||electrical||lights)parkRoad(v)}}
  advanceProjectiles(w)
  if(w.store&&w.t%20===0){const decayStart=detail?performance.now():0;decay(w);caravan(w);if(detail)detail.inventoryDecay+=performance.now()-decayStart}
  if(w.offers.length)w.offers=w.offers.filter(o=>o.until>w.t&&canGive(w,o.from,o.to,o.item))

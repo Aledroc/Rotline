@@ -1,3 +1,4 @@
+import {fuelLineNoseImpact,validFuelLine} from './fuel-line.ts'
 import {intakeTraction,intakeFuel} from './engine-air-spec.ts'
 import {initializeRoadFans} from './road-cooling.ts'
 import {feedReason} from './engine-feed-spec.ts'
@@ -10,7 +11,7 @@ import {roadDoorNear,roadDoorBlocksHull,validRoadDoorState,roadDoorPanel,roadDoo
 import {closeRoadDoors} from '../inventory/road-door.ts'
 import {initializeRoadLocks,closeRoadGlove,roadLockedPrompt} from '../inventory/road-lock.ts'
 import {initializeRoadWindows} from './road-windows.ts'
-import {impactRoadBody,roadRadiatorImpact} from './road-body.ts'
+import {impactRoadBody} from './road-body.ts'
 import {initializeRoadOil,roadOilFailure,roadOilFactor} from './road-oil.ts'
 import {initializeRoadCooling,roadCoolingFactor} from './road-cooling.ts'
 import {initializeRoadBrakes,roadBrakeFactor,wearRoadBrakes,flushRoadBrakeWear} from './road-brakes.ts'
@@ -219,7 +220,7 @@ export function driveRoad(w:World,id:string,v:RoadVehicle,d:Point,tiles:RegionSt
   if(tiles&&!canAdvance(tiles,to,reach))return
   const track=nextSurface(scene,w,from,to,true,bounds.halfWidth);if(track===null)return
   if(track){const lane=streetsOf(scene).byLane.get(track.lane);if(!lane||!onMap(scene,to,reach)||!vanFitsLane(to,lane,model.physics))return}
-  else {const blocked=carObstruction(scene,to,{x:Math.cos(to.yaw),y:Math.sin(to.yaw)},roadBounds(v).halfLength,roadBounds(v).halfWidth);if(blocked){if(blocked==='solid'){impact=to.speed;frontSolid=roadRadiatorImpact(scene,v,to)}return}}
+  else {const blocked=carObstruction(scene,to,{x:Math.cos(to.yaw),y:Math.sin(to.yaw)},roadBounds(v).halfLength,roadBounds(v).halfWidth);if(blocked){if(blocked==='solid'){impact=to.speed;frontSolid=fuelLineNoseImpact(scene,to,bounds)}return}}
   const checked={...to,track};if(hullOverlap(checked,bounds,w.sites[1],vanPhysics)||(w.roadVehicles??[]).some(q=>q!==v&&(hullOverlap(checked,bounds,q,roadBounds(q))||roadDoorBlocksHull(q,checked,bounds)))){impact=to.speed;return}
   return {level:from.level??0,track}
  },model.speed*Math.max(.28,v.condition/100)*roadWheelFactor(w,v)*roadCoolingFactor(w,v)*roadOilFactor(w,v)*roadFeedFactor(w,v)*intakeTraction(air),hz,roadBrakeFactor(w,v),energy=>wearRoadBrakes(w,v,energy),model.physics)
@@ -241,6 +242,7 @@ export function restoreRoadVehicles(w:World,scene?:Scene){
   if(!validRoadKind(v.kind)||v.locked!==undefined&&v.locked!==true||v.gloveOpen!==undefined&&v.gloveOpen!==true||v.cargoOpen!==undefined&&v.cargoOpen!==true||v.serviceOpen!==undefined&&v.serviceOpen!==true)throw Error('Неизвестный тип автомобиля '+v.kind)
   const model=roadPrototype(v.kind),bounds=model.bounds,rear=model.seats.length-2
   if(typeof v.id!=='string'||!new RegExp('^road/'+v.kind+'/[1-9][0-9]?$').test(v.id)||ids.has(v.id)||![v.x,v.y,v.yaw,v.speed,v.condition,v.fuelMl,v.revision].every(Number.isFinite)||!onMap(scene,v,radius(v))||v.level!==0||!Number.isSafeInteger(v.revision)||v.revision<0||!Number.isInteger(v.condition)||v.condition<0||v.condition>100||!Number.isInteger(v.fuelMl)||v.fuelMl<0||v.fuelMl>model.tank||v.fuelRemainder!==undefined&&(!Number.isFinite(v.fuelRemainder)||v.fuelRemainder<0||v.fuelRemainder>=1)||v.feedLocked!==undefined&&v.feedLocked!==true||v.electricalLocked!==undefined&&v.electricalLocked!==true||v.heatLocked!==undefined&&v.heatLocked!==true||v.oilLocked!==undefined&&v.oilLocked!==true||typeof v.driver!=='string'||typeof v.passenger!=='string'||rear>0&&(!Array.isArray(v.rearPassengers)||v.rearPassengers.length!==rear||!v.rearPassengers.every(id=>typeof id==='string'))||rear===0&&v.rearPassengers!==undefined)throw Error('Повреждён транспорт '+v.id)
+  if(!validFuelLine(v.fuelLine))throw Error('Некорректная топливная линия '+v.id)
   if(!validRoadDoorState(v))throw Error('Повреждены боковые двери '+v.id)
   if(v.locked&&(roadCount(v)||Math.abs(v.speed)>.05||v.serviceOpen||v.gloveOpen||v.cargoOpen&&model.cargo.bedEnd===undefined))throw Error('Повреждён запертый автомобиль '+v.id)
   if(v.gloveOpen&&(roadCount(v)||Math.abs(v.speed)>.05))throw Error('Повреждён открытый бардачок '+v.id)

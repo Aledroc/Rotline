@@ -1,3 +1,4 @@
+import {fuelLinePrice} from '../worldgen/fuel-line.ts'
 import {vanCrankPrompt} from '../worldgen/van-control.ts'
 import {reachableVanHeadlight,vanHeadlightSwitchReach} from '../inventory/van-headlight-service.ts'
 import {vanHeadlightOptions} from '../interiors/actions.ts'
@@ -95,7 +96,9 @@ export function quickOptions(w:World,id:string,view:InventoryView|undefined,hood
    const filter:QuickOption={id:'road-oil-filter',icon:'hood',label:'Фильтр · '+oil.filter+'%',detail:spare?'Заменить на '+Math.floor(spare.v.durability)+'% · масло не восполняется':oil.filter<35?'Повреждён · течь масла':'Установленный масляный фильтр',reason:filterReason,action:!filterReason&&spare?item(spare,'UseItem',oil.replace):undefined}
    const pour:QuickOption={id:'road-oil-pour',icon:'can',label:'Долить масло',detail:fluid?'Из своей тары '+fuelLitres(fluid.v.fluid!.ml)+' л · до 1 л за действие':'В бак из личной тары',reason:pourReason,action:!pourReason&&fluid?item(fluid,'UseItem',oil.pour):undefined}
    const repair:QuickOption={id:'road-engine-repair',icon:'hood',label:'Двигатель · '+oil.engine+'%',detail:'+14% не выше 85% · 1 прокладка, 1 смазка, 250 мл масла',reason:repairReason,action:!repairReason&&gasket?item(gasket,'UseItem',oil.repair):undefined}
-   return {title:roadVehicleLabel(road).toUpperCase()+' · СМАЗКА',subtitle:'Масло '+fuelLitres(oil.oilMl)+' / '+fuelLitres(oil.capacityMl)+' л · Давление '+oil.pressure+'%',options:[back,filter,pour,repair]}
+   const line=service?.fuelLine,tube=owned.find(x=>x.v.definitionId==='salvage_13'&&x.v.durability>0&&x.v.count>=fuelLinePrice.tube),fastener=owned.some(x=>x.v.definitionId==='salvage_12'&&x.v.durability>0&&x.v.count>=fuelLinePrice.fastener),lineReason=hot??(!line?'Читаем топливную линию':line.condition>=fuelLinePrice.condition?'Линия герметична':!tube||!fastener||!wrench?'Нужны трубка, крепёж и ключ':p.carry.hands>=2?'Освободите руки':undefined)
+   const lineAction:QuickOption={id:'road-fuel-line',icon:'can',label:'Топливная линия · '+(line?.condition??'—')+'%',detail:line?.rate?'Течь '+line.rate+' мл/с даже на стоянке · ремонт 12 с':'Ремонт линии · остаток топлива не восстанавливается',reason:lineReason,action:!lineReason&&tube&&line?item(tube,'UseItem',line.option):undefined}
+   return {title:roadVehicleLabel(road).toUpperCase()+' · ЖИДКОСТИ И МОТОР',subtitle:'Масло '+fuelLitres(oil.oilMl)+' / '+fuelLitres(oil.capacityMl)+' л · Давление '+oil.pressure+'%',options:[back,filter,pour,repair,lineAction]}
   }
   if(road.serviceOpen&&here&&!service)electrical.push(unavailable('Пуск и подача','hood','road-service','Читаем реальные детали…'))
   if(road.serviceOpen&&service&&here){
@@ -113,7 +116,7 @@ export function quickOptions(w:World,id:string,view:InventoryView|undefined,hood
    }
    electrical.push({id:'road-electrical-page',icon:'hood',label:'Пуск и подача',detail:'АКБ · стартер · ремень · свечи · насос',action:{kind:'road-service-page',page:{vehicle:road.id,section:'electrical'}}})
    if(cooling)electrical.push({id:'road-cooling-page',icon:'can',label:'Охлаждение и впуск',detail:'Мотор '+cooling.tempC+' °C · ОЖ '+fuelLitres(cooling.coolantMl)+' / '+fuelLitres(cooling.capacityMl)+' л',action:{kind:'road-service-page',page:{vehicle:road.id,section:'cooling'}}})
-   if(oil)electrical.push({id:'road-oil-page',icon:'can',label:'Масло и мотор',detail:'Масло '+fuelLitres(oil.oilMl)+' л · Двигатель '+oil.engine+'%',action:{kind:'road-service-page',page:{vehicle:road.id,section:'oil'}}})
+   if(oil)electrical.push({id:'road-oil-page',icon:'can',label:'Жидкости и мотор',detail:'Масло '+fuelLitres(oil.oilMl)+' л · Двигатель '+oil.engine+'%',action:{kind:'road-service-page',page:{vehicle:road.id,section:'oil'}}})
    const body=service.body
    if(body&&body.condition<95){const metal=owned.find(x=>x.v.definitionId==='salvage_11'&&x.v.count>=1),fastener=owned.some(x=>x.v.definitionId==='salvage_12'&&x.v.count>=1),hammer=owned.some(x=>x.v.definitionId==='tools_01'),reason=body.hot?'Мотор горячий · дайте остыть':!metal||!fastener||!hammer||!wrench?'Нужны металл, крепёж, молоток и гаечный ключ':p.carry.hands>=2?'Освободите руки':undefined
     electrical.push({id:'road-body',icon:'hood',label:'Кузов · '+body.condition+'%',detail:'+18% не выше 95% · металл и крепёж · остальные узлы не меняются',reason,action:!reason&&metal?item(metal,'UseItem',body.option):undefined})}

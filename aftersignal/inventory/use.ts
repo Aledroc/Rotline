@@ -1,3 +1,4 @@
+import {fuelLineOption,serviceFuelLine} from './fuel-line-service.ts'
 import {vanAirOption,serviceVanAir} from './van-air-service.ts'
 import {vanFeedOption,serviceVanFeed} from './van-feed-service.ts'
 import {vanHeadlightOption,serviceVanHeadlight} from './van-headlight-service.ts'
@@ -75,6 +76,7 @@ export function applyItem(w:World,id:string,v:Thing,other:Thing|undefined,c:Requ
  if(roadRearGlassOption(c.option)){const code=serviceRoadRearGlass(w,id,v,c.option);return {code,message:code?undefined:'Конкретное заднее стекло заменено'}}
  if(roadFrontGlassOption(c.option)){const code=serviceRoadFrontGlass(w,id,v,c.option);return {code,message:code?undefined:'Конкретное лобовое стекло заменено'}}
  if(roadWindowOption(c.option)){const code=serviceRoadWindow(w,id,v,c.option);return {code,message:code?undefined:'Конкретное пассажирское стекло заменено'}}
+ if(fuelLineOption(c.option)){const code=serviceFuelLine(w,id,v,c.option);return {code,message:code?undefined:'Топливная линия герметична · израсходованы трубка и крепёж'}}
  if(roadBodyOption(c.option)){const code=serviceRoadBody(w,id,v,c.option);return {code,message:code?undefined:'Кузов восстановлен · израсходован металл и крепёж'}}
  if(roadOilOption(c.option)){const code=serviceRoadOil(w,id,v,c.option);return {code,message:code?undefined:'Система смазки автомобиля обслужена'}}
  if(roadCoolingOption(c.option)){const code=serviceRoadCooling(w,id,v,c.option);return {code,message:code?undefined:'Система охлаждения автомобиля обслужена'}}

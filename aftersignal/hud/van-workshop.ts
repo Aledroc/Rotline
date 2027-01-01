@@ -1,3 +1,4 @@
+import {fuelLinePrice} from '../worldgen/fuel-line.ts'
 import {roadHeadlightArtKey,type RoadHeadlightRead} from '../worldgen/road-headlights.ts'
 import type {InventoryView,Operation,Receipt,Request,Revision,Thing} from '../inventory/model.ts'
 import {vanHoodOpen} from '../inventory/van-hood.ts'
@@ -44,7 +45,7 @@ const groups=[
  {name:'Двигатель и электрика',keys:['engine','auto_01','auto_04','auto_05','auto_03','auto_08','auto_02','auto_09','auto_06','auto_07']},
  {name:'Ходовая часть',keys:['auto_11','wheel-fl','wheel-fr','wheel-rl','wheel-rr']},
  {name:'Кузов и стёкла',keys:['front-body','glass-left','glass-right','lamp-left','lamp-right']},
- {name:'Рабочие жидкости',keys:['garage_08','garage_10','garage_11']}
+ {name:'Рабочие жидкости',keys:['fuel-line','garage_08','garage_10','garage_11']}
 ]
 const groupKeys=new Set(groups.flatMap(g=>g.keys))
 const NS='http://www.w3.org/2000/svg'
@@ -76,6 +77,7 @@ const markers:Marker[]=[
  rect('wheel-rl',18,222,23,48,undefined),
  rect('wheel-rr',115,222,23,48,undefined),
  rect('auto_11',54,184,48,16,'ТК','M59 187v10m38-10v10'),
+ rect('fuel-line',54,205,48,13,'ТЛ'),
  rect('garage_08',51,229,54,25,'БАК','M57 235h42m-42 14h42')
 ]
 export function vanWorkshopPanel(send:(packet:object)=>void,quick:Quick,diagnose:Diagnose){
@@ -215,12 +217,12 @@ export function vanWorkshopPanel(send:(packet:object)=>void,quick:Quick,diagnose
    if(row.key==='auto_01'){const block=items.find(v=>v.definitionId==='garage_12'&&v.durability>0&&v.charge>=1);if(block){const recharge=button('Подзарядить от пускового блока · '+Math.floor(block.charge)+' заряд(а)',()=>use(block),'vehicle-action');recharge.disabled=busy||!!pending||row.canBoost===false;buttons.push(recharge)}}
    buttons.push(action('Осмотреть пуск · 3 с','van-inspect'),action('Замер мультиметром · 6 с','van-measure',!meter))
   }else if(row.key==='auto_05'||row.key==='auto_06'||row.key==='garage_11')buttons.push(action('Осмотреть охлаждение · 3 с','van-cooling'))
-  else if(['auto_02','auto_09','auto_07'].includes(row.key))buttons.push(action('Осмотреть пуск и подачу · 3 с','van-inspect'),action('Замер узлов · 6 с','van-measure',!meter))
+  else if(['auto_02','auto_09','auto_07','fuel-line'].includes(row.key))buttons.push(action('Осмотреть пуск и подачу · 3 с','van-inspect'),action('Замер узлов · 6 с','van-measure',!meter))
   else if(row.key==='front-body')buttons.push(action('Осмотреть кузов · 3 с','van-body'))
   else if(row.key==='auto_11')buttons.push(action('Осмотреть тормоза · 3 с','van-brakes'))
   else if(['engine','garage_10','auto_08'].includes(row.key))buttons.push(action('Осмотреть смазку · 3 с','van-oil'))
   const candidates=items.filter(v=>row.kind==='wheel'?v.definitionId===row.definitionId&&v.durability>0:row.kind==='part'?v.definitionId===row.key&&v.durability>0&&(row.key!=='auto_01'||v.charge>=15&&v.durability>=10)&&(!['auto_02','auto_09'].includes(row.key)||v.durability>=15&&v.durability>(row.value??0))&&(!['auto_06','auto_07'].includes(row.key)||v.durability>(row.value??0)):v.fluid?.type===row.key&&v.fluid.ml>0)
-  const thermal=(['auto_05','garage_11','auto_08','garage_10','engine','front-body','auto_02','auto_09','auto_06','auto_07'].includes(row.key))&&s.workshop!.temperature>=95
+  const thermal=(['auto_05','garage_11','auto_08','garage_10','engine','front-body','auto_02','auto_09','auto_06','auto_07','fuel-line'].includes(row.key))&&s.workshop!.temperature>=95
   for(const v of candidates){
    const label=row.kind!=='fluid'?'Установить '+Math.floor(v.durability)+'% · '+((s.sizes[v.id]?.useMs??900)/1000).toFixed(1).replace('.',',')+' с':
     'Долить '+litres(Math.min(1000,v.fluid!.ml,Math.max(0,row.maximum!-row.value!)))+' из '+definition(v.definitionId).name.toLowerCase()
@@ -241,6 +243,12 @@ export function vanWorkshopPanel(send:(packet:object)=>void,quick:Quick,diagnose
   if(row.key==='auto_06')info.append(el('span','Слабый вентилятор перегревает работающий мотор на стоянке; встречный поток воздуха при движении помогает охлаждению.','node-sub'))
   if(row.key==='auto_07')info.append(el('span','Изношенный воздушный фильтр снижает тягу и увеличивает расход топлива; мотор не блокируется.','node-sub'))
   if(row.kind==='window'){info.append(el('span','Открытое или разбитое стекло пропускает ветер и дождь. Подойдите к соответствующей двери: удерживайте E для осмотра, закрытия или замены. Нужны дверное стекло, отвёртка и ключ.','node-sub'))}
+  if(row.kind==='fuel-line'){
+   const price=fuelLinePrice,tube=items.find(v=>v.definitionId==='salvage_13'&&v.durability>0&&v.count>=price.tube),fix=items.some(v=>v.definitionId==='salvage_12'&&v.durability>0&&v.count>=price.fastener),missing=[!tube?'трубка':'',!fix?'крепёж':'',!wrench?'гаечный ключ':'',s.carry.hands>=2?'свободные руки':''].filter(Boolean)
+   info.append(el('span','Повреждённая линия теряет горючее даже при заглушённом моторе. Ремонт: трубка, крепёж и ключ. Остаток топлива не восстанавливается.','node-sub'))
+   if(missing.length)info.append(el('span','Не хватает: '+missing.join(', ')+'.','node-sub'))
+   if(tube){const b=button('Починить линию · 12 с',()=>use(tube,row.option),'vehicle-action primary');b.dataset.fuelLine=tube.id;b.disabled=busy||!!pending||!!thermal||!!missing.length||!row.option||row.value!>=price.condition;buttons.push(b)}
+  }
   if(row.kind==='body'){
    const price=frontServicePrice,metal=items.find(v=>v.definitionId==='salvage_11'&&v.durability>0&&v.count>=price.metal),fix=items.some(v=>v.definitionId==='salvage_12'&&v.durability>0&&v.count>=price.fastener),hammer=items.some(v=>v.definitionId==='tools_01'&&v.durability>0)
    const missing=[!metal?'металлолом':'',!fix?'крепёж':'',!hammer?'молоток':'',!wrench?'гаечный ключ':'',s.carry.hands>=2?'свободные руки':''].filter(Boolean)
@@ -259,7 +267,7 @@ export function vanWorkshopPanel(send:(packet:object)=>void,quick:Quick,diagnose
   if(row.kind==='part'&&row.key!=='auto_11'&&!wrench)info.append(el('span','Для замены нужен гаечный ключ.','node-sub'))
   if(thermal)info.append(el('span','Сначала дайте мотору остыть.','node-sub'))
   if(!candidates.length&&row.kind!=='engine'&&row.kind!=='body'&&row.kind!=='window'&&row.kind!=='lamp')info.append(el('span',row.kind!=='fluid'?'Нет подходящей запасной детали.':'Нет подходящей жидкости в личной таре.','node-sub'))
-  const observations=(s.alerts??[]).filter(t=>['auto_01','auto_04','auto_02','auto_09','auto_07'].includes(row.key)?t.startsWith('Осмотр фургона:')||t.startsWith('Замер фургона:'):['auto_05','auto_06','garage_11'].includes(row.key)?t.startsWith('Осмотр охлаждения:'):['engine','garage_10','auto_08'].includes(row.key)?t.startsWith('Осмотр смазки:'):row.key==='auto_11'?t.startsWith('Осмотр тормозов:'):row.key==='front-body'?t.startsWith('Осмотр кузова:'):false)
+  const observations=(s.alerts??[]).filter(t=>['auto_01','auto_04','auto_02','auto_09','auto_07','fuel-line'].includes(row.key)?t.startsWith('Осмотр фургона:')||t.startsWith('Замер фургона:'):['auto_05','auto_06','garage_11'].includes(row.key)?t.startsWith('Осмотр охлаждения:'):['engine','garage_10','auto_08'].includes(row.key)?t.startsWith('Осмотр смазки:'):row.key==='auto_11'?t.startsWith('Осмотр тормозов:'):row.key==='front-body'?t.startsWith('Осмотр кузова:'):false)
   if(observations.length)info.append(el('small','ПОСЛЕДНЕЕ НАБЛЮДЕНИЕ · '+observations.at(-1)!.replace(/^[^:]+: /,''),'observation'))
   commands.replaceChildren(...buttons)
  }
