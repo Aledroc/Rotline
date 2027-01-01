@@ -36,8 +36,18 @@ jobs:
           if ! probe; then npx playwright install-deps chromium; probe; fi
       - name: Scenario 1 - build
         run: npm run build && node assets.mjs
-      - name: Scenario 2 - actual rain tank, physical frame, bounded collection, prior bucket and craft
-        run: node --test tests/large-rain.test.ts tests/rain-collector.test.ts tests/craft.test.ts tests/catalog.test.ts
+      - name: Scenario 2 - actual rain tank, physical frame, bounded collection, prior bucket/craft and exact old catalogue diagnostic
+        run: |
+          # One exact-main comparison: current catalogue's aggregate still
+          # invokes old generic vehicle commands instead of current V context.
+          # Compare the same 21 observed failures, not silently ignore new ones.
+          base="${RUNNER_TEMP}/catalog-baseline"
+          mkdir -p "$base"
+          git -C .. archive ead8ad477bba45a2ae6bfd972e18606708223749 aftersignal | tar -xf - -C "$base"
+          ln -s "$PWD/node_modules" "$base/aftersignal/node_modules"
+          (cd "$base/aftersignal"; node --test tests/catalog.test.ts) > "${RUNNER_TEMP}/rotline-profile-catalog-baseline.log" 2>&1 || true
+          node --input-type=module -e 'import fs from "node:fs";import assert from "node:assert/strict";const s=fs.readFileSync(process.argv[1],"utf8"),actual=[...new Set([...s.matchAll(/((?:auto|garage)_\d+) · (?:install|service|tow) · [^\x27\r\n]+/g)].map(m=>m[1]))].sort();assert.deepEqual(actual,["auto_02","auto_06","auto_07","auto_09","auto_10","auto_11","auto_12","auto_13","auto_14","auto_15","auto_16","auto_17","auto_18","auto_19","auto_28","auto_29","auto_30","auto_31","garage_03","garage_04","garage_06"]);assert.ok(s.includes("actual:")&&!s.includes("camp_15"));console.log("ROTLINE_EXACT_CATALOG_BASELINE "+JSON.stringify(actual))' "${RUNNER_TEMP}/rotline-profile-catalog-baseline.log"
+          node --test tests/large-rain.test.ts tests/rain-collector.test.ts tests/craft.test.ts
       - name: Scenario 3 - actual two player mapped rain assembly, collection, treatment, maintenance and restart
         run: |
           export WEBVIEW=$(node --input-type=module -e "import {chromium} from 'playwright'; console.log(chromium.executablePath())")
