@@ -77,8 +77,8 @@ await playtest({world,port:5487,production:true},async({open})=>{
  const mapField=(await marks()).at(-1)?.zoom
  await mouse.move(640,350);await mouse.wheel(0,-100);await page.waitForTimeout(100)
  assert.equal((await starts()).length,mapStart,'map wheel stays separate')
- await kb.press('m');await page.locator('#hud:not(.mapOpen)').waitFor({state:'attached'});await page.locator('#mapPanel').waitFor({state:'hidden'});await page.locator('canvas:not(.mapPointer)').waitFor({state:'attached'})
- await mouse.wheel(0,100);const afterMapN=(await starts()).length;await waitSettled(afterMapN)
+ await kb.press('m');await page.locator('#hud:not(.mapOpen)').waitFor({state:'attached'});await page.locator('#mapPanel').waitFor({state:'hidden'});await page.waitForFunction(()=>!document.querySelector('canvas').classList.contains('mapPointer'))
+ await mouse.wheel(0,100);await waitSettled(mapStart+1)
  const afterMap=(await starts()).at(-1)
  assert(close(afterMap.from,mapField),'field zoom resumes from last actual field canvas when map closes')
  // World movement and physical obstruction remain authoritative after
