@@ -1,3 +1,4 @@
+import {removedWheel} from '../worldgen/wheel-hardware-state.ts'
 import {pressureRead,type TyrePressureRead} from './tyre-pressure-service.ts'
 import {axleOf,brakeAxleLabel,type BrakeAxle} from '../worldgen/brake-axle.ts'
 import {roadBrakeCondition,roadBrakeMount} from '../worldgen/road-brakes.ts'
@@ -30,7 +31,7 @@ export function roadWheelReach(w:World,id:string,v:RoadVehicle):WheelSlot|undefi
 }
 export type RoadWheelServiceView={vehicle:string,slot:WheelSlot,label:string,size:'S'|'M'|'L',definitionId:string,value:number,repairable:boolean,option:string,pressure:TyrePressureRead,brake?:{axle:BrakeAxle,label:string,value:number,option:string}}
 export function roadWheelServiceView(w:World,id:string):RoadWheelServiceView|undefined{
- const s=w.store,v=nearRoadVehicle(w,id);if(!s||!v)return
+ const s=w.store,v=nearRoadVehicle(w,id);if(!s||!v||removedWheel(s,v.id))return
  const k=roadWheelReach(w,id,v);if(!k)return
  const r=s.roadWheels?.[v.id],part=roadWheelPart(s,v,k);if(!r||!part)return
  const value=Math.floor(part.durability),axle=axleOf(k),brake=roadBrakeCondition(s,v,axle),brakeGen=roadBrakeMount(s,v.id,axle)?.generation
@@ -47,6 +48,7 @@ function parse(raw:unknown){
 export function serviceRoadWheel(w:World,id:string,item:Thing,raw:unknown){
  const s=w.store,p=w.players[id],ref=parse(raw);if(!s||!p||!ref)return 'NO_ACCESS'
  const v=nearRoadVehicle(w,id),r=v&&s.roadWheels?.[v.id];if(!v||v.id!==ref.id||!r||v.revision!==ref.revision||r.generation[ref.slot]!==ref.generation)return 'STALE_CONTAINER'
+ if(removedWheel(s,v.id))return 'Машина на домкрате · соберите колесо через V'
  if(roadWheelReach(w,id,v)!==ref.slot||s.items[item.id]!==item||rootOf(s,item).owner!==id||item.bound||item.keyOwner||item.durability<=0||p.carry.hands>=2&&rootOf(s,item).kind!=='hands')return 'NO_ACCESS'
  const patch=item.definitionId==='garage_06';if(!patch&&item.definitionId!==roadWheelDef(v.kind))return 'Нужна шина '+roadWheelSize(v.kind)
  flushRoadWheelWear(w,v)

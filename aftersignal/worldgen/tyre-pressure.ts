@@ -1,3 +1,4 @@
+import {damageWheelHardware} from './wheel-hardware.ts'
 import type {World} from '../sim.ts'
 import type {Thing} from '../inventory/model.ts'
 import {touch} from '../inventory/ledger.ts'
@@ -25,7 +26,7 @@ function puncture(w:World,p:Thing,contact:Position){const s=w.store;if(!s||p.dur
 export function impactTyreCorners(w:World,scene:Scene,pose:VanPose|undefined,v?:RoadVehicle){
  if(!pose||Math.abs(pose.speed)<4||pose.track)return
  const yaw=normalizeYaw(pose.yaw),dir={x:Math.cos(yaw),y:Math.sin(yaw)},size=v?roadWheelSize(v.kind):w.store?.van.tyre??'M',length=size==='L'?.39:size==='S'?.28:.34;let changed=false
- for(const slot of wheelSlots){const p=mounted(w,v,slot);if(!p||p.tyrePunctured||p.durability<=0)continue;const q=tyreContact(pose,slot,v);if(carObstruction(scene,q,dir,length,.15)==='solid'&&puncture(w,p,q))changed=true}if(changed)sync(w,v)
+ for(const slot of wheelSlots){const p=mounted(w,v,slot);if(!p)continue;const q=tyreContact(pose,slot,v);if(carObstruction(scene,q,dir,length,.15)==='solid'){damageWheelHardware(w,v,slot,pose.speed);if(puncture(w,p,q))changed=true}}if(changed)sync(w,v)
 }
 /** No arbitrary random rolls: a very worn (<=20%) actual tyre gathers stress
  * only on actual rough contact over actual travelled metres. Sample a local

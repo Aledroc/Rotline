@@ -1,3 +1,4 @@
+import {hardwareSpeedFactor} from './wheel-hardware-state.ts'
 import {pressureFactor} from './tyre-pressure-state.ts'
 import {vanPayload,payloadFuel,vanShockWeak} from './vehicle-suspension.ts'
 import {vanExhaustFactor} from './vehicle-exhaust.ts'
@@ -71,7 +72,7 @@ export function vanSpeedLimit(w:World,base:number){
  const t=weakestWheelCondition(w.store),s=w.store.van
  const tyre=Math.min(t===undefined?1:Math.max(.22,Math.min(1,t/35)),pressureFactor(weakestWheelPressure(w.store)))
  const fluids=s.coolant<500?.65:1
- return base*tyre*fluids*heatSpeedFactor(w)*oilThrottleFactor(w)*bodySpeedFactor(w)*vanFeedFactor(w)*intakeTraction(vanIntakeDeficit(w))
+ return base*tyre*hardwareSpeedFactor(w)*fluids*heatSpeedFactor(w)*oilThrottleFactor(w)*bodySpeedFactor(w)*vanFeedFactor(w)*intakeTraction(vanIntakeDeficit(w))
 }
 /** Fictional gameplay quantities, in integer ml. Fractional remainder is
  * persisted to prevent losing fuel by stepping or reconnecting at low speed. */

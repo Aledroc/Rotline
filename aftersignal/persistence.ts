@@ -1,3 +1,4 @@
+import {liftedVehicle} from './worldgen/wheel-hardware-state.ts'
 import {restoreRoadVehicles} from './worldgen/road-control.ts'
 import {type VanPassengers} from './worldgen/van-seats.ts'
 import {validateLives,disconnect} from './survival/lifecycle.ts'
@@ -180,6 +181,7 @@ dropCargo(w,w.campaign.carrier)
 // crash/reconnect never resumes velocity or keeps a disconnected driver.
 w.vanSeatRevision=Number.isSafeInteger(w.vanSeatRevision)&&w.vanSeatRevision>=0?w.vanSeatRevision:0
 restoreRoadVehicles(w,scene)
+if(w.store&&liftedVehicle(w)&&(w.driver||w.vanPassengers?.some(Boolean)||Math.abs(w.sites[1].speed??0)>.05))throw Error('Фургон на домкрате не может двигаться')
 parkVan(w)
 if(w.driver)leaveVan(w,w.driver,true)
 w.driver=''

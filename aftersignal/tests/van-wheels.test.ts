@@ -41,9 +41,9 @@ test('Targeted physical replacement requires exact real wheel reach, tools and m
  assert.deepEqual(vanStatus(w)?.wheelLooks,[0,0,0,0]);assert.ok(vanSpeedLimit(w,12)>10);assert.ok(verify(s))
 })
 test('An old aggregate remains mounted at the same condition after one migration; no extra portable spares or refreshed wheels on reload',()=>{
- const {w,s}=ward(2),ids=Object.values(s.van.wheels!),base=s.roots['van/installed']
+ const {w,s}=ward(2),ids=[...Object.values(s.van.wheels!),...Object.values(s.van.hardware!.hubs),...Object.values(s.van.hardware!.rims)],base=s.roots['van/installed']
  for(const id of ids){base.contents=base.contents.filter(x=>x!==id);delete s.items[id]}
- delete s.van.wheels;delete s.van.wheelGeneration;delete s.van.wheelMin;delete s.van.wheelWear
+ delete s.van.hardware;delete s.van.wheels;delete s.van.wheelGeneration;delete s.van.wheelMin;delete s.van.wheelWear
  assert.equal(vanWheelLooks(s),undefined)
  const old=issue(s,base,'auto_15');old.durability=24;old.maxDurability=78;s.equipment.auto_15=old.id
  const back=restore(JSON.parse(JSON.stringify(w)),'training',scene),b=back.store!

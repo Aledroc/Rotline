@@ -28,7 +28,7 @@ await playtest({world:w,port:5383,production:true},async({open,read,restart})=>{
  assert.ok(!a.inventory.items.some(v=>v.id===old.id));assert.ok(!b.inventory?.workshop)
  assert.equal(await panel.locator('.part-group').count(),4)
  assert.equal(await panel.locator('[data-marker]').count(),30)
- assert.equal(await panel.locator('[data-part]').count(),30)
+ assert.equal(await panel.locator('[data-part]').count(),38)
  assert.equal(await panel.locator('[data-part="auto_04"] .part-status').textContent(),'Критично')
  await panel.locator('[data-marker="auto_04"]').click()
  assert.equal(await panel.locator('[data-part="auto_04"]').getAttribute('aria-pressed'),'true')

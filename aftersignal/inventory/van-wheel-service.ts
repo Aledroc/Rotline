@@ -1,3 +1,4 @@
+import {removedWheel} from '../worldgen/wheel-hardware-state.ts'
 import type {World} from '../sim.ts'
 import type {Thing} from './model.ts'
 import {flushWheelWear,syncWheelCondition,wheelAt,wheelDef,wheelLabel,type WheelSlot} from '../worldgen/van-wheels.ts'
@@ -15,13 +16,14 @@ const token=(w:World,k:WheelSlot,g:number)=>contextId('van-wheel-physical',seatR
 export const vanWheelOption=(v:unknown)=>typeof v==='string'&&v.startsWith('["van-wheel-physical",')
 export type VanWheelView={slot:WheelSlot,label:string,size:'S'|'M'|'L',definitionId:string,value:number,repairable:boolean,option:string,pressure:TyrePressureRead}
 export function vanWheelView(w:World,id:string):VanWheelView|undefined{
- const s=w.store,k=vanShockReach(w,id);if(!s||!k)return
+ const s=w.store,k=vanShockReach(w,id);if(!s||!k||removedWheel(s,'van'))return
  const part=wheelAt(s,k),g=s.van.wheelGeneration?.[k];if(!part||g===undefined)return
  return {slot:k,label:wheelLabel[k],size:s.van.tyre,definitionId:wheelDef(s),value:Math.floor(part.durability),repairable:part.durability>0&&(!!part.tyrePunctured||part.durability<Math.min(85,part.maxDurability??100)),option:token(w,k,g),pressure:pressureRead(w,undefined,k,part,g)}
 }
 /** Actual native corner, not the former arbitrary bonnet or weakest slot. */
 export function wheelService(w:World,id:string,v:Thing,option?:string){
  const s=w.store,p=w.players[id],k=vanShockReach(w,id);if(!s||!p||!k||!vanWheelOption(option)||!s.van.wheelGeneration)return 'NO_ACCESS'
+ if(removedWheel(s,'van'))return 'Фургон на домкрате · соберите колесо через V'
  if(token(w,k,s.van.wheelGeneration[k])!==option)return 'STALE_CONTAINER'
  if(s.items[v.id]!==v||rootOf(s,v).owner!==id||v.bound||v.keyOwner||v.durability<=0||p.carry.hands>=2&&rootOf(s,v).kind!=='hands')return 'NO_ACCESS'
  const patch=v.definitionId==='garage_06';if(!patch&&v.definitionId!==wheelDef(s))return 'Нужна шина '+s.van.tyre

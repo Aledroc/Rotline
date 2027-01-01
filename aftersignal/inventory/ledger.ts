@@ -1,3 +1,4 @@
+import {validRoadHardware,validVanHardware} from '../worldgen/wheel-hardware.ts'
 import {validTyrePressure} from '../worldgen/tyre-pressure-state.ts'
 import {validRoadShocks,validVanShocks} from '../worldgen/vehicle-suspension.ts'
 import {validRoadMufflers,validVanMuffler} from '../worldgen/vehicle-exhaust.ts'
@@ -291,6 +292,7 @@ export function verify(s:Ledger){
  }
  for(const [id,b] of Object.entries(s.roots))walk(b,id,0)
  if(seen.size!==Object.keys(s.items).length+Object.keys(s.roots).length)throw Error('Предмет без владельца')
+ if(!validVanHardware(s)||!validRoadHardware(s))throw Error('Некорректные ступицы и диски')
  if(!validInstalledWheels(s))throw Error('Некорректные установленные колёса')
  if(!validOilState(s))throw Error('Некорректное состояние двигателя')
  if(!validBrakeState(s))throw Error('Некорректное состояние тормозов')

@@ -3968,5 +3968,25 @@
     "source": "tools/draw-items.mjs",
     "rights": "original",
     "sha256": "2cd22b6a80a0010c9b645bda18f63f0e6e45e92d722ce5d107be567d2635b5da"
+  },
+  "assets/svg/items/auto_30/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "2b16d663547dcad50dca7f1cd61291d23b709843b404f8fcb26a8528509ff892"
+  },
+  "assets/svg/items/auto_30/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "68702fb811af1800e88d33054dd719bf9d0c745ec81800ada7aa8a95849e273c"
+  },
+  "assets/svg/items/auto_31/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "f8bab672d2f5a2cae7335d38d84d6cd2ce2cba972815540f01624a5e7a71d7d7"
+  },
+  "assets/svg/items/auto_31/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "08f538f0827fef68f102b7399709b471ad091d5ca69593de92850507f94727b3"
   }
 }

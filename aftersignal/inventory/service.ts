@@ -151,6 +151,7 @@ export function garage(w:World,id:string,v:Thing,option?:string):string|undefine
   van.diesel+=amount
   return ''
  }
+ if(w.geo&&['auto_13','auto_17','auto_30','auto_31'].includes(d.id))return 'Подойдите к нужному колесу · V: ступица и диск на домкрате'
  if(w.geo&&(d.tag==='auto'&&d.number>=14&&d.number<=16||['garage_03','garage_05','garage_06'].includes(d.id)))return 'Подойдите к нужному колесу · V: шина, давление и ремонт'
  if(!at(w,id,1)||w.driver)return 'Нужен остановленный фургон рядом'
  if(w.geo&&vanLocked(w)&&!(v.fluid?.type==='garage_08'||d.id==='auto_11'||d.tag==='auto'&&d.number>=14&&d.number<=16||d.id==='garage_06'||d.action==='tow'))return 'Фургон заперт · откройте капот из доступного салона'

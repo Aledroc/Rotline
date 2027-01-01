@@ -1,3 +1,5 @@
+import {hubPart,rimPart} from '../worldgen/wheel-hardware.ts'
+import {removedWheel} from '../worldgen/wheel-hardware-state.ts'
 import {tyrePressure,tyrePressureBand} from '../worldgen/tyre-pressure-state.ts'
 import {vanShock,vanPayload} from '../worldgen/vehicle-suspension.ts'
 import {vanMuffler,vanExhaustFactor,engineHearingBase} from '../worldgen/vehicle-exhaust.ts'
@@ -23,7 +25,7 @@ import {engineHealth,oilFilter,oilPressure,oilLeakRate,oilFailure} from '../worl
 import {batteryFailure,beltCondition,batteryCapacity} from '../worldgen/van-electrical.ts'
 import {wheelSlots,wheelAt,wheelLabel,wheelDef} from '../worldgen/van-wheels.ts'
 import {definition,catalog} from './catalog.ts'
-export type WorkshopRow={key:string,label:string,kind:'part'|'wheel'|'fluid'|'engine'|'body'|'window'|'lamp'|'fuel-line'|'muffler'|'shock'|'brake',lit?:boolean,definitionId?:string,option?:string,repairCap?:number,open?:boolean,canBoost?:boolean,value?:number,maximum?:number,charge?:string,payloadPct?:number,pressureBand?:string,punctured?:boolean,symptom?:string}
+export type WorkshopRow={key:string,label:string,kind:'part'|'wheel'|'fluid'|'engine'|'body'|'window'|'lamp'|'fuel-line'|'muffler'|'shock'|'brake'|'hardware',lit?:boolean,definitionId?:string,option?:string,repairCap?:number,open?:boolean,canBoost?:boolean,value?:number,maximum?:number,charge?:string,payloadPct?:number,pressureBand?:string,punctured?:boolean,symptom?:string}
 export type VanWorkshopView={headlights?:RoadHeadlightRead,rows:WorkshopRow[],temperature:number,blocked:boolean}
 /** Inventory view contains only the current local hood readout, not a remote
  * installed root. Physical parts remain inaccessible to arbitrary transfers. */
@@ -54,9 +56,10 @@ export function vehicleWorkshopView(w:World,id:string):VanWorkshopView|undefined
  }
  const wheels:WorkshopRow[]=wheelSlots.map(slot=>{
   const part=wheelAt(s,slot),value=part?Math.ceil(part.durability):undefined
-  return {key:'wheel-'+slot,label:wheelLabel[slot]+' · '+v.tyre,kind:'wheel',definitionId:wheelDef(s),pressureBand:part?(part.durability<=0?'Разрушена':tyrePressureBand(tyrePressure(part))):undefined,punctured:!!part?.tyrePunctured,value,
-   symptom:value===undefined?'Неизвестно':value===0?'Разрушено':value<35?'Снижает скорость':undefined}
+  return {key:'wheel-'+slot,label:wheelLabel[slot]+' · '+v.tyre,kind:'wheel',definitionId:wheelDef(s),pressureBand:part?(part.durability<=0?'Разрушена':tyrePressureBand(tyrePressure(part))):removedWheel(s,'van')===slot?'Колесо снято':undefined,punctured:!!part?.tyrePunctured,value,
+   symptom:value===undefined?removedWheel(s,'van')===slot?'Снято · домкрат':'Неизвестно':value===0?'Разрушено':value<35?'Снижает скорость':undefined}
  })
+ if(v.hardware)for(const slot of wheelSlots){const hub=hubPart(s,'van',slot),rim=rimPart(s,'van',slot,v.tyre),label=wheelLabel[slot].toLocaleLowerCase('ru');rows.push({key:'hub-'+slot,label:'Ступица · '+label,kind:'hardware',value:hub?Math.floor(hub.durability):undefined,symptom:hub&&hub.durability<35?'Ограничение скорости':undefined},{key:'rim-'+slot,label:'Диск · '+label,kind:'hardware',value:rim?Math.floor(rim.durability):undefined,symptom:!rim?'Снят · домкрат':rim.durability<35?'Деформация · ограничение скорости':undefined})}
  if(v.shocks)for(const slot of wheelSlots){const p=vanShock(s,slot);if(p)rows.push({key:'shock-'+slot,label:'Амортизатор · '+wheelLabel[slot].toLocaleLowerCase('ru'),kind:'shock',value:Math.floor(p.durability),symptom:p.durability<65?'Неустойчива на неровностях':undefined})}
  const brakes:WorkshopRow[]=(['front','rear'] as const).map(axle=>{const n=brakeCondition(s,axle);return {key:'brake-'+axle,label:axle==='front'?'Передние тормоза':'Задние тормоза',kind:'brake',value:n===undefined?undefined:clamp(n),symptom:n!==undefined&&n<65?'Удлинён тормозной путь · общее усилие '+Math.round(brakeFactor(w)*100)+'%':undefined}})
  rows.splice(known.length-1,0,{key:'engine',label:'Двигатель',kind:'engine',value:Math.floor(engineHealth(w)),symptom:oilFailure(w)==='engine'?'Не запускается':engineHealth(w)<65?'Ограничивает скорость':undefined},...wheels,...vanWindowSides.map(side=>{const row=vanWindowRead(w,side);return {key:'glass-'+side,label:vanWindowLabel[side],kind:'window' as const,open:row.open,value:row.condition,symptom:row.condition===0?'Разбито':row.open?'Открыто · ветер':row.condition<65?'Трещины':undefined}}),{key:'front-body',label:'Передняя часть кузова',kind:'body',value:Math.floor(frontBody(w)),symptom:bodySpeedFactor(w)<1?'Ограничение скорости '+Math.round(bodySpeedFactor(w)*100)+'%':undefined},...brakes)

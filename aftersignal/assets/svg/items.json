@@ -4336,6 +4336,28 @@
    ],
    "icon": "assets/svg/items/auto_29/icon/main.svg",
    "floor": "assets/svg/items/auto_29/floor/main.svg"
+  },
+  "auto_30": {
+   "index": 392,
+   "material": "auto",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/auto_30/icon/main.svg",
+   "floor": "assets/svg/items/auto_30/floor/main.svg"
+  },
+  "auto_31": {
+   "index": 393,
+   "material": "auto",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/auto_31/icon/main.svg",
+   "floor": "assets/svg/items/auto_31/floor/main.svg"
   }
  }
 }

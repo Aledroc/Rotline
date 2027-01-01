@@ -341,6 +341,13 @@ export function layers(d){
    P('M22 25Q25 21 31 21L46 18L51 24L53 34Q54 38 49 40L28 47Q24 49 21 43Z',rim,ink,1.3)+P('M21 36L51 28L53 34L26 44Z','#76868a',ink,1.1),
    L('M27 26L46 21M29 30L49 25',white,1.5)+L('M24 22L28 47M45 18L50 41',dark,1.6)+R(51,21,6,5,1,dark))
  }
+ if(tag==='auto'&&(n===30||n===31)){
+  // Smaller pressed steel compact rim and a deeper heavy wheel. Native
+  // game ink, cool steel and centre plate; different real bolt silhouettes.
+  const small=n===30,r=small?22:27,inner=small?17:21,bolts=small?4:8,hub=small?5:7
+  return three(C(32,32,r,dark,ink,2.4),C(32,32,r-3,steel,ink,1.4)+C(32,32,inner,small?'#a1aca4':'#798a8b',ink,1.2)+C(32,32,hub+3,dark,ink,1.4),
+   repeat(bolts,i=>G('rotate('+(i*360/bolts)+' 32 32)',small?P('M29 12L35 12L36 19L32 22L28 19Z',dark,ink,1)+C(32,24,1.6,rim,ink,1):R(29,8,6,9,1,dark,ink,1.1)+C(32,21,2.1,rim,ink,1)))+C(32,32,hub,steel,ink,1.1)+L('M28 30L36 30',white,1.2))
+ }
  if(id==='auto_01'||id==='power_05')return battery(id==='auto_01')
  if(tag==='drink')return bottle(n<=2?blue:n===6?white:color,n===2||n===6)
  if(id==='clinic_05')return caseBox('#73958b',true)
