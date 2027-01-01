@@ -365,7 +365,7 @@ const choosePartyRegion=(key:string)=>{
  void rules.refresh()
 }
 const party=partyPanel(id,selected,()=>safeProofTransport(location.protocol,location.hostname)?deviceProof(id,localStorage,bytes=>crypto.getRandomValues(bytes)):undefined,
- choosePartyRegion,()=>!!ws&&ws.readyState===1&&!$('hud').hidden,packet=>{if(ws?.readyState===1)ws.send(JSON.stringify(packet))})
+ choosePartyRegion,()=>!!ws&&ws.readyState===1&&!$('hud').hidden,packet=>{if(ws?.readyState===1)ws.send(JSON.stringify(packet))},key=>known(key)?.name||(key===TRAINING?'Зелёная лампа':identify(key)?'Район '+key.replace(/^osm-/,''):regions[key]?.name??key))
 $('partyEntry').onclick=()=>party.open()
 const field=fieldHud($('fieldVitals'),$('fieldNav'),bindings,openFieldPanel)
 // The existing server accepts one route request per three simulation ticks.
@@ -440,8 +440,8 @@ window.addEventListener('pageshow',()=>{pageLeaving=false})
 $('enter').onclick=async()=>{
  const enter=$('enter') as HTMLButtonElement
  if(enter.disabled)return
- if(party.mismatch()){$('info').textContent='Группа находится в другом районе. Выберите её район или покиньте группу.';party.open();return}
  enter.disabled=true;enter.textContent='Готовим район…'
+ const partyProblem=await party.beforeEntry();if(partyProblem||party.mismatch()){enter.disabled=false;enter.textContent='Войти в мир  →';$('info').textContent=partyProblem||'Группа находится в другом районе. Выберите её район или покиньте группу.';party.open(false);return}
  if(location.protocol&&!rules.ready()&&!await rules.refresh()){
   enter.disabled=false;enter.textContent='Войти в мир  →'
   $('info').textContent='Условия недоступны. Проверьте район и соединение.'

@@ -145,9 +145,12 @@ body.large #mapHover{font-size:15px}
 #partyWindow button.primary{width:100%;background:#d4b77f;color:#263323;border-color:#e3c892;margin:0 0 10px}
 #partyWindow button:disabled{opacity:.55}
 #partyWindow .party-content label,#partyWindow .party-content small{font:600 12px/1.2 Arial;color:#dabc86}
-#partyMembers{display:grid;gap:4px;margin:8px 0}
-#partyMembers .party-member{display:flex;justify-content:space-between;gap:9px;background:#263e30;border-left:2px solid #9ab78b;padding:6px 8px;font:13px/1.2 Arial;color:#d5dfbd}
-#partyMembers .party-member[data-online=false]{border-left-color:#7c7c61;color:#aeb7a3}
+#partyWindow .party-roster{display:grid;gap:4px;margin:8px 0;max-height:34vh;overflow:auto}
+#partyWindow .party-region{display:block;color:#edd6a0;font:700 15px/1.3 Arial;margin-bottom:8px}
+#partyWindow .party-time{color:#dabc86;font:600 13px/1.3 Arial;margin:5px 0 9px}
+#partyInviteBlock{margin:8px 0 12px}
+#partyWindow .party-member{display:flex;justify-content:space-between;gap:9px;background:#263e30;border-left:2px solid #9ab78b;padding:6px 8px;font:13px/1.2 Arial;color:#d5dfbd}
+#partyWindow .party-member[data-online=false]{border-left-color:#7c7c61;color:#aeb7a3}
 #partyNotice{color:#dbbe89!important;min-height:1.3em}
 #earth #landingStatus{font:600 13px/1.3 Arial;color:#e6cd98;background:#314737;border-left:3px solid #c5a66e;padding:7px}
 
