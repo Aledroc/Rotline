@@ -36,14 +36,14 @@ jobs:
           if ! probe; then npx playwright install-deps chromium; probe; fi
       - name: Scenario 1 - build
         run: npm run build && node assets.mjs
-      - name: Scenario 2 - one focused native physical solar source, finite battery, shade/weather and restart
-        run: node --test tests/base-solar.test.ts
-      - name: Scenario 3 - actual native solar module deployment, peer attachment, charge and restart
+      - name: Scenario 2 - one actual OSM physical survivor, escort, spare bed and neighbor consequence
+        run: node --test tests/fourth-bed.test.ts
+      - name: Scenario 3 - actual survivor discovery, keyboard escort, bed assignment and restart
         run: |
           export WEBVIEW=$(node --input-type=module -e "import {chromium} from 'playwright'; console.log(chromium.executablePath())")
           test -x "$WEBVIEW"
           mkdir -p "${RUNNER_TEMP}/rotline-screens"
-          NODE_ENV=production ROTLINE_OSM_ENDPOINT=off MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-base-solar-browser.mjs
+          NODE_ENV=production ROTLINE_OSM_ENDPOINT=off MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-fourth-bed-browser.mjs
       - name: Preserve tracked development source for recovery
         run: git -C .. archive --format=zip --output="${RUNNER_TEMP}/rotline-source.zip" HEAD aftersignal AGENTS.md .agents/skills
       - uses: actions/upload-artifact@v4

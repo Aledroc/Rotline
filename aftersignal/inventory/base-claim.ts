@@ -30,11 +30,11 @@ function reachable(w:World,s:Scene,f:Interior,a:Position,b:Position){
  return !!path&&path.every((q,i)=>!i||traversable(s,w,path[i-1],q,'unlocked'))
 }
 type BedPoint={id:string,room:string,stand:Position}
-function bedroom(f:Interior,w:World,room:string){
+export function bedroom(f:Interior,w:World,room:string){
  const z=f.zones.find(v=>v.id===room),door=z?.door&&f.walls.find(v=>v.id===z.door)
  return !!z&&!z.open&&!!door&&door.kind==='door'&&!w.geo?.changes[door.id]?.broken
 }
-function eligibleBeds(w:World,s:Scene,f:Interior,p:Plan):BedPoint[]{
+export function eligibleBeds(w:World,s:Scene,f:Interior,p:Plan):BedPoint[]{
  const result:BedPoint[]=f.fixtures.filter(v=>v.kind==='cot'&&!w.geo?.changes[v.id]?.broken&&bedroom(f,w,v.room)).map(v=>({id:v.id,room:v.room,stand:v.stand}))
  // A real portable bed qualifies too, without fabricating a rare authored
  // furniture fixture. Scanned only when a player explicitly claims/inspects.

@@ -76,6 +76,7 @@ import {type IndoorHero} from './interiors/model.ts'
 import {weapon,beginReload,interrupt,advanceReload,stripWeapon} from './reload.ts'
 import {campaign,mission,missionAction,updateCampaign,hour} from './campaign.ts'
 import {prepareResident} from './community/resident.ts'
+import {prepareFourthBed,rescueBedReserved,type RescuePublic} from './community/fourth-bed.ts'
 import {regions,layout} from './regions.ts'
 import {intersection} from './geometry.ts'
 import {bindScene,carFits,onMap,change,doorwayFree,isOpen,nearbyDoor,planAt,sceneOf,setOpen,siteFor,traversable,newVisionMemo,
@@ -114,7 +115,7 @@ export type Mob=Position & {
  hp:number,cool:number,uid?:string,remains?:string,origin?:Origin,lootRoot?:string,populationGroup?:string,populationSlot?:number,remoteGoal?:GroupGoal,remoteConsumed?:number,form?:Form,appearanceForm?:Form,rushUntil?:number,rushReady?:number,callAt?:number,callReady?:number,bashing?:boolean,doorAttack?:{id:string,hitAt:number},grasp?:Grasp,grab?:{target:string,locked:boolean},arms?:[number,number],legs?:[number,number],fallUntil?:number,stagger?:number,heardSeq?:number,heard?:Position & {until:number,seq:number,gate?:string,cost?:number,loss?:number,nextLevel?:number,steps?:SoundStep[],finishPortal?:SoundStep},sight?:Sight,strike?:{start:number,target:string,x:number,y:number,hit:boolean}
 }
 export function fresh(){
- return {rules:defaultRules(''),settlement:settlement(),blood:undefined as (Position & {at:number})[]|undefined,fires:undefined as Position[]|undefined,nextMob:0,traces:[] as Trace[],insights:undefined as Insight|undefined,lost:{} as Record<string,Position>,store:undefined as Ledger|undefined,drops:[] as GroundItem[],exchange:0,offers:[] as {from:string,to:string,item:string,instance?:string,itemRev?:number,until:number,serial:number}[],campaign:campaign(),region:"",version:cfg.version,t:0,players:{} as Record<string,ReturnType<typeof hero>>,profileProofs:undefined as Record<string,string>|undefined,driver:'',roadVehicles:undefined as RoadVehicle[]|undefined,towLinks:undefined as TowRead[]|undefined,vanPassengers:undefined as VanPassengers|undefined,vanSeatRevision:0,fixed:false,vehicleStatus:undefined as VanStatus|undefined,power:false,sent:false,caseTaken:false,stored:false,spoiled:false,cold:18000,charge:0,fridge:false,lamps:false,radio:false,
+ return {rules:defaultRules(''),settlement:settlement(),blood:undefined as (Position & {at:number})[]|undefined,fires:undefined as Position[]|undefined,nextMob:0,traces:[] as Trace[],insights:undefined as Insight|undefined,lost:{} as Record<string,Position>,store:undefined as Ledger|undefined,drops:[] as GroundItem[],exchange:0,offers:[] as {from:string,to:string,item:string,instance?:string,itemRev?:number,until:number,serial:number}[],campaign:campaign(),fourthBed:undefined as RescuePublic|undefined,region:"",version:cfg.version,t:0,players:{} as Record<string,ReturnType<typeof hero>>,profileProofs:undefined as Record<string,string>|undefined,driver:'',roadVehicles:undefined as RoadVehicle[]|undefined,towLinks:undefined as TowRead[]|undefined,vanPassengers:undefined as VanPassengers|undefined,vanSeatRevision:0,fixed:false,vehicleStatus:undefined as VanStatus|undefined,power:false,sent:false,caseTaken:false,stored:false,spoiled:false,cold:18000,charge:0,fridge:false,lamps:false,radio:false,
  geo:undefined as GeoState|undefined,population:undefined as Population|undefined,projectiles:[] as Projectile[],
  sites:data.sites.map((s,i):GeoSite=>({x:s.xM,y:s.yM,id:s.id,open:false,empty:false,...(i===1?{yaw:0,speed:0}:{})})),
  dead:[] as Remains[],
@@ -441,7 +442,7 @@ export function answer(w:World,id:string,serial:number,accept:boolean){
 }
 export function bed(w:World){return sceneOf(w)?.map.cot??{x:w.sites[0].x+3,y:w.sites[0].y+3}}
 export function canSleep(w:World,p:Hero){
- const portable=bedAt(w,p),site=portable?dist(p,portable)<=.4&&!Object.values(w.players).some(other=>other!==p&&other.online&&other.wake>0&&bedAt(w,other)?.id===portable.id)&&(sheltered(w,p)||conditions(w).rain<.35):withinReach(w,p,bed(w),2.4)||!!usableBed(w,p)||!!tentAt(w,p)
+ const portable=bedAt(w,p),site=portable?!rescueBedReserved(w,portable.id)&&dist(p,portable)<=.4&&!Object.values(w.players).some(other=>other!==p&&other.online&&other.wake>0&&bedAt(w,other)?.id===portable.id)&&(sheltered(w,p)||conditions(w).rain<.35):withinReach(w,p,bed(w),2.4)||!!usableBed(w,p)||!!tentAt(w,p)
  return p.hp>0&&!p.vital.drag&&site&&!p.body.some(b=>b.loss)&&p.food>5&&p.water>5&&
  !w.mobs.some(z=>dist(z,p)<10&&visible(w,z,p))&&!w.campaign.carrier
 }
@@ -1047,6 +1048,7 @@ export function district(key:string,scene?:Scene,rules?:Rules){
   if(rules)preparePopulation(w)
   w.mobs.forEach(z=>populate(w,z,startingPlaces.get(z)!))
   prepareResident(w)
+  prepareFourthBed(w)
   return w
  }
  if(!key){checkLots(w);return w}

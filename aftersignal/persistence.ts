@@ -15,6 +15,7 @@ import {restoreInventory} from './inventory/state.ts'
 import {weapon} from './reload.ts'
 import {campaign,dropCargo} from './campaign.ts'
 import {prepareResident} from './community/resident.ts'
+import {prepareFourthBed} from './community/fourth-bed.ts'
 import {cfg,body,needs,checkLots,type World} from './sim.ts'
 import {validateProfileProofs} from './network/profile-auth.ts'
 import {LEGACY_INTERIOR_VERSION,validInteriorVersion} from './interiors/model.ts'
@@ -204,6 +205,8 @@ w.lamps??=false
 w.region??=''
 checkLots(w)
 restoreInventory(w)
+delete w.fourthBed
+prepareFourthBed(w)
 validateBaseClaimWorld(w,scene)
 validateWindowStocks(w)
 validateTowWorld(w,scene)

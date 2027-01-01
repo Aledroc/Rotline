@@ -43,6 +43,7 @@ import {journal} from './characters/journal.ts'
 import {jobs,defaultLook} from './characters/catalog.ts'
 import {cameraTurn,paintPerson} from './characters/rig.ts'
 import {residentAt,residentActivity,residentWork,residentSpeed} from './community/resident.ts'
+import {rescueActivity,rescueSpeed} from './community/fourth-bed.ts'
 import {inventoryPanel} from './inventory/panel.ts'
 import {roadWorkshopPanel} from './hud/road-workshop.ts'
 import {roadElectricalReach} from './inventory/road-electrical-service.ts'
@@ -161,6 +162,7 @@ const clinicLook={...defaultLook,build:0,face:1,hair:3,beard:0,skin:3,hairColor:
 const clinicClothes={coat:'clinic_10',shirt:'wear_02',pants:'wear_12',feet:'guard_12'}
 const residentLook={...defaultLook,build:2,face:2,hair:0,beard:2,skin:2,hairColor:5,topColor:6,pantsColor:2}
 const residentClothes={coat:'wear_07',shirt:'wear_02',pants:'wear_12',feet:'guard_10'}
+const rescueLook={...defaultLook,build:1,face:1,hair:2,beard:0,skin:3,hairColor:2,topColor:4,pantsColor:4},rescueClothes={coat:'wear_06',shirt:'wear_03',pants:'wear_11',feet:'guard_10'}
 let visibleCache=new WeakMap<object,boolean>()
 let routeFrame:{goal:ReturnType<typeof target>,names:ReturnType<typeof localNames>,f:ReturnType<typeof floorAt>,course:ReturnType<typeof guideTo>|undefined}|undefined
 function visualVisible(q:Point){
@@ -203,6 +205,7 @@ function captureVisual(){
  const resident=residentAt(w)
  if(resident&&nearby(resident)&&visualVisible(resident))items.push({key:'resident:'+resident.home,entity:resident,
   kind:'walk',maxSpeed:residentSpeed,identity:resident.home,motion:resident.motion,allowExtra:false})
+ const rescue=w.fourthBed;if(rescue&&nearby(rescue)&&visualVisible(rescue))items.push({key:'fourth-bed',entity:rescue,kind:'walk',maxSpeed:rescueSpeed,identity:'fourth-bed',motion:rescue.motion,allowExtra:false})
  const van=w.sites[1];if(van&&(inVan(w,id)||nearby(van)))items.push({key:'van',entity:van,kind:'vehicle',local:w.driver===id,maxSpeed:12,identity:w.driver,
   motion:{yaw:van.yaw??0,step:0,pace:Math.abs(van.speed??0),crouch:0}})
  for(const v of w.roadVehicles??[])if(roadSeat(w,id)?.vehicle===v||nearby(v))items.push({key:v.id,entity:v,kind:'vehicle',local:v.driver===id,maxSpeed:roadPrototype(v.kind).speed,identity:v.driver,motion:{yaw:v.yaw,step:0,pace:Math.abs(v.speed),crouch:0}})
@@ -1300,6 +1303,12 @@ function drawFrame(updateHud:boolean){
    const hidden=roofDepth.draw(c,actorRoofProjection(x,y,k),()=>{oval(x,y,k*.7,k*.28,'#10191788');body(c)})
    if(!hidden&&(dist(p,resident)<3.8||keys.has('AltLeft')))label(x,y-k*2.35,'Лев · '+(resident.talkUntil>w.t?'разговаривает':residentActivity(resident)),'#d7e6c6')
   })
+ }
+ const rescue=w.fourthBed
+ if(rescue&&dist(p,rescue)<rad&&visualVisible(rescue)){
+  const pose=renderPoint(rescue),m=pose.motion??rescue.motion,[x,y]=xy(pose.x,pose.y),turn=cameraTurn(m.yaw,angle,turns.get('fourth-bed'));turns.set('fourth-bed',turn)
+  const body=(g:CanvasRenderingContext2D)=>paintPerson(g,x,y,k*1.225*1.75,rescueLook,rescueClothes,{turn,time:w.t*.05,step:m.step,walk:Math.min(1,m.pace/rescueSpeed),crouch:m.crouch})
+  addVehicleActorMask(vehicleActorLayers,rescue,x,y,k*.9,body);queue(rescue,()=>{const hidden=roofDepth.draw(c,actorRoofProjection(x,y,k),()=>{oval(x,y,k*.7,k*.28,'#10191788');body(c)});if(!hidden&&(dist(p,rescue)<3.8||keys.has('AltLeft')))label(x,y-k*2.35,(rescue.found?'Искра':'Выживший')+' · '+rescueActivity(rescue),'#e1d3aa')})
  }
  for(const z of w.mobs)if(dist(p,z)<rad&&visualVisible(z)){
   const [x,y]=actorXY(z)

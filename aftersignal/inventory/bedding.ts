@@ -1,3 +1,4 @@
+import {rescueBedReserved} from '../community/fourth-bed.ts'
 import type {World} from '../sim.ts'
 import {beginSleep,visible} from '../sim.ts'
 import {addRoot,children,line,move,pickupHands,rootOf,touch} from './ledger.ts'
@@ -70,7 +71,7 @@ export function detachBed(w:World,id:string,v:Thing){
 }
 export function foldBed(w:World,id:string,v:Thing){
  const b=current(w,id,v);if(!b||!isBedBase(v.definitionId))return 'NO_ACCESS'
- if(occupied(w,b.pose))return 'Сначала освободите постель'
+ if(rescueBedReserved(w,b.b.id)||occupied(w,b.pose))return 'Сначала освободите постель · она может быть закреплена за дежурным'
  if(!hands(w,id,v,2))return 'NEED_HANDS'
  delete b.b.bedYaw;delete b.b.object;b.b.label='Сложенная постель'
  const list=children(w.store!,b.b);for(const x of list)delete x.bound;touch(w.store!,b.b,...list);rollDrops(w);return ''
