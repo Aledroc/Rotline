@@ -21,7 +21,7 @@ await wait(2400)
 await run('document.querySelector("#choose").click()')
 await wait(400)
 await snap('globe')
-await run('document.querySelector("#search").value="Казань";document.querySelector("#find").click();document.querySelector("#accept").click();document.querySelector("#enter").click()')
+await run('document.querySelector("#search").value="55.79, 49.12";document.querySelector("#find").click();document.querySelector("#accept").click();document.querySelector("#enter").click()')
 await wait(1200)
 console.log(await run('document.body.innerText'))
 for(let j=0;j<4;j++){

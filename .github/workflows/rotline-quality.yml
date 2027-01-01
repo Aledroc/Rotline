@@ -36,14 +36,14 @@ jobs:
           if ! probe; then npx playwright install-deps chromium; probe; fi
       - name: Scenario 1 - build
         run: npm run build && node assets.mjs
-      - name: Scenario 2 - native first-entry threat clearance and protected group admission
-        run: node --test tests/party-registry.test.ts
-      - name: Scenario 3 - actual danger-aware friend reserve warning and unchanged saved hero
+      - name: Scenario 2 - city viewport projection, provider and native boundary
+        run: node --test tests/city-tiles.test.ts
+      - name: Scenario 3 - actual city zoom/pan fixture and real bundled Krasnodar house entry
         run: |
           export WEBVIEW=$(node --input-type=module -e "import {chromium} from 'playwright'; console.log(chromium.executablePath())")
           test -x "$WEBVIEW"
           mkdir -p "${RUNNER_TEMP}/rotline-screens"
-          NODE_ENV=production ROTLINE_OSM_ENDPOINT=off MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-party-spawn-browser.mjs
+          NODE_ENV=production ROTLINE_OSM_ENDPOINT=off MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-city-browse-browser.mjs
       - name: Preserve tracked development source for recovery
         run: git -C .. archive --format=zip --output="${RUNNER_TEMP}/rotline-source.zip" HEAD aftersignal AGENTS.md .agents/skills
       - uses: actions/upload-artifact@v4

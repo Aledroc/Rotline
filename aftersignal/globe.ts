@@ -3,10 +3,12 @@ import {countries,locationKey,legacyLocationKey,nearestLand} from './earth.ts'
 import {regions} from './regions.ts'
 import {OSM,known,identify,TRAINING,terrainNames,provisional} from './worldgen/catalog.ts'
 import {citiesList,findPlaces,caption,coordinates,type LonLat} from './worldgen/places.ts'
-import {paintPreview,previewPoint} from './cartography.ts'
+import {paintPreview,previewPoint,clampPreviewCentre} from './cartography.ts'
 import {chooseLanding,landingKey,readLanding,type LandingPreview,type LandingTarget} from './worldgen/landing.ts'
 import type {XY} from './worldgen/spatial.ts'
 import {previewRequests} from './worldgen/preview-request.ts'
+import {cityMap} from './hud/city-map.ts'
+import {cityValid,type CityView} from './worldgen/city-tiles.ts'
 
 const keyPoint=(key:string):LonLat|undefined=>{
  if(key===TRAINING)return
@@ -41,7 +43,10 @@ export function globe(){
  const projection=geoOrthographic().translate([300,300]).precision(.5)
  const path=geoPath(projection,c)
  const grid=geoGraticule10()
+ let lastCity:CityView|undefined
+ const city=cityMap(q=>{city.marker(q);select(q,'',true,true)},()=>{point=city.view().point;[lon,lat]=point;scale=950;lastCity=undefined;city.hide();canvas.hidden=false;clear();draw()})
  function draw(){
+  if(city.shown())return
   if(overview){paintPreview(c,overview,quarter,zoom,centre,chosenLanding);return}
   projection.rotate([-lon,-lat]).scale(scale)
   c.clearRect(0,0,600,600)
@@ -72,10 +77,14 @@ export function globe(){
  }
  function setPreview(view?:LandingPreview){
   overview=view
+  if(view&&city.shown()){lastCity=city.view();city.hide()}
+  canvas.hidden=city.shown()
   canvas.tabIndex=view?.landings.length?0:-1
+  $('browseCity').hidden=!!view||city.shown()
   $('previewButtons').hidden=!view
-  $('zoomDistrict').hidden=!!view||!pending
-  $('mapHelp').textContent=view?'Колесо — масштаб до дома, перетаскивание — перемещение. На карте ← → выбирают здание, Home возвращает обычный старт.':help;
+  $('backEarth').textContent=view?.header.kind==='osm'?'К карте города':'К глобусу'
+  $('zoomDistrict').hidden=!!view||!pending&&!city.shown()
+  $('mapHelp').textContent=view?'Колесо — масштаб до дома, перетаскивание — перемещение. На карте ← → выбирают здание, Home возвращает обычный старт.':city.shown()?'Перемещайтесь по городу мышью или пальцем. Колесо и +/− меняют масштаб. Нажмите точку либо Enter для центра, чтобы загрузить реальный район 2 × 2 км.':help;
   $('landingStatus').hidden=!view
   const link=$('osmSourceLink') as HTMLAnchorElement;link.hidden=!view||view.header.kind!=='osm'||!!view.header.testFixture
   if(view&&view.header.kind==='osm'&&!view.header.testFixture)link.href='https://www.openstreetmap.org/#map=15/'+view.header.lat+'/'+view.header.lon
@@ -100,8 +109,8 @@ export function globe(){
   }
   const previous=readLanding(localStorage,pending)
   chosenLanding=data.landings.find(v=>v.id===previous?.id)
-  centre=chosenLanding?{...chosenLanding.near}:{x:1024,y:1024}
   zoom=chosenLanding?16:1
+  centre=clampPreviewCentre(chosenLanding?.near??{x:1024,y:1024},zoom)
   setPreview(data);landingStatus()
  }
  function queuePreview(key:string){if(previewTimer!==undefined)window.clearTimeout(previewTimer);previewTimer=window.setTimeout(()=>{previewTimer=undefined;if(pending===key)void preview(key)},220)}
@@ -161,17 +170,19 @@ export function globe(){
   if(visible)$('retryDistrict').after(snapshots)
   else $('pinlist').before(snapshots)
  }
- function clear(){
+ function clear(keepCity=false){
   request++;cancelPreview()
-  $('zoomDistrict').textContent='Приблизить район до домов'
+  if(!keepCity){city.hide();lastCity=undefined}
+  $('zoomDistrict').textContent=keepCity?'Загрузить выбранный район 2 × 2 км':'Приблизить район до домов'
   recovery(false);accept.textContent='Выбрать район →'
   pending='';notice.textContent='';$('details').textContent=''
   $('choices').replaceChildren()
   $('shore').hidden=$('synthetic').hidden=mode.hidden=terrain.hidden=$('pointTools').hidden=accept.disabled=true
   setPreview()
  }
- function select(q:LonLat,intent='',showDistrict=true){
-  clear()
+ function select(q:LonLat,intent='',showDistrict=true,keepCity=false){
+  clear(keepCity)
+  if(keepCity)city.marker(q)
   point=q;quarter=0;zoom=1;chosenLanding=undefined;centre={x:1024,y:1024}
   const coords=locationKey(q[1],q[0])
   if(!coords){
@@ -222,6 +233,13 @@ export function globe(){
  function focus(q:LonLat,key=''){
   ;[lon,lat]=q;scale=950;select(q,key)
  }
+ function browse(q:LonLat,name='',z=12){
+  if(!cityValid(q)){clear();$('place').textContent='Обзорная городская карта недоступна на этой широте';$('details').textContent='Проекция плиток заканчивается у 85°. Выберите точку на глобусе или введите координаты для настоящего района.';draw();return}
+  clear();point=q;[lon,lat]=q;scale=950
+  city.show(q,z);setPreview();city.focus()
+  $('place').textContent=name||'Карта города';$('details').textContent='Обзор OpenStreetMap для навигации. Выберите точку на карте: только затем сервер загрузит отдельный игровой район 2 × 2 км. Не весь город является одним игровым миром.'
+  $('zoomDistrict').hidden=false;$('zoomDistrict').textContent='Загрузить район в центре карты';accept.disabled=true
+ }
  function commit(key:string){
   const archive=localStorage.getItem('archivedDistrict')
   if(region&&!identify(region)&&region!==key)localStorage.setItem('archivedDistrict',region)
@@ -253,7 +271,7 @@ export function globe(){
    if(pending===key)notice.textContent=(copied?'Скопировано · ':'Код мира · ')+result.code+'\nКод показывает место на этом сервере.'
   }catch{if(pending===key)notice.textContent='Сервер отклонил запрос. Повторите позже.'}
  }
- function choose(p:typeof citiesList[number]){search.value=p.name;focus(p.point)}
+ function choose(p:typeof citiesList[number]){search.value=p.name;browse(p.point,p.name)}
  function find(){
   const value=search.value.trim()
   const coord=coordinates(value)
@@ -308,9 +326,13 @@ export function globe(){
   ;[lon,lat]=point;select(point,region===TRAINING?'':region,!!identify(region)?.dynamic)
  }
  $('synthetic').onclick=()=>select(point,identify(pending)?.mapped?locationKey(point[1],point[0])+'~'+terrain.value:'')
- $('backEarth').onclick=()=>{request++;cancelPreview();setPreview()}
+ $('browseCity').onclick=()=>browse(point)
+ $('backEarth').onclick=()=>{
+  if(overview?.header.kind==='osm'){const prior=lastCity;const q:LonLat=prior?.point??[overview.header.lon,overview.header.lat];browse(q,'',prior?.zoom??15);return}
+  request++;cancelPreview();setPreview()
+ }
  $('retryDistrict').onclick=()=>{if(pending)void preview(pending)}
- $('zoomDistrict').onclick=()=>{if(previewTimer!==undefined)window.clearTimeout(previewTimer);if(pending)void preview(pending)}
+ $('zoomDistrict').onclick=()=>{if(previewTimer!==undefined)window.clearTimeout(previewTimer);if(pending)void preview(pending);else if(city.shown())city.selectCentre()}
  $('turnPreview').onclick=()=>{quarter=(quarter+1)%4;draw()}
  mode.onchange=()=>select(point,pending.split('~')[0]+'~'+mode.value)
  terrain.onchange=()=>select(point,pending.split('~')[0]+'~'+terrain.value)
@@ -320,7 +342,7 @@ export function globe(){
  $('cancel').onclick=()=>dialog.close()
  search.oninput=()=>{
   // Invalidate both the displayed selection and any in-flight world code.
-  if(pending||!$('shore').hidden||$('choices').childElementCount)clear()
+  if(pending||city.shown()||!$('shore').hidden||$('choices').childElementCount)clear()
   else request++
   $('place').textContent='Введите место и нажмите «Найти»'
  }
@@ -339,11 +361,12 @@ export function globe(){
   const step=e.key==='ArrowRight'?1:-1
   const index=chosenLanding?list.indexOf(chosenLanding):step===1?-1:0
   chosenLanding=e.key==='Home'?undefined:list[(index+step+list.length)%list.length]
-  centre=chosenLanding?{...chosenLanding.near}:{x:1024,y:1024}
   zoom=chosenLanding?16:1
+  centre=clampPreviewCentre(chosenLanding?.near??{x:1024,y:1024},zoom)
   landingStatus()
   draw()
  }
+ const canvasPoint=(e:{clientX:number,clientY:number})=>{const r=canvas.getBoundingClientRect();return {x:(e.clientX-r.left-canvas.clientLeft)*600/Math.max(1,canvas.clientWidth),y:(e.clientY-r.top-canvas.clientTop)*600/Math.max(1,canvas.clientHeight)}}
  let drag:number[]=[]
  canvas.onpointerdown=e=>{
   if(overview){canvas.setPointerCapture(e.pointerId);drag=[e.clientX,e.clientY,centre.x,centre.y];return}
@@ -352,18 +375,17 @@ export function globe(){
  canvas.onpointermove=e=>{
   if(!drag.length)return
   if(overview){
-   const r=canvas.getBoundingClientRect(),x=(e.clientX-drag[0])*600/r.width,y=(e.clientY-drag[1])*600/r.height
+   const x=(e.clientX-drag[0])*600/Math.max(1,canvas.clientWidth),y=(e.clientY-drag[1])*600/Math.max(1,canvas.clientHeight)
    const origin={x:drag[2],y:drag[3]},shift=previewPoint(300+x,300+y,quarter,zoom,origin)
-   centre={x:Math.max(0,Math.min(2048,2*origin.x-shift.x)),y:Math.max(0,Math.min(2048,2*origin.y-shift.y))};draw();return
+   centre=clampPreviewCentre({x:2*origin.x-shift.x,y:2*origin.y-shift.y},zoom);draw();return
   }
   const factor=34377/(canvas.clientWidth*scale)
   lon=((drag[2]-(e.clientX-drag[0])*factor)%360+540)%360-180
   lat=Math.max(-90,Math.min(90,drag[3]+(e.clientY-drag[1])*factor));draw()
  }
  canvas.onpointerup=e=>{
-  const r=canvas.getBoundingClientRect()
   if(drag.length&&Math.hypot(e.clientX-drag[0],e.clientY-drag[1])<5){
-   const x=(e.clientX-r.left)*600/r.width,y=(e.clientY-r.top)*600/r.height
+   const {x,y}=canvasPoint(e)
    if(overview){
     const point=previewPoint(x,y,quarter,zoom,centre),target=chooseLanding(overview,point)
     if(target){chosenLanding=target;landingStatus();draw()}
@@ -376,17 +398,23 @@ export function globe(){
  canvas.onwheel=e=>{
   e.preventDefault()
   if(overview){
-   const r=canvas.getBoundingClientRect(),x=(e.clientX-r.left)*600/r.width,y=(e.clientY-r.top)*600/r.height
+   const {x,y}=canvasPoint(e)
    const before=previewPoint(x,y,quarter,zoom,centre)
    zoom=Math.min(128,Math.max(1,zoom*Math.exp(-e.deltaY*.0015)))
    const after=previewPoint(x,y,quarter,zoom,centre)
-   centre={x:Math.max(0,Math.min(2048,centre.x+before.x-after.x)),y:Math.max(0,Math.min(2048,centre.y+before.y-after.y))}
+   centre=clampPreviewCentre({x:centre.x+before.x-after.x,y:centre.y+before.y-after.y},zoom)
   }
-  else scale=Math.min(30000,Math.max(260,scale*Math.exp(-e.deltaY*.0015)))
+  else {
+   const next=Math.min(30000,Math.max(260,scale*Math.exp(-e.deltaY*.0015)))
+   if(next>=12000&&e.deltaY<0){const {x,y}=canvasPoint(e),q=Math.hypot(x-300,y-300)<=scale?projection.invert!([x,y])!:[lon,lat] as LonLat
+    if(cityValid(q)){browse(q,'',10);return}
+   }
+   scale=next
+  }
   draw()
  }
  dialog.onclose=()=>{
-  request++;cancelPreview();cache.clear();overview=undefined
+  request++;cancelPreview();cache.clear();overview=undefined;city.hide();lastCity=undefined;canvas.hidden=false
   c.clearRect(0,0,600,600)
  }
  commit(region)

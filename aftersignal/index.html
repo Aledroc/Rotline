@@ -266,6 +266,9 @@ body.large #keys{max-height:none;padding:0}body.large #openControls{font-size:1.
 <a id="osmCredit" hidden href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors · ODbL 1.0</a>
 <dialog id="earth" aria-labelledby="earthTitle">
 <div class="visual"><canvas id="planet" width="600" height="600" aria-label="Глобус и предварительная карта района"></canvas>
+<div id="cityMap" hidden tabindex="0" role="region" aria-label="Обзорная городская карта. Стрелки перемещают, плюс и минус приближают, Enter выбирает центр." aria-describedby="cityStatus cityCoords"><div id="cityTiles" aria-hidden="true"></div><span id="cityMarker" hidden aria-hidden="true"></span><div class="city-status" id="cityStatus" role="status"></div><div class="city-credit"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a><span id="cityExtraCredit" hidden></span></div></div>
+<div class="field" id="cityControls" hidden><button id="cityZoomOut" type="button" aria-label="Отдалить городскую карту">−</button><span id="cityCoords"></span><button id="cityZoomIn" type="button" aria-label="Приблизить городскую карту">+</button><button id="cityBackGlobe" type="button">Глобус</button><button id="cityRetry" type="button" hidden>Повторить плитки</button></div>
+<button id="browseCity" type="button">Карта города</button>
 <button id="zoomDistrict" hidden>Приблизить район до домов</button>
 <div class="field" id="previewButtons" hidden><button id="backEarth">К глобусу</button><button id="turnPreview">Повернуть ↻</button></div>
 <p id="landingStatus" hidden role="status"></p><a id="osmSourceLink" hidden target="_blank" rel="noopener">Открыть исходную карту OSM</a>

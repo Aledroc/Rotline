@@ -30,7 +30,7 @@ try{
  await playtest({world,port:5314,production:true},async({open})=>{
   const a=await open('osm-global',randomUUID(),{enter:false}),p=a.page
   await p.locator('#choose').click();await p.locator('#earth').waitFor()
-  await p.locator('#search').fill('Краснодар')
+  await p.locator('#search').fill('45.04, 38.98')
   const before=await p.evaluate(()=>localStorage.getItem('district'))
   await p.route('**/region-preview?*osm-45.04*',route=>route.fulfill({json:{header:{id:'wrong-district'},landings:[]}}),{times:1})
   await p.locator('#find').click()
@@ -41,7 +41,7 @@ try{
   assert.match(await p.locator('#place').innerText(),/Вадуц/)
   assert.equal(await p.evaluate(()=>localStorage.getItem('district')),before)
   assert.ok(await p.locator('#retryDistrict').isHidden())
-  await p.locator('#search').fill('Краснодар')
+  await p.locator('#search').fill('45.04, 38.98')
   assert.ok(await p.locator('#accept').isDisabled())
   assert.ok(await p.locator('#previewButtons').isHidden())
   assert.equal(await p.evaluate(()=>localStorage.getItem('district')),before)

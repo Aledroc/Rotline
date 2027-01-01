@@ -21,7 +21,7 @@ await import('./client.ts')
 await $('choose').onclick()
 output('globe.png',planet.toBuffer('image/png'))
 $('search').value='0, 0';$('find').click();assert.ok($('accept').disabled)
-$('search').value='Казань';$('find').click();$('accept').click();$('enter').click()
+$('search').value='55.79, 49.12';$('find').click();$('accept').click();$('enter').click()
 assert.equal(localStorage.district,'55.79,49.12~city')
 assert.ok(socket.url.includes('55.79%2C49.12'))
 function enter(key,role){

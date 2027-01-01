@@ -57,6 +57,12 @@ export function previewPoint(x:number,y:number,quarter:number,zoom:number,centre
  const k=zoom*600/2048,a=quarter*Math.PI/2,dx=(x-300)/k,dy=(y-300)/k
  return {x:centre.x+dx*Math.cos(a)+dy*Math.sin(a),y:centre.y+dx*Math.sin(a)-dy*Math.cos(a)}
 }
+/** Native preview is a single fixed district; never pan its viewport into
+ * blank space. For other parts of a city, use the separate geographic view. */
+export function clampPreviewCentre(p:XY,zoom:number):XY{
+ const edge=1024/Math.max(1,zoom),clamp=(n:number)=>Math.max(edge,Math.min(2048-edge,n))
+ return {x:clamp(p.x),y:clamp(p.y)}
+}
 export function paintPreview(c:Context,map:Overview,quarter:number,zoom:number,centre:XY={x:1024,y:1024},selection?:{index:number,near:XY}){
  c.save()
  c.clearRect(0,0,600,600)

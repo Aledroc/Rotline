@@ -90,7 +90,7 @@ try{
   assert.equal(attempts,2)
   await page.locator('#previewButtons').waitFor()
   assert.ok(await page.locator('#accept').isEnabled())
-  await search.fill('Казань');await search.press('Enter')
+  await search.fill('55.79, 49.12');await search.press('Enter')
   await page.locator('#place').filter({hasText:'Казань'}).waitFor()
   await page.locator('#pin').click()
   await page.locator('#queue').click()

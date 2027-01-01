@@ -156,3 +156,19 @@ body.large #mapHover{font-size:15px}
 
 #start .dispatch footer {justify-content:space-between;flex-wrap:wrap}
 #start .dispatch footer button#survivalRules,#start .dispatch footer button#ambienceStart {width:auto;margin:0;padding:4px 6px;border:1px solid #697b60;font:11px/1.2 Arial;color:#b9c8ad;background:transparent}
+
+/* Human-interactive geographic browse view; native district canvas remains
+   a separate exact simulation preview. The standard attribution stays visible. */
+#earth #cityMap{width:min(100%,56vh,600px);aspect-ratio:1;position:relative;overflow:hidden;background:#24382e;border:1px solid #62795b;touch-action:none;cursor:grab;isolation:isolate;outline-offset:3px}
+#earth #cityMap.dragging{cursor:grabbing}
+#cityTiles{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+#cityTiles img{position:absolute;left:0;top:0;width:256px;height:256px;max-width:none;user-select:none;pointer-events:none}
+#cityTiles img[data-state=failed]{visibility:hidden}
+#earth .city-status{position:absolute;left:7px;top:7px;right:7px;background:#1a2c25e8;color:#f0e2bc;font:12px/1.35 Arial;padding:7px;pointer-events:none;z-index:2;max-width:215px}
+#earth .city-credit{position:absolute;bottom:0;right:0;max-width:100%;padding:4px 6px;background:#f1eee0;color:#27372d;font:11px/1.2 Arial;z-index:3;cursor:auto;text-align:right}
+#earth .city-credit a{color:#263d33;text-decoration:underline}
+#cityMarker{position:absolute;z-index:1;pointer-events:none;width:15px;height:15px;border:2px solid #d6a64f;box-shadow:0 0 0 1px #172a22;transform:translate(-50%,-50%)}
+#earth #cityControls{gap:4px;flex-wrap:wrap;justify-content:center;align-items:center}
+#earth #cityControls button{width:auto;flex:none;min-height:32px;padding:5px 9px;margin:0;font:600 13px Arial;color:#e8dfc7}
+#earth #cityCoords{font:12px/1.25 monospace;color:#d4cda9;text-align:center;flex:1;min-width:125px}
+@media(max-width:820px){#earth #cityMap{width:min(90%,40vh)}}

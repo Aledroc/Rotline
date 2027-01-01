@@ -32,6 +32,9 @@ export async function playtest({world,port,viewport={width:1280,height:720},prod
   browser=await chromium.launch({executablePath,headless:true,timeout:30000})
   const open=async(slot,id,options={})=>{
    const page=await browser.newPage({viewport,locale:'ru-RU',hasTouch:!!options.touch})
+   // Public OSM tiles are for real interactive human viewing, never automated
+   // test traffic. Specific scenarios may install a later explicit fixture.
+   await page.route('https://tile.openstreetmap.org/**',route=>route.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256"><rect width="256" height="256" fill="#617269"/><text x="12" y="128" fill="white">TEST TILE · НЕ OSM</text></svg>'}))
    pages.push(page)
    page.setDefaultTimeout(12000)
    const view={page,id,frames:0,conflicts:[],receipts:[]}

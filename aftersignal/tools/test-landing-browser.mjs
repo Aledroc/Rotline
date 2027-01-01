@@ -15,7 +15,7 @@ await playtest({world,port:5311,production:true},async({open})=>{
  const osm=page.waitForResponse(r=>r.url().includes('/region-preview?')&&r.url().includes('osm-')&&r.status()===200)
  await page.locator('#real button').first().click();const real=await (await osm).json();assert.equal(real.header.kind,'osm');assert.ok(real.landings.length>5);await page.locator('#previewButtons').waitFor()
  await v.shot('landing-osm-preview')
- await page.locator('#backEarth').click();await page.locator('#search').fill('Краснодар')
+ await page.locator('#backEarth').click();await page.locator('#search').fill('45.04, 38.98')
  const model=page.waitForResponse(r=>r.url().includes('/region-preview?')&&r.url().includes('~city')&&r.status()===200)
  await page.locator('#find').click();await page.locator('#synthetic').click()
  const data=await(await model).json();assert.equal(data.header.kind,'synthetic');assert.ok(data.landings.length>5)
