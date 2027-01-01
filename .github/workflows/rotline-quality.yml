@@ -36,16 +36,24 @@ jobs:
           if ! probe; then npx playwright install-deps chromium; probe; fi
       - name: Scenario 1 - build
         run: npm run build
-      - name: Scenario 2 - exact checkpoint generation barrier and exclusive cause masks
-        # The unchanged real 16/32/64 profile succeeded on 6eb6bf / CI53173829289.
-        # This test-only repair does not rerun expensive identical telemetry.
-        run: node --test tests/periodic-checkpoint.test.ts
-      - name: Scenario 3 - actual native independent drivers parked durable state and restart
+      - name: Scenario 2 - exact world send gate and actual AB BA fleet callback and receiver queues
+        run: |
+          node --test tests/world-send-gate.test.ts
+          # Identical candidate tree in both arms: flag 0 retains accepted
+          # current game semantics, with the same observational profiling.
+          profile() {
+            ROTLINE_WORLD_SEND_COALESCE="$1" ROTLINE_PROFILE_CAUSES=1 ROTLINE_PROFILE_LOAD_DIAG=1 ROTLINE_PROFILE_DELTA=1 ROTLINE_PROFILE_ARMED=1 ROTLINE_PROFILE_MOTION=1 ROTLINE_PROFILE_SIM=1 ROTLINE_PROFILE_VEHICLES=12 ROTLINE_PROFILE_COUNTS=16,32,64 node tools/profile-live-server.mjs | tee "${RUNNER_TEMP}/rotline-profile-world-gate-$2.log"
+          }
+          profile 0 before-ab
+          profile 1 after-ab
+          profile 1 after-ba
+          profile 0 before-ba
+      - name: Scenario 3 - actual healthy native controls cue no rate cap legacy and existing resync
         run: |
           export WEBVIEW=$(node --input-type=module -e "import {chromium} from 'playwright'; console.log(chromium.executablePath())")
           test -x "$WEBVIEW"
           mkdir -p "${RUNNER_TEMP}/rotline-screens"
-          NODE_ENV=production ROTLINE_OSM_ENDPOINT=off MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-road-density-browser.mjs
+          NODE_ENV=production ROTLINE_OSM_ENDPOINT=off MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-world-send-gate-browser.mjs
       - name: Preserve tracked development source for recovery
         run: git -C .. archive --format=zip --output="${RUNNER_TEMP}/rotline-source.zip" HEAD aftersignal AGENTS.md .agents/skills
       - uses: actions/upload-artifact@v4
