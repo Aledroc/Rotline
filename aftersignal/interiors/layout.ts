@@ -7,7 +7,7 @@ import {joinFacade} from './junctions.ts'
 import {attachEquipment,furnish} from './furniture.ts'
 import {centre,local,mid,inBox,world} from './geometry.ts'
 import {disconnected,logicalAccess,pass} from './navigation.ts'
-import {INTERIOR_VERSION,POLICE_INTERIOR_VERSION,CLINICAL_INTERIOR_VERSION,CONNECTED_INTERIOR_VERSION,connectedInteriorVersion,clinicalInterior,policeInterior,contiguousPolice,COMPACT_INTERIOR_VERSION,compactInteriorVersion,SEMANTIC_INTERIOR_VERSION,OPEN_INTERIOR_VERSION,LEGACY_INTERIOR_VERSION} from './model.ts'
+import {INTERIOR_VERSION,CONTIGUOUS_POLICE_INTERIOR_VERSION,POLICE_INTERIOR_VERSION,CLINICAL_INTERIOR_VERSION,CONNECTED_INTERIOR_VERSION,connectedInteriorVersion,clinicalInterior,policeInterior,contiguousPolice,COMPACT_INTERIOR_VERSION,compactInteriorVersion,SEMANTIC_INTERIOR_VERSION,OPEN_INTERIOR_VERSION,LEGACY_INTERIOR_VERSION} from './model.ts'
 import {openProgram} from './open-program.ts'
 import {floorCoverage} from './coverage.ts'
 import {facadeAprons,zoneContains} from './facade-aprons.ts'
@@ -115,6 +115,13 @@ function generateFloor(d:Design):Result{
 }
 /** Publish a floor only with a valid return path. Prune links to a rejected wing. */
 export function prepareBuilding(plans:Plan[],ctx:SiteContext):Result[]{
+ // V9 adds only room ownership to existing, accepted V8 geometry. No
+ // altered layout attempts, routes, furniture, stock or fallback selection.
+ if(ctx.interiorVersion===INTERIOR_VERSION&&!ctx.training){
+  const previous=prepareBuilding(plans,{...ctx,interiorVersion:CONTIGUOUS_POLICE_INTERIOR_VERSION})
+  for(const r of previous)if(r.floor)applyFacadeOwnership(r.floor,r.plan)
+  return previous
+ }
  const designs=designsFor(plans,ctx)
  const results=designs.map(generateFloor)
  const accepted=new Set(results.filter(r=>r.floor&&r.plan.entry).map(r=>r.plan.id))
@@ -136,11 +143,18 @@ export function prepareBuilding(plans:Plan[],ctx:SiteContext):Result[]{
  // rear-wing layout fails on this irregular footprint. Try legacy as a
  // whole stack so individual storeys never mix incompatible stair frames.
  if((compactInteriorVersion(ctx.interiorVersion)||ctx.interiorVersion===SEMANTIC_INTERIOR_VERSION||ctx.interiorVersion===OPEN_INTERIOR_VERSION&&designs.some(d=>openProgram(d.program)))&&!ctx.training&&results.some(r=>r.plan.usable&&(!r.floor||compactInteriorVersion(ctx.interiorVersion)&&r.floor.simplified&&designs.some(d=>d.plan.id===r.plan.id&&openProgram(d.program)?.style==='domestic')))){
-  const legacy=prepareBuilding(plans,{...ctx,interiorVersion:ctx.interiorVersion===INTERIOR_VERSION?POLICE_INTERIOR_VERSION:ctx.interiorVersion===POLICE_INTERIOR_VERSION?CLINICAL_INTERIOR_VERSION:ctx.interiorVersion===CLINICAL_INTERIOR_VERSION?CONNECTED_INTERIOR_VERSION:ctx.interiorVersion===CONNECTED_INTERIOR_VERSION?COMPACT_INTERIOR_VERSION:ctx.interiorVersion===COMPACT_INTERIOR_VERSION?SEMANTIC_INTERIOR_VERSION:ctx.interiorVersion===SEMANTIC_INTERIOR_VERSION?OPEN_INTERIOR_VERSION:LEGACY_INTERIOR_VERSION})
+  const legacy=prepareBuilding(plans,{...ctx,interiorVersion:ctx.interiorVersion===CONTIGUOUS_POLICE_INTERIOR_VERSION?POLICE_INTERIOR_VERSION:ctx.interiorVersion===POLICE_INTERIOR_VERSION?CLINICAL_INTERIOR_VERSION:ctx.interiorVersion===CLINICAL_INTERIOR_VERSION?CONNECTED_INTERIOR_VERSION:ctx.interiorVersion===CONNECTED_INTERIOR_VERSION?COMPACT_INTERIOR_VERSION:ctx.interiorVersion===COMPACT_INTERIOR_VERSION?SEMANTIC_INTERIOR_VERSION:ctx.interiorVersion===SEMANTIC_INTERIOR_VERSION?OPEN_INTERIOR_VERSION:LEGACY_INTERIOR_VERSION})
   const present=new Set(results.filter(r=>r.floor).map(r=>r.plan.id))
   if(legacy.some(r=>r.floor&&(!present.has(r.plan.id)||compactInteriorVersion(ctx.interiorVersion)&&results.some(v=>v.plan.id===r.plan.id&&v.floor?.simplified)&&!r.floor.simplified))){for(const r of legacy)if(r.floor)r.floor.legacyFallback=true;return legacy}
  }
  return results
+}
+function applyFacadeOwnership(f:Interior,p:Plan){
+ // Contiguous large police already has the exact V8 approved aprons;
+ // leave its historical result byte-identical. No alteration to old
+ // fallback/reference geometry, where room membership may be intentional.
+ if(f.reference||f.legacyFallback||p.area>=300&&f.program.kind==='police')return
+ facadeAprons(f,true)
 }
 export function zoneAt(f:Interior,p:XY){
  const q=local(f.frame,p)
@@ -179,7 +193,7 @@ export function inspectLayout(scene:Scene,p:Plan){
    const unchanged=scene.interiorVersion===OPEN_INTERIOR_VERSION&&plans.every(q=>!openProgram(state.designs.get(q.id)!.program))
    if(plans.every(q=>q.layout!.version===scene.interiorVersion||unchanged&&q.layout!.version===LEGACY_INTERIOR_VERSION)){
     const d=state.designs.get(p.id)!,result=trial(d,p.layout.attempt)
-    if(!result.error){const value={plan:p,errors:result.f.errors,floor:result.f};state.results.set(p.id,value);return value}
+    if(!result.error){if(scene.interiorVersion===INTERIOR_VERSION)applyFacadeOwnership(result.f,p);const value={plan:p,errors:result.f.errors,floor:result.f};state.results.set(p.id,value);return value}
    }
   }
   for(const entry of prepareBuilding(plans,state.context))state.results.set(entry.plan.id,entry)

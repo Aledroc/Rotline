@@ -36,14 +36,14 @@ jobs:
           if ! probe; then npx playwright install-deps chromium; probe; fi
       - name: Scenario 1 - build
         run: npm run build && node assets.mjs
-      - name: Scenario 2 - actual police V8 architecture and same physical windows, V1-7 and clinical regression
-        run: node --test tests/interior-police-v8.test.ts tests/interior-police.test.ts tests/interior-clinical.test.ts
-      - name: Scenario 3 - real paired Chromium same five hall and room points including windows, key and restart
+      - name: Scenario 2 - native V9 facade ownership, same real panes and exact V1-8 history
+        run: node --test tests/interior-facade-v9.test.ts tests/interior-police-v8.test.ts tests/interior-police.test.ts tests/interior-clinical.test.ts
+      - name: Scenario 3 - real paired Chromium same physical house and hospital windows, native movement and restart
         run: |
           export WEBVIEW=$(node --input-type=module -e "import {chromium} from 'playwright'; console.log(chromium.executablePath())")
           test -x "$WEBVIEW"
           mkdir -p "${RUNNER_TEMP}/rotline-screens"
-          NODE_ENV=production MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-interior-police-v8-browser.mjs
+          NODE_ENV=production MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-interior-facade-v9-browser.mjs
       - name: Preserve tracked development source for recovery
         run: git -C .. archive --format=zip --output="${RUNNER_TEMP}/rotline-source.zip" HEAD aftersignal AGENTS.md .agents/skills
       - uses: actions/upload-artifact@v4

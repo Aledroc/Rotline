@@ -12,7 +12,7 @@ import {readyActor} from '../inventory/state.ts'
 import {rootOf,verify} from '../inventory/ledger.ts'
 import {playtest} from './playtest.mjs'
 // Actual canonical bundled mapped OSM (not a synthetic floor/fixture).
-const region='osm-47.231,9.546~map',scene=buildScene(region),prior=sceneWithInteriors(scene,7),plan=scene.plans.get('osm/way/978469681@0/0/0'),old=floorOf(prior,prior.plans.get(plan.id)),f=floorOf(scene,plan)
+const region='osm-47.231,9.546~map',scene=sceneWithInteriors(buildScene(region),8),prior=sceneWithInteriors(scene,7),plan=scene.plans.get('osm/way/978469681@0/0/0'),old=floorOf(prior,prior.plans.get(plan.id)),f=floorOf(scene,plan)
 assert.equal(scene.interiorVersion,8);assert.ok(f&&!f.legacyFallback);assert.equal(floorCoverage(f).unreachable,0);assert.ok(commonsMetrics(f).wideCore<commonsMetrics(old).wideCore*.35)
 const point=q=>project(f.frame,q,f.level),zone=p=>zoneAt(f,p),distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)
 const cases=[{name:'north-waiting',q:{x:13.25,y:34},kind:'waiting'}, {name:'right-staff',q:{x:33.125,y:22.625},kind:'staff'}, {name:'shop-briefing',q:{x:17.75,y:15.5},kind:'briefing'}, {name:'entrance-window',q:{x:7.524047116212979,y:17.09918331317174},kind:'intake',window:true}, {name:'office-window',q:{x:16.49331409861116,y:46.747322359297435},kind:'office',window:true}]

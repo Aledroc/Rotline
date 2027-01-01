@@ -16,7 +16,7 @@ import {zoneContains} from '../interiors/facade-aprons.ts'
 import {distance} from '../worldgen/spatial.ts'
 import {inShape,signedArea,segmentDistance2} from '../worldgen/shape.ts'
 import {profileOf} from '../inventory/profiles.ts'
-import {INTERIOR_VERSION,POLICE_INTERIOR_VERSION} from '../interiors/model.ts'
+import {CONTIGUOUS_POLICE_INTERIOR_VERSION,POLICE_INTERIOR_VERSION} from '../interiors/model.ts'
 const digest=(v:unknown)=>createHash('sha256').update(JSON.stringify(v??null)).digest('hex'),policeId='osm/way/978469681@0/0/0'
 function source(file:'city'|'rural'){
  const raw=JSON.parse(gunzipSync(readFileSync(new URL('../geo/'+file+'.json.gz',import.meta.url))).toString('utf8')).base,places:Landmark[]=raw.places,packed:PackedPlan[]=raw.plans,hashes=pinned[file] as Record<string,string>
@@ -25,7 +25,7 @@ function source(file:'city'|'rural'){
  return {groups,context,hashes}
 }
 test('Native V8 only large police: all 14 V7 historical fingerprints remain exact, 13 unchanged other V8 plans',()=>{
- assert.equal(INTERIOR_VERSION,8);assert.equal(POLICE_INTERIOR_VERSION,7);let prior=0,unchanged=0
+ assert.equal(CONTIGUOUS_POLICE_INTERIOR_VERSION,8);assert.equal(POLICE_INTERIOR_VERSION,7);let prior=0,unchanged=0
  for(const file of ['city','rural'] as const){const {groups,context,hashes}=source(file);for(const plans of groups.values()){
   for(const r of prepareBuilding(plans,{...context,interiorVersion:7})){assert.equal(digest(r.floor),hashes[r.plan.id],r.plan.id+' V7 save exact');prior++}
   for(const r of prepareBuilding(plans,{...context,interiorVersion:8}))if(r.plan.id!==policeId){assert.equal(digest(r.floor),hashes[r.plan.id],r.plan.id+' untouched V8');unchanged++}
