@@ -34,10 +34,23 @@ import {change,floorAt,sceneOf,type Position} from '../worldgen/scene.ts'
 import {children,inside,bin,line,move,touch,issue,mass,used,volume} from './ledger.ts'
 import {setLid} from './climate.ts'
 import {ground,pockets,wear,carrying,rollDrops} from './actors.ts'
-import type {InventoryView,Request,Root,Thing} from './model.ts'
+import type {InventoryView,Request,Root,Thing,Ledger} from './model.ts'
 
 export const inReach=(w:World,id:string,to:Position)=>!roadSeat(w,id)&&distance(w.players[id],to)<=1.4&&visible(w,w.players[id],to,false)
-export function adjacent(w:World,id:string){
+type ViewRootIndex={store:Ledger,tick:number,rev:number,owner:Map<string,Root[]>,publicRoots:Root[]}
+/** One actual ordered partition of the current ledger. Only used inside one
+ * synchronous, read-only network fanout; no saved or cross-tick index. */
+function viewRootIndex(w:World):ViewRootIndex{
+ const s=w.store!,owner=new Map<string,Root[]>(),publicRoots:Root[]=[]
+ for(const root of Object.values(s.roots)){
+  if(typeof root.owner==='string'){
+   const own=owner.get(root.owner);if(own)own.push(root);else owner.set(root.owner,[root])
+  }
+  if(!root.owner&&!root.unavailable&&(root.kind==='market'||root.kind==='vehicle'||root.kind==='ground'||root.kind==='remains'))publicRoots.push(root)
+ }
+ return {store:s,tick:w.t,rev:s.rev,owner,publicRoots}
+}
+function adjacentFrom(w:World,id:string,index?:ViewRootIndex){
  const p=w.players[id],s=w.store!,roots:Root[]=[],contacts:InventoryView['contacts']=[]
  if(roadSeat(w,id))return {roots,contacts}
  const near=nearbyFixtures(w,p)
@@ -59,7 +72,7 @@ export function adjacent(w:World,id:string){
    contacts.push({id:v.id,rev,label:'Разобрать · '+v.name,ms:4000,break:true,...(s.refrigerators?.[v.id]?{reason:'Сначала снимите резервный блок'}:{})})
   }
  }
- for(const b of Object.values(s.roots)){
+ for(const b of index?.publicRoots??Object.values(s.roots)){
   if(b.unavailable||b.owner)continue
   if(b.kind==='market'&&inReach(w,id,w.sites[2])){roots.push(b);continue}
   if(b.kind==='vehicle'&&vehicleBayApproach(w,id,b.id)){
@@ -72,9 +85,11 @@ export function adjacent(w:World,id:string){
  if(armPain(p)>=45)for(const contact of contacts)if(!contact.break&&contact.ms)contact.ms=Math.round(contact.ms*1.35)
  return {roots,contacts}
 }
-export function reachables(w:World,id:string){
- const s=w.store!,near=adjacent(w,id)
- const roots=[...pockets(s,id).filter(b=>b.kind!=='overflow'||b.contents.length),...near.roots]
+export function adjacent(w:World,id:string){return adjacentFrom(w,id)}
+function reachableFrom(w:World,id:string,index?:ViewRootIndex){
+ const s=w.store!,near=adjacentFrom(w,id,index)
+ const pocketsHere=index?(index.owner.get(id)??[]).filter(b=>b.kind!=='loaded'):pockets(s,id)
+ const roots=[...pocketsHere.filter(b=>b.kind!=='overflow'||b.contents.length),...near.roots]
  const allowed=new Set<string>()
  const add=(b:Root|Thing)=>{
   allowed.add(b.id)
@@ -84,8 +99,24 @@ export function reachables(w:World,id:string){
  for(const root of roots)add(root)
  return {roots,allowed,contacts:near.contacts}
 }
-export function view(w:World,id:string):InventoryView{
- const s=w.store!,p=w.players[id],{roots,allowed,contacts}=reachables(w,id)
+export function reachables(w:World,id:string){return reachableFrom(w,id)}
+export function view(w:World,id:string):InventoryView{return privateView(w,id)}
+/** Construct once per synchronous network fanout. The first actual screen
+ * stays byte-for-byte on the old scan, so no index cost for one screen. A
+ * changed world tick/store/revision falls back to fresh native reads.
+ * Callers must never carry this reader through an asynchronous mutation or
+ * retain it across ticks; authoritative commands use ordinary reachables. */
+export function inventoryViewPass(w:World){
+ let index:ViewRootIndex|undefined,seen=0,tick=w.t,store=w.store,rev=store?.rev
+ return (id:string)=>{
+  if(tick!==w.t||store!==w.store||rev!==w.store?.rev){index=undefined;seen=0;tick=w.t;store=w.store;rev=store?.rev}
+  if(++seen===1)return privateView(w,id)
+  index??=viewRootIndex(w)
+  return privateView(w,id,index)
+ }
+}
+function privateView(w:World,id:string,index?:ViewRootIndex):InventoryView{
+ const s=w.store!,p=w.players[id],{roots,allowed,contacts}=reachableFrom(w,id,index)
  const boardIds:string[]=[]
  const items=roots.flatMap(b=>inside(s,b)).filter(v=>allowed.has(v.id)).map(v=>{
   if(v.definitionId==='home_11')boardIds.push(v.id)

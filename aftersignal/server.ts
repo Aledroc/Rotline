@@ -19,7 +19,7 @@ import {vanVelocity} from './worldgen/van-dynamics.ts'
 import {isHitZone} from './infected/body.ts'
 import {corpseProjection} from './infected/corpses.ts'
 import {beginInventory,byCommand,stopInventory,validRequest} from './inventory/commands.ts'
-import {view as inventoryView} from './inventory/access.ts'
+import {view as inventoryView,inventoryViewPass} from './inventory/access.ts'
 import {privateInventoryFrames} from './network/private-inventory-frame.ts'
 import {reloadSources} from './inventory/reload-sources.ts'
 import {initialize,readyActor} from './inventory/state.ts'
@@ -202,6 +202,7 @@ const applied=new WeakMap<import('ws').WebSocket,number>()
 const ackAt=profiler?new WeakMap<import('ws').WebSocket,number>():undefined,ackSent=profiler?new WeakMap<import('ws').WebSocket,number>():undefined
 const heartbeatAt=new WeakMap<import('ws').WebSocket,number>()
 const exactPrivateInventory=process.env.ROTLINE_PRIVATE_INVENTORY_EXACT==='1'
+const indexedPrivateInventory=process.env.ROTLINE_PRIVATE_INVENTORY_INDEX==='1'
 type ScreenState={open:boolean,rev:number,seq:number,waiting:Set<string>,journal:boolean,edition:number,health:boolean,who:string,zone:number,nextHealth:number,viewSeq:number,inventoryFrames?:ReturnType<typeof privateInventoryFrames>}
 const screens=new WeakMap<import('ws').WebSocket,ScreenState>()
 function join(ws:import('ws').WebSocket,req:import('node:http').IncomingMessage,proofHash?:string){
@@ -508,6 +509,7 @@ function step(){
  }
  if(profiler)profiler.sample('frame',performance.now()-commonStart)
  const networkStart=profiler?performance.now():0
+ let readInventory:ReturnType<typeof inventoryViewPass>|undefined
  const deadline=motionClientCount?predictionDeadline(now,performance.now(),predictionBackoffUntil):undefined
  const graspTargets=deadline!==undefined?new Set<string>():noGraspTargets
  if(deadline!==undefined)for(const m of w.mobs)if(m.grasp)graspTargets.add(m.grasp.target)
@@ -547,7 +549,7 @@ function step(){
    if(receipt){ws.send(JSON.stringify({receipt}));screen.waiting.delete(key);screen.rev=-1}
   }
   if(screen.open&&(screen.rev!==w.store!.rev||w.t%4===0||exactPrivateInventory&&screen.inventoryFrames?.due(w.t))){
-   const inventoryStart=profiler?performance.now():0,view=inventoryView(w,id)
+   const inventoryStart=profiler?performance.now():0,view=indexedPrivateInventory?(readInventory??=inventoryViewPass(w))(id):inventoryView(w,id)
    if(exactPrivateInventory){
     const memo=screen.inventoryFrames??=privateInventoryFrames(),next=memo.packet(view,w.t,screen.rev<0)
     if(next.wire!==undefined){ws.send(next.wire);profiler?.sample('inventoryWireBytes',next.bytes)}
