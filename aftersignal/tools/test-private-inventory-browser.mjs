@@ -37,7 +37,7 @@ await playtest({world,port:5499,production:true},async({open,read})=>{
  const aRows=[],bRows=[],a=await open('exact-private-a',ids[0],{beforeGoto:watch(aRows)}),b=await open('exact-private-b',ids[1],{beforeGoto:watch(bRows)})
  const bag=async(v)=>{await v.page.bringToFront();if(!await v.page.locator('#kit').isVisible())await v.page.keyboard.press('i');await v.page.locator('#kitList .line').first().waitFor();await v.wait(()=>v.inventory,'actual private inventory')}
  const pick=(v,d)=>v.page.locator('#kit [data-id="'+d.id+'"]').click()
- const click=(v,label)=>v.page.locator('#kit button').filter({hasText:label}).first().click()
+ const click=(v,label)=>v.page.locator(label==='На землю'?'#kitDetail button':'#kit button').filter({hasText:label}).first().click()
  const command=async(v,label,code='OK')=>{const n=v.receipts.length;await click(v,label);await v.wait(()=>v.receipts.length>n,'actual native '+label);const r=v.receipts.at(-1);assert.equal(r.code,code,JSON.stringify(r));await v.wait(()=>v.inventory.rev>=r.state&&!v.inventory.work,'actual private refresh '+label);return r}
  await bag(a);await bag(b);await a.wait(p=>distance(p,b.me)>2.8,'actual separated actors')
  assert(!a.inventory.items.some(v=>v.id===remote.id))

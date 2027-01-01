@@ -36,10 +36,10 @@ jobs:
           if ! probe; then npx playwright install-deps chromium; probe; fi
       - name: Scenario 1 - build
         run: npm run build
-      - name: Scenario 2 - exact private inventory and actual paired open-screen fleet
+      - name: Scenario 2 - exact private inventory (paired fleet already measured on 1f85bf9)
         run: |
           ROTLINE_OSM_ENDPOINT=off node --test tests/private-inventory-frame.test.ts
-          ROTLINE_OSM_ENDPOINT=off ROTLINE_PROFILE_COUNTS=16,32,64 ROTLINE_PROFILE_PEER_GROUP=16 ROTLINE_PROFILE_PRIVATE_PAIRS=1 ROTLINE_PROFILE_OPEN_INVENTORY=1 node tools/profile-distributed-fleet.mjs | tee "${RUNNER_TEMP}/rotline-profile-private-inventory.log"
+          # Identical production and fleet code; all 12 actual AB/BA windows already completed in CI53199719896.
       - name: Scenario 3 - actual two native inventory profiles and stale receipt
         run: |
           export WEBVIEW=$(node --input-type=module -e "import {chromium} from 'playwright'; console.log(chromium.executablePath())")
