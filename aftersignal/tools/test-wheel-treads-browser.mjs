@@ -31,23 +31,25 @@ function route(v,target,road){
  // 1.5s held steering then braking. Do not select any route that meets an
  // invalid real hull/deck, road car or original van collision.
  return actualKeys.flatMap(input=>{
+  const forward=Math.abs(normalizeYaw(Math.atan2(input.y,input.x)-normalizeYaw(v.yaw)))<=Math.PI*.60,holdTicks=target==='mud'?24:30
+  if(target==='mud'&&!forward)return [] // exposed trail must follow the rear axle, not lie under the reversing hull
   let a={...v,yaw:normalizeYaw(v.yaw),speed:0},ok=true,rolling=0
   const sv=vehicleSteering(),tv=vehicleTreads(),kind=road?.kind??'van',key=road?.id??'van';tv.update(sv,[pose(a,kind,'probe',key)],0,classify)
-  for(let i=1;i<=46;i++){
-   a=advanceVan(a,i<=30?input:{x:0,y:0},(from,to)=>{
+  for(let i=1;i<=holdTicks+16;i++){
+   a=advanceVan(a,i<=holdTicks?input:{x:0,y:0},(from,to)=>{
     const track=nextSurface(scene,world,from,to,true,physics.halfWidth)
     if(track!==undefined||carObstruction(scene,to,{x:Math.cos(to.yaw),y:Math.sin(to.yaw)},physics.halfLength,physics.halfWidth)||
        (road&&hullOverlap(to,physics,van,vanPhysics))||world.roadVehicles.some(o=>o!==road&&hullOverlap(to,physics,o,roadBounds(o)))){ok=false;return}
     return {level:0}
    },cap,20,1,undefined,physics)
    if(!ok)return []
-   tv.update(sv,[pose(a,kind,'probe',key)],i,classify);if(i===30)rolling=distance(v,a)
+   tv.update(sv,[pose(a,kind,'probe',key)],i,classify);if(i===holdTicks)rolling=distance(v,a)
   }
   const marks=tv.inspect().filter(m=>m.style===target),others=tv.inspect().filter(m=>m.style!==target)
   // Ensure at least a few actual visible contact stamps well behind the
   // stopped vehicle instead of all marks lying directly below the hull.
   const exposed=marks.filter(m=>distance(m.b,a)>physics.halfLength+.75)
-  return rolling>3.1&&marks.length>=8&&exposed.length>=3&&!others.length?[{input,marks:marks.length,exposed:exposed.length,rolling}]:[]
+  return rolling>(target==='mud'?4.7:3.1)&&marks.length>=8&&exposed.length>=3&&!others.length?[{input,marks:marks.length,exposed:exposed.length,rolling}]:[]
  }).sort((a,b)=>b.exposed-a.exposed||b.rolling-a.rolling)[0]
 }
 const origin={...van},doorPoint=v=>({x:v.x+.65*Math.cos(v.yaw)-1.56*Math.sin(v.yaw),y:v.y+.65*Math.sin(v.yaw)+1.56*Math.cos(v.yaw),level:0})
@@ -86,9 +88,9 @@ await playtest({world,port:5390,production:true,viewport:{width:1366,height:768}
   const {view,other,record,kind,style,select,route}=x,page=view.page;await page.bringToFront();await view.wait((_,w)=>Math.abs(select(w).speed??0)<.04,'initial parked');assert.equal(record.treads.size(),0)
   const start={...select(view.world)};await view.shot('treads-'+style+'-'+kind+'-before')
   await page.keyboard.down(route.input.key)
-  try{await view.wait((_,w)=>distance(select(w),start)>3.10&&record.treads.inspect().filter(m=>m.style===style).length>=6,'native actual movement and ground contacts '+style,5000)}finally{await page.keyboard.up(route.input.key)}
+  try{await view.wait((_,w)=>distance(select(w),start)>(style==='mud'?4.7:3.10)&&(style!=='mud'||select(w).speed>0)&&record.treads.inspect().filter(m=>m.style===style).length>=6,'native actual movement and ground contacts '+style,5000)}finally{await page.keyboard.up(route.input.key)}
   await view.wait((_,w)=>Math.abs(select(w).speed??0)<.04,'actual stopped vehicle '+style,8000)
-  await other.wait((_,w)=>distance(select(w),start)>3.10&&Math.abs(select(w).speed??0)<.04,'peer actual travelled and stopped')
+  await other.wait((_,w)=>distance(select(w),start)>(style==='mud'?4.7:3.10)&&Math.abs(select(w).speed??0)<.04,'peer actual travelled and stopped')
   // Let client interpolation finish; no visual overlay or test page injection.
   await page.waitForTimeout(250)
   const parked={...select(view.world)},marks=record.treads.inspect().filter(m=>m.style===style);assert.ok(marks.length>=6)
