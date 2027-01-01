@@ -204,8 +204,9 @@ function join(ws:import('ws').WebSocket,req:import('node:http').IncomingMessage,
   // A verified online friend is stronger than an optional globe choice.
   const landing=url.searchParams.get('landing'),preferred=!near&&landing&&scene?landingAnchor(scene,landing):undefined
   if(!near&&landing&&!preferred){ws.close(4006,'Selected landing unavailable');return}
-  const created=near?Object.assign(spawnHero(w,role,inputs.size,build),near):spawn(role,build,preferred)
+  const created=near?Object.assign(spawnHero(w,role,inputs.size,build),near.position):spawn(role,build,preferred)
   if(!created){ws.close(4006,'No safe spawn');return}
+  if(near?.fallback)created.notice={text:(near.threatened?'У друга заражённые в радиусе 20 м. ':'Рядом с другом нет свободного места. ')+'Безопасная резервная точка · '+Math.round(near.distance)+' м от друга.',until:w.t+240}
   p=w.players[id]=created
  }
  // New modern actors bind only once. The existing dirty=true critical save

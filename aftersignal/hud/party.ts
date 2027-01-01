@@ -68,6 +68,6 @@ export function partyPanel(id:string,region:()=>string,proof:()=>string|undefine
  render()
  return {open,close,shown:()=>dialog.open,active:()=>!!state&&state.region===region(),mismatch:()=>!!state&&state.region!==region(),
   async beforeEntry(){if(busy)return 'Подождите завершения действия группы.';if(!state&&!pending)return '';try{if(await reconcile())return 'Группа или приглашение больше не доступны. Выберите группу или войдите отдельно.';if(pending)return 'Сначала подтвердите или отмените приглашение.';return ''}catch(error){return error instanceof Error?error.message:'Не удалось проверить группу.'}},
-  receive(value:unknown,message?:unknown){if(value===null){saveGroup(undefined);if(dialog.open)notice('Вы не в группе.')}else if(valid(value))saveGroup(value);if(typeof message==='string')notice(message);focusAction()}
+  receive(value:unknown,message?:unknown){if(value===null){saveGroup(undefined);if(dialog.open)notice('Вы не в группе.')}else if(valid(value)){const changed=state?.code!==value.code;saveGroup(value);if(changed||live())notice('')}if(typeof message==='string')notice(message);focusAction()}
  }
 }
