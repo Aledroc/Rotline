@@ -1,3 +1,5 @@
+import {towFollower,towLeader,towSpeedCap} from './tow-state.ts'
+import {beginTowMotion,towInput,otherCableBlocks} from './towing.ts'
 import {wearFlatHardware} from './wheel-hardware.ts'
 import {liftedVehicle} from './wheel-hardware-state.ts'
 import {stressWornTyres,impactTyreCorners} from './tyre-pressure.ts'
@@ -47,31 +49,34 @@ function railFits(scene:Scene,p:VanPose,track:Track){
  if(!lane)return false
  return vanFitsLane(p,lane)
 }
-function surface(scene:Scene,w:World,from:VanPose,next:VanPose,tiles?:RegionStream,solid?:(speed:number,frontSolid:boolean,rearSolid:boolean,pose?:VanPose)=>void):VanSurface|undefined{
+function surface(scene:Scene,w:World,from:VanPose,next:VanPose,tiles?:RegionStream,solid?:(speed:number,frontSolid:boolean,rearSolid:boolean,pose?:VanPose)=>void,exclude?:string):VanSurface|undefined{
  if(tiles&&!canAdvance(tiles,next,radius))return
  const track=nextSurface(scene,w,from,next,true)
  if(track===null)return
  if(track){if(!onMap(scene,next,radius)||!railFits(scene,next,track))return}
  else {const blocked=carObstruction(scene,next,{x:Math.cos(next.yaw),y:Math.sin(next.yaw)});if(blocked){if(blocked==='solid')solid?.(next.speed,next.speed>6&&fuelLineNoseImpact(scene,next,vanPhysics),exhaustRearImpact(scene,next,vanPhysics),next);return}}
- if(roadBlocksVan(w,{...next,track})){solid?.(next.speed,false,false);return}
+ if(roadBlocksVan(w,{...next,track},exclude)){solid?.(next.speed,false,false);return}
+ if(otherCableBlocks(w,'van',{...next,track},vanPhysics))return
  return {level:from.level??0,track}
 }
 export function driveVan(w:World,id:string,d:Point,tiles:RegionStream|undefined,maxSpeed:number,hz:number){
  const scene=sceneOf(w),van=w.sites[1],p=w.players[id]
  if(!p||w.driver!==id)return
- if(!scene||liftedVehicle(w)||!vanHasFuel(w)||vanHeatLocked(w)||electricalStalled(w)||oilStalled(w)||vanFeedStalled(w)){parkVan(w);return}
+ if(!scene||liftedVehicle(w)||towFollower(w,'van')||!vanHasFuel(w)||vanHeatLocked(w)||electricalStalled(w)||oilStalled(w)||vanFeedStalled(w)){parkVan(w);return}
+ const tow=beginTowMotion(w,'van',id,tiles,hz);if(towLeader(w,'van')&&!tow){parkVan(w);return}if(tow&&!tow.ready){parkVan(w);tow.finish(0);return}
  const load=vanPayload(w),shocks=w.store?.van.shocks,rough=roughVehicleSurface(scene,van),handling=suspensionHandling(load,shocks?.min??100,rough),start={x:van.x,y:van.y}
  let impact=0,frontSolid=false,rearSolid=false,tyreImpact:VanPose|undefined
  const collided=(speed:number,front:boolean,rear:boolean,pose?:VanPose)=>{impact=speed;frontSolid=front;rearSolid=rear;tyreImpact=pose}
- const next=advanceVan(van,d,(from,to)=>surface(scene,w,from,to,tiles,collided),vanSpeedLimit(w,maxSpeed),hz,brakeFactor(w),w.geo&&w.store?energy=>wearBrakes(w.store!,energy):undefined,vanPhysics,handling)
- Object.assign(van,next);Object.assign(p,position(next));syncVanPassengers(w)
+ const limit=vanSpeedLimit(w,maxSpeed)
+ const next=advanceVan(van,towInput(d,normalizeYaw(van.yaw),!!tow),(from,to)=>{const a=surface(scene,w,from,to,tiles,collided,tow?.follow.id);if(!a||tow&&!tow.step(from,{...to,level:a.level,track:a.track}))return;return a},tow?Math.min(limit,towSpeedCap):limit,hz,brakeFactor(w),w.geo&&w.store?energy=>wearBrakes(w.store!,energy):undefined,vanPhysics,handling)
+ Object.assign(van,next);if(tow)tow.finish(van.speed??0);Object.assign(p,position(next));syncVanPassengers(w)
  if(impact>=3)impactVanFront(w,impact,frontSolid)
  if(impact<=-3)impactVanExhaust(w,impact,rearSolid)
  if(Math.abs(impact)>6)impactShocks(w,shocks,'van/installed',impact,frontSolid,rearSolid)
  impactTyreCorners(w,scene,tyreImpact)
  const metres=Math.hypot(van.x-start.x,van.y-start.y);accumulateShockTravel(w,van,shocks,'van/installed',metres,rough,load);stressWornTyres(w,scene,van,metres);wearFlatHardware(w,van,metres)
 }
-function driverReady(w:World){return !liftedVehicle(w)&&!(w.geo?batteryFailure(w):!w.fixed)&&vanHasFuel(w)&&!starterFailed(w)&&!vanHeatLocked(w)&&!electricalStalled(w)&&!oilFailure(w)&&!oilStalled(w)&&!vanFeedRead(w).feedFault&&!vanFeedStalled(w)}
+function driverReady(w:World){return !liftedVehicle(w)&&!towFollower(w,'van')&&!(w.geo?batteryFailure(w):!w.fixed)&&vanHasFuel(w)&&!starterFailed(w)&&!vanHeatLocked(w)&&!electricalStalled(w)&&!oilFailure(w)&&!oilStalled(w)&&!vanFeedRead(w).feedFault&&!vanFeedStalled(w)}
 function takeDriver(w:World,id:string){
  if(!driverReady(w)||!drawStartup(w))return false
  parkVan(w);closeVehicleCargo(w);closeVanHood(w);wearStarter(w);w.driver=id;w.fixed=true
@@ -81,7 +86,7 @@ function takeDriver(w:World,id:string){
 export const vanCrankToken=(v:unknown)=>typeof v==='string'&&v.startsWith('["van-crank",')
 export function vanCrankPrompt(w:World,id:string):(PrimaryTicket&{run:()=>unknown})|undefined{
  const p=w.players[id],van=w.sites[1],fault=vanFeedRead(w).feedFault
- if(!w.geo||liftedVehicle(w)||!p?.online||p.hp<=0||p.vital.down||p.vital.deceased||p.vital.drag||p.vital.job||p.carry.cart||p.wake||p.job||p.packing||p.reloading||p.clearJam||p.cycleWeapon||p.singleLoad||p.longReload||p.magPrep||p.push||p.swing||inAnyVehicle(w,id)||w.driver||vanLocked(w)||vanHoodOpen(w)||Math.abs(van.speed??0)>.05||vanDoorSeat(w,p)!==0||!visible(w,p,van,false)||!fault||!vanHasFuel(w)||batteryFailure(w)||starterFailed(w)||vanHeatLocked(w)||electricalStalled(w)||oilFailure(w)||oilStalled(w)||vanFeedStalled(w))return
+ if(!w.geo||liftedVehicle(w)||towFollower(w,'van')||!p?.online||p.hp<=0||p.vital.down||p.vital.deceased||p.vital.drag||p.vital.job||p.carry.cart||p.wake||p.job||p.packing||p.reloading||p.clearJam||p.cycleWeapon||p.singleLoad||p.longReload||p.magPrep||p.push||p.swing||inAnyVehicle(w,id)||w.driver||vanLocked(w)||vanHoodOpen(w)||Math.abs(van.speed??0)>.05||vanDoorSeat(w,p)!==0||!visible(w,p,van,false)||!fault||!vanHasFuel(w)||batteryFailure(w)||starterFailed(w)||vanHeatLocked(w)||electricalStalled(w)||oilFailure(w)||oilStalled(w)||vanFeedStalled(w))return
  const reason=feedReason(fault),context=contextId('van-crank',van.id,seatRevision(w),lockGeneration(w),vanCrankGeneration(w),fault)
  return {context,label:'Попробовать завести · −2%',detail:reason+' · стартер прокрутится, заряд уйдёт',run:()=>{
   if(vanCrankPrompt(w,id)?.context!==context||!drawVanFailedCrank(w))return false
@@ -98,6 +103,7 @@ export function boardVan(w:World,id:string){
 /** A cold/engine-less vehicle can still be occupied from the matching
  * passenger door. A driver need not already be present. */
 export function passengerReason(w:World,id:string,target?:1|2){
+ if(towFollower(w,'van'))return 'Фургон на буксире · отсоедините трос'
  if(liftedVehicle(w))return 'Фургон на домкрате · завершите работу'
  const p=w.players[id],van=w.sites[1],seat=p&&vanDoorSeat(w,p)
  if(!w.geo||!p?.online||p.hp<=0||p.vital.down||p.vital.deceased||inAnyVehicle(w,id)||!nearVanHull(w,p,1.1)||!visible(w,p,van,false))return 'Подойдите к фургону'

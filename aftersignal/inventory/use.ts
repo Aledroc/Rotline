@@ -1,3 +1,5 @@
+import {attachTow} from './tow-service.ts'
+import {towCoupleOption} from '../worldgen/towing.ts'
 import {serviceHardware,wheelHardwareOption} from './wheel-hardware-service.ts'
 import {serviceTyrePressure,tyrePressureOption} from './tyre-pressure-service.ts'
 import {wheelService,vanWheelOption} from './van-wheel-service.ts'
@@ -90,6 +92,7 @@ export function applyItem(w:World,id:string,v:Thing,other:Thing|undefined,c:Requ
  if(roadCoolingOption(c.option)){const code=serviceRoadCooling(w,id,v,c.option);return {code,message:code?undefined:'Система охлаждения автомобиля обслужена'}}
  if(vanBrakeOption(c.option)){const code=brakeService(w,id,v,c.option);return {code,message:code?undefined:'Тормоза выбранной оси фургона заменены'}}
  if(roadBrakeOption(c.option)){const code=serviceRoadBrake(w,id,v,c.option);return {code,message:code?undefined:'Тормоза выбранной оси автомобиля заменены'}}
+ if(towCoupleOption(c.option))return attachTow(w,id,v,c.option)
  if(wheelHardwareOption(c.option))return serviceHardware(w,id,v,c.option)
  if(tyrePressureOption(c.option))return serviceTyrePressure(w,id,v,c.option)
  if(vanWheelOption(c.option)){const code=wheelService(w,id,v,c.option);return {code,message:code?undefined:'Конкретное колесо фургона обслужено'}}

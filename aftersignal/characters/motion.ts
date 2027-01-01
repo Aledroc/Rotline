@@ -1,3 +1,4 @@
+import {towLeader} from '../worldgen/tow-state.ts'
 import {emit} from '../sound/events.ts'
 import type {World} from '../sim.ts'
 import {roadSeat} from '../worldgen/road-vehicle-state.ts'
@@ -18,7 +19,7 @@ export function trackProgress(w:World,id:string,x:number,y:number,car:boolean,sp
   const s=w.store
   if(s&&meters){
    const load=p.carry.massG>p.carry.comfortG?level(p,'driving')>=7?1.1:1.4:1
-   const towing=s.van.tow?talent(p,'mechanics',8,1)?1.05:1.2:1
+   const towing=(w.geo?towLeader(w,'van'):s.van.tow)?talent(p,'mechanics',8,1)?1.05:1.2:1
    const wear=meters/1000*load*towing
    const maintained=s.van.service>0
    s.van.service=Math.max(0,s.van.service-wear)

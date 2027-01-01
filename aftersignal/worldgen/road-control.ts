@@ -1,3 +1,5 @@
+import {towFollower,towLeader,towSpeedCap} from './tow-state.ts'
+import {beginTowMotion,towInput,otherCableBlocks} from './towing.ts'
 import {initializeRoadHardware,wearFlatHardware} from './wheel-hardware.ts'
 import {hardwareSpeedFactor,liftedVehicle} from './wheel-hardware-state.ts'
 import {stressWornTyres,impactTyreCorners} from './tyre-pressure.ts'
@@ -145,6 +147,7 @@ export function nearRoadVehicle(w:World,id:string){
 function boardingReason(w:World,id:string,v:RoadVehicle,seat:number|undefined){
  const p=w.players[id]
  if(!p?.online||p.hp<=0||p.vital.down||p.vital.deceased||p.vital.drag||p.wake||p.job||p.packing||p.reloading||p.clearJam||p.cycleWeapon||p.singleLoad||p.longReload||p.magPrep||p.push||p.swing||inAnyVehicle(w,id))return 'Действие недоступно'
+ if(towFollower(w,v.id))return 'Машина на буксире · отсоедините трос'
  if(v.locked)return 'Автомобиль заперт'
  if(liftedVehicle(w,v))return 'Машина на домкрате · завершите работу'
  if(p.carry.cart)return 'Сначала оставьте тележку'
@@ -211,26 +214,29 @@ export function roadInteraction(w:World,id:string):(PrimaryTicket&{run:()=>unkno
  const seat=roadSeat(w,id),v=seat?.vehicle??nearRoadVehicle(w,id),p=w.players[id]
  if(!v||!p)return
  if(seat){const rolling=Math.abs(v.speed)>.05,exit=rolling?undefined:roadExitPoint(w,id),reason=rolling?'Дождитесь полной остановки':exit?undefined:'Нет свободного прохода';return {context:contextId('road-exit',v.id,v.revision,seat.seat,reason),label:reason??(v.kind==='sedan'?'Выйти из седана '+roadVehicleNumber(v):'Выйти · '+roadVehicleLabel(v)),reason,run:()=>leaveRoad(w,id)}}
- const locked=roadLockedPrompt(w,id,v);if(locked)return locked
+ const locked=!towFollower(w,v.id)&&roadLockedPrompt(w,id,v);if(locked)return locked
  const target=roadDoorSeat(v,p),reason=boardingReason(w,id,v,target),rev=v.revision
  return {context:contextId('road-board',v.id,rev,target,reason),label:reason||((target===0?'Сесть за руль · ':'Сесть пассажиром · ')+roadVehicleLabel(v).toLocaleLowerCase('ru')+(target!==undefined&&target>1?' · место '+(target+1):'')),reason:reason||undefined,run:()=>target!==undefined&&boardRoad(w,id,v,target,rev)}
 }
-export function roadBlocksVan(w:World,pose:VanPose){return !!w.roadVehicles?.some(v=>hullOverlap(pose,vanPhysics,v,roadBounds(v))||roadDoorBlocksHull(v,pose,vanPhysics))}
+export function roadBlocksVan(w:World,pose:VanPose,exclude?:string){return !!w.roadVehicles?.some(v=>v.id!==exclude&&(hullOverlap(pose,vanPhysics,v,roadBounds(v))||roadDoorBlocksHull(v,pose,vanPhysics)))}
 /** Reuse the fixed swept directional integrator; independent geometry,
  * finite tank, condition and seat ownership. No campaign ledger mutation. */
 export function driveRoad(w:World,id:string,v:RoadVehicle,d:Point,tiles:RegionStream|undefined,hz:number){
  const scene=sceneOf(w),p=w.players[id];if(!scene||!p||v.driver!==id)return
- if(!roadRunning(v)||liftedVehicle(w,v)){parkRoad(v);return}
+ if(!roadRunning(v)||liftedVehicle(w,v)||towFollower(w,v.id)){parkRoad(v);return}
+ const tow=beginTowMotion(w,v.id,id,tiles,hz);if(towLeader(w,v.id)&&!tow){parkRoad(v);notify(w,id,'Буксируемая машина недоступна · остановка');return}if(tow&&!tow.ready){parkRoad(v);tow.finish(0);return}
  const model=roadPrototype(v.kind),bounds=model.bounds,reach=radius(v),start={x:v.x,y:v.y},air=roadIntakeDeficit(w,v),load=roadPayload(w,v),shocks=w.store?.roadShocks?.[v.id],rough=roughVehicleSurface(scene,v),handling=suspensionHandling(load,shocks?.min??100,rough);let impact=0,frontSolid=false,rearSolid=false,tyreImpact:VanPose|undefined
- const next=advanceVan(v,d,(from,to)=>{
+ const limit=model.speed*Math.max(.28,v.condition/100)*roadWheelFactor(w,v)*hardwareSpeedFactor(w,v)*roadCoolingFactor(w,v)*roadOilFactor(w,v)*roadFeedFactor(w,v)*intakeTraction(air)
+ const next=advanceVan(v,towInput(d,v.yaw,!!tow),(from,to)=>{
   if(tiles&&!canAdvance(tiles,to,reach))return
   const track=nextSurface(scene,w,from,to,true,bounds.halfWidth);if(track===null)return
   if(track){const lane=streetsOf(scene).byLane.get(track.lane);if(!lane||!onMap(scene,to,reach)||!vanFitsLane(to,lane,model.physics))return}
   else {const blocked=carObstruction(scene,to,{x:Math.cos(to.yaw),y:Math.sin(to.yaw)},roadBounds(v).halfLength,roadBounds(v).halfWidth);if(blocked){if(blocked==='solid'){tyreImpact=to;impact=to.speed;frontSolid=fuelLineNoseImpact(scene,to,bounds);rearSolid=exhaustRearImpact(scene,to,bounds)}return}}
-  const checked={...to,track};if(hullOverlap(checked,bounds,w.sites[1],vanPhysics)||(w.roadVehicles??[]).some(q=>q!==v&&(hullOverlap(checked,bounds,q,roadBounds(q))||roadDoorBlocksHull(q,checked,bounds)))){impact=to.speed;return}
+  const checked={...to,track};if((tow?.follow.id!=='van'&&hullOverlap(checked,bounds,w.sites[1],vanPhysics))||(w.roadVehicles??[]).some(q=>q!==v&&q.id!==tow?.follow.id&&(hullOverlap(checked,bounds,q,roadBounds(q))||roadDoorBlocksHull(q,checked,bounds)))){impact=to.speed;return}
+  if(otherCableBlocks(w,v.id,checked,bounds)||tow&&!tow.step(from,checked))return
   return {level:from.level??0,track}
- },model.speed*Math.max(.28,v.condition/100)*roadWheelFactor(w,v)*hardwareSpeedFactor(w,v)*roadCoolingFactor(w,v)*roadOilFactor(w,v)*roadFeedFactor(w,v)*intakeTraction(air),hz,roadBrakeFactor(w,v),energy=>wearRoadBrakes(w,v,energy),model.physics,handling)
- Object.assign(v,next);Object.assign(p,position(v))
+ },tow?Math.min(limit,towSpeedCap):limit,hz,roadBrakeFactor(w,v),energy=>wearRoadBrakes(w,v,energy),model.physics,handling)
+ Object.assign(v,next);if(tow)tow.finish(v.speed);Object.assign(p,position(v))
  for(let seat=1;seat<model.seats.length;seat++){const rider=roadSeatOccupant(v,seat);if(rider&&w.players[rider]?.online){const q=w.players[rider];Object.assign(q,position(v));q.motion.pace=0;q.aiming=false}}
  if(Math.abs(impact)>=3){impactRoadBody(w,v,impact,frontSolid);impactRoadExhaust(w,v,impact,rearSolid);impactShocks(w,shocks,shockKey(v.id),impact,frontSolid,rearSolid);impactTyreCorners(w,scene,tyreImpact,v)}
  const meters=Math.hypot(v.x-start.x,v.y-start.y);accumulateRoadWheelWear(w,v,meters);accumulateShockTravel(w,v,shocks,shockKey(v.id),meters,rough,load);stressWornTyres(w,scene,v,meters,v);wearFlatHardware(w,v,meters,v)
@@ -251,7 +257,8 @@ export function restoreRoadVehicles(w:World,scene?:Scene){
   if(!validFuelLine(v.fuelLine))throw Error('Некорректная топливная линия '+v.id)
   if(w.store&&liftedVehicle(w,v)&&(roadCount(v)||Math.abs(v.speed)>.05))throw Error('Автомобиль на домкрате не может двигаться '+v.id)
   if(!validRoadDoorState(v))throw Error('Повреждены боковые двери '+v.id)
-  if(v.locked&&(roadCount(v)||Math.abs(v.speed)>.05||v.serviceOpen||v.gloveOpen||v.cargoOpen&&model.cargo.bedEnd===undefined))throw Error('Повреждён запертый автомобиль '+v.id)
+  if(towFollower(w,v.id)&&roadCount(v))throw Error('Пассажиры в буксируемой машине '+v.id)
+  if(v.locked&&(roadCount(v)||Math.abs(v.speed)>.05&&!towFollower(w,v.id)||v.serviceOpen||v.gloveOpen||v.cargoOpen&&model.cargo.bedEnd===undefined))throw Error('Повреждён запертый автомобиль '+v.id)
   if(v.gloveOpen&&(roadCount(v)||Math.abs(v.speed)>.05))throw Error('Повреждён открытый бардачок '+v.id)
   if(v.serviceOpen&&(roadCount(v)||Math.abs(v.speed)>.05))throw Error('Повреждён открытый сервисный лючок '+v.id)
   if(v.track){const lane=streetsOf(scene).byLane.get(v.track.lane);if(!lane||!Number.isFinite(v.track.deck)||!vanFitsLane(v,lane,model.physics))throw Error('Повреждён уровень автомобиля')}

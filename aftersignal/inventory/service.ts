@@ -151,6 +151,7 @@ export function garage(w:World,id:string,v:Thing,option?:string):string|undefine
   van.diesel+=amount
   return ''
  }
+ if(w.geo&&d.action==='tow')return 'Поставьте две машины друг за другом · V у точек крепления'
  if(w.geo&&d.id==='auto_18')return 'Подойдите к колесу M · V: цельная запаска на домкрате'
  if(w.geo&&['auto_13','auto_17','auto_30','auto_31'].includes(d.id))return 'Подойдите к нужному колесу · V: ступица и диск на домкрате'
  if(w.geo&&(d.tag==='auto'&&d.number>=14&&d.number<=16||['garage_03','garage_05','garage_06'].includes(d.id)))return 'Подойдите к нужному колесу · V: шина, давление и ремонт'

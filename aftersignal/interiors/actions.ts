@@ -1,3 +1,5 @@
+import {towNear,towDetachReason} from '../worldgen/towing.ts'
+import {detachTow,legacyTowApproach,retrieveLegacyTow} from '../inventory/tow-service.ts'
 import {hasLegacySpare,legacySpareReason,retrieveLegacySpare} from '../inventory/legacy-spare.ts'
 import {reachableVanHeadlight,vanHeadlightSwitchReach,toggleVanHeadlights} from '../inventory/van-headlight-service.ts'
 import {vanHeadlightRead,damageVanHeadlight} from '../worldgen/van-headlights.ts'
@@ -427,6 +429,15 @@ export function roadWindowOptions(w:World,id:string){
   if(!seated&&!row.open)list.push(pick('road-window-smash','Разбить стекло',.6,()=>{if(current())damageRoadWindow(w,v,slot,100)},{manual:true,hands:2,noise:26,reason:p.carry.hands>=2?'Освободите руки':p.vital.pressure!==undefined?'Рука занята · H':armPain(p)>=70?'Сильная травма руки':undefined,tool:label+' · '+row.condition+'%'}))}
  return list
 }
+export function towRoomOptions(w:World,id:string):Option[]{
+ const p=w.players[id],rows:Option[]=[];if(!p)return rows
+ const q=towNear(w,id)
+ if(q){const a=q.link,pick=choice(w,p,{id:'workshop/tow/'+a.leader+'/'+a.follower+'/'+a.generation},q.lead.label+' → '+q.follow.label,q.point)
+  rows.push(pick('tow-detach','Отсоединить буксирный трос',2,()=>{const reason=detachTow(w,id,a);if(reason)note(w,p,reason)},{manual:true,hands:1,tool:'Тот же физический трос на землю',reason:towDetachReason(w,id,a)}))}
+ if(legacyTowApproach(w,id)){const van=w.sites[1],pick=choice(w,p,{id:'workshop/van-old-tow/'+seatRevision(w)},'Старый трос фургона',van)
+  rows.push(pick('tow-legacy-retrieve','Снять старый буксирный трос',2,()=>{const reason=retrieveLegacyTow(w,id);note(w,p,reason||'Тот же физический трос оставлен на земле')},{manual:true,hands:1,tool:'Свободный старый трос · на землю',reason:p.carry.hands>=2?'Освободите руку':undefined}))}
+ return rows
+}
 export function vanLegacySpareOptions(w:World,id:string):Option[]{
  const p=w.players[id],van=w.sites[1];if(!p||!hasLegacySpare(w)||!vehicleBayApproach(w,id,'van/trunk'))return []
  const generation=lockGeneration(w),seat=seatRevision(w),pick=choice(w,p,{id:'workshop/van-stored-spare/'+generation+'/'+seat},'Фургон · старая запаска M',van)
@@ -442,10 +453,10 @@ export function roomOptions(w:World,id:string){
    return pick('van-seat-'+seat,vanSeatLabel[seat]+' · '+name,0,()=>{if(!switchVanSeat(w,id,seat,generation))note(w,p,'Место изменилось · выберите снова')},{hands:0,manual:true,reason:switchVanSeatReason(w,id,seat)||undefined})
   }),...vanHeadlightOptions(w,id)]
  }
- if(p.track)return [...roadCargoOptions(w,id),...roadWindowOptions(w,id),...roadFrontGlassOptions(w,id),...roadRearGlassOptions(w,id),...roadHeadlightOptions(w,id),...vanHeadlightOptions(w,id),...vanLegacySpareOptions(w,id),...roadLockOptions(w,id),...roadDoorOptions(w,id)]
+ if(p.track)return [...roadCargoOptions(w,id),...roadWindowOptions(w,id),...roadFrontGlassOptions(w,id),...roadRearGlassOptions(w,id),...roadHeadlightOptions(w,id),...vanHeadlightOptions(w,id),...vanLegacySpareOptions(w,id),...towRoomOptions(w,id),...roadLockOptions(w,id),...roadDoorOptions(w,id)]
  const f=floorAt(w,p)
  const list=f?nearbyFixtures(w,p).flatMap(v=>fixtureOptions(w,id,f,v)):[]
- list.push(...clinicOptions(w,id),...roadCargoOptions(w,id),...roadWindowOptions(w,id),...roadFrontGlassOptions(w,id),...roadRearGlassOptions(w,id),...roadHeadlightOptions(w,id),...vanHeadlightOptions(w,id),...vanLegacySpareOptions(w,id),...roadLockOptions(w,id),...roadDoorOptions(w,id))
+ list.push(...clinicOptions(w,id),...roadCargoOptions(w,id),...roadWindowOptions(w,id),...roadFrontGlassOptions(w,id),...roadRearGlassOptions(w,id),...roadHeadlightOptions(w,id),...vanHeadlightOptions(w,id),...vanLegacySpareOptions(w,id),...towRoomOptions(w,id),...roadLockOptions(w,id),...roadDoorOptions(w,id))
  const van=w.sites[1],pane=reachableVanWindow(w,id),locked=vanLocked(w),reach=vanLockReach(w,id)
  if(reach){
   const generation=lockGeneration(w),pick=choice(w,p,{id:'workshop/van-lock/'+generation},'Замки фургона',pane?vanWindowPoint(w,pane):van)

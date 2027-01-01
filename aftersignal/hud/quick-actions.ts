@@ -1,3 +1,6 @@
+import {inAnyVehicle} from '../worldgen/van-seats.ts'
+import {towCandidate} from '../worldgen/towing.ts'
+import {towCableDef} from '../worldgen/tow-state.ts'
 import {hardwareWork,type HardwareView} from '../inventory/wheel-hardware-service.ts'
 import {liftedVehicle,rimCondition,spareDefinition} from '../worldgen/wheel-hardware-state.ts'
 import type {TyrePressureRead} from '../inventory/tyre-pressure-service.ts'
@@ -9,7 +12,7 @@ import {roadMufflerReach,vanMufflerReach,type MufflerServiceView} from '../inven
 import {fuelLinePrice} from '../worldgen/fuel-line.ts'
 import {vanCrankPrompt} from '../worldgen/van-control.ts'
 import {reachableVanHeadlight,vanHeadlightSwitchReach} from '../inventory/van-headlight-service.ts'
-import {vanHeadlightOptions,vanLegacySpareOptions} from '../interiors/actions.ts'
+import {vanHeadlightOptions,vanLegacySpareOptions,towRoomOptions} from '../interiors/actions.ts'
 import {reachableRoadHeadlight} from '../inventory/road-headlight-service.ts'
 import {reachableRoadRearGlass} from '../inventory/road-rear-glass-service.ts'
 import {reachableRoadFrontGlass} from '../inventory/road-front-glass-service.ts'
@@ -111,10 +114,19 @@ function hardwareActions(r:HardwareView|undefined,own:Owned[],hands:number,prefi
  {id:prefix+'-spare',icon:'wheel',label:r.assist?'Запаска M · вдвоём':'Цельная запаска M',detail:spare?hardwareWork[mode].ms/1000+' с · шина '+Math.floor(spare.v.durability)+'% · диск '+Math.floor(rimCondition(spare.v)!)+'%'+(r.assist?' · напарник держит ключ':'' ):'Одна физическая деталь · шина и диск',reason:sr,action:!sr&&spare?item(spare,'UseItem',r.options[mode]):undefined}]
 }
 const hardwareSubtitle=(r:HardwareView|undefined)=>r?.phase==='prepared'?'1/4 · Подготовлено · снимите колесо':r?.phase==='stripped'?'2/4 · Колесо снято · ремонт и установка':r?.phase==='fitted'?'3/4 · Колесо собрано · опустите домкрат':'Ремонт ступицы, диска или запаска M'
+function towQuickActions(w:World,id:string,view:InventoryView|undefined):QuickOption[]{
+ const rows:QuickOption[]=towRoomOptions(w,id).map(o=>({id:o.op,icon:'cargo',label:o.label,detail:o.tool??o.object,reason:o.reason,action:!o.reason?{kind:'room',intent:exactIntentOf(o)}:undefined}))
+ if(rows.length)return rows
+ const p=w.players[id],cable=quickPersonal(view).find(x=>x.v.definitionId===towCableDef&&x.v.durability>0)
+ if(!w.geo||!p||inAnyVehicle(w,id))return []
+ const a=towCandidate(w,id);if(!a)return []
+ const reason=!cable?'Нужен исправный буксирный трос':p.carry.hands>=2&&cable.root.kind!=='hands'?'Освободите руки':undefined
+ return [{id:'tow-attach',icon:'cargo',label:'Закрепить трос',detail:a.leader.label+' → '+a.follower.label+' · 3 с · до 15 км/ч вперёд',reason,action:!reason&&cable?item(cable,'UseItem',a.option):undefined}]
+}
 export function quickOptions(w:World,id:string,view:InventoryView|undefined,hoodNear:boolean,page?:QuickPage):QuickView{
  const p=w.players[id],van=w.sites[1],seated=inVan(w,id),same=(p.level??0)===(van.level??0)&&(p.track?.deck??0)===(van.track?.deck??0)
  const shockVan=vanShockReach(w,id),exhaustVan=vanMufflerReach(w,id),crankVan=vanCrankPrompt(w,id),vanLamp=reachableVanHeadlight(w,id),vanLightSwitch=vanHeadlightSwitchReach(w,id),near=seated||!!shockVan||exhaustVan||!!vanLamp||vanLightSwitch||same&&distance(p,van)<3.2&&visible(w,p,van),parked=!w.driver&&Math.abs(van.speed??0)<=.05
- const road=nearRoadVehicle(w,id)
+ const road=nearRoadVehicle(w,id),towRows=towQuickActions(w,id,view)
  if(road&&!seated&&!shockVan&&!exhaustVan&&!vanLamp&&!vanLightSwitch&&!crankVan){
   const inside=!!roadSeat(w,id),ticket=quickVehicleInteraction(w,id),crank=roadCrankPrompt(w,id)
   const seat:QuickOption=crank?{id:'road-crank',icon:'seat',label:crank.label,detail:crank.detail??'',action:{kind:'vehicle',ticket:crank}}:ticket?{id:'seat',icon:inside?'exit':road.locked?'lock':'seat',label:inside?'Выйти':road.locked?(ticket.reason?'Заперт':'Отпереть'):ticket.label.includes('пассажиром')?'Пассажир':'За руль',detail:ticket.label,reason:ticket.reason,action:ticket.reason?undefined:{kind:'vehicle',ticket}}:unavailable('Сесть','seat','seat','Подойдите к двери')
@@ -179,7 +191,7 @@ export function quickOptions(w:World,id:string,view:InventoryView|undefined,hood
   }
   // An actually open reachable service panel has a compact contextual wheel.
   // Close the panel for cabin / glass / cargo / wheel actions.
-  if(road.serviceOpen&&here)return {title:roadVehicleLabel(road).toUpperCase()+' · СЕРВИС',subtitle:'Закройте панель для обычных действий автомобиля',options:electrical}
+  if(road.serviceOpen&&here)return {title:roadVehicleLabel(road).toUpperCase()+' · СЕРВИС',subtitle:'Закройте панель для обычных действий автомобиля',options:[...towRows,...electrical]}
   const tyres:QuickOption[]=[],wheel=roadWheelReach(w,id,road),report=view?.roadWheel?.vehicle===road.id&&view.roadWheel.slot===wheel?view.roadWheel:undefined
   const lift=liftedVehicle(w,road),hw=view?.roadHardware?.vehicle===road.id&&view.roadHardware.slot===wheel?view.roadHardware:undefined
   if(wheel&&page?.vehicle===road.id&&page.section==='hardware'&&page.slot===wheel)return {title:wheelLabel[wheel].toUpperCase(),subtitle:hardwareSubtitle(hw),options:[pressureBack,...hardwareActions(hw,quickPersonal(view),p.carry.hands,'road-hardware')]}
@@ -214,9 +226,9 @@ export function quickOptions(w:World,id:string,view:InventoryView|undefined,hood
   if(!inside&&lamp?.vehicle===road.id&&reachableRoadHeadlight(w,id)?.side===lamp.side){const own=quickPersonal(view),tool=own.some(x=>x.v.definitionId==='tools_02'),spare=own.filter(x=>x.v.definitionId==='auto_19'&&x.v.durability>lamp.condition).sort((a,b)=>b.v.durability-a.v.durability)[0],reason=lamp.on?'Выключите фары':lamp.condition===100?'Лампа исправна':!tool?'Нужна отвёртка':!spare?'Нужна исправная лампа фары':p.carry.hands>=2&&spare.root.kind!=='hands'?'Освободите руки':undefined;lights.push({id:'road-lamp-replace',icon:'light',label:lamp.label+' · '+lamp.condition+'%',detail:spare?'Физическая замена на '+Math.floor(spare.v.durability)+'%':lamp.label,reason,action:!reason&&spare?item(spare,'UseItem',lamp.option):undefined})}
   const shock=wheel?shockAction(view?.roadShock?.vehicle===road.id&&view.roadShock.slot===wheel?view.roadShock:undefined,quickPersonal(view),p.carry.hands,'road-shock'):undefined
   const accessExhaust=!inside&&roadMufflerReach(w,id,road),exhaust=accessExhaust?exhaustAction(view?.roadMuffler?.vehicle===road.id?view.roadMuffler:undefined,quickPersonal(view),p.carry.hands,'road-muffler'):undefined
-  const options=[seat,station,cargo,...locking,...doors,...tyres,...glazing,...fixed,...rear,...lights,...electrical,...(close&&access?[{id:'cargo-close',icon:'cargo' as const,label:spec.cargo.bedEnd===undefined?'Закрыть отсек':'Закончить осмотр',detail:close.label,action:{kind:'room' as const,intent:exactIntentOf(close)}}]:[])]
-  if(wheel){const essentials=[...tyres,...(shock?[shock]:[])],other=[...options.filter(o=>!essentials.some(e=>e.id===o.id)&&(!o.reason||o.id==='cargo')),...(exhaust?[exhaust]:[])];if(page?.vehicle===road.id&&page.section==='wheel-other'&&page.slot===wheel)return {title:roadVehicleLabel(road).toUpperCase(),subtitle:'Остальные доступные действия',options:[pressureBack,...other]};const extra=essentials.length+other.length<=8?other:[{id:'road-wheel-other',icon:'hood' as const,label:'Другие действия',detail:'Двери, окна, груз и остальные доступные узлы',action:{kind:'road-service-page' as const,page:{vehicle:road.id,section:'wheel-other' as const,slot:wheel}}}];return {title:roadVehicleLabel(road).toUpperCase(),subtitle:lift?'Машина на домкрате · завершите работу':wheelLabel[wheel]+' · ходовая часть',options:[...essentials,...extra]}}
-  return {title:roadVehicleLabel(road).toUpperCase(),subtitle:(road.locked?'ЗАПЕРТ · ':'')+'Бензин '+fuelLitres(road.fuelMl)+' / '+fuelLitres(spec.tank)+' · состояние '+road.condition+'%',options:exhaust?[...options.filter(o=>!o.reason||o.id==='cargo'),exhaust]:shock?[...options.filter(o=>!o.reason||o.id.startsWith('road-wheel')||o.id==='road-brakes'||o.id==='cargo'),shock]:options}
+  const options=[...towRows,seat,station,cargo,...locking,...doors,...tyres,...glazing,...fixed,...rear,...lights,...electrical,...(close&&access?[{id:'cargo-close',icon:'cargo' as const,label:spec.cargo.bedEnd===undefined?'Закрыть отсек':'Закончить осмотр',detail:close.label,action:{kind:'room' as const,intent:exactIntentOf(close)}}]:[])]
+  if(wheel){const essentials=[...towRows,...tyres,...(shock?[shock]:[])],other=[...options.filter(o=>!essentials.some(e=>e.id===o.id)&&(!o.reason||o.id==='cargo')),...(exhaust?[exhaust]:[])];if(page?.vehicle===road.id&&page.section==='wheel-other'&&page.slot===wheel)return {title:roadVehicleLabel(road).toUpperCase(),subtitle:'Остальные доступные действия',options:[pressureBack,...other]};const extra=essentials.length+other.length<=8?other:[{id:'road-wheel-other',icon:'hood' as const,label:'Другие действия',detail:'Двери, окна, груз и остальные доступные узлы',action:{kind:'road-service-page' as const,page:{vehicle:road.id,section:'wheel-other' as const,slot:wheel}}}];return {title:roadVehicleLabel(road).toUpperCase(),subtitle:lift?'Машина на домкрате · завершите работу':wheelLabel[wheel]+' · ходовая часть',options:[...essentials,...extra]}}
+  return {title:roadVehicleLabel(road).toUpperCase(),subtitle:(road.locked?'ЗАПЕРТ · ':'')+'Бензин '+fuelLitres(road.fuelMl)+' / '+fuelLitres(spec.tank)+' · состояние '+road.condition+'%',options:exhaust?[...options.filter(o=>!o.reason||o.id==='cargo'||towRows.some(t=>t.id===o.id)),exhaust]:shock?[...options.filter(o=>!o.reason||o.id.startsWith('road-wheel')||o.id==='road-brakes'||o.id==='cargo'||towRows.some(t=>t.id===o.id)),shock]:towRows.length?options.filter(o=>!o.reason||o.id==='cargo'||towRows.some(t=>t.id===o.id)):options}
  }
  const privateItems=quickPersonal(view),hands=p.carry.hands
  const vanLift=liftedVehicle(w),vanHw=view?.vanHardware&&view.vanHardware.slot===shockVan?view.vanHardware:undefined
@@ -254,16 +266,16 @@ export function quickOptions(w:World,id:string,view:InventoryView|undefined,hood
   const lights:QuickOption[]=vanHeadlightOptions(w,id).map(o=>({id:o.op,icon:'light',label:o.label,detail:o.tool??o.object,reason:o.reason,action:!o.reason?{kind:'room',intent:exactIntentOf(o)}:undefined}))
   const lamp=view?.vanHeadlight
   if(!seated&&lamp&&vanLamp?.side===lamp.side){const tool=privateItems.some(x=>x.v.definitionId==='tools_02'),spare=privateItems.filter(x=>x.v.definitionId==='auto_19'&&x.v.durability>lamp.condition).sort((a,b)=>b.v.durability-a.v.durability)[0],reason=lamp.on?'Выключите фары':lamp.condition===100?'Лампа исправна':!tool?'Нужна отвёртка':!spare?'Нужна исправная лампа фары':held(spare);lights.push({id:'van-lamp-replace',icon:'light',label:lamp.label+' · '+lamp.condition+'%',detail:spare?'Физическая замена на '+Math.floor(spare.v.durability)+'%':lamp.label,reason,action:!reason&&spare?item(spare,'UseItem',lamp.option):undefined})}
-  const stored:QuickOption[]=vanLegacySpareOptions(w,id).map(o=>({id:o.op,icon:'wheel',label:o.label,detail:o.tool??o.object,reason:o.reason,action:!o.reason?{kind:'room',intent:exactIntentOf(o)}:undefined}));const vanMain=[seatOption,hood,...(vanHoodOpen(w)?[closeHood]:[]),fuel,stationOption,fill,trunk,...lights,...stored]
+  const stored:QuickOption[]=vanLegacySpareOptions(w,id).map(o=>({id:o.op,icon:'wheel',label:o.label,detail:o.tool??o.object,reason:o.reason,action:!o.reason?{kind:'room',intent:exactIntentOf(o)}:undefined}));const vanMain=[...towRows,seatOption,hood,...(vanHoodOpen(w)?[closeHood]:[]),fuel,stationOption,fill,trunk,...lights,...stored]
   if(shockVan){
-   const essential:QuickOption[]=[shockAction(view?.vanShock?.slot===shockVan?view.vanShock:undefined,privateItems,hands,'van-shock'),axleBrakeAction(view?.vanBrake?.slot===shockVan?view.vanBrake:undefined,privateItems,hands,'van-brakes'),...(!vanLift?[{id:'van-wheel-page',icon:'wheel' as const,label:'Шина и давление',detail:view?.vanWheel?.slot===shockVan?pressureText(view.vanWheel.pressure):'Замена, ремонт, насос',action:{kind:'road-service-page' as const,page:{vehicle:'van',section:'pressure' as const,slot:shockVan}}}]:[]),{id:'van-wheel-hardware',icon:'wheel',label:'Ступица и диск',detail:vanLift?'Фургон на домкрате':'Снять колесо · физический ремонт',action:{kind:'road-service-page',page:{vehicle:'van',section:'hardware',slot:shockVan}}}]
-   const other=vanMain.filter(o=>!o.reason||o.id==='cargo')
+   const essential:QuickOption[]=[...towRows,shockAction(view?.vanShock?.slot===shockVan?view.vanShock:undefined,privateItems,hands,'van-shock'),axleBrakeAction(view?.vanBrake?.slot===shockVan?view.vanBrake:undefined,privateItems,hands,'van-brakes'),...(!vanLift?[{id:'van-wheel-page',icon:'wheel' as const,label:'Шина и давление',detail:view?.vanWheel?.slot===shockVan?pressureText(view.vanWheel.pressure):'Замена, ремонт, насос',action:{kind:'road-service-page' as const,page:{vehicle:'van',section:'pressure' as const,slot:shockVan}}}]:[]),{id:'van-wheel-hardware',icon:'wheel',label:'Ступица и диск',detail:vanLift?'Фургон на домкрате':'Снять колесо · физический ремонт',action:{kind:'road-service-page',page:{vehicle:'van',section:'hardware',slot:shockVan}}}]
+   const other=vanMain.filter(o=>!towRows.some(t=>t.id===o.id)&&(!o.reason||o.id==='cargo'))
    if(page?.vehicle==='van'&&page.section==='wheel-other'&&page.slot===shockVan)return {title:'ФУРГОН',subtitle:'Остальные доступные действия',options:[pressureBack,...other]}
    return {title:'ФУРГОН',subtitle:vanLift?'Фургон на домкрате · завершите работу':wheelLabel[shockVan]+' · ходовая часть',options:[...essential,...(essential.length+other.length<=8?other:[{id:'van-wheel-other',icon:'hood' as const,label:'Другие действия',detail:'Остальные доступные узлы',action:{kind:'road-service-page' as const,page:{vehicle:'van',section:'wheel-other' as const,slot:shockVan}}}])]}
   }
-  return {title:'ФУРГОН',subtitle:locked?'Фургон заперт':tank!==undefined?'Бензин '+fuelLitres(tank)+' / 55 л':'Транспорт рядом',options:exhaustVan?[...vanMain.filter(o=>!o.reason||o.id==='cargo'),exhaustAction(view?.vanMuffler,privateItems,hands,'van-muffler')]:vanMain}
+  return {title:'ФУРГОН',subtitle:locked?'Фургон заперт':tank!==undefined?'Бензин '+fuelLitres(tank)+' / 55 л':'Транспорт рядом',options:exhaustVan?[...vanMain.filter(o=>!o.reason||o.id==='cargo'||towRows.some(t=>t.id===o.id)),exhaustAction(view?.vanMuffler,privateItems,hands,'van-muffler')]:towRows.length?vanMain.filter(o=>!o.reason||o.id==='cargo'||towRows.some(t=>t.id===o.id)):vanMain}
  }
- return {title:'БЫСТРЫЕ ДЕЙСТВИЯ',subtitle:'Личные вещи и местные ресурсы',options:[
+ return {title:'БЫСТРЫЕ ДЕЙСТВИЯ',subtitle:'Личные вещи и местные ресурсы',options:[...towRows,
   qualified({id:'drink',icon:'water',label:'Выпить',detail:water?definition(water.v.definitionId).name+' · '+fuelLitres(water.v.fluid!.ml)+' чистой воды':'100 мл из своей ёмкости',action:water?item(water):undefined},p.water>=100?'Жажды нет':notRead??(!water?'Нет доступной чистой воды':held(water))),
   qualified({id:'food',icon:'food',label:'Перекусить',detail:food?definition(food.v.definitionId).name:'Одна готовая порция',action:food?item(food):undefined},p.food>=100?'Вы сыты':notRead??(!food?'Нет готовой пригодной еды':held(food))),
   qualified({id:'light',icon:'light',label:light?.v.active?'Выключить свет':'Фонарь',detail:light?definition(light.v.definitionId).name:'Личный электрический фонарь',action:light?item(light):undefined},notRead??(!light?'Нет доступного заряженного фонаря':held(light))),

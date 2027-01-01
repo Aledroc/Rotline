@@ -1,3 +1,5 @@
+import {stopTowPairs} from './worldgen/towing.ts'
+import {towFollower,type TowRead} from './worldgen/tow-state.ts'
 import {liftedVehicle} from './worldgen/wheel-hardware-state.ts'
 import {advanceVanExhaust,advanceRoadExhaust,emitRunningVehicleMotor} from './worldgen/vehicle-exhaust.ts'
 import {advanceVanFuelLeak,advanceRoadFuelLeak} from './worldgen/fuel-line.ts'
@@ -109,7 +111,7 @@ export type Mob=Position & {
  hp:number,cool:number,uid?:string,remains?:string,origin?:Origin,lootRoot?:string,populationGroup?:string,populationSlot?:number,remoteGoal?:GroupGoal,remoteConsumed?:number,form?:Form,appearanceForm?:Form,rushUntil?:number,rushReady?:number,callAt?:number,callReady?:number,bashing?:boolean,doorAttack?:{id:string,hitAt:number},grasp?:Grasp,grab?:{target:string,locked:boolean},arms?:[number,number],legs?:[number,number],fallUntil?:number,stagger?:number,heardSeq?:number,heard?:Position & {until:number,seq:number,gate?:string,cost?:number,loss?:number,nextLevel?:number,steps?:SoundStep[],finishPortal?:SoundStep},sight?:Sight,strike?:{start:number,target:string,x:number,y:number,hit:boolean}
 }
 export function fresh(){
- return {rules:defaultRules(''),settlement:settlement(),blood:undefined as (Position & {at:number})[]|undefined,fires:undefined as Position[]|undefined,nextMob:0,traces:[] as Trace[],insights:undefined as Insight|undefined,lost:{} as Record<string,Position>,store:undefined as Ledger|undefined,drops:[] as GroundItem[],exchange:0,offers:[] as {from:string,to:string,item:string,instance?:string,itemRev?:number,until:number,serial:number}[],campaign:campaign(),region:"",version:cfg.version,t:0,players:{} as Record<string,ReturnType<typeof hero>>,profileProofs:undefined as Record<string,string>|undefined,driver:'',roadVehicles:undefined as RoadVehicle[]|undefined,vanPassengers:undefined as VanPassengers|undefined,vanSeatRevision:0,fixed:false,vehicleStatus:undefined as VanStatus|undefined,power:false,sent:false,caseTaken:false,stored:false,spoiled:false,cold:18000,charge:0,fridge:false,lamps:false,radio:false,
+ return {rules:defaultRules(''),settlement:settlement(),blood:undefined as (Position & {at:number})[]|undefined,fires:undefined as Position[]|undefined,nextMob:0,traces:[] as Trace[],insights:undefined as Insight|undefined,lost:{} as Record<string,Position>,store:undefined as Ledger|undefined,drops:[] as GroundItem[],exchange:0,offers:[] as {from:string,to:string,item:string,instance?:string,itemRev?:number,until:number,serial:number}[],campaign:campaign(),region:"",version:cfg.version,t:0,players:{} as Record<string,ReturnType<typeof hero>>,profileProofs:undefined as Record<string,string>|undefined,driver:'',roadVehicles:undefined as RoadVehicle[]|undefined,towLinks:undefined as TowRead[]|undefined,vanPassengers:undefined as VanPassengers|undefined,vanSeatRevision:0,fixed:false,vehicleStatus:undefined as VanStatus|undefined,power:false,sent:false,caseTaken:false,stored:false,spoiled:false,cold:18000,charge:0,fridge:false,lamps:false,radio:false,
  geo:undefined as GeoState|undefined,population:undefined as Population|undefined,projectiles:[] as Projectile[],
  sites:data.sites.map((s,i):GeoSite=>({x:s.xM,y:s.yM,id:s.id,open:false,empty:false,...(i===1?{yaw:0,speed:0}:{})})),
  dead:[] as Remains[],
@@ -278,6 +280,7 @@ function vehicleInteraction(w:World,id:string,occupant:boolean):(PrimaryTicket &
  }
   return
  }
+ if(w.geo&&!w.driver&&towFollower(w,'van')&&nearVanHull(w,p,1.1)&&visible(w,p,van,false))return {context:contextId('van-towed',van.id,seatRevision(w)),label:'Фургон на буксире',reason:'Отсоедините трос через V',run:()=>{}}
  const lockedVan=vanLockedPrompt(w,id);if(lockedVan)return lockedVan
  if(w.geo&&!w.driver&&liftedVehicle(w)&&nearVanHull(w,p,1.1)&&visible(w,p,van,false))return {context:contextId('van-jack',van.id,liftedVehicle(w)),label:'Фургон на домкрате',reason:'Завершите работу через V',run:()=>{}}
  if(w.geo&&!w.driver&&(doorSeat===1||doorSeat===2)&&visible(w,p,van,false)){
@@ -386,6 +389,7 @@ export function interaction(w:World,id:string,options?:Option[]):(PrimaryTicket 
   const pump=(options??pumpOptions(w,id)).find(v=>v.subject.startsWith('fuel/')&&v.op==='fuel-inspect')
   if(pump)return roomPrompt(w,id,pump)
  }
+ if(w.geo&&!w.driver&&towFollower(w,'van')&&nearVanHull(w,p,1.1)&&visible(w,p,van,false))return {context:contextId('van-towed',van.id,seatRevision(w)),label:'Фургон на буксире',reason:'Отсоедините трос через V',run:()=>{}}
  const lockedVan=vanLockedPrompt(w,id);if(lockedVan)return lockedVan
  if(w.geo&&p.online&&nearVanRear(w,p)&&visible(w,p,van,false)){
  return {context:contextId('van-cargo',van.id),label:'Багажник · грузовой отсек',run:()=>{}}
@@ -847,6 +851,7 @@ export function tick(w:World,inputs:Map<string,Input>,detail?:SimDetail){
  }
  if(car&&!w.geo)Object.assign(w.sites[1],{x:p.x,y:p.y,track:p.track})
  }
+ stopTowPairs(w)
  if(detail)detail.players+=performance.now()-playerStart
  const mobStart=detail?performance.now():0
  // The synchronous mob loop cannot add or remove a player; keep ordered actor references.

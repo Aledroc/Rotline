@@ -1,3 +1,4 @@
+import {towPublic} from '../worldgen/tow-state.ts'
 import {roadPayload,roadShockWeak} from '../worldgen/vehicle-suspension.ts'
 import {roadExhaustFactor} from '../worldgen/vehicle-exhaust.ts'
 import {fuelLineLeakRate} from '../worldgen/fuel-line.ts'
@@ -25,8 +26,8 @@ import type {Root} from './model.ts'
 /** One shared frame, then per-client visibility, acknowledgments and private ledgers. */
 export function commonFrame(w:World,groupOwnerRoots=true){
  // Capability digests are authoritative persistence only, never included in either legacy or compact frames.
- const {store,drops,players,offers,traces,insights,settlement,dead,events,noise,mobs,population,projectiles,profileProofs,roadVehicles,...state}=w
- const entries=Object.entries(players)
+ const {store,drops,players,offers,traces,insights,settlement,dead,events,noise,mobs,population,projectiles,profileProofs,roadVehicles,towLinks,...state}=w
+ const entries=Object.entries(players),tow=towPublic(w)
  // This projection is read-only and synchronous. Group the existing roots
  // once, preserving insertion order, instead of scanning every corpse and
  // world container for every armed player's reserve count. No persistent
@@ -67,7 +68,7 @@ export function commonFrame(w:World,groupOwnerRoots=true){
    packing:packing?{label:packing.label,start:packing.start,until:packing.until}:undefined}]
  }))
  const trades=offers.map(({instance,itemRev,...proposal})=>proposal)
- return JSON.stringify({...state,...(roadVehicles?{roadVehicles:roadVehicles.map(v=>{const {fuelRemainder,fuelLine,fuelLeak,exhaustNoise,payloadPct,shockWeak,tyrePressureLow,electrical:_,wheelLooks:__,brakeWeak:___,cooling:____,oil:_____,windows:______,frontGlass:_______,rearGlass:________,headlights:_________,...state}=v,wear=roadElectricalRead(w,v),wheelLooks=roadWheelLooks(w,v),brakeWeak=roadBrakeWeak(w,v),cooling=roadCoolingRead(w,v),oil=roadOilRead(w,v),windows=roadWindowsRead(w,v),frontGlass=roadFrontGlassPublic(w,v),rearGlass=roadRearGlassPublic(w,v),headlights=roadHeadlightPublic(w,v),noiseFactor=roadExhaustFactor(w,v),load=Math.round(roadPayload(w,v)*100);return {...state,...(load?{payloadPct:load}:{}),...(roadShockWeak(w,v)?{shockWeak:true}:{}),...((w.store?.roadWheels?.[v.id]?.pressureMin??100)<70?{tyrePressureLow:true}:{}),...(noiseFactor>1?{exhaustNoise:noiseFactor}:{}),...(fuelLineLeakRate(fuelLine)?{fuelLeak:true}:{}),...(wear?{electrical:wear}:{}),...(wheelLooks?{wheelLooks}:{}),...(brakeWeak?{brakeWeak}:{}),...(cooling?{cooling}:{}),...(oil?{oil}:{}),...(windows?{windows}:{}),...(frontGlass?{frontGlass}:{}),...(rearGlass?{rearGlass}:{}),...(headlights?{headlights}:{})}})}:{}),vehicleStatus:vanStatus(w),mobs:mobs.map(({heard,heardSeq,sight,lootRoot,populationGroup,populationSlot,remoteGoal,remoteConsumed,rushReady,callReady,doorAttack,grasp,...mob})=>({...mob,...(doorAttack?{bashing:true}:{}),...(grasp?{grab:{target:grasp.target,locked:grasp.lockedAt!==undefined}}:{})})),noise:{x:0,y:0,end:0},settlement:{debt:settlement.debt},dead:dead.filter(b=>!b.down&&!b.converted),players:roster,offers:trades}).slice(0,-1)
+ return JSON.stringify({...state,...(tow?.length?{towLinks:tow}:{}),...(roadVehicles?{roadVehicles:roadVehicles.map(v=>{const {fuelRemainder,fuelLine,fuelLeak,exhaustNoise,payloadPct,shockWeak,tyrePressureLow,electrical:_,wheelLooks:__,brakeWeak:___,cooling:____,oil:_____,windows:______,frontGlass:_______,rearGlass:________,headlights:_________,...state}=v,wear=roadElectricalRead(w,v),wheelLooks=roadWheelLooks(w,v),brakeWeak=roadBrakeWeak(w,v),cooling=roadCoolingRead(w,v),oil=roadOilRead(w,v),windows=roadWindowsRead(w,v),frontGlass=roadFrontGlassPublic(w,v),rearGlass=roadRearGlassPublic(w,v),headlights=roadHeadlightPublic(w,v),noiseFactor=roadExhaustFactor(w,v),load=Math.round(roadPayload(w,v)*100);return {...state,...(load?{payloadPct:load}:{}),...(roadShockWeak(w,v)?{shockWeak:true}:{}),...((w.store?.roadWheels?.[v.id]?.pressureMin??100)<70?{tyrePressureLow:true}:{}),...(noiseFactor>1?{exhaustNoise:noiseFactor}:{}),...(fuelLineLeakRate(fuelLine)?{fuelLeak:true}:{}),...(wear?{electrical:wear}:{}),...(wheelLooks?{wheelLooks}:{}),...(brakeWeak?{brakeWeak}:{}),...(cooling?{cooling}:{}),...(oil?{oil}:{}),...(windows?{windows}:{}),...(frontGlass?{frontGlass}:{}),...(rearGlass?{rearGlass}:{}),...(headlights?{headlights}:{})}})}:{}),vehicleStatus:vanStatus(w),mobs:mobs.map(({heard,heardSeq,sight,lootRoot,populationGroup,populationSlot,remoteGoal,remoteConsumed,rushReady,callReady,doorAttack,grasp,...mob})=>({...mob,...(doorAttack?{bashing:true}:{}),...(grasp?{grab:{target:grasp.target,locked:grasp.lockedAt!==undefined}}:{})})),noise:{x:0,y:0,end:0},settlement:{debt:settlement.debt},dead:dead.filter(b=>!b.down&&!b.converted),players:roster,offers:trades}).slice(0,-1)
 }
 export function worldFrame(w:World,id:string,base=commonFrame(w),ack?:number,roomCapacity?:number,motion?:MotionGrant){
  const actor=w.players[id]

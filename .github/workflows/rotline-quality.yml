@@ -36,19 +36,15 @@ jobs:
           if ! probe; then npx playwright install-deps chromium; probe; fi
       - name: Scenario 1 - build
         run: npm run build && node assets.mjs
-      - name: Scenario 2 - exact timed M spare joint physical ID, wheel support phases, actual partner, legacy and native art
+      - name: Scenario 2 - exact paired towing ledger, shared swept motion, real follower obstruction, legacy physical cable and healthy vehicle regressions
         run: |
-          node --test tests/vehicle-spare.test.ts tests/wheel-hardware.test.ts tests/vehicle-pressure.test.ts tests/road-wheels.test.ts tests/van-wheels.test.ts tests/road-workshop.test.ts
-          git -C .. worktree add --detach "${RUNNER_TEMP}/wheel-spare-baseline" ad1e4203523c2c673cc527463595894f0c527626
-          ln -s "$PWD/node_modules" "${RUNNER_TEMP}/wheel-spare-baseline/aftersignal/node_modules"
-          mkdir -p "${RUNNER_TEMP}/rotline-screens"
-          ROTLINE_SPARE_BASELINE="${RUNNER_TEMP}/wheel-spare-baseline/aftersignal" MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-wheel-spare-art.mjs
-      - name: Scenario 3 - actual Chromium two actors interruption, 4s M spare assist, same combined ID and legacy rear retrieval
+          node --test tests/vehicle-towing.test.ts tests/van-dynamics.test.ts tests/road-vehicles.test.ts tests/vehicle-spare.test.ts
+      - name: Scenario 3 - actual Chromium paired real bodies, native rope, physical same-ID restart and detach
         run: |
           export WEBVIEW=$(node --input-type=module -e "import {chromium} from 'playwright'; console.log(chromium.executablePath())")
           test -x "$WEBVIEW"
           mkdir -p "${RUNNER_TEMP}/rotline-screens"
-          NODE_ENV=production MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-vehicle-spare-browser.mjs
+          NODE_ENV=production MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-vehicle-towing-browser.mjs
       - name: Preserve tracked development source for recovery
         run: git -C .. archive --format=zip --output="${RUNNER_TEMP}/rotline-source.zip" HEAD aftersignal AGENTS.md .agents/skills
       - uses: actions/upload-artifact@v4

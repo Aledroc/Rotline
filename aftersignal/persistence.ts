@@ -1,3 +1,5 @@
+import {towFollower} from './worldgen/tow-state.ts'
+import {validateTowWorld} from './worldgen/towing.ts'
 import {liftedVehicle} from './worldgen/wheel-hardware-state.ts'
 import {restoreRoadVehicles} from './worldgen/road-control.ts'
 import {type VanPassengers} from './worldgen/van-seats.ts'
@@ -181,6 +183,7 @@ dropCargo(w,w.campaign.carrier)
 // crash/reconnect never resumes velocity or keeps a disconnected driver.
 w.vanSeatRevision=Number.isSafeInteger(w.vanSeatRevision)&&w.vanSeatRevision>=0?w.vanSeatRevision:0
 restoreRoadVehicles(w,scene)
+if(towFollower(w,'van')&&(w.driver||w.vanPassengers?.some(Boolean)))throw Error('Пассажиры в буксируемом фургоне')
 if(w.store&&liftedVehicle(w)&&(w.driver||w.vanPassengers?.some(Boolean)||Math.abs(w.sites[1].speed??0)>.05))throw Error('Фургон на домкрате не может двигаться')
 parkVan(w)
 if(w.driver)leaveVan(w,w.driver,true)
@@ -195,6 +198,7 @@ w.lamps??=false
 w.region??=''
 checkLots(w)
 restoreInventory(w)
+validateTowWorld(w,scene)
 validatePopulation(w)
 validateLives(w)
 for(const id of Object.keys(w.players))disconnect(w,id)
