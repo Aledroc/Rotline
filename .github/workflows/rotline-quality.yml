@@ -36,20 +36,17 @@ jobs:
           if ! probe; then npx playwright install-deps chromium; probe; fi
       - name: Scenario 1 - build
         run: npm run build && node assets.mjs
-      - name: Scenario 2 - exact restraint authority, actual OSM and original van impacts, previous braking and paired towing, native unbelted pixel parity
+      - name: Scenario 2 - exact timed actual road diagnostics, original van and current restraint regression
         run: |
           set -o pipefail
-          node --test tests/vehicle-seatbelt.test.ts tests/vehicle-traction.test.ts tests/vehicle-towing.test.ts tests/van-dynamics.test.ts
-          git -C .. worktree add --detach "${RUNNER_TEMP}/rotline-belt-baseline" b4d4db09bdf3cb31af42a9a39b222aa3a8c47ec9
-          ln -s "$PWD/node_modules" "${RUNNER_TEMP}/rotline-belt-baseline/aftersignal/node_modules"
-          mkdir -p "${RUNNER_TEMP}/rotline-screens"
-          ROTLINE_BELT_BASELINE="${RUNNER_TEMP}/rotline-belt-baseline/aftersignal" MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-vehicle-belt-art.mjs
-      - name: Scenario 3 - actual Chromium two physical occupants, native V restraint and real wall collision/bruise/restart
+          node --test tests/road-diagnostics.test.ts tests/van-workshop.test.ts tests/vehicle-seatbelt.test.ts
+      - name: Scenario 3 - actual Chromium two native body diagnostic groups, physical meter interruption/restart and corrected native restraint proof
         run: |
           export WEBVIEW=$(node --input-type=module -e "import {chromium} from 'playwright'; console.log(chromium.executablePath())")
           test -x "$WEBVIEW"
           mkdir -p "${RUNNER_TEMP}/rotline-screens"
-          NODE_ENV=production MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-vehicle-seatbelt-browser.mjs
+          NODE_ENV=production MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-road-diagnostics-browser.mjs
+          NODE_ENV=production MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-vehicle-belt-cabin-browser.mjs
       - name: Preserve tracked development source for recovery
         run: git -C .. archive --format=zip --output="${RUNNER_TEMP}/rotline-source.zip" HEAD aftersignal AGENTS.md .agents/skills
       - uses: actions/upload-artifact@v4

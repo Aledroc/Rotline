@@ -1,3 +1,5 @@
+import {roadDiagnosticGroups,roadDiagnosticTitle,roadDiagnosticInspect,roadDiagnosticMeasure,roadDiagnosticSubject,roadDiagnosticTarget,roadDiagnosticOp,reserveRoadDiagnostic,bindRoadDiagnostic,finishRoadDiagnostic} from '../inventory/road-diagnostics.ts'
+import {roadElectricalPoint} from '../inventory/road-electrical-service.ts'
 import {towNear,towDetachReason} from '../worldgen/towing.ts'
 import {detachTow,legacyTowApproach,retrieveLegacyTow} from '../inventory/tow-service.ts'
 import {hasLegacySpare,legacySpareReason,retrieveLegacySpare} from '../inventory/legacy-spare.ts'
@@ -443,6 +445,18 @@ export function vanLegacySpareOptions(w:World,id:string):Option[]{
  const generation=lockGeneration(w),seat=seatRevision(w),pick=choice(w,p,{id:'workshop/van-stored-spare/'+generation+'/'+seat},'Фургон · старая запаска M',van)
  return [pick('van-spare-retrieve','Снять запаску M с держателя',3,()=>{const reason=retrieveLegacySpare(w,id);note(w,p,reason||'Запаска M · та же физическая деталь оставлена на земле')},{manual:true,hands:2,tool:'Старая установленная запаска · на землю',reason:legacySpareReason(w,id)})]
 }
+/** A physical opened bonnet/cab-side service point, exactly this
+ * vehicle revision. Ordinary 3s observations and one real 6s instrument
+ * action; no exact readings from an inaccessible cabin or across a wall. */
+export function roadDiagnosticOptions(w:World,id:string):Option[]{
+ const p=w.players[id],v=p&&roadDiagnosticTarget(w,id);if(!v)return []
+ const point=roadElectricalPoint(v),rows:Option[]=[]
+ for(const g of roadDiagnosticGroups){const pick=choice(w,p,{id:roadDiagnosticSubject(v,g)},roadVehicleLabel(v)+' · '+roadDiagnosticTitle[g],point)
+  rows.push(pick(roadDiagnosticInspect(g),'Осмотреть · '+roadDiagnosticTitle[g],3,()=>{}, {manual:true,hands:0,tool:'Без инструмента · диапазон состояния'}))
+  if(g==='start')rows.push(pick(roadDiagnosticMeasure,'Измерить пусковую цепь',6,()=>{}, {manual:true,hands:1,tool:'Мультиметр · точные причины и заряд',reason:p.bag.tools_16?undefined:'Нужен мультиметр'}))
+ }
+ return rows
+}
 export function roomOptions(w:World,id:string){
  const p=w.players[id]
  if(!p||!w.geo?.interiors||!p.online)return []
@@ -453,10 +467,10 @@ export function roomOptions(w:World,id:string){
    return pick('van-seat-'+seat,vanSeatLabel[seat]+' · '+name,0,()=>{if(!switchVanSeat(w,id,seat,generation))note(w,p,'Место изменилось · выберите снова')},{hands:0,manual:true,reason:switchVanSeatReason(w,id,seat)||undefined})
   }),...vanHeadlightOptions(w,id)]
  }
- if(p.track)return [...roadCargoOptions(w,id),...roadWindowOptions(w,id),...roadFrontGlassOptions(w,id),...roadRearGlassOptions(w,id),...roadHeadlightOptions(w,id),...vanHeadlightOptions(w,id),...vanLegacySpareOptions(w,id),...towRoomOptions(w,id),...roadLockOptions(w,id),...roadDoorOptions(w,id)]
+ if(p.track)return [...roadDiagnosticOptions(w,id),...roadCargoOptions(w,id),...roadWindowOptions(w,id),...roadFrontGlassOptions(w,id),...roadRearGlassOptions(w,id),...roadHeadlightOptions(w,id),...vanHeadlightOptions(w,id),...vanLegacySpareOptions(w,id),...towRoomOptions(w,id),...roadLockOptions(w,id),...roadDoorOptions(w,id)]
  const f=floorAt(w,p)
  const list=f?nearbyFixtures(w,p).flatMap(v=>fixtureOptions(w,id,f,v)):[]
- list.push(...clinicOptions(w,id),...roadCargoOptions(w,id),...roadWindowOptions(w,id),...roadFrontGlassOptions(w,id),...roadRearGlassOptions(w,id),...roadHeadlightOptions(w,id),...vanHeadlightOptions(w,id),...vanLegacySpareOptions(w,id),...towRoomOptions(w,id),...roadLockOptions(w,id),...roadDoorOptions(w,id))
+ list.push(...clinicOptions(w,id),...roadDiagnosticOptions(w,id),...roadCargoOptions(w,id),...roadWindowOptions(w,id),...roadFrontGlassOptions(w,id),...roadRearGlassOptions(w,id),...roadHeadlightOptions(w,id),...vanHeadlightOptions(w,id),...vanLegacySpareOptions(w,id),...towRoomOptions(w,id),...roadLockOptions(w,id),...roadDoorOptions(w,id))
  const van=w.sites[1],pane=reachableVanWindow(w,id),locked=vanLocked(w),reach=vanLockReach(w,id)
  if(reach){
   const generation=lockGeneration(w),pick=choice(w,p,{id:'workshop/van-lock/'+generation},'Замки фургона',pane?vanWindowPoint(w,pane):van)
@@ -519,6 +533,8 @@ export function useRoom(w:World,id:string,intent:Intent){
  const window=windowOp(option.op)?localWalls(w,p).find(e=>e.id===option.subject&&e.kind===(option.op==='install-door-bolt'?'door':'window')):undefined
  const reservation=window&&windowOp(option.op)?reserveWindow(w,id,window,option.op):undefined
  if(windowOp(option.op)&&(!reservation||typeof reservation==='string')){note(w,p,typeof reservation==='string'?reservation:'Преграда недоступна');return true}
+ const diagnosis=roadDiagnosticOp(option.op)?reserveRoadDiagnostic(w,id,option.op,option.subject):undefined
+ if(typeof diagnosis==='string'){note(w,p,diagnosis);return true}
  const stovePlan=option.op==='stove-start'?reserveStove(w,id,option.subject):undefined
  if(typeof stovePlan==='string'){note(w,p,stovePlan);return true}
  const {x,y,level}=p
@@ -527,6 +543,7 @@ export function useRoom(w:World,id:string,intent:Intent){
   if(intent.choice!==undefined)selectedJobs.set(p.job,intent.choice)
   if(reservation&&typeof reservation!=='string')bindWindowJob(p.job,reservation)
   if(stovePlan)bindStoveJob(p.job,stovePlan)
+  if(diagnosis)bindRoadDiagnostic(p.job,diagnosis)
   if(option.op==='force')event(w,p,'scrape',option.noise)
  }else{
   option.execute()
@@ -551,6 +568,7 @@ export function workRoom(w:World,id:string,moving:boolean){
   if(result){cancelRoomJob(w,p,result);return true}
   delete p.job;event(w,option.point,'use',option.noise,option.op==='window'?(option.label.startsWith('Закрыть')?'window-close':'window-open'):option.op);return true
  }
+ if(roadDiagnosticOp(job.op)){const code=finishRoadDiagnostic(w,id,job);if(code){cancelRoomJob(w,p,code);return true}delete p.job;event(w,option.point,'use',option.noise,option.op);return true}
  if(job.op==='stove-start'){
   const code=finishStove(w,id,job)
   if(code){cancelRoomJob(w,p,code);return true}

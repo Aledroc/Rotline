@@ -83,3 +83,10 @@
 #roadWorkshop .node-sub+small{font-size:11px;letter-spacing:0}
 #roadWorkshop .road-action-reason{font:11px/1.25 Arial;color:#cbb990;overflow-wrap:anywhere}
 @media(max-height:660px){#roadWorkshop .road-model{height:74px}#roadWorkshop .road-schematic{height:153px}}
+
+/* Private latest road observation, grouped with the actual selected component.
+   Do not expand the entire workshop or obscure physical repair buttons. */
+#roadWorkshop .road-diagnostic-note{border-left:2px solid #9aab79;padding:4px 6px;background:#233d31;color:#d7d1b3;font:11px/1.35 Arial;max-height:5.4em;overflow:auto;overflow-wrap:anywhere;white-space:normal;scrollbar-width:thin}
+#roadWorkshop .road-diagnostic-note:focus-visible{outline:1px solid #cfbe90}
+#roadWorkshop .road-diagnose-actions{display:flex;flex-wrap:wrap;gap:6px;max-width:100%;margin-right:4px}
+#roadWorkshop .road-diagnose-actions>div{max-width:230px;min-width:0}

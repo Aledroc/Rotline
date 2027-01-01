@@ -11,7 +11,8 @@ import {engineHealth,oilFilter,oilLeakRate,oilPressure} from '../worldgen/van-oi
 import {batteryFailure,beltCondition} from '../worldgen/van-electrical.ts'
 import {coolingTemperature,radiatorLeakRate} from '../worldgen/van-cooling.ts'
 
-const band=(value:number)=>value<15?'критический (<15%)':value<40?'низкий (15–39%)':value<75?'средний (40–74%)':'в норме (75–100%)'
+export const vehicleDiagnosticBand=(value:number)=>value<15?'критический (<15%)':value<40?'низкий (15–39%)':value<75?'средний (40–74%)':'в норме (75–100%)'
+const band=vehicleDiagnosticBand
 /** Store observations, never a live remote view of parts. The existing
  * journal is private, bounded and saved; no per-tick scans or new packets. */
 export function inspectVanStartingGear(w:World,id:string,precise:boolean,used?:Thing){
