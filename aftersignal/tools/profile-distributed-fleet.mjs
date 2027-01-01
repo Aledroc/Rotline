@@ -1,0 +1,128 @@
+import assert from 'node:assert/strict'
+import {mkdtempSync,writeFileSync,readFileSync,existsSync,rmSync} from 'node:fs'
+import {tmpdir} from 'node:os'
+import {join} from 'node:path'
+import {fileURLToPath} from 'node:url'
+import {spawn,fork} from 'node:child_process'
+import {once} from 'node:events'
+import {setTimeout as delay} from 'node:timers/promises'
+import {availableParallelism} from 'node:os'
+import {naturalFleet} from '../tests/road-density-fixture.ts'
+import {makeFleetStress,fleetRegion} from '../tests/fleet-stress-fixture.ts'
+
+// Same existing seeded real 12-car/120-infected/storm/2-fire fixture.
+// Same exact native WS decoder and real 100ms input heartbeat per peer.
+// Diagnostic-only: one generator process vs bounded independent child
+// processes. All processes still share this actual runner's hardware.
+const counts=(process.env.ROTLINE_PROFILE_COUNTS??'16,32,64').split(',').map(Number)
+const size=Number(process.env.ROTLINE_PROFILE_PEER_GROUP??16),root=mkdtempSync(join(tmpdir(),'rotline-distributed-profile-')),base=join(root,'world.json'),port=5208
+assert.ok(Number.isInteger(size)&&size>=0&&size<=16,'0=one generator or actual groups of at most 16')
+const source=naturalFleet(),saveFile=base+'.'+fleetRegion+'.world.json',workerFile=fileURLToPath(new URL('./profile-fleet-worker.mjs',import.meta.url))
+const durableFuel=()=>{const file=JSON.parse(readFileSync(saveFile,'utf8')),wal=existsSync(saveFile+'.wal')?JSON.parse(readFileSync(saveFile+'.wal','utf8')):undefined,state=wal&&wal.t>=file.t?wal:file;return {tick:state.t,byId:new Map([['van',state.store.van.fuel],...(state.roadVehicles??[]).map(v=>[v.id,v.fuelMl])])}}
+const pct=(values,p)=>{const a=values.filter(Number.isFinite).sort((a,b)=>a-b);return a.length?Math.round(a[Math.max(0,Math.ceil(a.length*p)-1)]*100)/100:null}
+const gauge=values=>({samples:values.length,p50:pct(values,.5),p95:pct(values,.95),p99:pct(values,.99),max:pct(values,1)})
+async function waitFor(get,label,timeout){
+ const end=performance.now()+timeout
+ while(performance.now()<end){const result=get();if(result)return result;await delay(35)}
+ throw Error(label+' timed out')
+}
+async function run(count){
+ assert.ok(Number.isInteger(count)&&count>=4&&count<=64)
+ const ids=Array.from({length:count},(_,i)=>'00000000-0000-4000-8000-'+String(i+1).padStart(12,'0'))
+ const fixture=makeFleetStress(source,ids,true),{world:w,slots,driverCount}=fixture,assigned=new Map(slots.filter(v=>v.id).map(v=>[v.id,v]))
+ writeFileSync(saveFile,JSON.stringify(w))
+ const groups=[],groupSize=size||count,boarded=new Set(),profiles=[]
+ let server,cleanup=false,serverError
+ const started=performance.now()
+ try{
+  for(let first=0;first<count;first+=groupSize){
+   const end=Math.min(count,first+groupSize),i=groups.length,child=fork(workerFile,[],{stdio:['ignore','inherit','inherit','ipc']})
+   const group={i,first,end,child,messages:[],fatal:undefined,closed:[],peerErrors:[]};groups.push(group)
+   child.on('message',m=>{
+    if(m.type==='fatal')group.fatal=m.error
+    else if(m.type==='peerError')group.peerErrors.push(m)
+    else if(m.type==='peerClose')group.closed.push(m)
+    else if(m.type==='boarded')boarded.add(m.id)
+    else group.messages.push(m)
+   })
+   child.once('error',e=>group.fatal=e.message)
+   child.once('exit',(code,signal)=>{if(!cleanup&&!group.finished)group.fatal='generator exited '+code+'/'+signal})
+   child.send({type:'init',config:{group:i,region:fleetRegion,port,count,firstIndex:first}})
+  }
+  const check=()=>{if(serverError)throw Error(serverError);for(const g of groups)if(g.fatal)throw Error('generator '+g.i+': '+g.fatal)}
+  const take=(g,type,index)=>{check();const i=g.messages.findIndex(m=>m.type===type&&(index===undefined||m.index===index));return i>=0?g.messages.splice(i,1)[0]:undefined}
+  await Promise.all(groups.map(g=>waitFor(()=>take(g,'ready'),'worker ready '+g.i,90000)))
+  // Warm actual independent read-only scene consumers before starting the
+  // real server, identically in both arms. Never disable server gameplay.
+  server=spawn(process.execPath,['server.ts'],{env:{...process.env,SIM_ONLY:'1',FAST_TEST:'',ROTLINE_PROFILE:'1',ROTLINE_PROFILE_SIM:'1',ROTLINE_PROFILE_CAUSES:'1',ROTLINE_ROOM_LIMIT:'0',PORT:String(port),SAVE:base},stdio:['ignore','pipe','inherit']})
+  let ready=false,buffer=''
+  server.stdout.on('data',chunk=>{
+   buffer+=chunk.toString()
+   for(let at;(at=buffer.indexOf('\n'))!==-1;){const line=buffer.slice(0,at).trim();buffer=buffer.slice(at+1);if(line.includes('http://127.0.0.1:'))ready=true;if(line.startsWith('ROTLINE_PROFILE '))profiles.push(JSON.parse(line.slice(16)))}
+  })
+  server.once('exit',code=>{if(!cleanup)serverError='real server exited '+code})
+  await waitFor(()=>{check();return ready},'native server startup',15000)
+  // Deterministic connection order in both arms; each process immediately
+  // runs the original per-client heartbeat and actual E context authority.
+  for(const [index,id] of ids.entries()){
+   const g=groups.find(g=>index>=g.first&&index<g.end)
+   g.child.send({type:'connect',index,id,slot:assigned.get(id)})
+   const opened=await waitFor(()=>take(g,'connected',index)??take(g,'connectFailed',index),'actual peer open '+index,20000)
+   if(opened.type==='connectFailed'){console.log('ROTLINE_DISTRIBUTED_CONNECT_INCOMPLETE '+JSON.stringify({count,size:groupSize,index,error:opened.error}));return}
+  }
+  const boardDeadline=performance.now()+25000
+  while(boarded.size<driverCount&&performance.now()<boardDeadline){check();await delay(50)}
+  if(boarded.size!==driverCount){console.log('ROTLINE_DISTRIBUTED_SETUP_INCOMPLETE '+JSON.stringify({count,size:groupSize,groups:groups.length,boarded:boarded.size,driverCount}));return}
+  const moveEpoch=Date.now()+100
+  for(const g of groups)g.child.send({type:'move',epoch:moveEpoch})
+  const moveMessages=await Promise.all(groups.map(g=>waitFor(()=>take(g,'moving'),'actual movement scheduled '+g.i,15000)))
+  const warmupStarted=performance.now(),warmupDeadline=warmupStarted+80000;let profileStart=profiles.length
+  while(!profiles.slice(profileStart).some(p=>p.activeClients===count)&&performance.now()<warmupDeadline){check();await delay(100)}
+  const warmupComplete=profiles.slice(profileStart).some(p=>p.activeClients===count),warmupWallMs=performance.now()-warmupStarted
+  const boundaryTick=profiles.at(-1)?.roomTicks?.last
+  if(!warmupComplete)console.log('ROTLINE_DISTRIBUTED_WARMUP_INCOMPLETE '+JSON.stringify({count,size:groupSize,warmupWallMs,boundaryTick,activeProfiles:profiles.slice(profileStart).map(p=>p.activeClients)}))
+  profileStart=profiles.length;const durableStart=durableFuel(),sampleEpoch=Date.now()
+  for(const g of groups)g.child.send({type:'sample',epoch:sampleEpoch,boundaryTick})
+  const deadline=performance.now()+60000
+  while(!profiles.slice(profileStart).some(p=>p.activeClients===count)&&performance.now()<deadline){check();await delay(100)}
+  const records=profiles.slice(profileStart).filter(p=>p.activeClients===count),serverLast=records.at(-1)?.roomTicks?.last,finishEpoch=Date.now()
+  const durable=durableFuel()
+  for(const g of groups)g.child.send({type:'finish',epoch:finishEpoch})
+  const results=await Promise.all(groups.map(async g=>{const m=await waitFor(()=>take(g,'result'),'actual worker result '+g.i,30000);g.finished=true;return m.result}))
+  const sampleMessages=groups.map(g=>take(g,'sampleStarted')).filter(Boolean)
+  const rows=results.flatMap(r=>r.rows.map(p=>({...p,worker:r.group,sampleWallMs:r.sampleWallMs}))).sort((a,b)=>a.index-b.index)
+  const stale=rows.reduce((n,r)=>n+r.traffic.preBoundaryFrames,0)
+  const lag=serverLast===undefined?[]:rows.filter(r=>r.traffic.lastTick!==null).map(r=>Math.max(0,serverLast-r.traffic.lastTick))
+  const wireWall=rows.map(r=>Math.round((r.traffic.wireEnd-r.traffic.wireStart)/(r.sampleWallMs/1000)))
+  const wireDecoded=rows.filter(r=>r.traffic.frames>5&&r.traffic.last>r.traffic.first).map(r=>Math.round((r.traffic.wireLast-r.traffic.wireFirst)/((r.traffic.last-r.traffic.first)/1000)))
+  const ack=rows.flatMap(r=>r.motion.ackSamples),pulse=rows.flatMap(r=>r.motion.pulseGaps)
+  // One actually observed, newest whole-world witness, not a combination of
+  // disparate actor paths. Only genuine post-boundary witness packets count.
+  const best=results.slice().sort((a,b)=>(b.witness.lastTick??-1)-(a.witness.lastTick??-1)||b.witness.maxVehicles.present-a.witness.maxVehicles.present)[0]
+  const witness=best.witness
+  const vehicles=witness.vehicles.map(v=>({id:v.id,kind:v.kind,owners:v.owners,travelMetres:Math.round(v.travel*100)/100,maxSpeed:Math.round(v.maxSpeed*100)/100,frames:v.frames,fuelStartMl:v.fuelStart,fuelEndMl:v.fuelEnd,fuelDurableStartMl:durableStart.byId.get(v.id),fuelSavedMl:durable.byId.get(v.id)}))
+  const maxVisibleFires=Math.max(...results.map(r=>r.witness.maxVisibleFires))
+  const fleet={witnessWorker:best.group,lastWitnessTick:witness.lastTick,present:witness.maxVehicles.present,kinds:[...new Set(vehicles.map(v=>v.kind))],rain:witness.liveWeather,liveMobs:witness.liveMobs,minAlive:witness.minAlive,maxAlive:witness.maxAlive,maxVisibleFires,driverTarget:driverCount,actuallyBoarded:boarded.size,maxDrivers:witness.maxVehicles.drivers,maxMovingSameFrame:witness.maxVehicles.moving,moved:vehicles.filter(v=>v.travelMetres>.2).length,fuelConsumers:vehicles.filter(v=>v.owners.length===1&&v.fuelSavedMl<v.fuelDurableStartMl).length,parkedExpected:12-driverCount,parkedObserved:vehicles.filter(v=>v.owners.length===0&&v.travelMetres===0).length,parkedUntouched:vehicles.filter(v=>v.owners.length===0).every(v=>v.fuelEndMl===v.fuelStartMl&&v.fuelSavedMl===v.fuelDurableStartMl&&v.travelMetres===0),durableTicks:[durableStart.tick,durable.tick],vehicles}
+  fleet.coverageComplete=warmupComplete&&fleet.present===12&&fleet.kinds.length===12&&fleet.rain.min>=.65&&fleet.maxVisibleFires===2&&fleet.liveMobs.max>=120&&fleet.maxDrivers===driverCount&&fleet.moved===driverCount&&fleet.fuelConsumers===driverCount&&fleet.parkedObserved===12-driverCount&&fleet.parkedUntouched
+  const pathSamples={pre:{compact:0,full:0,stats:{}},fresh:{compact:0,full:0,stats:{}}}
+  for(const r of results)for(const kind of ['pre','fresh']){
+   const source=r.pathSamples[kind],to=pathSamples[kind];to.compact+=source.compact;to.full+=source.full
+   for(const [key,value] of Object.entries(source.stats)){const row=to.stats[key]??={bytes:0,ops:0};row.bytes+=value.bytes;row.ops+=value.ops}
+  }
+  const all=r=>results.flatMap(r)
+  const postFrames=rows.map(r=>r.traffic.frames-r.traffic.preBoundaryFrames)
+  const report={count,groupSize,workers:groups.length,mode:groups.length===1?'single-generator':'bounded-process-generators',sameRunnerCpus:availableParallelism(),elapsedMs:performance.now()-started,warmupComplete,warmupWallMs,boundaryTick,serverLastTick:serverLast,sampleWallMs:finishEpoch-sampleEpoch,movementScheduleDelayMs:moveMessages.map(m=>m.delayMs),sampleStartIpcDelayMs:sampleMessages.map(m=>m.delayMs),profiles:records,fleet,complete:warmupComplete&&records.length>=1&&rows.length===count&&rows.every(r=>r.traffic.frames-r.traffic.preBoundaryFrames>5),closedPeers:groups.flatMap(g=>g.closed),peerErrors:groups.flatMap(g=>g.peerErrors),
+   clients:{count:rows.length,minFrames:Math.min(...rows.map(r=>r.traffic.frames)),minPostBoundaryFrames:Math.min(...postFrames),clientsPostBoundary:postFrames.filter(n=>n>0).length,staleFrames:stale,lastTickLag:gauge(lag),messageWindowTCPKBps:gauge(wireDecoded.map(n=>n/1000)),actualWallReadWireKBps:gauge(wireWall.map(n=>n/1000)),resyncs:rows.reduce((n,r)=>n+r.traffic.resyncs,0),commanded:rows.filter(r=>r.motion.motionSent>0).length,actuallyReceivedFreshMovement:rows.filter(r=>r.motion.postTravel>.2).length,ackClients:rows.filter(r=>r.motion.ackSamples.length>0).length,ackMs:gauge(ack),preWindowAcks:rows.reduce((n,r)=>n+r.motion.preWindowAcks,0),unknownAck:rows.reduce((n,r)=>n+r.motion.ackUnknown,0),heartbeatGapMs:gauge(pulse),heartbeatOver250:pulse.filter(n=>n>250).length,clientsHeartbeatOver250:rows.filter(r=>r.motion.pulseGaps.some(n=>n>250)).length,sendMinusAck:gauge(rows.map(r=>Math.max(0,r.motion.lastSent-r.motion.lastAck))),maxClientSendQueue:Math.max(...rows.map(r=>r.motion.maxSendQueue)),frameGapMs:gauge(rows.flatMap(r=>r.motion.gaps)),tickGap:gauge(rows.flatMap(r=>r.motion.tickGaps))},
+   generator:{loopEach:results.map(r=>({group:r.group,peers:r.rows.length,loop:r.generatorLoop,cpuMs:r.cpuMs,rssMiB:r.rssMiB,heapMiB:r.heapMiB,sampleWallMs:r.sampleWallMs,finishDelayMs:r.finishDelayMs})),decodeMs:gauge(all(r=>r.decodeMs)),pathAttributionMs:gauge(all(r=>r.pathAttributionMs)),receiverWritableBytes:gauge(all(r=>r.receiverWritable)),receiverBufferedBytes:gauge(all(r=>r.receiverBuffered)),socketReadableBytes:gauge(all(r=>r.socketReadable)),pathSamples,armedCoverage:Math.max(...results.map(r=>r.armedCoverage))}}
+  console.log('ROTLINE_DISTRIBUTED_FLEET '+JSON.stringify(report))
+ }finally{
+  cleanup=true
+  for(const g of groups)if(g.child.connected)g.child.send({type:'close'})
+  await delay(250)
+  for(const g of groups)if(g.child.exitCode===null&&!g.child.signalCode)g.child.kill()
+  if(server&&server.exitCode===null&&!server.signalCode){server.kill();await once(server,'exit')}
+  for(const g of groups)if(g.child.exitCode===null&&!g.child.signalCode)await once(g.child,'exit')
+  rmSync(saveFile,{force:true});rmSync(saveFile+'.wal',{force:true})
+ }
+}
+try{for(const count of counts)await run(count)}finally{rmSync(root,{recursive:true,force:true})}

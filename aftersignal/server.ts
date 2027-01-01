@@ -44,9 +44,6 @@ import {advancePopulationClock} from './infected/population.ts'
 import {createTickProfiler} from './profiling/tick.ts'
 import {makeSimDetail,simStages} from './profiling/sim-detail.ts'
 import {FrameFlow} from './network/frame-flow.ts'
-import {WorldSendGate} from './network/world-send-gate.ts'
-import {audible} from './sound/propagation.ts'
-import type {Cue} from './sound/events.ts'
 import {roomSnapshots} from './network/snapshots.ts'
 import {interestGroups,roomInterests,selectInterest,type InterestViewer} from './network/interest.ts'
 import {periodicCheckpoints} from './persistence/checkpoints.ts'
@@ -56,7 +53,6 @@ import {profileDecision,receiveProfileProof,rejectProof} from './network/profile
 import type {ProfileAccess} from './network/profile-proof.ts'
 const profiler=createTickProfiler()
 const profileCauses=!!profiler&&process.env.ROTLINE_PROFILE_CAUSES==='1'
-const worldSendCoalesce=process.env.ROTLINE_WORLD_SEND_COALESCE==='1'
 const profileSim=process.env.ROTLINE_PROFILE_SIM==='1'
 // 0/omitted means no fixed admission cap. A host may impose a measured capacity.
 const roomCapacity=Number(process.env.ROTLINE_ROOM_LIMIT??0)
@@ -184,7 +180,6 @@ let lastWall=performance.now()
 const clients=new Map<import('ws').WebSocket,string>()
 const profileAccess=new WeakMap<import('ws').WebSocket,ProfileAccess>()
 const flowClients=new Map<import('ws').WebSocket,FrameFlow>()
-const worldSendGates=new WeakMap<import('ws').WebSocket,WorldSendGate>()
 const compactClients=new WeakSet<import('ws').WebSocket>()
 const interestClients=new Set<import('ws').WebSocket>()
 const interestSent=new WeakMap<import('ws').WebSocket,string>()
@@ -240,7 +235,6 @@ function join(ws:import('ws').WebSocket,req:import('node:http').IncomingMessage,
   compactClients.add(ws)
   if(url.searchParams.get('flow')==='1'&&url.searchParams.get('control')==='2'&&process.env.ROTLINE_FRAME_FLOW!=='0')flowClients.set(ws,new FrameFlow())
   if(scene&&w.geo&&url.searchParams.get('aoi')==='1'&&process.env.ROTLINE_INTEREST_AOI!=='0')interestClients.add(ws)
-  if(worldSendCoalesce&&url.searchParams.get('control')==='2'&&!flowClients.has(ws)&&!interestClients.has(ws))worldSendGates.set(ws,new WorldSendGate())
  }
  if(url.searchParams.get('corpses')==='1'&&process.env.ROTLINE_CORPSE_VISUALS!=='0')corpseClients.set(ws,{projection:corpseProjection(Number.parseInt(id.slice(-2),16)||0),radius:96})
  const screen={open:false,rev:-1,seq:0,waiting:new Set<string>(),journal:false,edition:-1,health:false,who:id,zone:-1,nextHealth:0,viewSeq:0}
@@ -485,11 +479,6 @@ function step(){
  }
  if(profiler)profiler.sample('frame',performance.now()-commonStart)
  const networkStart=profiler?performance.now():0
- // Short visual states have no reliable independent replay packet. The
- // experimental gate NEVER adds a skip here; use the original delivery path
- // while any real projectile or short combat/reload pose is present.
- const worldTransient=worldSendCoalesce&&(w.projectiles.length>0||w.mobs.some(m=>!!(m.strike||m.grasp||m.fallUntil||m.doorAttack))||
-  Object.values(w.players).some(p=>!!(p.swing||p.push||p.reloading||p.singleLoad||p.longReload||p.magPrep||p.clearJam||p.cycleWeapon)))
  const deadline=motionClientCount?predictionDeadline(now,performance.now(),predictionBackoffUntil):undefined
  const graspTargets=deadline!==undefined?new Set<string>():noGraspTargets
  if(deadline!==undefined)for(const m of w.mobs)if(m.grasp)graspTargets.add(m.grasp.target)
@@ -497,8 +486,8 @@ function step(){
   if(profiler&&ws.readyState===1){
    const queued=ws.bufferedAmount;profiler.sample('socketQueuedBytes',queued)
    if(profileCauses){
-    // Diagnostic ONLY: pinned ws8.23.4 bufferedAmount = socket writable
-    // length + sender pending bytes. No private fields drive any policy.
+    // Diagnostic ONLY: pinned ws8.23.4 bufferedAmount = native socket
+    // writable length + sender pending bytes. No private field drives policy.
     const socket=(ws as unknown as {_socket?:{writableLength?:number}})._socket,writable=socket?.writableLength
     if(typeof writable==='number'){profiler.sample('socketWritableBytes',writable);profiler.sample('socketSenderBytes',Math.max(0,queued-writable))}
    }
@@ -541,22 +530,6 @@ function step(){
   }
   const flow=flowClients.get(ws)
   if(flow){profiler?.sample('flowPending',flow.pending());if(!flow.canSend()){profiler?.sample('flowSkipped',1);continue}}
-  const sendGate=worldSendGates.get(ws),coalescing=sendGate?.enabled?sendGate:undefined
-  let cueOverride:readonly Cue[]|undefined,transientBypass=false
-  if(coalescing){
-   // We are past the ORIGINAL hard bufferedAmount gate. Evaluate the same
-   // actual per-recipient audible memo that a normal world frame would.
-   const cues=audible(w,id)
-   if(coalescing.pending){
-    profiler?.sample('worldSendPendingAge',performance.now()-coalescing.pending.started)
-    if(worldTransient){transientBypass=true;profiler?.sample('worldSendTransientBypass',1)}
-    else{
-     if(coalescing.retain(cues)){profiler?.sample('worldSendCoalesced',1);continue}
-     profiler?.sample('worldSendCueOverflow',1) // explicit ordinary fallback
-    }
-   }
-   cueOverride=coalescing.packetCues(cues)
-  }
   const delta=compactClients.has(ws)&&snapshot
   let prefix=msg
   if(delta){
@@ -570,17 +543,13 @@ function step(){
   }
   const ack=applied.get(ws),grantAt=deadline!==undefined&&motionClients.has(ws)?performance.now():Infinity
   const motion=deadline!==undefined&&grantAt<deadline&&grantAt-(heartbeatAt.get(ws)??-Infinity)<250?localMotionGrant(w,id,input,ack,graspTargets):undefined
-  const frame=worldFrame(w,id,prefix,ack,roomCapacity,motion,cueOverride)
+  const frame=worldFrame(w,id,prefix,ack,roomCapacity,motion)
   if(profiler){profiler.sample('frame',performance.now()-frameStart);profiler.wire(Buffer.byteLength(frame))}
   if(profiler&&ack!==undefined&&ackSent?.get(ws)!==ack){const at=ackAt?.get(ws);if(at!==undefined)profiler.sample('inputToFrame',performance.now()-at);ackSent?.set(ws,ack)}
-  const sendAt=profileCauses||coalescing?performance.now():0
-  if(transientBypass)coalescing!.ordinaryQueued(cueOverride??[])
-  const token=transientBypass?undefined:coalescing?.queued(w.t,sendAt,cueOverride??[])
-  if(token||profileCauses)ws.send(frame,error=>{
-   if(token)coalescing!.completed(token)
-   if(profileCauses){profiler!.sample('worldSendCallbackMs',performance.now()-sendAt);if(error)profiler!.sample('worldSendCallbackError',1)}
-  })
-  else ws.send(frame)
+  if(profileCauses){
+   const sendAt=performance.now()
+   ws.send(frame,error=>{profiler!.sample('worldSendCallbackMs',performance.now()-sendAt);if(error)profiler!.sample('worldSendCallbackError',1)})
+  }else ws.send(frame)
   flow?.sent(w.t)
   if(delta)snapshotSent.set(ws,w.t)
  }
