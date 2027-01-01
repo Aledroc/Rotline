@@ -13,7 +13,7 @@ for(const wet of [false,true]){
  const ids=[randomUUID(),randomUUID()],f=gripFixture(ids,wet),{world,v,key,scene}=f,id=v.id,mode=wet?'wet':'dry',viewport=wet?{width:800,height:600}:{width:1280,height:720};assert.ok(verify(world.store))
  await playtest({world,port:wet?5423:5422,production:true,viewport},async({open,read,restart})=>{
   const a=await open('grip-'+mode+'-driver',ids[0]),b=await open('grip-'+mode+'-peer',ids[1]),car=w=>w.roadVehicles.find(v=>v.id===id);await a.page.bringToFront();await a.page.locator('#use').filter({hasText:'Сесть за руль'}).waitFor();await a.page.keyboard.press('e');await a.wait((_,w)=>car(w).driver===a.id,'actual healthy sedan driver boarded');await a.page.locator('#task').filter({hasText:'Пробел · тормоз'}).waitFor();const before={...car(a.world)},front=roadBrakePart(read().store,v,'front').id,rear=roadBrakePart(read().store,v,'rear').id;await a.shot('actual-'+mode+'-driver-brake-hint')
-  const sample=w=>{const p=car(w);assert.equal(roadGroundSurface(scene,p),'asphalt','real asphalt throughout measured route');const env=weatherAt(w.t,w.region,w.geo?.seed);assert.ok(wet?env.rain>=.15:env.rain===0);return p}
+  const sample=w=>{const p=car(w);assert.equal(roadGroundSurface(scene,p),'asphalt','real asphalt throughout measured route');const env=weatherAt(w.t,w.region,w.geo?.seed,w.geo?.climateProfile,w.geo?.calendarStart);assert.ok(wet?env.rain>=.15:env.rain===0);return p}
   for(const k of key.keys)await a.page.keyboard.down(k);let peak,stop
   try{await a.wait((_,w)=>sample(w).speed>=13.50,'real keyboard acceleration to approximately 50 km/h',16000);peak={...sample(a.world)};await a.page.keyboard.down('Space')
    // Keep the actual direction keys held while Space overrides throttle.

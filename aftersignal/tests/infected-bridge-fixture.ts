@@ -42,7 +42,7 @@ export function actualBridge(w:World,scene:Scene){
 }
 export function bridgeFixture(ids:readonly string[]=['target','peer'],count=2){
  const scene=buildScene('osm-47.141,9.521~map'),w=district(scene.map.header.id,scene);w.mobs=[];delete w.settlement.day;let found=false
- for(let t=20000;t<720000;t+=500){const minute=(1100+t/50)%1440;if(minute>590&&minute<920&&[0,500].every(d=>weatherAt(t+d,w.region,w.geo?.seed).rain===0)){w.t=t;found=true;break}}assert.ok(found)
+ for(let t=20000;t<720000;t+=500){const minute=(1100+t/50)%1440;if(minute>590&&minute<920&&[0,500].every(d=>weatherAt(t+d,w.region,w.geo?.seed,w.geo?.climateProfile,w.geo?.calendarStart).rain===0)){w.t=t;found=true;break}}assert.ok(found)
  const bridge=actualBridge(w,scene),walk=axis(bridge.start,bridge.entry),side=leftNormal(walk),far=axis(bridge.exit,bridge.end),sideFar=leftNormal(far)
  for(const [i,id] of ids.entries()){
   const p=w.players[id]=spawnHero(w,i?'medic':'mechanic',i);let at=bridge.end

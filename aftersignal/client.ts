@@ -207,7 +207,7 @@ function captureVisual(){
  const steering:TreadPose[]=[]
  if(van&&(inVan(w,id)||nearby(van)))steering.push({key:'van',x:van.x,y:van.y,yaw:van.yaw??0,speed:van.speed??0,level:van.level??0,deck:van.track?.deck??0,driver:w.driver,maxSpeed:12,tyre:vehicleTyreContact('van')})
  for(const v of w.roadVehicles??[])if(roadSeat(w,id)?.vehicle===v||nearby(v))steering.push({key:v.id,x:v.x,y:v.y,yaw:v.yaw,speed:v.speed,level:v.level??0,deck:v.track?.deck??0,driver:v.driver,maxSpeed:roadPrototype(v.kind).speed,maxYawRate:roadPrototype(v.kind).physics.maxYawRate,tyre:vehicleTyreContact(v.kind)})
- const weather=skySample(w.t,w.region,w.geo?.seed),treadScene=scene
+ const weather=skySample(w.t,w.region,w.geo?.seed,w.geo?.climateProfile,w.geo?.calendarStart),treadScene=scene
  treadArt.update(steerArt,steering,w.t,q=>treadScene?groundTreadSurface(treadScene,q,weather):undefined)
  // A door/topology change invalidates every interpolation segment in this view.
  const doors=Object.entries(w.geo?.changes??{}).filter(([,v])=>v.open!==undefined||v.broken!==undefined||v.windowBoards!==undefined).map(([k,v])=>[k,v.open??false,v.broken??false,!!v.windowBoards]).sort((a,b)=>String(a[0]).localeCompare(String(b[0])))
@@ -574,7 +574,7 @@ function connectSession(url:string,region:string,epoch:number,proof?:string){
  if(attacked)career.close()
  for(const a of fresh)fx.play(w,id,angle,a)
  localSfx.update(w,id,angle,performance.now(),document.hidden)
- const atmosphereState=listen(w,id,scene,skySample(w.t,w.region,w.geo?.seed),angle,performance.now())
+ const atmosphereState=listen(w,id,scene,skySample(w.t,w.region,w.geo?.seed,w.geo?.climateProfile,w.geo?.calendarStart),angle,performance.now())
  if(atmosphereState)atmosphere.update(atmosphereState)
  const proximity=Math.max(0,1-dist(w.players[id],w.sites[0])/10)
  volume.gain.setTargetAtTime(cooling(w)?.045*proximity:0,ac.currentTime,.12)
@@ -1249,7 +1249,7 @@ function drawFrame(updateHud:boolean){
   queue(hero,()=>drawDrop(c,x-k,y+2,'carry_12',k*2))
  }
  objects.sort((a,b)=>a[0]-b[0]).forEach(o=>o[1]())
- const sky=skySample(w.t,w.region,w.geo?.seed),solar=solarSky(w.t,scene?.map.header.lat,w.geo?.calendarStart)
+ const sky=skySample(w.t,w.region,w.geo?.seed,w.geo?.climateProfile,w.geo?.calendarStart),solar=solarSky(w.t,scene?.map.header.lat,w.geo?.calendarStart)
  if(scene&&w.geo&&sky.precip>=.045)precipitation.paint(c,scene,w.geo.seed,camera,q=>underRoofDrop(scene!,q),
   !!planAt(scene,p)||inAnyVehicle(w,id)||!!(p.track&&p.track.deck<0)||!!p.level&&!p.track,sky,w.t,xy,k,q=>!!tentAt(w,q))
  // Tint the rendered world, not the HUD or labels. A real portable light

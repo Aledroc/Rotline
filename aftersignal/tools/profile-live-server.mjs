@@ -131,7 +131,7 @@ async function run(stress,count=4){
  function fleetEvidence(packet){
   if(!fleetMode||!Number.isFinite(sampleStart)||packet.t<=vehicleWitnessTick)return
   vehicleWitnessTick=packet.t
-  const rain=weatherAt(packet.t,key,w.geo.seed).rain;liveWeather.min=Math.min(liveWeather.min,rain);liveWeather.max=Math.max(liveWeather.max,rain)
+  const rain=weatherAt(packet.t,key,w.geo.seed,w.geo.climateProfile,w.geo.calendarStart).rain;liveWeather.min=Math.min(liveWeather.min,rain);liveWeather.max=Math.max(liveWeather.max,rain)
   liveMobs.min=Math.min(liveMobs.min,packet.mobs?.length??0);liveMobs.max=Math.max(liveMobs.max,packet.mobs?.length??0)
   const alive=Object.values(packet.players).filter(p=>p.online&&p.hp>0&&!p.vital.deceased).length;minAlive=Math.min(minAlive,alive);maxAlive=Math.max(maxAlive,alive)
   const all=[{...packet.sites[1],id:'van',driver:packet.driver,fuelMl:packet.vehicleStatus?.fuelMl},...(packet.roadVehicles??[])]

@@ -170,7 +170,7 @@ export function drawDistrict(w:World,scene:Scene,id:string,goal:number,tools:Dis
  }
  // A static surface includes roads, water and floors. Moving entities and door leaves
  // are always drawn on top. Reuse an overscanned layer throughout short steps.
- const sun=groundSun(w.t,shadowWeather(w.t,w.region,w.geo?.seed).precip,shadowSolar(Math.floor(w.t/500)*500,scene.map.header.lat,w.geo?.calendarStart))
+ const sun=groundSun(w.t,shadowWeather(w.t,w.region,w.geo?.seed,w.geo?.climateProfile,w.geo?.calendarStart).precip,shadowSolar(Math.floor(w.t/500)*500,scene.map.header.lat,w.geo?.calendarStart))
  const layerKey=[W,H,k,level,Math.sign(M[1]),Math.sign(M[3]),level===0?sun.key:''].join('/')
  const margin=Math.ceil(k*6)
  let layer=layers.get(scene)

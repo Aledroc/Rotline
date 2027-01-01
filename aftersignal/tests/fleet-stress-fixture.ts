@@ -17,8 +17,8 @@ export function fleetStorm(w:World){
  // Prefer daylight for the actual gameplay evidence; same weather model as
  // conditions(), no fixture override of precipitation or clock afterwards.
  for(let t=6*weatherHour;t<12*weatherDay;t+=500){
-  const s=weatherAt(t,w.region,w.geo!.seed),mins=(1100+t/50)%1440
-  if(mins>=480&&mins<=1020&&s.rain>=.75&&t>s.transitionEnd+200&&s.frontEnd-t>3000&&weatherAt(t+2000,w.region,w.geo!.seed).rain>=.65)return t
+  const s=weatherAt(t,w.region,w.geo!.seed,w.geo!.climateProfile,w.geo!.calendarStart),mins=(1100+t/50)%1440
+  if(mins>=480&&mins<=1020&&s.rain>=.75&&t>s.transitionEnd+200&&s.frontEnd-t>3000&&weatherAt(t+2000,w.region,w.geo!.seed,w.geo!.climateProfile,w.geo!.calendarStart).rain>=.65)return t
  }
  throw Error('No actual stable daytime storm found in repeatable OSM district')
 }
@@ -71,5 +71,5 @@ export function makeFleetStress(base:ReturnType<typeof naturalFleet>,ids:readonl
  }
  w.mobs=bodies
  w.store!.spots=layout.fires.map(p=>({...p,kind:'fire',until:w.t+3000}))
- return {world:w,scene,slots,driverCount,footIds,layout,storm:weatherAt(w.t,w.region,w.geo!.seed)}
+ return {world:w,scene,slots,driverCount,footIds,layout,storm:weatherAt(w.t,w.region,w.geo!.seed,w.geo!.climateProfile,w.geo!.calendarStart)}
 }

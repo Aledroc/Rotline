@@ -18,12 +18,12 @@ test('Actual district: same saved front for every player, partial intensity chan
  q.vital.wet=20
  const first=conditions(w)
  assert.equal(first,conditions(w))
- assert.deepEqual(first,weatherAt(w.t,w.region,w.geo!.seed))
+ assert.deepEqual(first,weatherAt(w.t,w.region,w.geo!.seed,w.geo!.climateProfile,w.geo!.calendarStart))
  let normal=0,coat=0
  for(let j=1;j<=600;j++){
   w.t++
   if(w.t%20===0){
-   const f=weatherAt(w.t,w.region,w.geo!.seed)
+   const f=weatherAt(w.t,w.region,w.geo!.seed,w.geo!.climateProfile,w.geo!.calendarStart)
    normal+=exposureRate(f.rain,false)*20/3000
    coat+=exposureRate(f.rain,true)*20/3000
   }

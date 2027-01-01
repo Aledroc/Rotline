@@ -13,8 +13,8 @@ Object.assign(world.players[ids[1]],world.sites[0].outside)
 initialize(world)
 const entry=scene.plans.get(world.sites[0].plan).entry
 for(let t=7*weatherHour;t<=10*24*weatherHour;t+=weatherHour)
- if(weatherAt(t,world.region,world.geo.seed).precip>.65){world.t=t;break}
-assert.ok(weatherAt(world.t,world.region,world.geo.seed).precip>.65,'actual deterministic rain front')
+ if(weatherAt(t,world.region,world.geo.seed,world.geo.climateProfile,world.geo.calendarStart).precip>.65){world.t=t;break}
+assert.ok(weatherAt(world.t,world.region,world.geo.seed,world.geo.climateProfile,world.geo.calendarStart).precip>.65,'actual deterministic rain front')
 /** Test-only browser instrumentation observes the actual native WebAudio
  * graph and a digital analyser after its ambience bus, never a second
  * audible output. No production global or forced game state. */

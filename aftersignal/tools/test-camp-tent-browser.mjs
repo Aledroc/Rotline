@@ -10,7 +10,7 @@ import {underTent,tentPoint} from '../inventory/tent-shape.ts'
 import {playtest} from './playtest.mjs'
 import {weatherAt} from '../survival/weather.ts'
 const scene=buildScene('training'),world=district('training',scene),ids=[randomUUID(),randomUUID()]
-world.mobs=[];world.t=115000;delete world.settlement.day;assert.ok(weatherAt(world.t,world.region,world.geo.seed).precip>.75)
+world.mobs=[];world.t=115000;delete world.settlement.day;assert.ok(weatherAt(world.t,world.region,world.geo.seed,world.geo.climateProfile,world.geo.calendarStart).precip>.75)
 for(const [i,id] of ids.entries()){world.players[id]=spawnHero(world,'mechanic',i);Object.assign(world.players[id],{x:900-i*.35,y:908+i*.15,level:0});world.players[id].vital.wet=40}
 const stock=initialize(world,'browser-real-tent');for(const id of ids)readyActor(world,id)
 const tent=grant(world,ids[0],'camp_01');rollDrops(world);assert.ok(tentPlacement(world,ids[0]))

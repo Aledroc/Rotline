@@ -19,6 +19,7 @@ import {validateProfileProofs} from './network/profile-auth.ts'
 import {LEGACY_INTERIOR_VERSION,validInteriorVersion} from './interiors/model.ts'
 import {world} from './interiors/geometry.ts'
 import {validCalendarStart} from './worldgen/solar.ts'
+import {matchesClimateProfile} from './survival/geographic-climate.ts'
 import {distance} from './worldgen/spatial.ts'
 import {bindScene,planAt,floorAt,traversable,type Scene,type Position} from './worldgen/scene.ts'
 
@@ -171,6 +172,7 @@ if((w.region??'')!==key||!!scene!==!!w.geo)throw Error('Сохранение о�
 if(scene){
  if(!validInteriorVersion(w.geo!.interiors))throw Error('Версия интерьера не поддерживается')
  if(w.geo!.calendarStart!==undefined&&(!validCalendarStart(w.geo!.calendarStart)||scene.map.header.terrain==='training'))throw Error('Повреждена дата игрового календаря')
+ if(w.geo!.climateProfile!==undefined&&(!validCalendarStart(w.geo!.calendarStart)||!matchesClimateProfile(w.geo!.climateProfile,scene.map.header)))throw Error('Повреждён профиль игрового климата')
  scene=bindScene(w,scene)
  for(const patch of Object.values(w.geo!.changes)){
   if(patch.windowBoards!==undefined&&(!Number.isInteger(patch.windowBoards)||patch.windowBoards<0||patch.windowBoards>80))throw Error('Повреждено укрепление окна')

@@ -6,7 +6,7 @@ import type {XY} from '../worldgen/spatial.ts'
 
 export function stormTick(w:World){
  for(let t=6*weatherHour;t<12*weatherDay;t+=10*50){
-  const s=weatherAt(t,w.region,w.geo!.seed)
+  const s=weatherAt(t,w.region,w.geo!.seed,w.geo!.climateProfile,w.geo!.calendarStart)
   if(s.precip>=.75&&t>s.transitionEnd+200&&s.frontEnd-t>2000)return t
  }
  throw Error('This repeatable world must have one stable actual weather front')

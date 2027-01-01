@@ -25,7 +25,7 @@ await playtest({world,port:5271},async({open,read,restart})=>{
  }
  if(process.env.ROTLINE_WEATHER_PROFILE_ONLY==='1'){await measure(a,'exterior');await measure(b,'shelter');return}
  const description=v=>{
-  const sky=weatherAt(v.world.t,v.world.region,v.world.geo.seed)
+  const sky=weatherAt(v.world.t,v.world.region,v.world.geo.seed,v.world.geo.climateProfile,v.world.geo.calendarStart)
   assert.ok(sky.precip>=.75)
   return (sky.snow?'Снег':sky.precip>.67?'Ливень':'Дождь')+' · '+(sky.tempC>=0?'+':'')+Math.round(sky.tempC)+' °C'
  }

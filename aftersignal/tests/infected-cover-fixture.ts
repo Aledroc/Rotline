@@ -14,7 +14,7 @@ export function actualCoverage(w:World,a:Position,b:Position){return visible(w,a
  * BOTH actual native rays and walkable ground, not a mock wall or fake LOS. */
 export function coverFixture(ids:readonly string[]=['p','peer']){
  const scene=buildScene('osm-47.141,9.521~map'),w=district(scene.map.header.id,scene);w.mobs=[];delete w.settlement.day;let found=false
- for(let t=20000;t<720000;t+=500){const minute=(1100+t/50)%1440;if(minute>590&&minute<920&&[0,500].every(d=>weatherAt(t+d,w.region,w.geo?.seed).rain===0)){w.t=t;found=true;break}}assert.ok(found)
+ for(let t=20000;t<720000;t+=500){const minute=(1100+t/50)%1440;if(minute>590&&minute<920&&[0,500].every(d=>weatherAt(t+d,w.region,w.geo?.seed,w.geo?.climateProfile,w.geo?.calendarStart).rain===0)){w.t=t;found=true;break}}assert.ok(found)
  const plan=scene.plans.get('osm/way/1056616220@0/0/0')!;assert.ok(plan);const corner=plan.shape[0].find(([x,y])=>Math.abs(x-1803.91)<.1&&Math.abs(y-173.45)<.1)!;assert.ok(corner)
  const tryAt=(vertex:number[],n:number,back:number,shift:number)=>{
   const u={x:Math.cos(n*Math.PI/16),y:Math.sin(n*Math.PI/16)},side=leftNormal(u),at={...offset(offset({x:vertex[0],y:vertex[1]},u,-back),side,shift),level:0},atDist=(d:number)=>({...offset(at,u,d),level:0}),far=atDist(18),near=atDist(13),crouchNear=atDist(9.5),nightPartial=atDist(6),full={...offset(far,side,.55),level:0},nightFull={...offset(nightPartial,side,.55),level:0}

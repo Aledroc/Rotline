@@ -10,7 +10,7 @@ import {tentPoint,underTent} from '../inventory/tent-shape.ts'
 import {underBed,bedPoint,bedComfort} from '../inventory/bedding-shape.ts'
 import {playtest} from './playtest.mjs'
 import {weatherAt} from '../survival/weather.ts'
-const scene=buildScene('training'),world=district('training',scene),ids=[randomUUID(),randomUUID()];world.mobs=[];world.t=115000;delete world.settlement.day;assert.ok(weatherAt(world.t,world.region,world.geo.seed).rain>.75)
+const scene=buildScene('training'),world=district('training',scene),ids=[randomUUID(),randomUUID()];world.mobs=[];world.t=115000;delete world.settlement.day;assert.ok(weatherAt(world.t,world.region,world.geo.seed,world.geo.climateProfile,world.geo.calendarStart).rain>.75)
 for(const [i,id] of ids.entries()){world.players[id]=spawnHero(world,'mechanic',i);Object.assign(world.players[id],{x:900-i*.35,y:908+i*.15,level:0,alertness:51})}
 const s=initialize(world,'real-portable-bed');for(const id of ids)readyActor(world,id)
 const tent=grant(world,ids[0],'camp_01');assert.equal(deployTent(world,ids[0],tent),'');const t=rootOf(s,tent),tentPose={...t.where,tentYaw:t.tentYaw};Object.assign(world.players[ids[0]],{...t.where})

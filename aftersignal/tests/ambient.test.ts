@@ -57,7 +57,7 @@ test('Real shelter, intense rain, opening a portal, polar snow, coastline and lo
  assert.equal(ambienceGain({volume:50,muted:true}),0)
  const scene=buildScene('training'),world=district('training',scene)
  const p=world.players.p=spawnHero(world,'mechanic'),read=ambientReader()
- const sky=weatherAt(world.t,world.region,world.geo?.seed),plan=scene.plans.get(world.sites[0].plan!)!,door=plan.walls.find(e=>e.id===plan.entry)
+ const sky=weatherAt(world.t,world.region,world.geo?.seed,world.geo?.climateProfile,world.geo?.calendarStart),plan=scene.plans.get(world.sites[0].plan!)!,door=plan.walls.find(e=>e.id===plan.entry)
  assert.ok(door)
  const closed=read(world,'p',scene,sky,0,0)!
  assert.equal(closed.cover,'room');assert.equal(closed.leak,0)

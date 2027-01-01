@@ -24,7 +24,7 @@ export function conditions(w:World):Environment{
  if(w.settlement.day)return w.settlement.day
  let sample=weatherCache.get(w)
  if(!sample){sample=weatherSampler();weatherCache.set(w,sample)}
- return sample(w.t,w.region,w.geo?.seed)
+ return sample(w.t,w.region,w.geo?.seed,w.geo?.climateProfile,w.geo?.calendarStart)
 }
 export function sheltered(w:World,p:Hero){
  const scene=sceneOf(w)

@@ -19,7 +19,7 @@ import {playtest} from './playtest.mjs'
 // Actual bundled OSM Vaduz. Natural current weather, genuine scene road and
 // soil classifications; preflight only selects native safe driving inputs.
 const {scene,world}=naturalFleet();world.mobs=[];world.t=fleetStorm(world);delete world.settlement.day
-const weather=weatherAt(world.t,world.region,world.geo.seed);assert.ok(weather.rain>.65&&!weather.snow)
+const weather=weatherAt(world.t,world.region,world.geo.seed,world.geo.climateProfile,world.geo.calendarStart);assert.ok(weather.rain>.65&&!weather.snow)
 const ids=[randomUUID(),randomUUID()];for(const [i,id] of ids.entries()){world.players[id]=spawnHero(world,i?'medic':'mechanic',i);readyActor(world,id)}
 prepareFleet(world,scene,[ids[0]],roadKinds)
 const van=world.sites[1],p=world.players[ids[0]],q=world.players[ids[1]]
@@ -76,7 +76,7 @@ function watch(page,key,kind){
    let packet=JSON.parse(payload.toString());if(packet.snapshotV1===1)packet=snapshots.read(packet);if(!packet?.players)return
    const v=key==='van'?packet.sites[1]:packet.roadVehicles.find(o=>o.id===key),driver=key==='van'?packet.driver:v?.driver
    if(!v)return
-   const w=weatherAt(packet.t,packet.region,packet.geo.seed);treads.update(steer,[pose(v,kind,driver,key)],packet.t,point=>groundTreadSurface(scene,point,w));record.packet=packet
+   const w=weatherAt(packet.t,packet.region,packet.geo.seed,packet.geo.climateProfile,packet.geo.calendarStart);treads.update(steer,[pose(v,kind,driver,key)],packet.t,point=>groundTreadSurface(scene,point,w));record.packet=packet
   })
  });return record
 }
@@ -103,6 +103,6 @@ await playtest({world,port:5390,production:true,viewport:{width:1366,height:768}
   assert.equal(groundTreadSurface(scene,nativePoint,{rain:0,snow:true}),'snow')
   await view.wait((_,w)=>record.treads.size()===0&&w.t>=Math.max(...marks.map(m=>m.tick))+treadLife[style],'naturally expired all actual contacts '+style,(treadLife[style]+80)*50)
   await page.waitForTimeout(200);assert.equal(distance(select(view.world),parked),0,'no vehicle movement during natural expiry');await view.shot('treads-'+style+'-'+kind+'-expired')
-  console.log('ACTUAL TREADS',kind,style,'travel',distance(start,parked).toFixed(3),'contacts',marks.length,'latest tick',Math.max(...marks.map(m=>m.tick)),'expired world tick',view.world.t,'actual weather',weatherAt(view.world.t,view.world.region,view.world.geo.seed).rain.toFixed(3),'static while parked / zero after expiry / dry & snow classification good')
+  console.log('ACTUAL TREADS',kind,style,'travel',distance(start,parked).toFixed(3),'contacts',marks.length,'latest tick',Math.max(...marks.map(m=>m.tick)),'expired world tick',view.world.t,'actual weather',weatherAt(view.world.t,view.world.region,view.world.geo.seed,view.world.geo.climateProfile,view.world.geo.calendarStart).rain.toFixed(3),'static while parked / zero after expiry / dry & snow classification good')
  }
 })

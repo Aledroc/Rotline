@@ -36,14 +36,14 @@ jobs:
           if ! probe; then npx playwright install-deps chromium; probe; fi
       - name: Scenario 1 - build
         run: npm run build && node assets.mjs
-      - name: Scenario 2 - geographic solar math, real saved worlds, historical daylight and infected shoulder coverage
-        run: node --test tests/solar.test.ts tests/daylight.test.ts tests/shadows.test.ts tests/infected-cover.test.ts
-      - name: Scenario 3 - actual mapped calendar, peer and lamp restart, procedural polar seasons in Chromium
+      - name: Scenario 2 - exact legacy climate, genuine mapped headers, seasonal phase and prior weather and solar
+        run: node --test tests/geographic-climate.test.ts tests/weather-front.test.ts tests/weather-district.test.ts tests/solar.test.ts
+      - name: Scenario 3 - real pinned OSM Vaduz and Krasnodar seasonal paired weather, shelter peer and restart
         run: |
           export WEBVIEW=$(node --input-type=module -e "import {chromium} from 'playwright'; console.log(chromium.executablePath())")
           test -x "$WEBVIEW"
           mkdir -p "${RUNNER_TEMP}/rotline-screens"
-          NODE_ENV=production MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-solar-browser.mjs
+          NODE_ENV=production ROTLINE_OSM_ENDPOINT=off MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-geographic-climate-browser.mjs
       - name: Preserve tracked development source for recovery
         run: git -C .. archive --format=zip --output="${RUNNER_TEMP}/rotline-source.zip" HEAD aftersignal AGENTS.md .agents/skills
       - uses: actions/upload-artifact@v4

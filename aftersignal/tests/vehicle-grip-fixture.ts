@@ -19,7 +19,7 @@ export function realWeather(w:World,wet:boolean){
  // Actual naturally selected front, no forced fake renderer precipitation.
  // Seek consistent daytime for native screenshots and >25 real sec of test.
  for(let t=20000;t<720000;t+=500){const minute=(1100+t/50)%1440;if(minute<590||minute>920)continue
-  const all=[0,200,500].map(d=>weatherAt(t+d,w.region,w.geo?.seed));if(all.every(a=>a.tempC>4&&(wet?a.rain>=.22:a.rain===0)))return t
+  const all=[0,200,500].map(d=>weatherAt(t+d,w.region,w.geo?.seed,w.geo?.climateProfile,w.geo?.calendarStart));if(all.every(a=>a.tempC>4&&(wet?a.rain>=.22:a.rain===0)))return t
  }
  throw Error('Actual same OSM region has no suitable natural '+(wet?'wet':'dry')+' daylight front')
 }
@@ -42,7 +42,7 @@ export function gripFixture(ids:readonly [string,string],wet=false,length=48){
   let valid=true,last=start;for(let d=.4;d<=length+.001;d+=.4){const q=at(d);if(roadGroundSurface(scene,q)!=='asphalt'||!gripGuard(w,scene,v,last,q)){valid=false;break}last=q}if(!valid)continue
   const door=roadDoorPoint({...v,...start},0),peer=at(0,-2.0);if(![door,peer].every(q=>clear(w,q))||!traversable(scene,w,start,door,'walk'))continue
   Object.assign(v,start);Object.assign(p,door);Object.assign(other,peer);if(!interaction(w,ids[0])?.label.startsWith('Сесть за руль')){Object.assign(v,home);continue}
-  return {world:w,scene,v,ids,key,at,start,door,peer,home,road:r.id,weather:weatherAt(w.t,w.region,w.geo?.seed),length}
+  return {world:w,scene,v,ids,key,at,start,door,peer,home,road:r.id,weather:weatherAt(w.t,w.region,w.geo?.seed,w.geo?.climateProfile,w.geo?.calendarStart),length}
  }}
  throw Error('No actual explicit asphalt '+length+'m legal keyboard route in bundled Vaduz: '+possible.length+' road/bearing candidates')
 }
