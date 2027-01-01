@@ -3,6 +3,7 @@ import {randomUUID} from 'node:crypto'
 import {actualRainWorld} from '../tests/large-rain-fixture.ts'
 import {rootOf,verify} from '../inventory/ledger.ts'
 import {playtest} from './playtest.mjs'
+import {mapProjection} from '../cartography.ts'
 // Actual imported Vaduz geometry, expressly sustained deterministic rain
 // test weather. All rain, crafting, pouring, filtering, cleaning and folding
 // happen through the real native server and browser controls.
@@ -32,7 +33,7 @@ await playtest({world,production:true,port:5466,viewport:{width:1280,height:720}
  assert.ok(floating.some(v=>v.includes('Фургон')),'native actor/vehicle labels remain in actual draw')
  assert.ok(!floating.some(v=>v.includes('Прачечная')),'no floating building name above actual roof')
  await a.page.keyboard.press('m');await a.page.locator('#mapPanel').waitFor({state:'visible'})
- assert.match(await a.page.locator('#mapSites').textContent(),/Прачечная/,'real building remains identifiable on map')
+ const home=scene.plans.get(world.sites[0].plan),projection=mapProjection(1280,720,at,false,{zoom:1,x:0,y:0});await a.page.mouse.move(projection.X(home.anchor.x),projection.Y(home.anchor.y));await a.page.locator('#mapHover').filter({hasText:'Прачечная'}).waitFor()
  await a.shot('actual-roof-depth-map-purpose');await a.page.keyboard.press('m');await a.page.locator('#mapPanel').waitFor({state:'hidden'})
  
  const actor=read().players[a.id],partner=read().players[b.id]

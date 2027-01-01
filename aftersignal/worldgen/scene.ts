@@ -31,7 +31,7 @@ export type Header={
  count:number,modeled:number,missing:number,coverage:number,testFixture?:boolean
 }
 export type MissingPoint=XY & {kind:string,level?:number}
-export type Overview={header:Header,paths:number[][],footprints:Shape[],water:Shape[],green:Shape[],missing?:MissingPoint[]}
+export type Overview={header:Header,paths:number[][],footprints:Shape[],water:Shape[],green:Shape[],missing?:MissingPoint[],purposes?:string[],siteFootprints?:number[]}
 export type DistrictMap={
  header:Header,plans:Plan[],masks:Mask[],roads:Road[],places:Landmark[],missing?:MissingPoint[],fuelStations?:FuelStation[],
  cot:XY,case:XY,service?:XY,spawn:XY[],routes:XY[][],overview:Overview

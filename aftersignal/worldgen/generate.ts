@@ -3,6 +3,7 @@ import type {XY} from './spatial.ts'
 import {axis,clearance,offset,leftNormal,nearest,lerp,snapped,inShape,type Shape} from './shape.ts'
 import {resolveSolids,overlap,type Diagnostic} from './solids.ts'
 import {attachFunctions} from './roles.ts'
+import {mapPurposeCode} from './map-purpose.ts'
 import {buildPerimeters} from './doors.ts'
 import {cropMasks,mappedParcels,fillParcels} from './terrain.ts'
 import {createScene,carFits,doorwayPoint,traversable,planAt,
@@ -152,9 +153,10 @@ export function verifyMap(scene:Scene){
 export function overview(map:DistrictMap):Overview{
  // Separate low-detail copy. Rounding here cannot modify a wall or a road.
  const rough=(shape:Shape):Shape=>shape.map(r=>r.map(([x,y])=>[Math.round(x),Math.round(y)]))
+ const ground=map.plans.filter(p=>!p.level),index=new Map(ground.map((p,i)=>[p.id,i]))
  return {header:map.header,missing:map.missing,
   paths:map.roads.filter(r=>r.vehicle).map(r=>[r.a.x,r.a.y,r.b.x,r.b.y,r.width,r.level].map(Math.round)),
-  footprints:map.plans.filter(p=>!p.level).map(p=>rough(p.shape)),
+  footprints:ground.map(p=>rough(p.shape)),purposes:ground.map(mapPurposeCode),siteFootprints:map.places.map(p=>index.get(p.plan??'')??-1),
   water:map.masks.filter(m=>m.kind==='water').map(m=>rough(m.shape)),
   green:map.masks.filter(m=>m.kind==='forest'||m.kind==='park').map(m=>rough(m.shape))}
 }

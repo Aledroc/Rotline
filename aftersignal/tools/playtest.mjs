@@ -31,7 +31,7 @@ export async function playtest({world,port,viewport={width:1280,height:720},prod
   await start()
   browser=await chromium.launch({executablePath,headless:true,timeout:30000})
   const open=async(slot,id,options={})=>{
-   const page=await browser.newPage({viewport,locale:'ru-RU'})
+   const page=await browser.newPage({viewport,locale:'ru-RU',hasTouch:!!options.touch})
    pages.push(page)
    page.setDefaultTimeout(12000)
    const view={page,id,frames:0,conflicts:[],receipts:[]}

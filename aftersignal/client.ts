@@ -84,7 +84,7 @@ import {regions,roadDistance} from './regions.ts'
 import {identify,known,OSM,TRAINING} from './worldgen/catalog.ts'
 import {bindScene,type Scene,type Plan} from './worldgen/scene.ts'
 import {decodeTiles,receiveTiles} from './worldgen/sync.ts'
-import {gameMap,mapView,zoomMap} from './cartography.ts'
+import {gameMap,mapView,mapProjection,mapHitAt,zoomMapAt,panMapBy} from './cartography.ts'
 import {drawDistrict} from './district-view.ts'
 import {objectiveDefault} from './hud/objective.ts'
 import {weatherSampler} from './survival/weather.ts'
@@ -380,7 +380,7 @@ function routeRequest(target:number,mode:string,avoid?:string){
  }
  sendLatest()
 }
-const mapInterface=mapPanel(routeRequest,()=>{showMap=showFloor=false;cancelMapRequest();draw()},()=>{if(w&&floorAt(w,w.players[id])){showFloor=!showFloor;draw()}},draw,cancelMapRequest)
+const mapInterface=mapPanel(routeRequest,()=>{showMap=showFloor=false;cancelMapRequest();draw()},()=>{if(w&&floorAt(w,w.players[id])){showFloor=!showFloor;clearMapHover();draw()}},draw,cancelMapRequest,amount=>mapZoom(amount))
 const recovery=new RecoveryPlan()
 const claimProfile=$('claimProfile') as HTMLButtonElement,profileProtection=$('profileProtection')
 let profileAccess:ProfileAccess|undefined
@@ -464,7 +464,7 @@ function connectSession(url:string,region:string,epoch:number,proof?:string){
  enter.disabled=true;enter.textContent=recovery.established(epoch)?'Восстанавливаем связь…':'Входим в мир…'
  $('cancelReconnect').textContent=recovery.established(epoch)?'Отменить повторный вход':'Отменить вход'
  $('cancelReconnect').hidden=false;lockSessionMenu(true)
- keys.clear();heldRepeats.reset();aiming=false;actions.close();bag=false;showMap=showFloor=false;scene=undefined;mapView.zoom=region===TRAINING?6:1;mapView.x=mapView.y=0;mapView.directions=undefined
+ keys.clear();heldRepeats.reset();aiming=false;actions.close();bag=false;showMap=showFloor=false;scene=undefined;mapView.zoom=region===TRAINING?6:1;mapView.x=mapView.y=0;mapView.directions=undefined;mapView.hover=undefined
  $('hud').classList.remove('mapOpen')
  ac??=new AudioContext();ac.resume()
  const stream=newCues(),fx=contacts(ac,32-2-ambientLoopBudget-uiVoiceBudget),localSfx=sceneSfx(ac,(w,key,ang,cue)=>fx.play(w,key,ang,cue))
@@ -677,7 +677,7 @@ function send(key='',ticket?:PrimaryTicket){
  if(key)ws.send(JSON.stringify(packet));else sendControl(packet)
 }
 window.addEventListener('rotline-resist-mode',()=>send())
-window.addEventListener('resize',()=>{if(w&&!$('hud').hidden)draw();send()})
+window.addEventListener('resize',()=>{if(showMap)clearMapHover(false);if(w&&!$('hud').hidden)draw();send()})
 onkeydown=e=>{
  const raw=e.code,code=bindings.canonical(raw)
  if(e.defaultPrevented)return
@@ -784,14 +784,11 @@ onkeydown=e=>{
  if(showMap){
   if(!showFloor&&scene&&ws.readyState===1){
    const dirs=mapView.directions
-   const target=Number(raw.slice(5))-1
-   const request=routeRequest
-   if(/^Digit[1-5]$/.test(raw))request(target,e.shiftKey?'car':'foot')
    if(raw==='KeyR'&&dirs?.path){
-    const road=dirs.path.lanes[Math.floor(dirs.path.lanes.length/2)]
-    request(dirs.target,dirs.mode,road)
+    e.preventDefault();const road=dirs.path.lanes[Math.floor(dirs.path.lanes.length/2)]
+    routeRequest(dirs.target,dirs.mode,road)
    }
-   if(raw==='Backspace')mapView.directions=undefined
+   if(raw==='Backspace'){e.preventDefault();mapInterface.reset()}
   }
   return
  }
@@ -823,11 +820,60 @@ document.addEventListener('visibilitychange',()=>{
  if(document.hidden){resetPresentation();ac?.suspend()}
  else {ac?.resume();if(w&&!$('hud').hidden){captureVisual();draw()}}
 })
-canvas.onmousemove=e=>{
- if(showMap&&!showFloor&&mapView.zoom>1&&e.buttons===1){
-  mapView.x+=e.clientX-mouse.x;mapView.y+=e.clientY-mouse.y
+let mapDrag:{id:number,x:number,y:number,lastX:number,lastY:number,moved:boolean,touch:boolean}|undefined
+let mapTouchKey=''
+function mapActive(){return !!w&&!!scene&&showMap&&!showFloor&&!$('hud').hidden}
+function clearMapHover(redraw=true){
+ const changed=!!mapView.hover;mapView.hover=undefined;mapTouchKey='';canvas.classList.remove('mapHit');mapInterface.hover(undefined)
+ if(changed&&redraw&&mapActive())draw()
+}
+function mapHoverAt(x:number,y:number,touch=false){
+ if(!mapActive()||!scene)return
+ const projection=mapProjection(innerWidth,innerHeight,w.players[id],scene.map.header.terrain==='training'),hit=mapHitAt(w,scene,projection,x,y)
+ const changed=mapView.hover?.key!==hit?.key;mapView.hover=hit
+ canvas.classList.toggle('mapHit',!!hit);mapInterface.hover(hit,x,y,touch)
+ if(changed)draw()
+ return hit
+}
+function mapZoom(amount:number,x?:number,y?:number){
+ if(!mapActive()||!scene)return
+ const map=mapProjection(innerWidth,innerHeight,w.players[id],scene.map.header.terrain==='training')
+ zoomMapAt(amount,innerWidth,innerHeight,w.players[id],scene.map.header.terrain==='training',x??(map.left+map.right)/2,y??(map.top+map.bottom)/2)
+ clearMapHover(false)
+ if(x!==undefined&&y!==undefined)mapHoverAt(x,y)
+ draw()
+}
+canvas.addEventListener('pointerdown',e=>{
+ if(!mapActive()||e.button!==0||!e.isPrimary)return
+ e.preventDefault();mapDrag={id:e.pointerId,x:e.clientX,y:e.clientY,lastX:e.clientX,lastY:e.clientY,moved:false,touch:e.pointerType==='touch'}
+ canvas.setPointerCapture(e.pointerId)
+})
+canvas.addEventListener('pointermove',e=>{
+ if(!mapActive()||!e.isPrimary)return
+ if(mapDrag&&mapDrag.id===e.pointerId){
+  if(!mapDrag.moved&&Math.hypot(e.clientX-mapDrag.x,e.clientY-mapDrag.y)>6){mapDrag.moved=true;clearMapHover(false);canvas.classList.add('mapDragging')}
+  if(mapDrag.moved&&mapView.zoom>1&&scene){panMapBy(e.clientX-mapDrag.lastX,e.clientY-mapDrag.lastY,innerWidth,innerHeight,w.players[id],scene.map.header.terrain==='training');draw()}
+  mapDrag.lastX=e.clientX;mapDrag.lastY=e.clientY
+  return
  }
+ if(e.pointerType!=='touch')mapHoverAt(e.clientX,e.clientY)
+})
+canvas.addEventListener('pointerup',e=>{
+ if(!mapDrag||mapDrag.id!==e.pointerId)return
+ const press=mapDrag;mapDrag=undefined;canvas.classList.remove('mapDragging')
+ if(canvas.hasPointerCapture(e.pointerId))canvas.releasePointerCapture(e.pointerId)
+ if(!mapActive())return
+ if(press.moved){if(!press.touch)mapHoverAt(e.clientX,e.clientY);return}
+ const hit=mapHoverAt(e.clientX,e.clientY,press.touch)
+ if(!hit){mapTouchKey='';return}
+ if(!press.touch||mapTouchKey===hit.key){mapInterface.choose(hit);mapTouchKey='';if(press.touch&&hit.target!==undefined)clearMapHover()}
+ else mapTouchKey=hit.key
+})
+canvas.addEventListener('pointercancel',e=>{if(mapDrag?.id===e.pointerId){mapDrag=undefined;canvas.classList.remove('mapDragging');clearMapHover()}})
+canvas.addEventListener('pointerleave',e=>{if(e.pointerType!=='touch'&&mapActive()&&!mapDrag)clearMapHover()})
+canvas.onmousemove=e=>{
  mouse={x:e.clientX,y:e.clientY}
+ if(showMap)return
  if(aiming&&performance.now()-lastAimSent>=50){lastAimSent=performance.now();send()}
 }
 canvas.oncontextmenu=e=>e.preventDefault()
@@ -840,9 +886,8 @@ canvas.onmousedown=e=>{
 window.addEventListener('mouseup',e=>{if(e.button===2&&aiming){aiming=false;send()}})
 canvas.onwheel=e=>{
  if(showMap&&showFloor)return
- if(showMap&&w?.geo)zoomMap(e.deltaY)
- else {zoom=Math.min(35,Math.max(11,zoom-Math.sign(e.deltaY)*2));if(w&&!$('hud').hidden)draw();send();return}
- if(w&&!$('hud').hidden)draw()
+ if(showMap){e.preventDefault();if(scene)mapZoom(e.deltaY,e.clientX,e.clientY);return}
+ zoom=Math.min(35,Math.max(11,zoom-Math.sign(e.deltaY)*2));if(w&&!$('hud').hidden)draw();send()
 }
 function polygon(color:string,...points:number[][]){
  c.fillStyle=color;c.beginPath();for(const [x,y] of points)c.lineTo(x,y);c.closePath();c.fill()
@@ -932,11 +977,14 @@ function drawFrame(updateHud:boolean){
  const {goal,names,f,course}=routeFrame!
  tags.length=0
  if(showMap&&scene){
-  mapInterface.update(w,scene,id,goal.i,showFloor&&!!f,bindings.label('KeyM'))
+  canvas.classList.toggle('mapPointer',!showFloor)
+  mapInterface.update(w,scene,id,showFloor&&!!f,bindings.label('KeyM'))
   if(showFloor&&f)planMap(c,w,id,scene,f,course,bindings.label('KeyM'))
-  else gameMap(c,w,scene,id,goal.i,bindings.label('KeyM'))
+  else gameMap(c,w,scene,id,trackObjective()?goal.i:-1)
   return
  }
+ if(mapView.hover||mapDrag){if(mapDrag&&canvas.hasPointerCapture(mapDrag.id))canvas.releasePointerCapture(mapDrag.id);mapDrag=undefined;clearMapHover(false)}
+ if(canvas.classList.contains('mapPointer'))canvas.classList.remove('mapPointer','mapDragging','mapHit')
  mapInterface.hide()
  const a=Math.PI*angle/2,cs=Math.cos(a),sn=Math.sin(a)
  matrix.set(k*(cs+sn),k*(cs-sn)/2,k*(cs-sn),-k*(cs+sn)/2,0,0)
@@ -1472,7 +1520,7 @@ function drawFrame(updateHud:boolean){
  const x=s.x-995,y=958-s.y
  c.fillStyle=i===goal.i?'#ffbf6a':'#cbd4c8'
  c.fillRect(x-4,y-3,8,6)
- if(i<5)c.fillText(names[i],x,y+(i===1?10:-7))
+ // Legacy fallback marker has no mapped footprint purpose metadata.
  })
  for(const a of Object.values(w.players))if(a.online)oval(a.x-995,958-a.y,2,2,a===p?'#ffd267':'#60edda')
  c.restore()
