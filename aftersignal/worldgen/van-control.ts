@@ -1,8 +1,12 @@
+import {feedReason} from './engine-feed-spec.ts'
+import {contextId,type PrimaryTicket} from '../interiors/context.ts'
+import {notify} from '../inventory/actors.ts'
+import {emit} from '../sound/events.ts'
 import {vanFeedRead,vanFeedStalled,clearVanFeedStall} from './engine-feed.ts'
 import {roadDoorNear} from './road-door-geometry.ts'
 /** Authoritative van adapter for geographic districts. The archived flat
  * district keeps its old movement/reach behaviour for saved routes. */
-import {closeVanHood} from '../inventory/van-hood.ts'
+import {closeVanHood,vanHoodOpen} from '../inventory/van-hood.ts'
 import {visible} from '../sim.ts'
 import type {World,Point} from '../sim.ts'
 import {carObstruction,onMap,sceneOf,traversable,type Position,type Scene} from './scene.ts'
@@ -10,10 +14,10 @@ import {nextSurface,streetsOf,type Track} from './transport.ts'
 import {canAdvance,type RegionStream} from './sync.ts'
 import {vanHasFuel,vanSpeedLimit,nearVanHull,starterFailed,wearStarter} from './van-resources.ts'
 import {oilFailure,oilStalled,clearOilStall} from './van-oil.ts'
-import {batteryFailure,electricalStalled,drawStartup,clearElectricalStall} from './van-electrical.ts'
+import {batteryFailure,electricalStalled,drawStartup,clearElectricalStall,drawVanFailedCrank,vanCrankGeneration} from './van-electrical.ts'
 import {impactVanFront} from './van-body.ts'
 import {brakeFactor,flushBrakeWear,wearBrakes} from './van-brakes.ts'
-import {vanLocked} from '../inventory/van-lock.ts'
+import {vanLocked,lockGeneration} from '../inventory/van-lock.ts'
 import {closeVehicleCargo} from '../inventory/van-cargo.ts'
 import {flushWheelWear} from './van-wheels.ts'
 import {vanHeatLocked} from './van-cooling.ts'
@@ -62,6 +66,16 @@ function takeDriver(w:World,id:string){
  parkVan(w);closeVehicleCargo(w);closeVanHood(w);wearStarter(w);w.driver=id;w.fixed=true
  const p=w.players[id];Object.assign(p,position(w.sites[1]));p.aiming=false;p.motion.pace=0;p.motion.quiet=false
  return true
+}
+export const vanCrankToken=(v:unknown)=>typeof v==='string'&&v.startsWith('["van-crank",')
+export function vanCrankPrompt(w:World,id:string):(PrimaryTicket&{run:()=>unknown})|undefined{
+ const p=w.players[id],van=w.sites[1],fault=vanFeedRead(w).feedFault
+ if(!w.geo||!p?.online||p.hp<=0||p.vital.down||p.vital.deceased||p.vital.drag||p.vital.job||p.carry.cart||p.wake||p.job||p.packing||p.reloading||p.clearJam||p.cycleWeapon||p.singleLoad||p.longReload||p.magPrep||p.push||p.swing||inAnyVehicle(w,id)||w.driver||vanLocked(w)||vanHoodOpen(w)||Math.abs(van.speed??0)>.05||vanDoorSeat(w,p)!==0||!visible(w,p,van,false)||!fault||!vanHasFuel(w)||batteryFailure(w)||starterFailed(w)||vanHeatLocked(w)||electricalStalled(w)||oilFailure(w)||oilStalled(w)||vanFeedStalled(w))return
+ const reason=feedReason(fault),context=contextId('van-crank',van.id,seatRevision(w),lockGeneration(w),vanCrankGeneration(w),fault)
+ return {context,label:'Попробовать завести · −2%',detail:reason+' · стартер прокрутится, заряд уйдёт',run:()=>{
+  if(vanCrankPrompt(w,id)?.context!==context||!drawVanFailedCrank(w))return false
+  w.store!.van.crankGeneration=vanCrankGeneration(w)+1;emit(w,{x:van.x,y:van.y,level:van.level,track:van.track,t:w.t,type:'motorStall',radius:12});notify(w,id,reason+' · потрачено 2% АКБ');return true
+ }}
 }
 export function boardVan(w:World,id:string){
  const p=w.players[id],van=w.sites[1]

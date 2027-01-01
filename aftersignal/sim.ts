@@ -79,8 +79,8 @@ import {nearVanHull,nearVanHood,nearVanRear,vanHasFuel,starterFailed,type VanSta
 import {advanceVanOil,oilFailure,oilStalled} from './worldgen/van-oil.ts'
 import {advanceVanElectrical,batteryFailure,electricalStalled} from './worldgen/van-electrical.ts'
 import {advanceVanCooling,vanHeatLocked} from './worldgen/van-cooling.ts'
-import {boardVan,boardPassenger,passengerReason,driveVan,leaveVan,parkVan,vanExitPoint} from './worldgen/van-control.ts'
-import {driveRoad,parkRoad,roadInteraction,spawnRoadVehicles} from './worldgen/road-control.ts'
+import {boardVan,boardPassenger,passengerReason,driveVan,leaveVan,parkVan,vanExitPoint,vanCrankToken,vanCrankPrompt} from './worldgen/van-control.ts'
+import {driveRoad,parkRoad,roadInteraction,spawnRoadVehicles,roadCrankToken,roadCrankPrompt} from './worldgen/road-control.ts'
 import {roadSeat,type RoadVehicle} from './worldgen/road-vehicle-state.ts'
 import {roleName} from './worldgen/roles.ts'
 import {stream} from './worldgen/spatial.ts'
@@ -297,6 +297,8 @@ export function quickVehicleInteraction(w:World,id:string){
 }
 const quickVehicleToken=(value:unknown)=>typeof value==='string'&&value.startsWith('["quick-vehicle",')
 function chosenInteraction(w:World,id:string,token:unknown){
+ if(roadCrankToken(token))return roadCrankPrompt(w,id)
+ if(vanCrankToken(token))return vanCrankPrompt(w,id)
  if(quickRoadPanelOpenToken(token))return roadServicePanelPrompt(w,id,true)
  if(quickRoadPanelCloseToken(token))return roadServicePanelPrompt(w,id,false)
  if(quickHoodOpenToken(token))return vanHoodPrompt(w,id,true,false)
@@ -464,7 +466,7 @@ export function action(w:World,id:string,key:string,aim:Point,head=false,zone?:H
  if(key==='KeyL'){observe(w,id);return}
  if(key==='KeyT'&&beginSleep(w,id)){emit(w,{x:p.x,y:p.y,level:p.level,track:p.track,t:w.t,type:'use',action:'rest',radius:2});return}
  function sound(type:string,pos:Point=p,radius?:number,action?:string){emit(w,{x:pos.x,y:pos.y,type,t:w.t,level:p.level,radius,...(action?{action}:{})})}
- if(key==='KeyE'){const a=chosenInteraction(w,id,expectedContext);if(a){const seated=inAnyVehicle(w,id);a.run();if(!('intent' in a)&&!anyHoodToken(a.context)&&!anyRoadPanelToken(a.context)){const after=inAnyVehicle(w,id);sound('use',p,seated!==after?3:undefined,seated!==after?(after?'vehicle-enter':'vehicle-exit'):undefined)}}}
+ if(key==='KeyE'){const a=chosenInteraction(w,id,expectedContext);if(a){const seated=inAnyVehicle(w,id);a.run();if(!('intent' in a)&&!anyHoodToken(a.context)&&!anyRoadPanelToken(a.context)&&!roadCrankToken(a.context)&&!vanCrankToken(a.context)){const after=inAnyVehicle(w,id);sound('use',p,seated!==after?3:undefined,seated!==after?(after?'vehicle-enter':'vehicle-exit'):undefined)}}}
  if(w.power&&withinReach(w,p,w.sites[0])){
  const c=w.campaign
  if((key==='Digit4'||key==='Digit5')&&w.sent&&!c.won&&!c.carrier&&!c.cargo&&c.uptime>=4*hour&&!c.scheduled)

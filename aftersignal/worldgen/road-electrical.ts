@@ -1,3 +1,4 @@
+import {startupDebit,failedCrankDebit,alternatorGain} from './vehicle-energy-spec.ts'
 import {feedSlots,feedDef,feedRead,feedReason,feedFactor,type FeedRead,type FeedSlot} from './engine-feed-spec.ts'
 import {wearFeed} from './engine-feed.ts'
 /** Independent physical ignition/electrical system for each actual road
@@ -84,7 +85,16 @@ export function roadStartupReason(w:World,v:RoadVehicle){
 export function drawRoadStartup(w:World,v:RoadVehicle){
  const s=w.store;if(!s||roadStartupReason(w,v))return false
  const b=roadElectricalPart(s,v,'battery'),st=roadElectricalPart(s,v,'starter');if(!b||!st)return false
- b.charge=Math.max(0,b.charge-3);b.durability=Math.max(0,b.durability-.08);st.durability=Math.max(0,st.durability-.40);touch(s,b,st);return true
+ b.charge=Math.max(0,b.charge-startupDebit);b.durability=Math.max(0,b.durability-.08);st.durability=Math.max(0,st.durability-.40);touch(s,b,st);return true
+}
+// Called only by the explicit, exact driver-door retry ticket. No charge
+// spent on a blocked E action, reading diagnostics or failed access.
+export function drawRoadFailedCrank(w:World,v:RoadVehicle){
+ const s=w.store;if(!s||!roadFeedRead(w,v).feedFault)return false
+ const read=roadElectricalRead(w,v),b=roadElectricalPart(s,v,'battery'),st=roadElectricalPart(s,v,'starter')
+ if(!b||!st||read?.batteryFault||read?.starterFault)return false
+ b.charge=Math.max(0,b.charge-failedCrankDebit);b.durability=Math.max(0,b.durability-.08);st.durability=Math.max(0,st.durability-.40);touch(s,b,st)
+ return true
 }
 /** Once per engine-second, independent actual belt and battery. No whole
  * ledger scan; starter condition matters only at ignition. */
@@ -94,7 +104,7 @@ export function advanceRoadElectrical(w:World,v:RoadVehicle){
  const b=roadElectricalPart(s,v,'battery'),belt=roadElectricalPart(s,v,'belt')
  if(!b||b.durability<10){v.electricalLocked=true;return true}
  const working=!!belt&&belt.durability>=15,prior=Math.floor(b.charge),beforeBelt=Math.floor(belt?.durability??0)
- if(working)b.charge=Math.max(b.charge,Math.min(batteryCapacity(b),b.charge+.28*Math.max(.25,belt!.durability/100)))
+ if(working)b.charge=Math.max(b.charge,Math.min(batteryCapacity(b),b.charge+alternatorGain*Math.max(.25,belt!.durability/100)))
  else b.charge=Math.max(0,b.charge-.3)
  if(belt&&belt.durability>0)belt.durability=Math.max(0,belt.durability-.002-Math.abs(v.speed)*.0005)
  if(Math.floor(b.charge)!==prior){if(belt&&Math.floor(belt.durability)!==beforeBelt)touch(s,b,belt);else touch(s,b)}

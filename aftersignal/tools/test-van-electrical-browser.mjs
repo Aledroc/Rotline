@@ -26,7 +26,7 @@ await playtest({world:w,port:5368,production:true},async({open,read,restart})=>{
  const charged=read().store.items[battery.id].charge;assert.ok(charged>15);await a.page.keyboard.press('Escape')
  // Even after the first successful start the destroyed belt prevents recharge.
  await b.page.bringToFront();await b.page.keyboard.press('Escape');await b.page.keyboard.press('e');await b.wait((p,w)=>w.driver===ids[1],'starts only with restored physical charge')
- assert.ok(read().store.items[battery.id].charge<=charged-3);await b.wait(()=>read().store.items[battery.id].charge<charged-3.4,'discharge without belt',12000)
+ assert.ok(read().store.items[battery.id].charge<=charged-4);await b.wait(()=>read().store.items[battery.id].charge<charged-4.4,'discharge without belt',12000)
  await b.page.keyboard.press('e');await b.wait((p,w)=>w.driver==='','exit')
  await a.page.bringToFront();await a.page.keyboard.press('e');await panel.locator('[data-part="auto_03"]').click();await a.shot('03-belt-broken')
  n=a.receipts.length;await panel.locator('[data-replacement="'+spare.id+'"]').click()

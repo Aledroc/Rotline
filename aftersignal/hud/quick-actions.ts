@@ -1,3 +1,4 @@
+import {vanCrankPrompt} from '../worldgen/van-control.ts'
 import {reachableVanHeadlight,vanHeadlightSwitchReach} from '../inventory/van-headlight-service.ts'
 import {vanHeadlightOptions} from '../interiors/actions.ts'
 import {reachableRoadHeadlight} from '../inventory/road-headlight-service.ts'
@@ -13,7 +14,7 @@ import {roadWheelSize} from '../worldgen/road-prototypes.ts'
 import {roadServicePanelPrompt} from '../inventory/road-service-panel.ts'
 import {roadElectricalReach,roadCabService} from '../inventory/road-electrical-service.ts'
 import {roadCargoKey} from '../inventory/road-cargo.ts'
-import {nearRoadVehicle} from '../worldgen/road-control.ts'
+import {nearRoadVehicle,roadCrankPrompt} from '../worldgen/road-control.ts'
 import {roadSeat,roadVehicleLabel,roadPrototype} from '../worldgen/road-vehicle-state.ts'
 /** Read-only options. No gameplay mutation, fake fuel, or hidden item lookup.
  * Requests use only the most recent authorized private inventory projection
@@ -56,11 +57,11 @@ const dataKey=(v:QuickOption)=>JSON.stringify([v.id,v.reason??'',v.action??null]
 export const quickIdentity=dataKey
 export function quickOptions(w:World,id:string,view:InventoryView|undefined,hoodNear:boolean,page?:QuickPage):QuickView{
  const p=w.players[id],van=w.sites[1],seated=inVan(w,id),same=(p.level??0)===(van.level??0)&&(p.track?.deck??0)===(van.track?.deck??0)
- const vanLamp=reachableVanHeadlight(w,id),vanLightSwitch=vanHeadlightSwitchReach(w,id),near=seated||!!vanLamp||vanLightSwitch||same&&distance(p,van)<3.2&&visible(w,p,van),parked=!w.driver&&Math.abs(van.speed??0)<=.05
+ const crankVan=vanCrankPrompt(w,id),vanLamp=reachableVanHeadlight(w,id),vanLightSwitch=vanHeadlightSwitchReach(w,id),near=seated||!!vanLamp||vanLightSwitch||same&&distance(p,van)<3.2&&visible(w,p,van),parked=!w.driver&&Math.abs(van.speed??0)<=.05
  const road=nearRoadVehicle(w,id)
- if(road&&!seated&&!vanLamp&&!vanLightSwitch){
-  const inside=!!roadSeat(w,id),ticket=quickVehicleInteraction(w,id)
-  const seat:QuickOption=ticket?{id:'seat',icon:inside?'exit':road.locked?'lock':'seat',label:inside?'Выйти':road.locked?(ticket.reason?'Заперт':'Отпереть'):ticket.label.includes('пассажиром')?'Пассажир':'За руль',detail:ticket.label,reason:ticket.reason,action:ticket.reason?undefined:{kind:'vehicle',ticket}}:unavailable('Сесть','seat','seat','Подойдите к двери')
+ if(road&&!seated&&!vanLamp&&!vanLightSwitch&&!crankVan){
+  const inside=!!roadSeat(w,id),ticket=quickVehicleInteraction(w,id),crank=roadCrankPrompt(w,id)
+  const seat:QuickOption=crank?{id:'road-crank',icon:'seat',label:crank.label,detail:crank.detail??'',action:{kind:'vehicle',ticket:crank}}:ticket?{id:'seat',icon:inside?'exit':road.locked?'lock':'seat',label:inside?'Выйти':road.locked?(ticket.reason?'Заперт':'Отпереть'):ticket.label.includes('пассажиром')?'Пассажир':'За руль',detail:ticket.label,reason:ticket.reason,action:ticket.reason?undefined:{kind:'vehicle',ticket}}:unavailable('Сесть','seat','seat','Подойдите к двери')
   const refuel=pumpOptions(w,id).find(o=>o.op==='road-refuel:'+road.id)
   const station:QuickOption=refuel?{id:'station',icon:'pump',label:'Заправка АЗС',detail:refuel.tool??refuel.label,reason:refuel.reason,action:!refuel.reason?{kind:'room',intent:exactIntentOf(refuel)}:undefined}:unavailable('Заправка АЗС','pump','station',inside?'Сначала выйдите':'Подгоните машину к колонке')
   const spec=roadPrototype(road.kind),key=roadCargoKey(road),gloveKey=roadGloveKey(road),atBed=!!roadCargoPoint(w,id,road),atGlove=!!roadGlovePoint(w,id,road),gloveSelected=atGlove&&!atBed,actualKey=gloveSelected?gloveKey:key
@@ -165,7 +166,7 @@ export function quickOptions(w:World,id:string,view:InventoryView|undefined,hood
  if(near){
   const locked=vanLocked(w)
   const seat=quickVehicleInteraction(w,id)
-  const seatOption:QuickOption=seat?{id:'seat',icon:seated?'exit':'seat',label:seated?'Выйти':locked?(seat.reason?'Заперт':'Отпереть'):seat.label.startsWith('Установить батарею')?'Батарея':seat.label.startsWith('Сесть пассажиром')||w.driver?'Пассажир':'За руль',detail:seat.label,reason:seat.reason,action:!seat.reason?{kind:'vehicle',ticket:{context:seat.context,label:seat.label}}:undefined}:unavailable('За руль','seat','seat','Подойдите к свободной стороне')
+  const seatOption:QuickOption=crankVan?{id:'van-crank',icon:'seat',label:crankVan.label,detail:crankVan.detail??'',action:{kind:'vehicle',ticket:crankVan}}:seat?{id:'seat',icon:seated?'exit':'seat',label:seated?'Выйти':locked?(seat.reason?'Заперт':'Отпереть'):seat.label.startsWith('Установить батарею')?'Батарея':seat.label.startsWith('Сесть пассажиром')||w.driver?'Пассажир':'За руль',detail:seat.label,reason:seat.reason,action:!seat.reason?{kind:'vehicle',ticket:{context:seat.context,label:seat.label}}:undefined}:unavailable('За руль','seat','seat','Подойдите к свободной стороне')
   const walkReach=w.geo?nearVanHull(w,p):distance(p,van)<=1.4
   const common=seated?'Сначала выйдите':!parked?'Остановите фургон и выйдите':!walkReach||!visible(w,p,van,false)?'Подойдите вплотную к фургону':undefined
   const fuel=qualified({id:'refuel',icon:'can',label:'Из канистры',detail:fuelCan?definition(fuelCan.v.definitionId).name+' · '+fuelLitres(fuelCan.v.fluid!.ml)+' · до 1 л за действие':'Заправить из личной тары',action:fuelCan?item(fuelCan):undefined},

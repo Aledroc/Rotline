@@ -1,3 +1,6 @@
+import {feedReason} from './engine-feed-spec.ts'
+import {notify} from '../inventory/actors.ts'
+import {emit} from '../sound/events.ts'
 import {initializeRoadHeadlights} from './road-headlights.ts'
 import {initializeRoadRearGlass} from './road-rear-glass.ts'
 import {initializeRoadFrontGlass} from './road-front-glass.ts'
@@ -11,7 +14,7 @@ import {initializeRoadCooling,roadCoolingFactor} from './road-cooling.ts'
 import {initializeRoadBrakes,roadBrakeFactor,wearRoadBrakes,flushRoadBrakeWear} from './road-brakes.ts'
 import {initializeRoadWheels,roadWheelFactor,accumulateRoadWheelWear,flushRoadWheelWear} from './road-wheels.ts'
 import {closeRoadServicePanel} from '../inventory/road-service-panel.ts'
-import {initializeRoadElectrical,initializeRoadFeed,roadFeedFactor,roadStartupReason,drawRoadStartup} from './road-electrical.ts'
+import {initializeRoadElectrical,initializeRoadFeed,roadFeedFactor,roadFeedRead,roadStartupReason,drawRoadStartup,drawRoadFailedCrank} from './road-electrical.ts'
 import {closeRoadCargo,roadCargoRear} from '../inventory/road-cargo.ts'
 import {around,stream,byId} from './spatial.ts'
 import type {Road} from './roads.ts'
@@ -145,6 +148,18 @@ function boardingReason(w:World,id:string,v:RoadVehicle,seat:number|undefined){
  if(seat===0){const oil=roadOilFailure(w,v);if(oil||v.oilLocked)return oil==='engine'?'Двигатель изношен · требуется обслуживание':'Низкий уровень масла · долейте масло'}
  if(seat===0){const fault=roadStartupReason(w,v);if(fault)return fault}
  return ''
+}
+export const roadCrankToken=(v:unknown)=>typeof v==='string'&&v.startsWith('["road-crank",')
+/** Explicit retry from the same real driver-door context as boarding.
+ * Access/lock/fuel/battery/starter/other fault checks all precede draw. */
+export function roadCrankPrompt(w:World,id:string):(PrimaryTicket&{run:()=>unknown})|undefined{
+ const v=nearRoadVehicle(w,id),p=w.players[id],fault=v&&roadFeedRead(w,v).feedFault;if(!w.geo||!v||!p||!fault||v.serviceOpen)return
+ const reason=feedReason(fault);if(boardingReason(w,id,v,0)!==reason)return
+ const context=contextId('road-crank',v.id,v.revision,fault)
+ return {context,label:'Попробовать завести · −2%',detail:reason+' · стартер прокрутится, заряд уйдёт',run:()=>{
+  if(roadCrankPrompt(w,id)?.context!==context||!drawRoadFailedCrank(w,v))return false
+  v.revision++;emit(w,{x:v.x,y:v.y,level:v.level,track:v.track,t:w.t,type:'motorStall',radius:12});notify(w,id,reason+' · потрачено 2% АКБ');return true
+ }}
 }
 export function boardRoad(w:World,id:string,v:RoadVehicle,seat:number,revision:number){
  if(!w.roadVehicles?.includes(v)||v.revision!==revision||boardingReason(w,id,v,seat))return false

@@ -9,16 +9,16 @@ import {garage} from '../inventory/service.ts'
 import {grant,carrying} from '../inventory/actors.ts'
 import {verify,rootOf} from '../inventory/ledger.ts'
 import {restore} from '../persistence.ts'
-test('An old fixed flag cannot start an empty physical battery; cold start spends 3 points; engine charging requires fuel and intact belt',()=>{
+test('An old fixed flag cannot start an empty physical battery; cold start spends 4 points; engine charging requires fuel and intact belt',()=>{
  const {w,s,run,p}=ward(2);const f=vanFixture(w,scene,'p','q');Object.assign(p,{x:f.start.x,y:f.start.y+1.52})
  const b=batteryPart(w)!,belt=s.items[s.equipment.auto_03];b.charge=10
  assert.equal(w.fixed,true);assert.equal(batteryFailure(w),'charge');assert.equal(boardVan(w,'p'),false);assert.equal(b.charge,10)
  run(100);assert.equal(b.charge,10)
- b.charge=22;assert.ok(boardVan(w,'p'));assert.equal(b.charge,19)
- run(120);assert.ok(b.charge>19);assert.ok(vanStatus(w)?.charging)
+ b.charge=22;assert.ok(boardVan(w,'p'));assert.equal(b.charge,18)
+ run(120);assert.ok(b.charge>18);assert.ok(vanStatus(w)?.charging)
  const after=b.charge;s.van.fuel=0;run(100);assert.equal(b.charge,after);assert.equal(vanStatus(w)?.charging,undefined)
  assert.ok(leaveVan(w,'p'))
- s.van.fuel=2000;belt.durability=0;b.charge=15.5;assert.ok(boardVan(w,'p'));assert.equal(b.charge,12.5)
+ s.van.fuel=2000;belt.durability=0;b.charge=15.5;assert.ok(boardVan(w,'p'));assert.equal(b.charge,11.5)
  run(1000);assert.ok(electricalStalled(w));assert.equal(b.charge,0);assert.equal(w.sites[1].speed,0)
  const fuel=s.van.fuel;run(100);assert.equal(s.van.fuel,fuel);assert.ok(!vanStatus(w)?.charging)
  assert.ok(leaveVan(w,'p'));assert.ok(!electricalStalled(w));assert.equal(boardVan(w,'p'),false)

@@ -14,9 +14,10 @@ export function vanFeedPart(s:Ledger,slot:FeedSlot):Thing|undefined{
  const p=s.items[s.equipment[feedDef[slot]]];return p?.definitionId===feedDef[slot]&&p.parent==='van/installed'&&p.count===1?p:undefined
 }
 export function validVanFeed(s:Ledger){
- const {feedGeneration:g,feedLocked:l}=s.van
+ const {feedGeneration:g,feedLocked:l,crankGeneration:c}=s.van
+ if(c!==undefined&&(!Number.isSafeInteger(c)||c<0))return false
  if(l!==undefined&&l!==true)return false
- if(g===undefined)return !l // historical optional equipment is migrated below
+ if(g===undefined)return !l&&c===undefined // historical optional equipment is migrated below
  return Number.isSafeInteger(g)&&g>=0&&feedSlots.every(slot=>{const p=vanFeedPart(s,slot);return !!p&&s.roots['van/installed']?.contents.includes(p.id)})
 }
 export function initializeVanFeed(w:World){

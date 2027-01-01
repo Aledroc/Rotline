@@ -1,3 +1,5 @@
+import {startupDebit,failedCrankDebit,alternatorGain} from './vehicle-energy-spec.ts'
+import {vanFeedRead} from './engine-feed.ts'
 import type {World} from '../sim.ts'
 import type {Thing} from '../inventory/model.ts'
 import {consume,rootOf,touch} from '../inventory/ledger.ts'
@@ -39,10 +41,15 @@ export function drawStartup(w:World){
  if(!w.geo)return true
  const s=w.store,b=batteryPart(w)
  if(!s||!b||batteryFailure(w))return false
- b.charge=Math.max(0,b.charge-3)
+ b.charge=Math.max(0,b.charge-startupDebit)
  b.durability=Math.max(0,b.durability-.08)
  touch(s,b);return true
 }
+export function drawVanFailedCrank(w:World){
+ const s=w.store,b=batteryPart(w),st=s?.items[s.equipment.auto_04];if(!s||!w.geo||!b||batteryFailure(w)||!st||st.definitionId!=='auto_04'||st.parent!=='van/installed'||st.durability<15||!vanFeedRead(w).feedFault)return false
+ b.charge=Math.max(0,b.charge-failedCrankDebit);b.durability=Math.max(0,b.durability-.08);st.durability=Math.max(0,st.durability-.40);touch(s,b,st);return true
+}
+export const vanCrankGeneration=(w:World)=>w.store?.van.crankGeneration??w.vehicleStatus?.crankGeneration??0
 /** Once per engine-second. The native fuel accounting is still authoritative;
  * ignition needs the charge but continued driving uses a working alternator
  * driven by the installed belt. No power while empty, stalled or parked. */
@@ -54,7 +61,7 @@ export function advanceVanElectrical(w:World){
  const battery=batteryPart(w)
  if(!battery||battery.durability<10){s.van.electricalLocked=true;return true}
  const belt=s.items[s.equipment.auto_03]
- const working=beltCondition(w)>=15,nextCharge=working?.28*Math.max(.25,belt!.durability/100):-.3
+ const working=beltCondition(w)>=15,nextCharge=working?alternatorGain*Math.max(.25,belt!.durability/100):-.3
  const previous=Math.floor(battery.charge)
  if(working)battery.charge=Math.max(battery.charge,Math.min(batteryCapacity(battery),battery.charge+nextCharge))
  else battery.charge=Math.max(0,battery.charge+nextCharge)
