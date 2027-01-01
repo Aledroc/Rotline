@@ -3,6 +3,7 @@
  * the ordinary world depth queue. No rendering state is sent to the server. */
 import type {Mob} from '../sim.ts'
 import type {HitZone} from './body.ts'
+import type {HitPart} from './hit-pick.ts'
 import type {Form} from './forms.ts'
 import {appearanceOf} from './appearance.ts'
 import type {CorpseVisual} from './corpses.ts'
@@ -223,14 +224,33 @@ function offsets(p:Pose,j:Joint){
  return [j.head,lerp(j.chest,j.hip,.43),lerp(j.elbow[0],j.shoulder[0],.25),lerp(j.elbow[1],j.shoulder[1],.25),j.knee[0],j.knee[1]]
 }
 const zones:HitZone[]=['head','torso','leftArm','rightArm','leftLeg','rightLeg']
+function nativeParts(p:Pose):HitPart[]{
+ const j=joints(p),points=offsets(p,j),r=[.38,.42,.23,.23,.21,.21],size=Math.max(.7,1-p.ground/8)
+ return zones.map((zone,i)=>({zone,x:points[i][0]/20,y:points[i][1]/20,r:r[i]*size}))
+}
+/** Focused exhaustive proof only; not imported by the production renderer.
+ * Shape frame/outfit/wounds share these same actual joint equations. */
+export function proveNativePartBounds(){
+ let left=Infinity,right=-Infinity,top=Infinity,bottom=-Infinity,poses=0
+ for(const form of Object.keys(style) as Form[]){
+  const shape=kit({form,appearanceForm:form,x:0,y:0,hp:100,cool:0},0)
+  for(let dir=0;dir<8;dir++)for(let phase=0;phase<8;phase++)for(let gait=0;gait<3;gait++)
+   for(let ground=0;ground<5;ground++)for(let reach=0;reach<4;reach++)for(const call of [false,true]){
+    const p={shape,dir,phase,gait,ground,reach,call,attack:false,wound:0,private:false};poses++
+    for(const z of nativeParts(p)){left=Math.min(left,z.x-z.r);right=Math.max(right,z.x+z.r);top=Math.min(top,z.y-z.r);bottom=Math.max(bottom,z.y+z.r)}
+   }
+ }
+ return {left,right,top,bottom,poses}
+}
 type Tile={image:HTMLCanvasElement|OffscreenCanvas,j:Joint}
 export function infectedRenderer(reuseActiveTiles=true,diagnose=false){
  let activeMisses=0,activeCreates=0,activeReuses=0,activePaints=0
  let tracks=new Map<string,Motion>(),current=new WeakMap<Mob,Motion>(),prevTick=-1
  const frames=new Map<string,Tile>(),remainsFrames=new Map<string,Tile>()
+ let partCache=new WeakMap<Mob,{t:number,camera:number,parts:HitPart[]}>()
  const remainMax=128,collapseTicks=8
  let falls=new Set<string>(),remainsBuilds=0
- function reset(){tracks.clear();current=new WeakMap();prevTick=-1;falls.clear()}
+ function reset(){tracks.clear();current=new WeakMap();partCache=new WeakMap();prevTick=-1;falls.clear()}
  /** A disappearing live member never implies death. A collapse requires both
   * the explicit persisted death record and a recent previously observed actor. */
  function observeCorpses(bodies:CorpseVisual[],t:number){
@@ -252,7 +272,7 @@ export function infectedRenderer(reuseActiveTiles=true,diagnose=false){
    const v={x:m.x,y:m.y,level,t,seed,travel,speed:clean&&dt>0?dist*20/dt:clean?last!.speed:0,yaw:clean&&dist>.0005?Math.atan2(dy,dx):clean?last!.yaw:(seed%8)*Math.PI/4}
    next.set(key,v);fresh.set(m,v)
   }
-  tracks=next;current=fresh;prevTick=t
+  tracks=next;current=fresh;partCache=new WeakMap();prevTick=t
  }
  function get(m:Mob,t:number,camera:number,privacy:boolean){
   const v=current.get(m)
@@ -342,10 +362,13 @@ export function infectedRenderer(reuseActiveTiles=true,diagnose=false){
  function corpseStats(){return {cached:remainsFrames.size,created:remainsBuilds,collapsing:falls.size}}
  /** Match visible anatomy, especially a prone body or a north-facing left
   * arm. The server still owns damage and reach; offsets are only UI metres. */
- function parts(m:Mob,t:number,camera:number){
+ function parts(m:Mob,t:number,camera:number,memo=true){
+  const cached=memo?partCache.get(m):undefined
+  if(cached&&cached.t===t&&cached.camera===camera)return cached.parts
   const p=get(m,t,camera,false);if(!p)return []
-  const j=joints(p),points=offsets(p,j),r=[.38,.42,.23,.23,.21,.21],size=Math.max(.7,1-p.ground/8)
-  return zones.map((zone,i)=>({zone,x:points[i][0]/20,y:points[i][1]/20,r:r[i]*size}))
+  const parts=nativeParts(p)
+  if(memo)partCache.set(m,{t,camera,parts})
+  return parts
  }
  return {observe,observeCorpses,paint,paintMask,paintCorpse,parts,reset,corpseStats,activeStats}
 }

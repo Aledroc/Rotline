@@ -102,8 +102,8 @@ import {makeRoadHeadlightArt,makeVehicleHeadlightArt} from './worldgen/road-head
 import {outlinePath,orientedBox} from './worldgen/shape.ts'
 import {corners,world as interiorWorld} from './interiors/geometry.ts'
 import {infectedRenderer} from './infected/art.ts'
+import {pickHitZones,type PickStats} from './infected/hit-pick.ts'
 import {shotClear} from './combat/raycast.ts'
-import type {HitZone} from './infected/body.ts'
 // Explicit archive keys include the empty string. New profiles start on a bundled real map even offline.
 const previousHero=sessionStorage.player||localStorage.getItem('after-'+new URLSearchParams(location.search).get('player'))
 if(localStorage.getItem('district')===null&&!previousHero)localStorage.setItem('district',OSM[0].map.id)
@@ -150,6 +150,7 @@ let conflictText=''
 let showMap=false,showFloor=false
 const visuals=visualHistory()
 const presentationProfile=new URLSearchParams(location.search)
+const legacyAimPick=presentationProfile.has('profile')&&presentationProfile.get('aimPick')==='legacy'
 const infectedArt=infectedRenderer(!presentationProfile.has('profile')||presentationProfile.get('tilePool')!=='0',presentationProfile.has('profile'))
 const vehicleActorArt=vehicleActorCompositor(undefined,presentationProfile.has('profile'))
 let corpseVisuals:CorpseVisual[]=[]
@@ -622,21 +623,15 @@ function setProjectionMatrix(){
  matrix.set(k*(cs+sn),k*(cs-sn)/2,k*(cs-sn),-k*(cs+sn)/2,0,0)
 }
 function vector(x:number,y:number){setProjectionMatrix();return matrix.applyInverse({x,y})}
-function aimZone(){
+function aimZone(source:'frame'|'input'='frame'){
+ const start=profile?performance.now():0
  setProjectionMatrix()
- const p=w.players[id]
- let best=Infinity,match:{x:number,y:number,zone:HitZone,dx:number,dy:number,r:number,viewX:number,viewY:number}|undefined
- for(const m of w.mobs){
- const x=m.x-p.x,y=m.y-p.y
- const pose=renderPoint(m),origin=shownOrigin??p
- const screen=matrix.apply({x:pose.x-origin.x,y:pose.y-origin.y})
- for(const part of infectedArt.parts(m,w.t,angle)){
- const delta=Math.hypot(mouse.x-innerWidth/2-screen.x-part.x*zoom,mouse.y-innerHeight/2-screen.y-part.y*zoom)/(part.r*zoom)
- if(delta<best&&delta<1&&visualVisible(m)){
- best=delta;match={x,y,zone:part.zone,dx:part.x,dy:part.y,r:part.r,viewX:pose.x,viewY:pose.y}
- }
- }
- }
+ const p=w.players[id],origin=shownOrigin??p,stats:PickStats|undefined=profile?{mobs:0,partQueries:0,broadRejected:0,zoneChecks:0}:undefined
+ const match=pickHitZones(w.mobs,p,mouse,innerWidth,innerHeight,zoom,m=>{
+  const pose=renderPoint(m),screen=matrix.apply({x:pose.x-origin.x,y:pose.y-origin.y})
+  return {screen,pose}
+ },m=>infectedArt.parts(m,w.t,angle,!legacyAimPick),visualVisible,!legacyAimPick,stats)
+ if(stats)performance.measure('rotline.aimPick',{start,detail:{...stats,match,source}})
  return match
 }
 function inventory(){
@@ -706,9 +701,9 @@ function send(key='',ticket?:PrimaryTicket){
  if(ws?.readyState!==1||!w||$('hud').hidden)return
  if(key&&predictionEnabled){localPredictor.suspend(performance.now());schedulePresentation(true)}
  const held=(s:string)=>+keys.has(s)
- const zone=key==='hit'?aimZone():undefined
+ const zone=key==='hit'?aimZone('input'):undefined
  const a=zone??(key?vector(mouse.x-innerWidth/2,mouse.y-innerHeight/2):vector(held('KeyD')-held('KeyA'),held('KeyS')-held('KeyW')))
- const look=(aiming?aimZone():undefined)??vector(mouse.x-innerWidth/2,mouse.y-innerHeight/2)
+ const look=(aiming?aimZone('input'):undefined)??vector(mouse.x-innerWidth/2,mouse.y-innerHeight/2)
  const viewRadius=Math.SQRT2*Math.hypot(innerWidth/2,innerHeight)/zoom+5
  const wheelVehicle=ticket?.context.startsWith('["quick-vehicle",')||anyHoodToken(ticket?.context)||anyRoadPanelToken(ticket?.context)
  const packet={x:a.x,y:a.y,key,context:key==='KeyE'?ticket?.context:undefined,item:key==='KeyP'?inventory()[choice]:undefined,serial:w.offers.find(o=>o.to===id)?.serial,head:zone?.zone==='head',hitZone:zone?.zone,door:key==='KeyE'&&ticket&&!wheelVehicle?doorRequest(w,id):undefined,loot:key==='KeyE'&&ticket&&!wheelVehicle?lootRequest(w,id):undefined,aiming,aimX:look.x,aimY:look.y,run:keys.has('ShiftLeft'),slow:keys.has('KeyC'),quiet:keys.has('KeyZ'),resist:keys.has('Space'),autoResist:localStorage.getItem('autoResist')==='true',viewRadius}
@@ -990,7 +985,7 @@ function paintPresentation(updateHud:boolean){
    performance.mark('rotline.localPose',{detail:{x:shownOrigin.x,y:shownOrigin.y,authoritativeX:p.x,authoritativeY:p.y,tick:w.t,ack:w.inputAck,seq:controlSeq,motion:localVisualMotion}})
    if(performance.getEntriesByName('rotline.localPose').length>3000)performance.clearMarks('rotline.localPose')
   }
-  for(const name of ['rotline.draw',tag,'rotline.vehicleActorMask','rotline.occupiedVehicleGhost'])if(performance.getEntriesByName(name).length>3000)performance.clearMeasures(name)
+  for(const name of ['rotline.draw',tag,'rotline.vehicleActorMask','rotline.occupiedVehicleGhost','rotline.aimPick','rotline.districtPaint','rotline.dynamicPaint','rotline.environmentPaint'])if(performance.getEntriesByName(name).length>3000)performance.clearMeasures(name)
  }
 }
 // Free survival keeps the optional story available without a permanent
@@ -1072,6 +1067,7 @@ function drawFrame(updateHud:boolean){
  // ground hull, never create a cutout around a merely nearby parked car.
  const ownRoad=roadSeat(w,id)?.vehicle,ownVehicle=ownRoad??(inVan(w,id)?w.sites[1]:undefined),ownBounds=ownRoad?roadBounds(ownRoad):vanBounds
  const reveal=scene&&ownVehicle?()=>{const q=renderPoint(ownVehicle),yaw=q.motion?.yaw??ownVehicle.yaw??0;return occupiedVehicleReveal(q,yaw,ownBounds.halfLength,ownBounds.halfWidth,ownBounds.height,xy,k)}:undefined
+ const districtStart=profile?performance.now():0
  if(scene)drawDistrict(w,scene,id,{c,xy,k,rad,queue,box,label,glow,profile,occupiedVehicleReveal:reveal,highlight:keys.has('AltLeft'),mountedShelves,vehicleOccluders,groundTreads:treadArt.paint})
  else for(let x=Math.floor(p.x)-rad;x<p.x+rad;x++)for(let y=Math.floor(p.y)-rad;y<p.y+rad;y++){
  const [u,v]=xy(x,y)
@@ -1093,6 +1089,8 @@ function drawFrame(updateHud:boolean){
  }c.globalAlpha=1})
  }}
  }
+ if(profile)performance.measure('rotline.districtPaint',{start:districtStart})
+ const dynamicStart=profile?performance.now():0
  const roofDepth=worldRoofDepth(vehicleOccluders,xy,k)
  if(!w.region)for(let x=Math.floor((p.x-rad)/4)*4;x<p.x+rad;x+=4){
  const y=909+(x-900)*.4
@@ -1367,6 +1365,8 @@ function drawFrame(updateHud:boolean){
   queue(hero,()=>{const paint=()=>drawDrop(c,x-k,y+2,'carry_12',k*2);if(hero===p)paint();else roofDepth.draw(c,spriteRoofProjection(x-k,y+2,k*2),paint)})
  }
  objects.sort((a,b)=>a[0]-b[0]).forEach(o=>o[1]())
+ if(profile)performance.measure('rotline.dynamicPaint',{start:dynamicStart})
+ const environmentStart=profile?performance.now():0
  const sky=skySample(w.t,w.region,w.geo?.seed,w.geo?.climateProfile,w.geo?.calendarStart),solar=solarSky(w.t,scene?.map.header.lat,w.geo?.calendarStart)
  if(scene&&w.geo&&sky.precip>=.045)precipitation.paint(c,scene,w.geo.seed,camera,q=>underRoofDrop(scene!,q),
   !!planAt(scene,p)||inAnyVehicle(w,id)||!!(p.track&&p.track.deck<0)||!!p.level&&!p.track,sky,w.t,xy,k,q=>!!tentAt(w,q))
@@ -1399,6 +1399,7 @@ function drawFrame(updateHud:boolean){
  }
  paintAmbient(c,w.t,sky.precip,p.light?{x:W/2,y:H/2,radius:k*8,clip:clipOccupied||clipOutdoor||undefined}:undefined,
   occupiedPlan&&occupiedPlan.id===w.sites[0].plan&&w.lamps&&w.charge>0?{clip:g=>{outlinePath(g,occupiedPlan.shape,xy);g.clip('evenodd')}}:undefined,beams,solar)
+ if(profile)performance.measure('rotline.environmentPaint',{start:environmentStart})
  paintLabels()
  for(const shot of w.projectiles??[]){
   if((shot.level??0)!==p.level||dist(p,shot)>45||!visible(w,p,shot))continue
@@ -1406,8 +1407,9 @@ function drawFrame(updateHud:boolean){
   c.save();c.strokeStyle=shot.kind==='arrow'?'#f2d69a':'#d7e5df';c.lineWidth=2
   c.beginPath();c.moveTo(tx,ty);c.lineTo(x,y);c.stroke();c.restore()
  }
+ const picked=legacyAimPick?undefined:aimZone()
  if((aiming||p.ammo>0)&&p.weaponSpread!==undefined){
-  const look=aimZone()??vector(mouse.x-W/2,mouse.y-H/2),distance=Math.min(12,Math.hypot(look.x,look.y))
+  const look=(legacyAimPick?aimZone():picked)??vector(mouse.x-W/2,mouse.y-H/2),distance=Math.min(12,Math.hypot(look.x,look.y))
   if(distance>.1){
    const intended=Math.atan2(look.y,look.x),center=aiming?p.weaponYaw:intended,spread=p.weaponSpread*Math.PI/180
    const [sx,sy]=xy(p.x,p.y,1.15)
@@ -1427,7 +1429,7 @@ function drawFrame(updateHud:boolean){
    c.restore()
   }
  }
- const hit=aimZone()
+ const hit=legacyAimPick?aimZone():picked
  if(hit){
  const [x,y]=xy(hit.viewX,hit.viewY)
  const ax=x+hit.dx*zoom,ay=y+hit.dy*zoom

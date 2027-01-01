@@ -36,15 +36,15 @@ jobs:
           if ! probe; then npx playwright install-deps chromium; probe; fi
       - name: Scenario 1 - build
         run: npm run build
-      - name: Scenario 2 - exact native foot speed, injury/load/aim and held clock
+      - name: Scenario 2 - exact native hit geometry and conservative cursor broad phase
         run: |
-          node --test tests/continuous-prediction.test.ts tests/preview-foot.test.ts tests/foot-context.test.ts
-      - name: Scenario 3 - actual mapped loaded injured and aimed local movement with stall and wall
+          node --test tests/aim-pick.test.ts
+      - name: Scenario 3 - actual moving player and 120 infected native renderer paired AB BA
         run: |
           export WEBVIEW=$(node --input-type=module -e "import {chromium} from 'playwright'; console.log(chromium.executablePath())")
           test -x "$WEBVIEW"
           mkdir -p "${RUNNER_TEMP}/rotline-screens"
-          NODE_ENV=production ROTLINE_OSM_ENDPOINT=off MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-foot-context-browser.mjs
+          NODE_ENV=production ROTLINE_OSM_ENDPOINT=off MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-aim-pick-live.mjs | tee "${RUNNER_TEMP}/rotline-profile-aim-pick-live.log"
       - name: Preserve tracked development source for recovery
         run: git -C .. archive --format=zip --output="${RUNNER_TEMP}/rotline-source.zip" HEAD aftersignal AGENTS.md .agents/skills
       - uses: actions/upload-artifact@v4
