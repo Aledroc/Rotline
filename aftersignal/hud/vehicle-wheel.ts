@@ -4,6 +4,7 @@ const xmlns='http://www.w3.org/2000/svg'
 const svg=<K extends keyof SVGElementTagNameMap>(tag:K)=>document.createElementNS(xmlns,tag)
 const node=<K extends keyof HTMLElementTagNameMap>(tag:K,cls='',text='')=>{const e=document.createElement(tag);e.className=cls;e.textContent=text;return e}
 const icons:Record<QuickIcon,string>={
+ wheel:'M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18m0 5a4 4 0 1 0 0 8a4 4 0 0 0 0-8m0 0V4m0 16v-4M4 12h4m8 0h4',
  seat:'M7 4h4l2 7 6 2v6H8l-3-5V7 M9 19v2M18 19v2M14 11h5',
  exit:'M5 3h8v18H5zM14 12h8m-4-4 4 4-4 4M10 12h1',
  hood:'M4 17h16l-2-7H6zm2-7 3-4 2 2 7-4 2 3M3 17v3h3v-3m12 0v3h3v-3M6 14h3m6 0h3',

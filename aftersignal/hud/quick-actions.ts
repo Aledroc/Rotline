@@ -1,3 +1,6 @@
+import {roadWheelReach} from '../inventory/road-wheel-service.ts'
+import {wheelLabel} from '../worldgen/van-wheels.ts'
+import {roadWheelSize} from '../worldgen/road-prototypes.ts'
 import {roadServicePanelPrompt} from '../inventory/road-service-panel.ts'
 import {roadElectricalReach,roadCabService} from '../inventory/road-electrical-service.ts'
 import {roadCargoKey} from '../inventory/road-cargo.ts'
@@ -19,7 +22,7 @@ import {stationStock} from '../worldgen/fuel-sites.ts'
 import {definition,allowsLiquid,waterTypes} from '../inventory/catalog.ts'
 import {freshness} from '../inventory/climate.ts'
 import type {InventoryView,Thing,Root,Revision,Operation,Request} from '../inventory/model.ts'
-export type QuickIcon='seat'|'exit'|'hood'|'can'|'pump'|'cargo'|'water'|'food'|'light'
+export type QuickIcon='wheel'|'seat'|'exit'|'hood'|'can'|'pump'|'cargo'|'water'|'food'|'light'
 export type QuickAction={kind:'vehicle',ticket:PrimaryTicket}|{kind:'room',intent:Intent}|{kind:'item',type:Operation,from:Revision,fields:Partial<Request>}|{kind:'hood',ticket:PrimaryTicket}|{kind:'cargo'}
 export type QuickOption={id:string,icon:QuickIcon,label:string,detail:string,reason?:string,action?:QuickAction}
 export type QuickView={title:string,subtitle:string,options:QuickOption[]}
@@ -66,7 +69,17 @@ export function quickOptions(w:World,id:string,view:InventoryView|undefined,hood
    const block=owned.find(x=>x.v.definitionId==='garage_12'&&x.v.charge>=1)
    if(block)electrical.push({id:'road-boost',icon:'hood',label:'Подзарядить АКБ',detail:'Реальный пусковой блок · '+Math.floor(block.v.charge)+' заряд(а)',reason:blockedHands(block)?'Освободите руки':!service.canBoost?'АКБ заряжена или разрушена':undefined,action:!blockedHands(block)&&service.canBoost&&service.boost?item(block,'UseItem',service.boost):undefined})
   }
-  return {title:roadVehicleLabel(road).toUpperCase(),subtitle:'Бензин '+fuelLitres(road.fuelMl)+' / '+fuelLitres(spec.tank)+' · состояние '+road.condition+'%',options:[seat,station,cargo,...electrical,...(close&&access?[{id:'cargo-close',icon:'cargo' as const,label:spec.cargo.bedEnd===undefined?'Закрыть отсек':'Закончить осмотр',detail:close.label,action:{kind:'room' as const,intent:exactIntentOf(close)}}]:[])]}
+  const tyres:QuickOption[]=[],wheel=roadWheelReach(w,id,road),report=view?.roadWheel?.vehicle===road.id&&view.roadWheel.slot===wheel?view.roadWheel:undefined
+  if(wheel){
+   if(!report)tyres.push(unavailable(wheelLabel[wheel]+' · шина '+roadWheelSize(road.kind),'wheel','road-wheel','Читаем установленную шину…'))
+   else {
+    const owned=quickPersonal(view),tools=owned.some(x=>x.v.definitionId==='garage_01')&&owned.some(x=>['garage_02','tools_04'].includes(x.v.definitionId)),held=(x:Owned|undefined)=>p.carry.hands>=2&&x?.root.kind!=='hands',spare=owned.filter(x=>x.v.definitionId===report.definitionId&&x.v.durability>report.value).sort((a,b)=>b.v.durability-a.v.durability)[0],patch=owned.find(x=>x.v.definitionId==='garage_06')
+    const reason=!tools?'Нужны домкрат и ключ':!spare?'Нет исправной подходящей шины '+report.size:held(spare)?'Освободите руки':undefined
+    tyres.push({id:'road-wheel-replace',icon:'wheel',label:report.label+' · '+report.value+'%',detail:'Шина '+report.size+(spare?' · заменить на '+Math.floor(spare.v.durability)+'%':' · состояние установленной'),reason,action:!reason&&spare?item(spare,'UseItem',report.option):undefined})
+    if(patch&&report.repairable)tyres.push({id:'road-wheel-patch',icon:'wheel',label:'Латать шину '+report.size,detail:'Расходуется ремкомплект · до +20%',reason:!tools?'Нужны домкрат и ключ':held(patch)?'Освободите руки':undefined,action:tools&&!held(patch)?item(patch,'UseItem',report.option):undefined})
+   }
+  }
+  return {title:roadVehicleLabel(road).toUpperCase(),subtitle:'Бензин '+fuelLitres(road.fuelMl)+' / '+fuelLitres(spec.tank)+' · состояние '+road.condition+'%',options:[seat,station,cargo,...tyres,...electrical,...(close&&access?[{id:'cargo-close',icon:'cargo' as const,label:spec.cargo.bedEnd===undefined?'Закрыть отсек':'Закончить осмотр',detail:close.label,action:{kind:'room' as const,intent:exactIntentOf(close)}}]:[])]}
  }
  const privateItems=quickPersonal(view),hands=p.carry.hands
  const water=privateItems.find(x=>!!x.v.fluid&&waterTypes.includes(x.v.fluid.type)&&x.v.fluid.ml>0&&x.v.fluid.quality>=80&&freshness(x.v)!=='spoiled')

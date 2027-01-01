@@ -1,3 +1,4 @@
+import {roadWheelServiceView} from './road-wheel-service.ts'
 import {roadElectricalServiceView} from './road-electrical-service.ts'
 import {roadCargoVehicle,openRoadCargo} from './road-cargo.ts'
 import {roadSeat} from '../worldgen/road-vehicle-state.ts'
@@ -89,7 +90,7 @@ export function view(w:World,id:string):InventoryView{
   const {profile,misses,infectedCorpse,...visible}=b
   return {...visible,contents:b.contents.slice()}
  }),items,near:w.drops.filter(b=>inReach(w,id,b)),carry:p.carry,personal:roots.filter(b=>b.owner===id).map(b=>b.id),
- workshop:vehicleWorkshopView(w,id),roadService:roadElectricalServiceView(w,id),craftHeat:cookingHeat(w,id),quotes,trader:trader?s.market?.cash:undefined,money:p.marketCredit??0,pinned:p.pinned??[],alerts:(p.notes??[]).slice(-4),contacts,
+ workshop:vehicleWorkshopView(w,id),roadService:roadElectricalServiceView(w,id),roadWheel:roadWheelServiceView(w,id),craftHeat:cookingHeat(w,id),quotes,trader:trader?s.market?.cash:undefined,money:p.marketCredit??0,pinned:p.pinned??[],alerts:(p.notes??[]).slice(-4),contacts,
  ...(q?{work:{commandId:q.intent.commandId,label:q.label,start:q.start,until:q.until}}:{})}
 }
 export function search(w:World,id:string,intent:Request){
