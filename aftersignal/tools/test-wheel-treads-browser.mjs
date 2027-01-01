@@ -93,6 +93,9 @@ await playtest({world,port:5390,production:true,viewport:{width:1366,height:768}
   await page.waitForTimeout(250)
   const parked={...select(view.world)},marks=record.treads.inspect().filter(m=>m.style===style);assert.ok(marks.length>=6)
   const fixed=rows=>JSON.stringify([...rows].sort((a,b)=>a.tick-b.tick||a.a.x-b.a.x||a.a.y-b.a.y)),frozen=fixed(marks);await view.shot('treads-'+style+'-'+kind+'-parked-visible')
+  // Tall front-facing utility vans can hide their rear path under the roof
+  // from one projection. Rotate the actual gameplay camera, not the vehicle.
+  if(style==='mud'){await page.keyboard.press('q');await page.waitForTimeout(120);await view.shot('treads-'+style+'-'+kind+'-parked-side')}
   await page.waitForTimeout(500);assert.equal(fixed(record.treads.inspect().filter(m=>m.style===style)),frozen,'parked positions remain static while world moves')
   const nativePoint=marks[Math.floor(marks.length/2)].b;assert.equal(groundTreadSurface(scene,nativePoint,{rain:0,snow:false}),style==='wet'?undefined:'dust')
   assert.equal(groundTreadSurface(scene,nativePoint,{rain:0,snow:true}),'snow')
