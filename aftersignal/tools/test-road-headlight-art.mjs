@@ -3,7 +3,7 @@ import {createCanvas,Path2D} from '@napi-rs/canvas'
 import {join} from 'node:path'
 import {pathToFileURL} from 'node:url'
 import {mkdirSync,writeFileSync} from 'node:fs'
-import {paintRoadVehicle} from '../worldgen/vehicle-art.ts'
+import {paintRoadVehicle,paintVehicle} from '../worldgen/vehicle-art.ts'
 import {roadKinds,roadPrototype} from '../worldgen/road-prototypes.ts'
 import {roadHeadlightLook,roadHeadlightArtKey,roadLampSides} from '../worldgen/road-headlights.ts'
 import {roadWindowSlots} from '../worldgen/road-windows.ts'
@@ -21,4 +21,4 @@ for(const [row,kind] of roadKinds.entries()){
  assert.ok(maxLeft>4&&maxRight>4&&best>2,kind+' actual separately visible left/right lamps '+maxLeft+'/'+maxRight);all+=2;const yaw=view*Math.PI/4;assert.ok(pixels(draw(paintRoadVehicle,kind,yaw,false,leftBroken),draw(paintRoadVehicle,kind,yaw,false,rightBroken))>4);assert.equal(roadHeadlightLook(leftBroken,'left'),4);assert.equal(roadHeadlightLook(leftBroken,'right'),2)
  for(const [i,state] of [off,both,leftBroken,rightBroken].entries()){const x=i*CW,y=33+row*CH;g.fillStyle='#414f48';g.fillRect(x+2,y+2,CW-4,CH-4);g.fillStyle='#e7d8b8';g.font='13px sans-serif';g.fillText(kind+' / '+['off','both on','left broken','right broken'][i],x+8,y+18);paintRoadVehicle(g,x+CW/2,y+CH*.76,Math.min(31,83/roadPrototype(kind).bounds.halfLength),0,kind,{yaw,powered:false,condition:83,headlights:state})}
 }
-assert.equal(exact,528);assert.equal(all,22);if(process.env.MAP_OUT){mkdirSync(process.env.MAP_OUT,{recursive:true});writeFileSync(join(process.env.MAP_OUT,'native-road-headlights-atlas.png'),sheet.toBuffer('image/png'))};console.log('528/528 original off/on native lens rasters exact, actual explicit lamp switch independent of engine, 22 actual left/right lamps independently visible.')
+assert.equal(exact,528);assert.equal(all,22);let vanExact=0;for(let i=0;i<8;i++)for(const powered of [false,true])for(const variant of [{},{frontBody:62,wheelLooks:[2,0,1,0]},{hoodOpen:true,cargoOpen:true}]){const args={yaw:i*Math.PI/4,powered,...variant},a=createCanvas(W,H).getContext('2d'),b=createCanvas(W,H).getContext('2d');original.paintVehicle(a,W/2,H*.70,35,0,args);paintVehicle(b,W/2,H*.70,35,0,args);assert.equal(pixels(a.getImageData(0,0,W,H).data,b.getImageData(0,0,W,H).data),0,'original van visual untouched');vanExact++}assert.equal(vanExact,48);console.log('48/48 original campaign van native intact/damaged/hood/cargo on/off rasters exact, no actual independent van claim.');if(process.env.MAP_OUT){mkdirSync(process.env.MAP_OUT,{recursive:true});writeFileSync(join(process.env.MAP_OUT,'native-road-headlights-atlas.png'),sheet.toBuffer('image/png'))};console.log('528/528 original off/on native lens rasters exact, actual explicit lamp switch independent of engine, 22 actual left/right lamps independently visible.')
