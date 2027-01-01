@@ -46,7 +46,7 @@ await playtest({world,port:5392,production:true,viewport:{width:1280,height:720}
    assert.ok(step,'actual unobstructed viewing position near cab side');await steer(x,step,.19);for(let n=0;n<3;n++)await page.mouse.wheel(0,-100)
    await x.shot('road-service-cab-side-clear-0');for(let n=1;n<4;n++){await page.keyboard.press('q');await page.waitForTimeout(150);await x.shot('road-service-cab-side-clear-'+n)}await page.keyboard.press('q');await steer(x,service,.17)
   }
-  await page.keyboard.press('v');await wheel.waitFor()
+  await page.keyboard.press('v');await wheel.waitFor();await wheel.locator('[data-quick="road-electrical-page"]').click()
   await cmd.waitFor();assert.equal(x.inventory.roadService.vehicle,caseData.v.id);assert.equal(x.inventory.roadService.access,style);assert.ok(!x.inventory.items.some(v=>v.id===old.id),'physical installed donor hidden from personal inventory')
   await x.shot('road-electrical-'+style+'-'+caseData.v.kind+'-fault');const count=x.receipts.length;await cmd.click()
   await x.wait(()=>x.receipts.length>count&&read().store.roadElectrical[caseData.v.id][slot]===donor.id,'actual timed physical replacement '+style,35000);assert.equal(x.receipts.at(-1).code,'OK')
@@ -54,9 +54,9 @@ await playtest({world,port:5392,production:true,viewport:{width:1280,height:720}
   if(x===a)assert.deepEqual(save.roadElectrical[bCar.id],initialOther,'independent second car remains untouched')
   await x.wait((_,w)=>!state(w,caseData.v.id).electrical,'actual healthy public startup after donor')
   if(style==='cab-side')await page.setViewportSize({width:800,height:600})
-  await page.keyboard.press('v');await wheel.waitFor();await wheel.locator(`[data-quick="road-${slot}"]`).waitFor();await x.shot('road-electrical-'+style+'-'+caseData.v.kind+'-repaired')
+  await page.keyboard.press('v');await wheel.waitFor();await wheel.locator('[data-quick="road-electrical-page"]').click();await wheel.locator(`[data-quick="road-${slot}"]`).waitFor();await x.shot('road-electrical-'+style+'-'+caseData.v.kind+'-repaired')
   if(style==='cab-side'){const box=await wheel.locator('.quick-wheel-shell').boundingBox();assert.ok(box.x>=0&&box.y>=0&&box.x+box.width<=801&&box.y+box.height<=601);await page.setViewportSize({width:1280,height:720})}
-  await panel.waitFor();assert.match(await panel.textContent(),/Закрыть/);await panel.click();await x.wait((_,w)=>!state(w,caseData.v.id).serviceOpen,'actual panel close');await other.wait((_,w)=>!state(w,caseData.v.id).serviceOpen,'other peer sees same close')
+  await wheel.locator('[data-quick="road-service-back"]').click();await panel.waitFor();assert.match(await panel.textContent(),/Закрыть/);await panel.click();await x.wait((_,w)=>!state(w,caseData.v.id).serviceOpen,'actual panel close');await other.wait((_,w)=>!state(w,caseData.v.id).serviceOpen,'other peer sees same close')
   await x.shot('road-service-'+style+'-closed-after');await page.keyboard.press('v');await panel.waitFor();assert.match(await panel.textContent(),/Открыть/);await panel.click();await x.wait((_,w)=>state(w,caseData.v.id).serviceOpen,'actual reopen')
  }
  // Genuine parked open state and physical donor identities survive the

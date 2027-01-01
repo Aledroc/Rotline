@@ -32,7 +32,7 @@ import {definition,allowsLiquid,waterTypes} from '../inventory/catalog.ts'
 import {freshness} from '../inventory/climate.ts'
 import type {InventoryView,Thing,Root,Revision,Operation,Request} from '../inventory/model.ts'
 export type QuickIcon='wheel'|'seat'|'exit'|'hood'|'can'|'pump'|'cargo'|'water'|'food'|'light'|'glass'|'lock'
-export type QuickPage={vehicle:string,section:'cooling'|'oil'}
+export type QuickPage={vehicle:string,section:'cooling'|'oil'|'electrical'}
 export type QuickAction={kind:'road-workshop',vehicle:string,revision:number}|{kind:'road-service-page',page?:QuickPage}|{kind:'vehicle',ticket:PrimaryTicket}|{kind:'room',intent:Intent}|{kind:'item',type:Operation,from:Revision,fields:Partial<Request>}|{kind:'hood',ticket:PrimaryTicket}|{kind:'cargo'}
 export type QuickOption={id:string,icon:QuickIcon,label:string,detail:string,reason?:string,action?:QuickAction}
 export type QuickView={title:string,subtitle:string,options:QuickOption[]}
@@ -92,22 +92,31 @@ export function quickOptions(w:World,id:string,view:InventoryView|undefined,hood
    const repair:QuickOption={id:'road-engine-repair',icon:'hood',label:'Двигатель · '+oil.engine+'%',detail:'+14% не выше 85% · 1 прокладка, 1 смазка, 250 мл масла',reason:repairReason,action:!repairReason&&gasket?item(gasket,'UseItem',oil.repair):undefined}
    return {title:roadVehicleLabel(road).toUpperCase()+' · СМАЗКА',subtitle:'Масло '+fuelLitres(oil.oilMl)+' / '+fuelLitres(oil.capacityMl)+' л · Давление '+oil.pressure+'%',options:[back,filter,pour,repair]}
   }
-  if(road.serviceOpen&&here&&!service)electrical.push(unavailable('Пусковые узлы','hood','road-service','Читаем реальные детали…'))
+  if(road.serviceOpen&&here&&!service)electrical.push(unavailable('Пуск и подача','hood','road-service','Читаем реальные детали…'))
   if(road.serviceOpen&&service&&here){
    if(service.workshop?.revision===road.revision)electrical.push({id:'road-workshop',icon:'hood',label:'Механика',detail:'Все реальные узлы · состояние и обслуживание',action:{kind:'road-workshop',vehicle:road.id,revision:road.revision}})
    const owned=quickPersonal(view),wrench=owned.some(x=>x.v.definitionId==='tools_04'),blockedHands=(x:Owned|undefined)=>p.carry.hands>=2&&x?.root.kind!=='hands'
+   if(page?.vehicle===road.id&&page.section==='electrical'){
+    const nodes:QuickOption[]=[back]
    for(const row of service.rows){
     const feed=row.slot==='plugs'||row.slot==='pump',hot=feed&&(service.cooling?.hot??false),spare=owned.filter(x=>x.v.definitionId===row.definitionId&&x.v.durability>=(row.slot==='battery'?10:15)&&(row.slot!=='battery'||x.v.charge>=15)&&(!feed||x.v.durability>row.value)).sort((a,b)=>b.v.durability-a.v.durability)[0]
-    electrical.push({id:'road-'+row.slot,icon:'hood',label:row.label+' · '+row.value+'%',detail:(row.charge?'Заряд '+row.charge+' · ':'')+(spare?'Установить настоящий донор '+Math.floor(spare.v.durability)+'%':'Осмотр пускового узла'),reason:hot?'Мотор горячий · дайте остыть':blockedHands(spare)?'Освободите руки':!wrench?'Нужен гаечный ключ':!spare?'Нет исправной детали для замены':undefined,action:!hot&&!blockedHands(spare)&&wrench&&spare?item(spare,'UseItem',row.option):undefined})
+    nodes.push({id:'road-'+row.slot,icon:'hood',label:row.label+' · '+row.value+'%',detail:(row.charge?'Заряд '+row.charge+' · ':'')+(spare?'Установить настоящий донор '+Math.floor(spare.v.durability)+'%':'Осмотр пускового узла'),reason:hot?'Мотор горячий · дайте остыть':blockedHands(spare)?'Освободите руки':!wrench?'Нужен гаечный ключ':!spare?'Нет исправной детали для замены':undefined,action:!hot&&!blockedHands(spare)&&wrench&&spare?item(spare,'UseItem',row.option):undefined})
    }
+   const block=owned.find(x=>x.v.definitionId==='garage_12'&&x.v.charge>=1)
+   if(block)nodes.push({id:'road-boost',icon:'hood',label:'Подзарядить АКБ',detail:'Реальный пусковой блок · '+Math.floor(block.v.charge)+' заряд(а)',reason:blockedHands(block)?'Освободите руки':!service.canBoost?'АКБ заряжена или разрушена':undefined,action:!blockedHands(block)&&service.canBoost&&service.boost?item(block,'UseItem',service.boost):undefined})
+    return {title:roadVehicleLabel(road).toUpperCase()+' · ПУСК И ПОДАЧА',subtitle:'Установленные АКБ, стартер, ремень, свечи и насос',options:nodes}
+   }
+   electrical.push({id:'road-electrical-page',icon:'hood',label:'Пуск и подача',detail:'АКБ · стартер · ремень · свечи · насос',action:{kind:'road-service-page',page:{vehicle:road.id,section:'electrical'}}})
    if(cooling)electrical.push({id:'road-cooling-page',icon:'can',label:'Охлаждение',detail:'Мотор '+cooling.tempC+' °C · ОЖ '+fuelLitres(cooling.coolantMl)+' / '+fuelLitres(cooling.capacityMl)+' л',action:{kind:'road-service-page',page:{vehicle:road.id,section:'cooling'}}})
    if(oil)electrical.push({id:'road-oil-page',icon:'can',label:'Масло и мотор',detail:'Масло '+fuelLitres(oil.oilMl)+' л · Двигатель '+oil.engine+'%',action:{kind:'road-service-page',page:{vehicle:road.id,section:'oil'}}})
    const body=service.body
    if(body&&body.condition<95){const metal=owned.find(x=>x.v.definitionId==='salvage_11'&&x.v.count>=1),fastener=owned.some(x=>x.v.definitionId==='salvage_12'&&x.v.count>=1),hammer=owned.some(x=>x.v.definitionId==='tools_01'),reason=body.hot?'Мотор горячий · дайте остыть':!metal||!fastener||!hammer||!wrench?'Нужны металл, крепёж, молоток и гаечный ключ':p.carry.hands>=2?'Освободите руки':undefined
     electrical.push({id:'road-body',icon:'hood',label:'Кузов · '+body.condition+'%',detail:'+18% не выше 95% · металл и крепёж · остальные узлы не меняются',reason,action:!reason&&metal?item(metal,'UseItem',body.option):undefined})}
-   const block=owned.find(x=>x.v.definitionId==='garage_12'&&x.v.charge>=1)
-   if(block)electrical.push({id:'road-boost',icon:'hood',label:'Подзарядить АКБ',detail:'Реальный пусковой блок · '+Math.floor(block.v.charge)+' заряд(а)',reason:blockedHands(block)?'Освободите руки':!service.canBoost?'АКБ заряжена или разрушена':undefined,action:!blockedHands(block)&&service.canBoost&&service.boost?item(block,'UseItem',service.boost):undefined})
+
   }
+  // An actually open reachable service panel has a compact contextual wheel.
+  // Close the panel for cabin / glass / cargo / wheel actions.
+  if(road.serviceOpen&&here)return {title:roadVehicleLabel(road).toUpperCase()+' · СЕРВИС',subtitle:'Закройте панель для обычных действий автомобиля',options:electrical}
   const tyres:QuickOption[]=[],wheel=roadWheelReach(w,id,road),report=view?.roadWheel?.vehicle===road.id&&view.roadWheel.slot===wheel?view.roadWheel:undefined
   if(wheel){
    if(!report)tyres.push(unavailable(wheelLabel[wheel]+' · шина '+roadWheelSize(road.kind),'wheel','road-wheel','Читаем установленную шину…'))
