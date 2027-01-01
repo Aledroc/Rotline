@@ -36,28 +36,14 @@ jobs:
           if ! probe; then npx playwright install-deps chromium; probe; fi
       - name: Scenario 1 - build
         run: npm run build
-      - name: Scenario 2 - exact cadence mechanics and same-runner actual AB BA fleet 16 32 64
-        run: |
-          node --test tests/snapshot-cadence.test.ts
-          base="${RUNNER_TEMP}/rotline-cadence-before"
-          git -C .. worktree add --detach "$base" 8203eec74e12a47307915282a8932feaef5bebee
-          ln -s "$PWD/node_modules" "$base/aftersignal/node_modules"
-          profile() {
-            (
-              cd "$1"
-              ROTLINE_FRAME_CADENCE="$2" ROTLINE_PROFILE_DELTA=1 ROTLINE_PROFILE_ARMED=1 ROTLINE_PROFILE_MOTION=1 ROTLINE_PROFILE_SIM=1 ROTLINE_PROFILE_VEHICLES=12 ROTLINE_PROFILE_COUNTS=16,32,64 node tools/profile-live-server.mjs
-            ) | tee "${RUNNER_TEMP}/rotline-profile-cadence-$3.log"
-          }
-          profile "$base/aftersignal" 0 before-ab
-          profile "$PWD" 1 after-ab
-          profile "$PWD" 1 after-ba
-          profile "$base/aftersignal" 0 before-ba
-      - name: Scenario 3 - actual native browser cadence, input ACK, action cue and legacy peer
+      - name: Scenario 2 - exact common and recipient-local compact snapshot contract
+        run: node --test tests/snapshot-delta.test.ts
+      - name: Scenario 3 - actual two native clients, discovered escort and occluded peer compact suffix
         run: |
           export WEBVIEW=$(node --input-type=module -e "import {chromium} from 'playwright'; console.log(chromium.executablePath())")
           test -x "$WEBVIEW"
           mkdir -p "${RUNNER_TEMP}/rotline-screens"
-          NODE_ENV=production ROTLINE_OSM_ENDPOINT=off MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-snapshot-cadence-browser.mjs
+          NODE_ENV=production ROTLINE_OSM_ENDPOINT=off MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-snapshot-fourth-bed-browser.mjs
       - name: Preserve tracked development source for recovery
         run: git -C .. archive --format=zip --output="${RUNNER_TEMP}/rotline-source.zip" HEAD aftersignal AGENTS.md .agents/skills
       - uses: actions/upload-artifact@v4

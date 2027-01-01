@@ -44,8 +44,6 @@ import {advancePopulationClock} from './infected/population.ts'
 import {createTickProfiler} from './profiling/tick.ts'
 import {makeSimDetail,simStages} from './profiling/sim-detail.ts'
 import {FrameFlow} from './network/frame-flow.ts'
-import {SnapshotCadence} from './network/snapshot-cadence.ts'
-import {audible} from './sound/propagation.ts'
 import {roomSnapshots} from './network/snapshots.ts'
 import {interestGroups,roomInterests,selectInterest,type InterestViewer} from './network/interest.ts'
 import {periodicCheckpoints} from './persistence/checkpoints.ts'
@@ -189,9 +187,6 @@ const noGraspTargets=new Set<string>()
 let motionClientCount=0,predictionBackoffUntil=0
 const snapshotSent=new WeakMap<import('ws').WebSocket,number>()
 const snapshots=roomSnapshots()
-// Trial only. Keep the existing default protocol/cadence until paired live
-// evidence demonstrates useful server budget and authoritative delivery.
-const cadence=new SnapshotCadence<import('ws').WebSocket>(process.env.ROTLINE_FRAME_CADENCE==='1')
 // Номера команд относятся только к текущему соединению и никогда не попадают в мир.
 const applied=new WeakMap<import('ws').WebSocket,number>()
 const ackAt=profiler?new WeakMap<import('ws').WebSocket,number>():undefined,ackSent=profiler?new WeakMap<import('ws').WebSocket,number>():undefined
@@ -249,7 +244,6 @@ function join(ws:import('ws').WebSocket,req:import('node:http').IncomingMessage,
  const heartbeat=url.searchParams.get('control')==='2'
  const predicts=heartbeat&&url.searchParams.get('motion')==='1'&&process.env.ROTLINE_LOCAL_PREDICTION!=='0'
  if(heartbeat)heartbeatAt.set(ws,performance.now())
- if(heartbeat&&compactClients.has(ws)&&!flowClients.has(ws)&&!interestClients.has(ws))cadence.join(ws)
  if(predicts){motionClients.add(ws);motionClientCount++}
  let last=-1,lastRoute=-5
  ws.on('message',raw=>{
@@ -271,7 +265,7 @@ function join(ws:import('ws').WebSocket,req:import('node:http').IncomingMessage,
  }
  if(message.type==='PartyLeave'){parties.leaveSocket(ws);return}
  if(message.type==='FrameAck'){flowClients.get(ws)?.acknowledge(message.frameAck);return}
- if(message.type==='SnapshotRefresh'){if(compactClients.has(ws)){snapshotSent.delete(ws);interestSent.delete(ws);flowClients.get(ws)?.refresh();cadence.urgent(ws)}corpseClients.get(ws)?.projection.reset();return}
+ if(message.type==='SnapshotRefresh'){if(compactClients.has(ws)){snapshotSent.delete(ws);interestSent.delete(ws);flowClients.get(ws)?.refresh()}corpseClients.get(ws)?.projection.reset();return}
  const {x,y,run,slow,key,loot,head,item,serial,door}=message
  if(message.type==='Health'){
   screen.health=message.open===true;screen.nextHealth=0
@@ -282,7 +276,7 @@ function join(ws:import('ws').WebSocket,req:import('node:http').IncomingMessage,
  }
  if(message.type==='Aid'){
   if(screen.health&&last!==w.t&&typeof message.who==='string'&&typeof message.key==='string'&&
-    startAid(w,id,message.who,message.zone,message.key)){last=w.t;dirty=true;cadence.urgent(ws)}
+    startAid(w,id,message.who,message.zone,message.key)){last=w.t;dirty=true}
   screen.nextHealth=0;return
  }
  if(message.type==='Successor'){
@@ -290,7 +284,7 @@ function join(ws:import('ws').WebSocket,req:import('node:http').IncomingMessage,
   if(build&&successor(w,id,message.record,build)){
    inputs.set(id,{x:0,y:0,run:false,slow:false,tiles})
    screen.journal=screen.open=screen.health=false
-   dirty=true;last=w.t;cadence.urgent(ws)
+   dirty=true;last=w.t
   }
   return
  }
@@ -300,7 +294,7 @@ function join(ws:import('ws').WebSocket,req:import('node:http').IncomingMessage,
  }
  if(message.type==='Specialize'){
   if(screen.journal&&p.hp>0&&typeof message.skill==='string'&&(message.skill==='medicine'||message.skill==='mechanics')&&
-     message.revision===p.book.revision&&pickBonus(p,message.skill,message.tier,message.option)){dirty=true;cadence.urgent(ws)}
+     message.revision===p.book.revision&&pickBonus(p,message.skill,message.tier,message.option))dirty=true
   screen.edition=-1;return
  }
  if(message.type==='ReloadOptions'){
@@ -326,7 +320,7 @@ function join(ws:import('ws').WebSocket,req:import('node:http').IncomingMessage,
   screen.seq=message.inputSeq
   beginInventory(w,id,message)
   screen.waiting.add(message.commandId)
-  screen.rev=-1;dirty=true;cadence.urgent(ws)
+  screen.rev=-1;dirty=true
   return
  }
  if(scene&&message.type==='Route'){
@@ -338,7 +332,7 @@ function join(ws:import('ws').WebSocket,req:import('node:http').IncomingMessage,
   ws.send(JSON.stringify({directions:directions(scene,w,start,target,mode,avoid)}))
   return
  }
- if(tiles&&message.type==='MapReady'){if(confirmTiles(tiles,serial))cadence.urgent(ws);return}
+ if(tiles&&message.type==='MapReady'){confirmTiles(tiles,serial);return}
  if(tiles&&message.type==='MapRefresh'&&ws.bufferedAmount<65536){
   ws.send(JSON.stringify({tiles:encodeTiles(nextTiles(scene!,tiles,p,true)!)}));return
  }
@@ -347,7 +341,6 @@ function join(ws:import('ws').WebSocket,req:import('node:http').IncomingMessage,
  if(heartbeat&&!key&&seq===undefined)return
  if(seq!==undefined&&(!Number.isSafeInteger(seq)||seq<1||seq<=(applied.get(ws)??0)))return
  const control=inputs.get(id)!
- const oldResist=!!control.resist,oldAuto=!!control.autoResist,oldAiming=p.aiming
  if(!key||!heartbeat){
   control.resist=message.resist===true
   control.autoResist=message.autoResist===true
@@ -361,14 +354,10 @@ function join(ws:import('ws').WebSocket,req:import('node:http').IncomingMessage,
   control.viewRadius=Math.max(256,Math.min(2048,message.viewRadius))
   const bodyView=corpseClients.get(ws);if(bodyView)bodyView.radius=message.viewRadius
  }
- // Only actual control transitions are urgent, not repeated heartbeat
- // sequences or continuous aim cursor movement. Normal ACK still travels
- // at <=2 ticks in an active cohort.
- if(!key&&cadence.has(ws)&&(x!==control.x||y!==control.y||!!run!==control.run||!!slow!==control.slow||(message.quiet===true)!==!!control.quiet||!!control.resist!==oldResist||!!control.autoResist!==oldAuto||p.aiming!==oldAiming))cadence.urgent(ws)
- if(key==='KeyP'){if(last!==w.t&&typeof item==='string'){give(w,id,item);last=w.t;cadence.urgent(ws)}return}
+ if(key==='KeyP'){if(last!==w.t&&typeof item==='string'){give(w,id,item);last=w.t}return}
  if(key==='KeyY'||key==='KeyN'){
  if(!inputs.get(id)?.run&&answer(w,id,serial,key==='KeyY')){
- cadence.urgent(ws);try{commit(journal)}catch(err){console.error(err);process.exit(1)}
+ try{commit(journal)}catch(err){console.error(err);process.exit(1)}
  }
  return
  }
@@ -378,7 +367,7 @@ function join(ws:import('ws').WebSocket,req:import('node:http').IncomingMessage,
    !Number.isSafeInteger(intent.rev)||intent.choice!==undefined&&(typeof intent.choice!=='string'||intent.choice.length>2048)||last===w.t||!useRoom(w,id,intent)){
    ws.send(JSON.stringify({conflict:'room'}));return
   }
-  dirty=true;last=w.t;cadence.urgent(ws);return
+  dirty=true;last=w.t;return
  }
  // New clients bind the primary interaction selected at keydown/click.
  // Legacy KeyE clients retain the existing door/loot guards. This is only
@@ -404,7 +393,7 @@ function join(ws:import('ws').WebSocket,req:import('node:http').IncomingMessage,
   if(key==='hit')control.run=false
   const appliedAction=action(w,id,key,{x,y},head===true,isHitZone(message.hitZone)?message.hitZone:undefined,Math.random,key==='KeyR'?message.reloadSource:undefined,key==='KeyE'?message.context:undefined)
   if(appliedAction===false){ws.send(JSON.stringify({conflict:'context'}));return}
-  dirty=true;last=w.t;cadence.urgent(ws)
+  dirty=true;last=w.t
  }else inputs.set(id,{x,y,run:!!run,slow:!!slow,quiet:message.quiet===true,resist:control.resist,autoResist:control.autoResist,viewRadius:control.viewRadius,tiles})
  if(seq!==undefined){applied.set(ws,seq);if(ackAt)ackAt.set(ws,performance.now())}
  }catch(error){
@@ -412,7 +401,7 @@ function join(ws:import('ws').WebSocket,req:import('node:http').IncomingMessage,
   return
  }
  })
- ws.once('close',()=>{if(clients.get(ws)!==id)return;parties.disconnect(ws);cadence.leave(ws);flowClients.delete(ws);interestClients.delete(ws);interestSent.delete(ws);if(interestClients.size<2)interests.reset();if(motionClients.delete(ws))motionClientCount--;stopInventory(w,id);disconnect(w,id);clients.delete(ws);inputs.delete(id);p.online=false;p.aiming=false;p.wake=0;delete p.job;delete p.push;w.offers=w.offers.filter(o=>o.from!==id&&o.to!==id);dropCargo(w,id);if(w.driver===id)w.driver='';save();if(!clients.size)rooms.delete(key)})
+ ws.once('close',()=>{if(clients.get(ws)!==id)return;parties.disconnect(ws);flowClients.delete(ws);interestClients.delete(ws);interestSent.delete(ws);if(interestClients.size<2)interests.reset();if(motionClients.delete(ws))motionClientCount--;stopInventory(w,id);disconnect(w,id);clients.delete(ws);inputs.delete(id);p.online=false;p.aiming=false;p.wake=0;delete p.job;delete p.push;w.offers=w.offers.filter(o=>o.from!==id&&o.to!==id);dropCargo(w,id);if(w.driver===id)w.driver='';save();if(!clients.size)rooms.delete(key)})
 }
 function step(){
  if(!inputs.size)return
@@ -426,7 +415,6 @@ function step(){
   if(at===undefined||now-at<250)continue
   const d=inputs.get(id)
   if(!d)continue
-  if(d.x||d.y||d.run||d.slow||d.quiet||d.resist||w.players[id].aiming)cadence.urgent(ws)
   d.x=d.y=0;d.run=d.slow=d.quiet=d.resist=false
   if(w.driver===id)parkVan(w)
   const road=roadDriver(w,id);if(road)parkRoad(road)
@@ -461,8 +449,6 @@ function step(){
  }
  const commonStart=profiler?performance.now():0
  const msg=commonFrame(w)
- cadence.observe(w.mobs.length>=64||msg.length>=65536)
- if(profiler&&cadence.active())profiler.sample('cadenceActive',1)
  let compactEnabled=false
  for(const ws of clients.keys())if(compactClients.has(ws)){compactEnabled=true;break}
  const snapshot=snapshots.capture(msg,w.t,compactEnabled,interestClients.size>1,flowClients.size>0)
@@ -485,8 +471,8 @@ function step(){
  if(profiler)profiler.sample('frame',performance.now()-commonStart)
  const networkStart=profiler?performance.now():0
  const deadline=motionClientCount?predictionDeadline(now,performance.now(),predictionBackoffUntil):undefined
- const graspTargets=deadline!==undefined||cadence.active()?new Set<string>():noGraspTargets
- if(deadline!==undefined||cadence.active())for(const m of w.mobs)if(m.grasp)graspTargets.add(m.grasp.target)
+ const graspTargets=deadline!==undefined?new Set<string>():noGraspTargets
+ if(deadline!==undefined)for(const m of w.mobs)if(m.grasp)graspTargets.add(m.grasp.target)
  for(const [ws,id] of clients){
   if(profiler&&ws.readyState===1)profiler.sample('socketQueuedBytes',ws.bufferedAmount)
   if(ws.readyState!==1||ws.bufferedAmount>=65536)continue
@@ -527,16 +513,6 @@ function step(){
   }
   const flow=flowClients.get(ws)
   if(flow){profiler?.sample('flowPending',flow.pending());if(!flow.canSend()){profiler?.sample('flowSkipped',1);continue}}
-  const eligible=cadence.has(ws),actor=w.players[id],critical=eligible?Math.trunc(actor.hp)+':'+actor.vital.life+':'+Number(!!actor.vital.down)+':'+Number(!!actor.vital.deceased)+':'+Number(graspTargets.has(id)):undefined
-  if(eligible&&!cadence.allow(ws,w.t,critical,snapshotSent.get(ws)===undefined)){
-   // Preserve the exact old first audible observation for this listener:
-   // a door or player could move before the next 100ms world snapshot.
-   // Public cues stay in the existing eight-tick buffer. Private packets
-   // and corpse/geometry streaming were already sent above.
-   if(w.events.length)audible(w,id)
-   if(profiler)profiler.sample('cadenceSkipped',1)
-   continue
-  }
   const delta=compactClients.has(ws)&&snapshot
   let prefix=msg
   if(delta){
@@ -554,7 +530,6 @@ function step(){
   if(profiler){profiler.sample('frame',performance.now()-frameStart);profiler.wire(Buffer.byteLength(frame))}
   if(profiler&&ack!==undefined&&ackSent?.get(ws)!==ack){const at=ackAt?.get(ws);if(at!==undefined)profiler.sample('inputToFrame',performance.now()-at);ackSent?.set(ws,ack)}
   ws.send(frame)
-  if(eligible)cadence.sent(ws,w.t,critical)
   flow?.sent(w.t)
   if(delta)snapshotSent.set(ws,w.t)
  }

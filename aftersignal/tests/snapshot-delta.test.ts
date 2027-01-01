@@ -94,3 +94,32 @@ test('Bounded exact patch history catches up after the large full baseline was e
  const last=room.capture(prefix(world(4)),4,true)!,slow=last.compactFor(1);assert.ok(slow);assert.ok(last.stats.chains>0)
  assert.deepEqual(read.read(wire(slow,local(4,'A'))),{...world(4),...local(4,'A')})
 })
+
+test('optional recipient-only fourthBed updates immediately, disappears, and cannot enter common patches',()=>{
+ const room=roomSnapshots(),a=snapshotReader(),b=snapshotReader();let resyncs=0
+ const malformedReader=snapshotReader(()=>resyncs++)
+ const npc={x:22,y:8,level:0,rev:1,phase:'waiting',found:false,ownEscort:false,canPause:false}
+ const ownStory={...npc,rev:3,phase:'escorting',found:true,ownEscort:true,canPause:true,bedWhy:'Приведите Искру внутрь своей базы'}
+ const peerStory={...npc,rev:3,phase:'escorting',found:true}
+ const frames=[{a:{fourthBed:npc},b:{fourthBed:npc}},
+  {a:{fourthBed:{...npc,found:true,rev:2}},b:{fourthBed:{...npc,found:true,rev:2}}},
+  {a:{fourthBed:ownStory},b:{fourthBed:peerStory}},
+  {a:{fourthBed:{...ownStory,x:23}},b:{}},
+  {a:{fourthBed:{...ownStory,x:24}},b:{fourthBed:{...peerStory,x:24}}}]
+ for(let i=0;i<frames.length;i++){
+  const t=i+1,w=state(t),s=room.capture(prefix(w),t,true)!,base=i?s.compact:s.full;assert.ok(base)
+  const A=wire(base,{...local(t,'A'),...frames[i].a}),B=wire(base,{...local(t,'B'),...frames[i].b})
+  assert.deepEqual(a.read(A),{...w,...local(t,'A'),...frames[i].a})
+  assert.deepEqual(b.read(B),{...w,...local(t,'B'),...frames[i].b})
+  assert.ok(!JSON.stringify(B).includes('bedWhy'))
+  if(!i)assert.ok(malformedReader.read(A))
+  if(i)assert.ok(!A.snapshotPatch.some((op:{path:string})=>op.path.startsWith('/fourthBed')))
+  if(i===1){
+   const injected={...B,snapshotPatch:[...B.snapshotPatch,{op:'add',path:'/fourthBed',value:ownStory}]}
+   assert.equal(malformedReader.read(injected),undefined)
+   assert.equal(resyncs,1)
+  }
+ }
+ const legacy=wire(prefix(state(6)),{...local(6,'B'),fourthBed:peerStory})
+ assert.deepEqual(snapshotReader().read(legacy),legacy,'old full-frame semantics exact')
+})
