@@ -1,3 +1,5 @@
+import {reachableRoadRearGlass,removeRoadRearGlass} from '../inventory/road-rear-glass-service.ts'
+import {roadRearGlassRead,roadRearGlassLabel,damageRoadRearGlass} from '../worldgen/road-rear-glass.ts'
 import {reachableRoadFrontGlass,removeRoadFrontGlass} from '../inventory/road-front-glass-service.ts'
 import {roadFrontGlassRead,roadFrontGlassLabel,damageRoadFrontGlass} from '../worldgen/road-front-glass.ts'
 import {roadDoorReach,roadDoorReason,setRoadDoor} from '../inventory/road-door.ts'
@@ -388,6 +390,16 @@ export function roadFrontGlassOptions(w:World,id:string){
  }
  return list
 }
+/** Actual fixed rear glazing; cargo gate must be closed, each ambulance
+ * door selects its own mounted pane. No opening toggle for fixed glass. */
+export function roadRearGlassOptions(w:World,id:string){
+ const p=w.players[id],a=reachableRoadRearGlass(w,id);if(!p||!a)return []
+ const {vehicle:v,slot,point}=a,at=roadRearGlassRead(w,v,slot),label=roadRearGlassLabel(v.kind,slot),revision=v.revision,pick=choice(w,p,{id:'workshop/road-rear-glass/'+v.id+'/'+slot+'/'+revision+'/'+at.generation},roadVehicleLabel(v)+' · '+label,point),list:Option[]=[]
+ const current=()=>{const r=reachableRoadRearGlass(w,id);return r?.vehicle===v&&r.slot===slot&&v.revision===revision&&roadRearGlassRead(w,v,slot).generation===at.generation}
+ if(at.condition>0){list.push(pick('road-rear-smash','Разбить '+(slot==='center'?'заднее стекло':label.toLocaleLowerCase('ru')),.70,()=>{if(current())damageRoadRearGlass(w,v,slot,100)},{manual:true,hands:2,noise:26,reason:p.carry.hands>=2?'Освободите руки':p.vital.pressure!==undefined?'Рука занята · H':armPain(p)>=70?'Сильная травма руки':undefined,tool:label+' · '+at.condition+'%'}))
+  list.push(pick('road-rear-remove','Снять '+(slot==='center'?'заднее стекло':label.toLocaleLowerCase('ru')),12,()=>{const reason=removeRoadRearGlass(w,id,v,slot,revision,at.generation);if(reason)note(w,p,reason)},{manual:true,hands:2,tool:label+' · отвёртка · ключ · тот же предмет будет на земле',reason:v.locked?'Автомобиль заперт':p.carry.hands?'Освободите обе руки':!p.bag.tools_02||!p.bag.tools_04?'Нужны отвёртка и гаечный ключ':undefined}))
+ }return list
+}
 /** Actual selected passenger pane; own seat may operate its own window, not
  * another row or vehicle. Outside operations remain exact timed context. */
 export function roadWindowOptions(w:World,id:string){
@@ -408,10 +420,10 @@ export function roomOptions(w:World,id:string){
    return pick('van-seat-'+seat,vanSeatLabel[seat]+' · '+name,0,()=>{if(!switchVanSeat(w,id,seat,generation))note(w,p,'Место изменилось · выберите снова')},{hands:0,manual:true,reason:switchVanSeatReason(w,id,seat)||undefined})
   })
  }
- if(p.track)return [...roadCargoOptions(w,id),...roadWindowOptions(w,id),...roadFrontGlassOptions(w,id),...roadLockOptions(w,id),...roadDoorOptions(w,id)]
+ if(p.track)return [...roadCargoOptions(w,id),...roadWindowOptions(w,id),...roadFrontGlassOptions(w,id),...roadRearGlassOptions(w,id),...roadLockOptions(w,id),...roadDoorOptions(w,id)]
  const f=floorAt(w,p)
  const list=f?nearbyFixtures(w,p).flatMap(v=>fixtureOptions(w,id,f,v)):[]
- list.push(...clinicOptions(w,id),...roadCargoOptions(w,id),...roadWindowOptions(w,id),...roadFrontGlassOptions(w,id),...roadLockOptions(w,id),...roadDoorOptions(w,id))
+ list.push(...clinicOptions(w,id),...roadCargoOptions(w,id),...roadWindowOptions(w,id),...roadFrontGlassOptions(w,id),...roadRearGlassOptions(w,id),...roadLockOptions(w,id),...roadDoorOptions(w,id))
  const van=w.sites[1],pane=reachableVanWindow(w,id),locked=vanLocked(w),reach=vanLockReach(w,id)
  if(reach){
   const generation=lockGeneration(w),pick=choice(w,p,{id:'workshop/van-lock/'+generation},'Замки фургона',pane?vanWindowPoint(w,pane):van)

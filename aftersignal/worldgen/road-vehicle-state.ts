@@ -1,3 +1,4 @@
+import type {RoadRearGlassRead} from './road-rear-glass.ts'
 import type {RoadFrontGlassRead} from './road-front-glass.ts'
 import type {RoadWindowsRead} from './road-windows.ts'
 import type {RoadOilRead} from './road-oil.ts'
@@ -10,7 +11,7 @@ import type {Position} from './scene.ts'
 export const roadVehicleLimit=12
 import {roadPrototype,type RoadVehicleKind} from './road-prototypes.ts'
 export {sedanBounds,sedanPhysics,sedanTank,sedanMaxSpeed,roadPrototype,roadKinds,validRoadKind,type RoadVehicleKind} from './road-prototypes.ts'
-export type RoadVehicle=Position&{id:string,kind:RoadVehicleKind,yaw:number,speed:number,driver:string,passenger:string,rearPassengers?:string[],cargoOpen?:true,openDoors?:number[],gloveOpen?:true,locked?:true,serviceOpen?:true,electricalLocked?:true,electrical?:RoadElectricalRead,wheelLooks?:VanWheelLooks,brakeWeak?:true,heatLocked?:true,cooling?:RoadCoolingRead,oilLocked?:true,oil?:RoadOilRead,windows?:RoadWindowsRead,frontGlass?:RoadFrontGlassRead,revision:number,fuelMl:number,fuelRemainder?:number,condition:number}
+export type RoadVehicle=Position&{id:string,kind:RoadVehicleKind,yaw:number,speed:number,driver:string,passenger:string,rearPassengers?:string[],cargoOpen?:true,openDoors?:number[],gloveOpen?:true,locked?:true,serviceOpen?:true,electricalLocked?:true,electrical?:RoadElectricalRead,wheelLooks?:VanWheelLooks,brakeWeak?:true,heatLocked?:true,cooling?:RoadCoolingRead,oilLocked?:true,oil?:RoadOilRead,windows?:RoadWindowsRead,frontGlass?:RoadFrontGlassRead,rearGlass?:RoadRearGlassRead,revision:number,fuelMl:number,fuelRemainder?:number,condition:number}
 export type RoadVehicleWorld={roadVehicles?:readonly RoadVehicle[]}
 export const roadBounds=(v:RoadVehicle)=>roadPrototype(v.kind).bounds
 export const roadSeatCount=(v:RoadVehicle)=>roadPrototype(v.kind).seats.length

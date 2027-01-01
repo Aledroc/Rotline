@@ -1,3 +1,6 @@
+import {rearGlassDefs,roadRearGlassSlots,roadRearGlassDef,roadRearGlassPart,damageRoadRearGlass} from '../worldgen/road-rear-glass.ts'
+import {roadRearGlassFixture,rearGlassApproach} from './road-rear-glass-fixture.ts'
+import {roadRearGlassServiceView} from '../inventory/road-rear-glass-service.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {district,spawnHero,clear,type World} from '../sim.ts'
@@ -51,6 +54,15 @@ function exercise(d:ReturnType<typeof definition>){
   if(receipt?.code!=='OK')return receipt?.message??'Нет подтверждения'
   assert.equal(cart.durability,82);assert.equal(s.items[wheel.id],undefined);assert.equal(s.items[fasteners.id],undefined);verify(s)
   return before===state(w)?'Нет эффекта':''
+ }
+ if(rearGlassDefs.some(k=>k===d.id)){
+  const {world:w}=roadRearGlassFixture(['me','peer']),s=w.store!,p=w.players.me,car=w.roadVehicles!.find(v=>roadRearGlassSlots(v.kind).some(slot=>roadRearGlassDef(v.kind,slot)===d.id))!,slot=roadRearGlassSlots(car.kind).find(slot=>roadRearGlassDef(car.kind,slot)===d.id)!
+  assert.ok(rearGlassApproach(w,'me',car,slot));damageRoadRearGlass(w,car,slot,100)
+  for(const k of ['tools_02','tools_04'])grant(w,'me',k);const donor=issue(s,personal(s,'me','hands'),d.id);refresh(w,'me')
+  const option=roadRearGlassServiceView(w,'me')!.option,before=state(w),request:Request={type:'UseItem',commandId:'one',v:1,inputSeq:1,from:ref(bin(s,donor.parent)!),itemId:donor.id,itemRev:donor.rev,option}
+  const error=beginInventory(w,'me',request);if(error)return error.message
+  if(!p.packing)return 'Нет действия';w.t=p.packing.until;const receipt=advanceInventory(w,'me',false)
+  if(receipt?.code!=='OK')return receipt?.message??'Нет подтверждения';assert.equal(roadRearGlassPart(s,car,slot)!.id,donor.id);verify(s);return before===state(w)?'Нет эффекта':''
  }
  if(frontGlassDefs.some(k=>k===d.id)){
   const {world:w}=roadFrontGlassFixture(['me','peer']),s=w.store!,p=w.players.me,car=w.roadVehicles!.find(v=>roadFrontGlassDef(v.kind)===d.id)!

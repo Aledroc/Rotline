@@ -4270,6 +4270,50 @@
    ],
    "icon": "assets/svg/items/auto_23/icon/main.svg",
    "floor": "assets/svg/items/auto_23/floor/main.svg"
+  },
+  "auto_24": {
+   "index": 386,
+   "material": "auto",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/auto_24/icon/main.svg",
+   "floor": "assets/svg/items/auto_24/floor/main.svg"
+  },
+  "auto_25": {
+   "index": 387,
+   "material": "auto",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/auto_25/icon/main.svg",
+   "floor": "assets/svg/items/auto_25/floor/main.svg"
+  },
+  "auto_26": {
+   "index": 388,
+   "material": "auto",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/auto_26/icon/main.svg",
+   "floor": "assets/svg/items/auto_26/floor/main.svg"
+  },
+  "auto_27": {
+   "index": 389,
+   "material": "auto",
+   "collision": "sim",
+   "grip": [
+    64,
+    66
+   ],
+   "icon": "assets/svg/items/auto_27/icon/main.svg",
+   "floor": "assets/svg/items/auto_27/floor/main.svg"
   }
  }
 }

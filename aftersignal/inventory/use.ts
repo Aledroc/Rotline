@@ -1,3 +1,4 @@
+import {roadRearGlassOption,serviceRoadRearGlass} from './road-rear-glass-service.ts'
 import {roadFrontGlassOption,serviceRoadFrontGlass} from './road-front-glass-service.ts'
 import {roadWindowOption,serviceRoadWindow} from './road-window-service.ts'
 import {roadBodyOption,serviceRoadBody} from './road-body-service.ts'
@@ -63,6 +64,7 @@ function effect(w:World,id:string,v:Thing,other:Thing|undefined,c:Request){
 export function applyItem(w:World,id:string,v:Thing,other:Thing|undefined,c:Request){
  const p=w.players[id],s=w.store!
  const name=actionName(v),last=p.notes?.at(-1)
+ if(roadRearGlassOption(c.option)){const code=serviceRoadRearGlass(w,id,v,c.option);return {code,message:code?undefined:'Конкретное заднее стекло заменено'}}
  if(roadFrontGlassOption(c.option)){const code=serviceRoadFrontGlass(w,id,v,c.option);return {code,message:code?undefined:'Конкретное лобовое стекло заменено'}}
  if(roadWindowOption(c.option)){const code=serviceRoadWindow(w,id,v,c.option);return {code,message:code?undefined:'Конкретное пассажирское стекло заменено'}}
  if(roadBodyOption(c.option)){const code=serviceRoadBody(w,id,v,c.option);return {code,message:code?undefined:'Кузов восстановлен · израсходован металл и крепёж'}}

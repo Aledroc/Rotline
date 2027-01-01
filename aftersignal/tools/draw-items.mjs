@@ -321,6 +321,13 @@ export function layers(d){
   const contour='M'+(x+a)+' '+t+'L'+(r-a)+' '+t+'Q'+(r-a+3)+' '+(t+1)+' '+(r-a+4)+' '+(t+5)+'L'+r+' '+(b-4)+'Q'+r+' '+b+' '+(r-5)+' '+b+'H'+(x+5)+'Q'+x+' '+b+' '+x+' '+(b-4)+'L'+(x+a-4)+' '+(t+5)+'Q'+(x+a-2)+' '+(t+1)+' '+(x+a)+' '+t+'Z'
   return three(P(contour,dark,ink,2.4),P('M'+(x+a+2)+' '+(t+4)+'H'+(r-a-2)+'L'+(r-5)+' '+(b-5)+'H'+(x+5)+'Z','#5d929b',rim,1.3)+F('M'+(x+a+3)+' '+(t+5)+'H'+(r-a-4)+'L'+(r-7)+' '+(b-7)+'L'+(x+8)+' '+(b-7)+'Z','#699ba2'),L('M'+(x+a+5)+' '+(t+7)+'L'+(r-a-8)+' '+(t+7)+'M'+(x+10)+' '+(b-10)+'L'+(x+17)+' '+(t+9),white,1.6)+L('M'+(x+9)+' '+(b-4)+'H'+(r-9),steel,1.3)+repeat(k+1,i=>R(24+i*6,b-4,4,2,0,mint,'none',0)))
  }
+ if(tag==='auto'&&n>=24&&n<=27){
+  // Heated rear safety glass: native flatter silhouette and fine defroster
+  // traces. Ambulance has a narrow actual mirrored cargo-door pane instead.
+  const k=n-24,x=k===3?17:8-k*2,r=64-x,t=k===3?9:17-k*3,b=k===3?55:48+k*2,a=k===3?2:6-k
+  const contour='M'+(x+a)+' '+t+'H'+(r-a)+'Q'+r+' '+t+' '+r+' '+(t+6)+'V'+(b-6)+'Q'+r+' '+b+' '+(r-5)+' '+b+'H'+(x+5)+'Q'+x+' '+b+' '+x+' '+(b-6)+'V'+(t+6)+'Q'+x+' '+t+' '+(x+a)+' '+t+'Z'
+  return three(P(contour,dark,ink,2.4),P('M'+(x+a+2)+' '+(t+4)+'H'+(r-a-2)+'L'+(r-5)+' '+(b-5)+'H'+(x+5)+'Z','#668582',rim,1.3)+L('M'+(x+7)+' '+(t+7)+'H'+(r-7),white,1.6)+L('M'+(x+8)+' '+(b-9)+'L'+(x+13)+' '+(t+9),white,1.1),k===3?L('M'+(x+7)+' '+(b-8)+'H'+(r-7),steel,1.5):repeat(4+k,i=>L('M'+(x+7)+' '+(t+11+i*3)+'H'+(r-7),'#bd9b73',.7))+L('M'+(x+6)+' '+(b-5)+'H'+(r-6),steel,1.3))
+ }
  if(id==='auto_01'||id==='power_05')return battery(id==='auto_01')
  if(tag==='drink')return bottle(n<=2?blue:n===6?white:color,n===2||n===6)
  if(id==='clinic_05')return caseBox('#73958b',true)

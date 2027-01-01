@@ -3908,5 +3908,45 @@
     "source": "tools/draw-items.mjs",
     "rights": "original",
     "sha256": "386cb222ec4b75c5c9b66177649f3019da15028a1cad14f75bae65dfa5861186"
+  },
+  "assets/svg/items/auto_24/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "7c701cd1e86408efbeb16f116dfb5e91b69a56e1ca5b21203644f1b290901d51"
+  },
+  "assets/svg/items/auto_24/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "b0647df29902dc00ad92a4f233f22d504e0b5586887e6c6f3f5df52c784defec"
+  },
+  "assets/svg/items/auto_25/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "20428ca382be0438288af2193f9b7842017f4c198877ebd2a3dd294724541834"
+  },
+  "assets/svg/items/auto_25/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "7d62e2d98b3d2c91ede77ca58202c660ebda94daf9fb4349ad0611c6defafb28"
+  },
+  "assets/svg/items/auto_26/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "7d19ce1eef1c4697898257c31c2d60a761a52c52546bec906182df1309a9ebae"
+  },
+  "assets/svg/items/auto_26/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "799c6430626eb64b4a6e88a89bcd469193f9c6cd34fdc7c6fd6848b41b6f6280"
+  },
+  "assets/svg/items/auto_27/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "9ee06dbf49f5d9541bd23996f6c7278b779f9a22b93c1a9168f6e4b31a6b4964"
+  },
+  "assets/svg/items/auto_27/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "b34eed95ed308a249afc4320e5c2d367020fa1a7457a26faa16de0f81207808f"
   }
 }

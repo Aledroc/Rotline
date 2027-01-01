@@ -1,3 +1,4 @@
+import {initializeRoadRearGlass} from './road-rear-glass.ts'
 import {initializeRoadFrontGlass} from './road-front-glass.ts'
 import {roadDoorNear,roadDoorBlocksHull,validRoadDoorState,roadDoorPanel,roadDoor,panelHitsHull} from './road-door-geometry.ts'
 import {closeRoadDoors} from '../inventory/road-door.ts'
@@ -122,7 +123,7 @@ export function spawnRoadVehicles(w:World,scene:Scene,requested=roadParkingTarge
   }
   if(!found&&kinds.length===1)break
  }
- if(parked.length){w.roadVehicles=parked;if(w.store){initializeRoadElectrical(w);initializeRoadWheels(w);initializeRoadBrakes(w);initializeRoadCooling(w);initializeRoadOil(w);initializeRoadWindows(w);initializeRoadLocks(w);initializeRoadFrontGlass(w)}}
+ if(parked.length){w.roadVehicles=parked;if(w.store){initializeRoadElectrical(w);initializeRoadWheels(w);initializeRoadBrakes(w);initializeRoadCooling(w);initializeRoadOil(w);initializeRoadWindows(w);initializeRoadLocks(w);initializeRoadFrontGlass(w);initializeRoadRearGlass(w)}}
 }
 export function nearRoadVehicle(w:World,id:string){
  const p=w.players[id],seat=roadSeat(w,id);if(seat)return seat.vehicle
@@ -229,7 +230,7 @@ export function restoreRoadVehicles(w:World,scene?:Scene){
   if(v.track){const lane=streetsOf(scene).byLane.get(v.track.lane);if(!lane||!Number.isFinite(v.track.deck)||!vanFitsLane(v,lane,model.physics))throw Error('Повреждён уровень автомобиля')}
   else if(carObstruction(scene,v,{x:Math.cos(v.yaw),y:Math.sin(v.yaw)},roadBounds(v).halfLength,roadBounds(v).halfWidth))throw Error('Автомобиль внутри препятствия')
   if(hullOverlap(v,bounds,w.sites[1],vanPhysics)||checked.some(a=>hullOverlap(v,bounds,a,roadBounds(a))))throw Error('Перекрываются сохранённые автомобили')
-  checked.push(v);ids.add(v.id);if(v.yaw< -Math.PI||v.yaw>Math.PI)v.yaw=normalizeYaw(v.yaw);parkRoad(v);delete v.electricalLocked;delete v.electrical;delete v.wheelLooks;delete v.brakeWeak;delete v.cooling;delete v.oil;delete v.windows;delete v.frontGlass
+  checked.push(v);ids.add(v.id);if(v.yaw< -Math.PI||v.yaw>Math.PI)v.yaw=normalizeYaw(v.yaw);parkRoad(v);delete v.electricalLocked;delete v.electrical;delete v.wheelLooks;delete v.brakeWeak;delete v.cooling;delete v.oil;delete v.windows;delete v.frontGlass;delete v.rearGlass
   for(const id of roadSeats(v))if(id){if(!Object.hasOwn(w.players,id)||actors.has(id)||w.driver===id||w.vanPassengers?.includes(id))throw Error('Повреждены места автомобиля');actors.add(id)}
  }
  // Only explicitly saved open leaves need validation. Static geometry and

@@ -1,0 +1,49 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {roadRearGlassFixture,rearGlassApproach} from './road-rear-glass-fixture.ts'
+import {roadRearGlassSlots,roadRearGlassPart,roadRearGlassRead,roadRearGlassPublic,roadRearGlassDef,roadRearGlassKey,initializeRoadRearGlass,validRoadRearGlass,damageRoadRearGlass,rearGlassDefs} from '../worldgen/road-rear-glass.ts'
+import {reachableRoadRearGlass,roadRearGlassServiceView,removeRoadRearGlass,serviceRoadRearGlass} from '../inventory/road-rear-glass-service.ts'
+import {roadDoorPoint,boardRoad,leaveRoad} from '../worldgen/road-control.ts'
+import {roadCargoKey,openRoadCargo,closeRoadCargo} from '../inventory/road-cargo.ts'
+import {setLid} from '../inventory/climate.ts'
+import {grant,owned,personal,refresh,ground} from '../inventory/actors.ts'
+import {verify,rootOf,move,used,mass,issue} from '../inventory/ledger.ts'
+import {roomOptions,useRoom,workRoom,exactIntentOf} from '../interiors/actions.ts'
+import {view} from '../inventory/access.ts'
+import {quickOptions} from '../hud/quick-actions.ts'
+import {spawnHero} from '../sim.ts'
+import {readyActor} from '../inventory/state.ts'
+import {restore} from '../persistence.ts'
+import {commonFrame} from '../inventory/public.ts'
+import {startSwing,advanceSwing} from '../combat/melee.ts'
+import {metabolism} from '../survival/conditions.ts'
+import {cabinWindowLeak} from '../worldgen/van-windows.ts'
+import {floorOf} from '../interiors/layout.ts'
+import {materialize,searchable} from '../interiors/supplies.ts'
+import {profileOf} from '../inventory/profiles.ts'
+function toolset(w:ReturnType<typeof roadRearGlassFixture>['world'],id:string){for(const k of ['tools_02','tools_04'])if(!owned(w.store!,id,k).length)grant(w,id,k);refresh(w,id)}
+function room(w:ReturnType<typeof roadRearGlassFixture>['world'],id:string,op:string){const o=roomOptions(w,id).find(x=>x.op===op)!;assert.ok(o&&!o.reason,o?.reason);assert.ok(useRoom(w,id,exactIntentOf(o)));w.t=w.players[id].job!.until;workRoom(w,id,false);assert.ok(!w.players[id].job);return o}
+
+test('seven genuine rear cabin panes and two actual ambulance cargo panes, no fake absent rear, additive old saves, exact sparse public',()=>{
+ const {world:w,scene}=roadRearGlassFixture(['p','q']),s=w.store!,fleet=w.roadVehicles!,ids=new Set<string>();assert.equal(fleet.length,11)
+ for(const v of fleet){const slots=roadRearGlassSlots(v.kind);if(['pickup','boxtruck','flatbed'].includes(v.kind)){assert.equal(slots.length,0);assert.equal(s.roots[roadRearGlassKey(v.id)],undefined);continue}assert.equal(slots.length,v.kind==='ambulance'?2:1);for(const slot of slots){const p=roadRearGlassPart(s,v,slot)!;assert.ok(p&&p.definitionId===roadRearGlassDef(v.kind,slot)&&p.parent===roadRearGlassKey(v.id)&&!ids.has(p.id));ids.add(p.id);assert.deepEqual(roadRearGlassRead(w,v,slot),{condition:100,generation:0})}assert.equal(roadRearGlassPublic(w,v),undefined)}assert.equal(ids.size,9);assert.ok(validRoadRearGlass(s))
+ const old=JSON.parse(JSON.stringify(w));for(const id of ids)delete old.store.items[id];for(const v of fleet)delete old.store.roots[roadRearGlassKey(v.id)];delete old.store.roadRearGlass;const poses=structuredClone(old.roadVehicles),front=structuredClone(old.store.roadFrontGlass),side=structuredClone(old.store.roadWindows),van=structuredClone(old.store.van),keys=structuredClone(old.store.roadLocks),prior=Object.keys(old.store.items)
+ const saved=restore(old,w.region,scene),r=saved.store!;assert.deepEqual(saved.roadVehicles,poses);assert.deepEqual(r.roadFrontGlass,front);assert.deepEqual(r.roadWindows,side);assert.deepEqual(r.van,van);assert.deepEqual(r.roadLocks,keys);for(const id of prior)assert.ok(r.items[id]);assert.equal(Object.keys(r.items).length,prior.length+9);const before=JSON.stringify(r);initializeRoadRearGlass(saved);assert.equal(JSON.stringify(r),before);assert.ok(verify(r));const pub=JSON.parse(commonFrame(saved)+'}');assert.ok(pub.roadVehicles.every((v:{rearGlass?:unknown})=>!v.rearGlass));for(const p of Object.values(r.roadRearGlass!))for(const id of Object.values(p.mounted))assert.ok(!JSON.stringify(pub).includes('"'+id+'"'))
+})
+test('real rear pane damage, correct compatible donor, ambulance two independent rear doors, no service at lifted lid, exact same removal and restart',()=>{
+ const {world:w,scene,a,b,first,second}=roadRearGlassFixture(['p','q']),s=w.store!,p=w.players.p,q=w.players.q,oldA=roadRearGlassPart(s,a,'center')!,oldB=roadRearGlassPart(s,b,'left')!,right=roadRearGlassPart(s,b,'right')!,front=structuredClone(s.roadFrontGlass),side=structuredClone(s.roadWindows),van=structuredClone(s.van);toolset(w,'p');toolset(w,'q')
+ assert.ok(quickOptions(w,'p',view(w,'p'),false).options.some(r=>r.id==='road-rear-smash'));const bat=grant(w,'p','melee_01');if(bat.parent!==personal(s,'p','hands').id)assert.equal(move(s,bat,personal(s,'p','hands')).code,'');refresh(w,'p');const target=reachableRoadRearGlass(w,'p')!.point;assert.ok(startSwing(w,'p',bat,{x:target.x-p.x,y:target.y-p.y}));w.t+=p.swing!.windup;advanceSwing(w,'p');assert.ok(oldA.durability>0&&oldA.durability<65);delete p.swing;p.cool=0;assert.equal(move(s,bat,ground(s,p)).code,'');refresh(w,'p');room(w,'p','road-rear-smash');assert.equal(oldA.durability,0);assert.equal(oldB.durability,100);const stale=roadRearGlassServiceView(w,'p')!.option
+ // Branch through actual cargo state and shared revision; no fictitious
+ // replacement on the old pane location while the rear gate is lifted.
+ openRoadCargo(w,a);const cargo=s.roots[roadCargoKey(a)];cargo.opened=true;setLid(w,cargo,true);assert.equal(reachableRoadRearGlass(w,'p'),undefined);assert.ok(!quickOptions(w,'p',view(w,'p'),false).options.some(x=>x.id==='road-rear-replace'));closeRoadCargo(w,a);assert.equal(reachableRoadRearGlass(w,'p')!.vehicle,a)
+ const wrong=issue(s,personal(s,'p','hands'),'auto_23');refresh(w,'p');assert.notEqual(serviceRoadRearGlass(w,'p',wrong,roadRearGlassServiceView(w,'p')!.option),'');assert.equal(move(s,wrong,ground(s,p)).code,'');const spare=issue(s,personal(s,'p','hands'),roadRearGlassDef(a.kind,'center')!);spare.durability=93;refresh(w,'p');assert.equal(serviceRoadRearGlass(w,'p',spare,stale),'STALE_CONTAINER');assert.equal(serviceRoadRearGlass(w,'p',spare,roadRearGlassServiceView(w,'p')!.option),'');assert.equal(roadRearGlassPart(s,a,'center')!.id,spare.id);assert.equal(rootOf(s,oldA).kind,'ground')
+ room(w,'q','road-rear-remove');assert.ok(roadRearGlassRead(w,b,'left').missing);assert.equal(rootOf(s,oldB).kind,'ground');assert.equal(roadRearGlassPart(s,b,'right')!.id,right.id);assert.equal(right.durability,100);assert.equal(move(s,oldB,personal(s,'q','hands')).code,'');refresh(w,'q');assert.equal(serviceRoadRearGlass(w,'q',oldB,roadRearGlassServiceView(w,'q')!.option),'');assert.equal(roadRearGlassPart(s,b,'left')!.id,oldB.id);assert.ok(rearGlassApproach(w,'q',b,'right'));assert.equal(reachableRoadRearGlass(w,'q')!.slot,'right');room(w,'q','road-rear-remove');assert.ok(roadRearGlassRead(w,b,'right').missing);assert.equal(roadRearGlassRead(w,b,'left').condition,100)
+ const saved=restore(JSON.parse(JSON.stringify(w)),w.region,scene);assert.deepEqual(saved.store!.roadRearGlass,s.roadRearGlass);assert.ok(roadRearGlassRead(saved,saved.roadVehicles!.find(v=>v.id===b.id)!,'right').missing);assert.deepEqual(saved.store!.roadFrontGlass,front);assert.deepEqual(saved.store!.roadWindows,side);assert.deepEqual(saved.store!.van,van);assert.ok(verify(saved.store!))
+})
+test('actual rear passenger exposure and cargo-only ambulance separation, finite real rear donor stock no reroll',()=>{
+ const {world:w,scene,a,b}=roadRearGlassFixture(['p','q']),s=w.store!,p=w.players.p,q=w.players.q;assert.ok(damageRoadRearGlass(w,a,'center',100));assert.ok(damageRoadRearGlass(w,b,'left',100));Object.assign(q,roadDoorPoint(b,0));assert.ok(boardRoad(w,'q',b,0,b.revision));assert.equal(cabinWindowLeak(w,'q'),0);assert.ok(leaveRoad(w,'q'));Object.assign(q,roadDoorPoint(a,0));assert.ok(boardRoad(w,'q',a,0,a.revision));Object.assign(p,roadDoorPoint(a,2));assert.ok(boardRoad(w,'p',a,2,a.revision));assert.equal(cabinWindowLeak(w,'q'),.22/3);assert.equal(cabinWindowLeak(w,'p'),.22/2);p.vital.wet=q.vital.wet=0;assert.ok(leaveRoad(w,'p'));assert.ok(leaveRoad(w,'q'))
+ // The nearest actual rear-row passenger is in seat six (shared right
+ // entrance assigns first free seat); fill previous rear seats via actual board.
+ for(let i=0;i<4;i++){const id='near'+i;w.players[id]=spawnHero(w,'mechanic',i+2);readyActor(w,id);Object.assign(w.players[id],roadDoorPoint(a,2));assert.ok(boardRoad(w,id,a,2+i,a.revision))}Object.assign(p,roadDoorPoint(a,6));assert.ok(boardRoad(w,'p',a,6,a.revision));Object.assign(q,roadDoorPoint(a,0));assert.ok(boardRoad(w,'q',a,0,a.revision));assert.equal(cabinWindowLeak(w,'p'),.58);assert.equal(cabinWindowLeak(w,'q'),.22/3);p.vital.wet=q.vital.wet=0;p.vital.cold=q.vital.cold=0;for(let i=0;i<150;i++){w.t+=20;metabolism(w,'p',false,false);metabolism(w,'q',false,false)}assert.ok(p.vital.wet>q.vital.wet&&p.vital.wet>0)
+ let found=0,checked=0;for(const plan of scene.plans.values()){const f=floorOf(scene,plan);if(!f)continue;for(const v of f.fixtures){if(!searchable(v)||s.searched[v.id]||!['garage_shelf','garage_bulk'].includes(profileOf(f,v)))continue;const bins=materialize(w,f,v),rows=bins.flatMap(r=>r.contents.map(id=>s.items[id])).filter(x=>rearGlassDefs.some(k=>k===x.definitionId));checked++;assert.ok(rows.length<=1);found+=rows.length;for(const r of bins){assert.ok(used(s,r)<=r.capacityMl&&mass(s,r)<=r.maxLoadG)}const exact=bins.map(r=>r.contents.slice());assert.deepEqual(materialize(w,f,v).map(r=>r.contents),exact)}}assert.ok(found>0&&checked>0);assert.ok(verify(s));console.log('Real rear donor stock '+found+'/'+checked+' actual OSM garage fixtures, no reroll, true nearest rear-row weather and ambulance cargo-only pane.')
+})

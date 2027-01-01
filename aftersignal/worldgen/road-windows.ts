@@ -1,3 +1,4 @@
+import {roadRearGlassLeak} from './road-rear-glass.ts'
 import {roadFrontGlassLeak} from './road-front-glass.ts'
 import {movedRoadPane} from './road-door-geometry.ts'
 import type {World} from '../sim.ts'
@@ -82,7 +83,7 @@ export function toggleRoadWindow(w:World,v:RoadVehicle,slot:RoadWindowSlot){
  * dominates; distant rows leak less. No additional weather or entity loop. */
 export function roadCabinWindowLeak(w:World,id:string){
  const seated=roadSeat(w,id);if(!w.geo||!seated)return 0
- const v=seated.vehicle,spec=roadPrototype(v.kind).seats[seated.seat],s=w.store,r=s?.roadWindows?.[v.id];let leak=roadFrontGlassLeak(w,v,seated.seat)
+ const v=seated.vehicle,spec=roadPrototype(v.kind).seats[seated.seat],s=w.store,r=s?.roadWindows?.[v.id];let leak=roadFrontGlassLeak(w,v,seated.seat)+roadRearGlassLeak(w,v,seated.seat)
  for(const k of roadWindowSlots(v.kind)){const open=s&&r?r.open[k]||roadWindowPart(s,v,k)?.durability===0:!!v.windows?.[k]?.open;if(!open)continue;const d=Math.abs(windowRow(k)-spec.row),sameSide=windowSide(k)===spec.windowSide;leak+=d===0?sameSide?.6:.22:(sameSide?.35:.18)/d}
  return Math.min(1,leak)
 }

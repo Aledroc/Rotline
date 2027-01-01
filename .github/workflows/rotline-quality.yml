@@ -36,19 +36,19 @@ jobs:
           if ! probe; then npx playwright install-deps chromium; probe; fi
       - name: Scenario 1 - build
         run: npm run build
-      - name: Scenario 2 - focused exact mounted windshield, weather, legacy and healthy native and prior stock parity
+      - name: Scenario 2 - focused exact nine rear panes, actual gate access and prior front parity
         run: |
-          node --test tests/road-front-glass.test.ts tests/road-windows.test.ts tests/road-workshop.test.ts
-          git -C .. worktree add --detach "${RUNNER_TEMP}/road-front-glass-base" 4952ce3e3a3a8171f42c657cb09d8c5b0202c45e
-          ln -s "$PWD/node_modules" "${RUNNER_TEMP}/road-front-glass-base/aftersignal/node_modules"
+          node --test tests/road-rear-glass.test.ts tests/road-front-glass.test.ts tests/road-workshop.test.ts
+          git -C .. worktree add --detach "${RUNNER_TEMP}/road-rear-glass-base" 587b8874c0c6f773090b3f47897d8683c3249645
+          ln -s "$PWD/node_modules" "${RUNNER_TEMP}/road-rear-glass-base/aftersignal/node_modules"
           mkdir -p "${RUNNER_TEMP}/rotline-screens"
-          ROTLINE_FRONT_GLASS_BASELINE="${RUNNER_TEMP}/road-front-glass-base/aftersignal" MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-road-front-glass-art.mjs
-      - name: Scenario 3 - actual Chromium sedan and minibus windshield, rain, real removal and replacement
+          ROTLINE_REAR_GLASS_BASELINE="${RUNNER_TEMP}/road-rear-glass-base/aftersignal" MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-road-rear-glass-art.mjs
+      - name: Scenario 3 - actual Chromium rear hatch passenger and two independent medical cargo panes
         run: |
           export WEBVIEW=$(node --input-type=module -e "import {chromium} from 'playwright'; console.log(chromium.executablePath())")
           test -x "$WEBVIEW"
           mkdir -p "${RUNNER_TEMP}/rotline-screens"
-          NODE_ENV=production MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-road-front-glass-browser.mjs
+          NODE_ENV=production MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-road-rear-glass-browser.mjs
       - name: Preserve tracked development source for recovery
         run: git -C .. archive --format=zip --output="${RUNNER_TEMP}/rotline-source.zip" HEAD aftersignal AGENTS.md .agents/skills
       - uses: actions/upload-artifact@v4

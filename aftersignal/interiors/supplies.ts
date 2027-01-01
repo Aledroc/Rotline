@@ -1,3 +1,4 @@
+import {rearGlassDefs} from '../worldgen/road-rear-glass.ts'
 import {frontGlassDefs} from '../worldgen/road-front-glass.ts'
 import type {World} from '../sim.ts'
 import type {Fixture,Interior} from './model.ts'
@@ -58,11 +59,13 @@ export function fixtureStockContext(w:World,f:Interior,v:Fixture):StockContext{
 /** Add one finite compatible physical spare only to a newly materialized
  * actual garage shelf/parts pallet, after original deterministic stock. Old
  * searched stores and original inventory-1 RNG never change or reroll. */
-export function stockFrontGlass(s:Ledger,key:string,profile:Profile,ctx:StockContext,roots:Root[]){
+export function stockFrontGlass(s:Ledger,key:string,profile:Profile,ctx:StockContext,roots:Root[]){stockFixedGlass(s,key,profile,ctx,roots,frontGlassDefs,'windshield-stock-v1',.18,.55,.38)}
+export function stockRearGlass(s:Ledger,key:string,profile:Profile,ctx:StockContext,roots:Root[]){stockFixedGlass(s,key,profile,ctx,roots,rearGlassDefs,'rear-glass-stock-v1',.13,.45,.28)}
+function stockFixedGlass(s:Ledger,key:string,profile:Profile,ctx:StockContext,roots:Root[],defs:readonly string[],seed:string,looted:number,bulk:number,shelf:number){
  if(profile!=='garage_shelf'&&profile!=='garage_bulk'||ctx.training)return
- const rand=stream(s.seed,'windshield-stock-v1',key),chance=ctx.history==='looted'?.18:profile==='garage_bulk'?.55:.38
+ const rand=stream(s.seed,seed,key),chance=ctx.history==='looted'?looted:profile==='garage_bulk'?bulk:shelf
  if(rand()>=chance)return
- const fit=frontGlassDefs.flatMap(id=>{const d=definition(id),r=roots.find(b=>d.lengthMm<=b.lengthMm&&used(s,b)+d.volumeMl<=b.capacityMl&&mass(s,b)+d.massG<=b.maxLoadG);return r?[{id,r}]:[]});if(!fit.length)return
+ const fit=defs.flatMap(id=>{const d=definition(id),r=roots.find(b=>d.lengthMm<=b.lengthMm&&used(s,b)+d.volumeMl<=b.capacityMl&&mass(s,b)+d.massG<=b.maxLoadG);return r?[{id,r}]:[]});if(!fit.length)return
  const {id,r}=fit[Math.floor(rand()*fit.length)],item=issue(s,r,id);item.source=r.id;item.durability=Math.floor(72+rand()*29);touch(s,item)
 }
 function populate(w:World,key:string,profile:Profile,ctx:StockContext,roots:Root[],guarantee?:string,cargo?:Cargo){
@@ -75,7 +78,7 @@ function populate(w:World,key:string,profile:Profile,ctx:StockContext,roots:Root
   rolledItem(s,root,row,0)
  }
  if(cargo)fillCargo(s,roots,key,cargo,ctx)
- if(rows.some(Boolean))stockFrontGlass(s,key,profile,ctx,roots)
+ if(rows.some(Boolean)){stockFrontGlass(s,key,profile,ctx,roots);stockRearGlass(s,key,profile,ctx,roots)}
  roots.forEach(r=>{r.tableVersion=2;r.profile=profile;ageStock(w,r)})
 }
 export function materialize(w:World,f:Interior,v:Fixture){

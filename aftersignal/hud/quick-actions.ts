@@ -1,3 +1,4 @@
+import {reachableRoadRearGlass} from '../inventory/road-rear-glass-service.ts'
 import {reachableRoadFrontGlass} from '../inventory/road-front-glass-service.ts'
 import {roadDoorOpen} from '../worldgen/road-door-geometry.ts'
 import {roadGloveKey,roadGlovePoint} from '../inventory/road-lock.ts'
@@ -20,7 +21,7 @@ import {vanHoodPrompt,vanHoodOpen} from '../inventory/van-hood.ts'
 import {vanLocked} from '../inventory/van-lock.ts'
 import {nearVanHull} from '../worldgen/van-resources.ts'
 import {distance} from '../worldgen/spatial.ts'
-import {pumpOptions,roadCargoOptions,roadWindowOptions,roadFrontGlassOptions,roadLockOptions,roadDoorOptions,exactIntentOf,type Intent} from '../interiors/actions.ts'
+import {pumpOptions,roadCargoOptions,roadWindowOptions,roadFrontGlassOptions,roadRearGlassOptions,roadLockOptions,roadDoorOptions,exactIntentOf,type Intent} from '../interiors/actions.ts'
 import type {PrimaryTicket} from '../interiors/context.ts'
 import {reachablePumps,fuelLitres} from '../inventory/fuel-station.ts'
 import {stationStock} from '../worldgen/fuel-sites.ts'
@@ -75,7 +76,11 @@ export function quickOptions(w:World,id:string,view:InventoryView|undefined,hood
    const hot=cooling.hot?'Мотор горячий · дайте остыть':undefined,radiatorReason=hot??(cooling.radiator===100?'Радиатор исправен':!wrench?'Нужен гаечный ключ':!spare?'Нет исправного радиатора':held(spare)?'Освободите руки':undefined),pourReason=hot??(cooling.coolantMl>=cooling.capacityMl?'Бак ОЖ заполнен':!fluid?'Нужна охлаждающая жидкость':held(fluid)?'Освободите руки':undefined)
    const radiator:QuickOption={id:'road-radiator',icon:'hood',label:'Радиатор · '+cooling.radiator+'%',detail:spare?'Заменить на '+Math.floor(spare.v.durability)+'% · жидкость не восполняется':cooling.radiator<35?'Повреждён · возможна течь':'Установленный радиатор',reason:radiatorReason,action:!radiatorReason&&spare?item(spare,'UseItem',cooling.replace):undefined}
    const pour:QuickOption={id:'road-coolant-pour',icon:'can',label:'Долить ОЖ',detail:fluid?'Из своей тары '+fuelLitres(fluid.v.fluid!.ml)+' л · до 1 л за действие':'В бак из личной тары',reason:pourReason,action:!pourReason&&fluid?item(fluid,'UseItem',cooling.pour):undefined}
-   return {title:roadVehicleLabel(road).toUpperCase()+' · ОХЛАЖДЕНИЕ',subtitle:'Мотор '+cooling.tempC+' °C · ОЖ '+fuelLitres(cooling.coolantMl)+' / '+fuelLitres(cooling.capacityMl)+' л',options:[back,radiator,pour]}
+   const rear:QuickOption[]=roadRearGlassOptions(w,id).map(o=>({id:o.op,icon:'glass',label:o.label,detail:o.tool??o.object,reason:o.reason,action:!o.reason?{kind:'room',intent:exactIntentOf(o)}:undefined}))
+  const back=view?.roadRearGlass
+  if(!inside&&back?.vehicle===road.id&&reachableRoadRearGlass(w,id)?.slot===back.slot){const own=quickPersonal(view),tools=own.some(x=>x.v.definitionId==='tools_02')&&own.some(x=>x.v.definitionId==='tools_04'),spare=own.filter(x=>x.v.definitionId===back.definitionId&&x.v.durability>back.condition).sort((a,b)=>b.v.durability-a.v.durability)[0],reason=back.condition===100?'Заднее стекло исправно':!tools?'Нужны отвёртка и гаечный ключ':!spare?'Нужно '+back.label.toLocaleLowerCase('ru'):p.carry.hands>=2&&spare.root.kind!=='hands'?'Освободите руки':undefined
+   rear.push({id:'road-rear-replace',icon:'glass',label:back.label+' · '+(back.missing?'нет':back.condition+'%'),detail:spare?'Установить настоящий донор '+Math.floor(spare.v.durability)+'%':back.missing?'Стекло снято · открытый проём':back.condition===0?'Разбито':back.label,reason,action:!reason&&spare?item(spare,'UseItem',back.option):undefined})}
+  return {title:roadVehicleLabel(road).toUpperCase()+' · ОХЛАЖДЕНИЕ',subtitle:'Мотор '+cooling.tempC+' °C · ОЖ '+fuelLitres(cooling.coolantMl)+' / '+fuelLitres(cooling.capacityMl)+' л',options:[back,radiator,pour]}
   }
   const oil=service?.oil
   if(page?.vehicle===road.id&&page.section==='oil'&&road.serviceOpen&&here){
@@ -127,7 +132,7 @@ export function quickOptions(w:World,id:string,view:InventoryView|undefined,hood
   const front=view?.roadFrontGlass
   if(!inside&&front?.vehicle===road.id&&reachableRoadFrontGlass(w,id)?.vehicle===road){const own=quickPersonal(view),tools=own.some(x=>x.v.definitionId==='tools_02')&&own.some(x=>x.v.definitionId==='tools_04'),spare=own.filter(x=>x.v.definitionId===front.definitionId&&x.v.durability>front.condition).sort((a,b)=>b.v.durability-a.v.durability)[0],reason=front.condition===100?'Лобовое стекло исправно':!tools?'Нужны отвёртка и гаечный ключ':!spare?'Нужно '+front.label.toLocaleLowerCase('ru'):p.carry.hands>=2&&spare.root.kind!=='hands'?'Освободите руки':undefined
    fixed.push({id:'road-front-replace',icon:'glass',label:front.label+' · '+(front.missing?'нет':front.condition+'%'),detail:spare?'Установить настоящий донор '+Math.floor(spare.v.durability)+'%':front.missing?'Стекло снято · открытый проём':front.condition===0?'Разбито · непогода':front.label,reason,action:!reason&&spare?item(spare,'UseItem',front.option):undefined})}
-  return {title:roadVehicleLabel(road).toUpperCase(),subtitle:(road.locked?'ЗАПЕРТ · ':'')+'Бензин '+fuelLitres(road.fuelMl)+' / '+fuelLitres(spec.tank)+' · состояние '+road.condition+'%',options:[seat,station,cargo,...locking,...doors,...tyres,...glazing,...fixed,...electrical,...(close&&access?[{id:'cargo-close',icon:'cargo' as const,label:spec.cargo.bedEnd===undefined?'Закрыть отсек':'Закончить осмотр',detail:close.label,action:{kind:'room' as const,intent:exactIntentOf(close)}}]:[])]}
+  return {title:roadVehicleLabel(road).toUpperCase(),subtitle:(road.locked?'ЗАПЕРТ · ':'')+'Бензин '+fuelLitres(road.fuelMl)+' / '+fuelLitres(spec.tank)+' · состояние '+road.condition+'%',options:[seat,station,cargo,...locking,...doors,...tyres,...glazing,...fixed,...rear,...electrical,...(close&&access?[{id:'cargo-close',icon:'cargo' as const,label:spec.cargo.bedEnd===undefined?'Закрыть отсек':'Закончить осмотр',detail:close.label,action:{kind:'room' as const,intent:exactIntentOf(close)}}]:[])]}
  }
  const privateItems=quickPersonal(view),hands=p.carry.hands
  const water=privateItems.find(x=>!!x.v.fluid&&waterTypes.includes(x.v.fluid.type)&&x.v.fluid.ml>0&&x.v.fluid.quality>=80&&freshness(x.v)!=='spoiled')
