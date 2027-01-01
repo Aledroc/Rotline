@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {figure,type Pose} from '../characters/rig.ts'
+import {figure,type Pose,type Piece} from '../characters/rig.ts'
 import {defaultLook,outfit} from '../characters/catalog.ts'
 const base:Pose={turn:0,time:0,step:0,walk:0,crouch:0},clothing={...outfit(defaultLook),back:''}
 test('Native seated bodies across all headings: flexed legs, distinct driver grips and relaxed passenger',()=>{
@@ -8,7 +8,7 @@ test('Native seated bodies across all headings: flexed legs, distinct driver gri
   const p={...base,turn},standing=figure(defaultLook,clothing,p),pass=figure(defaultLook,clothing,{...p,vehicleSeat:'passenger'}),drive=figure(defaultLook,clothing,{...p,vehicleSeat:'driver',vehicleSteer:0})
   assert.notDeepEqual(pass.filter(v=>v.id==='thigh'||v.id==='shin'),standing.filter(v=>v.id==='thigh'||v.id==='shin'),`actual knees bent ${turn}`)
   assert.deepEqual(drive.filter(v=>v.id==='thigh'||v.id==='shin'),pass.filter(v=>v.id==='thigh'||v.id==='shin'))
-  const hands=x=>x.filter(v=>v.id==='hand'||v.id==='glove');assert.equal(hands(pass).length,2);assert.equal(hands(drive).length,2);assert.notDeepEqual(hands(drive),hands(pass))
+  const hands=(x:readonly Piece[])=>x.filter(v=>v.id==='hand'||v.id==='glove');assert.equal(hands(pass).length,2);assert.equal(hands(drive).length,2);assert.notDeepEqual(hands(drive),hands(pass))
   const ring=drive.find(v=>v.id==='steeringWheel');assert.ok(ring);assert.ok(!pass.some(v=>v.id==='steeringWheel'));assert.ok(!standing.some(v=>v.id==='steeringWheel'))
   for(const band of [-1,0,1] as const){
    const pose=figure(defaultLook,clothing,{...p,vehicleSeat:'driver',vehicleSteer:band}),wheel=pose.find(v=>v.id==='steeringWheel')!,hand=hands(pose)
