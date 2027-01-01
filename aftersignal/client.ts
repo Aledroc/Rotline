@@ -81,7 +81,7 @@ import {visualHistory,type VisualEntity,type VisualPoint,type VisualMotion} from
 import {localPrediction,type MotionGrant} from './network/local-prediction.ts'
 import {previewWalk} from './network/preview-walk.ts'
 import {continuousPrediction} from './network/continuous-prediction.ts'
-import {previewFoot,footCorrectionSafe,publicFootEligible,localFootSpeed,previewProceduralFoot,proceduralCorrectionSafe} from './network/preview-foot.ts'
+import {previewFoot,footCorrectionSafe,publicFootEligible,localFootKinematics,previewProceduralFoot,proceduralCorrectionSafe} from './network/preview-foot.ts'
 import {planMap,guideTo} from './interiors/map.ts'
 import {localNames} from './worldgen/scenario.ts'
 import {reloadLabel} from './reload.ts'
@@ -182,7 +182,7 @@ function visualVisible(q:Point){
  const result=visible(w,w.players[id],q);visibleCache.set(q,result);return result
 }
 function canPredictLocal(){
- return predictionEnabled&&!!w&&!inAnyVehicle(w,id)&&(grantPrediction?!!scene?.warm:!w.geo||!!scene?.warm)&&!document.hidden&&!aiming&&!bag&&!showMap&&
+ return predictionEnabled&&!!w&&!inAnyVehicle(w,id)&&(grantPrediction?!!scene?.warm:!w.geo||!!scene?.warm)&&!document.hidden&&(!grantPrediction||!aiming)&&!bag&&!showMap&&
    !actions.visible()&&!reloadChoices.visible()&&!quickWheel.shown()&&!workshopShown()&&!pack.interactionActive()&&!health.shown()&&!career.shown()
 }
 function renderPoint(q:VisualPoint){
@@ -195,8 +195,10 @@ function renderPoint(q:VisualPoint){
   return position?{x:position.x,y:position.y,motion:confirmed.motion}:view
  }
  const position=immediate.pose(pictureAt,(from,control,ms)=>{
-  const speed=localFootSpeed(w,id,control)
-  return speed===undefined?undefined:w.geo?previewFoot(scene!,w,q,from,control,ms,speed):previewProceduralFoot(w,q,from,control,ms,speed)
+  const kinematics=localFootKinematics(w,id,control)
+  if(!kinematics)return
+  const p=w.geo?previewFoot(scene!,w,q,from,control,ms,kinematics.speed):previewProceduralFoot(w,q,from,control,ms,kinematics.speed)
+  return p&&{...p,sprint:kinematics.sprint}
  },(from,to)=>w.geo?footCorrectionSafe(scene!,w,q,from,to):proceduralCorrectionSafe(w,q,from,to))
  if(position){localVisualMotion=position.motion;return position}
  return view

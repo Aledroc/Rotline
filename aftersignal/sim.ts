@@ -50,7 +50,7 @@ import {baseProfile} from './characters/creation.ts'
 import {equipment,roles,type Role,type Profile} from './characters/catalog.ts'
 import {advanceInventory,stopInventory,shortcut} from './inventory/commands.ts'
 import {definition} from './inventory/catalog.ts'
-import {cartSpeedFactor} from './inventory/cart-service.ts'
+import {footMotionSpeed,footSprintGate} from './characters/foot-speed.ts'
 import {weaponInfo,loadWeapon,pistolReloadIssue} from './inventory/loadout.ts'
 import {fillMagazine,loosePistolRounds,looseRounds,magazineSpare,packLoadedMagazine,pistolSpare} from './inventory/magazine.ts'
 import {magazineSpec} from './inventory/magazine-spec.ts'
@@ -82,7 +82,7 @@ import {intersection} from './geometry.ts'
 import {bindScene,carFits,onMap,change,doorwayFree,isOpen,nearbyDoor,planAt,sceneOf,setOpen,siteFor,traversable,newVisionMemo,
  type VisionMemo,type GeoState,type GeoSite,type Scene,type Position,type Landmark} from './worldgen/scene.ts'
 import type {Track} from './worldgen/transport.ts'
-import {moveInScene,movementTarget,movementHz,ordinaryWalk,runningSpeed,slowWalk,quietWalk} from './worldgen/locomotion.ts'
+import {moveInScene,movementTarget,movementHz,ordinaryWalk,runningSpeed} from './worldgen/locomotion.ts'
 import {vanLocked,vanLockedPrompt} from './inventory/van-lock.ts'
 import {nearVanHull,nearVanHood,nearVanRear,vanHasFuel,starterFailed,type VanStatus} from './worldgen/van-resources.ts'
 import {advanceVanOil,oilFailure,oilStalled} from './worldgen/van-oil.ts'
@@ -822,9 +822,8 @@ export function tick(w:World,inputs:Map<string,Input>,detail?:SimDetail){
  const ratio=p.carry.massG/p.carry.comfortG
  p.motion.quiet=!passenger&&!!d.quiet
  if(passenger){p.aiming=false;p.motion.pace=0}
- const sprint=!p.aiming&&!p.vital.drag&&p.vital.pressure===undefined&&!p.push&&!p.swing&&!d.quiet&&ratio<=1.3&&!p.carry.cart&&leg<70&&d.run&&!d.slow&&!p.winded&&!car&&!passenger&&canSprint(p,w.t)
- const speed=(p.vital.drag?.7:d.quiet?quietWalk:d.slow?slowWalk:p.carry.cart?2.45:sprint?cfg.run:p.bag.power_05?2.7:cfg.walk)*(ratio>1?.85:1)*(p.carry.cart?cartSpeedFactor(p.carry.cartCondition):1)
- const injured=p.body.some(z=>z.loss>=.5)
+ const sprint=footSprintGate(p,d,ratio,leg,p.aiming)&&!car&&!passenger&&canSprint(p,w.t)
+ const speed=footMotionSpeed(p,d,sprint,ratio,leg,w.t,cfg.walk,cfg.run)
  const {x,y}=p
  const playerMoveStart=detail?performance.now():0,vehicleMoveRev=detail&&car?w.store?.rev??0:0
  // move() itself immediately returns for zero input; do not scan the mob
@@ -833,7 +832,7 @@ export function tick(w:World,inputs:Map<string,Input>,detail?:SimDetail){
   if(held(w,id))parkRoad(road.vehicle);else driveRoad(w,id,road.vehicle,d,d.tiles,cfg.hz)
  }else if(car&&w.geo){
   if(d.x||d.y||w.sites[1].speed){if(held(w,id))parkVan(w);else driveVan(w,id,d,d.tiles,cfg.drive,cfg.hz)}
- }else if(!passenger&&(d.x||d.y)&&!held(w,id))move(w,p,d,car?cfg.drive:speed*(injured?.75:1)*(leg>=45&&(p.support??0)<=w.t?.65:1)*(p.food<25&&p.bag.power_05?.9:1),car,d.tiles,p.carry.cart)
+ }else if(!passenger&&(d.x||d.y)&&!held(w,id))move(w,p,d,car?cfg.drive:speed,car,d.tiles,p.carry.cart)
  const moving=!car&&!passenger&&(p.x!==x||p.y!==y)
  if(!passenger)trackProgress(w,id,x,y,car,sprint,d.slow)
  if(detail){detail.playerMove+=performance.now()-playerMoveStart;if(car)detail.ledgerVehicleMoveRevAdds+=(w.store?.rev??0)-vehicleMoveRev}

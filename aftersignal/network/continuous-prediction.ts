@@ -5,21 +5,21 @@ import type {MotionPoint} from './local-prediction.ts'
 import type {VisualMotion} from './visual-history.ts'
 export const continuousHorizonMs=750,continuousLead=2.7
 const quantum=50,queueMax=128,correctionRate=1.5,maxSpeed=6
-export type FootControl={x:number,y:number,run:boolean,slow:boolean,quiet:boolean}
+export type FootControl={x:number,y:number,run:boolean,slow:boolean,quiet:boolean,aiming?:boolean}
 export type FootPose=MotionPoint&{motion:VisualMotion}
 type Authority={point:MotionPoint,tick:number,ack?:number,serial:number,life:number,topology:string,eligible:boolean,motion:VisualMotion}
 type Command={seq:number,at:number,control?:FootControl}
-type Advance=(point:MotionPoint,control:FootControl,ms:number)=>MotionPoint|undefined
+type Advance=(point:MotionPoint,control:FootControl,ms:number)=>(MotionPoint&{sprint?:boolean})|undefined
 type Guard=(a:MotionPoint,b:MotionPoint)=>boolean
 type Basis={meta:Authority,received:number,at:number,point:MotionPoint,control:FootControl,cursor:number}
 const neutral:FootControl={x:0,y:0,run:false,slow:false,quiet:false}
 const moving=(d?:FootControl)=>!!(d&&(d.x||d.y))
-const same=(a?:FootControl,b?:FootControl)=>a===b||!!(a&&b&&a.x===b.x&&a.y===b.y&&a.run===b.run&&a.slow===b.slow&&a.quiet===b.quiet)
+const same=(a?:FootControl,b?:FootControl)=>a===b||!!(a&&b&&a.x===b.x&&a.y===b.y&&a.run===b.run&&a.slow===b.slow&&a.quiet===b.quiet&&!!a.aiming===!!b.aiming)
 const distance=(a:MotionPoint,b:MotionPoint)=>Math.hypot(a.x-b.x,a.y-b.y)
 const pointCopy=(p:MotionPoint):MotionPoint=>({x:p.x,y:p.y,level:p.level,track:p.track})
 const plain=(p:any):FootControl|undefined=>{
- if(!p||!Number.isFinite(p.x)||!Number.isFinite(p.y)||Math.abs(p.x)+Math.abs(p.y)>10000||p.aiming||p.resist||p.key)return
- return {x:p.x,y:p.y,run:!!p.run,slow:!!p.slow,quiet:!!p.quiet}
+ if(!p||!Number.isFinite(p.x)||!Number.isFinite(p.y)||Math.abs(p.x)+Math.abs(p.y)>10000||p.resist||p.key)return
+ return {x:p.x,y:p.y,run:!!p.run,slow:!!p.slow,quiet:!!p.quiet,aiming:!!p.aiming}
 }
 const clamp=(v:number,lo:number,hi:number)=>Math.max(lo,Math.min(hi,v))
 export function continuousPrediction(){
@@ -75,7 +75,7 @@ export function continuousPrediction(){
   if(cachedAt===now)return cached
   cachedAt=now;cached=undefined
   const until=Math.min(now,b.received+continuousHorizonMs)
-  let moved=0
+  let moved=0,sprinted=false
   function integrate(end:number){
    const stop=Math.max(b!.at,Math.min(end,until))
    while(b!.at<stop-1e-6){
@@ -83,7 +83,9 @@ export function continuousPrediction(){
     if(moving(b!.control)){
      const next=advance(b!.point,b!.control,dt)
      if(!next||next.track||(next.level??0)!==(b!.meta.point.level??0)||distance(b!.meta.point,next)>continuousLead+.0001)return false
-     moved+=distance(b!.point,next);b!.point=next
+     const segment=distance(b!.point,next)
+     if(segment>0)sprinted=next.sprint??segment/dt*1000>4.5
+     moved+=segment;b!.point=pointCopy(next)
     }
     b!.at+=dt
    }
@@ -124,8 +126,8 @@ export function continuousPrediction(){
   // displacement from real held-input movement, and stop on release/wall.
   const real=moving(held)&&dt>0?Math.min(moved,Math.hypot(dx,dy)):0,pace=dt?real/dt:0
   const crouch=clamp(old.crouch+(held?.slow||held?.quiet?1:-1)*dt/.28,0,1)
-  const stride=held?.quiet||held?.slow?1.008:pace>4.5?2.3:pace/20>.135?1.904:1.386
-  const motion:VisualMotion={yaw:real>.0001?Math.atan2(dy,dx):old.yaw,step:(old.step+real/stride)%1,pace,crouch}
+  const stride=sprinted?2.3:held?.quiet||held?.slow?1.008:pace/20>.135?1.904:1.386
+  const motion:VisualMotion={yaw:held?.aiming?b.meta.motion.yaw:real>.0001?Math.atan2(dy,dx):old.yaw,step:(old.step+real/stride)%1,pace,crouch}
   shown={...next,motion};shownAt=now;cached=shown;return cached
  }
  return {record,accept,pose,active,invalidate,suspend,reset}

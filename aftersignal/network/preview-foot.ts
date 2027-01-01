@@ -4,32 +4,33 @@ import {traversable} from '../worldgen/scene.ts'
 import {inAnyVehicle} from '../worldgen/van-seats.ts'
 import {roadHullContains} from '../worldgen/road-vehicle-state.ts'
 import {roadDoorBlocksMove} from '../worldgen/road-door-geometry.ts'
-import {movementHz,ordinaryWalk,runningSpeed,slowWalk,quietWalk,moveInScene} from '../worldgen/locomotion.ts'
+import {movementHz,runningSpeed,moveInScene} from '../worldgen/locomotion.ts'
 import {around,cells,distance} from '../worldgen/spatial.ts'
 import {armPain} from '../survival/model.ts'
+import {footMotionSpeed,footSprintGate} from '../characters/foot-speed.ts'
 import type {MotionPoint} from './local-prediction.ts'
 import {continuousLead,type FootControl} from './continuous-prediction.ts'
 
 /** Eligibility uses only the actual published local actor and real loaded
  * collision geometry. No per-tick server grant or guessed inventory state. */
 export function publicFootEligible(w:World,id:string){
- const p=w.players[id],leg=p?.body.slice(6).some(z=>z.trauma>=45)
+ const p=w.players[id],leg=p?Math.max(...p.body.slice(6).map(z=>z.trauma)):Infinity
  return !!(p&&p.online&&p.hp>1&&!p.vital.deceased&&!p.vital.down&&!p.wake&&!p.track&&!inAnyVehicle(w,id)&&
  !p.vital.drag&&p.vital.pressure===undefined&&!p.vital.syndrome&&!p.job&&!p.packing&&!p.vital.job&&!p.vehicleBeltWork&&
- !p.reloading&&!p.weaponLoad&&p.weaponFault!=='clearing'&&p.weaponCycle!=='cycling'&&!p.push&&!p.swing&&!p.aiming&&
- !p.carry.cart&&!p.bag.power_05&&!p.bag.auto_01&&p.water>0&&p.food>=25&&p.energy>=20&&p.carry.comfortG>0&&
- Number.isFinite(p.carry.massG)&&Number.isFinite(p.carry.comfortG)&&p.carry.massG<=p.carry.comfortG*.95&&!leg&&armPain(p)<70&&
- !p.body.some(z=>z.loss>0||z.pain>=70)&&!w.mobs.some(z=>z.grab?.target===id))
+ !p.reloading&&!p.weaponLoad&&p.weaponFault!=='clearing'&&p.weaponCycle!=='cycling'&&!p.push&&!p.swing&&
+ !p.carry.cart&&p.water>0&&p.carry.comfortG>0&&Number.isFinite(p.food)&&Number.isFinite(leg)&&
+ Number.isFinite(p.carry.massG)&&Number.isFinite(p.carry.comfortG)&&p.carry.massG>=0&&armPain(p)<70&&
+ p.body.every(z=>Number.isFinite(z.loss)&&Number.isFinite(z.trauma))&&!(leg>=45&&(p.support??0)>w.t)&&
+ !w.mobs.some(z=>z.grab?.target===id||z.grasp?.target===id))
 }
-export function localFootSpeed(w:World,id:string,control:FootControl){
- const p=w.players[id]
- if(control.quiet)return quietWalk
- if(control.slow)return slowWalk
- // Exact ordinary healthy sprint branch. Exhausted low-alertness burst
- // timing is server-authoritative rather than guessing a hidden timer.
- if(control.run&&!p.winded){if(p.alertness<10)return;return runningSpeed}
- return ordinaryWalk
+export function localFootKinematics(w:World,id:string,control:FootControl){
+ const p=w.players[id],ratio=p.carry.massG/p.carry.comfortG,leg=Math.max(...p.body.slice(6).map(z=>z.trauma))
+ const sprint=footSprintGate(p,control,ratio,leg,!!control.aiming)
+ // The exhausted burst can mutate a timed private state; do not guess it.
+ if(sprint&&p.alertness<10||leg>=45&&(p.support??0)>w.t)return
+ return {speed:footMotionSpeed(p,control,sprint,ratio,leg,w.t),sprint}
 }
+export const localFootSpeed=(w:World,id:string,control:FootControl)=>localFootKinematics(w,id,control)?.speed
 function ready(scene:Scene,base:MotionPoint,q:MotionPoint,pad=.41){
  return !!scene.warm&&!q.track&&(q.level??0)===(base.level??0)&&distance(base,q)<=continuousLead+.0001&&cells(around(q,pad)).every(c=>scene.warm!.has(c))
 }
