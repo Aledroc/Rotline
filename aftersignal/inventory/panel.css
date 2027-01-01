@@ -320,3 +320,11 @@ body.large #kit[data-mode=craft] .info{height:min(400px,60vh)}
 body.inventoryDock #hud #actions,body.inventoryDock #hud #reloadChoices{z-index:16}
 
 #kit .cargo-block-warning{font:600 10px/1.3 Arial;color:#e3b681;background:#362f26b8;border-left:2px solid #c59460;padding:4px 5px;margin:2px 0;overflow-wrap:anywhere}
+
+/* Native compact trade section: the quoted amount and explicit confirmation
+   stay together in the existing scrollable inventory inspector. */
+#kit .tradeOffer{padding:7px;margin:6px 0;border:1px solid #536b58;background:#1e342b;min-width:0}
+#kit .tradeOffer .bind{margin:4px 0;flex-wrap:nowrap}
+#kit .tradeOffer .bind input{flex:1 1 4em;min-width:0;background:#263c31;border-color:#667a62}
+#kit .tradeOffer .bind button{flex:0 1 auto;min-width:0;white-space:normal}
+#kit .tradeOffer .hint{margin:.35em 0;line-height:1.28}

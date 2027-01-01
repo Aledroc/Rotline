@@ -6,6 +6,8 @@ import type {World} from '../sim.ts'
 import type {Ledger,Thing} from './model.ts'
 import {clamp,stream} from '../worldgen/spatial.ts'
 import {freshness} from './climate.ts'
+import {quoteAmount,type QuoteBasis,type MarketQuote} from './market-price.ts'
+export {cost,type Valuation} from './market-price.ts'
 
 export const market='market/workshop'
 const lots=['drink_01','pantry_07','med_01','power_01','wash_01','camp_06','kitchen_01','melee_01',
@@ -28,25 +30,38 @@ export function caravan(w:World){
  supplier.arrival=day
  touch(s,b)
 }
-export type Valuation={value:number,scarcity:number,condition:number,relation:number,count:number}
-export function cost(list:Valuation[],buyback=false){
- const total=list.reduce((n,x)=>n+x.value*x.count*clamp(x.scarcity,.7,2)*clamp(x.condition,.25,1)*clamp(x.relation,.85,1.25),0)
- return buyback?Math.floor(total*.65):Math.round(total)
+/** One current market inventory scan for all private item previews. */
+export function marketStock(s:Ledger){
+ const stock=new Map<string,number>()
+ for(const v of children(s,s.roots[market]))stock.set(v.definitionId,(stock.get(v.definitionId)??0)+v.count)
+ return stock
+}
+function quoteBasis(s:Ledger,v:Thing,stock:ReadonlyMap<string,number>):QuoteBasis{
+ const buy=rootOf(s,v).kind==='market'
+ const condition=freshness(v)==='spoiled'?.25:v.durability/100*(1-v.dirt/200)*(1-v.wet/400)
+ const relation=clamp(1-(s.market?.relation??0)/400,.85,1.25)
+ return {baseValue:definition(v.definitionId).value,stock:stock.get(v.definitionId)??0,condition,relation,buy}
 }
 export function quote(s:Ledger,v:Thing,count=1){
- const buy=rootOf(s,v).kind==='market'
- const stock=children(s,s.roots[market]).filter(k=>k.definitionId===v.definitionId).reduce((a,c)=>a+c.count,0)
- const scarcity=clamp(1.45-.12*(stock+(buy?0:count)),.7,2)
- const condition=freshness(v)==='spoiled'?.25:v.durability/100*(1-v.dirt/200)*(1-v.wet/400)
- const value=definition(v.definitionId).value
- const relation=clamp(1-(s.market?.relation??0)/400,.85,1.25)
- return {value:cost([{value,condition,scarcity,relation,count}],!buy),buy}
+ const basis=quoteBasis(s,v,marketStock(s))
+ return {value:quoteAmount(basis,count),buy:basis.buy}
+}
+function tradeBlocked(s:Ledger,id:string,v:Thing){
+ return v.contents.length||v.bound||v.keyOwner||v.parent!==market&&rootOf(s,v).owner!==id||
+  ['clinic_12','clinic_05','clinic_06','power_05','signal_01','ranged_01'].includes(v.definitionId)?'RESERVED':''
+}
+/** Only scoped, physically reachable market/owned things are offered. The
+ * private quote carries the original coefficients, not rounded price tiers. */
+export function marketPreview(s:Ledger,id:string,v:Thing,stock:ReadonlyMap<string,number>):MarketQuote|undefined{
+ if(v.parent!==market&&rootOf(s,v).owner!==id)return
+ const basis=quoteBasis(s,v,stock),blocked=tradeBlocked(s,id,v)
+ return {...basis,value:quoteAmount(basis,1),...(blocked?{blocked}:{})}
 }
 export function exchange(w:World,id:string,v:Thing,proposed:number,count=1){
  const s=w.store!,b=s.roots[market],p=w.players[id],m=s.market
  if(!m||!b||Math.hypot(w.sites[2].x-p.x,w.sites[2].y-p.y)>1.4||p.level)return 'NO_ACCESS'
- if(v.contents.length||v.bound||v.keyOwner||v.parent!==market&&rootOf(s,v).owner!==id||
-  ['clinic_12','clinic_05','clinic_06','power_05','signal_01','ranged_01'].includes(v.definitionId))return 'RESERVED'
+ const blocked=tradeBlocked(s,id,v)
+ if(blocked)return blocked
  if(!Number.isSafeInteger(count)||count<=0||count>v.count)return 'BAD_COUNT'
  const {buy,value}=quote(s,v,count)
  if(value!==proposed)return 'STALE_CONTAINER'

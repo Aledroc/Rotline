@@ -13,6 +13,7 @@ import {recipes,recipeId,recipeStock,recipePreview,targetNames,cartRecipe,type R
 import {cartId,cartWheel,cartFloor,cartDonor,cartRepairable,cartRestored,cartSpeedFactor} from './cart-service.ts'
 import {driedName,driedHours,projectedDryHours} from './preservation.ts'
 import {reason} from './reasons.ts'
+import {quoteAmount} from './market-price.ts'
 import {itemContextMenu,itemContextToken,sameItemContext,itemUsePolicy,contextChoiceIdentity,type ItemContextToken,type ContextChoice} from './item-context.ts'
 import type {Request,Receipt,InventoryView,Thing,Root,Operation,Revision} from './model.ts'
 
@@ -71,6 +72,7 @@ export function inventoryPanel(send:(packet:object)=>void,toggleCode=()=> 'KeyI'
  const buttons=Array.from(el.querySelectorAll<HTMLButtonElement>('[data-rail]'))
  let current:InventoryView|undefined,items=new Map<string,Thing>(),roots=new Map<string,Root>()
  let page=0,focus='',compare='',queue='',pending='',fingerprint='',sequence=0,confirm='',lastHealth=0
+ let tradeSelection:{id:string,value:string}|undefined
  let order:string[]=[],scroll=[0,0,0,0],memory=['','','',''],craftTarget='',personalKey='',nearKey='',nearScroll=0
  let dragged:{id:string,rev:number,from:Revision,count:number}|undefined,deferPaint=false
  const dock=$('kitDock'),rails=[el.querySelector<HTMLElement>('.holdings')!,loot],dockButtons=[$('kitDockPersonal'),$('kitDockNearby')],pins=[$('kitPinPersonal'),$('kitPinNearby')]
@@ -270,7 +272,7 @@ export function inventoryPanel(send:(packet:object)=>void,toggleCode=()=> 'KeyI'
   syncRails();send({type:'Inventory',open:false})
  }
  function startSession(hp:number,tab=page){
-  current=undefined;fingerprint='';confirm='';pending='';queue='';lastHealth=hp;page=tab;focus=memory[tab]
+  current=undefined;fingerprint='';confirm='';tradeSelection=undefined;pending='';queue='';lastHealth=hp;page=tab;focus=memory[tab]
   el.hidden=false;document.body.classList.add('stockOpen')
   list.replaceChildren(node('div','Читаем отделения…','hint'));nearList.replaceChildren();detail.replaceChildren();inspector.hidden=tab!==3;loot.hidden=tab===3;message('')
   work.hidden=true
@@ -283,7 +285,7 @@ export function inventoryPanel(send:(packet:object)=>void,toggleCode=()=> 'KeyI'
  function change(tab:number){
   popup.close(false)
   scroll[page]=list.scrollTop;memory[page]=focus
-  page=(tab+buttons.length)%buttons.length;focus=memory[page];find.value='';confirm='';inspector.hidden=page!==3;loot.hidden=page===3
+  page=(tab+buttons.length)%buttons.length;focus=memory[page];find.value='';confirm='';tradeSelection=undefined;inspector.hidden=page!==3;loot.hidden=page===3
   if(page===3)expanded=[true,true]
   else if(page===1||page===2)expanded[1]=true
   syncRails()
@@ -299,7 +301,7 @@ export function inventoryPanel(send:(packet:object)=>void,toggleCode=()=> 'KeyI'
    row.classList.toggle('selected',active)
    row.setAttribute('aria-pressed',String(active))
   }
-  if(next){detail.scrollTop=0;confirm=''}
+  if(next){detail.scrollTop=0;confirm='';tradeSelection=undefined}
   details()
  }
  function contacts(body:HTMLElement,filter?:(b:InventoryView['contacts'][number])=>boolean){
@@ -348,7 +350,7 @@ export function inventoryPanel(send:(packet:object)=>void,toggleCode=()=> 'KeyI'
   if(state==='warning'||state==='spoiled')description.push(state==='spoiled'?'Испорчено':'Запах')
   if(v.durability<90)description.push('Ресурс '+Math.round(v.durability)+'%')
   const quote=current!.quotes?.[v.id]
-  if(quote?.buy)description.push(quote.value+' очк.')
+  if(quote?.buy)description.push(quote.value+' очк./шт.')
   if(description.length)label.append(node('small',description.join(' · ')))
   line.append(sprite(v),label,node('div',grams(weight(v)),'amount'))
   if(v.id===pending)line.classList.add('pending')
@@ -601,15 +603,44 @@ export function inventoryPanel(send:(packet:object)=>void,toggleCode=()=> 'KeyI'
   for(const tip of state.sizes[v.id].info??[])detail.append(node('div',hint(tip),'hint'))
   const exchange=(label:string)=>{
    if(!trade)return
-   const entry=state.roots.find(b=>b.kind==='market')!
-   const text=label+' · '+trade.value+' очк.'
-   const tradeId='trade/'+v.id
-   const offer=button(confirm===tradeId?'Подтвердить · '+text:text,()=>{
-    if(confirm!==tradeId){confirm=tradeId;details();message('За 1 шт. · баланс '+state.money+' · у каравана '+state.trader);return}
-    act('Trade',{count:1,to:ref(entry),option:String(trade.value)})
-   },'full '+(trade.buy?'primary':'secondary'))
-   offer.disabled=trade.value<=0||(trade.buy?state.money:state.trader!)<trade.value
-   detail.append(contextControl(offer,'trade',true,'',offer.disabled?'Недостаточно средств или товар недоступен':'',String(trade.value)))
+   const entry=state.roots.find(b=>b.kind==='market');if(!entry)return
+   const selection=tradeSelection?.id===v.id?tradeSelection:tradeSelection={id:v.id,value:'1'}
+   if(v.count===1&&selection.value!=='1'){selection.value='1';confirm=''}
+   const section=node('section','','tradeOffer'),caption=node('label','Количество для обмена');caption.htmlFor='kitTradeCount'
+   const count=node('input');count.id='kitTradeCount';count.type='number';count.min='1';count.max=String(v.count);count.step='1';count.value=selection.value
+   count.setAttribute('aria-label','Количество для обмена');count.disabled=v.count===1||!!trade.blocked
+   const summary=node('div','','hint');summary.id='kitTradeTotal';summary.setAttribute('aria-live','polite')
+   const row=node('div','','bind'),all=button('Все '+v.count,()=>{count.value=String(v.count);select()},'');all.id='kitTradeAll';all.disabled=v.count===1||!!trade.blocked
+   row.append(count,all)
+   const offer=button('',()=>{
+    const choice=preview();if(choice.why||queue||current?.work)return
+    if(confirm!==choice.token){confirm=choice.token;paintOffer();return}
+    // The existing revisioned command is still authoritative. A stale offer
+    // is never silently confirmed at a newly recomputed price or amount.
+    act('Trade',{count:choice.amount,to:ref(entry),option:String(choice.total)})
+    tradeSelection=undefined;offer.disabled=true;offer.textContent='Обмен…'
+   },'full '+(trade.buy?'primary':'secondary'));offer.id='kitTrade'
+   function preview(){
+    const amount=Number(selection.value),valid=Number.isSafeInteger(amount)&&amount>=1&&amount<=v.count,total=valid?quoteAmount(trade,amount):0
+    const cash=trade.buy?state.money:state.trader??0
+    const why=trade.blocked?reason(trade.blocked):!valid?'Укажите от 1 до '+v.count+' шт.':total<=0?'Цена партии равна нулю':cash<total?trade.buy?'Не хватает ваших очков':'У каравана не хватает очков':''
+    const token='trade/'+JSON.stringify([v.id,v.rev,from.rev,entry.id,entry.rev,amount,total,trade.buy,state.money,state.trader])
+    return {amount,valid,total,why,token}
+   }
+   function paintOffer(){
+    const q=preview(),confirmed=confirm===q.token
+    if(confirm.startsWith('trade/')&&!confirmed)confirm=''
+    const title=label+' · '+(q.valid?q.amount+' шт. · '+q.total+' очк.':'выберите количество')
+    offer.textContent=confirmed?'Подтвердить · '+title:title
+    offer.disabled=!!q.why||!!queue||!!state.work
+    summary.textContent=(q.valid?(confirmed?'Подтвердите ещё раз · ':'Всего: ')+q.total+' очк. · Ваш баланс '+state.money+(q.why?'':' → '+(state.money+(trade.buy?-q.total:q.total)))+' · у каравана '+(state.trader??0)+(q.why?'':' → '+((state.trader??0)+(trade.buy?q.total:-q.total))):'Доступно: '+v.count+' шт.')+(q.why?' · '+q.why:'')
+    summary.classList.toggle('trouble',!!q.why)
+    contextControl(offer,'trade',true,count.disabled?'#kitTrade':'#kitTradeCount',q.why,q.token,label)
+    if(!q.why)delete offer.dataset.contextReason
+   }
+   function select(){selection.value=count.value;confirm='';paintOffer()}
+   count.oninput=select;count.onchange=select
+   section.append(caption,row,summary,offer);detail.append(section);paintOffer()
   }
   if(trade?.buy){exchange('Купить');detail.scrollTop=y;return}
   const submitUse=()=>{
@@ -803,7 +834,7 @@ export function inventoryPanel(send:(packet:object)=>void,toggleCode=()=> 'KeyI'
  }
  function receive(snapshot:InventoryView){
   if(!shown())return
-  const stamp=JSON.stringify([snapshot.rev,snapshot.pinned,snapshot.personal,snapshot.contacts,snapshot.money,snapshot.craftHeat,
+  const stamp=JSON.stringify([snapshot.rev,snapshot.pinned,snapshot.personal,snapshot.contacts,snapshot.money,snapshot.trader,snapshot.quotes?.[focus],snapshot.craftHeat,
    snapshot.roots.map(r=>[r.id,r.rev]),snapshot.items.map(v=>[v.id,v.rev])])
   const opening=!current
   current=snapshot
@@ -813,10 +844,11 @@ export function inventoryPanel(send:(packet:object)=>void,toggleCode=()=> 'KeyI'
   if(stamp===fingerprint){refreshContext();return}
   fingerprint=stamp
   if(dragged){deferPaint=true;return}
-  const active=document.activeElement as HTMLElement|undefined,quickFocus=active?.dataset.store,focusPrimary=active?.id==='kitUse'
+  const active=document.activeElement as HTMLElement|undefined,quickFocus=active?.dataset.store,focusPrimary=active?.id==='kitUse',tradeFocus=['kitTradeCount','kitTradeAll','kitTrade'].includes(active?.id??'')?active?.id:undefined
   paint()
   refreshContext()
-  if(quickFocus&&!popup.shown())detail.querySelector<HTMLButtonElement>('[data-store="'+CSS.escape(quickFocus)+'"]:enabled')?.focus({preventScroll:true})
+  if(tradeFocus&&!popup.shown())detail.querySelector<HTMLElement>('#'+tradeFocus+':enabled')?.focus({preventScroll:true})
+  else if(quickFocus&&!popup.shown())detail.querySelector<HTMLButtonElement>('[data-store="'+CSS.escape(quickFocus)+'"]:enabled')?.focus({preventScroll:true})
   else if(focusPrimary&&!popup.shown())detail.querySelector<HTMLButtonElement>('#kitUse:enabled')?.focus({preventScroll:true})
   if(opening)list.scrollTop=scroll[page]
  }

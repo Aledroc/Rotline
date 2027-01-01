@@ -22,7 +22,7 @@ import {emit} from '../sound/events.ts'
 import {itemInsight} from '../characters/expertise.ts'
 import {duration} from '../characters/work.ts'
 import {bagDelay} from '../characters/growth.ts'
-import {market,quote} from './market.ts'
+import {market,marketPreview,marketStock} from './market.ts'
 import {visible,type World} from '../sim.ts'
 import {distance} from '../worldgen/spatial.ts'
 import {nearbyFixtures} from '../interiors/actions.ts'
@@ -89,7 +89,8 @@ export function view(w:World,id:string):InventoryView{
   return {...fields,contents:v.sealed?[]:v.contents.slice()}
  })
  const trader=allowed.has(market)
- const quotes=trader?Object.fromEntries(items.map(v=>[v.id,quote(s,v)])):undefined
+ const stock=trader?marketStock(s):undefined
+ const quotes=stock?Object.fromEntries(items.flatMap(v=>{const offer=marketPreview(s,id,s.items[v.id],stock);return offer?[[v.id,offer] as const]:[]})):undefined
  const {packing:q}=p
  const sizes=Object.fromEntries([...roots,...items].map(row=>{
   const target=bin(s,row.id)!
