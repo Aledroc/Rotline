@@ -1,6 +1,6 @@
 # REUSE_REGISTER · повторное использование открытого кода
 
-**Q0.2 exact ephemeral private-view roots index (candidate):** reuse original native ledger ordered roots and read-only inventory access; per synchronous server fanout only, no saved cache or dependency. Existing Colyseus changes-only state reference https://docs.colyseus.io/state and pinned ws transport remain unchanged.
+**Q0.2 exact temporal numeric column XOR (candidate):** original research reference [Gorilla, VLDB](https://www.vldb.org/pvldb/vol8/p1816-teller.pdf), conceptual IEEE double bit XOR against actual previous value, not their format/code; [MDN DataView](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/DataView), [RFC4648](https://www.rfc-editor.org/rfc/rfc4648) canonical base64 padding, existing RFC6902 and pinned ws8.23.4. No copied code/new dependency; old accepted columns/default preserved. Exact capture micro original relative threshold missed, one real explicit tradeoff gate as recorded.
 
 **Q0.2 private exact screen packets (candidate):** read current official Colyseus state synchronization https://docs.colyseus.io/state (changes-only conceptual design, no code copied); existing ws8.23.4 pinned, native packet transport/deflate https://github.com/websockets/ws/blob/8.23.4/README.md. Reuse existing native authorized inventory view and root/item/vehicle revision validation, exact packet bytes, no dependency upgrade.
 
