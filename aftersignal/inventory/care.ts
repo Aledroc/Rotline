@@ -141,6 +141,7 @@ export function nourishment(w:World,id:string,v:Thing,other?:Thing):string|undef
   case 'filter':{
    const vessel=other??owned(s,id).find(x=>x.fluid&&x.fluid.quality<80)
    if(!vessel?.fluid||!waterTypes.includes(vessel.fluid.type)||vessel.fluid.quality>=80)return 'Нужна ёмкость с технической водой'
+   if(vessel.definitionId==='camp_15')return 'Перелейте техническую воду из бака в переносную тару для очистки'
    if(d.action==='boil'&&!warm)return 'Нужен очаг'
    vessel.fluid.quality=100
    if(d.action==='boil')vessel.fluid.tempC=95
