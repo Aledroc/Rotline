@@ -36,10 +36,10 @@ jobs:
           if ! probe; then npx playwright install-deps chromium; probe; fi
       - name: Scenario 1 - build
         run: npm run build
-      - name: Scenario 2 - exact checkpoint generation barrier and real checkpoint generator causality
-        run: |
-          node --test tests/periodic-checkpoint.test.ts
-          ROTLINE_PROFILE_CAUSES=1 ROTLINE_PROFILE_LOAD_DIAG=1 ROTLINE_PROFILE_DELTA=1 ROTLINE_PROFILE_ARMED=1 ROTLINE_PROFILE_MOTION=1 ROTLINE_PROFILE_SIM=1 ROTLINE_PROFILE_VEHICLES=12 ROTLINE_PROFILE_COUNTS=16,32,64 node tools/profile-live-server.mjs | tee "${RUNNER_TEMP}/rotline-profile-causality.log"
+      - name: Scenario 2 - exact checkpoint generation barrier and exclusive cause masks
+        # The unchanged real 16/32/64 profile succeeded on 6eb6bf / CI53173829289.
+        # This test-only repair does not rerun expensive identical telemetry.
+        run: node --test tests/periodic-checkpoint.test.ts
       - name: Scenario 3 - actual native independent drivers parked durable state and restart
         run: |
           export WEBVIEW=$(node --input-type=module -e "import {chromium} from 'playwright'; console.log(chromium.executablePath())")

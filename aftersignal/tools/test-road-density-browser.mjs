@@ -30,7 +30,17 @@ await playtest({world,port:5371,production:true},async({open,read,restart})=>{
  await Promise.all(views.map(v=>v.wait((_,w)=>moving(w),'peer sees actual moving fleet')));await Promise.all(views.map((v,i)=>v.shot('fleet-moving-'+roadVehicleNumber(chosen[i].v))))
  await Promise.all(views.map((v,i)=>v.page.keyboard.up(chosen[i].input.key)))
  await views[0].wait((_,w)=>chosen.every(o=>Math.abs(w.roadVehicles.find(v=>v.id===o.v.id).speed)<.05),'all three independently parked')
- const parked=views[0].world.roadVehicles.map(v=>({id:v.id,x:v.x,y:v.y,fuelMl:v.fuelMl,condition:v.condition}))
+ // Stopped but occupied engines still have the real idle fuel debit.
+ // Exit each vehicle using the actual accessible primary action before
+ // capturing the exact durable snapshot for restart; no fuel tolerance.
+ for(const [i,o] of chosen.entries()){
+  const a=views[i];await a.page.bringToFront();await a.page.locator('#use').filter({hasText:'Выйти'}).waitFor()
+  await a.page.keyboard.press('e');await a.wait((_,state)=>!roadCount(state.roadVehicles.find(v=>v.id===o.v.id)),'native exit leaves '+o.v.id+' empty')
+ }
+ const allEmpty=state=>state.roadVehicles.every(v=>!roadCount(v)&&v.speed===0)
+ await views[0].wait((_,state)=>allEmpty(state)&&allEmpty(read()),'all real drivers exited and durable parked state committed')
+ const projection=state=>state.roadVehicles.map(v=>({id:v.id,x:v.x,y:v.y,fuelMl:v.fuelMl,condition:v.condition}))
+ const parked=projection(read());assert.deepEqual(projection(views[0].world),parked,'native empty fleet matches durable snapshot exactly')
  for(const old of initialFleet.filter(v=>!selected.has(v.id)))assert.deepEqual(parked.find(v=>v.id===old.id),old,'unoccupied parked car remains untouched')
  for(const o of chosen)assert.ok(parked.find(v=>v.id===o.v.id).fuelMl<o.fuel)
  await Promise.all(views.map(v=>v.page.goto('about:blank')));await restart()
