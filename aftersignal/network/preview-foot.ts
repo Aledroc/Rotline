@@ -18,7 +18,7 @@ export function publicFootEligible(w:World,id:string){
  return !!(p&&p.online&&p.hp>1&&!p.vital.deceased&&!p.vital.down&&!p.wake&&!p.track&&!inAnyVehicle(w,id)&&
  !p.vital.drag&&p.vital.pressure===undefined&&!p.vital.syndrome&&!p.job&&!p.packing&&!p.vital.job&&!p.vehicleBeltWork&&
  !p.reloading&&!p.weaponLoad&&p.weaponFault!=='clearing'&&p.weaponCycle!=='cycling'&&!p.push&&!p.swing&&
- !p.carry.cart&&p.water>0&&p.carry.comfortG>0&&Number.isFinite(p.food)&&Number.isFinite(leg)&&
+ (!p.carry.cart||!!w.geo&&(p.level??0)===0&&typeof p.carry.cartCondition==='number'&&Number.isFinite(p.carry.cartCondition)&&p.carry.cartCondition>=0&&p.carry.cartCondition<=100)&&p.water>0&&p.carry.comfortG>0&&Number.isFinite(p.food)&&Number.isFinite(leg)&&
  Number.isFinite(p.carry.massG)&&Number.isFinite(p.carry.comfortG)&&p.carry.massG>=0&&armPain(p)<70&&
  p.body.every(z=>Number.isFinite(z.loss)&&Number.isFinite(z.trauma))&&!(leg>=45&&(p.support??0)>w.t)&&
  !w.mobs.some(z=>z.grab?.target===id||z.grasp?.target===id))
@@ -34,20 +34,24 @@ export const localFootSpeed=(w:World,id:string,control:FootControl)=>localFootKi
 function ready(scene:Scene,base:MotionPoint,q:MotionPoint,pad=.41){
  return !!scene.warm&&!q.track&&(q.level??0)===(base.level??0)&&distance(base,q)<=continuousLead+.0001&&cells(around(q,pad)).every(c=>scene.warm!.has(c))
 }
-export function previewFoot(scene:Scene,w:GeoWorld,base:MotionPoint,from:MotionPoint,control:FootControl,dt:number,speed:number):MotionPoint|undefined{
- if(!ready(scene,base,from)||!Number.isFinite(dt)||dt<0||dt>1000/movementHz||!Number.isFinite(speed)||speed<0||speed>runningSpeed)return
+export function previewFoot(scene:Scene,w:GeoWorld,base:MotionPoint,from:MotionPoint,control:FootControl,dt:number,speed:number,cart=false):MotionPoint|undefined{
+ const warmPad=cart?.56:.41
+ if(cart&&(base.level??0)!==0||!ready(scene,base,from,warmPad)||!Number.isFinite(dt)||dt<0||dt>1000/movementHz||!Number.isFinite(speed)||speed<0||speed>runningSpeed)return
  const p:Position={x:from.x,y:from.y,level:from.level??0},next={...p}
  // The native continuous capsule/axis fallback, scaled only for the
  // fractional display interval. No authoritative state, jobs or audio.
- moveInScene(scene,w,next,control,speed*dt*movementHz/1000,false,false,undefined,(q,pad)=>ready(scene,base,{...q,level:p.level},pad),movementHz)
- if(next.track||!ready(scene,base,next)||!traversable(scene,w,p,next,'walk'))return
+ // The cart uses the real wider server capsule and road-hull/door guard;
+ // certify its entire warm envelope, not the narrower plain-foot radius.
+ moveInScene(scene,w,next,control,speed*dt*movementHz/1000,false,cart,undefined,(q,pad)=>ready(scene,base,{...q,level:p.level},Math.max(pad,warmPad)),movementHz)
+ if(next.track||!ready(scene,base,next,warmPad)||!traversable(scene,w,p,next,cart?'cart':'walk'))return
  return next
 }
-export function footCorrectionSafe(scene:Scene,w:GeoWorld,base:MotionPoint,from:MotionPoint,to:MotionPoint){
- if(!ready(scene,base,to)||from.track||(from.level??0)!==(to.level??0))return false
+export function footCorrectionSafe(scene:Scene,w:GeoWorld,base:MotionPoint,from:MotionPoint,to:MotionPoint,cart=false){
+ if(cart&&(base.level??0)!==0||!ready(scene,base,to,cart?.56:.41)||from.track||(from.level??0)!==(to.level??0))return false
  const a:Position={x:from.x,y:from.y,level:from.level??0},b:Position={x:to.x,y:to.y,level:to.level??0}
- if(w.roadVehicles?.some(v=>roadHullContains(v,b,.32)&&(!roadHullContains(v,a,.32)||distance(b,v)<=distance(a,v))||roadDoorBlocksMove(v,a,b,.32)))return false
- return traversable(scene,w,a,b,'walk')
+ const radius=cart?.55:.32
+ if(w.roadVehicles?.some(v=>roadHullContains(v,b,radius)&&(!roadHullContains(v,a,radius)||distance(b,v)<=distance(a,v))||roadDoorBlocksMove(v,a,b,radius)))return false
+ return traversable(scene,w,a,b,cart?'cart':'walk')
 }
 
 /** Legacy/no-geo procedural field uses the exact existing server axis kernel,
