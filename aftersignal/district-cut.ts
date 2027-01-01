@@ -1,4 +1,4 @@
-import {axis,leftNormal,offset,inShape,inRing,lerp,edges,turn,clearance,xy as pairPoint,type Pair,type Shape} from './worldgen/shape.ts'
+import {axis,leftNormal,offset,inShape,inRing,lerp,edges,turn,clearance,orientedBox,xy as pairPoint,type Pair,type Shape} from './worldgen/shape.ts'
 import type {XY} from './worldgen/spatial.ts'
 import type {Plan,Piece} from './worldgen/scene.ts'
 import type {ExteriorLayer} from './district-stack.ts'
@@ -140,4 +140,26 @@ export function clipVehicleBehindExteriors(c:CanvasRenderingContext2D,plans:read
   }
  }
  return {masks,hidesBody}
+}
+
+/** Exterior ghost reveal for a genuinely occupied vehicle only. A compact
+ * convex projection of its padded physical hull from ground to roof; never
+ * an arbitrary screen circle, never changes collision or house contours. */
+export type VehicleGhostReveal={ring:Pair[],screen:ScreenBounds,k:number}
+export function occupiedVehicleReveal(p:XY,yaw:number,halfLength:number,halfWidth:number,height:number,project:Project,k:number):VehicleGhostReveal{
+ const padded=orientedBox(p,{x:Math.cos(yaw),y:Math.sin(yaw)},halfLength+.72,halfWidth+.72)[0],points=padded.flatMap(([x,y])=>[project(x,y,-.20) as Pair,project(x,y,height+.35) as Pair]).sort((a,b)=>a[0]-b[0]||a[1]-b[1])
+ const cross=(a:Pair,b:Pair,c:Pair)=>(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]),chain=(source:Pair[])=>{const out:Pair[]=[];for(const q of source){while(out.length>=2&&cross(out.at(-2)!,out.at(-1)!,q)<=1e-7)out.pop();out.push(q)}return out.slice(0,-1)}
+ const ring=[...chain(points),...chain(points.slice().reverse())],margin=k*1.10,screen={left:Math.min(...ring.map(v=>v[0]))-margin,right:Math.max(...ring.map(v=>v[0]))+margin,top:Math.min(...ring.map(v=>v[1]))-margin,bottom:Math.max(...ring.map(v=>v[1]))+margin}
+ return {ring,screen,k}
+}
+export function revealOverlaps(reveal:VehicleGhostReveal,screen:ScreenBounds){const a=reveal.screen;return a.left<screen.right&&a.right>screen.left&&a.top<screen.bottom&&a.bottom>screen.top}
+/** Remove only the local projected vehicle/ground shape from a completed
+ * already-faded stack scratch. Rounded, softly feathered geometric edge;
+ * no coloured border, no extra bitmap, no clearing world or opaque walls. */
+export function removeOccupiedVehicleGhost(c:CanvasRenderingContext2D,reveal:VehicleGhostReveal){
+ const {ring,k}=reveal;if(ring.length<3)return
+ c.save();c.globalCompositeOperation='destination-out';c.globalAlpha=1;c.strokeStyle='#000';c.fillStyle='#000';c.lineJoin='round';c.lineCap='round'
+ c.beginPath();for(const [i,[x,y]] of ring.entries())if(i)c.lineTo(x,y);else c.moveTo(x,y);c.closePath()
+ for(let i=0;i<6;i++){c.lineWidth=(2.20-i*.34)*k;c.globalAlpha=[.10,.14,.18,.24,.34,.65][i];c.stroke()}
+ c.globalAlpha=1;c.fill();c.restore()
 }

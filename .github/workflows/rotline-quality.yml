@@ -36,20 +36,22 @@ jobs:
           if ! probe; then npx playwright install-deps chromium; probe; fi
       - name: Scenario 1 - build
         run: npm run build && node assets.mjs
-      - name: Scenario 2 - actual OSM reverse hard rear collision, physical overflow and repair, cargo regression and native raster parity
+      - name: Scenario 2 - native real OSM occupied ground reveal and unchanged ordinary clipping/cutaway
         run: |
           set -o pipefail
-          node --test tests/cargo-damage.test.ts tests/road-cargo.test.ts tests/van-cargo.test.ts
-          git -C .. worktree add --detach "${RUNNER_TEMP}/rotline-cargo-baseline" a22c5c0c55e107905c14cf8e1ad67dda22503b2d
-          ln -s "$PWD/node_modules" "${RUNNER_TEMP}/rotline-cargo-baseline/aftersignal/node_modules"
-          mkdir -p "${RUNNER_TEMP}/rotline-screens"
-          ROTLINE_CARGO_BASELINE="${RUNNER_TEMP}/rotline-cargo-baseline/aftersignal" MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-cargo-damage-art.mjs
-      - name: Scenario 3 - actual Chromium two OSM vehicles rear collision and recovery, existing overflow preserved, drag reject and unload, physical repair and restart
+          node --test tests/camera-cut.test.ts tests/vehicle-house-depth.test.ts tests/exterior-stack.test.ts
+          node tools/test-occupied-vehicle-ghost-raster.mjs
+      - name: Scenario 3 - paired actual same real OSM occupied ghost facade old and new; opposite view, passenger, real travel, interior
         run: |
           export WEBVIEW=$(node --input-type=module -e "import {chromium} from 'playwright'; console.log(chromium.executablePath())")
           test -x "$WEBVIEW"
           mkdir -p "${RUNNER_TEMP}/rotline-screens"
-          NODE_ENV=production MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-cargo-damage-browser.mjs
+          candidate="$PWD"
+          git -C .. worktree add --detach "${RUNNER_TEMP}/rotline-ghost-baseline" b2820756325544af3a026cf29d82fbde2c6ff2fa
+          ln -s "$PWD/node_modules" "${RUNNER_TEMP}/rotline-ghost-baseline/aftersignal/node_modules"
+          ( cd "${RUNNER_TEMP}/rotline-ghost-baseline/aftersignal"; npm run build; NODE_ENV=production ROTLINE_GHOST_VARIANT=old ROTLINE_GHOST_REPORT="${RUNNER_TEMP}/rotline-ghost-old.json" MAP_OUT="${RUNNER_TEMP}/rotline-screens" node "$candidate/tools/test-occupied-vehicle-ghost-browser.mjs" )
+          NODE_ENV=production ROTLINE_GHOST_VARIANT=new ROTLINE_GHOST_REPORT="${RUNNER_TEMP}/rotline-ghost-new.json" MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-occupied-vehicle-ghost-browser.mjs
+          node tools/compare-occupied-vehicle-ghost.mjs "${RUNNER_TEMP}/rotline-ghost-old.json" "${RUNNER_TEMP}/rotline-ghost-new.json"
       - name: Preserve tracked development source for recovery
         run: git -C .. archive --format=zip --output="${RUNNER_TEMP}/rotline-source.zip" HEAD aftersignal AGENTS.md .agents/skills
       - uses: actions/upload-artifact@v4

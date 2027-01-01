@@ -1,0 +1,5 @@
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+const old=JSON.parse(readFileSync(process.argv[2],'utf8')),next=JSON.parse(readFileSync(process.argv[3],'utf8'))
+const differ=(a,b)=>{assert.equal(a.length,b.length);let n=0;for(let i=0;i<a.length;i++){const u=a[i],v=b[i],d=Math.abs((u>>16)-(v>>16))+Math.abs((u>>8&255)-(v>>8&255))+Math.abs((u&255)-(v&255));if(d>=15)n++}return n/Math.max(1,a.length)}
+for(const a of old){const b=next.find(q=>q.label===a.label);if(!b)continue;if(a.label!=='occupied-after-motion')assert.equal(a.n,b.n);assert.equal(a.expected,b.expected);assert.equal(a.mask,0);assert.equal(b.mask>0,b.expected);const near=differ(a.pixels,b.pixels),far=differ(a.outside,b.outside);if(a.label==='occupied-ghost'){assert.ok(near>.12,'real ground silhouette pixels must visibly change '+near);assert.ok(far<.08,'outside local reveal should stay unchanged '+far)}if(a.label==='ordinary-other-angle'){assert.ok(near<.08&&far<.08,'ordinary angle unchanged '+near+'/'+far)}console.log('ROTLINE_GHOST_AB',JSON.stringify({label:a.label,nearChanged:near,farChanged:far,drawP95:[a.p95,b.p95],maskP95:b.maskP95,mask:b.mask,maxMask:b.maxMask}))}

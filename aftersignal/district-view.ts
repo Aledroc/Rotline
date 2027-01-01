@@ -1,6 +1,6 @@
 import {paintRooms} from './interiors/render.ts'
 import {wallFinish} from "./interiors/finishes.ts"
-import {wallCutHeight,wallRenderStrips,projectionBounds,occupiedSilhouetteOverlap,frontDepthPoint,exteriorWallFacing} from './district-cut.ts'
+import {wallCutHeight,wallRenderStrips,projectionBounds,occupiedSilhouetteOverlap,frontDepthPoint,exteriorWallFacing,revealOverlaps,removeOccupiedVehicleGhost,type VehicleGhostReveal} from './district-cut.ts'
 import {floorOf,layoutMap} from './interiors/layout.ts'
 import {exteriorFamilies,exteriorHeight,exteriorLayer,stackQuery,storeyHeight,type ExteriorLayer} from './district-stack.ts'
 import {localNames} from './worldgen/scenario.ts'
@@ -18,7 +18,7 @@ import {weatherSampler} from './survival/weather.ts'
 
 export type DistrictTools={
  groundTreads?:(c:CanvasRenderingContext2D,matrix:readonly [number,number,number,number,number,number],area:Bounds)=>void,
- highlight?:boolean,mountedShelves?:ReadonlyMap<string,GroundItem[]>,vehicleOccluders?:ExteriorLayer[],
+ profile?:boolean,occupiedVehicleReveal?:()=>VehicleGhostReveal,highlight?:boolean,mountedShelves?:ReadonlyMap<string,GroundItem[]>,vehicleOccluders?:ExteriorLayer[],
  c:CanvasRenderingContext2D,k:number,rad:number,
  xy:(x:number,y:number,h?:number)=>number[],queue:(pos:XY,paint:()=>void)=>void,
  box:(x:number,y:number,w:number,d:number,h:number,top:string,l:string,r:string)=>void,
@@ -93,6 +93,7 @@ export function drawDistrict(w:World,scene:Scene,id:string,goal:number,tools:Dis
  }
  const occluding=new Set(visibleStacks.filter(stack=>stack.family.id!==home?.building&&stack.visible.some(overlaps)).map(s=>s.family.id))
  const fadedExteriors:(()=>void)[]=[]
+ let occupiedReveal:VehicleGhostReveal|undefined
  function fadeOccupied(p:Plan,paint:()=>void){
   if(!occluding.has(p.building)){paint();return}
   c.save();c.globalAlpha*=.28;paint();c.restore()
@@ -100,14 +101,14 @@ export function drawDistrict(w:World,scene:Scene,id:string,goal:number,tools:Dis
  // Multistorey ghosting must apply opacity to one completed silhouette,
  // not to hundreds of overlapping window/wall/roof primitives. Reuse one
  // bounded canvas per real main context; no per-stack allocations.
- function compositeStack(alpha:number,paint:()=>void){
+ function compositeStack(alpha:number,paint:()=>void,reveal?:VehicleGhostReveal){
   const target=c
   let image=fadeScratch.get(target);if(!image){image=document.createElement('canvas');fadeScratch.set(target,image)}
   if(image.width!==W||image.height!==H){image.width=W;image.height=H}
   const ctx=image.getContext('2d')
   if(!ctx){target.save();target.globalAlpha*=alpha;paint();target.restore();return}
   ctx.save();ctx.resetTransform();ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over';ctx.clearRect(0,0,W,H);ctx.lineCap=target.lineCap;ctx.lineJoin=target.lineJoin
-  c=ctx;try{paint()}finally{c=target;ctx.restore()}
+  c=ctx;try{paint();if(reveal){const start=tools.profile?performance.now():0;removeOccupiedVehicleGhost(ctx,reveal);if(tools.profile)performance.measure('rotline.occupiedVehicleGhost',{start,end:performance.now(),detail:{width:Math.ceil(reveal.screen.right-reveal.screen.left),height:Math.ceil(reveal.screen.bottom-reveal.screen.top)}})}}finally{c=target;ctx.restore()}
   target.save();target.globalAlpha*=alpha;target.drawImage(image,0,0);target.restore()
  }
 
@@ -455,7 +456,9 @@ export function drawDistrict(w:World,scene:Scene,id:string,goal:number,tools:Dis
    if(occluding.has(family.id))fadedExteriors.push(()=>multistorey?compositeStack(.28,paint):fadeOccupied(primary,paint))
    else{
     if(!obscures)tools.vehicleOccluders?.push(...outside)
-    if(obscures&&multistorey)compositeStack(.48,paint)
+    const local=obscures&&tools.occupiedVehicleReveal?(occupiedReveal??=tools.occupiedVehicleReveal()):undefined
+    const reveal=local&&outside.some(layer=>layer.screen&&revealOverlaps(local,layer.screen))?local:undefined
+    if(obscures&&(multistorey||reveal))compositeStack(.48,paint,reveal)
     else{c.save();if(obscures)c.globalAlpha=.48;paint();c.restore()}
    }
   }
