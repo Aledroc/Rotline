@@ -1,8 +1,9 @@
+import {frontGlassDefs} from '../worldgen/road-front-glass.ts'
 import type {World} from '../sim.ts'
 import type {Fixture,Interior} from './model.ts'
 import type {Ledger,Root} from '../inventory/model.ts'
-import {fuelTypes} from '../inventory/catalog.ts'
-import {addRoot,children,issue,fluid} from '../inventory/ledger.ts'
+import {definition,fuelTypes} from '../inventory/catalog.ts'
+import {addRoot,children,issue,fluid,mass,used,touch} from '../inventory/ledger.ts'
 import {collect,ground,notify,onFoot,rollDrops} from '../inventory/actors.ts'
 import {draw,profileOf,type Pick,type Profile,type StockContext} from '../inventory/profiles.ts'
 import {cargoFor,fillCargo,type Cargo} from '../inventory/cargo.ts'
@@ -54,6 +55,16 @@ export function fixtureStockContext(w:World,f:Interior,v:Fixture):StockContext{
   maxLength:v.kind==='nightstand'?485:v.kind==='pallet'?2500:1550,areaHit:f.zones[accident]?.id===v.room,
   allowWeapons:f.program.kind!=='unknown',season:w.region.endsWith('~polar')?'winter':'autumn'}
 }
+/** Add one finite compatible physical spare only to a newly materialized
+ * actual garage shelf/parts pallet, after original deterministic stock. Old
+ * searched stores and original inventory-1 RNG never change or reroll. */
+export function stockFrontGlass(s:Ledger,key:string,profile:Profile,ctx:StockContext,roots:Root[]){
+ if(profile!=='garage_shelf'&&profile!=='garage_bulk'||ctx.training)return
+ const rand=stream(s.seed,'windshield-stock-v1',key),chance=ctx.history==='looted'?.18:profile==='garage_bulk'?.55:.38
+ if(rand()>=chance)return
+ const fit=frontGlassDefs.flatMap(id=>{const d=definition(id),r=roots.find(b=>d.lengthMm<=b.lengthMm&&used(s,b)+d.volumeMl<=b.capacityMl&&mass(s,b)+d.massG<=b.maxLoadG);return r?[{id,r}]:[]});if(!fit.length)return
+ const {id,r}=fit[Math.floor(rand()*fit.length)],item=issue(s,r,id);item.source=r.id;item.durability=Math.floor(72+rand()*29);touch(s,item)
+}
 function populate(w:World,key:string,profile:Profile,ctx:StockContext,roots:Root[],guarantee?:string,cargo?:Cargo){
  const s=w.store!
  const rows=draw(s.seed,key,profile,ctx)
@@ -64,6 +75,7 @@ function populate(w:World,key:string,profile:Profile,ctx:StockContext,roots:Root
   rolledItem(s,root,row,0)
  }
  if(cargo)fillCargo(s,roots,key,cargo,ctx)
+ if(rows.some(Boolean))stockFrontGlass(s,key,profile,ctx,roots)
  roots.forEach(r=>{r.tableVersion=2;r.profile=profile;ageStock(w,r)})
 }
 export function materialize(w:World,f:Interior,v:Fixture){

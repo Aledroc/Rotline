@@ -314,6 +314,13 @@ function resize(shape,k,x=0){
 }
 export function layers(d){
  const n=d.number,id=d.id,tag=d.tag,color=colors[(n-1)%colors.length]
+ if(tag==='auto'&&n>=21&&n<=23){
+  // Native laminated windshields in three real compatibility sizes: a wide
+  // tapered pane and black bonding rim, cold glass reflections and curvature.
+  const k=n-21,x=8-k*2,r=64-x,t=16-k*2,b=48+k*2,a=13-k
+  const contour='M'+(x+a)+' '+t+'L'+(r-a)+' '+t+'Q'+(r-a+3)+' '+(t+1)+' '+(r-a+4)+' '+(t+5)+'L'+r+' '+(b-4)+'Q'+r+' '+b+' '+(r-5)+' '+b+'H'+(x+5)+'Q'+x+' '+b+' '+x+' '+(b-4)+'L'+(x+a-4)+' '+(t+5)+'Q'+(x+a-2)+' '+(t+1)+' '+(x+a)+' '+t+'Z'
+  return three(P(contour,dark,ink,2.4),P('M'+(x+a+2)+' '+(t+4)+'H'+(r-a-2)+'L'+(r-5)+' '+(b-5)+'H'+(x+5)+'Z','#5d929b',rim,1.3)+F('M'+(x+a+3)+' '+(t+5)+'H'+(r-a-4)+'L'+(r-7)+' '+(b-7)+'L'+(x+8)+' '+(b-7)+'Z','#699ba2'),L('M'+(x+a+5)+' '+(t+7)+'L'+(r-a-8)+' '+(t+7)+'M'+(x+10)+' '+(b-10)+'L'+(x+17)+' '+(t+9),white,1.6)+L('M'+(x+9)+' '+(b-4)+'H'+(r-9),steel,1.3)+repeat(k+1,i=>R(24+i*6,b-4,4,2,0,mint,'none',0)))
+ }
  if(id==='auto_01'||id==='power_05')return battery(id==='auto_01')
  if(tag==='drink')return bottle(n<=2?blue:n===6?white:color,n===2||n===6)
  if(id==='clinic_05')return caseBox('#73958b',true)

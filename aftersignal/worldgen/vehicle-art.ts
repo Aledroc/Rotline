@@ -1,3 +1,4 @@
+import {roadFrontGlassLook,roadFrontGlassArtKey,roadFrontGlassAlpha,type RoadFrontGlassRead} from './road-front-glass.ts'
 import {openNativeSideDoors,nativeDoorExtent,type RoadFacet} from './vehicle-door-art.ts'
 import {roadDoorArtKey} from './road-door-geometry.ts'
 /** Rotline Q1.2 — original, component-based civilian utility van.
@@ -434,7 +435,7 @@ function roadPaneDetail(M:Facet[],poly:V[],normal:V,look:RoadWindowLook){
 /** Original three-box civilian sedan. The short bonnet, stepped boot,
  * low roof, distinct glass slopes and round wheels are a different native
  * physical model, not the van with a colour filter. All extents in metres. */
-function sedanModel(powered:boolean,damage:number,cargoOpen=false,steer:SteerLook=0,serviceOpen=false,wheels:VanWheelLooks=normalWheels,radiatorFault=false,oilFilterFault=false,windows?:RoadWindowsRead,openDoors?:readonly number[]):Facet[]{
+function sedanModel(powered:boolean,damage:number,cargoOpen=false,steer:SteerLook=0,serviceOpen=false,wheels:VanWheelLooks=normalWheels,radiatorFault=false,oilFilterFault=false,windows?:RoadWindowsRead,openDoors?:readonly number[],frontGlassState?:RoadFrontGlassRead):Facet[]{
  const M:Facet[]=[],P=(p:V[],n:V,col:string,g=1,e=ink,w=.038)=>add(M,p,n,col,g,e,w)
  const body='#987562',upper='#b29a82',shade='#755d50',belt='#554c45',metal='#8b8b7b',win='#456367'
  for(const side of [-1,1]){
@@ -505,10 +506,12 @@ function sedanModel(powered:boolean,damage:number,cargoOpen=false,steer:SteerLoo
  }else roadBonnet(M,1.29,2.07,.86,.76,.87,.83,upper,shade,radiatorFault,oilFilterFault)
  P([[-.92,-.72,1.38],[-.70,-.73,1.46],[.55,-.73,1.46],[.82,-.72,1.37],[.82,.72,1.37],[.55,.73,1.46],[-.70,.73,1.46],[-.92,.72,1.38]],atop,'#c2af93')
  P([[.82,-.72,1.37],[1.29,-.86,.87],[1.29,.86,.87],[.82,.72,1.37]],[1,0,1],upper)
- P([[.86,-.65,1.325],[1.23,-.76,.94],[1.23,.76,.94],[.86,.65,1.325]],[1,0,1],glass,2,ink,.037)
- P([[.90,-.59,1.29],[1.17,-.67,.98],[1.17,.67,.98],[.90,.59,1.29]],[1,0,1],'#638180',3,'',0)
- line(M,[[1.18,-.60,.98],[.99,-.21,1.20]],[1,0,1],'#324441',.028,4)
- line(M,[[1.18,.17,.98],[.98,.56,1.20]],[1,0,1],'#324441',.028,4)
+ const windshield:V[]=[[.86,-.65,1.325],[1.23,-.76,.94],[1.23,.76,.94],[.86,.65,1.325]],windLook=roadFrontGlassLook(frontGlassState),windNormal:V=[1,0,1]
+ P(windshield,windNormal,windLook>=3?'#263632':glass,2,ink,.037)
+ if(windLook<3){P([[.90,-.59,1.29],[1.17,-.67,.98],[1.17,.67,.98],[.90,.59,1.29]],windNormal,'#638180',3,'',0)
+ line(M,[[1.18,-.60,.98],[.99,-.21,1.20]],windNormal,'#324441',.028,4)
+ line(M,[[1.18,.17,.98],[.98,.56,1.20]],windNormal,'#324441',.028,4)}
+ if(windLook)roadPaneDetail(M,windshield,windNormal,windLook===4?2:windLook)
  P([[-.92,-.72,1.38],[-1.39,-.87,.88],[-1.39,.87,.88],[-.92,.72,1.38]],[-1,0,1],upper)
  P([[-.97,-.65,1.332],[-1.31,-.76,.965],[-1.31,.76,.965],[-.97,.65,1.332]],[-1,0,1],win,2,ink,.036)
  P([[-1.01,-.59,1.286],[-1.25,-.68,1.01],[-1.25,.68,1.01],[-1.01,.59,1.286]],[-1,0,1],'#607c7b',3,'',0)
@@ -516,12 +519,12 @@ function sedanModel(powered:boolean,damage:number,cargoOpen=false,steer:SteerLoo
  return M
 }
 const sedanSprites=new Map<string,{canvas:OffscreenCanvas|HTMLCanvasElement,anchor:number}>(),sedanModels=new Map<string,Facet[]>()
-export function paintSedan(c:CanvasRenderingContext2D,x:number,y:number,zoom:number,camera:number,visual:{yaw:number,powered:boolean,condition:number,cargoOpen?:boolean,serviceOpen?:boolean,wheelLooks?:VanWheelLooks,radiatorFault?:boolean,oilFilterFault?:boolean,windows?:RoadWindowsRead,openDoors?:readonly number[],steer?:SteerLook,occupants?:VanOccupants}){
- const view=turnIndex(visual.yaw,camera),damage=visual.condition<45?2:visual.condition<75?1:0,steer=steerBand(visual.steer),wheels=visual.wheelLooks??normalWheels,wheelKey=wheels.some(Boolean)?':wheels'+wheels.join(''):'',modelKey=Number(visual.powered)+':'+damage+(visual.cargoOpen?':open':'')+(steer?':steer'+steer:'')+(visual.serviceOpen?':service':'')+wheelKey+(visual.serviceOpen&&visual.radiatorFault?':radiatorFault':'')+(visual.serviceOpen&&visual.oilFilterFault?':oilFilterFault':'')+roadWindowArtKey('sedan',visual.windows)+roadDoorArtKey(visual.openDoors),key=view+':'+modelKey
+export function paintSedan(c:CanvasRenderingContext2D,x:number,y:number,zoom:number,camera:number,visual:{yaw:number,powered:boolean,condition:number,cargoOpen?:boolean,serviceOpen?:boolean,wheelLooks?:VanWheelLooks,radiatorFault?:boolean,oilFilterFault?:boolean,windows?:RoadWindowsRead,frontGlass?:RoadFrontGlassRead,openDoors?:readonly number[],steer?:SteerLook,occupants?:VanOccupants}){
+ const view=turnIndex(visual.yaw,camera),damage=visual.condition<45?2:visual.condition<75?1:0,steer=steerBand(visual.steer),wheels=visual.wheelLooks??normalWheels,wheelKey=wheels.some(Boolean)?':wheels'+wheels.join(''):'',modelKey=Number(visual.powered)+':'+damage+(visual.cargoOpen?':open':'')+(steer?':steer'+steer:'')+(visual.serviceOpen?':service':'')+wheelKey+(visual.serviceOpen&&visual.radiatorFault?':radiatorFault':'')+(visual.serviceOpen&&visual.oilFilterFault?':oilFilterFault':'')+roadWindowArtKey('sedan',visual.windows)+roadDoorArtKey(visual.openDoors)+roadFrontGlassArtKey(visual.frontGlass),key=view+':'+modelKey
  let b=sedanSprites.get(key)
  if(b){sedanSprites.delete(key);sedanSprites.set(key,b)}
  else {
-  let model=sedanModels.get(modelKey);if(!model){model=sedanModel(visual.powered,damage,visual.cargoOpen,steer,visual.serviceOpen,wheels,visual.radiatorFault,visual.oilFilterFault,visual.windows,visual.openDoors);if(sedanModels.size>=24)sedanModels.delete(sedanModels.keys().next().value!);sedanModels.set(modelKey,model)}
+  let model=sedanModels.get(modelKey);if(!model){model=sedanModel(visual.powered,damage,visual.cargoOpen,steer,visual.serviceOpen,wheels,visual.radiatorFault,visual.oilFilterFault,visual.windows,visual.openDoors,visual.frontGlass);if(sedanModels.size>=24)sedanModels.delete(sedanModels.keys().next().value!);sedanModels.set(modelKey,model)}
   const ext=visual.openDoors?.length?nativeDoorExtent(model,(width/density-.28)/2,roadPrototype('sedan').bounds.height):undefined,bw=ext?Math.ceil((ext.radius*2+.28)*density):width,anchor=ext?Math.ceil((ext.radius*.5+ext.visualH+.15)*density):oy,bh=ext?anchor+Math.ceil((ext.radius*.5+.15)*density):height
   const bitmap=typeof OffscreenCanvas!=='undefined'?new OffscreenCanvas(bw,bh):Object.assign(document.createElement('canvas'),{width:bw,height:bh}),g=bitmap.getContext('2d') as Surface|null;if(!g)return
   g.translate(bw/2,anchor);g.scale(density,density);renderView(g,model,view)
@@ -532,7 +535,7 @@ export function paintSedan(c:CanvasRenderingContext2D,x:number,y:number,zoom:num
  c.save();c.translate(x,y);c.fillStyle='#19272570';c.beginPath()
  for(const [i,p] of ([[-2.15,-.90],[2.15,-.90],[2.15,.90],[-2.15,.90]] as S[]).entries()){const [x,y]=ground(p[0],p[1]);if(i)c.lineTo(x,y);else c.moveTo(x,y)}
  c.closePath();c.fill();c.drawImage(b.canvas,-b.canvas.width/2*off,-b.anchor*off,b.canvas.width*off,b.canvas.height*off)
- if(visual.occupants)paintSedanOccupants(c,zoom,a,visual.yaw,camera,visual.occupants,steerBand(visual.steer),visual.windows)
+ if(visual.occupants)paintSedanOccupants(c,zoom,a,visual.yaw,camera,visual.occupants,steerBand(visual.steer),visual.windows,visual.frontGlass)
  c.restore()
 }
 
@@ -560,7 +563,7 @@ export function vehicleTyreContact(kind:'van'|RoadVehicleKind){
  if(kind==='van')return vanContact;if(kind==='sedan')return sedanContact
  let v=civilContacts.get(kind);if(!v){const W=roadPrototype(kind).bounds.halfWidth;v={axle:civilBodies[kind].axle[0],side:W*.895,width:W*.21};civilContacts.set(kind,v)}return v
 }
-function civilGeometry(kind:Exclude<RoadVehicleKind,'sedan'>,powered:boolean,damage:number,cargoOpen=false,steer:SteerLook=0,serviceOpen=false,wheels:VanWheelLooks=normalWheels,radiatorFault=false,oilFilterFault=false,windows?:RoadWindowsRead,openDoors?:readonly number[]){
+function civilGeometry(kind:Exclude<RoadVehicleKind,'sedan'>,powered:boolean,damage:number,cargoOpen=false,steer:SteerLook=0,serviceOpen=false,wheels:VanWheelLooks=normalWheels,radiatorFault=false,oilFilterFault=false,windows?:RoadWindowsRead,openDoors?:readonly number[],frontGlassState?:RoadFrontGlassRead){
  const d=civilBodies[kind],{halfLength:L,halfWidth:W,height:fullHeight}=roadPrototype(kind).bounds,H=d.cabHeight??fullHeight,Z=d.bodyZ,R=d.tyre,low=R*.78,nose=L-.025,rear=-nose,topWidth=W*.91,sideWidth=W*.965
  const [cr,rr,rf,cf]=d.cab,M:Facet[]=[],P=(p:V[],n:V,col:string,g=1,e=ink,w=.039)=>add(M,p,n,col,g,e,w)
  const bodyFace=(x:number,yz:number[][],n:V,col:string,g=1,e=ink,w=.032)=>P(yz.map(([y,z])=>[x,y,z]),n,col,g,e,w)
@@ -624,7 +627,8 @@ function civilGeometry(kind:Exclude<RoadVehicleKind,'sedan'>,powered:boolean,dam
  P([[rr+.10,-roofW,H],[rf-.08,-roofW,H],[rf-.08,roofW,H],[rr+.10,roofW,H]],atop,d.roof)
  if(d.rails){for(const sign of [-1,1]){const y=sign*(roofW-.12);line(M,[[rr+.23,y,H+.022],[rf-.22,y,H+.022]],atop,d.belt,.052,4);for(const x of [rr+.25,rf-.24])line(M,[[x,y-.055,H+.02],[x,y+.055,H+.02]],atop,d.shade,.055,4)}}
  P([[rf,-roofW,H-.055],[cf,-topWidth,Z],[cf,topWidth,Z],[rf,roofW,H-.055]],[1,0,1],d.body)
- for(const sign of [-1,1])P(frontGlass(sign),[1,0,1],glass,2,ink,.035)
+ const windLook=roadFrontGlassLook(frontGlassState),windNormal:V=[1,0,1]
+ for(const sign of [-1,1]){const face=frontGlass(sign);P(face,windNormal,windLook>=3?'#263632':glass,2,ink,.035);if(windLook)roadPaneDetail(M,face,windNormal,windLook===4?2:windLook)}
  if(!serviceOpen||roadServiceAccess(kind)==='cab-side'){
  P([[cf,-topWidth,Z],[nose-.10,-topWidth*.90,Z-.06],[nose-.10,topWidth*.90,Z-.06],[cf,topWidth,Z]],[.05,0,1],d.roof)
  line(M,[[cf+.15,-topWidth*.73,Z+.004],[nose-.19,-topWidth*.69,Z-.055],[nose-.19,topWidth*.69,Z-.055],[cf+.15,topWidth*.73,Z+.004]],[.05,0,1],d.belt,.026,3)
@@ -736,7 +740,7 @@ function civilGeometry(kind:Exclude<RoadVehicleKind,'sedan'>,powered:boolean,dam
  return {facets:M,panes,frontGlass,pane,body:d}
 }
 const civilSprites=new Map<string,{canvas:OffscreenCanvas|HTMLCanvasElement,anchor:number}>(),civilModels=new Map<string,ReturnType<typeof civilGeometry>>()
-function paintCivilOccupants(c:CanvasRenderingContext2D,zoom:number,a:number,yaw:number,camera:number,kind:Exclude<RoadVehicleKind,'sedan'>,geometry:ReturnType<typeof civilGeometry>,occupants:Partial<Record<number,OccupantArt>>,steer:SteerLook=0,windows?:RoadWindowsRead){
+function paintCivilOccupants(c:CanvasRenderingContext2D,zoom:number,a:number,yaw:number,camera:number,kind:Exclude<RoadVehicleKind,'sedan'>,geometry:ReturnType<typeof civilGeometry>,occupants:Partial<Record<number,OccupantArt>>,steer:SteerLook=0,windows?:RoadWindowsRead,frontGlass?:RoadFrontGlassRead){
  const s=Math.sin(a),v=Math.cos(a),vx=v-s,vy=-(v+s),side=vy>0?1:-1,turn=cameraTurn(yaw,camera),model=roadPrototype(kind)
  const project=([x,y,z]:V):S=>[zoom*((v+s)*x+(v-s)*y),zoom*((vx*x+vy*y)*.5-z)]
  function bust(seat:number,poly:V[],alpha=.87){const actor=occupants[seat];if(!actor)return
@@ -746,7 +750,7 @@ function paintCivilOccupants(c:CanvasRenderingContext2D,zoom:number,a:number,yaw
   c.globalAlpha=1;if(alpha<.95){c.fillStyle='#365d6038';c.fillRect(cent[0]-zoom,cent[1]-zoom,zoom*2,zoom*2)}c.restore()
  }
  const frontal=vx>.27&&vx>=Math.abs(vy)*.8
- if(frontal){bust(0,geometry.frontGlass(1));bust(1,geometry.frontGlass(-1))}
+ if(frontal){const alpha=roadFrontGlassAlpha(frontGlass)??.87;bust(0,geometry.frontGlass(1),alpha);bust(1,geometry.frontGlass(-1),alpha)}
  if(Math.abs(vy)>.18){
   for(const [seat,spec] of model.seats.entries()){
    if(spec.windowSide!==side||spec.row===0&&frontal)continue
@@ -754,10 +758,10 @@ function paintCivilOccupants(c:CanvasRenderingContext2D,zoom:number,a:number,yaw
   }
  }
 }
-export function paintRoadVehicle(c:CanvasRenderingContext2D,x:number,y:number,zoom:number,camera:number,kind:RoadVehicleKind,visual:{yaw:number,powered:boolean,condition:number,cargoOpen?:boolean,serviceOpen?:boolean,wheelLooks?:VanWheelLooks,radiatorFault?:boolean,oilFilterFault?:boolean,windows?:RoadWindowsRead,openDoors?:readonly number[],steer?:SteerLook,occupants?:Partial<Record<number,OccupantArt>>}){
+export function paintRoadVehicle(c:CanvasRenderingContext2D,x:number,y:number,zoom:number,camera:number,kind:RoadVehicleKind,visual:{yaw:number,powered:boolean,condition:number,cargoOpen?:boolean,serviceOpen?:boolean,wheelLooks?:VanWheelLooks,radiatorFault?:boolean,oilFilterFault?:boolean,windows?:RoadWindowsRead,frontGlass?:RoadFrontGlassRead,openDoors?:readonly number[],steer?:SteerLook,occupants?:Partial<Record<number,OccupantArt>>}){
  if(kind==='sedan'){paintSedan(c,x,y,zoom,camera,visual);return}
- const open=!!visual.cargoOpen&&!civilBodies[kind].bed,view=turnIndex(visual.yaw,camera),damage=visual.condition<45?2:visual.condition<75?1:0,steer=steerBand(visual.steer),wheels=visual.wheelLooks??normalWheels,wheelKey=wheels.some(Boolean)?':wheels'+wheels.join(''):'',modelKey=kind+':'+Number(visual.powered)+':'+damage+(open?':open':'')+(steer?':steer'+steer:'')+(visual.serviceOpen?':service':'')+wheelKey+(visual.serviceOpen&&visual.radiatorFault&&roadServiceAccess(kind)==='nose'?':radiatorFault':'')+(visual.serviceOpen&&visual.oilFilterFault&&roadServiceAccess(kind)==='nose'?':oilFilterFault':'')+roadWindowArtKey(kind,visual.windows)+roadDoorArtKey(visual.openDoors),key=view+':'+modelKey,model=roadPrototype(kind),{halfLength:L,halfWidth:W,height:H}=model.bounds
- let geometry=civilModels.get(modelKey);if(!geometry){geometry=civilGeometry(kind,visual.powered,damage,open,steer,visual.serviceOpen,wheels,visual.radiatorFault,visual.oilFilterFault,visual.windows,visual.openDoors);if(civilModels.size>=24)civilModels.delete(civilModels.keys().next().value!);civilModels.set(modelKey,geometry)}
+ const open=!!visual.cargoOpen&&!civilBodies[kind].bed,view=turnIndex(visual.yaw,camera),damage=visual.condition<45?2:visual.condition<75?1:0,steer=steerBand(visual.steer),wheels=visual.wheelLooks??normalWheels,wheelKey=wheels.some(Boolean)?':wheels'+wheels.join(''):'',modelKey=kind+':'+Number(visual.powered)+':'+damage+(open?':open':'')+(steer?':steer'+steer:'')+(visual.serviceOpen?':service':'')+wheelKey+(visual.serviceOpen&&visual.radiatorFault&&roadServiceAccess(kind)==='nose'?':radiatorFault':'')+(visual.serviceOpen&&visual.oilFilterFault&&roadServiceAccess(kind)==='nose'?':oilFilterFault':'')+roadWindowArtKey(kind,visual.windows)+roadDoorArtKey(visual.openDoors)+roadFrontGlassArtKey(visual.frontGlass),key=view+':'+modelKey,model=roadPrototype(kind),{halfLength:L,halfWidth:W,height:H}=model.bounds
+ let geometry=civilModels.get(modelKey);if(!geometry){geometry=civilGeometry(kind,visual.powered,damage,open,steer,visual.serviceOpen,wheels,visual.radiatorFault,visual.oilFilterFault,visual.windows,visual.openDoors,visual.frontGlass);if(civilModels.size>=24)civilModels.delete(civilModels.keys().next().value!);civilModels.set(modelKey,geometry)}
  let stored=civilSprites.get(key)
  if(stored){civilSprites.delete(key);civilSprites.set(key,stored)}else{
   const priorR=Math.SQRT2*Math.hypot(L+(open?1.05:0),W),extent=visual.openDoors?.length?nativeDoorExtent(geometry.facets,priorR,H):undefined,radius=extent?.radius??priorR,w=Math.ceil((radius*2+.28)*density),visualH=extent?.visualH??(visual.serviceOpen?geometry.facets.reduce((h,f)=>f.pts.reduce((z,p)=>Math.max(z,p[2]),h),H):H),anchor=Math.ceil((radius*.5+visualH+.15+(open?.55:0))*density),h=anchor+Math.ceil((radius*.5+.15)*density)
@@ -770,6 +774,6 @@ export function paintRoadVehicle(c:CanvasRenderingContext2D,x:number,y:number,zo
  c.save();c.translate(x,y);c.fillStyle='#19272570';c.beginPath()
  for(const [i,p] of ([[-L,-W],[L,-W],[L,W],[-L,W]] as S[]).entries()){const [x,y]=ground(p[0],p[1]);if(i)c.lineTo(x,y);else c.moveTo(x,y)}
  c.closePath();c.fill();c.drawImage(b,-b.width/2*off,-stored.anchor*off,b.width*off,b.height*off)
- if(visual.occupants)paintCivilOccupants(c,zoom,a,visual.yaw,camera,kind,geometry,visual.occupants,steerBand(visual.steer),visual.windows)
+ if(visual.occupants)paintCivilOccupants(c,zoom,a,visual.yaw,camera,kind,geometry,visual.occupants,steerBand(visual.steer),visual.windows,visual.frontGlass)
  c.restore()
 }

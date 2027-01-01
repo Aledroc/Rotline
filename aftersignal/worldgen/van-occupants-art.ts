@@ -1,3 +1,4 @@
+import {roadFrontGlassAlpha,type RoadFrontGlassRead} from './road-front-glass.ts'
 import {roadWindowLook,roadWindowSlot,type RoadWindowsRead} from './road-windows.ts'
 import {paintPerson,cameraTurn} from '../characters/rig.ts'
 import type {Look,Clothing} from '../characters/catalog.ts'
@@ -48,7 +49,7 @@ export function paintVanOccupants(c:CanvasRenderingContext2D,zoom:number,viewAng
 
 /** Separate lower sedan glazing; reuse the native rig and clip to the
  * actual, sloped windshield/side glass. No standing avatar on a car roof. */
-export function paintSedanOccupants(c:CanvasRenderingContext2D,zoom:number,viewAngle:number,yaw:number,camera:number,occupants:VanOccupants,steer:SteerLook=0,windows?:RoadWindowsRead){
+export function paintSedanOccupants(c:CanvasRenderingContext2D,zoom:number,viewAngle:number,yaw:number,camera:number,occupants:VanOccupants,steer:SteerLook=0,windows?:RoadWindowsRead,frontGlass?:RoadFrontGlassRead){
  const s=Math.sin(viewAngle),v=Math.cos(viewAngle),vx=v-s,vy=-(v+s),side=vy>0?1:-1
  const project=([x,y,z]:V):S=>[zoom*((v+s)*x+(v-s)*y),zoom*((vx*x+vy*y)*.5-z)]
  const turn=cameraTurn(yaw,camera)
@@ -61,6 +62,6 @@ export function paintSedanOccupants(c:CanvasRenderingContext2D,zoom:number,viewA
   paintSeatedPerson(c,cent[0],cent[1],h,actor,turn,seat===0,steer)
   c.globalAlpha=1;if(alpha<.95){c.fillStyle='#365d6038';c.fillRect(cent[0]-zoom,cent[1]-zoom,zoom*2,zoom*2)}c.restore()
  }
- if(vx>.27){bust(0,windshield(1));bust(1,windshield(-1))}
+ if(vx>.27){const alpha=roadFrontGlassAlpha(frontGlass)??.88;bust(0,windshield(1),alpha);bust(1,windshield(-1),alpha)}
  else if(Math.abs(vy)>.18)bust(side===1?0:1,sideGlass(side),roadWindowLook(windows,roadWindowSlot(0,side))>=2?.98:.88)
 }

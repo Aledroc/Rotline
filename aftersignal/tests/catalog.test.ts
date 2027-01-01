@@ -19,6 +19,9 @@ import {distance} from '../worldgen/spatial.ts'
 import {waterAt,planAt} from '../worldgen/scene.ts'
 import type {Request,Thing} from '../inventory/model.ts'
 import {cartFixture} from './cart-service-fixture.ts'
+import {frontGlassDefs,roadFrontGlassPart,roadFrontGlassDef,damageRoadFrontGlass} from '../worldgen/road-front-glass.ts'
+import {roadFrontGlassFixture,frontGlassApproach} from './road-front-glass-fixture.ts'
+import {roadFrontGlassServiceView} from '../inventory/road-front-glass-service.ts'
 import {bin,touch} from '../inventory/ledger.ts'
 
 const scene=buildScene('training'),island=buildScene('51.5,-0.13~island')
@@ -48,6 +51,15 @@ function exercise(d:ReturnType<typeof definition>){
   if(receipt?.code!=='OK')return receipt?.message??'Нет подтверждения'
   assert.equal(cart.durability,82);assert.equal(s.items[wheel.id],undefined);assert.equal(s.items[fasteners.id],undefined);verify(s)
   return before===state(w)?'Нет эффекта':''
+ }
+ if(frontGlassDefs.some(k=>k===d.id)){
+  const {world:w}=roadFrontGlassFixture(['me','peer']),s=w.store!,p=w.players.me,car=w.roadVehicles!.find(v=>roadFrontGlassDef(v.kind)===d.id)!
+  assert.ok(frontGlassApproach(w,'me',car));damageRoadFrontGlass(w,car,100)
+  const donor=issue(s,personal(s,'me','hands'),d.id);for(const k of ['tools_02','tools_04'])grant(w,'me',k);refresh(w,'me')
+  const option=roadFrontGlassServiceView(w,'me')!.option,before=state(w),request:Request={type:'UseItem',commandId:'one',v:1,inputSeq:1,from:ref(bin(s,donor.parent)!),itemId:donor.id,itemRev:donor.rev,option}
+  const error=beginInventory(w,'me',request);if(error)return error.message
+  if(!p.packing)return 'Нет действия';w.t=p.packing.until;const receipt=advanceInventory(w,'me',false)
+  if(receipt?.code!=='OK')return receipt?.message??'Нет подтверждения';assert.equal(roadFrontGlassPart(s,car)!.id,donor.id);verify(s);return before===state(w)?'Нет эффекта':''
  }
  const w=a==='fish'?district(island.map.header.id,island):district('training',scene)
  const p=w.players.me=spawnHero(w,'mechanic')

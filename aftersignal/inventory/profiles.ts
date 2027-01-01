@@ -5,13 +5,16 @@ import type {FixtureKind} from '../interiors/presets.ts'
 
 export type Choice={weight:number,ids:string[]}
 export type Table={nonEmpty:number,min:number,max:number,choices:Choice[]}
-const choice=(weight:number,...sources:string[]):Choice=>({weight,ids:sources.flatMap(x=>x.includes('_')?[x]:group(x))})
+// The original seeded auto tables retain precisely their existing order;
+// the new physical glass stock uses a separate additive stream at first search.
+const oldAuto=group('auto').filter(id=>definition(id).number<=20)
+const choice=(weight:number,...sources:string[]):Choice=>({weight,ids:sources.flatMap(x=>x.includes('_')?[x]:x==='auto'?oldAuto:group(x))})
 const table=(nonEmpty:number,min:number,max:number,...choices:Choice[]):Table=>({nonEmpty,min,max,choices})
 const hands=['tools_02','tools_03','tools_04','tools_13','tools_14']
 const paper=['paper_01','paper_05','paper_06','paper_14','pocket_09','pocket_10']
 const personal=['pocket_05','pocket_06','pocket_07','pocket_08','pocket_11','pocket_12','pocket_13','pocket_14']
 const carts=['carry_01','carry_02','carry_03','carry_04','carry_05','carry_06','carry_07','carry_08','carry_09','carry_10','carry_11']
-const parts=group('auto').filter(d=>!['auto_14','auto_16'].includes(d))
+const parts=oldAuto.filter(d=>!['auto_14','auto_16'].includes(d))
 const light=['power_13','power_14']
 export const profiles={
  patient:table(.75,1,3,choice(40,...personal),choice(25,'snack'),choice(20,'wash'),choice(15,'paper','home_13')),

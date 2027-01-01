@@ -1,3 +1,4 @@
+import {frontGlassDefs} from '../worldgen/road-front-glass.ts'
 import {setRoadLock,roadKeyLabel} from './road-lock.ts'
 import {practice,talent,level} from '../characters/growth.ts'
 import {repaired} from '../characters/work.ts'
@@ -136,6 +137,7 @@ export function garage(w:World,id:string,v:Thing,option?:string):string|undefine
  if(d.action==='fill'&&!v.fluid)return refill(w,id,v)
  if(d.action==='fill'&&v.fluid&&!fuelTypes.includes(v.fluid.type))return drink(w,id,v)
  if(!['install','service','boost','tow','refuel','fill'].includes(d.action))return
+ if(frontGlassDefs.some(k=>k===d.id))return 'Подойдите к лобовому стеклу подходящего автомобиля · V: заменить'
  if(v.fluid?.type==='garage_09'&&w.geo)return fuelGenerator(w,id,v)
  if(v.fluid?.type==='garage_09'&&at(w,id,0)){
   const amount=Math.min(v.fluid.ml,1000,Math.max(0,20000-van.diesel))

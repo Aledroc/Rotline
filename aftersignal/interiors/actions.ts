@@ -1,3 +1,5 @@
+import {reachableRoadFrontGlass,removeRoadFrontGlass} from '../inventory/road-front-glass-service.ts'
+import {roadFrontGlassRead,roadFrontGlassLabel,damageRoadFrontGlass} from '../worldgen/road-front-glass.ts'
 import {roadDoorReach,roadDoorReason,setRoadDoor} from '../inventory/road-door.ts'
 import {roadDoorLabel,roadDoorOpen} from '../worldgen/road-door-geometry.ts'
 import {roadLockReach,projectedRoadKey,setRoadLock,roadGlovePoint,roadGloveKey,closeRoadGlove} from '../inventory/road-lock.ts'
@@ -375,6 +377,17 @@ export function roadLockOptions(w:World,id:string){
  if(glove&&v.gloveOpen&&!locked){const close=choice(w,p,{id:'workshop/road-glove/'+v.id+'/'+revision},roadVehicleLabel(v)+' · Бардачок',glove);list.push(close('road-glove-close','Закрыть бардачок',.4,()=>{if(v.revision===revision&&canReachVehicleBay(w,id,roadGloveKey(v)))closeRoadGlove(w,v)},{manual:true}))}
  return list
 }
+/** Fixed laminated pane: no fake opening toggle. Break the real pane
+ * progressively, or remove its exact intact/glazed donor with tools. */
+export function roadFrontGlassOptions(w:World,id:string){
+ const p=w.players[id],a=reachableRoadFrontGlass(w,id);if(!p||!a)return []
+ const {vehicle:v,point}=a,at=roadFrontGlassRead(w,v),label=roadFrontGlassLabel(v.kind),revision=v.revision,pick=choice(w,p,{id:'workshop/road-front-glass/'+v.id+'/'+revision+'/'+at.generation},roadVehicleLabel(v)+' · '+label,point),list:Option[]=[]
+ const current=()=>reachableRoadFrontGlass(w,id)?.vehicle===v&&v.revision===revision&&roadFrontGlassRead(w,v).generation===at.generation
+ if(at.condition>0){list.push(pick('road-front-smash',at.condition>=65?'Повредить лобовое стекло':'Разбить лобовое стекло',.85,()=>{if(current())damageRoadFrontGlass(w,v,55)},{manual:true,hands:2,noise:26,reason:p.carry.hands>=2?'Освободите руки':p.vital.pressure!==undefined?'Рука занята · H':armPain(p)>=70?'Сильная травма руки':undefined,tool:label+' · '+at.condition+'%'}))
+  list.push(pick('road-front-remove','Снять лобовое стекло',12,()=>{const reason=removeRoadFrontGlass(w,id,v,revision,at.generation);if(reason)note(w,p,reason)},{manual:true,hands:2,tool:'Отвёртка · гаечный ключ · тот же предмет будет на земле',reason:v.locked?'Автомобиль заперт':p.carry.hands?'Освободите обе руки':!p.bag.tools_02||!p.bag.tools_04?'Нужны отвёртка и гаечный ключ':undefined}))
+ }
+ return list
+}
 /** Actual selected passenger pane; own seat may operate its own window, not
  * another row or vehicle. Outside operations remain exact timed context. */
 export function roadWindowOptions(w:World,id:string){
@@ -395,10 +408,10 @@ export function roomOptions(w:World,id:string){
    return pick('van-seat-'+seat,vanSeatLabel[seat]+' · '+name,0,()=>{if(!switchVanSeat(w,id,seat,generation))note(w,p,'Место изменилось · выберите снова')},{hands:0,manual:true,reason:switchVanSeatReason(w,id,seat)||undefined})
   })
  }
- if(p.track)return [...roadCargoOptions(w,id),...roadWindowOptions(w,id),...roadLockOptions(w,id),...roadDoorOptions(w,id)]
+ if(p.track)return [...roadCargoOptions(w,id),...roadWindowOptions(w,id),...roadFrontGlassOptions(w,id),...roadLockOptions(w,id),...roadDoorOptions(w,id)]
  const f=floorAt(w,p)
  const list=f?nearbyFixtures(w,p).flatMap(v=>fixtureOptions(w,id,f,v)):[]
- list.push(...clinicOptions(w,id),...roadCargoOptions(w,id),...roadWindowOptions(w,id),...roadLockOptions(w,id),...roadDoorOptions(w,id))
+ list.push(...clinicOptions(w,id),...roadCargoOptions(w,id),...roadWindowOptions(w,id),...roadFrontGlassOptions(w,id),...roadLockOptions(w,id),...roadDoorOptions(w,id))
  const van=w.sites[1],pane=reachableVanWindow(w,id),locked=vanLocked(w),reach=vanLockReach(w,id)
  if(reach){
   const generation=lockGeneration(w),pick=choice(w,p,{id:'workshop/van-lock/'+generation},'Замки фургона',pane?vanWindowPoint(w,pane):van)

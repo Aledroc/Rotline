@@ -2600,6 +2600,21 @@
       "id": "cartpart_01",
       "name": "Колесо тележки",
       "tag": "cartpart"
+    },
+    {
+      "id": "auto_21",
+      "name": "Лобовое стекло S",
+      "tag": "auto"
+    },
+    {
+      "id": "auto_22",
+      "name": "Лобовое стекло M",
+      "tag": "auto"
+    },
+    {
+      "id": "auto_23",
+      "name": "Лобовое стекло L",
+      "tag": "auto"
     }
   ]
 }

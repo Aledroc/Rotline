@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" stroke-linejoin="round" stroke-linecap="round">
+<g transform="matrix(1.68 .26 -.32 1.22 21 15)"><g id="auto_21_floor_shape"><g transform="translate(0 5)"><path d="M21 16L43 16Q46 17 47 21L56 44Q56 48 51 48H13Q8 48 8 44L17 21Q19 17 21 16Z" stroke="#1c2b31" stroke-width="2.4" fill="#303e46"/></g><path d="M21 16L43 16Q46 17 47 21L56 44Q56 48 51 48H13Q8 48 8 44L17 21Q19 17 21 16Z" stroke="#1c2b31" stroke-width="2.4" fill="#303e46"/></g>
+<g id="auto_21_floor_material"><path d="M23 20H41L51 43H13Z" stroke="#a6b6b8" stroke-width="1.3" fill="#5d929b"/><path d="M24 21H39L49 41L16 41Z" stroke="none" stroke-width="0" fill="#699ba2"/></g>
+<g id="auto_21_floor_function"><path d="M26 23L35 23M18 38L25 25" stroke="#e1e2ca" stroke-width="1.6" fill="none"/><path d="M17 44H47" stroke="#63727a" stroke-width="1.3" fill="none"/><rect x="24" y="44" width="4" height="2" rx="0" fill="#84bdb3" stroke="none" stroke-width="0"/></g>
+<circle id="auto_21_floor_grip" cx="32" cy="33" r=".2" fill="#303e46"/></g>
+</svg>
