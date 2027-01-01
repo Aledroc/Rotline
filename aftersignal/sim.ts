@@ -691,7 +691,7 @@ export function stepRoom(w:World,inputs:Map<string,Input>,detail?:SimDetail){
  }
 }
 export function tick(w:World,inputs:Map<string,Input>,detail?:SimDetail){
- const prepareStart=detail?performance.now():0
+ const prepareStart=detail?performance.now():0,prepareRev=detail?w.store?.rev??0:0
  const supplied=w.geo&&w.store?.equipment.power_15?advanceGenerator(w,w.power?loadWatts(w):0):false
  if(w.power&&!supplied){
  w.charge-=loadWatts(w)/(3000*.9)
@@ -702,15 +702,17 @@ export function tick(w:World,inputs:Map<string,Input>,detail?:SimDetail){
   if(w.cold===0)w.spoiled=true
  }
  w.t++
+ const serviceRev=detail?w.store?.rev??0:0
  if(w.geo&&w.store&&w.t%20===0){advanceVanExhaust(w);const fuelEmpty=advanceVanFuelLeak(w),feed=advanceVanFeed(w),overheat=advanceVanCooling(w),electrical=advanceVanElectrical(w),oil=advanceVanOil(w),lights=advanceVanHeadlights(w);if(fuelEmpty||feed||overheat||electrical||oil||lights)parkVan(w);for(const v of w.roadVehicles??[]){advanceRoadExhaust(w,v);const fuelEmpty=advanceRoadFuelLeak(v),feed=advanceRoadFeed(w,v),hot=advanceRoadCooling(w,v),oil=advanceRoadOil(w,v),electrical=v.driver&&advanceRoadElectrical(w,v),lights=advanceRoadHeadlights(w,v);if(fuelEmpty||feed||hot||oil||electrical||lights)parkRoad(v)}}
+ if(detail)detail.ledgerVehicleServiceRevAdds+=(w.store?.rev??0)-serviceRev
  advanceProjectiles(w)
  if(w.store&&w.t%20===0){const decayStart=detail?performance.now():0;decay(w);caravan(w);if(detail)detail.inventoryDecay+=performance.now()-decayStart}
  if(w.offers.length)w.offers=w.offers.filter(o=>o.until>w.t&&canGive(w,o.from,o.to,o.item))
  const campaignStart=detail?performance.now():0
  updateCampaign(w);w.events=w.events.filter(e=>w.t-e.t<8);emitRunningVehicleMotor(w)
  if(detail)detail.campaign+=performance.now()-campaignStart
- if(detail)detail.prepare+=performance.now()-prepareStart
- const playerStart=detail?performance.now():0
+ if(detail){detail.prepare+=performance.now()-prepareStart;detail.ledgerPrepareRevAdds+=(w.store?.rev??0)-prepareRev}
+ const playerStart=detail?performance.now():0,playersRev=detail?w.store?.rev??0:0
  let beltJobs:string[]|undefined
  for(const [id,d] of inputs){
  const p=w.players[id],road=roadSeat(w,id),car=w.driver===id||road?.seat===0,passenger=passengerSeat(w,id)!==undefined||!!road&&road.seat>0
@@ -824,7 +826,7 @@ export function tick(w:World,inputs:Map<string,Input>,detail?:SimDetail){
  const speed=(p.vital.drag?.7:d.quiet?.9:d.slow?1.7:p.carry.cart?2.45:sprint?cfg.run:p.bag.power_05?2.7:cfg.walk)*(ratio>1?.85:1)*(p.carry.cart?cartSpeedFactor(p.carry.cartCondition):1)
  const injured=p.body.some(z=>z.loss>=.5)
  const {x,y}=p
- const playerMoveStart=detail?performance.now():0
+ const playerMoveStart=detail?performance.now():0,vehicleMoveRev=detail&&car?w.store?.rev??0:0
  // move() itself immediately returns for zero input; do not scan the mob
  // list for a possible locked grasp unless movement can actually occur.
  if(road?.seat===0){
@@ -834,7 +836,7 @@ export function tick(w:World,inputs:Map<string,Input>,detail?:SimDetail){
  }else if(!passenger&&(d.x||d.y)&&!held(w,id))move(w,p,d,car?cfg.drive:speed*(injured?.75:1)*(leg>=45&&(p.support??0)<=w.t?.65:1)*(p.food<25&&p.bag.power_05?.9:1),car,d.tiles,p.carry.cart)
  const moving=!car&&!passenger&&(p.x!==x||p.y!==y)
  if(!passenger)trackProgress(w,id,x,y,car,sprint,d.slow)
- if(detail)detail.playerMove+=performance.now()-playerMoveStart
+ if(detail){detail.playerMove+=performance.now()-playerMoveStart;if(car)detail.ledgerVehicleMoveRevAdds+=(w.store?.rev??0)-vehicleMoveRev}
  if(p.aiming&&!p.swing&&!p.push&&!car){
   p.weaponYaw=turnToward(p.weaponYaw??p.motion.yaw,p.aimYaw??p.motion.yaw,weaponTurnStep)
   p.motion.yaw=p.weaponYaw
@@ -864,8 +866,8 @@ export function tick(w:World,inputs:Map<string,Input>,detail?:SimDetail){
  }
  stopTowPairs(w)
  if(beltJobs)for(const id of beltJobs)advanceVehicleBelt(w,id)
- if(detail)detail.players+=performance.now()-playerStart
- const mobStart=detail?performance.now():0
+ if(detail){detail.players+=performance.now()-playerStart;detail.ledgerPlayersRevAdds+=(w.store?.rev??0)-playersRev}
+ const mobStart=detail?performance.now():0,mobsRev=detail?w.store?.rev??0:0
  // The synchronous mob loop cannot add or remove a player; keep ordered actor references.
  // HP/online/driver conditions are still read for every body after each attack.
  const playerEntries=Object.entries(w.players)
@@ -978,13 +980,13 @@ export function tick(w:World,inputs:Map<string,Input>,detail?:SimDetail){
   if(w.t%20===0&&moved>.02)recordTrace(w,z)
  }
  }
- if(detail)detail.mobs+=performance.now()-mobStart
- const populationStart=detail?performance.now():0
+ if(detail){detail.mobs+=performance.now()-mobStart;detail.ledgerMobsRevAdds+=(w.store?.rev??0)-mobsRev}
+ const populationStart=detail?performance.now():0,populationRev=detail?w.store?.rev??0:0
  populationStep(w,inputs)
- if(detail)detail.population+=performance.now()-populationStart
- const lifeStart=detail?performance.now():0
+ if(detail){detail.population+=performance.now()-populationStart;detail.ledgerPopulationRevAdds+=(w.store?.rev??0)-populationRev}
+ const lifeStart=detail?performance.now():0,lifecycleRev=detail?w.store?.rev??0:0
  endOfLife(w)
- if(detail)detail.lifecycle+=performance.now()-lifeStart
+ if(detail){detail.lifecycle+=performance.now()-lifeStart;detail.ledgerLifecycleRevAdds+=(w.store?.rev??0)-lifecycleRev}
 }
 
 

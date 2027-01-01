@@ -38,3 +38,12 @@ test('SAVE · ordinary async checkpoint never overwrites newer critical save; co
   assert.deepEqual(readdirSync(root).sort(),['world.json','world.json.wal'])
  }finally{release();await writer.idle();rmSync(root,{recursive:true,force:true})}
 })
+
+test('profiling cause masks partition actual synchronous checkpoints without discarding combined reasons',async()=>{
+ const {checkpointBits,checkpointMask}=await import('../profiling/checkpoint-causes.ts')
+ const names=Object.keys(checkpointBits) as (keyof typeof checkpointBits)[]
+ for(let mask=0;mask<64;mask++){
+  const causes=Object.fromEntries(names.map(name=>[name,!!(mask&checkpointBits[name])])) as Record<keyof typeof checkpointBits,boolean>
+  assert.equal(checkpointMask(causes),mask)
+ }
+})

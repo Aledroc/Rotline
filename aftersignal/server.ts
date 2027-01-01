@@ -47,10 +47,12 @@ import {FrameFlow} from './network/frame-flow.ts'
 import {roomSnapshots} from './network/snapshots.ts'
 import {interestGroups,roomInterests,selectInterest,type InterestViewer} from './network/interest.ts'
 import {periodicCheckpoints} from './persistence/checkpoints.ts'
+import {checkpointMask} from './profiling/checkpoint-causes.ts'
 import {installSocketLeases,leaseOptions,defaultLease} from './network/socket-lease.ts'
 import {profileDecision,receiveProfileProof,rejectProof} from './network/profile-auth.ts'
 import type {ProfileAccess} from './network/profile-proof.ts'
 const profiler=createTickProfiler()
+const profileCauses=!!profiler&&process.env.ROTLINE_PROFILE_CAUSES==='1'
 const profileSim=process.env.ROTLINE_PROFILE_SIM==='1'
 // 0/omitted means no fixed admission cap. A host may impose a measured capacity.
 const roomCapacity=Number(process.env.ROTLINE_ROOM_LIMIT??0)
@@ -164,8 +166,9 @@ function commit(path:string){
  if(profiler)profiler.sample('serialize',performance.now()-started)
  const writing=profiler?performance.now():0
  writeFileSync(path+'.tmp',data,{flush:true})
+ const written=profileCauses?performance.now():0
  replaceSave(path)
- if(profiler)profiler.sample('write',performance.now()-writing)
+ if(profiler){const finished=performance.now();profiler.sample('write',finished-writing);if(profileCauses){profiler.sample('writeFlush',written-writing);profiler.sample('writeRename',finished-written)}}
 }
 function save(){
  checkpoints.invalidate()
@@ -405,6 +408,7 @@ function join(ws:import('ws').WebSocket,req:import('node:http').IncomingMessage,
 }
 function step(){
  if(!inputs.size)return
+ const dirtyBeforeStep=profileCauses&&dirty
  // A final parked vehicle pose/fuel is a durable gameplay boundary. Capture
  // before watchdog parking and flush only the transition, never driving ticks.
  const wasRolling=!!w.geo&&Math.abs(w.sites[1].speed??0)>0
@@ -435,9 +439,13 @@ function step(){
  }
  if(hadProjectiles||life!==w.settlement.changes||hasWork.some(p=>!p.job&&!p.packing&&!p.vital.job)||version!==w.store!.rev)dirty=true
  if(dirty){
+  const mask=profileCauses?checkpointMask({preexisting:dirtyBeforeStep,
+   parked:!!(wasRolling&&!w.sites[1].speed||rollingRoad?.some(v=>!v.speed)),
+   projectiles:hadProjectiles,life:life!==w.settlement.changes,
+   completedWork:hasWork.some(p=>!p.job&&!p.packing&&!p.vital.job),ledgerRevision:version!==w.store!.rev}):0
   const saveStart=profiler?performance.now():0
   save();dirty=false
-  if(profiler)profiler.sample('checkpoint',performance.now()-saveStart)
+  if(profiler){const elapsed=performance.now()-saveStart;profiler.sample('checkpoint',elapsed);if(profileCauses)profiler.sample(`checkpointSync.${mask}`,elapsed)}
  }else if(Math.floor(prev/20)!==Math.floor(w.t/20)){
   // Ordinary progress snapshot may flush off the event loop; WAL and critical
   // changes still synchronously commit above. Never remove WAL asynchronously.
@@ -447,6 +455,7 @@ function step(){
   checkpoints.schedule(data)
   if(profiler)profiler.sample('checkpoint',performance.now()-snapshotStart)
  }
+ if(profileCauses)profiler!.roomTick(w.t)
  const commonStart=profiler?performance.now():0
  const msg=commonFrame(w)
  let compactEnabled=false
