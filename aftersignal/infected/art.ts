@@ -3,7 +3,6 @@
  * the ordinary world depth queue. No rendering state is sent to the server. */
 import type {Mob} from '../sim.ts'
 import type {HitZone} from './body.ts'
-import type {HitPart} from './hit-pick.ts'
 import type {Form} from './forms.ts'
 import {appearanceOf} from './appearance.ts'
 import type {CorpseVisual} from './corpses.ts'
@@ -224,33 +223,15 @@ function offsets(p:Pose,j:Joint){
  return [j.head,lerp(j.chest,j.hip,.43),lerp(j.elbow[0],j.shoulder[0],.25),lerp(j.elbow[1],j.shoulder[1],.25),j.knee[0],j.knee[1]]
 }
 const zones:HitZone[]=['head','torso','leftArm','rightArm','leftLeg','rightLeg']
-function nativeParts(p:Pose):HitPart[]{
- const j=joints(p),points=offsets(p,j),r=[.38,.42,.23,.23,.21,.21],size=Math.max(.7,1-p.ground/8)
- return zones.map((zone,i)=>({zone,x:points[i][0]/20,y:points[i][1]/20,r:r[i]*size}))
-}
-/** Focused exhaustive proof only; not imported by the production renderer.
- * Shape frame/outfit/wounds share these same actual joint equations. */
-export function proveNativePartBounds(){
- let left=Infinity,right=-Infinity,top=Infinity,bottom=-Infinity,poses=0
- for(const form of Object.keys(style) as Form[]){
-  const shape=kit({form,appearanceForm:form,x:0,y:0,hp:100,cool:0},0)
-  for(let dir=0;dir<8;dir++)for(let phase=0;phase<8;phase++)for(let gait=0;gait<3;gait++)
-   for(let ground=0;ground<5;ground++)for(let reach=0;reach<4;reach++)for(const call of [false,true]){
-    const p={shape,dir,phase,gait,ground,reach,call,attack:false,wound:0,private:false};poses++
-    for(const z of nativeParts(p)){left=Math.min(left,z.x-z.r);right=Math.max(right,z.x+z.r);top=Math.min(top,z.y-z.r);bottom=Math.max(bottom,z.y+z.r)}
-   }
- }
- return {left,right,top,bottom,poses}
-}
-type Tile={image:HTMLCanvasElement|OffscreenCanvas,j:Joint}
-export function infectedRenderer(reuseActiveTiles=true,diagnose=false){
- let activeMisses=0,activeCreates=0,activeReuses=0,activePaints=0
+type Tile={image:HTMLCanvasElement|OffscreenCanvas,j:Joint,phase?:number}
+const phaseClasses=[0,1,2,1,0,5,6,5] as const
+export function infectedRenderer(reuseActiveTiles=true,diagnose=false,canonicalPhase=true){
+ let activeMisses=0,activeCreates=0,activeReuses=0,activePaints=0,phaseAliasHits=0
  let tracks=new Map<string,Motion>(),current=new WeakMap<Mob,Motion>(),prevTick=-1
  const frames=new Map<string,Tile>(),remainsFrames=new Map<string,Tile>()
- let partCache=new WeakMap<Mob,{t:number,camera:number,parts:HitPart[]}>()
  const remainMax=128,collapseTicks=8
  let falls=new Set<string>(),remainsBuilds=0
- function reset(){tracks.clear();current=new WeakMap();partCache=new WeakMap();prevTick=-1;falls.clear()}
+ function reset(){tracks.clear();current=new WeakMap();prevTick=-1;falls.clear()}
  /** A disappearing live member never implies death. A collapse requires both
   * the explicit persisted death record and a recent previously observed actor. */
  function observeCorpses(bodies:CorpseVisual[],t:number){
@@ -272,7 +253,7 @@ export function infectedRenderer(reuseActiveTiles=true,diagnose=false){
    const v={x:m.x,y:m.y,level,t,seed,travel,speed:clean&&dt>0?dist*20/dt:clean?last!.speed:0,yaw:clean&&dist>.0005?Math.atan2(dy,dx):clean?last!.yaw:(seed%8)*Math.PI/4}
    next.set(key,v);fresh.set(m,v)
   }
-  tracks=next;current=fresh;partCache=new WeakMap();prevTick=t
+  tracks=next;current=fresh;prevTick=t
  }
  function get(m:Mob,t:number,camera:number,privacy:boolean){
   const v=current.get(m)
@@ -280,9 +261,10 @@ export function infectedRenderer(reuseActiveTiles=true,diagnose=false){
   return pose(m,v,t,camera,privacy)
  }
  function tile(p:Pose){
-  const sh=p.shape,key=[sh.form,sh.outfit,sh.coat,sh.scar,p.dir,p.phase,p.gait,p.ground,p.reach,+p.call,+p.attack,p.wound,+(p.private&&p.wound>0)].join('|')
+  const sh=p.shape,phase=canonicalPhase&&p.gait?(phaseClasses[p.phase]??p.phase):p.phase
+  const key=[sh.form,sh.outfit,sh.coat,sh.scar,p.dir,phase,p.gait,p.ground,p.reach,+p.call,+p.attack,p.wound,+(p.private&&p.wound>0)].join('|')
   let b=frames.get(key)
-  if(b){return b}
+  if(b){if(diagnose&&b.phase!==p.phase)phaseAliasHits++;return b}
   if(diagnose)activeMisses++
   const oldest=frames.size>=cacheMax?frames.keys().next().value:undefined
   const evicted=oldest!==undefined&&reuseActiveTiles?frames.get(oldest):undefined
@@ -299,7 +281,7 @@ export function infectedRenderer(reuseActiveTiles=true,diagnose=false){
   if(reuse){reusableContext!.reset!();if(diagnose)activeReuses++}
   else if(diagnose)activeCreates++
   g.scale(density,density);g.translate(pivotX,pivotY);g.lineJoin='round';g.lineCap='round';inkBody(g,p,j)
-  b={image,j}
+  b={image,j,phase:p.phase}
   if(oldest!==undefined)frames.delete(oldest)
   frames.set(key,b);return b
  }
@@ -311,7 +293,7 @@ export function infectedRenderer(reuseActiveTiles=true,diagnose=false){
   c.ellipse(0,0,(p.shape.form==='heavy'?9:7)+p.ground,3.3+p.ground*.25,0,0,TAU);c.fill()
   c.drawImage(b.image,-pivotX,-pivotY,cell,cell)
   if(p.call){
-   const [hx,hy]=b.j.head;c.strokeStyle='#e4b976';c.lineWidth=1.15
+   const [hx,hy]=(b.phase===p.phase?b.j:joints(p)).head;c.strokeStyle='#e4b976';c.lineWidth=1.15
    c.beginPath();c.arc(hx,hy,7.8,Math.PI*1.1,Math.PI*1.88);c.stroke()
   }
   c.restore()
@@ -358,19 +340,43 @@ export function infectedRenderer(reuseActiveTiles=true,diagnose=false){
   const size=cell*k/20
   c.drawImage(tile.image,x-size/2,y-size/2,size,size)
  }
- function activeStats(){return {cached:frames.size,capacity:cacheMax,misses:activeMisses,created:activeCreates,reused:activeReuses,painted:activePaints}}
+ function activeStats(){return {cached:frames.size,capacity:cacheMax,misses:activeMisses,created:activeCreates,reused:activeReuses,painted:activePaints,phaseAliasHits}}
  function corpseStats(){return {cached:remainsFrames.size,created:remainsBuilds,collapsing:falls.size}}
  /** Match visible anatomy, especially a prone body or a north-facing left
   * arm. The server still owns damage and reach; offsets are only UI metres. */
- function parts(m:Mob,t:number,camera:number,memo=true){
-  const cached=memo?partCache.get(m):undefined
-  if(cached&&cached.t===t&&cached.camera===camera)return cached.parts
+ function parts(m:Mob,t:number,camera:number){
   const p=get(m,t,camera,false);if(!p)return []
-  const parts=nativeParts(p)
-  if(memo)partCache.set(m,{t,camera,parts})
-  return parts
+  const j=joints(p),points=offsets(p,j),r=[.38,.42,.23,.23,.21,.21],size=Math.max(.7,1-p.ground/8)
+  return zones.map((zone,i)=>({zone,x:points[i][0]/20,y:points[i][1]/20,r:r[i]*size}))
  }
  return {observe,observeCorpses,paint,paintMask,paintCorpse,parts,reset,corpseStats,activeStats}
 }
 
 
+
+/** Focused native RGBA proof for the complete discrete joint state grid
+ * affected by the visual phase alias. Real Canvas, isolated test poses.
+ * All outfit/wound/scar/privacy/attack states are exercised in rotation;
+ * those vary ink only, never the underlying sine dependency. */
+export function proveNativePhasePixels(){
+ const images=[new OffscreenCanvas(cell*density,cell*density),new OffscreenCanvas(cell*density,cell*density)]
+ const contexts=images.map(v=>v.getContext('2d',{willReadFrequently:true})!)
+ const forms=Object.keys(style) as Form[],outfits:Mob['origin'][]=['resident','shopper','medical','patient','technician','officer','visitor']
+ let comparisons=0,pixels=0
+ const covered={forms:new Set<string>(),outfits:new Set<string>(),wounds:new Set<number>(),ground:new Set<number>(),reach:new Set<number>(),private:new Set<boolean>(),attack:new Set<boolean>(),scar:new Set<number>()}
+ function raster(p:Pose,index:number){
+  const g=contexts[index] as OffscreenCanvasRenderingContext2D&{reset:()=>void};g.reset();g.scale(density,density);g.translate(pivotX,pivotY);g.lineJoin='round';g.lineCap='round';inkBody(g,p,joints(p))
+  const data=g.getImageData(0,0,cell*density,cell*density).data
+  return new Uint32Array(data.buffer,data.byteOffset,data.byteLength/4)
+ }
+ for(const form of forms)for(let dir=0;dir<8;dir++)for(let gait=1;gait<=2;gait++)for(let ground=0;ground<5;ground++)
+  for(let reach=0;reach<4;reach++)for(const call of [false,true])for(const [a,b] of [[0,4],[1,3],[5,7]]){
+   const variant=comparisons,origin=outfits[variant%outfits.length],scar=Math.floor(variant/7)%2,wound=variant%81,privacy=Math.floor(variant/81)%2===1,attack=Math.floor(variant/162)%2===1
+   const shape=kit({form,appearanceForm:form,origin,x:0,y:0,hp:100,cool:0},scar)
+   const common={shape,dir,gait,ground,reach,call,attack,wound,private:privacy}
+   const x=raster({...common,phase:a},0),y=raster({...common,phase:b},1)
+   for(let i=0;i<x.length;i++){if(x[i]!==y[i])return {same:false,comparisons,pixels,form,origin,scar,wound,privacy,attack,dir,gait,ground,reach,call,a,b,pixel:i,old:x[i],alias:y[i]};pixels++}
+   comparisons++;covered.forms.add(form);covered.outfits.add(shape.outfit);covered.wounds.add(wound);covered.ground.add(ground);covered.reach.add(reach);covered.private.add(privacy);covered.attack.add(attack);covered.scar.add(scar)
+  }
+ return {same:true,comparisons,pixels,coverage:Object.fromEntries(Object.entries(covered).map(([k,v])=>[k,v.size]))}
+}
