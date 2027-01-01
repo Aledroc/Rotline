@@ -1,4 +1,6 @@
 import type {VanWindowSide} from '../worldgen/van-windows.ts'
+import type {RoadElectricalInstalled} from '../worldgen/road-electrical.ts'
+import type {RoadElectricalServiceView} from './road-electrical-service.ts'
 import type {WheelSlot} from '../worldgen/van-wheels.ts'
 import type {VanWorkshopView} from './van-workshop-view.ts'
 import type {Position} from '../worldgen/scene.ts'
@@ -29,7 +31,7 @@ export type Ledger={
  version:number,serial:number,rev:number,seed:string,roots:Record<string,Root>,items:Record<string,Thing>,
  searched:Record<string,string[]>,receipts:Record<string,Receipt[]>,equipment:Record<string,string>,
  history:Record<string,string>,market?:{arrival:number,cash:number,trades:number,relation:number},van:{locked?:boolean,lockGeneration?:number,hoodOpen?:boolean,hoodGeneration?:number,tyre:'S'|'M'|'L',wheels?:Record<WheelSlot,string>,wheelGeneration?:Record<WheelSlot,number>,wheelMin?:number,wheelWear?:number,brakeGeneration?:number,brakeWear?:number,fuel:number,fuelRemainder?:number,diesel:number,oil:number,oilRemainder?:number,engineCondition?:number,frontBody?:number,windows?:Record<VanWindowSide,string>,windowOpen?:Record<VanWindowSide,boolean>,windowGeneration?:Record<VanWindowSide,number>,oilLocked?:boolean,coolant:number,engineTemp?:number,heatLocked?:boolean,electricalLocked?:boolean,service:number,tow:boolean},
- refrigerators?:Record<string,ColdMount>,plots?:Plot[],
+ roadElectrical?:Record<string,RoadElectricalInstalled>,refrigerators?:Record<string,ColdMount>,plots?:Plot[],
  spots?:Array<Position & {kind:string,until:number}>,
  base:{comfort:number,heat:number,wire:number,defence:number,crops:number,tended:number,water:number,log:string[]}
 }
@@ -66,7 +68,7 @@ export type GroundItem=Position & {id:string,definitionId:string,count:number,ca
 export type InventoryView={
  sizes:Record<string,{massG:number,volumeMl:number,useMs?:number,info?:string[]}>,rev:number,roots:Root[],items:Thing[],near:GroundItem[],carry:Carry,personal:string[],money:number,
  quotes?:Record<string,{value:number,buy:boolean}>,trader?:number,
- workshop?:VanWorkshopView,craftHeat?:boolean,work?:{start:number,until:number,label:string,commandId:string},pinned:string[],alerts:string[],
+ workshop?:VanWorkshopView,roadService?:RoadElectricalServiceView,craftHeat?:boolean,work?:{start:number,until:number,label:string,commandId:string},pinned:string[],alerts:string[],
  contacts:{id:string,rev:number,label:string,ms:number,reason?:string,section?:number,break?:boolean,vehicle?:true}[]
 }
 

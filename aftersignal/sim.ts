@@ -1,3 +1,4 @@
+import {advanceRoadElectrical} from './worldgen/road-electrical.ts'
 import {bedAt} from './inventory/bedding-shape.ts'
 import {vanHoodPrompt,quickHoodOpenToken,quickHoodCloseToken,anyHoodToken} from './inventory/van-hood.ts'
 import {tentAt} from './inventory/tent-shape.ts'
@@ -673,7 +674,7 @@ export function tick(w:World,inputs:Map<string,Input>,detail?:SimDetail){
   if(w.cold===0)w.spoiled=true
  }
  w.t++
- if(w.geo&&w.store&&w.t%20===0){const overheat=advanceVanCooling(w),electrical=advanceVanElectrical(w),oil=advanceVanOil(w);if(overheat||electrical||oil)parkVan(w)}
+ if(w.geo&&w.store&&w.t%20===0){const overheat=advanceVanCooling(w),electrical=advanceVanElectrical(w),oil=advanceVanOil(w);if(overheat||electrical||oil)parkVan(w);for(const v of w.roadVehicles??[])if(v.driver&&advanceRoadElectrical(w,v))parkRoad(v)}
  advanceProjectiles(w)
  if(w.store&&w.t%20===0){const decayStart=detail?performance.now():0;decay(w);caravan(w);if(detail)detail.inventoryDecay+=performance.now()-decayStart}
  if(w.offers.length)w.offers=w.offers.filter(o=>o.until>w.t&&canGive(w,o.from,o.to,o.item))

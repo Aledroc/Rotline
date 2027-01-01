@@ -1,3 +1,4 @@
+import {initializeRoadElectrical,roadStartupReason,drawRoadStartup} from './road-electrical.ts'
 import {closeRoadCargo,roadCargoRear} from '../inventory/road-cargo.ts'
 import {around,stream,byId} from './spatial.ts'
 import type {Road} from './roads.ts'
@@ -110,7 +111,7 @@ export function spawnRoadVehicles(w:World,scene:Scene,requested=roadParkingTarge
   }
   if(!found&&kinds.length===1)break
  }
- if(parked.length)w.roadVehicles=parked
+ if(parked.length){w.roadVehicles=parked;if(w.store)initializeRoadElectrical(w)}
 }
 export function nearRoadVehicle(w:World,id:string){
  const p=w.players[id],seat=roadSeat(w,id);if(seat)return seat.vehicle
@@ -126,11 +127,12 @@ function boardingReason(w:World,id:string,v:RoadVehicle,seat:number|undefined){
  if(roadSeatOccupant(v,seat))return 'Это место занято'
  if(seat===0&&!v.fuelMl)return 'Нет топлива'
  if(seat===0&&!v.condition)return 'Двигатель не работает'
+ if(seat===0){const fault=roadStartupReason(w,v);if(fault)return fault}
  return ''
 }
 export function boardRoad(w:World,id:string,v:RoadVehicle,seat:number,revision:number){
  if(!w.roadVehicles?.includes(v)||v.revision!==revision||boardingReason(w,id,v,seat))return false
- if(seat===0)closeRoadCargo(w,v)
+ if(seat===0){if(!drawRoadStartup(w,v))return false;delete v.electricalLocked;closeRoadCargo(w,v)}
  setRoadSeat(v,seat,id);if(seat===0)v.speed=0
  v.revision++;const p=w.players[id];Object.assign(p,position(v));p.aiming=false;p.motion.pace=0;p.motion.quiet=false
  return true
@@ -161,7 +163,7 @@ export function leaveRoad(w:World,id:string,forced=false){
  const seat=roadSeat(w,id);if(!seat)return false
  const v=seat.vehicle;if(!forced&&Math.abs(v.speed)>.05)return false
  const p=w.players[id],q=roadExitPoint(w,id);if(!forced&&(!q||!p))return false
- parkRoad(v);if(p)Object.assign(p,q??position(v));setRoadSeat(v,seat.seat,'');v.revision++
+ parkRoad(v);if(p)Object.assign(p,q??position(v));setRoadSeat(v,seat.seat,'');if(seat.seat===0)delete v.electricalLocked;v.revision++
  return true
 }
 export function roadInteraction(w:World,id:string):(PrimaryTicket&{run:()=>unknown})|undefined{
@@ -202,11 +204,11 @@ export function restoreRoadVehicles(w:World,scene?:Scene){
  for(const v of w.roadVehicles){
   if(!validRoadKind(v.kind)||v.cargoOpen!==undefined&&v.cargoOpen!==true)throw Error('Неизвестный тип автомобиля '+v.kind)
   const model=roadPrototype(v.kind),bounds=model.bounds,rear=model.seats.length-2
-  if(typeof v.id!=='string'||!new RegExp('^road/'+v.kind+'/[1-9][0-9]?$').test(v.id)||ids.has(v.id)||![v.x,v.y,v.yaw,v.speed,v.condition,v.fuelMl,v.revision].every(Number.isFinite)||!onMap(scene,v,radius(v))||v.level!==0||!Number.isSafeInteger(v.revision)||v.revision<0||!Number.isInteger(v.condition)||v.condition<0||v.condition>100||!Number.isInteger(v.fuelMl)||v.fuelMl<0||v.fuelMl>model.tank||v.fuelRemainder!==undefined&&(!Number.isFinite(v.fuelRemainder)||v.fuelRemainder<0||v.fuelRemainder>=1)||typeof v.driver!=='string'||typeof v.passenger!=='string'||rear>0&&(!Array.isArray(v.rearPassengers)||v.rearPassengers.length!==rear||!v.rearPassengers.every(id=>typeof id==='string'))||rear===0&&v.rearPassengers!==undefined)throw Error('Повреждён транспорт '+v.id)
+  if(typeof v.id!=='string'||!new RegExp('^road/'+v.kind+'/[1-9][0-9]?$').test(v.id)||ids.has(v.id)||![v.x,v.y,v.yaw,v.speed,v.condition,v.fuelMl,v.revision].every(Number.isFinite)||!onMap(scene,v,radius(v))||v.level!==0||!Number.isSafeInteger(v.revision)||v.revision<0||!Number.isInteger(v.condition)||v.condition<0||v.condition>100||!Number.isInteger(v.fuelMl)||v.fuelMl<0||v.fuelMl>model.tank||v.fuelRemainder!==undefined&&(!Number.isFinite(v.fuelRemainder)||v.fuelRemainder<0||v.fuelRemainder>=1)||v.electricalLocked!==undefined&&v.electricalLocked!==true||typeof v.driver!=='string'||typeof v.passenger!=='string'||rear>0&&(!Array.isArray(v.rearPassengers)||v.rearPassengers.length!==rear||!v.rearPassengers.every(id=>typeof id==='string'))||rear===0&&v.rearPassengers!==undefined)throw Error('Повреждён транспорт '+v.id)
   if(v.track){const lane=streetsOf(scene).byLane.get(v.track.lane);if(!lane||!Number.isFinite(v.track.deck)||!vanFitsLane(v,lane,model.physics))throw Error('Повреждён уровень автомобиля')}
   else if(carObstruction(scene,v,{x:Math.cos(v.yaw),y:Math.sin(v.yaw)},roadBounds(v).halfLength,roadBounds(v).halfWidth))throw Error('Автомобиль внутри препятствия')
   if(hullOverlap(v,bounds,w.sites[1],vanPhysics)||checked.some(a=>hullOverlap(v,bounds,a,roadBounds(a))))throw Error('Перекрываются сохранённые автомобили')
-  checked.push(v);ids.add(v.id);if(v.yaw< -Math.PI||v.yaw>Math.PI)v.yaw=normalizeYaw(v.yaw);parkRoad(v)
+  checked.push(v);ids.add(v.id);if(v.yaw< -Math.PI||v.yaw>Math.PI)v.yaw=normalizeYaw(v.yaw);parkRoad(v);delete v.electricalLocked;delete v.electrical
   for(const id of roadSeats(v))if(id){if(!Object.hasOwn(w.players,id)||actors.has(id)||w.driver===id||w.vanPassengers?.includes(id))throw Error('Повреждены места автомобиля');actors.add(id)}
  }
  for(const id of actors)leaveRoad(w,id,true)

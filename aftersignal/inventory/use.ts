@@ -1,3 +1,4 @@
+import {roadElectricalOption,serviceRoadElectrical} from './road-electrical-service.ts'
 import type {World} from '../sim.ts'
 import type {Thing,Request} from './model.ts'
 import {definition} from './catalog.ts'
@@ -55,6 +56,7 @@ function effect(w:World,id:string,v:Thing,other:Thing|undefined,c:Request){
 export function applyItem(w:World,id:string,v:Thing,other:Thing|undefined,c:Request){
  const p=w.players[id],s=w.store!
  const name=actionName(v),last=p.notes?.at(-1)
+ if(roadElectricalOption(c.option)){const code=serviceRoadElectrical(w,id,v,c.option);return {code,message:code?undefined:'Пусковые узлы автомобиля обслужены'}}
  if(c.option==='van-body-service'){const code=serviceVanFront(w,id,v);return {code,message:code?undefined:'Кузов восстановлен · израсходован металл и крепёж'}}
  if(c.option==='van-engine-service'){const code=serviceVanEngine(w,id,v);return {code,message:code?undefined:'Двигатель обслужен · израсходованы прокладка, смазка и масло'}}
  if(c.option==='bed-add'){const code=attachBed(w,id,v,other);return {code,message:code?undefined:'Добавлено к настоящей постели'}}

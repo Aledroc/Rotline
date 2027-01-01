@@ -1,3 +1,4 @@
+import {roadElectricalRead} from '../worldgen/road-electrical.ts'
 import {vanStatus} from '../worldgen/van-resources.ts'
 import {audible} from '../sound/propagation.ts'
 import type {MotionGrant} from '../network/local-prediction.ts'
@@ -55,7 +56,7 @@ export function commonFrame(w:World,groupOwnerRoots=true){
    packing:packing?{label:packing.label,start:packing.start,until:packing.until}:undefined}]
  }))
  const trades=offers.map(({instance,itemRev,...proposal})=>proposal)
- return JSON.stringify({...state,...(roadVehicles?{roadVehicles:roadVehicles.map(({fuelRemainder,...v})=>v)}:{}),vehicleStatus:vanStatus(w),mobs:mobs.map(({heard,heardSeq,sight,lootRoot,populationGroup,populationSlot,remoteGoal,remoteConsumed,rushReady,callReady,doorAttack,grasp,...mob})=>({...mob,...(doorAttack?{bashing:true}:{}),...(grasp?{grab:{target:grasp.target,locked:grasp.lockedAt!==undefined}}:{})})),noise:{x:0,y:0,end:0},settlement:{debt:settlement.debt},dead:dead.filter(b=>!b.down&&!b.converted),players:roster,offers:trades}).slice(0,-1)
+ return JSON.stringify({...state,...(roadVehicles?{roadVehicles:roadVehicles.map(v=>{const {fuelRemainder,electrical:_,...state}=v,wear=roadElectricalRead(w,v);return {...state,...(wear?{electrical:wear}:{})}})}:{}),vehicleStatus:vanStatus(w),mobs:mobs.map(({heard,heardSeq,sight,lootRoot,populationGroup,populationSlot,remoteGoal,remoteConsumed,rushReady,callReady,doorAttack,grasp,...mob})=>({...mob,...(doorAttack?{bashing:true}:{}),...(grasp?{grab:{target:grasp.target,locked:grasp.lockedAt!==undefined}}:{})})),noise:{x:0,y:0,end:0},settlement:{debt:settlement.debt},dead:dead.filter(b=>!b.down&&!b.converted),players:roster,offers:trades}).slice(0,-1)
 }
 export function worldFrame(w:World,id:string,base=commonFrame(w),ack?:number,roomCapacity?:number,motion?:MotionGrant){
  const actor=w.players[id]
