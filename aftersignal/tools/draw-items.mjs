@@ -2,7 +2,6 @@
 import {createHash} from 'node:crypto'
 import {readFileSync,writeFileSync,mkdirSync} from 'node:fs'
 import {dirname} from 'node:path'
-import {createCanvas,loadImage} from '@napi-rs/canvas'
 import {catalog} from '../inventory/catalog.ts'
 
 const ink='#1c2b31',dark='#303e46',steel='#63727a',rim='#a6b6b8',white='#e1e2ca',amber='#e4a044',sun='#ffe2a0'
@@ -18,6 +17,32 @@ const repeat=(n,fn)=>Array.from({length:n},(_,i)=>fn(i)).join('')
 const three=(shape,mat,detail)=>[shape,mat,detail]
 const bands=(x,y,w,h,color)=>F('M'+x+' '+y+'h'+w+'v'+h+'h-'+w+'z',color)
 const medic=(x,y,k=1)=>G('translate('+x+' '+y+') scale('+k+')',F('M-7 -7H-2V7H-7ZM2 -7H7V7H2Z',white))
+// Folded photovoltaic suitcase, matched to the actual six-by-four native
+// deployed panel (one three-by-four half visible), metal perimeter, hinges
+// and transport handle. Same blue-grey cell palette as solar-art.ts.
+function solarModule(){
+ return three(
+  R(11,12,44,45,2,'#50605a',ink,2.2)+P('M21 13V8L24 5H40L43 8V13H38V10H26V13Z',steel,ink,1.8)+R(7,15,45,40,2,'#899d99',ink,2.4),
+  R(10,18,39,34,1,'#243b43',ink,1.1)+repeat(12,i=>R(11+(i%3)*12.6,19+Math.floor(i/3)*8.15,11.8,7.35,.45,['#284953','#315663','#2c4f60'][(Math.floor(i/3)+i%3)%3],ink,.6))+L('M9 17H48M9 52H48',rim,1),
+  repeat(12,i=>L('M'+(12+(i%3)*12.6)+' '+(20.3+Math.floor(i/3)*8.15)+'h9.5','#798f9c',.48))+R(51,21,5,9,.7,dark,ink,1)+R(51,41,5,9,.7,dark,ink,1)+L('M54 31V39M25 7H39',rim,.85)
+ )
+}
+// Portable manual filter with recognizable real pump silhouette, detachable
+// hose and outlet. The cartridge below shares its head/gasket material.
+function waterFilter(){
+ return three(
+  L('M25 49Q8 51 9 38V32',ink,5.5)+L('M42 25Q56 24 56 34V36',ink,5)+R(23,19,21,38,4,'#537983',ink,2.2)+R(21,19,25,8,2,dark,ink,1.9)+R(29,9,8,12,1,steel,ink,1.4)+R(21,5,24,7,2,dark,ink,1.8),
+  L('M25 49Q8 51 9 38V32',steel,2.8)+L('M42 25Q56 24 56 34V36',rim,2.3)+R(26,28,15,18,1,'#85a9a7',ink,1.1)+L('M28 30V43M33 30V43M38 30V43','#426260',1.25)+R(23,48,21,6,1,'#315663',ink,1.1)+L('M22 22H44M23 7H43',rim,.9),
+  R(6,27,6,10,1,'#63727a',ink,1.2)+L('M7 29H11M7 32H11M7 35H11',ink,.65)+R(53,34,6,5,1,'#899d99',ink,1)+C(38,51,1.8,mint,ink,.8)+L('M25 28V46','#bdd4c6',1.2)
+ )
+}
+function waterCartridge(){
+ return three(
+  P('M21 15Q21 10 32 10Q43 10 43 15L43 51Q43 57 32 57Q21 57 21 51Z','#d4d7c9',ink,2.2)+P('M19 48H45V53Q45 57 32 59Q19 57 19 53Z','#315663',ink,1.8),
+  P('M20 17Q20 11 32 11Q44 11 44 17V21Q32 26 20 21Z','#637b7d',ink,1.3)+P('M20 17Q32 22 44 17', '#899d99',ink,1.0)+P('M25 15Q25 12 32 12Q39 12 39 15Q39 18 32 18Q25 18 25 15Z',ink,'#a6b6b8',1)+repeat(7,i=>L('M'+(23+i*3)+' 24V47','#899d99',1.15))+L('M23 23V45','#f1e8c9',1.2),
+  L('M21 21Q32 26 43 21M21 47Q32 51 43 47',dark,2)+L('M23 53Q32 57 41 53',mint,1.2)+L('M25 19Q32 21 39 19',rim,.85)
+ )
+}
 function battery(starter){
  return starter?three(
   P('M7 23L13 16H55L58 21V50L53 55H7Z',dark,ink,2.4)+R(11,10,9,10,1,rim)+R(44,10,9,10,1,rim),
@@ -314,6 +339,9 @@ function resize(shape,k,x=0){
 }
 export function layers(d){
  const n=d.number,id=d.id,tag=d.tag,color=colors[(n-1)%colors.length]
+ if(id==='power_16')return solarModule()
+ if(id==='camp_08')return waterFilter()
+ if(id==='camp_09')return waterCartridge()
  if(id==='camp_15')return three(P('M13 16Q32 6 51 16V52Q32 62 13 52Z','#5d7777',ink,2.4),P('M13 16Q32 7 51 16Q32 27 13 16Z','#a7b3a5',ink,1.3)+L('M14 30Q32 39 50 30M14 45Q32 54 50 45','#354b4c',3)+L('M19 24V44','#8ba499',2.2),R(27,10,10,6,2,steel)+L('M46 47V52H56V56',steel,4)+R(49,46,8,4,1,amber))
  if(tag==='auto'&&n>=21&&n<=23){
   // Native laminated windshields in three real compatibility sizes: a wide
@@ -415,6 +443,7 @@ export function vector(d,pose){
   '<circle id="'+key+'_grip" cx="32" cy="33" r=".2" fill="'+dark+'"/></g>\n</svg>'
 }
 async function proofs(items,output){
+ const {createCanvas,loadImage}=await import('@napi-rs/canvas')
  const tile=90,width=Math.min(10,items.length),h=Math.ceil(items.length/width)
  const sheet=createCanvas(width*tile,2*h*tile),c=sheet.getContext('2d')
  for(const [j,d] of items.entries())for(const [i,name] of ['icon','floor'].entries()){
