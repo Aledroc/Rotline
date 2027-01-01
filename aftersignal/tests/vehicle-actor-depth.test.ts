@@ -3,8 +3,7 @@ import assert from 'node:assert/strict'
 import {createCanvas} from '@napi-rs/canvas'
 import {orientedBox} from '../worldgen/shape.ts'
 import {vehicleActorLayer,foregroundActor,nearestHullEdge,addVehicleActorMask,vehicleActorCompositor} from '../vehicle-actor-depth.ts'
-const asCanvas=(c:ReturnType<typeof createCanvas>)=>c as unknown as HTMLCanvasElement
-const asContext=(c:ReturnType<typeof createCanvas>)=>c.getContext('2d') as unknown as CanvasRenderingContext2D
+const asCanvas=(c:unknown)=>c as HTMLCanvasElement
 test('Actual local oriented hull edge correct in every camera and yaw; near nose bug only where earlier actor is actually foreground',()=>{
  let bugs=0,behind=0
  for(let angle=0;angle<4;angle++)for(const yaw of [0,.37,Math.PI/4,Math.PI/2,2.1]){
@@ -20,7 +19,7 @@ test('Actual local oriented hull edge correct in every camera and yaw; near nose
  assert.ok(bugs>=20&&behind>=20,`actual false global depth cases ${bugs}, true behind ${behind}`)
 })
 test('Single bounded reused bitmap preserves previous scene incl foreground wall pixels; no-mask exact and no broad repaint',()=>{
- const canvas=createCanvas(300,220),g=asContext(canvas),project=(x:number,y:number,h=0)=>[150+35*(x+y),150+17.5*(x-y)-35*h],p={x:0,y:0,level:0},layer=vehicleActorLayer(orientedBox(p,{x:1,y:0},2.4,1.04),p,project,35,2.4,1.04,1.46)
+ const canvas=createCanvas(300,220),g=canvas.getContext('2d') as unknown as CanvasRenderingContext2D,project=(x:number,y:number,h=0)=>[150+35*(x+y),150+17.5*(x-y)-35*h],p={x:0,y:0,level:0},layer=vehicleActorLayer(orientedBox(p,{x:1,y:0},2.4,1.04),p,project,35,2.4,1.04,1.46)
  let made=0;const comp=vehicleActorCompositor(()=>{made++;return asCanvas(createCanvas(1,1))})
  const fill=(c:CanvasRenderingContext2D)=>{c.fillStyle='#748899';c.fillRect(60,40,170,135)},background=()=>{g.fillStyle='#303638';g.fillRect(0,0,300,220)}
  background();fill(g);const original=g.getImageData(0,0,300,220).data
