@@ -5,7 +5,7 @@ function storage(){const data=new Map<string,string>();return {getItem:(k:string
 test('physical remapping preserves canonical gameplay, reserved input and explicit conflict swaps',()=>{
  const s=storage(),a=inputBindings('a',s)
  assert.deepEqual(a.snapshot(),defaultLayout())
- for(const key of ['Escape','F1','F2','F4','KeyQ','KeyR','Space','Tab','ControlLeft','AltLeft','Digit1'])assert.equal(a.assign('KeyE',key).kind,'invalid')
+ for(const key of ['Escape','F1','F2','F4','KeyR','Space','Tab','ControlLeft','AltLeft','Digit1'])assert.equal(a.assign('KeyE',key).kind,'invalid')
  assert.equal(a.assign('KeyI','KeyD').kind,'invalid','inventory D split is fixed inside its panel')
  assert.equal(a.assign('KeyE','ArrowUp').kind,'invalid')
  assert.equal(a.assign('KeyC','ShiftRight').kind,'invalid')
@@ -44,3 +44,24 @@ test('untrusted malformed/duplicate local preferences fall back; all authored hi
  assert.deepEqual(inputBindings('broken',s).snapshot(),defaultLayout())
 })
 
+
+// Secondary controls participate in one exact physical map; old defaults and
+// native reserved UI keys cannot silently become a second gameplay binding.
+test('v1 preferences migrate without losing prior assignments; five secondary actions have exact canonical keys and visible hints',()=>{
+ const s=storage(),v1={...defaultLayout(),KeyE:'KeyK',KeyW:'ArrowUp'}
+ for(const a of ['KeyV','KeyQ','KeyX','KeyF','Space'] as const)delete (v1 as Partial<typeof v1>)[a]
+ s.setItem(bindingsKey('old'),JSON.stringify({v:1,keys:v1}))
+ const b=inputBindings('old',s);assert.equal(b.physical('KeyE'),'KeyK');assert.equal(b.physical('KeyW'),'ArrowUp')
+ for(const a of ['KeyV','KeyQ','KeyX','KeyF','Space'] as const)assert.equal(b.physical(a),a)
+ const secondary=[['KeyV','KeyU'],['KeyQ','Digit7'],['KeyX','Digit8'],['KeyF','KeyO'],['Space','Digit9']] as const
+ for(const [a,k] of secondary){assert.equal(b.assign(a,k).kind,'ok');assert.equal(b.canonical(k),a);assert.equal(b.canonical(a),undefined);assert.equal(b.assign(a,'KeyD').kind,'invalid');assert.equal(b.assign(a,'Escape').kind,'invalid')}
+ assert.equal(b.assign('KeyV','Space').kind,'invalid');assert.equal(b.assign('KeyQ','ArrowLeft').kind,'invalid')
+ assert.deepEqual(b.sectionCodes(),['Digit7','Digit8']);assert.equal(b.hints('V · круг · Q / X сменить зону · F свет · Пробел · тормоз\nЗахват · удерживайте пробел\nРемень · через V; V у колеса\nВода — V выпить.'),'U · круг · 7 / 8 сменить зону · O свет · 9 · тормоз\nЗахват · удерживайте 9\nРемень · через U; U у колеса\nВода — U выпить.')
+ assert.equal(b.hints('F1 F2 F4 | имя VICTOR | кузов QX'),'F1 F2 F4 | имя VICTOR | кузов QX')
+ assert.equal(JSON.parse(s.getItem(bindingsKey('old'))!).v,2);assert.deepEqual(inputBindings('old',s).snapshot(),b.snapshot())
+ assert.deepEqual(inputBindings('new',s).snapshot(),defaultLayout())
+ assert.equal(b.assign('KeyV','KeyO').kind,'conflict');assert.equal(b.assign('KeyV','KeyO',true).kind,'ok');assert.equal(b.canonical('KeyO'),'KeyV');assert.equal(b.canonical('KeyU'),'KeyF')
+ b.reset();assert.deepEqual(inputBindings('old',s).snapshot(),defaultLayout())
+ s.setItem(bindingsKey('badOld'),JSON.stringify({v:1,keys:{...v1,KeyE:'KeyQ'}}));assert.deepEqual(inputBindings('badOld',s).snapshot(),defaultLayout())
+ s.setItem(bindingsKey('badNew'),JSON.stringify({v:2,keys:{...defaultLayout(),KeyV:'Space'}}));assert.deepEqual(inputBindings('badNew',s).snapshot(),defaultLayout())
+})

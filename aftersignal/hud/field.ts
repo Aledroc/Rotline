@@ -14,7 +14,7 @@ export function fieldHud(root:HTMLElement,nav:HTMLElement,bindings:InputBindings
    lastRevision=bindings.revision()
    for(const button of buttons){const key=panels[button.dataset.fieldPanel as FieldPanel],label=key?bindings.label(key):'';const kbd=button.querySelector('kbd');if(kbd)kbd.textContent=label;button.setAttribute('aria-label',button.querySelector('span')!.textContent!+(label?' · '+label:''));button.title=button.getAttribute('aria-label')!}
   }
-  const next=activeMoodles(readings),sig=next.map(v=>[v.key,v.level,v.value,v.detail]).join('|')
+  const next=activeMoodles(readings),sig=lastRevision+'|'+next.map(v=>[v.key,v.level,v.value,v.detail]).join('|')
   if(signature===sig)return
   signature=sig
   root.dataset.dense=String(next.length>6)
@@ -30,9 +30,10 @@ export function fieldHud(root:HTMLElement,nav:HTMLElement,bindings:InputBindings
     tip.append(title,description,value);button.append(fieldIcon(v.key),pips,tip)
     m={button,tip,title,description,value};moodles.set(v.key,m)
    }
-   m.button.dataset.level=String(v.level);m.button.setAttribute('aria-label',v.label+' · '+v.detail)
+   const description=bindings.hints(v.detail)
+   m.button.dataset.level=String(v.level);m.button.setAttribute('aria-label',v.label+' · '+description)
    m.title.textContent=v.label+' · '+(['','легко','сильно','критично'][v.level])
-   m.description.textContent=v.detail;m.value.textContent=v.value+'%'
+   m.description.textContent=description;m.value.textContent=v.value+'%'
    if(root.children[index]!==m.button)root.insertBefore(m.button,root.children[index]??null)
   }
  }

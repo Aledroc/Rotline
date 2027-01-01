@@ -35,15 +35,15 @@ jobs:
           probe() { node --input-type=module -e "import {chromium} from 'playwright'; const b=await chromium.launch({executablePath:chromium.executablePath(),headless:true,args:['--no-sandbox']}); await b.close()"; }
           if ! probe; then npx playwright install-deps chromium; probe; fi
       - name: Scenario 1 - build
-        run: npm run build && node assets.mjs
-      - name: Scenario 2 - six original utility item SVG rasters and exact reserve block
-        run: node tools/test-utility-art.mjs
-      - name: Scenario 3 - actual native utility inventory and folded ground item art
+        run: npm run build
+      - name: Scenario 2 - canonical physical bindings and v1 migration
+        run: node --test tests/input-bindings.test.ts
+      - name: Scenario 3 - actual native secondary controls and held-throttle braking
         run: |
           export WEBVIEW=$(node --input-type=module -e "import {chromium} from 'playwright'; console.log(chromium.executablePath())")
           test -x "$WEBVIEW"
           mkdir -p "${RUNNER_TEMP}/rotline-screens"
-          NODE_ENV=production ROTLINE_OSM_ENDPOINT=off MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-utility-art-browser.mjs
+          NODE_ENV=production ROTLINE_OSM_ENDPOINT=off MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-secondary-bindings-browser.mjs
       - name: Preserve tracked development source for recovery
         run: git -C .. archive --format=zip --output="${RUNNER_TEMP}/rotline-source.zip" HEAD aftersignal AGENTS.md .agents/skills
       - uses: actions/upload-artifact@v4

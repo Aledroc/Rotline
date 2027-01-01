@@ -17,7 +17,7 @@ function levelStrip(level:number,large=false){
 function xpMeter(level:number,xp:number){
  const prog=tag('progress');prog.max=cost(level);prog.value=level===10?prog.max:xp;prog.setAttribute('aria-label','Опыт текущего уровня');return prog
 }
-export function journal(send:(packet:object)=>void,toggleCode=()=> 'KeyJ'){
+export function journal(send:(packet:object)=>void,toggleCode=()=> 'KeyJ',sectionCodes=():readonly [string,string]=>['KeyQ','KeyX']){
  const el=get<HTMLDialogElement>('career'),list=get('skillList'),detail=get('specialization'),log=get('experience')
  let skill:Skill='mechanics',sheet:Sheet|undefined,tick=0
  const shown=()=>el.open
@@ -36,9 +36,10 @@ export function journal(send:(packet:object)=>void,toggleCode=()=> 'KeyJ'){
  el.onkeydown=e=>{
   if(e.ctrlKey||e.altKey||e.metaKey)return
   if(e.code===toggleCode()){close();e.preventDefault();e.stopPropagation();return}
-  if(!['ArrowUp','ArrowDown','KeyX','KeyQ'].includes(e.code)||!sheet)return
+  const [previous,next]=sectionCodes()
+  if(!['ArrowUp','ArrowDown',previous,next].includes(e.code)||!sheet)return
   e.preventDefault()
-  const direction=e.code==='ArrowUp'||e.code==='KeyQ'?-1:1
+  const direction=e.code==='ArrowUp'||e.code===previous?-1:1
   choose(skillKeys[(skillKeys.indexOf(skill)+direction+skillKeys.length)%skillKeys.length])
  }
  function perks(k:Track,level:number,options:number[]){

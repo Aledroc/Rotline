@@ -32,9 +32,9 @@ export function controlHelp(button:HTMLElement,dialog:HTMLDialogElement,close:HT
  controls.append(swap,cancel,reset);pane.append(info,grid,status,controls);list.after(pane)
  function groups(){
   return [
-   {name:'Передвижение',rows:[[bindings.movementLabel(),'Движение'],[bindings.label('ShiftLeft'),'Бег'],[bindings.label('KeyZ'),'Тихий шаг / места в машине'],[bindings.label('KeyC'),'Медленный шаг'],['Q / X','Поворот камеры'],['Колесо','Масштаб']]},
-   {name:'Действия',rows:[[bindings.label('KeyE'),'Действие · удержать для выбора'],['V','Круг быстрых действий · транспорт и личные вещи'],['Alt','Подсветить объекты'],[bindings.label('KeyI'),'Инвентарь'],['Пробел','Толчок / сопротивление · за рулём тормоз'],['R','Перезарядка · удержать для выбора'],['ПКМ / ЛКМ','Прицел / бой'],['G','Шум']]},
-   {name:'Выживание',rows:[[bindings.label('KeyH'),'Здоровье'],['5','Бинт в учебном этапе'],['T','Сон'],['F','Свет'],[bindings.label('KeyJ'),'Навыки'],[bindings.label('KeyM'),'Карта'],['Tab','Сводка / этаж карты'],['F2','Размер текста'],['F4','Громкость окружения'],['Esc','Закрыть / отменить действие']]}
+   {name:'Передвижение',rows:[[bindings.movementLabel(),'Движение'],[bindings.label('ShiftLeft'),'Бег'],[bindings.label('KeyZ'),'Тихий шаг / места в машине'],[bindings.label('KeyC'),'Медленный шаг'],[bindings.label('KeyQ')+' / '+bindings.label('KeyX'),'Поворот камеры / разделы'],['Колесо','Масштаб']]},
+   {name:'Действия',rows:[[bindings.label('KeyE'),'Действие · удержать для выбора'],[bindings.label('KeyV'),'Круг быстрых действий · транспорт и личные вещи'],['Alt','Подсветить объекты'],[bindings.label('KeyI'),'Инвентарь'],[bindings.label('Space'),'Толчок / сопротивление · за рулём тормоз'],['R','Перезарядка · удержать для выбора'],['ПКМ / ЛКМ','Прицел / бой'],['G','Шум']]},
+   {name:'Выживание',rows:[[bindings.label('KeyH'),'Здоровье'],['5','Бинт в учебном этапе'],['T','Сон'],[bindings.label('KeyF'),'Свет'],[bindings.label('KeyJ'),'Навыки'],[bindings.label('KeyM'),'Карта'],['Tab','Сводка / этаж карты'],['F2','Размер текста'],['F4','Громкость окружения'],['Esc','Закрыть / отменить действие']]}
   ]
  }
  function reference(){

@@ -27,7 +27,7 @@ export function wheelSegment(index:number,count:number){
 /** The menu owns a temporary existing inventory subscription; all activation
  * callbacks are exact validated requests, never click-to-drink by opening V.
  * Only one DOM update per changed displayed state, not per render frame. */
-export function vehicleWheel(read:(snapshot:InventoryView|undefined)=>QuickView|undefined,subscribe:(open:boolean)=>void,perform:(action:QuickAction)=>void){
+export function vehicleWheel(read:(snapshot:InventoryView|undefined)=>QuickView|undefined,subscribe:(open:boolean)=>void,perform:(action:QuickAction)=>void,toggleCode=()=> 'KeyV',toggleLabel=()=> 'V',hint=(s:string)=>s){
  const overlay=node('div','quick-wheel-overlay');overlay.id='quickWheel';overlay.hidden=true;overlay.setAttribute('role','dialog');overlay.setAttribute('aria-modal','true');overlay.setAttribute('aria-label','Быстрые действия')
  const shell=node('div','quick-wheel-shell'),rim=node('div','quick-wheel-title'),wheel=node('div','quick-wheel'),disk=svg('svg')
  disk.setAttribute('viewBox','0 0 480 480');disk.setAttribute('aria-hidden','true')
@@ -45,9 +45,9 @@ export function vehicleWheel(read:(snapshot:InventoryView|undefined)=>QuickView|
   selected=(index+model.options.length)%model.options.length
   const opt=model.options[selected]
   for(let i=0;i<buttons.length;i++){buttons[i].classList.toggle('active',i===selected);buttons[i].tabIndex=i===selected?0:-1;buttons[i].setAttribute('aria-current',String(i===selected));arcs[i].classList.toggle('active',i===selected)}
-  heading.textContent=opt.label
-  desc.textContent=opt.detail||model.subtitle
-  explain.textContent=opt.reason??(opt.action?'Нажмите Enter или ЛКМ':'Недоступно')
+  heading.textContent=hint(opt.label)
+  desc.textContent=hint(opt.detail||model.subtitle)
+  explain.textContent=hint(opt.reason??(opt.action?'Нажмите Enter или ЛКМ':'Недоступно'))
   explain.classList.toggle('blocked',!!opt.reason)
   if(focus)buttons[selected]?.focus({preventScroll:true})
  }
@@ -70,8 +70,8 @@ export function vehicleWheel(read:(snapshot:InventoryView|undefined)=>QuickView|
    arc.setAttribute('d',d);arc.classList.add('quick-wheel-arc');arc.classList.toggle('blocked',!!opt.reason||!opt.action)
    arc.addEventListener('pointermove',()=>select(i));arc.addEventListener('click',()=>activate(opt));disk.append(arc);arcs.push(arc)
    const b=node('button','quick-wheel-option');b.type='button';b.dataset.quick=opt.id;b.style.left=x+'%';b.style.top=y+'%'
-   b.setAttribute('aria-disabled',String(!!opt.reason||!opt.action));b.setAttribute('aria-label',opt.label+(opt.reason?' · '+opt.reason:''))
-   b.append(symbol(opt.icon),node('span','',opt.label));b.onpointermove=()=>select(i);b.onfocus=()=>select(i);b.onclick=()=>activate(opt)
+   b.setAttribute('aria-disabled',String(!!opt.reason||!opt.action));b.setAttribute('aria-label',hint(opt.label+(opt.reason?' · '+opt.reason:'')))
+   b.append(symbol(opt.icon),node('span','',hint(opt.label)));b.onpointermove=()=>select(i);b.onfocus=()=>select(i);b.onclick=()=>activate(opt)
    items.append(b);buttons.push(b)
   }
   const found=selectedId?next.options.findIndex(o=>o.id===selectedId):-1
@@ -81,7 +81,7 @@ export function vehicleWheel(read:(snapshot:InventoryView|undefined)=>QuickView|
   if(!shown())return
   const latest=read(snapshot)?.options.find(o=>o.id===opt.id)
   if(!latest||quickIdentity(latest)!==quickIdentity(opt)){update(true);explain.textContent='Состояние изменилось · выберите снова';explain.classList.add('blocked');return}
-  if(opt.reason||!opt.action){explain.textContent=opt.reason??'Действие недоступно';explain.classList.add('blocked');return}
+  if(opt.reason||!opt.action){explain.textContent=hint(opt.reason??'Действие недоступно');explain.classList.add('blocked');return}
   const action=opt.action
   // Pure local navigation retains the actual private inventory subscription.
   // Only gameplay actions close the wheel and issue their normal request.
@@ -93,7 +93,7 @@ export function vehicleWheel(read:(snapshot:InventoryView|undefined)=>QuickView|
  function open(){
   if(shown())return false
   previous=document.activeElement instanceof HTMLElement?document.activeElement:undefined
-  snapshot=undefined;model=undefined;sig='';overlay.hidden=false
+  snapshot=undefined;model=undefined;sig='';closeButton.textContent=toggleLabel()+' / Esc · Закрыть';overlay.hidden=false
   update(true)
   if(!shown())return false
   subscribe(true)
@@ -101,7 +101,7 @@ export function vehicleWheel(read:(snapshot:InventoryView|undefined)=>QuickView|
  }
  function key(e:KeyboardEvent){
   if(!shown())return false
-  if(e.code==='Escape'||e.code==='KeyV'){if(!e.repeat)close();return true}
+  if(e.code==='Escape'||e.code===toggleCode()&&!e.ctrlKey&&!e.altKey&&!e.metaKey){if(!e.repeat)close();return true}
   if(e.code==='Home'||e.code==='End'){select(e.code==='Home'?0:(model?.options.length??1)-1,true);return true}
   if(e.code==='Tab'||e.code==='ArrowRight'||e.code==='ArrowDown'||e.code==='ArrowLeft'||e.code==='ArrowUp'){
    select(selected+(['ArrowLeft','ArrowUp'].includes(e.code)||e.code==='Tab'&&e.shiftKey?-1:1),true);return true

@@ -6,7 +6,7 @@ import {diagram,symbol} from './diagram.ts'
 import {localCare,memories,phase,readings,remaining,reserves} from './summary.ts'
 import {needWarning} from './care-session.ts'
 
-export function healthPanel(id:string,send:(packet:object)=>void,create:(fn:(code:string)=>void)=>void,toggleCode=()=> 'KeyH',toggleLabel=()=> 'H',keyHint=(s:string)=>s){
+export function healthPanel(id:string,send:(packet:object)=>void,create:(fn:(code:string)=>void)=>void,toggleCode=()=> 'KeyH',toggleLabel=()=> 'H',keyHint=(s:string)=>s,sectionCodes=():readonly [string,string]=>['KeyQ','KeyX']){
  const popup=get<HTMLDialogElement>('health'),pick=get<HTMLSelectElement>('bodyZone')
  const injured=get('injuryHint'),mild=get('gore'),automatic=get('autoResist')
  const hint=diagram(),art=diagram(i=>select(patient,i))
@@ -65,7 +65,7 @@ export function healthPanel(id:string,send:(packet:object)=>void,create:(fn:(cod
  function open(tab:'wounds'|'stats'='wounds',reading?:string){
   if(shown())return
   display();showTab(tab);pendingReading=reading
-  get('healthReturn').textContent=toggleLabel()+' вернуться · Q / X сменить зону · время идёт'
+  get('healthReturn').textContent=toggleLabel()+' '+keyHint('вернуться · Q / X сменить зону · время идёт')
   state.clear();view=undefined;lastPaint=-1
   get('patients').replaceChildren();get('careActions').replaceChildren()
   get('careMain').hidden=true
@@ -83,8 +83,9 @@ export function healthPanel(id:string,send:(packet:object)=>void,create:(fn:(cod
  function key(e:KeyboardEvent){
   if(!shown()||get<HTMLDialogElement>('creator').open||e.altKey||e.ctrlKey||e.metaKey)return false
   if(e.code===toggleCode()||e.code==='Escape'){close();return true}
-  if((e.code==='KeyQ'||e.code==='KeyX')&&view){
-   select(patient,((desired>=0?desired:view.zone)+(e.code==='KeyQ'?-1:1)+zones.length)%zones.length)
+  const [previous,next]=sectionCodes()
+  if((e.code===previous||e.code===next)&&view){
+   select(patient,((desired>=0?desired:view.zone)+(e.code===previous?-1:1)+zones.length)%zones.length)
    return true
   }
   return false

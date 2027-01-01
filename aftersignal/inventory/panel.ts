@@ -68,10 +68,12 @@ function remaining(v:Thing){
  const life=lifeOf(v)
  return life?Math.max(0,life-(v.fluid?.warm??v.warm)/tickHour):Infinity
 }
-export function inventoryPanel(send:(packet:object)=>void,toggleCode=()=> 'KeyI',hint=(s:string)=>s,fuelNearby=():{kinds:{petrol?:boolean,diesel?:boolean}}[]=>[],releaseContextInput=()=>{}){
+export function inventoryPanel(send:(packet:object)=>void,toggleCode=()=> 'KeyI',hint=(s:string)=>s,fuelNearby=():{kinds:{petrol?:boolean,diesel?:boolean}}[]=>[],releaseContextInput=()=>{},sectionCodes=():readonly [string,string]=>['KeyQ','KeyX']){
  const el=$('kit'),list=$('kitList'),nearList=$('kitNearbyList'),detail=$('kitDetail'),inspector=$('kitInspector'),loot=$('kitLoot'),feedback=$('kitFeedback'),work=$('kitWork')
  const find=$<HTMLInputElement>('kitSearch'),sort=$<HTMLSelectElement>('kitOrder')
  const buttons=Array.from(el.querySelectorAll<HTMLButtonElement>('[data-rail]'))
+ function refreshBindings(){const hotkeys=el.querySelector<HTMLElement>('.hotkeys');if(hotkeys)hotkeys.textContent=hint('Q / X · Раздел　↑ ↓ · Выбор　Enter · Действие')}
+ refreshBindings()
  let current:InventoryView|undefined,items=new Map<string,Thing>(),roots=new Map<string,Root>()
  let page=0,focus='',compare='',queue='',pending='',fingerprint='',sequence=0,confirm='',lastHealth=0
  let solarSelection:{panel:string,block:string}|undefined
@@ -938,7 +940,8 @@ export function inventoryPanel(send:(packet:object)=>void,toggleCode=()=> 'KeyI'
   const target=document.activeElement
   if(target?.tagName==='INPUT'||target?.tagName==='SELECT')return false
   if(e.code===toggleCode()){close();return true}
-  if(e.code==='KeyQ'||e.code==='KeyX'){change(page+(e.code==='KeyQ'?-1:1));return true}
+  const [previous,next]=sectionCodes()
+  if(e.code===previous||e.code===next){change(page+(e.code===previous?-1:1));return true}
   if(e.code==='Slash'){find.focus();return true}
   if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code)){
    if(order.length){
@@ -1010,5 +1013,5 @@ export function inventoryPanel(send:(packet:object)=>void,toggleCode=()=> 'KeyI'
    work.textContent=j.label+' · '+seconds(Math.max(0,j.until-t)*50)
   }
  }
- return {open,close,shown,key,receive,receipt,update,fieldBlocked,interactionActive,dock:dockState,contextShown:popup.shown,quick:(type:Operation,from:Revision,fields:Partial<Request>={})=>!shown()?submit(type,from,fields,true):undefined,reset:()=>{dockActive=false;close();syncRails();sequence=0;queue=''}}
+ return {open,close,shown,key,receive,receipt,update,refreshBindings,fieldBlocked,interactionActive,dock:dockState,contextShown:popup.shown,quick:(type:Operation,from:Revision,fields:Partial<Request>={})=>!shown()?submit(type,from,fields,true):undefined,reset:()=>{dockActive=false;close();syncRails();sequence=0;queue=''}}
 }

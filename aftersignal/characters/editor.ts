@@ -23,7 +23,7 @@ function rankCells(level:number){
  return el
 }
 const switchTo=<T extends string>(arr:T[],v:T)=>arr.includes(v)?arr.filter(k=>k!==v):[...arr,v]
-export function editor(id:string,place:()=>string,audio:()=>AudioContext){
+export function editor(id:string,place:()=>string,audio:()=>AudioContext,sectionCodes=():readonly [string,string]=>['KeyQ','KeyX']){
  const panel=get<HTMLDialogElement>('creator'),label=get('roleLabel'),link=get('customize')
  const nav=get('createNav'),poses=get('poses'),edit=get('editArea'),info=get('createInfo'),figure=get<HTMLCanvasElement>('figure')
  const code=get<HTMLInputElement>('profileCode'),share=get('sharePane'),save=get<HTMLButtonElement>('saveBuild')
@@ -77,8 +77,9 @@ export function editor(id:string,place:()=>string,audio:()=>AudioContext){
  figure.onpointerup=figure.onpointercancel=()=>{drag=undefined}
  panel.onkeydown=e=>{
   if(e.ctrlKey||e.altKey||e.metaKey||['INPUT','SELECT'].includes(document.activeElement?.tagName??''))return
-  if(e.code==='KeyQ'||e.code==='KeyX'){
-   change((tab+tabs.length+(e.code==='KeyQ'?-1:1))%tabs.length)
+  const [previous,next]=sectionCodes()
+  if(e.code===previous||e.code===next){
+   change((tab+tabs.length+(e.code===previous?-1:1))%tabs.length)
    e.preventDefault()
   }
   if(e.code==='ArrowLeft'||e.code==='ArrowRight'){
