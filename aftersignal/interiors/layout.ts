@@ -4,10 +4,11 @@ import {offset} from '../worldgen/shape.ts'
 import {designsFor} from './design.ts'
 import {divide,partition} from './rooms.ts'
 import {joinFacade} from './junctions.ts'
-import {attachEquipment,furnish} from './furniture.ts'
+import {attachEquipment,furnish,furnishPartitioned} from './furniture.ts'
+import {partitioned,partitionScope} from './partitioned.ts'
 import {centre,local,mid,inBox,world} from './geometry.ts'
 import {disconnected,logicalAccess,pass} from './navigation.ts'
-import {INTERIOR_VERSION,CONTIGUOUS_POLICE_INTERIOR_VERSION,POLICE_INTERIOR_VERSION,CLINICAL_INTERIOR_VERSION,CONNECTED_INTERIOR_VERSION,connectedInteriorVersion,clinicalInterior,policeInterior,contiguousPolice,COMPACT_INTERIOR_VERSION,compactInteriorVersion,SEMANTIC_INTERIOR_VERSION,OPEN_INTERIOR_VERSION,LEGACY_INTERIOR_VERSION} from './model.ts'
+import {INTERIOR_VERSION,FACADE_INTERIOR_VERSION,CONTIGUOUS_POLICE_INTERIOR_VERSION,POLICE_INTERIOR_VERSION,CLINICAL_INTERIOR_VERSION,CONNECTED_INTERIOR_VERSION,connectedInteriorVersion,clinicalInterior,policeInterior,contiguousPolice,COMPACT_INTERIOR_VERSION,compactInteriorVersion,SEMANTIC_INTERIOR_VERSION,OPEN_INTERIOR_VERSION,LEGACY_INTERIOR_VERSION} from './model.ts'
 import {openProgram} from './open-program.ts'
 import {floorCoverage} from './coverage.ts'
 import {facadeAprons,zoneContains} from './facade-aprons.ts'
@@ -114,10 +115,39 @@ function generateFloor(d:Design):Result{
  return {plan:d.plan,errors}
 }
 /** Publish a floor only with a valid return path. Prune links to a rejected wing. */
+function architectureTrial(d:Design,attempt:number,errors:Trace[]):Result{
+ const f=draft(d,attempt,errors),fail=(cause:string,at?:string):Result=>({plan:d.plan,errors:[...errors,{attempt,cause,at}]})
+ const equipment=attachEquipment(d,f);if(equipment)return fail(equipment)
+ const architecture=partitioned(d,f,attempt);if(architecture)return fail(architecture)
+ const furniture=furnishPartitioned(d,f);if(furniture)return fail(furniture)
+ // V10 only; real native facade joins keep portal geometry valid.
+ joinFacade(d.plan,f)
+ for(const pane of d.plan.walls.filter(e=>e.kind==='window')){const remaining=(f.facade??d.plan.walls).filter(e=>e.kind==='window'&&e.id===pane.id).reduce((n,e)=>n+distance(e.a,e.b),0);if(remaining<Math.min(.45,distance(pane.a,pane.b)*.6))return fail('Перегородка закрывает настоящее окно',pane.id)}
+ const error=validationError(f,true);if(error)return fail(error.cause,error.at)
+ const coverage=floorCoverage(f);if(coverage.pockets.length)return fail('Недоступная область',coverage.pockets[0].area.toFixed(2))
+ return {plan:d.plan,floor:f,errors}
+}
 export function prepareBuilding(plans:Plan[],ctx:SiteContext):Result[]{
+ if(ctx.interiorVersion===INTERIOR_VERSION&&!ctx.training){
+  const oldContext={...ctx,interiorVersion:FACADE_INTERIOR_VERSION} as SiteContext,designs=designsFor(plans,oldContext)
+  // Don't generate an expensive packed plan before a successful V10 floor.
+  // For a mixed/unsupported family or any rejected native stage, fall back
+  // as a whole family to the exact V9 result, preserving stairs and stock.
+  if(!designs.length||designs.some(d=>!partitionScope(d)||!d.plan.usable||!d.plan.entry&&!d.shafts.length))return prepareBuilding(plans,oldContext)
+  const next:Result[]=[],failed:Trace[]=[]
+  for(const d of designs){let errors:Trace[]=[],accepted:Result|undefined
+   for(const attempt of [0,1,2,3,4,5]){const r=architectureTrial(d,attempt,errors);if(r.floor){accepted=r;break}errors=r.errors}
+   if(!accepted){failed.push(...errors);return prepareBuilding(plans,oldContext).map(r=>r.plan.id===d.plan.id?{...r,errors:[...r.errors,...failed]}:r)}
+   next.push(accepted)
+  }
+  const reached=new Set(next.filter(r=>r.plan.entry).map(r=>r.plan.id));let changed=true
+  while(changed){changed=false;for(const r of next){if(reached.has(r.plan.id))continue;if(r.floor!.fixtures.some(v=>v.link?.some(id=>reached.has(id)))){reached.add(r.plan.id);changed=true}}}
+  if(reached.size!==next.length||next.some(r=>r.floor!.fixtures.some(v=>v.link&&(v.link.length<2||v.link.some(id=>!reached.has(id))))))return prepareBuilding(plans,oldContext)
+  return next
+ }
  // V9 adds only room ownership to existing, accepted V8 geometry. No
  // altered layout attempts, routes, furniture, stock or fallback selection.
- if(ctx.interiorVersion===INTERIOR_VERSION&&!ctx.training){
+ if(ctx.interiorVersion===FACADE_INTERIOR_VERSION&&!ctx.training){
   const previous=prepareBuilding(plans,{...ctx,interiorVersion:CONTIGUOUS_POLICE_INTERIOR_VERSION})
   for(const r of previous)if(r.floor)applyFacadeOwnership(r.floor,r.plan)
   return previous

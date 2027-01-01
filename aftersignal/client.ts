@@ -1261,7 +1261,8 @@ function drawFrame(updateHud:boolean){
   const z=zoneAt(f,p)
   outlinePath(g,occupiedPlan.shape,xy)
   const add=(bounds:typeof z.bounds)=>{const pts=corners(bounds).map(q=>interiorWorld(f.frame,q,f.level));pts.forEach((v,i)=>{const [sx,sy]=xy(v.x,v.y);if(i)g.lineTo(sx,sy);else g.moveTo(sx,sy)});g.closePath()}
-  if(z.kind==='hall'){for(const room of f.zones.slice(1))add(room.bounds);g.clip('evenodd')}
+  if(f.architecture&&z.regions){g.clip('evenodd');g.beginPath();for(const region of z.regions)add(region);g.clip('nonzero')}
+  else if(z.kind==='hall'){for(const room of f.zones.slice(1))add(room.bounds);g.clip('evenodd')}
   else {g.clip('evenodd');g.beginPath();add(z.bounds);g.clip()}
  }):((g:CanvasRenderingContext2D)=>{outlinePath(g,occupiedPlan.shape,xy);g.clip('evenodd')}))
  const clipOutdoor=!occupiedPlan&&scene&&p.light?((g:CanvasRenderingContext2D)=>{

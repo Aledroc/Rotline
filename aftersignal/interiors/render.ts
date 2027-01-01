@@ -416,21 +416,22 @@ export function paintRooms(w:World,id:string,plan:Plan,f:Interior,tools:District
  const loc=(x:number,y:number)=>project(unproject(f.frame,{x,y}))
  const current=zoneAt(f,p)
  const shown=new Set([current.id])
- const other=f.zones.slice(1)
- if(current.open)shown.add(f.zones[0].id)
+ const other=f.architecture?f.zones:f.zones.slice(1)
+ if(current.open&&!f.architecture)shown.add(f.zones[0].id)
  for(const e of f.walls){
   if(e.kind==='inside'||!isOpen(w,e)&&e.kind!=='glass')continue
   if(visible({...pointOf(e),level:f.level},e.id)){
-   shown.add(e.room);shown.add(f.zones[0].id)
+   shown.add(e.room);if(f.architecture&&e.links)for(const id of e.links)shown.add(id);else shown.add(f.zones[0].id)
   }
  }
+ if(f.architecture){let change=true;while(change){change=false;for(const link of f.openLinks??[]){if(shown.has(link.a)&&!shown.has(link.b)){shown.add(link.b);change=true}else if(shown.has(link.b)&&!shown.has(link.a)){shown.add(link.a);change=true}}}}
  // Floors never extend over a courtyard, irrespective of how a wing was divided.
  c.save()
  outlinePath(c,plan.shape,xy);c.clip('evenodd')
  const hall=f.zones[0]
- if(!shown.has(hall.id)){
+ if(!f.architecture&&!shown.has(hall.id)){
   outlinePath(c,plan.shape,xy);c.fillStyle='#182a30b0';c.fill('evenodd')
- }else if(hall.openKind){
+ }else if(!f.architecture&&hall.openKind){
   // Common floor is a real room surface throughout the residual shell.
   // Private rooms paint over it below; no fake yellow corridor stripes.
   const finish=roomFinish(hall),b=hall.bounds
@@ -440,27 +441,32 @@ export function paintRooms(w:World,id:string,plan:Plan,f:Interior,tools:District
   for(const m of activityMarks(f,hall))rect(c,m.colour,[loc(m.x,m.y),loc(m.x+m.w,m.y),loc(m.x+m.w,m.y+m.d),loc(m.x,m.y+m.d)])
  }
  const spine=f.spine
- if(spine&&shown.has(f.zones[0].id)&&f.program.passage>1.3){
+ if(!f.architecture&&spine&&shown.has(f.zones[0].id)&&f.program.passage>1.3){
   for(const distance of [spine.bottom+.21,spine.top-.21]){
    line(c,'#65563f88',k*.11,loc(spine.left,distance),loc(spine.right,distance))
    line(c,f.program.kind==='hospital'?'#e7e2bb':'#c6af78',k*.055,loc(spine.left,distance),loc(spine.right,distance))
   }
  }
  for(const z of other){
-  const finish=roomFinish(z),{floor:base,seam:dark,pale}=finish,b=z.bounds,seen=shown.has(z.id)||z.open&&shown.has(f.zones[0].id)
+  const finish=roomFinish(z),{floor:base,seam:dark,pale}=finish,b=z.bounds,seen=shown.has(z.id)||!f.architecture&&z.open&&shown.has(f.zones[0].id)
   c.save()
   const poly=corners(b).map(v=>loc(v.x,v.y))
   let floorBounds=b
-  if(z.aprons?.length){
+  if(z.regions?.length){
+   // V10 tile union clipped to the original real OSM footprint. Furnishing
+   // core never substitutes for the actual contiguous room surface.
+   const rs=z.regions;floorBounds={left:Math.min(...rs.map(v=>v.left)),right:Math.max(...rs.map(v=>v.right)),bottom:Math.min(...rs.map(v=>v.bottom)),top:Math.max(...rs.map(v=>v.top))}
+   c.beginPath();for(const r of rs){const ring=corners(r).map(v=>loc(v.x,v.y));ring.forEach(([x,y],i)=>{if(i)c.lineTo(x,y);else c.moveTo(x,y)});c.closePath()}c.fillStyle=seen?base:'#243538';c.fill('nonzero');c.clip('nonzero')
+  }else if(z.aprons?.length){
    const points=z.aprons.flat();floorBounds={left:Math.min(b.left,...points.map(v=>v[0])),right:Math.max(b.right,...points.map(v=>v[0])),bottom:Math.min(b.bottom,...points.map(v=>v[1])),top:Math.max(b.top,...points.map(v=>v[1]))}
    c.beginPath();for(const ring of [poly,...z.aprons.map(r=>r.map(([x,y])=>loc(x,y)))]){ring.forEach(([x,y],i)=>{if(i)c.lineTo(x,y);else c.moveTo(x,y)});c.closePath()}c.fillStyle=seen?base:'#243538';c.fill('nonzero');c.clip('nonzero')
   }else{rect(c,seen?base:'#243538',poly,'#1c3238',1);c.clip()}
   if(seen){
    floorSeams(c,finish,floorBounds,loc)
    for(const m of roomMarks(z))rect(c,m.colour,[loc(m.x,m.y),loc(m.x+m.w,m.y),loc(m.x+m.w,m.y+m.d),loc(m.x,m.y+m.d)])
-   if(!z.aprons?.length)for(let i=0;i<4;i++)line(c,i%2?dark+'40':pale+'66',k*.15,poly[i],poly[(i+1)%4])
+   if(!z.aprons?.length&&!z.regions?.length)for(let i=0;i<4;i++)line(c,i%2?dark+'40':pale+'66',k*.15,poly[i],poly[(i+1)%4])
   }else{
-   if(!z.aprons?.length)for(let i=0;i<4;i++)line(c,'#8ba69f29',1,poly[i],poly[(i+1)%4])
+   if(!z.aprons?.length&&!z.regions?.length)for(let i=0;i<4;i++)line(c,'#8ba69f29',1,poly[i],poly[(i+1)%4])
   }
   c.restore()
  }

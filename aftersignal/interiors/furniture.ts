@@ -1,12 +1,13 @@
 import {between,distance,stream,touches,type Bounds,type XY} from '../worldgen/spatial.ts'
 import {offset} from '../worldgen/shape.ts'
-import {box,boxHit,boxInside,centre,depth,directions,enclosed,grid,inBox,local,mid,rectangle,shelf,width,world} from './geometry.ts'
+import {box,boxHit,boxInside,centre,corners,depth,directions,enclosed,grid,inBox,local,mid,rectangle,shelf,width,world} from './geometry.ts'
 import {equipment,modules,palette,recipes,type FixtureKind,type RoomKind} from './presets.ts'
 import {reserved} from './design.ts'
 import {openProgram} from './open-program.ts'
 import {connectedInteriorVersion,clinicalInterior,policeInterior,compactInteriorVersion,semanticInteriorVersion} from './model.ts'
-import {pass} from './navigation.ts'
+import {pass,interiorPath} from './navigation.ts'
 import {roomEquipmentV3,roomEquipmentV5} from './room-kits.ts'
+import {zoneContains} from './facade-aprons.ts'
 import type {Binding,Design,Fixture,Interior,Zone} from './model.ts'
 
 function free(f:Interior,b:Bounds,approach:Bounds,wallPadding=.05){
@@ -16,7 +17,7 @@ function free(f:Interior,b:Bounds,approach:Bounds,wallPadding=.05){
   if(wall.kind==='door'||wall.kind==='arch'){
    const r=wall.kind==='door'?distance(wall.a,wall.b):.55
    const door=wall.bounds
-   const swing=box(door.left-.03,door.bottom-r,door.right+.03,door.top+r)
+   const swing=f.architecture&&depth(door)>width(door)?box(door.left-r,door.bottom-.03,door.right+r,door.top+.03):box(door.left-.03,door.bottom-r,door.right+.03,door.top+r)
    if(touches(swing,b))return false
   }
  }
@@ -55,15 +56,16 @@ function patientStory(f:Interior,z:Zone){
 function place(f:Interior,z:Zone,kind:FixtureKind,b:Bounds,front:XY,slot:string,binding?:Binding){
  const {face,stand,approach}=shelf(b,front)
  if(!free(f,b,approach))return
+ if(f.architecture&&(![...corners(b),...corners(approach)].every(p=>zoneContains(z,p))))return
  const hallRoutes=(z.kind==='hall'||z.open)?f.hallRoutes:undefined,routeRadius=f.program.vehicle?.50:.36
  let connection:XY|undefined
  if(hallRoutes?.length){
   if(hallRoutes.some(({a,b:end})=>boxHit(a,end,between(a,end),b,routeRadius)))return
   // Check that a new stand can actually reach the existing common-space
   // walk route, and reserve that connection against subsequent furniture.
-  const options=hallRoutes.flatMap(r=>[r.a,r.b]).sort((a,b)=>distance(a,stand)-distance(b,stand))
+  const options=f.architecture?[]:hallRoutes.flatMap(r=>[r.a,r.b]).sort((a,b)=>distance(a,stand)-distance(b,stand))
   connection=options.find(q=>pass(f,stand,q)&&!boxHit(stand,q,between(stand,q),b,.32))
-  if(!connection)return
+  if(!connection&&!f.architecture)return
  }
  const id=binding==='main'?f.id:z.id+'/'+slot
  const point=(p:XY)=>world(f.frame,p,f.level)
@@ -85,6 +87,13 @@ function place(f:Interior,z:Zone,kind:FixtureKind,b:Bounds,front:XY,slot:string,
  if(connection&&hallRoutes)hallRoutes.push({a:stand,b:connection})
  f.goals.push({id,local:stand,type:kind==='steps'?'landing':'furniture',cart:
   binding==='service'||binding==='case'||f.reference&&['trolley','cot','couch','pharmacy','maintenance'].includes(kind)})
+ if(f.architecture){
+  const points=f.fixtures.filter(o=>o.room===z.id).map(o=>local(f.frame,o.stand)),anchors=f.goals.filter(g=>(z.door&&g.id.startsWith(z.door+'/')||g.type==='entry'||g.type==='landing')&&zoneContains(z,g.local)).map(g=>g.local)
+  for(const link of f.openLinks??[]){const q=link.a===z.id?link.localA:link.b===z.id?link.localB:undefined;if(q&&zoneContains(z,q))anchors.push(q)}
+  // Check only the affected room from its REAL door/open shared seam. No
+  // repeated all-building route to every candidate; final proof covers all.
+  if(anchors.length&&points.some(q=>!anchors.slice().sort((a,b)=>distance(a,q)-distance(b,q)).slice(0,2).some(a=>pass(f,a,q)||interiorPath(f,world(f.frame,a,f.level),world(f.frame,q,f.level))))){f.fixtures.pop();f.goals.pop();return}
+ }
  return v
 }
 const fixed:Record<string,FixtureKind>={
@@ -451,4 +460,36 @@ export function furnish(d:Design,f:Interior){
  if(f.walls.some(v=>v.key===flat))pickKey(flat,['hooks','files','table','basket'])
  if(f.fixtures.some(v=>v.key===pharmacy))pickKey(pharmacy,['hooks','till','desk','log','notice','board'])
  shareCounter(f)
+}
+
+/** V10 rooms have already been physically partitioned. Furnish only real
+ * contiguous cores; no generic shelves in the transit network. Each role has
+ * a useful primary object, room size and deterministic actual kit variants. */
+export function furnishPartitioned(d:Design,f:Interior){
+ const native:Partial<Record<RoomKind,FixtureKind[]>>={
+  bedroom:['cot','nightstand','wardrobe','light'],living:['couch','table','chair','radio'],kitchen:['sink','table','cold','pantry'],dining:['table','chair','chair','notice'],study:['desk','chair','files','light'],bath:['sink','shower','bench'],utility:['basket','hooks','bench'],
+  reception:['desk','chair','notice','bench'],waiting:['bench','bench','notice'],landing:[],staff:['locker','bench','hooks'],meeting:['table','chair','chair','chair','board'],office:['desk','chair','desk','chair','files','light'],records:['desk','chair','files','files'],break:['table','chair','couch','cold'],server:['fuse','parts','light'],archive:['files','files','desk']
+ }
+ const essential:Partial<Record<RoomKind,FixtureKind[]>>={bedroom:['cot'],living:['couch'],kitchen:['sink','table'],dining:['table'],study:['desk'],bath:['sink'],utility:['basket'],reception:['desk'],waiting:['bench'],staff:['locker'],meeting:['table'],office:['desk'],records:['desk'],break:['table'],server:['fuse'],archive:['files']}
+ for(const z of f.zones.slice(1)){
+  const kind=z.kind as RoomKind,a=width(z.bounds)*depth(z.bounds);if(kind==='landing')continue
+  const kit=[...(native[kind]??modules[kind].objects)],must=z.label==='Гостевая зона'?[]:z.label==='Уборочная'?['sink']:essential[kind]??[]
+  if(z.label==='Прихожая')kit.splice(0,kit.length,'hooks','bench')
+  if(kind==='bath'&&f.program.kind==='office')kit.splice(0,kit.length,'sink','bench','locker')
+  if(z.label==='Уборочная')kit.splice(0,kit.length,'sink','basket','shelf')
+  if(z.label==='Гостевая зона')kit.splice(0,kit.length,'bench','table','chair','hooks','radio')
+  if(z.label==='Семейная зона отдыха')kit.splice(0,kit.length,'couch','shelf','radio','table')
+  if(kind==='bedroom'&&stream(d.seed,'architecture-bedroom',z.id)()>.5)kit[2]='locker'
+  if(kind==='office'&&a<22)kit.splice(2,2)
+  if((kind==='office'||kind==='meeting')&&a>31)kit.push('chair')
+  const prior=f.fixtures.filter(v=>v.room===z.id),made:FixtureKind[]=prior.map(v=>v.kind)
+  for(const [i,name] of kit.entries()){
+   if(prior.some(v=>v.binding&&v.kind===name)&&kit.indexOf(name)===i)continue
+   const start=Math.floor(stream(d.seed,'architecture-furnish',z.id,i)()*4)
+   const obj=decorate(d,f,z,name,'slot/'+i,(start+f.attempt)%4);if(obj)made.push(name)
+  }
+  if(z.label==='Гостевая зона'&&!made.some(v=>v==='chair'||v==='bench'||v==='couch'))return 'Нет места для сидения гостевой зоны'
+  if(z.label!=='Прихожая'&&must.some(v=>!made.includes(v)))return 'Нет обязательного назначения '+z.label
+  if(!made.length&&kind!=='utility')return 'Пустая функциональная комната '+z.label
+ }
 }

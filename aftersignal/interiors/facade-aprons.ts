@@ -8,7 +8,7 @@ import type {Bounds} from '../worldgen/spatial.ts'
 import type {XY} from '../worldgen/spatial.ts'
 import type {Interior,Zone} from './model.ts'
 const maxStrip=1.05,eps=.015,cross=(a:XY,b:XY)=>a.x*b.y-a.y*b.x,sub=(a:XY,b:XY)=>({x:a.x-b.x,y:a.y-b.y}),move=(p:XY,n:XY,t:number)=>({x:p.x+n.x*t,y:p.y+n.y*t})
-export const zoneContains=(z:Zone,p:XY)=>inBox(p,z.bounds)||!!z.aprons?.some(r=>inRing(p,r))
+export const zoneContains=(z:Zone,p:XY)=>z.regions?z.regions.some(b=>inBox(p,b)):inBox(p,z.bounds)||!!z.aprons?.some(r=>inRing(p,r))
 /** Never let the general version consume another real room's physical
  * activity/approach, entrance or stair landing. V8 remains exact. */
 function intersectsBox(r:Ring,b:Bounds){
