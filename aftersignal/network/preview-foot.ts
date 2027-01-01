@@ -54,7 +54,7 @@ export function footCorrectionSafe(scene:Scene,w:GeoWorld,base:MotionPoint,from:
 const proceduralReady=(w:World,base:MotionPoint,q:MotionPoint)=>!w.geo&&!q.track&&!base.track&&
  (base.level??0)===0&&(q.level??0)===0&&distance(base,q)<=continuousLead+.0001&&Number.isFinite(q.x)&&Number.isFinite(q.y)
 export function previewProceduralFoot(w:World,base:MotionPoint,from:MotionPoint,control:FootControl,dt:number,speed:number):MotionPoint|undefined{
- if(!proceduralReady(w,base,from)||!clear(w,from)||!Number.isFinite(dt)||dt<0||dt>1000/movementHz||!Number.isFinite(speed)||speed<0||speed>runningSpeed)return
+ if(!proceduralReady(w,base,from)||!clear(w,{x:from.x,y:from.y,level:0})||!Number.isFinite(dt)||dt<0||dt>1000/movementHz||!Number.isFinite(speed)||speed<0||speed>runningSpeed)return
  const p:Position={x:from.x,y:from.y,level:0}
  move(w,p,control,speed*dt*movementHz/1000)
  // The speculative budget is a stop, never an invalidation/snap to authority.
