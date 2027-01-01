@@ -1,5 +1,5 @@
 /** On-demand OpenStreetMap data. The default or explicitly configured
- * operator's Overpass endpoint is the ONLY network destination. No requests
+ * operator's Overpass endpoint or explicit OpenFreeMap area download. No requests
  * from user-provided URLs, no automatic public-service rotation or synthetic
  * fallback. Call from the existing two-at-a-time district generation worker. */
 import {createHash,randomBytes} from 'node:crypto'
@@ -20,10 +20,10 @@ export class OsmProviderError extends Error{
  code:OsmErrorCode;status?:number
  constructor(code:OsmErrorCode,message:string,status?:number){super(message);this.name='OsmProviderError';this.code=code;this.status=status}
 }
-export type OsmSnapshot={layer:Layer,digest:string,date:string,source:'openstreetmap'|'fixture',attribution:string,license:string,licenseUrl:string,cached:boolean,elements:number,testFixture?:true,imported?:OsmImportReceipt,partition?:OsmPartitionReceipt}
+export type OsmSnapshot={vector?:boolean,layer:Layer,digest:string,date:string,source:'openstreetmap'|'fixture',attribution:string,license:string,licenseUrl:string,cached:boolean,elements:number,testFixture?:true,imported?:OsmImportReceipt,partition?:OsmPartitionReceipt}
 type Bounds=[south:number,west:number,north:number,east:number]
 type All={nodes:Map<number,Node>,ways:Map<number,Way>,relations:Relation[]}
-type Parsed={all:All,date:string,elements:number,testFixture:boolean,partition?:unknown}
+type Parsed={vector?:boolean,all:All,date:string,elements:number,testFixture:boolean,partition?:unknown}
 export type OsmPartitionReceipt={sourceUrl:string,earliest:string,latest:string,tiles:{bounds:Bounds,date:string,sha256:string,elements:number}[]}
 // An internal permission to reduce the same query, never to change providers.
 class SplitOsmError extends OsmProviderError{}
@@ -128,7 +128,7 @@ function parsePayload(value:unknown):Parsed{
  }
  for(const w of ways.values())if(w.refs.some(id=>!nodes.has(id)))throw err('INVALID','Неполный OSM snapshot: отсутствует узел пути')
  for(const r of relations.values())if(r.members.some(m=>!(m.type==='node'?nodes:m.type==='way'?ways:relations).has(m.id)))throw err('INVALID','Неполный OSM snapshot: отсутствует член отношения')
- return {all:{nodes,ways,relations:[...relations.values()]},date,elements:nodes.size+ways.size+relations.size,testFixture,partition:value.rotline_partition}
+ return {vector:value.generator==='OpenFreeMap',all:{nodes,ways,relations:[...relations.values()]},date,elements:nodes.size+ways.size+relations.size,testFixture,partition:value.rotline_partition}
 }
 const sha=(raw:Uint8Array|string)=>createHash('sha256').update(raw).digest('hex')
 const loopback=(u:URL)=>['localhost','127.0.0.1','[::1]'].includes(u.hostname)
@@ -195,7 +195,7 @@ function checkedPartition(value:unknown,centre:Location,date:string):OsmPartitio
 }
 function snapshot(raw:Buffer,centre:Location,cached:boolean,parsed=parseOverpass(raw)):OsmSnapshot{
  const digest=sha(raw),partition=parsed.partition===undefined?undefined:checkedPartition(parsed.partition,centre,parsed.date)
- return {layer:extractLayer(parsed.all,centre),digest,date:parsed.date,source:parsed.testFixture?'fixture':'openstreetmap',attribution:parsed.testFixture?'Тестовые искусственные данные, не OSM':osmAttribution,license:parsed.testFixture?'TEST_ONLY':osmLicense,licenseUrl:parsed.testFixture?'':osmCopyright,cached,elements:parsed.elements,...(parsed.testFixture?{testFixture:true as const}:{}),...(partition?{partition}:{})}
+ return {vector:parsed.vector,layer:extractLayer(parsed.all,centre),digest,date:parsed.date,source:parsed.testFixture?'fixture':'openstreetmap',attribution:parsed.testFixture?'Тестовые искусственные данные, не OSM':osmAttribution,license:parsed.testFixture?'TEST_ONLY':osmLicense,licenseUrl:parsed.testFixture?'':osmCopyright,cached,elements:parsed.elements,...(parsed.testFixture?{testFixture:true as const}:{}),...(partition?{partition}:{})}
 }
 const digestValid=(v:unknown):v is string=>typeof v==='string'&&/^[a-f0-9]{64}$/.test(v)
 const coveragePath=(dir:string,digest:string)=>join(dir,'source-'+digest+'.osm-source')
@@ -418,10 +418,20 @@ async function publish(file:string,centre:Location,raw:Buffer,parsed:Parsed,impo
   return true
  }catch{throw err('CACHE','Не удалось безопасно закрепить OSM snapshot')}finally{try{await unlink(tmp)}catch{}}
 }
+async function downloadVector(centre:Location){
+ const {vectorTiles}=await import('./vector-download.ts')
+ const {vectorSnapshot}=await import('./vector-convert.ts')
+ const boxes=osmBounds(centre)
+ const {tiles,date}=await vectorTiles(boxes)
+ const raw=vectorSnapshot(tiles,date,boxes)
+ const parsed=parseOverpass(raw)
+ if(!parsed.vector||!parsed.all.ways.size)throw err('INVALID','Нет геометрии OpenFreeMap для этой точки')
+ return {raw,parsed}
+}
 const pending=new Map<string,Promise<OsmSnapshot>>()
 /** Reuse immutable raw bytes even with provider disabled/offline. Operator
  * config only; neither URL nor cache path may originate from a player. */
-export function loadOsmLayer(centre:Location,localOnly=false):Promise<OsmSnapshot>{
+export function loadOsmLayer(centre:Location,localOnly=false,vector=false,validateVector?:(s:OsmSnapshot)=>void):Promise<OsmSnapshot>{
  try{centre=normalize(centre)}catch(e){return Promise.reject(e)}
  const file=osmSnapshotFile(centre),dir=dirname(file),old=pending.get(file)
  if(old)return old;if(pending.size>=maxActive)return Promise.reject(err('BUSY','Подготовка других OSM-районов · повторите позже'))
@@ -443,11 +453,13 @@ export function loadOsmLayer(centre:Location,localOnly=false):Promise<OsmSnapsho
    if(await publish(file,centre,covering.raw,covering.parsed,covering.imported,covering.ref))return result
    const winner=await readCache(file,centre);if(!winner)throw err('CACHE','Не найден закреплённый OSM snapshot');return winner
   }
-  configuredEndpoint();await budget(dir);const {raw,parsed}=await download(centre)
+  configuredEndpoint();await budget(dir)
+  const {raw,parsed}=vector?await downloadVector(centre):await download(centre)
   if(parsed.testFixture&&!loopback(configuredEndpoint()))throw err('INVALID','Тестовые данные допустимы только из локального mock-провайдера')
   // Validate conversion before committing the raw snapshot. If another worker
   // wins the atomic publish, serve its pinned bytes, not different geometry.
   const result=snapshot(raw,centre,false,parsed)
+  if(vector)validateVector?.(result)
   if(await publish(file,centre,raw,parsed))return result
   const pinned=await readCache(file,centre);if(!pinned)throw err('CACHE','Не найден закреплённый OSM snapshot');return pinned
  })().finally(()=>pending.delete(file))

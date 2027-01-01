@@ -1,4 +1,4 @@
-import {bundledOsmCentre} from './worldgen/osm-cache-path.ts'
+import {bundledOsmCentre,localOsmCentre,defaultOsmEndpoint} from './worldgen/osm-cache-path.ts'
 import {roadDriver,roadSeat} from './worldgen/road-vehicle-state.ts'
 import {parkRoad} from './worldgen/road-control.ts'
 import {replaceSave} from './replace-save.ts'
@@ -92,19 +92,28 @@ const server=createServer(async (req,res)=>{
   const spot=identify(key)
   if(!spot||!validPlace(key)){res.writeHead(404).end();return}
   const ticket=url.searchParams.get('preview')
+  // No provider download for speculative city pans. Only an explicit
+  // same-origin button can request an offline OpenFreeMap area.
+  const vector=spot.dynamic&&Math.abs(spot.lat)<85&&
+   (process.env.ROTLINE_OSM_ENDPOINT??defaultOsmEndpoint)===defaultOsmEndpoint&&
+   process.env.ROTLINE_VECTOR_MAP!=='off'&&!localOsmCentre(spot)&&!rooms.has(key)&&!loadSceneStatus(key)&&!existsSync(files(key).latest)
+  const download=req.method==='POST'&&ticket!==null&&req.headers['x-rotline-area']==='download'&&req.headers['sec-fetch-site']!=='cross-site'
   if(ticket!==null){
    if(!spot.dynamic||!previewTicketValid(ticket)){res.writeHead(400).end();return}
    const bundled=bundledOsmCentre(spot)
    if(req.method==='DELETE'){if(!bundled)asyncPreviews.release(key,ticket);res.writeHead(204,{'Cache-Control':'no-store'}).end();return}
-   if(req.method!=='GET'){res.writeHead(405,{'Allow':'GET, DELETE'}).end();return}
-   if(!bundled){
+   if(req.method!=='GET'&&!download){res.writeHead(405,{'Allow':'GET, POST, DELETE'}).end();return}
+   if(vector&&!download&&url.searchParams.get('area')==='check'){
+    res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'}).end(JSON.stringify({download:true}));return
+   }
+   if(!bundled&&!download){
    const answer=await asyncPreviews.poll(key,ticket),status=answer.kind==='pending'?202:answer.kind==='ready'?200:503
    res.writeHead(status,{'Content-Type':'application/json','Cache-Control':'no-store'}).end(JSON.stringify(answer.body));return
    }
   }
-  if(req.method!=='GET'){res.writeHead(405,{'Allow':'GET'}).end();return}
+  if(req.method!=='GET'&&!download){res.writeHead(405,{'Allow':'GET'}).end();return}
   try{
-   const scene=await loadScene(key)
+   const scene=await loadScene(key,undefined,!!vector&&download)
    res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'private, max-age=3600'})
    res.end(JSON.stringify(landingPreview(scene)))
   }catch(error){

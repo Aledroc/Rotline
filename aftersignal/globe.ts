@@ -66,7 +66,7 @@ export function globe(){
   if(entering){entering='';fast.textContent='Войти по карте OSM →';return}
   entering=pending;fast.textContent='Отменить вход после загрузки'
   if(previewTimer!==undefined){clearTimeout(previewTimer);previewTimer=undefined}
-  void preview(pending)
+  void preview(pending,true)
  }
  const nativeCityKey=(q:LonLat)=>{const k=locationKey(q[1],q[0]);if(!k)return ''
   for(const [lat,lon] of [[48.505,44.4741],[48.712,44.498]]){
@@ -147,14 +147,14 @@ export function globe(){
  function landingStatus(){
   const status=$('landingStatus'),v=chosenLanding
   const source={tag:'этажность OSM',height:'оценка по высоте',default:'этажность неизвестна',mixed:'смешанные сведения',snapshot:'этажи в снимке',model:'модель'}
-  status.textContent=v?'Точка высадки · '+v.label+' · '+v.levels+' эт. ('+source[v.levelSource]+') · '+(overview?.header.testFixture?'ТЕСТОВАЯ карта':overview?.header.kind==='osm'&&!v.id.startsWith('game/')?'Снимок OSM':'Игровая модель'):'Выберите здание или войдите с обычной точки.'
+  status.textContent=v?'Точка высадки · '+v.label+' · '+v.levels+' эт. ('+source[v.levelSource]+') · '+(overview?.header.testFixture?'ТЕСТОВАЯ карта':overview?.header.vector&&!v.id.startsWith('game/')?'OpenFreeMap · контур OSM':overview?.header.kind==='osm'&&!v.id.startsWith('game/')?'Снимок OSM':'Игровая модель'):'Выберите здание или войдите с обычной точки.'
  }
  function loadedPreview(data:LandingPreview){
   failedAuto.delete(data.header.id);automatic=''
   if(data.header.kind==='osm'&&identify(pending)?.dynamic){
    $('fastSpawn').textContent='Войти в район OSM →'
    const h=data.header
-   $('details').textContent=[h.testFixture?'ТЕСТОВАЯ карта, не география города':'Снимок OSM '+h.date+' · география района',h.modeled?'Контуров OSM — '+(h.count-h.modeled)+' · игровой лагерь — '+h.modeled+' здания':'Контуров '+h.count+' · назначения известны у '+h.coverage+'%','Интерьеры, население и игровой сценарий смоделированы.'].join('\n')
+   $('details').textContent=[h.vector?'OpenFreeMap · упрощённые контуры OSM · '+h.date.slice(0,10):h.testFixture?'ТЕСТОВАЯ карта, не география города':'Снимок OSM '+h.date+' · география района',h.modeled?'Контуров OSM — '+(h.count-h.modeled)+' · игровой лагерь — '+h.modeled+' здания':'Контуров '+h.count+' · назначения известны у '+h.coverage+'%','Интерьеры, население и игровой сценарий смоделированы.'].join('\n')
    accept.disabled=false;accept.textContent='Выбрать район →';$('queue').hidden=true
   }
   const next=adjacent?.key===data.header.id?adjacent:undefined;adjacent=undefined
@@ -179,11 +179,11 @@ export function globe(){
    }
    if(chosenLanding){centre={...chosenLanding.near};zoom=4}
   }
+  if(entering===pending&&dialog.open){launch();return}
   setPreview(data);landingStatus()
-  if(entering===pending)launch()
  }
  function queuePreview(key:string){if(previewTimer!==undefined)window.clearTimeout(previewTimer);previewTimer=window.setTimeout(()=>{previewTimer=undefined;if(pending===key)void preview(key)},220)}
- async function preview(key:string){
+ async function preview(key:string,explicit=false,original=false){
   if(!dialog.open||pending!==key)return
   const loaded=cache.get(key)
   if(loaded){cancelPreview();loadedPreview(loaded);return}
@@ -201,7 +201,7 @@ export function globe(){
   // Opt in only for dynamic real districts. The legacy direct GET still
   // works for operators and local known maps. Short 202 polls never start
   // another import for the same selected key/ticket.
-  const url='/region-preview?region='+encodeURIComponent(key)+(dynamic?'&preview='+newId():'')
+  const url='/region-preview?region='+encodeURIComponent(key)+(dynamic?(original?'&preview=':'&area=check&preview=')+newId():'')
   let released=false
   const release=()=>{if(dynamic&&!released){released=true;void fetch(url,{method:'DELETE',keepalive:true,cache:'no-store'}).catch(()=>{})}}
   if(dynamic)work.signal.addEventListener('abort',release,{once:true})
@@ -211,9 +211,10 @@ export function globe(){
    const timer=setTimeout(()=>{work.signal.removeEventListener('abort',abort);resolve()},ms)
    work.signal.addEventListener('abort',abort,{once:true})
   })
+  let downloading=false
   try{
    for(;;){
-    const res=await fetch(url,{signal:work.signal,...(dynamic?{cache:'no-store'}:{})})
+    const res=await fetch(url,{signal:work.signal,...(downloading?{method:'POST',headers:{'X-Rotline-Area':'download'}}:{}),...(dynamic?{cache:'no-store'}:{})})
     if(dynamic&&res.status===202){
      const state=await res.json().catch(()=>{throw Error('Не удалось прочитать статус подготовки OSM.')})
      if(state?.status!=='queued'&&state?.status!=='building')throw Error('Сервер вернул неизвестный статус подготовки OSM.')
@@ -225,6 +226,21 @@ export function globe(){
     }
     if(!res.ok){const body=await res.json().catch(()=>({}));throw Error(typeof body.error==='string'?body.error:'Предпросмотр недоступен.') }
     const data:LandingPreview=await res.json().catch(()=>{throw Error('Не удалось прочитать карту.')})
+    if(data&&typeof data==='object'&&'download' in data&&data.download===true&&!downloading){
+     if(seq!==request||pending!==key||!dialog.open||work.signal.aborted)return
+     if(entering===key||explicit){
+      downloading=true
+      $('details').textContent='Загружаем векторную карту OpenFreeMap для игры без сети. Контуры OSM упрощены.'
+      continue
+     }
+     $('details').textContent='OpenFreeMap · район 2 × 2 км. Упрощённые контуры OSM сохранятся на сервере.'
+     $('mapHelp').textContent='Можно войти сразу или сначала выбрать здание.'
+     fast.textContent='Скачать район и войти →'
+     accept.textContent='Выбрать район →'
+     $('zoomDistrict').hidden=false
+     $('zoomDistrict').textContent='Скачать карту и выбрать дом'
+     return
+    }
     if(data?.header?.id!==key||dynamic&&data.header.kind!=='osm'||!Array.isArray(data.landings))throw Error('Ответ не соответствует выбранному району.')
     if(seq===request&&pending===key&&previews.current(work)&&!work.signal.aborted){cache.set(key,data);if(cache.size>3)cache.delete(cache.keys().next().value!);loadedPreview(data)}
     break
@@ -237,7 +253,8 @@ export function globe(){
    if(identify(key)?.dynamic){
     accept.disabled=true;accept.textContent='Выбрать район →'
     $('details').textContent='Карта OSM недоступна. '+$('mapHelp').textContent
-    $('details').textContent+='\nДля нового района нужен доступный провайдер или установленная выгрузка с полным покрытием. Готовые снимки доступны без сети.'
+    $('details').textContent+=downloading?'\nМожно запросить исходные данные через Overpass.':'\nПопробуйте соседнюю точку или готовый снимок.'
+    $('retryDistrict').textContent=downloading?'Запросить исходные данные OSM':'Повторить загрузку OSM'
     recovery(true)
    }
   if(automatic===key){failedAuto.add(key);while(failedAuto.size>8)failedAuto.delete(failedAuto.values().next().value!);automatic=''}
@@ -445,8 +462,8 @@ export function globe(){
   if(overview?.header.kind==='osm'){const prior=lastCity;const q:LonLat=prior?.point??[overview.header.lon,overview.header.lat];browse(q,'',prior?.zoom??15);return}
   request++;cancelPreview();setPreview()
  }
- $('retryDistrict').onclick=()=>{if(pending)void preview(pending)}
- $('zoomDistrict').onclick=()=>{if(previewTimer!==undefined)window.clearTimeout(previewTimer);if(city.shown())city.selectCentre();else if(pending)void preview(pending)}
+ $('retryDistrict').onclick=()=>{if(pending)void preview(pending,true,true)}
+ $('zoomDistrict').onclick=()=>{if(previewTimer!==undefined)window.clearTimeout(previewTimer);if(pending)void preview(pending,true);else if(city.shown())city.selectCentre()}
  $('turnPreview').onclick=()=>{quarter=(quarter+1)%4;draw()}
  mode.onchange=()=>select(point,pending.split('~')[0]+'~'+mode.value)
  terrain.onchange=()=>select(point,pending.split('~')[0]+'~'+terrain.value)

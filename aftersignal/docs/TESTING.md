@@ -1,5 +1,7 @@
 # Воспроизводимая проверка
 
+Q2.12n · node --test tests/spawn-tiles.test.ts. Для локального повтора выставить ROTLINE_REPLAY_AREA в каталог исходных z14 x-y.pbf района 48.655,44.438 выпуска 20261227_080001_pt и запустить node tools/test-vector-area.mjs. Файлы внешние, тест не скачивает их, после перезапуска запрещён даже повтор тайлов. MAP_OUT для кадров.
+
 Q2.12n · node tools/test-fast-spawn.mjs проверяет две настоящие карты Волгограда с ROTLINE_OSM_ENDPOINT=off, выбранное здание и движение. Для обновления пакетов после изменения генератора — node tools/pack-volgograd.mjs и npm run build.
 
 Q2.12n · node tools/test-fast-spawn.mjs проверяет вход из поиска и движение при зависшем локальном Overpass. Кадры MAP_OUT в 1280×720 и 800×600 F2.

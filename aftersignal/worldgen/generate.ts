@@ -14,7 +14,7 @@ import {checkAccess} from './roads.ts'
 import type {Layer} from './osm.ts'
 import {installFuelStations,makeFuelStations} from './fuel-sites.ts'
 
-export type Recipe=Pick<Header,'name'|'lat'|'lon'|'source'|'date'|'seed'|'id'|'kind'|'terrain'|'mode'>
+export type Recipe=Pick<Header,'name'|'lat'|'lon'|'source'|'date'|'seed'|'id'|'kind'|'terrain'|'mode'|'vector'>
 type Usable=Plan & {access:XY,approach:XY,entry:string}
 const empty={sites:[]}
 const roles=['laundry','car_repair','police','hospital']
@@ -59,13 +59,17 @@ function reserveLandmarks(scene:Scene){
  const {map}=scene
  const eligible=map.plans.filter((p):p is Usable=>approachValid(scene,p))
  const centre={x:1024,y:1024}
+ // Vector buildings lack verified roles. Prefer compact ground plans for
+ // mandatory interiors. Keep actual footprints and all access checks.
+ const upstairs=new Set(map.header.vector?map.plans.filter(p=>p.level>0).map(p=>p.building):[])
  const chosen:Usable[]=[],routes:XY[][]=[]
  const reserved=new Set<string>()
  for(const [i,role] of roles.entries()){
   const target=[centre,{x:965,y:1010},{x:1120,y:1040},{x:1140,y:930}][i]
   const score=(p:Usable)=>{
    const match=p.uses.some(u=>u.kind===role&&(role!=='laundry'||!u.campus))
-   return (p.id.startsWith('game/0/'+role+'@')?-20000:match?-10000:
+   const cost=map.header.vector?Math.min(2500,Math.abs(p.area-190)*2)+(upstairs.has(p.building)?180:0)+(p.shape.length>1||p.shape[0].length>7?120:0):0
+   return cost+(p.id.startsWith('game/0/'+role+'@')?-20000:match?-10000:
     role==='car_repair'&&p.kind==='garage'?-120:0)+distance(p.access,target)
   }
   const candidates=eligible.filter(p=>!reserved.has(p.building)&&

@@ -26,7 +26,7 @@ body #earth #fastSpawn{background:#ffbf71;color:#16261e;padding:12px}
 #planet{width:min(54vw,75vh,570px);touch-action:none;cursor:grab}
 #earth section{flex:1;min-width:245px}#earth button,#earth input{width:100%;padding:12px;margin:4px 0}
 #real{display:flex;flex-wrap:wrap;gap:6px}#real button{color:#93e5cd}#earth input{background:#192d33;color:white;border:1px solid #598179;font-size:16px}
-#earth #accept{position:sticky;bottom:0;background:#ffb463;color:#101b1e;box-shadow:0 2px 0 0 #0b1c22;z-index:1}#earth button:disabled{opacity:.4}
+#earth #accept{position:static;background:#ffb463;color:#101b1e;box-shadow:0 2px 0 0 #0b1c22;z-index:1}#earth button:disabled{opacity:.4}#earth #accept:disabled{display:none}
 #place{display:block;min-height:44px;margin:14px 0}#earth p{font-size:14px;margin:12px 0}
 @media(max-height:760px){h1{font-size:58px;margin:12px 0}p{margin:8px 0}}
 #hud.mapOpen{display:none}
@@ -87,7 +87,7 @@ button:focus-visible{outline:3px solid #ffc06d}
 #earth #choices{overflow:auto;max-height:180px}
 #earth #pinlist{margin:6px 0}
 #earth :focus-visible{outline:2px solid #ffc06d;outline-offset:1px}
-#osmCredit{position:fixed;bottom:15px;left:20px;max-width:60vw;background:#0a171af5;padding:6px 12px;font-size:14px}
+#osmCredit a{color:inherit}#osmCredit{position:fixed;bottom:15px;left:20px;max-width:60vw;background:#0a171af5;padding:6px 12px;font-size:14px}
 body.large #earth{font-size:1.35rem}
 body.large #earth button,body.large #earth p,body.large #earth input,body.large #earth #notice,body.large #earth #place{font-size:1em}
 @media(max-width:820px){#earth[open]{display:block}#earth .visual{position:relative;top:0}#earth #planet{width:min(90%,40vh)}}
@@ -264,7 +264,7 @@ body.large #keys{max-height:none;padding:0}body.large #openControls{font-size:1.
  <div id="kitFeedback" role="status" aria-live="polite"></div>
  <div id="kitWork" hidden></div>
 </div>
-<a id="osmCredit" hidden href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors · ODbL 1.0</a>
+<span id="osmCredit" hidden><a href="https://openfreemap.org/" target="_blank" rel="noopener">OpenFreeMap</a> · <a href="https://openmaptiles.org/" target="_blank" rel="noopener">© OpenMapTiles</a> · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors · ODbL 1.0</a></span>
 <dialog id="earth" aria-labelledby="earthTitle">
 <div class="visual"><canvas id="planet" width="600" height="600" aria-label="Глобус и предварительная карта района"></canvas>
 <div id="cityMap" hidden tabindex="0" role="region" aria-label="Обзорная городская карта. Стрелки перемещают, плюс и минус приближают, Enter выбирает центр." aria-describedby="cityStatus cityCoords"><div id="cityTiles" aria-hidden="true"></div><span id="cityMarker" hidden aria-hidden="true"></span><div class="city-status" id="cityStatus" role="status"></div><div class="city-credit"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a><span id="cityExtraCredit" hidden></span></div></div>
@@ -274,7 +274,7 @@ body.large #keys{max-height:none;padding:0}body.large #openControls{font-size:1.
 <div class="field" id="previewButtons" hidden><button id="backEarth">К глобусу</button><button id="turnPreview">Повернуть ↻</button></div>
 <p id="landingStatus" hidden role="status"></p><a id="osmSourceLink" hidden target="_blank" rel="noopener">Открыть исходную карту OSM</a>
 <p id="mapHelp">Вращайте глобус мышью. Колесо меняет масштаб.<br>Выберите точку на суше или найдите её по названию.</p>
-<p>Берега и города · Natural Earth<br>Дороги и здания · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors · ODbL</a></p></div>
+<p><a href="https://openfreemap.org/" target="_blank" rel="noopener">OpenFreeMap</a> · <a href="https://openmaptiles.org/" target="_blank" rel="noopener">© OpenMapTiles</a> · Natural Earth<br>Дороги и здания · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors · ODbL</a></p></div>
 <section><small>ПЕРЕД ВЫХОДОМ　/　КАРТА МИРА</small><h2 id="earthTitle">Где начать вылазку?</h2>
 <div class="field"><input id="search" list="cities" placeholder="Город, координаты или код" aria-label="Город, координаты или код мира" autocomplete="off"><button id="find" class="fit">Найти</button></div><datalist id="cities"></datalist>
 <div id="choices"></div>

@@ -28,7 +28,7 @@ export type Landmark=Position & {plan?:string,door?:XY,outside?:XY,kind?:string}
 export type Header={
  id:string,source:string,date:string,lat:number,lon:number,name:string,bounds:Bounds,terrain:string,
  seed:string,version:number,mode:'fill'|'map',kind:'osm'|'synthetic',roles:number,medical:number,
- count:number,modeled:number,missing:number,coverage:number,testFixture?:boolean
+ count:number,modeled:number,missing:number,coverage:number,vector?:boolean,testFixture?:boolean
 }
 export type MissingPoint=XY & {kind:string,level?:number}
 export type Overview={header:Header,paths:number[][],footprints:Shape[],water:Shape[],green:Shape[],missing?:MissingPoint[],purposes?:string[],siteFootprints?:number[]}

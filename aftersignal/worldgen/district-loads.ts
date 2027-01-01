@@ -4,9 +4,9 @@
  * Cancel only a not-yet-started job whose last temporary preview left. A
  * started import finishes once (and may pin genuine bytes); game admission,
  * prewarm and legacy callers retain their durable claim. */
-export function districtLoads<T>(build:(key:string,local:boolean)=>Promise<T>){
+export function districtLoads<T>(build:(key:string,local:boolean,vector:boolean)=>Promise<T>){
  const ready=new Map<string,T>()
- type Job={key:string,local:boolean,task:Promise<T>,resolve:(value:T)=>void,reject:(e:unknown)=>void,started:boolean,durable:boolean,subscribers:number}
+ type Job={key:string,vector:boolean,local:boolean,task:Promise<T>,resolve:(value:T)=>void,reject:(e:unknown)=>void,started:boolean,durable:boolean,subscribers:number}
  const pending=new Map<string,Job>(),waiting:Job[]=[];let active=0,live=0
  const abandoned=()=>new DOMException('Предпросмотр отменён','AbortError')
  function dispatch(){
@@ -17,7 +17,7 @@ export function districtLoads<T>(build:(key:string,local:boolean)=>Promise<T>){
    const [job]=waiting.splice(i,1)
    job.started=true;active++;if(!job.local)live++
    const release=()=>{pending.delete(job.key);active--;if(!job.local)live--;dispatch()}
-   Promise.resolve().then(()=>build(job.key,job.local)).then(value=>{
+   Promise.resolve().then(()=>build(job.key,job.local,job.vector)).then(value=>{
     ready.set(job.key,value)
     if(ready.size>3)ready.delete(ready.keys().next().value!)
     release();job.resolve(value)
@@ -42,7 +42,7 @@ export function districtLoads<T>(build:(key:string,local:boolean)=>Promise<T>){
    job.task.then(value=>{if(detach())resolve(value)},error=>{if(detach())reject(error)})
   })
  }
- function load(key:string,classify:boolean|(()=>boolean),signal?:AbortSignal):Promise<T>{
+ function load(key:string,classify:boolean|(()=>boolean),signal?:AbortSignal,vector=false):Promise<T>{
   if(signal?.aborted)return Promise.reject(abandoned())
   if(ready.has(key)){const value=ready.get(key)!;ready.delete(key);ready.set(key,value);return Promise.resolve(value)}
   const existing=pending.get(key);if(existing)return subscribe(existing,signal)
@@ -50,7 +50,7 @@ export function districtLoads<T>(build:(key:string,local:boolean)=>Promise<T>){
   if(local?waiting.filter(j=>j.local).length>=4:waiting.some(j=>!j.local))return Promise.reject(Object.assign(Error('Регион временно недоступен: подготовка других районов'),{code:'BUSY'}))
   let resolve!:Job['resolve'],reject!:Job['reject']
   const task=new Promise<T>((yes,no)=>{resolve=yes;reject=no})
-  const job:Job={key,local,task,resolve,reject,started:false,durable:false,subscribers:0}
+  const job:Job={key,vector,local,task,resolve,reject,started:false,durable:false,subscribers:0}
   pending.set(key,job);waiting.push(job)
   const result=subscribe(job,signal);dispatch();return result
  }

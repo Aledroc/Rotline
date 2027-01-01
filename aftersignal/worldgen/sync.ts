@@ -17,7 +17,7 @@ export function encodeTiles(data:Tiles):PackedTiles{
 export function decodeTiles(data:PackedTiles):Tiles{
  return {...data,plans:data.plans.map(inflatePlan)}
 }
-export type RegionStream={warm:Set<string>,ready:Set<string>,serial:number,anchor:string,warning:boolean}
+export type RegionStream={warm:Set<string>,ready:Set<string>,serial:number,anchor:string,warning:boolean,prefetch?:boolean}
 export function streamState():RegionStream{
  return {warm:new Set(),ready:new Set(),serial:0,anchor:'',warning:false}
 }
@@ -34,9 +34,13 @@ function hits(bounds:Bounds,set:Set<string>){
  return cells(bounds).some(key=>set.has(key))
 }
 export function nextTiles(scene:Scene,state:RegionStream,p:Traveller,full=false):Tiles|undefined{
+ return collectTiles(scene,state,p,full,false)
+}
+function collectTiles(scene:Scene,state:RegionStream,p:Traveller,full:boolean,nearOnly:boolean):Tiles|undefined{
  const anchor=cellId(p)+(p.driving?'@'+Math.round(Math.atan2(p.vy||0,p.vx||0)*4/Math.PI):'')
  if(!full&&anchor===state.anchor)return
- const {warm}=interest([p],scene.map.header.bounds)
+ const area=interest([p],scene.map.header.bounds,!nearOnly)
+ const warm=nearOnly?area.active:area.warm
  const prior=full?new Set<string>():state.warm
  const bounds=limits(warm)
  const {plans,masks,roads,...summary}=scene.map
@@ -76,6 +80,13 @@ export function tilesMessage(scene:Scene,state:RegionStream,p:Traveller){
    state.anchor=view.cell;state.warm=new Set(view.warm);state.serial=1
    return view.payload
   }
+  // Off-centre pedestrians need the active neighbourhood before distant
+  // prefetch. Keep whole building stacks and expand on the first MapReady.
+  if(cellId(p)!==cellId(scene.map.spawn[0])){
+   const first=collectTiles(scene,state,p,false,true)!
+   state.prefetch=true
+   return JSON.stringify({tiles:encodeTiles(first)})
+  }
  }
  const data=nextTiles(scene,state,p)
  return data?JSON.stringify({tiles:encodeTiles(data)}):undefined
@@ -83,6 +94,7 @@ export function tilesMessage(scene:Scene,state:RegionStream,p:Traveller){
 
 export function confirmTiles(state:RegionStream,serial:number){
  if(serial!==state.serial)return false
+ if(state.prefetch){delete state.prefetch;if(serial===1)state.anchor=''}
  state.ready=new Set(state.warm);state.warning=false
  return true
 }
