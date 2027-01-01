@@ -2,7 +2,7 @@ import {bedAt,bedComfort,bedWarmth} from '../inventory/bedding-shape.ts'
 import {tentAt} from '../inventory/tent-shape.ts'
 import {cabinWindowLeak} from '../worldgen/van-windows.ts'
 import {stoveHeat} from '../inventory/stove.ts'
-import {inAnyVehicle,inVan} from '../worldgen/van-seats.ts'
+import {inAnyVehicle} from '../worldgen/van-seats.ts'
 import {dropReloadHand} from '../inventory/long-reload.ts'
 import {day,hour,level,trait,panicFactor,heatLoss,recoveryBoost} from '../characters/growth.ts'
 import {identifyMob} from '../characters/defence.ts'
@@ -67,7 +67,7 @@ export function sharedMeal(w:World,id:string){
 }
 function clothing(w:World,id:string,weather:Environment,moving:boolean,running:boolean){
  const s=w.store,p=w.players[id],b=p.vital
- const shelter=sheltered(w,p),seated=inAnyVehicle(w,id),roof=shelter||seated,leak=!shelter&&inVan(w,id)?cabinWindowLeak(w,id):0
+ const shelter=sheltered(w,p),seated=inAnyVehicle(w,id),roof=shelter||seated,leak=!shelter&&seated?cabinWindowLeak(w,id):0
  const heat=warmth(w,p)
  const protection=thermalOutfit(p.clothing)
  const bedding=p.wake?bedAt(w,p):undefined

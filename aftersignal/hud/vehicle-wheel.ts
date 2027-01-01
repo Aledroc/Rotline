@@ -13,7 +13,8 @@ const icons:Record<QuickIcon,string>={
  cargo:'M4 7h16l2 5v8H2v-8zM2 12h20M9 12h6v4H9zm-5-5 3-4h10l3 4',
  water:'M9 3h6v4l3 4v9c0 1-1 2-2 2H8c-1 0-2-1-2-2v-9l3-4zm-3 12h12M9 4h6',
  food:'M3 12h18c0 5-4 9-9 9s-9-4-9-9ZM7 9c-3-3 2-3 0-7m5 7c-3-3 2-3 0-7m5 7c-3-3 2-3 0-7',
- light:'M6 4h7l5 6v4l-5 6H6zm7 0v16m5-10h4m-4-5 3-2m-3 16 3 2'
+ light:'M6 4h7l5 6v4l-5 6H6zm7 0v16m5-10h4m-4-5 3-2m-3 16 3 2',
+ glass:'M3 19V9l4-5h12l2 15zM7 15l7-7m-2 7 3-3M4 20h17'
 }
 function symbol(icon:QuickIcon){const s=svg('svg'),p=svg('path');s.setAttribute('viewBox','0 0 24 24');s.setAttribute('aria-hidden','true');p.setAttribute('d',icons[icon]);s.append(p);return s}
 const polar=(r:number,a:number)=>[240+r*Math.cos(a),240+r*Math.sin(a)]

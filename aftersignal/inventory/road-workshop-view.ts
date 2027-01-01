@@ -1,3 +1,4 @@
+import {roadWindowSlots,roadWindowRead,roadWindowLabel,type RoadWindowSlot} from '../worldgen/road-windows.ts'
 import type {World} from '../sim.ts'
 import type {RoadVehicle} from '../worldgen/road-vehicle-state.ts'
 import {roadWheelPart} from '../worldgen/road-wheels.ts'
@@ -7,10 +8,10 @@ import {wheelSlots,type WheelSlot} from '../worldgen/van-wheels.ts'
 /** Read actual protected mounted wheels and brake kit only as part of the
  * existing private opened service view. No IDs, no remote access or tokens
  * that could allow a wheel repair through the bonnet. */
-export type RoadWorkshopRead={revision:number,wheels:Record<WheelSlot,number>,size:'S'|'M'|'L',brakes:number}
+export type RoadWorkshopRead={revision:number,wheels:Record<WheelSlot,number>,size:'S'|'M'|'L',brakes:number,glass:{slot:RoadWindowSlot,label:string,condition:number,open:boolean}[]}
 export function readRoadWorkshop(w:World,v:RoadVehicle):RoadWorkshopRead|undefined{
  const s=w.store;if(!s)return
  const parts=wheelSlots.map(slot=>roadWheelPart(s,v,slot)),brake=roadBrakeCondition(s,v);if(parts.some(x=>!x)||brake===undefined)return
  const wheels=Object.fromEntries(wheelSlots.map((k,i)=>[k,Math.floor(parts[i]!.durability)])) as Record<WheelSlot,number>
- return {revision:v.revision,wheels,size:roadWheelSize(v.kind),brakes:Math.floor(brake)}
+ return {revision:v.revision,wheels,size:roadWheelSize(v.kind),brakes:Math.floor(brake),glass:roadWindowSlots(v.kind).map(slot=>{const r=roadWindowRead(w,v,slot);return {slot,label:roadWindowLabel(slot),condition:r.condition,open:r.open}})}
 }

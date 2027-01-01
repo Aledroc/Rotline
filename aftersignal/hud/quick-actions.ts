@@ -1,3 +1,4 @@
+import {reachableRoadWindow} from '../inventory/road-window-service.ts'
 import {roadWheelReach} from '../inventory/road-wheel-service.ts'
 import {wheelLabel} from '../worldgen/van-wheels.ts'
 import {roadWheelSize} from '../worldgen/road-prototypes.ts'
@@ -15,14 +16,14 @@ import {vanHoodPrompt,vanHoodOpen} from '../inventory/van-hood.ts'
 import {vanLocked} from '../inventory/van-lock.ts'
 import {nearVanHull} from '../worldgen/van-resources.ts'
 import {distance} from '../worldgen/spatial.ts'
-import {pumpOptions,roadCargoOptions,exactIntentOf,type Intent} from '../interiors/actions.ts'
+import {pumpOptions,roadCargoOptions,roadWindowOptions,exactIntentOf,type Intent} from '../interiors/actions.ts'
 import type {PrimaryTicket} from '../interiors/context.ts'
 import {reachablePumps,fuelLitres} from '../inventory/fuel-station.ts'
 import {stationStock} from '../worldgen/fuel-sites.ts'
 import {definition,allowsLiquid,waterTypes} from '../inventory/catalog.ts'
 import {freshness} from '../inventory/climate.ts'
 import type {InventoryView,Thing,Root,Revision,Operation,Request} from '../inventory/model.ts'
-export type QuickIcon='wheel'|'seat'|'exit'|'hood'|'can'|'pump'|'cargo'|'water'|'food'|'light'
+export type QuickIcon='wheel'|'seat'|'exit'|'hood'|'can'|'pump'|'cargo'|'water'|'food'|'light'|'glass'
 export type QuickPage={vehicle:string,section:'cooling'|'oil'}
 export type QuickAction={kind:'road-workshop',vehicle:string,revision:number}|{kind:'road-service-page',page?:QuickPage}|{kind:'vehicle',ticket:PrimaryTicket}|{kind:'room',intent:Intent}|{kind:'item',type:Operation,from:Revision,fields:Partial<Request>}|{kind:'hood',ticket:PrimaryTicket}|{kind:'cargo'}
 export type QuickOption={id:string,icon:QuickIcon,label:string,detail:string,reason?:string,action?:QuickAction}
@@ -111,7 +112,11 @@ export function quickOptions(w:World,id:string,view:InventoryView|undefined,hood
     }
    }
   }
-  return {title:roadVehicleLabel(road).toUpperCase(),subtitle:'Бензин '+fuelLitres(road.fuelMl)+' / '+fuelLitres(spec.tank)+' · состояние '+road.condition+'%',options:[seat,station,cargo,...tyres,...electrical,...(close&&access?[{id:'cargo-close',icon:'cargo' as const,label:spec.cargo.bedEnd===undefined?'Закрыть отсек':'Закончить осмотр',detail:close.label,action:{kind:'room' as const,intent:exactIntentOf(close)}}]:[])]}
+  const glazing:QuickOption[]=roadWindowOptions(w,id).map(o=>({id:o.op==='road-window-toggle'?'road-glass-toggle':'road-glass-smash',icon:'glass' as const,label:o.label,detail:o.tool??o.object,reason:o.reason,action:!o.reason?{kind:'room' as const,intent:exactIntentOf(o)}:undefined}))
+  const pane=view?.roadWindow
+  if(!inside&&pane?.vehicle===road.id&&reachableRoadWindow(w,id,false)?.slot===pane.slot){const own=quickPersonal(view),tools=own.some(x=>x.v.definitionId==='tools_02')&&own.some(x=>x.v.definitionId==='tools_04'),spare=own.filter(x=>x.v.definitionId==='auto_20'&&x.v.durability>pane.condition).sort((a,b)=>b.v.durability-a.v.durability)[0],reason=pane.condition===100?'Стекло исправно':!tools?'Нужны отвёртка и гаечный ключ':!spare?'Нет исправного стекла':p.carry.hands>=2?'Освободите руки':undefined
+   glazing.push({id:'road-glass-replace',icon:'glass',label:'Стекло · '+pane.condition+'%',detail:pane.label+(spare?' · заменить на '+Math.floor(spare.v.durability)+'%':pane.open?' · открыто / разбито':' · закрыто'),reason,action:!reason&&spare?item(spare,'UseItem',pane.option):undefined})}
+  return {title:roadVehicleLabel(road).toUpperCase(),subtitle:'Бензин '+fuelLitres(road.fuelMl)+' / '+fuelLitres(spec.tank)+' · состояние '+road.condition+'%',options:[seat,station,cargo,...tyres,...glazing,...electrical,...(close&&access?[{id:'cargo-close',icon:'cargo' as const,label:spec.cargo.bedEnd===undefined?'Закрыть отсек':'Закончить осмотр',detail:close.label,action:{kind:'room' as const,intent:exactIntentOf(close)}}]:[])]}
  }
  const privateItems=quickPersonal(view),hands=p.carry.hands
  const water=privateItems.find(x=>!!x.v.fluid&&waterTypes.includes(x.v.fluid.type)&&x.v.fluid.ml>0&&x.v.fluid.quality>=80&&freshness(x.v)!=='spoiled')

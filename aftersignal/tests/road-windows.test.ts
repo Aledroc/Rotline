@@ -1,0 +1,41 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {restore} from '../persistence.ts'
+import {grant,owned,personal,refresh,ground} from '../inventory/actors.ts'
+import {verify,rootOf,move} from '../inventory/ledger.ts'
+import {roadWindowFixture} from './road-window-fixture.ts'
+import {roadWindowSlots,roadWindowPart,roadWindowKey,roadWindowRead,roadWindowsRead,roadWindowPoint,initializeRoadWindows,validRoadWindows,roadCabinWindowLeak,toggleRoadWindow,damageRoadWindow} from '../worldgen/road-windows.ts'
+import {reachableRoadWindow,roadWindowServiceView,serviceRoadWindow} from '../inventory/road-window-service.ts'
+import {boardRoad,leaveRoad,roadDoorPoint} from '../worldgen/road-control.ts'
+import {roomOptions,useRoom,workRoom,exactIntentOf} from '../interiors/actions.ts'
+import {quickOptions} from '../hud/quick-actions.ts'
+import {view} from '../inventory/access.ts'
+import {startSwing,advanceSwing} from '../combat/melee.ts'
+import {metabolism} from '../survival/conditions.ts'
+import {cabinWindowLeak} from '../worldgen/van-windows.ts'
+import {commonFrame} from '../inventory/public.ts'
+function physical(w:ReturnType<typeof roadWindowFixture>['world'],id:string){const s=w.store!,spare=grant(w,id,'auto_20'),tool=owned(s,id,'tools_02').find(x=>x.durability>0)??grant(w,id,'tools_02'),key=owned(s,id,'tools_04').find(x=>x.durability>0)??grant(w,id,'tools_04');spare.durability=94;refresh(w,id);return {spare,tool,key}}
+function action(w:ReturnType<typeof roadWindowFixture>['world'],id:string,op:string){const o=roomOptions(w,id).find(x=>x.op===op)!;assert.ok(o&&!o.reason);assert.ok(useRoom(w,id,exactIntentOf(o)));for(let i=0;i<30&&w.players[id].job;i++){w.t++;workRoom(w,id,false)}assert.ok(!w.players[id].job);return o}
+
+test('Actual full roster 38 separate passenger pane parts, per row/side count, additive intact old saves and sparse healthy frames',()=>{
+ const {world:w,scene}=roadWindowFixture(['p','q']),s=w.store!,fleet=w.roadVehicles!;assert.equal(fleet.length,11);assert.ok(validRoadWindows(s));const ids=new Set<string>()
+ for(const v of fleet){for(const k of roadWindowSlots(v.kind)){const p=roadWindowPart(s,v,k)!;assert.ok(p&&p.definitionId==='auto_20'&&p.parent===roadWindowKey(v.id)&&!ids.has(p.id));ids.add(p.id);assert.deepEqual(roadWindowRead(w,v,k),{condition:100,open:false,generation:0})}assert.equal(roadWindowsRead(w,v),undefined)}assert.equal(ids.size,38)
+ const legacy=JSON.parse(JSON.stringify(w)) as typeof w,st=legacy.store!;for(const id of ids)delete st.items[id];for(const v of fleet)delete st.roots[roadWindowKey(v.id)];delete st.roadWindows
+ const oldVan=structuredClone(st.van),oldEq=structuredClone(st.equipment),oldCooling=structuredClone(st.roadCooling),oldOil=structuredClone(st.roadOil),oldBrake=structuredClone(st.roadBrakes),oldWheel=structuredClone(st.roadWheels),oldElectrical=structuredClone(st.roadElectrical),oldCars=structuredClone(legacy.roadVehicles),oldCargo=Object.fromEntries(Object.entries(st.roots).filter(([id])=>id.endsWith('/cargo')))
+ const saved=restore(legacy,w.region,scene),r=saved.store!;assert.deepEqual(saved.roadVehicles,oldCars);assert.deepEqual(r.van,oldVan);assert.deepEqual(r.equipment,oldEq);assert.deepEqual(r.roadCooling,oldCooling);assert.deepEqual(r.roadOil,oldOil);assert.deepEqual(r.roadBrakes,oldBrake);assert.deepEqual(r.roadWheels,oldWheel);assert.deepEqual(r.roadElectrical,oldElectrical);for(const [id,b] of Object.entries(oldCargo))assert.deepEqual(r.roots[id],b)
+ const mount=structuredClone(r.roadWindows),n=Object.keys(r.items).length;initializeRoadWindows(saved);assert.deepEqual(r.roadWindows,mount);assert.equal(Object.keys(r.items).length,n);assert.ok(verify(r));const pub=JSON.parse(commonFrame(saved)+'}');assert.ok(pub.roadVehicles.every((v:{windows?:unknown})=>!v.windows));for(const rec of Object.values(mount!))for(const id of Object.values(rec.mounted))assert.ok(!JSON.stringify(pub).includes('"'+id+'"'))
+})
+test('Actual exact physical OSM row/side damage by real swing and context, stale replacement rejected, real donor/old drop independently, restart',()=>{
+ const {world:w,scene,first:f,second:g}=roadWindowFixture(['p','q']),s=w.store!,p=w.players.p,q=w.players.q,a=f.v,b=g.v,oldA=roadWindowPart(s,a,f.slot)!,oldB=roadWindowPart(s,b,g.slot)!,opposite=roadWindowPart(s,a,'0-right')!,otherRow=roadWindowPart(s,b,'1-right')!,oldVan=structuredClone(s.van)
+ assert.equal(reachableRoadWindow(w,'p')!.slot,f.slot);assert.equal(reachableRoadWindow(w,'q')!.slot,g.slot);assert.ok(quickOptions(w,'p',view(w,'p'),false).options.some(x=>x.id==='road-glass-toggle'))
+ const bat=grant(w,'p','melee_01');assert.equal(move(s,bat,personal(s,'p','hands')).code,'');refresh(w,'p');const target=roadWindowPoint(a,f.slot);assert.ok(startSwing(w,'p',bat,{x:target.x-p.x,y:target.y-p.y}));w.t+=p.swing!.windup;advanceSwing(w,'p');assert.ok(oldA.durability>0&&oldA.durability<65);assert.equal(opposite.durability,100);delete p.swing;p.cool=0;assert.equal(move(s,bat,ground(s,p)).code,'');refresh(w,'p')
+ const oldToggle=action(w,'p','road-window-toggle');assert.ok(roadWindowRead(w,a,f.slot).open);assert.ok(!useRoom(w,'p',exactIntentOf(oldToggle)));action(w,'p','road-window-toggle');assert.equal(roadWindowRead(w,a,f.slot).open,false);const smash=action(w,'p','road-window-smash');assert.equal(oldA.durability,0);assert.ok(!useRoom(w,'p',exactIntentOf(smash)));action(w,'q','road-window-smash');assert.equal(oldB.durability,0);assert.equal(otherRow.durability,100)
+ const pa=physical(w,'p'),pb=physical(w,'q'),at=roadWindowServiceView(w,'p')!,bt=roadWindowServiceView(w,'q')!;assert.notEqual(serviceRoadWindow(w,'p',pa.spare,bt.option),'');assert.equal(serviceRoadWindow(w,'p',pa.spare,at.option),'');assert.equal(serviceRoadWindow(w,'q',pb.spare,bt.option),'');assert.equal(rootOf(s,oldA).kind,'ground');assert.equal(rootOf(s,oldB).kind,'ground');assert.equal(roadWindowPart(s,a,f.slot)!.id,pa.spare.id);assert.equal(roadWindowPart(s,b,g.slot)!.id,pb.spare.id);assert.ok(pa.tool.durability<100&&pa.key.durability<100);assert.equal(opposite.durability,100);assert.equal(otherRow.durability,100);assert.deepEqual(s.van,oldVan);assert.ok(verify(s))
+ const saved=restore(JSON.parse(JSON.stringify(w)),w.region,scene);assert.deepEqual(saved.store!.roadWindows,s.roadWindows);assert.equal(saved.store!.items[oldA.id].parent,oldA.parent);assert.ok(verify(saved.store!))
+})
+test('Actual passenger own pane on shared multirow door and existing rain/cold survival leak, opposite side less, repaired cabin dry',()=>{
+ const {world:w,first:f,second:g}=roadWindowFixture(['p','q']),s=w.store!,p=w.players.p,q=w.players.q,a=f.v,b=g.v
+ Object.assign(p,f.door);Object.assign(q,g.door);assert.ok(boardRoad(w,'p',a,0,a.revision));assert.ok(boardRoad(w,'q',b,g.seat,b.revision));const own=reachableRoadWindow(w,'q')!;assert.equal(own.slot,'1-left');assert.ok(own.seated);assert.notEqual(own.slot,g.slot);action(w,'q','road-window-toggle');assert.ok(roadWindowRead(w,b,'1-left').open);assert.equal(roadWindowRead(w,b,'2-right').open,false);assert.equal(roadCabinWindowLeak(w,'q'),.6);assert.equal(roadCabinWindowLeak(w,'p'),0);action(w,'q','road-window-toggle');assert.equal(roadCabinWindowLeak(w,'q'),0);assert.ok(leaveRoad(w,'q'));assert.ok(leaveRoad(w,'p'))
+ Object.assign(p,roadDoorPoint(a,0));Object.assign(q,roadDoorPoint(a,1));assert.ok(damageRoadWindow(w,a,'0-left',100));assert.ok(boardRoad(w,'p',a,0,a.revision));assert.ok(boardRoad(w,'q',a,1,a.revision));assert.equal(cabinWindowLeak(w,'p'),.6);assert.equal(cabinWindowLeak(w,'q'),.22);p.vital.wet=q.vital.wet=0;p.vital.cold=q.vital.cold=0
+ for(let n=0;n<150;n++){w.t+=20;metabolism(w,'p',false,false);metabolism(w,'q',false,false)}assert.ok(p.vital.wet>q.vital.wet&&p.vital.wet>0);assert.ok(p.vital.cold>q.vital.cold);assert.ok(leaveRoad(w,'q'));assert.ok(leaveRoad(w,'p'));Object.assign(p,f.pane);const pa=physical(w,'p');assert.equal(serviceRoadWindow(w,'p',pa.spare,roadWindowServiceView(w,'p')!.option),'');Object.assign(p,f.door);assert.ok(boardRoad(w,'p',a,0,a.revision));assert.equal(cabinWindowLeak(w,'p'),0);const wet=p.vital.wet;for(let n=0;n<50;n++){w.t+=20;metabolism(w,'p',false,false)}assert.ok(p.vital.wet<wet);assert.ok(verify(s))
+})

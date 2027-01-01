@@ -1,3 +1,4 @@
+import {validRoadWindows} from '../worldgen/road-windows.ts'
 import {validRoadOil} from '../worldgen/road-oil.ts'
 import {validRoadCooling} from '../worldgen/road-cooling.ts'
 import {validRoadBrakes} from '../worldgen/road-brakes.ts'
@@ -289,6 +290,7 @@ export function verify(s:Ledger){
  if(!validRoadBrakes(s))throw Error('Некорректные тормоза дорожных машин')
  if(!validRoadCooling(s))throw Error('Некорректное охлаждение дорожных машин')
  if(!validRoadOil(s))throw Error('Некорректная смазка дорожных машин')
+ if(!validRoadWindows(s))throw Error('Некорректные пассажирские стёкла дорожных машин')
  if(!validVanWindows(s))throw Error('Некорректное состояние стёкол')
  for(const [id,mount] of Object.entries(s.refrigerators??{})){
   const root=mount&&s.roots[mount.root],block=root&&s.items[root.contents[0]]

@@ -45,3 +45,20 @@ export const roadServiceAccess=(kind:RoadVehicleKind):'nose'|'cab-side'=>kind===
 const nativeAxles:Record<RoadVehicleKind,readonly [number,number]>={sedan:[-1.34,1.35],hatchback:[-1.16,1.18],coupe:[-1.33,1.34],pickup:[-1.55,1.50],wagon:[-1.43,1.42],suv:[-1.47,1.48],minivan:[-1.56,1.50],minibus:[-1.80,1.85],ambulance:[-1.67,1.73],boxtruck:[-1.78,2.10],flatbed:[-2.02,2.12]}
 export const roadWheelAxles=(kind:RoadVehicleKind)=>nativeAxles[kind]
 export const roadWheelSize=(kind:RoadVehicleKind):'S'|'M'|'L'=>kind==='hatchback'?'S':['sedan','coupe','wagon','minivan'].includes(kind)?'M':'L'
+
+/** Actual originally authored cabin window bands, shared by native art and
+ * physical service reach. Rows are actual seated positions; other fixed
+ * decorative cargo/rear panes are not claimed as opening service parts. */
+export const roadCivilWindows:Record<Exclude<RoadVehicleKind,'sedan'>,[number,number,number,number][]>= {
+ hatchback:[[-1.53,-1.37,-.42,-.45],[-.37,-.38,.47,.94]],coupe:[[-1.17,-.62,-.43,-.45],[-.39,-.40,.19,.74]],pickup:[[-.38,-.27,.78,1.40]],wagon:[[-1.92,-1.80,-1.29,-1.29],[-1.23,-1.22,-.39,-.40],[-.32,-.33,.55,1.13]],suv:[[-1.97,-1.88,-1.32,-1.32],[-1.25,-1.24,-.39,-.39],[-.32,-.33,.71,1.27]],minivan:[[-2.09,-2.00,-1.28,-1.28],[-1.20,-1.19,-.17,-.18],[-.11,-.11,.96,1.69]],minibus:[[-2.54,-2.49,-1.63,-1.65],[-1.56,-1.56,-.56,-.57],[-.49,-.49,.45,.44],[.52,.52,1.44,2.15]],ambulance:[[.08,.14,1.32,2.10]],boxtruck:[[.83,.90,1.80,2.60]],flatbed:[[.94,1.01,1.94,2.72]]
+}
+const actualRowPanes:Partial<Record<RoadVehicleKind,readonly number[]>>={wagon:[2,1],suv:[2,1],minivan:[2,1,0],minibus:[3,2,1,0]}
+export function roadWindowPaneIndex(kind:RoadVehicleKind,row:number){
+ if(kind==='sedan')return row===0?1:undefined
+ const bands=roadCivilWindows[kind],mapping=actualRowPanes[kind]??(roadPrototype(kind).seats.length>2?[bands.length-1,0]:[bands.length-1]);return mapping[row]
+}
+export function roadWindowCenterX(kind:RoadVehicleKind,row:number){
+ const index=roadWindowPaneIndex(kind,row);if(index===undefined)return
+ if(kind==='sedan')return (.07*-1+1.15)/2
+ const b=roadCivilWindows[kind][index];return (b[0]+b[3])/2
+}

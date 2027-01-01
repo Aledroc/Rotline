@@ -1,3 +1,5 @@
+import {reachableRoadWindow} from '../inventory/road-window-service.ts'
+import {roadWindowRead,roadWindowPoint,roadWindowLabel,damageRoadWindow,toggleRoadWindow} from '../worldgen/road-windows.ts'
 import {roadCargoKey,roadCargoPoint,closeRoadCargo} from '../inventory/road-cargo.ts'
 import {nearRoadHull,roadSeat,roadVehicleLabel,roadPrototype} from '../worldgen/road-vehicle-state.ts'
 import {roadPumpReason,refuelParkedRoad} from '../inventory/fuel-station.ts'
@@ -350,20 +352,30 @@ export function roadCargoOptions(w:World,id:string){
  }
  return list
 }
+/** Actual selected passenger pane; own seat may operate its own window, not
+ * another row or vehicle. Outside operations remain exact timed context. */
+export function roadWindowOptions(w:World,id:string){
+ const p=w.players[id],a=reachableRoadWindow(w,id);if(!p||!a)return []
+ const {vehicle:v,slot,seated}=a,row=roadWindowRead(w,v,slot),label=roadWindowLabel(slot),point=roadWindowPoint(v,slot),revision=v.revision,pick=choice(w,p,{id:'workshop/road-glass/'+v.id+'/'+slot+'/'+revision+'/'+row.generation},roadVehicleLabel(v)+' · '+label,seated?p:point),list:Option[]=[]
+ const current=()=>{const x=reachableRoadWindow(w,id);return x?.vehicle===v&&x.slot===slot&&x.seated===seated&&v.revision===revision&&roadWindowRead(w,v,slot).generation===row.generation}
+ if(row.condition>0){list.push(pick('road-window-toggle',row.open?'Закрыть стекло':'Открыть стекло',seated?0:.5,()=>{if(current())toggleRoadWindow(w,v,slot)},{manual:true,hands:seated?0:1,tool:label+' · '+row.condition+'%'}))
+  if(!seated&&!row.open)list.push(pick('road-window-smash','Разбить стекло',.6,()=>{if(current())damageRoadWindow(w,v,slot,100)},{manual:true,hands:2,noise:26,reason:p.carry.hands>=2?'Освободите руки':p.vital.pressure!==undefined?'Рука занята · H':armPain(p)>=70?'Сильная травма руки':undefined,tool:label+' · '+row.condition+'%'}))}
+ return list
+}
 export function roomOptions(w:World,id:string){
  const p=w.players[id]
  if(!p||!w.geo?.interiors||!p.online)return []
- if(roadSeat(w,id))return []
+ if(roadSeat(w,id))return roadWindowOptions(w,id)
  if(inVan(w,id)){
   const generation=seatRevision(w),van=w.sites[1],pick=choice(w,p,{id:'vehicle/seats/'+generation},'Места фургона',van)
   return ([0,1,2] as VanSeat[]).map(seat=>{const occupant=seatOccupant(w,seat),name=occupant?w.players[occupant]?.profile.call??'Занято':'Свободно'
    return pick('van-seat-'+seat,vanSeatLabel[seat]+' · '+name,0,()=>{if(!switchVanSeat(w,id,seat,generation))note(w,p,'Место изменилось · выберите снова')},{hands:0,manual:true,reason:switchVanSeatReason(w,id,seat)||undefined})
   })
  }
- if(p.track)return roadCargoOptions(w,id)
+ if(p.track)return [...roadCargoOptions(w,id),...roadWindowOptions(w,id)]
  const f=floorAt(w,p)
  const list=f?nearbyFixtures(w,p).flatMap(v=>fixtureOptions(w,id,f,v)):[]
- list.push(...clinicOptions(w,id),...roadCargoOptions(w,id))
+ list.push(...clinicOptions(w,id),...roadCargoOptions(w,id),...roadWindowOptions(w,id))
  const van=w.sites[1],pane=reachableVanWindow(w,id),locked=vanLocked(w),reach=vanLockReach(w,id)
  if(reach){
   const generation=lockGeneration(w),pick=choice(w,p,{id:'workshop/van-lock/'+generation},'Замки фургона',pane?vanWindowPoint(w,pane):van)

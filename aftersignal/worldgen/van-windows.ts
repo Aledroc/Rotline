@@ -1,3 +1,4 @@
+import {roadCabinWindowLeak} from './road-windows.ts'
 import type {World} from '../sim.ts'
 import type {Ledger} from '../inventory/model.ts'
 import {vanLocked} from '../inventory/van-lock.ts'
@@ -75,7 +76,7 @@ export function toggleVanWindow(w:World,side:VanWindowSide){
 /** Existing once-a-second clothing update uses partial cabin leakage;
  * no separate weather or injury loops. A rear seat still has some shelter. */
 export function cabinWindowLeak(w:World,id:string){
- const seat=vanSeat(w,id);if(!w.geo||seat===undefined)return 0
+ const seat=vanSeat(w,id);if(!w.geo)return 0;if(seat===undefined)return roadCabinWindowLeak(w,id)
  const left=vanWindowRead(w,'left').open,right=vanWindowRead(w,'right').open
  return (left?(seat===0?.6:seat===1?.22:.35):0)+(right?(seat===1?.6:seat===0?.22:.35):0)
 }
