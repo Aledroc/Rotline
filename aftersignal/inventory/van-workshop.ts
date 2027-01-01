@@ -52,8 +52,8 @@ export function inspectVanOil(w:World,id:string){
 
 export function inspectVanBrakes(w:World,id:string){
  const s=w.store,p=w.players[id];if(!s||!p)return
- const condition=brakeCondition(s)
- const summary='Колодки '+(condition===undefined?'неизвестно':Math.floor(condition)+'%')+' · усилие '+Math.round(brakeFactor(w)*100)+'%.'
+ const front=brakeCondition(s,'front'),rear=brakeCondition(s,'rear')
+ const summary='Передние '+(front===undefined?'неизвестно':Math.floor(front)+'%')+' · задние '+(rear===undefined?'неизвестно':Math.floor(rear)+'%')+' · усилие '+Math.round(brakeFactor(w)*100)+'%.'
  const hint=brakeFactor(w)<1?' Увеличен тормозной путь.':' Тормоза в норме.'
  notify(w,id,summary+hint,9)
  const prefix='Осмотр тормозов: ';p.notes=[...(p.notes??[]).filter(x=>!x.startsWith(prefix)),prefix+summary+hint].slice(-30)

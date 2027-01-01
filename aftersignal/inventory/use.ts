@@ -1,3 +1,4 @@
+import {brakeService,vanBrakeOption} from './van-brake-service.ts'
 import {shockOption,serviceShock} from './shock-service.ts'
 import {mufflerOption,serviceMuffler} from './muffler-service.ts'
 import {fuelLineOption,serviceFuelLine} from './fuel-line-service.ts'
@@ -84,7 +85,8 @@ export function applyItem(w:World,id:string,v:Thing,other:Thing|undefined,c:Requ
  if(roadBodyOption(c.option)){const code=serviceRoadBody(w,id,v,c.option);return {code,message:code?undefined:'Кузов восстановлен · израсходован металл и крепёж'}}
  if(roadOilOption(c.option)){const code=serviceRoadOil(w,id,v,c.option);return {code,message:code?undefined:'Система смазки автомобиля обслужена'}}
  if(roadCoolingOption(c.option)){const code=serviceRoadCooling(w,id,v,c.option);return {code,message:code?undefined:'Система охлаждения автомобиля обслужена'}}
- if(roadBrakeOption(c.option)){const code=serviceRoadBrake(w,id,v,c.option);return {code,message:code?undefined:'Тормозные колодки автомобиля заменены'}}
+ if(vanBrakeOption(c.option)){const code=brakeService(w,id,v,c.option);return {code,message:code?undefined:'Тормоза выбранной оси фургона заменены'}}
+ if(roadBrakeOption(c.option)){const code=serviceRoadBrake(w,id,v,c.option);return {code,message:code?undefined:'Тормоза выбранной оси автомобиля заменены'}}
  if(roadWheelOption(c.option)){const code=serviceRoadWheel(w,id,v,c.option);return {code,message:code?undefined:'Конкретное колесо обслужено'}}
  if(roadElectricalOption(c.option)){const code=serviceRoadElectrical(w,id,v,c.option);return {code,message:code?undefined:'Пусковые узлы автомобиля обслужены'}}
  if(c.option==='van-body-service'){const code=serviceVanFront(w,id,v);return {code,message:code?undefined:'Кузов восстановлен · израсходован металл и крепёж'}}

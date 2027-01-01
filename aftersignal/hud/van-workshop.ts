@@ -43,7 +43,7 @@ function stateLabel(row:WorkshopRow){
 }
 const groups=[
  {name:'Двигатель и электрика',keys:['engine','auto_01','auto_04','auto_05','auto_03','auto_08','auto_02','auto_09','auto_06','auto_07']},
- {name:'Ходовая часть',keys:['auto_11','auto_10','wheel-fl','wheel-fr','wheel-rl','wheel-rr','shock-fl','shock-fr','shock-rl','shock-rr']},
+ {name:'Ходовая часть',keys:['brake-front','brake-rear','auto_10','wheel-fl','wheel-fr','wheel-rl','wheel-rr','shock-fl','shock-fr','shock-rl','shock-rr']},
  {name:'Кузов и стёкла',keys:['front-body','glass-left','glass-right','lamp-left','lamp-right']},
  {name:'Рабочие жидкости',keys:['fuel-line','garage_08','garage_10','garage_11']}
 ]
@@ -77,7 +77,7 @@ const markers:Marker[]=[
  rect('wheel-rl',18,222,23,48,undefined),
  rect('wheel-rr',115,222,23,48,undefined),
  rect('shock-fl',5,76,11,18),rect('shock-fr',140,76,11,18),rect('shock-rl',5,236,11,18),rect('shock-rr',140,236,11,18),
- rect('auto_11',54,184,48,16,'ТК','M59 187v10m38-10v10'),
+ rect('brake-front',4,104,14,12,'ПТ'),rect('brake-rear',4,257,14,12,'ЗТ'),
  rect('fuel-line',54,205,48,13,'ТЛ'),
  rect('garage_08',51,229,54,25,'БАК','M57 235h42m-42 14h42'),rect('auto_10',53,258,50,12,'ГЛ')
 ]
@@ -212,6 +212,7 @@ export function vanWorkshopPanel(send:(packet:object)=>void,quick:Quick,diagnose
   if(row.charge)info.append(el('span','Заряд АКБ: '+row.charge+' • точный замер мультиметром','node-sub'))
   if(row.payloadPct!==undefined)info.append(el('span','Груз '+row.payloadPct+'% · до +25% дорожного расхода при полной загрузке','node-sub'))
   if(row.symptom)info.append(el('span',row.symptom,'node-sub'))
+  if(row.kind==='brake')info.append(el('span','Подойдите к колесу нужной оси · V. Исправный тормозной комплект, домкрат и ключ. Осмотр здесь общий, замена на месте.','node-sub'))
   if(row.kind==='shock')info.append(el('span','Подойдите к соответствующему колесу · V. Нужен исправный амортизатор, домкрат и ключ. Неровности и груз сильнее влияют при износе.','node-sub'))
   if(row.kind==='muffler')info.append(el('span','Глушитель M расположен сзади. Выйдите, дождитесь остывания и подойдите к заднему бамперу · V. Нужен совместимый донор и ключ.','node-sub'))
   if(row.kind==='lamp')info.append(el('span','Подойдите к соответствующей фаре спереди · V. Выключите фары; лампа и отвёртка.','node-sub'))
@@ -223,7 +224,7 @@ export function vanWorkshopPanel(send:(packet:object)=>void,quick:Quick,diagnose
   }else if(row.key==='auto_05'||row.key==='auto_06'||row.key==='garage_11')buttons.push(action('Осмотреть охлаждение · 3 с','van-cooling'))
   else if(['auto_02','auto_09','auto_07','fuel-line'].includes(row.key))buttons.push(action('Осмотреть пуск и подачу · 3 с','van-inspect'),action('Замер узлов · 6 с','van-measure',!meter))
   else if(row.key==='front-body')buttons.push(action('Осмотреть кузов · 3 с','van-body'))
-  else if(row.key==='auto_11')buttons.push(action('Осмотреть тормоза · 3 с','van-brakes'))
+  else if(row.kind==='brake')buttons.push(action('Осмотреть тормоза · 3 с','van-brakes'))
   else if(['engine','garage_10','auto_08'].includes(row.key))buttons.push(action('Осмотреть смазку · 3 с','van-oil'))
   const candidates=items.filter(v=>row.kind==='wheel'?v.definitionId===row.definitionId&&v.durability>0:row.kind==='part'?v.definitionId===row.key&&v.durability>0&&(row.key!=='auto_01'||v.charge>=15&&v.durability>=10)&&(!['auto_02','auto_09'].includes(row.key)||v.durability>=15&&v.durability>(row.value??0))&&(!['auto_06','auto_07'].includes(row.key)||v.durability>(row.value??0)):v.fluid?.type===row.key&&v.fluid.ml>0)
   const thermal=(['auto_05','garage_11','auto_08','garage_10','engine','front-body','auto_02','auto_09','auto_06','auto_07','fuel-line'].includes(row.key))&&s.workshop!.temperature>=95
@@ -270,8 +271,8 @@ export function vanWorkshopPanel(send:(packet:object)=>void,quick:Quick,diagnose
   if(row.key==='auto_11'){info.append(el('span','Износ колодок увеличивает тормозной путь. Замена: домкрат и гаечный/баллонный ключ.','node-sub'));if(s.carry.hands>=2)info.append(el('span','Освободите руки.','node-sub'))}
   if(row.kind==='part'&&row.key!=='auto_11'&&!wrench)info.append(el('span','Для замены нужен гаечный ключ.','node-sub'))
   if(thermal)info.append(el('span','Сначала дайте мотору остыть.','node-sub'))
-  if(!candidates.length&&row.kind!=='engine'&&row.kind!=='body'&&row.kind!=='window'&&row.kind!=='lamp')info.append(el('span',row.kind!=='fluid'?'Нет подходящей запасной детали.':'Нет подходящей жидкости в личной таре.','node-sub'))
-  const observations=(s.alerts??[]).filter(t=>['auto_01','auto_04','auto_02','auto_09','auto_07','fuel-line'].includes(row.key)?t.startsWith('Осмотр фургона:')||t.startsWith('Замер фургона:'):['auto_05','auto_06','garage_11'].includes(row.key)?t.startsWith('Осмотр охлаждения:'):['engine','garage_10','auto_08'].includes(row.key)?t.startsWith('Осмотр смазки:'):row.key==='auto_11'?t.startsWith('Осмотр тормозов:'):row.key==='front-body'?t.startsWith('Осмотр кузова:'):false)
+  if(!candidates.length&&row.kind!=='brake'&&row.kind!=='shock'&&row.kind!=='muffler'&&row.kind!=='engine'&&row.kind!=='body'&&row.kind!=='window'&&row.kind!=='lamp')info.append(el('span',row.kind!=='fluid'?'Нет подходящей запасной детали.':'Нет подходящей жидкости в личной таре.','node-sub'))
+  const observations=(s.alerts??[]).filter(t=>['auto_01','auto_04','auto_02','auto_09','auto_07','fuel-line'].includes(row.key)?t.startsWith('Осмотр фургона:')||t.startsWith('Замер фургона:'):['auto_05','auto_06','garage_11'].includes(row.key)?t.startsWith('Осмотр охлаждения:'):['engine','garage_10','auto_08'].includes(row.key)?t.startsWith('Осмотр смазки:'):row.kind==='brake'?t.startsWith('Осмотр тормозов:'):row.key==='front-body'?t.startsWith('Осмотр кузова:'):false)
   if(observations.length)info.append(el('small','ПОСЛЕДНЕЕ НАБЛЮДЕНИЕ · '+observations.at(-1)!.replace(/^[^:]+: /,''),'observation'))
   commands.replaceChildren(...buttons)
  }

@@ -32,7 +32,7 @@ import {roadBlocksVan} from './road-control.ts'
 const radius=Math.hypot(vanPhysics.halfLength,vanPhysics.halfWidth)+.09
 const position=(p:Position)=>({x:p.x,y:p.y,level:p.level??0,track:p.track?{...p.track}:undefined})
 export function parkVan(w:World){
- if(w.geo&&w.store){if(w.store.van.wheelWear)flushWheelWear(w.store);if(w.store.van.brakeWear)flushBrakeWear(w.store);flushShockWear(w.store,w.store.van.shocks,'van/installed')}
+ if(w.geo&&w.store){if(w.store.van.wheelWear)flushWheelWear(w.store);if(w.store.van.brakeWear||w.store.van.rearBrake?.wear)flushBrakeWear(w.store);flushShockWear(w.store,w.store.van.shocks,'van/installed')}
  const van=w.sites[1];let yaw=van.yaw
  // Old raised-road saves had only a centre/deck, no physical facing. Initialise
  // their missing angle along the saved lane, not across the railing.

@@ -1,69 +1,21 @@
 import assert from 'node:assert/strict'
 import {randomUUID} from 'node:crypto'
-import {district,spawnHero} from '../sim.ts'
+import {district,spawnHero,clear} from '../sim.ts'
 import {buildScene} from '../worldgen/loader.ts'
 import {readyActor} from '../inventory/state.ts'
-import {grant,refresh,owned} from '../inventory/actors.ts'
-import {verify,rootOf} from '../inventory/ledger.ts'
+import {grant,refresh,owned,personal} from '../inventory/actors.ts'
+import {verify,rootOf,issue} from '../inventory/ledger.ts'
 import {brakeFixture} from '../tests/van-brake-fixture.ts'
+import {brakePart} from '../worldgen/van-brakes.ts'
+import {vanShockPoint} from '../inventory/shock-service.ts'
 import {playtest} from './playtest.mjs'
-const id=randomUUID(),scene=buildScene('training'),w=district('training',scene)
-w.players[id]=spawnHero(w,'mechanic',0);readyActor(w,id)
-const p=w.players[id],s=w.store
-w.fixed=true;w.mobs=[];s.items[s.equipment.auto_01].charge=80
-const fixture=brakeFixture(w,scene,id),old=s.items[s.equipment.auto_11]
-old.durability=12
-if(!owned(s,id,'tools_04').length)grant(w,id,'tools_04')
-const jack=grant(w,id,'garage_01'),spare=grant(w,id,'auto_11');spare.durability=96;refresh(w,id)
-assert.ok([jack,spare].every(x=>rootOf(s,x).owner===id))
-await playtest({world:w,port:5371,production:true},async({open,read,restart})=>{
- const a=await open('brake-mechanic',id);await a.page.bringToFront()
- const panel=a.page.locator('#vanWorkshop'),front=(p,w)=>((p.x-w.sites[1].x)+(p.y-w.sites[1].y))*Math.SQRT1_2
- const speed=w=>Math.abs(w.sites[1].speed??0)
- const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)
- async function approachHood(){
-  await a.page.keyboard.down('d')
-  await a.wait((p,w)=>front(p,w)>2.05,'walk along side to hood')
-  await a.page.keyboard.up('d');await a.page.waitForTimeout(150)
-  await a.page.keyboard.press('e');await panel.waitFor()
-  await panel.locator('[data-part="auto_11"]').click()
- }
- async function board(){
-  await a.page.keyboard.down('a')
-  await a.wait((p,w)=>front(p,w)<.45,'walk back to side door')
-  await a.page.keyboard.up('a');await a.page.waitForTimeout(150)
-  await a.page.keyboard.press('e');await a.wait((p,w)=>w.driver===id,'board through side')
- }
- async function brake(label){
-  await a.page.keyboard.down('d')
-  await a.wait((p,w)=>speed(w)>=8.8,'accelerate into open real path',12000)
-  const release={...a.world.sites[1]},v0=speed(a.world)
-  await a.page.keyboard.up('d')
-  await a.wait((p,w)=>speed(w)<v0-.45&&speed(w)>2,'real slowdown after key release')
-  const observed={...a.world.sites[1]},v=speed(a.world)
-  await a.wait((p,w)=>speed(w)===0,'brake to zero in clear path')
-  const stopped={...a.world.sites[1]},metres=dist(observed,stopped)
-  assert.ok(metres>0&&dist(release,stopped)>metres)
-  console.log(label+' • first decelerating frame '+v.toFixed(2)+' m/s · stop '+metres.toFixed(3)+' m · inferred deceleration '+(v*v/(2*metres)).toFixed(2)+' m/s² · released at '+v0.toFixed(2))
-  return {deceleration:v*v/(2*metres),metres,v}
- }
- await approachHood()
- await panel.locator('button').filter({hasText:'Осмотреть тормоза'}).click()
- await a.wait(p=>p.notice?.text.includes('Колодки 12%'),'true low brake diagnosis');await a.shot('01-worn-brakes-diagnosis')
- await a.page.keyboard.press('Escape');await board()
- const weak=await brake('Worn');await a.shot('02-worn-brakes-stopped')
- await a.page.keyboard.press('e');await a.wait((p,w)=>w.driver==='','leave after full stop')
- await approachHood()
- const n=a.receipts.length;await panel.locator('[data-replacement="'+spare.id+'"]').click()
- await a.wait(()=>a.receipts.length>n&&read().store.equipment.auto_11===spare.id,'actual replacement',22000)
- await panel.locator('[data-part="auto_11"]').click();await a.shot('03-replaced-brake-kit')
- assert.equal(rootOf(read().store,read().store.items[old.id]).kind,'ground')
- await a.page.keyboard.press('Escape');await board()
- const good=await brake('Replaced');assert.ok(good.deceleration>weak.deceleration*1.8)
- await a.shot('04-restored-braking')
- await a.page.keyboard.press('e');await a.wait((p,w)=>w.driver==='','final park')
- await a.page.goto('about:blank');const saved=read();assert.equal(saved.store.equipment.auto_11,spare.id);assert.ok(saved.store.items[spare.id].durability<96);assert.ok(saved.store.items[old.id].durability<12)
- await restart();const b=await open('brake-restart',id);await b.wait((p,w)=>w.vehicleStatus?.brakeCondition===Math.floor(saved.store.items[spare.id].durability),'same installed real brakes after restart')
- const final=read();assert.equal(final.store.equipment.auto_11,spare.id);assert.equal(final.store.items[spare.id].durability,saved.store.items[spare.id].durability);assert.ok(verify(final.store))
- console.log('Actual fresh and worn stopping paths, keyboard control and physical toolkit swap persisted.')
+const distance0=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)
+const ids=[randomUUID(),randomUUID()],scene=buildScene('training'),world=district('training',scene);for(const [i,id] of ids.entries()){world.players[id]=spawnHero(world,i?'medic':'mechanic',i);readyActor(world,id)}world.fixed=true;world.mobs=[];const s=world.store,old=brakePart(s,'rear'),front=brakePart(s,'front');s.items[s.equipment.auto_01].charge=80;old.durability=12
+const fixture=brakeFixture(world,scene,ids[0]);const peer=[fixture.at(-2,2),fixture.at(2,2.1),fixture.at(0,3)].find(q=>clear(world,q)&&distance0(q,world.players[ids[0]])>1);assert.ok(peer,'real peer foothold');Object.assign(world.players[ids[1]],peer);if(!owned(s,ids[0],'tools_04').length)grant(world,ids[0],'tools_04');if(!owned(s,ids[0],'garage_01').length)grant(world,ids[0],'garage_01');const spare=issue(s,personal(s,ids[0],'hands'),'auto_11');spare.durability=93;refresh(world,ids[0]);assert.ok(verify(s))
+const dirs=[{keys:['a'],x:-1,y:-1},{keys:['d'],x:1,y:1},{keys:['w'],x:-1,y:1},{keys:['s'],x:1,y:-1},{keys:['a','s'],x:1,y:-3},{keys:['d','w'],x:-1,y:3},{keys:['d','s'],x:3,y:-1},{keys:['a','w'],x:-3,y:1}]
+async function steer(x,target,near=.16){await x.page.bringToFront();const kb=x.page.keyboard;await kb.down('c');try{for(let i=0;i<80;i++){const dx=target.x-x.me.x,dy=target.y-x.me.y,d=Math.hypot(dx,dy);if(d<near)return;const dot=q=>(q.x*dx+q.y*dy)/Math.hypot(q.x,q.y),n=dirs.reduce((a,b)=>dot(a)>dot(b)?a:b);for(const k of n.keys)await kb.down(k);await x.page.waitForTimeout(d>.6?130:65);for(const k of n.keys.slice().reverse())await kb.up(k);await x.page.waitForTimeout(70)}assert.fail('native real original axle route unreachable '+JSON.stringify({target,p:[x.me.x,x.me.y]}))}finally{await kb.up('c')}}
+const pos=(v,x,y)=>({x:v.x+x*Math.cos(v.yaw)-y*Math.sin(v.yaw),y:v.y+x*Math.sin(v.yaw)+y*Math.cos(v.yaw),level:v.level}),distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)
+async function brake(x,phase){const p=x.page;await steer(x,pos(x.world.sites[1],.65,1.56));await p.locator('#use').filter({hasText:'Сесть за руль'}).waitFor();await p.keyboard.press('e');await x.wait((_,w)=>w.driver===x.id,'actual original driver');const origin={...x.world.sites[1]};await p.keyboard.down('d');try{await x.wait((_,w)=>Math.abs(w.sites[1].speed)>=5&&distance(w.sites[1],origin)>.4,'actual original pre-braking motion',12000)}catch(e){await p.keyboard.up('d');throw e}let peak={...x.world.sites[1]};await p.keyboard.up('d');const deadline=performance.now()+9000;for(;;){const now=x.world.sites[1];if(Math.abs(now.speed??0)>=Math.abs(peak.speed??0)&&now.speed)peak={...now};if(Math.abs(now.speed??0)<.05)break;if(performance.now()>deadline)assert.fail('original did not stop');await p.waitForTimeout(25)}const end={...x.world.sites[1]},d=distance(peak,end),speed=Math.abs(peak.speed),ratio=d/(speed*speed);assert.ok(d>.05&&speed>=5);await x.shot('actual-original-axle-'+phase+'-stopped');await p.keyboard.press('e');await x.wait((_,w)=>!w.driver,'actual original exit');return {d,speed,ratio}}
+await playtest({world,port:5414,production:true,viewport:{width:800,height:600}},async({open,read,restart})=>{
+ const a=await open('axle-van-mechanic',ids[0]),b=await open('axle-van-peer',ids[1]);await a.wait((_,w)=>w.vehicleStatus?.brakeCondition===100&&w.vehicleStatus?.brakeRearCondition===12,'actual original distinct rear fault');const weak=await brake(a,'weak');await steer(a,vanShockPoint(a.world,'rl'));await a.page.keyboard.press('v');const menu=a.page.locator('#quickWheel'),action=menu.locator('[data-quick="van-brakes"][aria-disabled="false"]');await action.waitFor();assert.equal(a.inventory.vanBrake.axle,'rear');await action.hover();await a.shot('actual-original-rear-brakes-before');const n=a.receipts.length;await action.click();await a.wait(()=>a.receipts.length>n&&read().store.van.rearBrake.part===spare.id,'actual original rear brake replacement',35000);assert.equal(a.receipts.at(-1).code,'OK');assert.equal(rootOf(read().store,read().store.items[old.id]).kind,'ground');await b.wait((_,w)=>w.vehicleStatus?.brakeRearCondition===93,'peer actual original rear repaired');await a.page.keyboard.press('v');await menu.locator('[data-quick="van-brakes"]').hover();await a.shot('actual-original-rear-brakes-after');await a.page.keyboard.press('Escape');const good=await brake(a,'repaired');assert.ok(weak.ratio>good.ratio*1.07,JSON.stringify({weak,good}));await a.wait(()=>!read().driver&&read().store.van.rearBrake.wear===0,'actual original parked saved');const exact=structuredClone(read().store.van.rearBrake);assert.equal(read().store.equipment.auto_11,front.id);assert.ok(verify(read().store));const van=a.world.sites[1],corner=pos(van,3.05,1.56),hood=pos(van,3.05,.75);await steer(a,corner);await steer(a,hood);await a.page.keyboard.press('v');await menu.locator('[data-quick="hood"][aria-disabled="false"]').click();const panel=a.page.locator('#vanWorkshop');await panel.locator('[data-part="brake-front"]').waitFor();assert.equal(await panel.locator('[data-marker]').count(),30);await panel.locator('[data-part="brake-rear"]').click();await a.shot('actual-original-axle-workshop');assert.equal(await panel.locator('[data-replacement]').count(),0,'no replacement through bonnet');await a.page.keyboard.press('Escape');await Promise.all([a.page.goto('about:blank'),b.page.goto('about:blank')]);await restart();const c=await open('axle-original-restored',ids[0]);await c.wait((_,w)=>w.vehicleStatus?.brakeRearCondition>=92,'actual original independent rear restored');assert.deepEqual(read().store.van.rearBrake,exact);assert.equal(read().store.equipment.auto_11,front.id);assert.ok(verify(read().store));console.log('ROTLINE_ORIGINAL_AXLE '+JSON.stringify({weak,good,physicalRear:93,frontIDUnchanged:true,restart:true}))
 })

@@ -1,3 +1,4 @@
+import type {VanBrakeView} from '../inventory/van-brake-service.ts'
 import {vanShockReach,type ShockServiceView} from '../inventory/shock-service.ts'
 import {roadMufflerReach,vanMufflerReach,type MufflerServiceView} from '../inventory/muffler-service.ts'
 import {fuelLinePrice} from '../worldgen/fuel-line.ts'
@@ -67,6 +68,11 @@ function shockAction(report:ShockServiceView|undefined,own:Owned[],hands:number,
  if(!report)return unavailable('Амортизатор','wheel',id,'Читаем установленный узел')
  const tools=own.some(x=>x.v.definitionId==='garage_01'&&x.v.durability>0)&&own.some(x=>x.v.definitionId==='tools_04'&&x.v.durability>0),spare=own.filter(x=>x.v.definitionId==='auto_12'&&x.v.durability>report.condition).sort((a,b)=>b.v.durability-a.v.durability)[0],reason=report.condition===100||report.condition>=65&&!spare?'Амортизатор исправен':!tools?'Нужны домкрат и ключ':!spare?'Нужен исправный амортизатор':hands>=2&&spare.root.kind!=='hands'?'Освободите руки':undefined
  return {id,icon:'wheel',label:'Амортизатор · '+report.condition+'%',detail:report.label+(spare?' · заменить на '+Math.floor(spare.v.durability)+'%':report.condition<65?' · ухудшает движение на неровностях':''),reason,action:!reason&&spare?item(spare,'UseItem',report.option):undefined}
+}
+function axleBrakeAction(report:Pick<VanBrakeView,'label'|'value'|'option'>|undefined,own:Owned[],hands:number,id:string):QuickOption{
+ if(!report)return unavailable('Тормоза оси','wheel',id,'Читаем установленный узел')
+ const tools=own.some(x=>x.v.definitionId==='garage_01'&&x.v.durability>0)&&own.some(x=>['tools_04','garage_02'].includes(x.v.definitionId)&&x.v.durability>0),spare=own.filter(x=>x.v.definitionId==='auto_11'&&x.v.durability>report.value).sort((a,b)=>b.v.durability-a.v.durability)[0],reason=report.value===100||report.value>=65&&!spare?'Тормоза оси исправны':!tools?'Нужны домкрат и ключ':!spare?'Нет исправного тормозного комплекта':hands>=2&&spare.root.kind!=='hands'?'Освободите руки':undefined
+ return {id,icon:'wheel',label:report.label+' · '+report.value+'%',detail:spare?'Заменить комплект на '+Math.floor(spare.v.durability)+'%':report.value<65?'Удлинён тормозной путь':'Рабочая ось',reason,action:!reason&&spare?item(spare,'UseItem',report.option):undefined}
 }
 export function quickOptions(w:World,id:string,view:InventoryView|undefined,hoodNear:boolean,page?:QuickPage):QuickView{
  const p=w.players[id],van=w.sites[1],seated=inVan(w,id),same=(p.level??0)===(van.level??0)&&(p.track?.deck??0)===(van.track?.deck??0)
@@ -145,10 +151,7 @@ export function quickOptions(w:World,id:string,view:InventoryView|undefined,hood
     const reason=!tools?'Нужны домкрат и ключ':!spare?'Нет исправной подходящей шины '+report.size:held(spare)?'Освободите руки':undefined
     tyres.push({id:'road-wheel-replace',icon:'wheel',label:report.label+' · '+report.value+'%',detail:'Шина '+report.size+(spare?' · заменить на '+Math.floor(spare.v.durability)+'%':' · состояние установленной'),reason,action:!reason&&spare?item(spare,'UseItem',report.option):undefined})
     if(patch&&report.repairable)tyres.push({id:'road-wheel-patch',icon:'wheel',label:'Латать шину '+report.size,detail:'Расходуется ремкомплект · до +20%',reason:!tools?'Нужны домкрат и ключ':held(patch)?'Освободите руки':undefined,action:tools&&!held(patch)?item(patch,'UseItem',report.option):undefined})
-    if(report.brake){
-     const brake=report.brake,donor=owned.filter(x=>x.v.definitionId==='auto_11'&&x.v.durability>brake.value).sort((a,b)=>b.v.durability-a.v.durability)[0],reason=brake.value===100?'Тормоза исправны':!tools?'Нужны домкрат и ключ':!donor?'Нет исправного комплекта колодок':held(donor)?'Освободите руки':undefined
-     tyres.push({id:'road-brakes',icon:'wheel',label:'Тормоза · '+brake.value+'%',detail:donor?'Заменить комплект на '+Math.floor(donor.v.durability)+'%':brake.value<65?'Тормозной путь увеличен':'Установленные колодки',reason,action:!reason&&donor?item(donor,'UseItem',brake.option):undefined})
-    }
+    if(report.brake)tyres.push(axleBrakeAction(report.brake,owned,p.carry.hands,'road-brakes'))
    }
   }
   const glazing:QuickOption[]=roadWindowOptions(w,id).map(o=>({id:o.op==='road-window-toggle'?'road-glass-toggle':'road-glass-smash',icon:'glass' as const,label:o.label,detail:o.tool??o.object,reason:o.reason,action:!o.reason?{kind:'room' as const,intent:exactIntentOf(o)}:undefined}))
@@ -205,7 +208,7 @@ export function quickOptions(w:World,id:string,view:InventoryView|undefined,hood
   const lights:QuickOption[]=vanHeadlightOptions(w,id).map(o=>({id:o.op,icon:'light',label:o.label,detail:o.tool??o.object,reason:o.reason,action:!o.reason?{kind:'room',intent:exactIntentOf(o)}:undefined}))
   const lamp=view?.vanHeadlight
   if(!seated&&lamp&&vanLamp?.side===lamp.side){const tool=privateItems.some(x=>x.v.definitionId==='tools_02'),spare=privateItems.filter(x=>x.v.definitionId==='auto_19'&&x.v.durability>lamp.condition).sort((a,b)=>b.v.durability-a.v.durability)[0],reason=lamp.on?'Выключите фары':lamp.condition===100?'Лампа исправна':!tool?'Нужна отвёртка':!spare?'Нужна исправная лампа фары':held(spare);lights.push({id:'van-lamp-replace',icon:'light',label:lamp.label+' · '+lamp.condition+'%',detail:spare?'Физическая замена на '+Math.floor(spare.v.durability)+'%':lamp.label,reason,action:!reason&&spare?item(spare,'UseItem',lamp.option):undefined})}
-  return {title:'ФУРГОН',subtitle:locked?'Фургон заперт':tank!==undefined?'Бензин '+fuelLitres(tank)+' / 55 л':'Транспорт рядом',options:shockVan?[...[seatOption,hood,...(vanHoodOpen(w)?[closeHood]:[]),fuel,stationOption,fill,trunk,...lights].filter(o=>!o.reason||o.id==='cargo'),shockAction(view?.vanShock?.slot===shockVan?view.vanShock:undefined,privateItems,hands,'van-shock')]:exhaustVan?[...[seatOption,hood,...(vanHoodOpen(w)?[closeHood]:[]),fuel,stationOption,fill,trunk,...lights].filter(o=>!o.reason||o.id==='cargo'),exhaustAction(view?.vanMuffler,privateItems,hands,'van-muffler')]:[seatOption,hood,...(vanHoodOpen(w)?[closeHood]:[]),fuel,stationOption,fill,trunk,...lights]}
+  return {title:'ФУРГОН',subtitle:locked?'Фургон заперт':tank!==undefined?'Бензин '+fuelLitres(tank)+' / 55 л':'Транспорт рядом',options:shockVan?[...[seatOption,hood,...(vanHoodOpen(w)?[closeHood]:[]),fuel,stationOption,fill,trunk,...lights].filter(o=>!o.reason||o.id==='cargo'),shockAction(view?.vanShock?.slot===shockVan?view.vanShock:undefined,privateItems,hands,'van-shock'),axleBrakeAction(view?.vanBrake?.slot===shockVan?view.vanBrake:undefined,privateItems,hands,'van-brakes')]:exhaustVan?[...[seatOption,hood,...(vanHoodOpen(w)?[closeHood]:[]),fuel,stationOption,fill,trunk,...lights].filter(o=>!o.reason||o.id==='cargo'),exhaustAction(view?.vanMuffler,privateItems,hands,'van-muffler')]:[seatOption,hood,...(vanHoodOpen(w)?[closeHood]:[]),fuel,stationOption,fill,trunk,...lights]}
  }
  return {title:'БЫСТРЫЕ ДЕЙСТВИЯ',subtitle:'Личные вещи и местные ресурсы',options:[
   qualified({id:'drink',icon:'water',label:'Выпить',detail:water?definition(water.v.definitionId).name+' · '+fuelLitres(water.v.fluid!.ml)+' чистой воды':'100 мл из своей ёмкости',action:water?item(water):undefined},p.water>=100?'Жажды нет':notRead??(!water?'Нет доступной чистой воды':held(water))),

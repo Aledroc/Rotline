@@ -13,6 +13,7 @@ import {initializeRoadLocks} from './road-lock.ts'
 import {initializeRoadWindows} from '../worldgen/road-windows.ts'
 import {initializeRoadOil} from '../worldgen/road-oil.ts'
 import {initializeRoadCooling} from '../worldgen/road-cooling.ts'
+import {initializeVanBrakes} from '../worldgen/van-brakes.ts'
 import {initializeRoadBrakes} from '../worldgen/road-brakes.ts'
 import {initializeRoadWheels} from '../worldgen/road-wheels.ts'
 import {initializeRoadCargo} from './road-cargo.ts'
@@ -57,7 +58,7 @@ function initialSupplies(w:World,s:Ledger){
  const battery=issue(s,van,'auto_01')
  if(!w.fixed){battery.charge=3;battery.durability=37}
  s.equipment.auto_01=battery.id
- if(w.geo){ensureVanPart(s,'auto_03');ensureVanPart(s,'auto_04');ensureVanPart(s,'auto_05');ensureVanPart(s,'auto_08');ensureVanPart(s,'auto_11');s.van.engineCondition??=100;s.van.frontBody??=100;initializeWheels(s);initializeVanWindows(s)}
+ if(w.geo){ensureVanPart(s,'auto_03');ensureVanPart(s,'auto_04');ensureVanPart(s,'auto_05');ensureVanPart(s,'auto_08');ensureVanPart(s,'auto_11');initializeVanBrakes(w);s.van.engineCondition??=100;s.van.frontBody??=100;initializeWheels(s);initializeVanWindows(s)}
  addRoot(s,'van/glove','vehicle','Бардачок',{capacityMl:7000,lengthMm:400,searchMs:600})
  const trunk=addRoot(s,'van/trunk','vehicle','Багажник',{capacityMl:540000,lengthMm:1900,maxLoadG:500000,searchMs:2400})
  if(w.geo){issue(s,trunk,'garage_01');issue(s,trunk,'garage_02')}
@@ -109,7 +110,7 @@ export function restoreInventory(w:World){
  const s=initialize(w,undefined,true)
  initializeRoadCargo(w,true);initializeRoadElectrical(w);initializeRoadWheels(w);initializeRoadBrakes(w);initializeRoadCooling(w);initializeRoadOil(w);initializeRoadWindows(w);initializeRoadLocks(w);initializeRoadFrontGlass(w);initializeRoadRearGlass(w);initializeRoadHeadlights(w);initializeVanHeadlights(w);initializeRoadFeed(w);initializeVanFeed(w);initializeRoadFans(w);initializeRoadIntake(w);initializeVanAir(w);initializeRoadMufflers(w);initializeVanMuffler(w);initializeRoadShocks(w);initializeVanShocks(w)
  if(w.geo&&!w.driver){delete s.van.electricalLocked;delete s.van.oilLocked;delete s.van.feedLocked}
- if(w.geo){ensureVanPart(s,'auto_03');ensureVanPart(s,'auto_04');ensureVanPart(s,'auto_05');ensureVanPart(s,'auto_08');ensureVanPart(s,'auto_11');s.van.engineCondition??=100;s.van.frontBody??=100;initializeWheels(s);initializeVanWindows(s)}
+ if(w.geo){ensureVanPart(s,'auto_03');ensureVanPart(s,'auto_04');ensureVanPart(s,'auto_05');ensureVanPart(s,'auto_08');ensureVanPart(s,'auto_11');initializeVanBrakes(w);s.van.engineCondition??=100;s.van.frontBody??=100;initializeWheels(s);initializeVanWindows(s)}
  // Repair old first-section-only empty flags using already saved roots.
  // Do not touch items, tables or ownership during this compatibility pass.
  syncAllFixtureStock(w)
