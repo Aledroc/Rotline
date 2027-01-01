@@ -1,3 +1,4 @@
+import {vanMuffler,vanExhaustFactor,engineHearingBase} from '../worldgen/vehicle-exhaust.ts'
 import {fuelLineCondition,fuelLineLeakRate} from '../worldgen/fuel-line.ts'
 import {vanFuelLineToken} from './fuel-line-service.ts'
 import {airDef,airHealthy,airLabels} from '../worldgen/engine-air-spec.ts'
@@ -20,7 +21,7 @@ import {engineHealth,oilFilter,oilPressure,oilLeakRate,oilFailure} from '../worl
 import {batteryFailure,beltCondition,batteryCapacity} from '../worldgen/van-electrical.ts'
 import {wheelSlots,wheelAt,wheelLabel,wheelDef,wheelOption} from '../worldgen/van-wheels.ts'
 import {definition,catalog} from './catalog.ts'
-export type WorkshopRow={key:string,label:string,kind:'part'|'wheel'|'fluid'|'engine'|'body'|'window'|'lamp'|'fuel-line',lit?:boolean,definitionId?:string,option?:string,repairCap?:number,open?:boolean,canBoost?:boolean,value?:number,maximum?:number,charge?:string,symptom?:string}
+export type WorkshopRow={key:string,label:string,kind:'part'|'wheel'|'fluid'|'engine'|'body'|'window'|'lamp'|'fuel-line'|'muffler',lit?:boolean,definitionId?:string,option?:string,repairCap?:number,open?:boolean,canBoost?:boolean,value?:number,maximum?:number,charge?:string,symptom?:string}
 export type VanWorkshopView={headlights?:RoadHeadlightRead,rows:WorkshopRow[],temperature:number,blocked:boolean}
 /** Inventory view contains only the current local hood readout, not a remote
  * installed root. Physical parts remain inaccessible to arbitrary transfers. */
@@ -33,7 +34,7 @@ export function vehicleWorkshopView(w:World,id:string):VanWorkshopView|undefined
  const s=w.store;if(!s||!canOpenVanWorkshop(w,id))return
  const v=s.van,rows:WorkshopRow[]=[]
  const real=(key:string)=>{const item=s.items[s.equipment[key]];return item?.definitionId===key&&item.parent==='van/installed'?item:undefined}
- const known=['auto_01','auto_04','auto_05','auto_03','auto_08','auto_02','auto_09','auto_06','auto_07','auto_11']
+ const known=['auto_01','auto_04','auto_05','auto_03','auto_08','auto_02','auto_09','auto_06','auto_07','auto_11','auto_10']
  const other=Object.keys(s.equipment).filter(key=>/^auto_\d\d$/.test(key)&&catalog.has(key)&&!known.includes(key)&&(!v.headlights||key!=='auto_19')&&!!real(key)).sort()
  for(const key of [...known,...other]){
   const item=real(key),row:WorkshopRow={key,label:definition(key).name,kind:'part'}
@@ -46,6 +47,7 @@ export function vehicleWorkshopView(w:World,id:string):VanWorkshopView|undefined
   if(key==='auto_05'&&item&&radiatorLeakRate(w)>0)row.symptom='Течь под капотом'
   if(key==='auto_03'&&item&&beltCondition(w)<15)row.symptom='Нет зарядки АКБ при работе мотора'
   if(key==='auto_08'&&item&&oilLeakRate(w)>0)row.symptom='Течь масла · нарушена смазка'
+  if(key==='auto_10'&&item){row.kind='muffler';row.label='Глушитель M';const factor=vanExhaustFactor(w);row.symptom=factor>1?'Шум ×'+factor.toFixed(1)+' · '+(engineHearingBase*factor).toFixed(1)+' м':undefined}
   if(key==='auto_11'&&item){row.value=clamp(brakeCondition(s)!);row.option=brakeOption(s);if(brakeFactor(w)<1)row.symptom='Тормозное усилие '+Math.round(brakeFactor(w)*100)+'%'}
   rows.push(row)
  }

@@ -1,3 +1,4 @@
+import {mufflerDefs} from '../worldgen/vehicle-exhaust.ts'
 import {rearGlassDefs} from '../worldgen/road-rear-glass.ts'
 import {frontGlassDefs} from '../worldgen/road-front-glass.ts'
 import type {World} from '../sim.ts'
@@ -61,6 +62,7 @@ export function fixtureStockContext(w:World,f:Interior,v:Fixture):StockContext{
  * searched stores and original inventory-1 RNG never change or reroll. */
 export function stockFrontGlass(s:Ledger,key:string,profile:Profile,ctx:StockContext,roots:Root[]){stockFixedGlass(s,key,profile,ctx,roots,frontGlassDefs,'windshield-stock-v1',.18,.55,.38)}
 export function stockRearGlass(s:Ledger,key:string,profile:Profile,ctx:StockContext,roots:Root[]){stockFixedGlass(s,key,profile,ctx,roots,rearGlassDefs,'rear-glass-stock-v1',.13,.45,.28)}
+export function stockMufflers(s:Ledger,key:string,profile:Profile,ctx:StockContext,roots:Root[]){stockFixedGlass(s,key,profile,ctx,roots,[mufflerDefs[0],mufflerDefs[2]],'muffler-stock-v1',.12,.42,.26)}
 function stockFixedGlass(s:Ledger,key:string,profile:Profile,ctx:StockContext,roots:Root[],defs:readonly string[],seed:string,looted:number,bulk:number,shelf:number){
  if(profile!=='garage_shelf'&&profile!=='garage_bulk'||ctx.training)return
  const rand=stream(s.seed,seed,key),chance=ctx.history==='looted'?looted:profile==='garage_bulk'?bulk:shelf
@@ -78,7 +80,7 @@ function populate(w:World,key:string,profile:Profile,ctx:StockContext,roots:Root
   rolledItem(s,root,row,0)
  }
  if(cargo)fillCargo(s,roots,key,cargo,ctx)
- if(rows.some(Boolean)){stockFrontGlass(s,key,profile,ctx,roots);stockRearGlass(s,key,profile,ctx,roots)}
+ if(rows.some(Boolean)){stockFrontGlass(s,key,profile,ctx,roots);stockRearGlass(s,key,profile,ctx,roots);stockMufflers(s,key,profile,ctx,roots)}
  roots.forEach(r=>{r.tableVersion=2;r.profile=profile;ageStock(w,r)})
 }
 export function materialize(w:World,f:Interior,v:Fixture){

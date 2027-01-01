@@ -39,6 +39,7 @@ test('Real parked finite per-ID leakage through simulation ticks, no public exac
  a.fuelLine=20;b.fuelLine=35;a.fuelMl=6000;b.fuelMl=8000
  const unchanged=w.roadVehicles!.filter(v=>v!==a&&v!==b).map(v=>[v.id,v.fuelMl] as const),other=structuredClone(s.van)
  for(let i=0;i<100;i++)tick(w,new Map());assert.equal(a.fuelMl,5960);assert.equal(b.fuelMl,7970);assert.equal(a.driver,'');assert.equal(b.driver,'');assert.equal(a.speed,0);assert.equal(b.speed,0)
+ const mid=restore(JSON.parse(JSON.stringify(w)),w.region,scene),ma=mid.roadVehicles!.find(v=>v.id===a.id)!,mb=mid.roadVehicles!.find(v=>v.id===b.id)!;assert.deepEqual([ma.fuelLine,ma.fuelMl,mb.fuelLine,mb.fuelMl],[20,5960,35,7970]);for(let i=0;i<20;i++)tick(mid,new Map());assert.deepEqual([ma.fuelMl,mb.fuelMl],[5952,7964]);
  const pub=JSON.parse(commonFrame(w)+'}');assert.ok(pub.roadVehicles.find((v:{id:string})=>v.id===a.id).fuelLeak);assert.ok(pub.roadVehicles.every((v:{fuelLine?:number})=>v.fuelLine===undefined));assert.equal(roadFuelLineServiceView(w,'p',a),undefined)
  const one=material(w,'p'),two=material(w,'q');assert.ok(setRoadServicePanel(w,'p',a,a.revision,true));assert.ok(setRoadServicePanel(w,'q',b,b.revision,true));const av=roadFuelLineServiceView(w,'p',a)!,bv=roadFuelLineServiceView(w,'q',b)!
  assert.ok(!quickOptions(w,'p',view(w,'p'),false,{vehicle:a.id,section:'oil'}).options.find(x=>x.id==='road-fuel-line')?.reason);assert.notEqual(serviceFuelLine(w,'q',two.tube,av.option),'');assert.notEqual(serviceFuelLine(w,'p',one.tube,bv.option),'')

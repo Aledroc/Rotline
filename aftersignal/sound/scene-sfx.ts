@@ -1,3 +1,4 @@
+import {engineAudioBase,roadExhaustFactor,vanExhaustFactor,originalRunning} from '../worldgen/vehicle-exhaust.ts'
 import {roadRunning,roadSeat} from '../worldgen/road-vehicle-state.ts'
 import {dist,visible,type World,type Mob} from '../sim.ts'
 import {inVan} from '../worldgen/van-seats.ts'
@@ -5,13 +6,13 @@ import {stereo,type Cue} from './events.ts'
 
 /** A bounded native vehicle texture, made from periodic irregular harmonics
  * and a circular filtered noise bed. This is mechanical Foley, not music. */
-export function engineSamples(rate:number){
+export function engineSamples(rate:number,rough=false){
  const size=Math.round(rate*1.5),out=new Float32Array(size),noise=new Float32Array(size)
  let seed=74345,low=0,mid=0
  for(let i=0;i<size;i++){seed=Math.imul(seed,1664525)+1013904223>>>0;noise[i]=seed/2147483648-1}
  for(let pass=0;pass<2;pass++)for(let i=0;i<size;i++){
   const t=i/size*2*Math.PI,n=noise[i];low+=.015*(n-low);mid+=.075*(n-mid)
-  if(pass)out[i]=.21*Math.sin(t*72+.26*Math.sin(t*3))+.11*Math.sin(t*144)+.05*Math.sin(t*216+.7)+.035*Math.sin(t*183)+.29*(mid-low)+.14*low
+  if(pass)out[i]=.21*Math.sin(t*72+.26*Math.sin(t*3))+.11*Math.sin(t*144)+.05*Math.sin(t*216+.7)+.035*Math.sin(t*183)+.29*(mid-low)+.14*low+(rough?.12*Math.sin(t*319+.55*Math.sin(t*11))+.10*Math.sin(t*463)+.20*(mid-low)*(.45+.55*Math.abs(Math.sin(t*36))):0)
  }
  return out
 }
@@ -52,19 +53,21 @@ export function infectedFoley(play:Play){
  return {update,reset:()=>{tracks.clear();last=-Infinity},tracked:()=>tracks.size}
 }
 /** Authoritative public vehicle state, including a seated driver after a stall. */
-export const engineRunning=(w:World)=>!!w.driver&&w.fixed&&(w.vehicleStatus?.fuelMl??1)>0&&!w.vehicleStatus?.heatLocked&&!w.vehicleStatus?.electricalLocked&&!w.vehicleStatus?.oilLocked&&!w.vehicleStatus?.feedLocked
+export const engineRunning=originalRunning
 export function engineTransition(prior:boolean|undefined,w:World){
  const running=engineRunning(w)
  return prior===undefined||prior===running?undefined:running?'motorStart':(w.vehicleStatus?.heatLocked||w.vehicleStatus?.electricalLocked||w.vehicleStatus?.oilLocked||w.vehicleStatus?.feedLocked)?'motorStall':'motorStop'
 }
 export function sceneSfx(ac:AudioContext,play:Play){
- let engine:AudioBufferSourceNode|undefined,gain:GainNode|undefined,filter:BiquadFilterNode|undefined,pan:StereoPannerNode|undefined,buffer:AudioBuffer|undefined
+ let engine:AudioBufferSourceNode|undefined,gain:GainNode|undefined,filter:BiquadFilterNode|undefined,pan:StereoPannerNode|undefined,buffers:(AudioBuffer|undefined)[]=[undefined,undefined],currentRough=false
  let prior:boolean|undefined,priorId:string|undefined,serial=0,previous=-Infinity,quietAt=0,closed=false
  const infected=infectedFoley(play)
  function stop(){if(!engine)return;try{engine.stop()}catch{}engine.disconnect();gain?.disconnect();pan?.disconnect();filter?.disconnect();engine=gain=filter=pan=undefined;quietAt=0}
- function start(){
-  if(engine)return
-  if(!buffer){const rate=Math.min(24000,ac.sampleRate),data=engineSamples(rate);buffer=ac.createBuffer(1,data.length,rate);buffer.copyToChannel(data,0)}
+ function start(rough:boolean){
+  if(engine&&currentRough===rough)return
+  if(engine)stop()
+  currentRough=rough;const index=Number(rough);let buffer=buffers[index]
+  if(!buffer){const rate=Math.min(24000,ac.sampleRate),data=engineSamples(rate,rough);buffer=ac.createBuffer(1,data.length,rate);buffer.copyToChannel(data,0);buffers[index]=buffer}
   engine=ac.createBufferSource();engine.buffer=buffer;engine.loop=true;gain=ac.createGain();gain.gain.value=0
   pan=ac.createStereoPanner();filter=ac.createBiquadFilter();filter.type='lowpass';engine.connect(filter).connect(gain).connect(pan).connect(ac.destination);engine.start()
  }
@@ -75,23 +78,24 @@ export function sceneSfx(ac:AudioContext,play:Play){
   const p=w.players[id],own=roadSeat(w,id)?.vehicle,original=w.sites[1]
   // One bounded motor source, prioritizing the current cabin and then the
   // nearest actually running car on the same deck. No extra loop per car.
-  const other=(w.roadVehicles??[]).filter(v=>roadRunning(v)&&sameFloor(p,v)&&dist(p,v)<30).sort((a,b)=>near2(p,a)-near2(p,b))[0]
-  const road=own??(!inVan(w,id)&&other&&(!engineRunning(w)||!sameFloor(p,original)||near2(p,other)<near2(p,original))?other:undefined)
+  let other:typeof own,best=Infinity
+  for(const v of w.roadVehicles??[]){if(!roadRunning(v)||!sameFloor(p,v))continue;const d=near2(p,v),r=engineAudioBase*roadExhaustFactor(w,v);if(d<best&&d<r*r){other=v;best=d}}
+  const road=own??(!inVan(w,id)&&other&&(!engineRunning(w)||!sameFloor(p,original)||near2(p,original)>=(engineAudioBase*vanExhaustFactor(w))**2||near2(p,other)<near2(p,original))?other:undefined)
   const van=road??original,running=road?roadRunning(road):engineRunning(w),vehicleId=road?.id??'van'
-  const distance=dist(p,van),same=sameFloor(p,van),audible=same&&distance<30
+  const noise=road?roadExhaustFactor(w,road):vanExhaustFactor(w),range=engineAudioBase*noise,distance=dist(p,van),same=sameFloor(p,van),audible=same&&distance<range
   const cue=priorId!==vehicleId?(priorId!==undefined&&running?'motorStart':undefined):road?(prior===undefined||prior===running?undefined:running?'motorStart':road.fuelMl&&road.condition&&!road.feedLocked?'motorStop':'motorStall'):engineTransition(prior,w)
 
-  if(cue&&audible)play(w,id,angle,{x:van.x,y:van.y,level:van.level,track:van.track,t:w.t,seq:++serial,type:cue,radius:30})
+  if(cue&&audible)play(w,id,angle,{x:van.x,y:van.y,level:van.level,track:van.track,t:w.t,seq:++serial,type:cue,radius:range})
   prior=running;priorId=vehicleId
   if(!audible||!running){
    if(engine){if(!quietAt){quietAt=now;gain!.gain.setTargetAtTime(0,ac.currentTime,.028)}else if(now-quietAt>180)stop()}
   }else{
-   quietAt=0;start();const seated=road?own===road:inVan(w,id),clear=seated||visible(w,p,van,false),speed=Math.abs(van.speed??0),at=ac.currentTime
-   const level=(seated?.21:clear?.16:.055)*(1-distance/30)/(1+distance*.09)
-   gain!.gain.setTargetAtTime(level,at,.09);filter!.frequency.setTargetAtTime(seated?620:clear?1600:390,at,.11)
+   quietAt=0;start(noise>1);const seated=road?own===road:inVan(w,id),clear=seated||visible(w,p,van,false),speed=Math.abs(van.speed??0),at=ac.currentTime
+   const level=(seated?.21:clear?.16:.055)*(1-distance/range)/(1+distance*.09)*Math.min(1.35,noise)
+   gain!.gain.setTargetAtTime(level,at,.09);filter!.frequency.setTargetAtTime((seated?620:clear?1600:390)*(1+(noise-1)*.75),at,.11)
    engine!.playbackRate.setTargetAtTime(.72+Math.min(1.02,speed*.08),at,.10);pan!.pan.setTargetAtTime(seated?0:stereo(van.x-p.x,van.y-p.y,angle),at,.10)
   }
   infected.update(w,id,angle,now)
  }
- return {update,close:()=>{closed=true;stop();infected.reset();buffer=undefined},sources:()=>Number(!!engine)}
+ return {update,close:()=>{closed=true;stop();infected.reset();buffers=[undefined,undefined]},sources:()=>Number(!!engine)}
 }

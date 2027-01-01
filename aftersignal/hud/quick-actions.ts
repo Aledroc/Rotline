@@ -1,3 +1,4 @@
+import {roadMufflerReach,vanMufflerReach,type MufflerServiceView} from '../inventory/muffler-service.ts'
 import {fuelLinePrice} from '../worldgen/fuel-line.ts'
 import {vanCrankPrompt} from '../worldgen/van-control.ts'
 import {reachableVanHeadlight,vanHeadlightSwitchReach} from '../inventory/van-headlight-service.ts'
@@ -56,11 +57,16 @@ const unavailable=(label:string,icon:QuickIcon,id:string,reason:string):QuickOpt
 const qualified=(value:QuickOption,why?:string)=>why?{...value,reason:why,action:undefined}:value
 const dataKey=(v:QuickOption)=>JSON.stringify([v.id,v.reason??'',v.action??null])
 export const quickIdentity=dataKey
+function exhaustAction(report:MufflerServiceView|undefined,own:Owned[],hands:number,id:string):QuickOption{
+ if(!report)return unavailable('Глушитель','hood',id,'Читаем установленный узел')
+ const tool=own.some(x=>x.v.definitionId==='tools_04'&&x.v.durability>0),spare=own.filter(x=>x.v.definitionId===report.definitionId&&x.v.durability>report.condition).sort((a,b)=>b.v.durability-a.v.durability)[0],reason=report.hot?'Глушитель горячий · дайте остыть':report.condition===100?'Глушитель исправен':!tool?'Нужен гаечный ключ':!spare?'Нужен '+report.label.toLocaleLowerCase('ru'):hands>=2&&spare.root.kind!=='hands'?'Освободите руки':undefined
+ return {id,icon:'hood',label:report.label+' · '+report.condition+'%',detail:'Шум ×'+report.factor.toFixed(1)+' · '+report.radius.toFixed(1)+' м'+(spare?' · заменить на '+Math.floor(spare.v.durability)+'%':''),reason,action:!reason&&spare?item(spare,'UseItem',report.option):undefined}
+}
 export function quickOptions(w:World,id:string,view:InventoryView|undefined,hoodNear:boolean,page?:QuickPage):QuickView{
  const p=w.players[id],van=w.sites[1],seated=inVan(w,id),same=(p.level??0)===(van.level??0)&&(p.track?.deck??0)===(van.track?.deck??0)
- const crankVan=vanCrankPrompt(w,id),vanLamp=reachableVanHeadlight(w,id),vanLightSwitch=vanHeadlightSwitchReach(w,id),near=seated||!!vanLamp||vanLightSwitch||same&&distance(p,van)<3.2&&visible(w,p,van),parked=!w.driver&&Math.abs(van.speed??0)<=.05
+ const exhaustVan=vanMufflerReach(w,id),crankVan=vanCrankPrompt(w,id),vanLamp=reachableVanHeadlight(w,id),vanLightSwitch=vanHeadlightSwitchReach(w,id),near=seated||exhaustVan||!!vanLamp||vanLightSwitch||same&&distance(p,van)<3.2&&visible(w,p,van),parked=!w.driver&&Math.abs(van.speed??0)<=.05
  const road=nearRoadVehicle(w,id)
- if(road&&!seated&&!vanLamp&&!vanLightSwitch&&!crankVan){
+ if(road&&!seated&&!exhaustVan&&!vanLamp&&!vanLightSwitch&&!crankVan){
   const inside=!!roadSeat(w,id),ticket=quickVehicleInteraction(w,id),crank=roadCrankPrompt(w,id)
   const seat:QuickOption=crank?{id:'road-crank',icon:'seat',label:crank.label,detail:crank.detail??'',action:{kind:'vehicle',ticket:crank}}:ticket?{id:'seat',icon:inside?'exit':road.locked?'lock':'seat',label:inside?'Выйти':road.locked?(ticket.reason?'Заперт':'Отпереть'):ticket.label.includes('пассажиром')?'Пассажир':'За руль',detail:ticket.label,reason:ticket.reason,action:ticket.reason?undefined:{kind:'vehicle',ticket}}:unavailable('Сесть','seat','seat','Подойдите к двери')
   const refuel=pumpOptions(w,id).find(o=>o.op==='road-refuel:'+road.id)
@@ -155,7 +161,9 @@ export function quickOptions(w:World,id:string,view:InventoryView|undefined,hood
   const lights:QuickOption[]=roadHeadlightOptions(w,id).map(o=>({id:o.op,icon:'light',label:o.label,detail:o.tool??o.object,reason:o.reason,action:!o.reason?{kind:'room',intent:exactIntentOf(o)}:undefined}))
   const lamp=view?.roadHeadlight
   if(!inside&&lamp?.vehicle===road.id&&reachableRoadHeadlight(w,id)?.side===lamp.side){const own=quickPersonal(view),tool=own.some(x=>x.v.definitionId==='tools_02'),spare=own.filter(x=>x.v.definitionId==='auto_19'&&x.v.durability>lamp.condition).sort((a,b)=>b.v.durability-a.v.durability)[0],reason=lamp.on?'Выключите фары':lamp.condition===100?'Лампа исправна':!tool?'Нужна отвёртка':!spare?'Нужна исправная лампа фары':p.carry.hands>=2&&spare.root.kind!=='hands'?'Освободите руки':undefined;lights.push({id:'road-lamp-replace',icon:'light',label:lamp.label+' · '+lamp.condition+'%',detail:spare?'Физическая замена на '+Math.floor(spare.v.durability)+'%':lamp.label,reason,action:!reason&&spare?item(spare,'UseItem',lamp.option):undefined})}
-  return {title:roadVehicleLabel(road).toUpperCase(),subtitle:(road.locked?'ЗАПЕРТ · ':'')+'Бензин '+fuelLitres(road.fuelMl)+' / '+fuelLitres(spec.tank)+' · состояние '+road.condition+'%',options:[seat,station,cargo,...locking,...doors,...tyres,...glazing,...fixed,...rear,...lights,...electrical,...(close&&access?[{id:'cargo-close',icon:'cargo' as const,label:spec.cargo.bedEnd===undefined?'Закрыть отсек':'Закончить осмотр',detail:close.label,action:{kind:'room' as const,intent:exactIntentOf(close)}}]:[])]}
+  const accessExhaust=!inside&&roadMufflerReach(w,id,road),exhaust=accessExhaust?exhaustAction(view?.roadMuffler?.vehicle===road.id?view.roadMuffler:undefined,quickPersonal(view),p.carry.hands,'road-muffler'):undefined
+  const options=[seat,station,cargo,...locking,...doors,...tyres,...glazing,...fixed,...rear,...lights,...electrical,...(close&&access?[{id:'cargo-close',icon:'cargo' as const,label:spec.cargo.bedEnd===undefined?'Закрыть отсек':'Закончить осмотр',detail:close.label,action:{kind:'room' as const,intent:exactIntentOf(close)}}]:[])]
+  return {title:roadVehicleLabel(road).toUpperCase(),subtitle:(road.locked?'ЗАПЕРТ · ':'')+'Бензин '+fuelLitres(road.fuelMl)+' / '+fuelLitres(spec.tank)+' · состояние '+road.condition+'%',options:exhaust?[...options.filter(o=>!o.reason||o.id==='cargo'),exhaust]:options}
  }
  const privateItems=quickPersonal(view),hands=p.carry.hands
  const water=privateItems.find(x=>!!x.v.fluid&&waterTypes.includes(x.v.fluid.type)&&x.v.fluid.ml>0&&x.v.fluid.quality>=80&&freshness(x.v)!=='spoiled')
@@ -190,7 +198,7 @@ export function quickOptions(w:World,id:string,view:InventoryView|undefined,hood
   const lights:QuickOption[]=vanHeadlightOptions(w,id).map(o=>({id:o.op,icon:'light',label:o.label,detail:o.tool??o.object,reason:o.reason,action:!o.reason?{kind:'room',intent:exactIntentOf(o)}:undefined}))
   const lamp=view?.vanHeadlight
   if(!seated&&lamp&&vanLamp?.side===lamp.side){const tool=privateItems.some(x=>x.v.definitionId==='tools_02'),spare=privateItems.filter(x=>x.v.definitionId==='auto_19'&&x.v.durability>lamp.condition).sort((a,b)=>b.v.durability-a.v.durability)[0],reason=lamp.on?'Выключите фары':lamp.condition===100?'Лампа исправна':!tool?'Нужна отвёртка':!spare?'Нужна исправная лампа фары':held(spare);lights.push({id:'van-lamp-replace',icon:'light',label:lamp.label+' · '+lamp.condition+'%',detail:spare?'Физическая замена на '+Math.floor(spare.v.durability)+'%':lamp.label,reason,action:!reason&&spare?item(spare,'UseItem',lamp.option):undefined})}
-  return {title:'ФУРГОН',subtitle:locked?'Фургон заперт':tank!==undefined?'Бензин '+fuelLitres(tank)+' / 55 л':'Транспорт рядом',options:[seatOption,hood,...(vanHoodOpen(w)?[closeHood]:[]),fuel,stationOption,fill,trunk,...lights]}
+  return {title:'ФУРГОН',subtitle:locked?'Фургон заперт':tank!==undefined?'Бензин '+fuelLitres(tank)+' / 55 л':'Транспорт рядом',options:exhaustVan?[...[seatOption,hood,...(vanHoodOpen(w)?[closeHood]:[]),fuel,stationOption,fill,trunk,...lights].filter(o=>!o.reason||o.id==='cargo'),exhaustAction(view?.vanMuffler,privateItems,hands,'van-muffler')]:[seatOption,hood,...(vanHoodOpen(w)?[closeHood]:[]),fuel,stationOption,fill,trunk,...lights]}
  }
  return {title:'БЫСТРЫЕ ДЕЙСТВИЯ',subtitle:'Личные вещи и местные ресурсы',options:[
   qualified({id:'drink',icon:'water',label:'Выпить',detail:water?definition(water.v.definitionId).name+' · '+fuelLitres(water.v.fluid!.ml)+' чистой воды':'100 мл из своей ёмкости',action:water?item(water):undefined},p.water>=100?'Жажды нет':notRead??(!water?'Нет доступной чистой воды':held(water))),

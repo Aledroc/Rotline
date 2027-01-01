@@ -1,3 +1,4 @@
+import {exhaustRearImpact,impactVanExhaust} from './vehicle-exhaust.ts'
 import {fuelLineNoseImpact} from './fuel-line.ts'
 import {feedReason} from './engine-feed-spec.ts'
 import {contextId,type PrimaryTicket} from '../interiors/context.ts'
@@ -42,24 +43,25 @@ function railFits(scene:Scene,p:VanPose,track:Track){
  if(!lane)return false
  return vanFitsLane(p,lane)
 }
-function surface(scene:Scene,w:World,from:VanPose,next:VanPose,tiles?:RegionStream,solid?:(speed:number,frontSolid:boolean)=>void):VanSurface|undefined{
+function surface(scene:Scene,w:World,from:VanPose,next:VanPose,tiles?:RegionStream,solid?:(speed:number,frontSolid:boolean,rearSolid:boolean)=>void):VanSurface|undefined{
  if(tiles&&!canAdvance(tiles,next,radius))return
  const track=nextSurface(scene,w,from,next,true)
  if(track===null)return
  if(track){if(!onMap(scene,next,radius)||!railFits(scene,next,track))return}
- else {const blocked=carObstruction(scene,next,{x:Math.cos(next.yaw),y:Math.sin(next.yaw)});if(blocked){if(blocked==='solid')solid?.(next.speed,next.speed>6&&fuelLineNoseImpact(scene,next,vanPhysics));return}}
- if(roadBlocksVan(w,{...next,track})){solid?.(next.speed,false);return}
+ else {const blocked=carObstruction(scene,next,{x:Math.cos(next.yaw),y:Math.sin(next.yaw)});if(blocked){if(blocked==='solid')solid?.(next.speed,next.speed>6&&fuelLineNoseImpact(scene,next,vanPhysics),exhaustRearImpact(scene,next,vanPhysics));return}}
+ if(roadBlocksVan(w,{...next,track})){solid?.(next.speed,false,false);return}
  return {level:from.level??0,track}
 }
 export function driveVan(w:World,id:string,d:Point,tiles:RegionStream|undefined,maxSpeed:number,hz:number){
  const scene=sceneOf(w),van=w.sites[1],p=w.players[id]
  if(!p||w.driver!==id)return
  if(!scene||!vanHasFuel(w)||vanHeatLocked(w)||electricalStalled(w)||oilStalled(w)||vanFeedStalled(w)){parkVan(w);return}
- let impact=0,frontSolid=false
- const collided=(speed:number,front:boolean)=>{impact=speed;frontSolid=front}
+ let impact=0,frontSolid=false,rearSolid=false
+ const collided=(speed:number,front:boolean,rear:boolean)=>{impact=speed;frontSolid=front;rearSolid=rear}
  const next=advanceVan(van,d,(from,to)=>surface(scene,w,from,to,tiles,collided),vanSpeedLimit(w,maxSpeed),hz,brakeFactor(w),w.geo&&w.store?energy=>wearBrakes(w.store!,energy):undefined)
  Object.assign(van,next);Object.assign(p,position(next));syncVanPassengers(w)
  if(impact>=3)impactVanFront(w,impact,frontSolid)
+ if(impact<=-3)impactVanExhaust(w,impact,rearSolid)
 }
 function driverReady(w:World){return !(w.geo?batteryFailure(w):!w.fixed)&&vanHasFuel(w)&&!starterFailed(w)&&!vanHeatLocked(w)&&!electricalStalled(w)&&!oilFailure(w)&&!oilStalled(w)&&!vanFeedRead(w).feedFault&&!vanFeedStalled(w)}
 function takeDriver(w:World,id:string){

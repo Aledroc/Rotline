@@ -1,3 +1,4 @@
+import {motorCueAction} from '../worldgen/vehicle-exhaust.ts'
 import type {World} from '../sim.ts'
 import {conditions} from '../survival/conditions.ts'
 import {floorOf,layoutMap} from '../interiors/layout.ts'
@@ -299,6 +300,7 @@ const arrivals=new WeakMap<Cue,Map<string,Cue|null>>()
 export function audible(w:World,id:string){
  const cues:Cue[]=[]
  for(const cue of w.events){
+  if(cue.type==='motor'&&cue.action===motorCueAction)continue // actual continuous local motor handles audio, no duplicate propagation/packet
   let map=arrivals.get(cue)
   if(!map)arrivals.set(cue,map=new Map())
   if(!map.has(id)){

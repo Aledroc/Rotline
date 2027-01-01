@@ -328,6 +328,19 @@ export function layers(d){
   const contour='M'+(x+a)+' '+t+'H'+(r-a)+'Q'+r+' '+t+' '+r+' '+(t+6)+'V'+(b-6)+'Q'+r+' '+b+' '+(r-5)+' '+b+'H'+(x+5)+'Q'+x+' '+b+' '+x+' '+(b-6)+'V'+(t+6)+'Q'+x+' '+t+' '+(x+a)+' '+t+'Z'
   return three(P(contour,dark,ink,2.4),P('M'+(x+a+2)+' '+(t+4)+'H'+(r-a-2)+'L'+(r-5)+' '+(b-5)+'H'+(x+5)+'Z','#668582',rim,1.3)+L('M'+(x+7)+' '+(t+7)+'H'+(r-7),white,1.6)+L('M'+(x+8)+' '+(b-9)+'L'+(x+13)+' '+(t+9),white,1.1),k===3?L('M'+(x+7)+' '+(b-8)+'H'+(r-7),steel,1.5):repeat(4+k,i=>L('M'+(x+7)+' '+(t+11+i*3)+'H'+(r-7),'#bd9b73',.7))+L('M'+(x+6)+' '+(b-5)+'H'+(r-6),steel,1.3))
  }
+ if(tag==='auto'&&[10,28,29].includes(n)){
+  // Original muffler family: compact cylindrical resonator, broad oval
+  // pressed-steel M silencer, and a long twin-chamber heavy body.
+  if(n===28)return three(P('M8 37L15 34L19 28L42 18Q47 16 50 22L54 30Q54 35 49 37L26 47L20 46L10 50L7 46L17 41L18 37L11 41Z',steel,ink,2.1),
+   P('M20 30L42 20Q46 18 49 24L51 30L27 43Q24 45 21 41Z',rim,ink,1.3)+L('M24 33L44 24M27 39L47 30',white,1.4),
+   L('M18 29L25 44M40 20L47 37',dark,2)+P('M7 46L10 45L12 49L9 51Z',dark,ink,1.2))
+  if(n===29)return three(P('M4 38L13 34L17 25L50 12L57 16L60 37L54 44L21 56L13 49L9 50L5 46L14 42V38L7 42Z',steel,ink,2.3),
+   P('M20 26L49 15L54 20L56 35L51 41L23 52L19 47Z',rim,ink,1.4)+P('M20 39L53 27L55 34L22 47Z',steel,ink,1.1),
+   L('M22 30L50 19M23 35L51 23',white,1.5)+L('M31 22L37 47M45 17L51 41',dark,1.8)+R(55,20,5,4,1,dark)+R(55,30,5,4,1,dark))
+  return three(P('M6 38L15 34L21 23Q24 18 30 18L47 15L54 22L57 35Q57 40 51 43L28 50Q22 52 18 47L9 51L6 47L16 43L17 37L9 42Z',steel,ink,2.2),
+   P('M22 25Q25 21 31 21L46 18L51 24L53 34Q54 38 49 40L28 47Q24 49 21 43Z',rim,ink,1.3)+P('M21 36L51 28L53 34L26 44Z','#76868a',ink,1.1),
+   L('M27 26L46 21M29 30L49 25',white,1.5)+L('M24 22L28 47M45 18L50 41',dark,1.6)+R(51,21,6,5,1,dark))
+ }
  if(id==='auto_01'||id==='power_05')return battery(id==='auto_01')
  if(tag==='drink')return bottle(n<=2?blue:n===6?white:color,n===2||n===6)
  if(id==='clinic_05')return caseBox('#73958b',true)

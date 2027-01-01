@@ -27,6 +27,7 @@ import {makeFleetStress,fleetRegion} from '../tests/fleet-stress-fixture.ts'
 import {weatherAt} from '../survival/weather.ts'
 import {bindScene} from '../worldgen/scene.ts'
 import {roadKinds} from '../worldgen/road-vehicle-state.ts'
+import {roadMuffler,vanMuffler} from '../worldgen/vehicle-exhaust.ts'
 const arm=process.env.ROTLINE_PROFILE_ARMED==='1'
 const flowMode=process.env.ROTLINE_PROFILE_FLOW==='1'
 const motionMode=process.env.ROTLINE_PROFILE_MOTION==='1'
@@ -46,6 +47,9 @@ const durableFuel=()=>{const file=JSON.parse(readFileSync(saveFile,'utf8')),wal=
 async function run(stress,count=4){
  const ids=Array.from({length:count},(_,i)=>'00000000-0000-4000-8000-'+String(i+1).padStart(12,'0'))
  const fixture=fleetMode?makeFleetStress(source,ids,arm):undefined,w=fixture?.world??district(key,scene)
+ // Deliberate worst-case diagnostic: all actual fitted silencers destroyed,
+ // no AI/physics/network shortcut. Earlier baseline ignores this opt-in.
+ if(fleetMode&&process.env.ROTLINE_PROFILE_MUFFLERS_WORST==='1'){for(const v of w.roadVehicles??[])roadMuffler(w.store,v).durability=0;vanMuffler(w.store).durability=0}
  const driverCount=fixture?.driverCount??0,fleetSlots=fixture?.slots??[],assigned=new Map(fleetSlots.filter(v=>v.id).map(v=>[v.id,v]))
  const projectedCandidates=fleetAoiDiag?new Set(interestGroups(JSON.parse(commonFrame(w)+'}').mobs,ids.slice(1).map(id=>({id,x:w.players[id].x,y:w.players[id].y,radius:256}))).flatMap(g=>g.ids)):new Set()
  if(fleetAoiDiag)assert.ok([...projectedCandidates].filter(id=>assigned.has(id)).length>=4,'preflight found no meaningful driver projection')

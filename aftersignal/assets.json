@@ -2417,12 +2417,12 @@
   "assets/svg/items/auto_10/icon/main.svg": {
     "source": "tools/draw-items.mjs",
     "rights": "original",
-    "sha256": "fb82d99f68d3dddaef0d2899ed69899a67b46208cc1ba826ce79c296f1a41870"
+    "sha256": "53223056899a60c1a92e04dc3a218217a73cc056a702352383cecc806f658b07"
   },
   "assets/svg/items/auto_10/floor/main.svg": {
     "source": "tools/draw-items.mjs",
     "rights": "original",
-    "sha256": "e91350f34f815b9f14db24c223c8a835b4a0e48e34d526ada5bc82083915866b"
+    "sha256": "4a546ee63d8d361aafb4efaf377e438112d4489d21152a772dbae67793992940"
   },
   "assets/svg/items/auto_11/icon/main.svg": {
     "source": "tools/draw-items.mjs",
@@ -3948,5 +3948,25 @@
     "source": "tools/draw-items.mjs",
     "rights": "original",
     "sha256": "b34eed95ed308a249afc4320e5c2d367020fa1a7457a26faa16de0f81207808f"
+  },
+  "assets/svg/items/auto_28/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "97f16ea2961644eb6967716b78768b271804b48ebfa52eb7c2b2d68ce2f60556"
+  },
+  "assets/svg/items/auto_28/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "888c39065d01dfdc76f613462fa844ceb295ce4867807436093d61c1971634b6"
+  },
+  "assets/svg/items/auto_29/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "db09e8045f2e350bb719928185d7cd545e3fd0e4c16119c5a8a24c1e1c2670fb"
+  },
+  "assets/svg/items/auto_29/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "2cd22b6a80a0010c9b645bda18f63f0e6e45e92d722ce5d107be567d2635b5da"
   }
 }
