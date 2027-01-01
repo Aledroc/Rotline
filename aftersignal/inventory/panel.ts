@@ -610,6 +610,7 @@ export function inventoryPanel(send:(packet:object)=>void,toggleCode=()=> 'KeyI'
   }
   const d=definition(v.definitionId),from=parent(v),root=rootFor(v)
   const self=!!root.owner,trade=state.quotes?.[v.id]
+  const filterWork=self&&isFilterSupply(d.id)
   const act=(type:Operation,fields:Partial<Request>={})=>submit(type,from,{itemId:v.id,itemRev:v.rev,...fields})
   const title=node('div','','subject')
   const desc=node('div');desc.append(node('h3',name(v)),node('small',labelOf(from)))
@@ -622,8 +623,8 @@ export function inventoryPanel(send:(packet:object)=>void,toggleCode=()=> 'KeyI'
    row.append(num);stats.append(row)
   }
   if(v.count>1)attr('Количество',String(v.count))
-  if(d.id==='camp_08'){attr('Ресурс картриджа',litres(filterRemaining(v))+' / '+litres(filterCapacityMl),!filterRemaining(v));attr('Скорость','4 л / игровой час')}
-  if(d.id==='camp_09')attr('Ресурс сменного',litres(conditionResource(v.durability))+' / '+litres(filterCapacityMl))
+  if(d.id==='camp_08'&&!filterWork){attr('Ресурс картриджа',litres(filterRemaining(v))+' / '+litres(filterCapacityMl),!filterRemaining(v));attr('Скорость','4 л / игровой час')}
+  if(d.id==='camp_09'&&!filterWork)attr('Ресурс сменного',litres(conditionResource(v.durability))+' / '+litres(filterCapacityMl))
 
   if(magazineSpec(v.definitionId))attr(magazineSpec(v.definitionId).clip?'Патроны в обойме':'Патроны в магазине',String(v.magRounds??0)+' / '+magazineSpec(v.definitionId).capacity)
   attr('Вес и объём',grams(weight(v))+' · '+litres(state.sizes[v.id].volumeMl))
@@ -671,8 +672,7 @@ export function inventoryPanel(send:(packet:object)=>void,toggleCode=()=> 'KeyI'
    attr('Разница веса',(delta>0?'+':'')+grams(delta))
    attr('Разница объёма',(d.volumeMl*v.count-definition(reference.definitionId).volumeMl*reference.count)+' мл')
   }
-  detail.append(stats)
-  for(const tip of state.sizes[v.id].info??[])detail.append(node('div',hint(tip),'hint'))
+  if(!filterWork){detail.append(stats);for(const tip of state.sizes[v.id].info??[])detail.append(node('div',hint(tip),'hint'))}
   const exchange=(label:string)=>{
    if(!trade)return
    const entry=state.roots.find(b=>b.kind==='market');if(!entry)return
@@ -782,7 +782,7 @@ export function inventoryPanel(send:(packet:object)=>void,toggleCode=()=> 'KeyI'
    primary.disabled=!!blocked;if(blocked)detail.append(node('p',blocked,'hint'))
   }
   primary.id='kitUse'
-  if(self&&isFilterSupply(d.id)){
+  if(filterWork){
    const replace=d.id==='camp_09'
    const targets=state.items.filter(t=>t.id!==v.id&&rootFor(t).kind!=='market'&&(replace?t.definitionId==='camp_08'&&!!rootFor(t).owner:!!t.fluid&&waterTypes.includes(t.fluid.type)&&t.fluid.quality<80))
    const why=(t:Thing|undefined)=>state.carry.hands>=2&&root.kind!=='hands'?'Освободите руки':filterReason(v,t,!!(t&&rootFor(t).rain))
@@ -801,8 +801,13 @@ export function inventoryPanel(send:(packet:object)=>void,toggleCode=()=> 'KeyI'
     contextControl(primary,'primary',true,'#kitOther',reason)
     if(!reason)delete primary.dataset.contextReason
    }
-   select.onchange=update;detail.append(label,select,note,primary);update()
+   // The work controls, not generic item statistics, belong above the
+   // fold in the native scrollable action panel (including 800×600).
+   const summary=node('div',(replace?'Ресурс сменного ':'Ресурс картриджа ')+litres(replace?conditionResource(v.durability):filterRemaining(v))+' / '+litres(filterCapacityMl)+(replace?'':' · 4 л / игровой час'),'hint')
+   summary.id='kitFilterResource'
+   select.onchange=update;detail.append(summary,label,select,primary,note);update()
    if(!replace)detail.append(node('p','Вручную — порция до 1 л. Большой бак и ведро не очищаются целиком: перелейте воду.','hint'))
+   detail.append(stats);for(const tip of state.sizes[v.id].info??[])detail.append(node('div',hint(tip),'hint'))
   }else detail.append(contextControl(primary,'primary',!!v.storage?.wall||self&&isBedAccessory(d.id),'',primary.disabled?(v.storage?.wall?'Сначала разгрузите полку, освободите руки и возьмите отвёртку':'Нужна свободная разложенная постель'):''))
   const count=node('input')
   count.id='kitCount';count.type='number';count.min='1';count.max=String(v.count);count.value=String(v.count)
