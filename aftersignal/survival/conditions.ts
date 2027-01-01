@@ -11,7 +11,7 @@ import {waterTypes} from '../inventory/catalog.ts'
 import {ground,notify,owned,personal,refresh,updateCarry,type Hero} from '../inventory/actors.ts'
 import {children,inside as contents,touch,pickupHands,move} from '../inventory/ledger.ts'
 import {dist,inside,visible,type World} from '../sim.ts'
-import {sceneOf,planAt} from '../worldgen/scene.ts'
+import {sceneOf,planAt,type Landmark} from '../worldgen/scene.ts'
 import {wound} from './trauma.ts'
 import {weapon} from '../reload.ts'
 import {armPain,clamp,type Environment} from './model.ts'
@@ -195,8 +195,8 @@ function waterRate(p:Hero,tempC:number){
  if(fraction>0){sum+=b.waterCost;weight+=fraction;if(recent.length===6){sum-=recent[0]*fraction;weight-=fraction}}
  return weight>0?sum/weight:75*(tempC>=30?1.3:1)*heatWaterFactor(b.heat??0)
 }
-export function waterSupply(w:World){
- const s=w.store!,scope=waterReserveScope(w),counted=new Set<string>(),temp=conditions(w).tempC
+export function waterSupply(w:World,selection?:{home:Landmark,owner:string}){
+ const s=w.store!,scope=waterReserveScope(w,selection?.home),counted=new Set<string>(),temp=conditions(w).tempC
  let storedMl=0,carriedMl=0,rate=0,party=0
  const potable=(v:ReturnType<typeof contents>[number])=>{
   if(counted.has(v.id)||!v.fluid||!waterTypes.includes(v.fluid.type)||v.fluid.quality<80||freshness(v)==='spoiled')return 0
@@ -205,10 +205,10 @@ export function waterSupply(w:World){
  // Same existing one scoped ledger-root pass only when base health view is
  // requested; actual plan/floor coarse checks precede any geometry query.
  for(const r of Object.values(s.roots))if(scope.stored(r))for(const v of contents(s,r))storedMl+=potable(v)
- for(const [id,p] of Object.entries(w.players))if(p.online&&!p.vital.deceased){
+ for(const [id,p] of Object.entries(w.players))if(p.online&&!p.vital.deceased&&(!selection||selection.owner===id)){
   party++;rate+=waterRate(p,temp)
   if(scope.at(p))for(const v of owned(s,id))carriedMl+=potable(v)
  }
- const baseMl=s.base.water,ml=baseMl+storedMl+carriedMl
+ const baseMl=selection?0:s.base.water,ml=baseMl+storedMl+carriedMl
  return {ml,party,perHour:Math.round(rate*10)/10,hours:rate>0?Math.floor(ml/rate):0,storedMl,carriedMl,baseMl,scope:scope.scope}
 }

@@ -1,15 +1,15 @@
 import {visible,type World} from '../sim.ts'
 import type {Root} from '../inventory/model.ts'
 import {floorOf} from '../interiors/layout.ts'
-import {sceneOf,planAt,traversable,type Position} from '../worldgen/scene.ts'
+import {sceneOf,planAt,traversable,type Position,type Landmark} from '../worldgen/scene.ts'
 import {contains,distance} from '../worldgen/spatial.ts'
 
 /** Actual designated home floor, plus a small physically connected exterior
  * drop area at its real entrance. Never count another floor, bridge deck or
  * neighbouring building solely because of the same horizontal coordinates. */
 export const baseStagingRadius=4
-export function waterReserveScope(w:World){
- const scene=sceneOf(w),home=w.sites[0],homePlan=home.plan&&scene?.plans.get(home.plan),level=homePlan?homePlan.level:home.level??0
+export function waterReserveScope(w:World,home:Landmark=w.sites[0]){
+ const scene=sceneOf(w),homePlan=home.plan&&scene?.plans.get(home.plan),level=homePlan?homePlan.level:home.level??0
  const sameLevel=(p:Position)=>!p.track&&(p.level??0)===level
  if(!scene||!homePlan){
   // Old non-geographic/map-less saves have no authoritative home building.

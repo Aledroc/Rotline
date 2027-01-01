@@ -9,7 +9,7 @@ type Ingredient={id:string,count:number,alternatives?:readonly string[],label?:s
 type Recipe={name:string,purpose:string,description:string,material:readonly Ingredient[],tool:string,result:string,ms:number,noise:number,skill:'repair'|'cooking'|'electrical'|'building'|'mechanics',placement?:StorageKind,heat?:boolean,waterMl?:number,target?:'jacket'|'receiver'|'dirtyWater'|'cartDonor'|'cartRepair'|'dryProduce'}
 /** Original GDD recipes (and the already existing water treatment), using
  * native Rotline stock, cooking and physical ledger. Fictional game values. */
-export const recipes:{curtain:Recipe,jacket:Recipe,boil:Recipe,stew:Recipe,receiver:Recipe,crate:Recipe,shelf:Recipe,ration:Recipe,cartDonor:Recipe,cartRepair:Recipe,dryProduce:Recipe}={
+export const recipes:{curtain:Recipe,jacket:Recipe,boil:Recipe,stew:Recipe,receiver:Recipe,crate:Recipe,shelf:Recipe,ration:Recipe,cartDonor:Recipe,cartRepair:Recipe,dryProduce:Recipe,baseBoard:Recipe}={
  curtain:{name:'Сшить штору',purpose:'Закрыть окно от света и обзора',description:'Получится настоящая штора. У окна выберите её в инвентаре и повесьте.',material:[{id:'salvage_01',count:3},{id:'salvage_02',count:1}],tool:'salvage_03',result:'home_03',ms:8000,noise:2,skill:'repair'},
  jacket:{name:'Починить куртку',purpose:'Сохранить одежду',description:'До +18% прочности, не выше предела ремонта. Выберите свою снятую куртку.',material:[{id:'salvage_01',count:1},{id:'salvage_02',count:1}],tool:'salvage_03',result:'wear_09',ms:7000,noise:2,skill:'repair',target:'jacket'},
  boil:{name:'Вскипятить воду',purpose:'Получить чистую воду',description:'Выберите свою ёмкость с технической водой. Игровое кипячение у очага меняет её качество, а не количество.',material:[],tool:'kitchen_11',result:'drink_01',ms:4000,noise:2,skill:'cooking',heat:true,target:'dirtyWater'},
@@ -20,6 +20,7 @@ export const recipes:{curtain:Recipe,jacket:Recipe,boil:Recipe,stew:Recipe,recei
  shelf:{name:'Собрать полку',purpose:'Общий запас на стене · 40 л / 25 кг',description:'Две доски рядом или в личной таре, четыре шурупа и отвёртка. Подойдите к глухой свободной стене внутри комнаты; полка будет закреплена на ней.',material:[{id:'build_01',count:2},{id:'build_07',count:4}],tool:'tools_02',result:'home_06',ms:12000,noise:8,skill:'building',placement:'shelf'},
  cartDonor:{name:'Снять донорское колесо',purpose:'Запчасть для складной тележки',description:'Разобрать пустую тележку на полу (остаток корпуса утрачивается). Полученное колесо сохраняет состояние донора. Нужен исправный гаечный ключ; он остаётся у вас.',material:[],tool:'tools_04',result:cartWheel,ms:10000,noise:8,skill:'mechanics',target:'cartDonor'},
  cartRepair:{name:'Починить тележку',purpose:'Восстановить ход · груз 70 кг',description:'Подкатите или оставьте тележку на земле. Нужно колесо с лучшим состоянием и крепёж. Восстанавливается та же тележка; груз и ключ сохраняются, ширина и вместимость не меняются.',material:[{id:cartWheel,count:1,label:'Колесо лучше состояния цели'},{id:'salvage_12',count:2}],tool:'tools_04',result:cartId,ms:14000,noise:10,skill:'mechanics',target:'cartRepair'},
+ baseBoard:{name:'Собрать доску объявлений',purpose:'Постоянное убежище',description:'Одна обычная доска (можно рядом на полу), два гвоздя и молоток. Получится настоящая переносная доска объявлений; закрепите её в подходящем доме.',material:[{id:'build_01',count:1},{id:'build_06',count:2}],tool:'tools_01',result:'home_11',ms:7000,noise:8,skill:'building'},
  dryProduce:{name:'Высушить порцию',purpose:'Сухой запас · срок до '+driedHours+' ч',description:'Одна порция сырой моркови, томата, яблока или груши, исправная сковорода и действующее тепло. Игровой срок хранения возрастает с 96 до '+driedHours+' ч при обычной температуре; доля старения, масса, объём и сытость сохраняются.',material:[],tool:'kitchen_02',result:'fresh_07',ms:12000,noise:3,skill:'cooking',heat:true,target:'dryProduce'}
 }
 export type RecipeId=keyof typeof recipes
@@ -43,6 +44,7 @@ const material=(v:Thing,need:Ingredient)=>(v.definitionId===need.id||need.altern
 const cleanWater=(v:Thing)=>usable(v)&&v.fluid&&waterTypes.includes(v.fluid.type)&&v.fluid.quality>=80?v.fluid.ml:0
 export const jacketTarget=(s:RecipeStock)=>s.personal&&!(s.root.kind==='body'&&s.item.parent===s.root.id)&&s.item.definitionId==='wear_09'&&s.item.durability<(s.item.maxDurability??100)&&unbound(s.item)
 export const cartRecipe=(id:RecipeId)=>id==='cartDonor'||id==='cartRepair'
+export const sharedConstructionRecipe=(id:RecipeId)=>!!recipes[id].placement||id==='baseBoard'
 const targetFor=(s:RecipeStock,key:Recipe['target'])=>key==='cartDonor'||key==='cartRepair'?cartFloor(s.item,s.root)&&(key==='cartDonor'?cartDonor(s.item):cartRepairable(s.item)):key==='jacket'?jacketTarget(s):s.personal&&unbound(s.item)&&(key==='dryProduce'?dryable(s.item):key==='receiver'?s.item.definitionId==='signal_01'&&s.item.durability<(s.item.maxDurability??100):key==='dirtyWater'&&!!s.item.fluid&&waterTypes.includes(s.item.fluid.type)&&s.item.fluid.quality<80)
 export type CraftPart={id:string,parent:string,revision:number,count:number,definitionId:string}
 export type CraftLiquid={part:CraftPart,ml:number,type:string,quality:number}
@@ -53,12 +55,12 @@ export function recipePreview(stock:readonly RecipeStock[],id:RecipeId,hands:num
  const r=recipes[id],tools=stock.filter(s=>s.item.definitionId===r.tool&&usable(s.item)&&!s.item.fluid),tool=tools.find(s=>s.personal)?.item
  const targets=r.target?stock.filter(s=>targetFor(s,r.target)&&s.item.id!==tool?.id).map(s=>s.item):[],target=targets.find(s=>s.id===targetId)
  const suitable=(v:Thing,need:Ingredient)=>material(v,need)&&(!(id==='cartRepair'&&need.id===cartWheel)||v.durability>=25&&(!target||cartWheelImproves(target,v)))
- const shared=(s:RecipeStock,need:Ingredient)=>!!r.placement&&need.id==='build_01'&&!s.personal&&s.root.kind==='ground'&&!!s.root.where,requirements=r.material.map(need=>{
+ const shared=(s:RecipeStock,need:Ingredient)=>sharedConstructionRecipe(id)&&need.id==='build_01'&&!s.personal&&s.root.kind==='ground'&&!!s.root.where,requirements=r.material.map(need=>{
   const available=stock.filter(s=>suitable(s.item,need))
   return {...need,personal:available.filter(v=>v.personal).reduce((n,v)=>n+v.item.count,0),nearby:available.filter(v=>!v.personal).reduce((n,v)=>n+v.item.count,0),ground:available.filter(v=>shared(v,need)).reduce((n,v)=>n+v.item.count,0)}
  })
  const missing=requirements.find(n=>n.personal+n.ground<n.count),water={personal:stock.filter(x=>x.personal).reduce((n,x)=>n+cleanWater(x.item),0),nearby:stock.filter(x=>!x.personal).reduce((n,x)=>n+cleanWater(x.item),0)}
- const code=(r.placement||cartRecipe(id))&&hands>0?'NEED_HANDS':undefined
+ const code=(sharedConstructionRecipe(id)||cartRecipe(id))&&hands>0?'NEED_HANDS':undefined
  const error=code|| (hands>=2?'NEED_HANDS':r.target&&!target?'Выберите '+targetNames[r.target]:missing?'Не хватает: '+(missing.label??definition(missing.id).name)+(missing.nearby?' · возьмите из соседнего отделения':''):!tool?'Нужен инструмент: '+definition(r.tool).name+(id==='stew'||id==='boil'?' (пустой)':''):r.waterMl&&water.personal<r.waterMl?'Нужно '+r.waterMl+' мл чистой воды в личных ёмкостях':r.heat&&!heat?'Нужен очаг или питание базы':'')
  let plan:CraftPlan|undefined
  if(!error&&tool){

@@ -30,6 +30,17 @@ export function paintStorage(c:CanvasRenderingContext2D,v:GroundItem,xy:(x:numbe
    for(const z of [.105,.23])stroke('#382e2388',point(-l,y,z),point(l,y,z))
   }
   for(const x of [-l,l])prism(x,0,.025,b,h-.015,h+.018,['#705739','#8d6b47','#b99a69'])
+ }else if(s.kind==='board'){
+  // Real wall bulletin board. Offset the existing wall-mount anchor back
+  // toward its backing wall, with a slim framed cork face and pinned sheets.
+  const side=s.side??1,y=-.20*side,front=y+.038*side;
+  prism(0,y,.425,.034,1.08,1.63,['#584536','#70573f','#af895b'])
+  poly('#a78960',[point(-.38,front,1.13),point(.38,front,1.13),point(.38,front,1.58),point(-.38,front,1.58)],'#6a5039')
+  for(const [x,z,w,h,col] of [[-.27,1.23,.20,.26,'#d7cdb5'],[.01,1.30,.24,.20,'#b3c0ad'],[.12,1.15,.22,.11,'#ccb78e']] as const){
+   poly(col,[point(x,front+.004*side,z),point(x+w,front+.004*side,z),point(x+w,front+.004*side,z+h),point(x,front+.004*side,z+h)],'#4b4b3b')
+   for(let i=1;i<=2;i++)stroke('#756f5c99',point(x+.025,front+.009*side,z+h*i/3),point(x+w-.025,front+.009*side,z+h*i/3))
+  }
+  stroke('#55412e',point(-.42,front,1.08),point(.42,front,1.08))
  }else{
   // Raised board and two brackets: same authored 0.98m wall span.
   for(const x of [-.37,.37])prism(x,0,.035,.12,.64,.91,['#5a625c','#46514d','#859088'])

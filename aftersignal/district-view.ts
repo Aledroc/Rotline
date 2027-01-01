@@ -367,7 +367,7 @@ export function drawDistrict(w:World,scene:Scene,id:string,goal:number,tools:Dis
   // depth entry: this preserves occlusion by other walls and the hero.
   if(paintMounted&&cut&&p===home)for(const shelf of tools.mountedShelves?.get(s.id)??[]){
    paintStorage(c,shelf,xy)
-   if(tools.highlight){const [u,v]=pos(shelf,1.3);label(u,v,'Полка','#99e4c4')}
+   if(tools.highlight){const [u,v]=pos(shelf,1.3);label(u,v,shelf.storage?.kind==='board'?'Доска убежища':'Полка','#99e4c4')}
   }
  }
  function fixtures(p:Plan,index:number){
@@ -409,7 +409,7 @@ export function drawDistrict(w:World,scene:Scene,id:string,goal:number,tools:Dis
   for(const part of pieces)queue(pointOf(part),()=>fadeOccupied(p,()=>wall(p,part,true,pieces.length===1)))
   if(pieces.length>1&&p===home)for(const shelf of tools.mountedShelves?.get(s.id)??[])queue(shelf,()=>{
    paintStorage(c,shelf,xy)
-   if(tools.highlight){const [u,v]=pos(shelf,1.3);label(u,v,'Полка','#99e4c4')}
+   if(tools.highlight){const [u,v]=pos(shelf,1.3);label(u,v,shelf.storage?.kind==='board'?'Доска убежища':'Полка','#99e4c4')}
   })
  }
  for(const stack of visibleStacks){

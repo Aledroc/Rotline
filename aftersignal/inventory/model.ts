@@ -1,3 +1,4 @@
+import type {BaseClaim,BaseClaimsView} from './base-claim-state.ts'
 import type {MarketQuote} from './market-price.ts'
 import type {CargoRepairView} from './cargo-damage-service.ts'
 import type {TowLink} from '../worldgen/tow-state.ts'
@@ -58,7 +59,7 @@ export type Ledger={
  searched:Record<string,string[]>,receipts:Record<string,Receipt[]>,equipment:Record<string,string>,
  history:Record<string,string>,market?:{arrival:number,cash:number,trades:number,relation:number},van:{hardware?:WheelHardware,shocks?:ShockMount,exhaustGeneration?:number,fuelLine?:number,airGeneration?:number,crankGeneration?:number,feedGeneration?:number,feedLocked?:true,headlights?:RoadHeadlightMounted,locked?:boolean,lockGeneration?:number,hoodOpen?:boolean,hoodGeneration?:number,tyre:'S'|'M'|'L',wheels?:Record<WheelSlot,string>,wheelGeneration?:Record<WheelSlot,number>,wheelMin?:number,wheelWear?:number,wheelPressureMin?:number,brakeGeneration?:number,brakeWear?:number,rearBrake?:BrakeMount,fuel:number,fuelRemainder?:number,diesel:number,oil:number,oilRemainder?:number,engineCondition?:number,frontBody?:number,windows?:Record<VanWindowSide,string>,windowOpen?:Record<VanWindowSide,boolean>,windowGeneration?:Record<VanWindowSide,number>,oilLocked?:boolean,coolant:number,engineTemp?:number,heatLocked?:boolean,electricalLocked?:boolean,service:number,tow:boolean},
  tows?:Record<string,TowLink>,roadHardware?:Record<string,WheelHardware>,roadShocks?:Record<string,ShockMount>,roadMufflers?:Record<string,MufflerMounted>,roadHeadlights?:Record<string,RoadHeadlightMounted>,roadRearGlass?:Record<string,RoadRearGlassInstalled>,roadFrontGlass?:Record<string,RoadFrontGlassInstalled>,roadLocks?:Record<string,string>,roadElectrical?:Record<string,RoadElectricalInstalled>,roadWheels?:Record<string,RoadWheelInstalled>,roadBrakes?:Record<string,RoadBrakeMounted>,roadCooling?:Record<string,RoadCoolingMounted>,roadOil?:Record<string,RoadOilMounted>,roadWindows?:Record<string,RoadWindowInstalled>,refrigerators?:Record<string,ColdMount>,plots?:Plot[],
- spots?:Array<Position & {kind:string,until:number}>,
+ spots?:Array<Position & {kind:string,until:number}>,baseClaims?:Record<string,BaseClaim>,
  base:{comfort:number,heat:number,wire:number,defence:number,crops:number,tended:number,water:number,log:string[]}
 }
 export type Revision={id:string,rev:number}
@@ -94,7 +95,7 @@ export type Equipment={
 export type GroundItem=Position & {id:string,definitionId:string,count:number,cart?:boolean,meal?:'stew',storage?:StorageMount & {filled:boolean},rain?:number,tentYaw?:number,bedding?:BedLook}
 export type InventoryView={
  sizes:Record<string,{massG:number,volumeMl:number,useMs?:number,info?:string[]}>,rev:number,roots:Root[],items:Thing[],near:GroundItem[],carry:Carry,personal:string[],money:number,
- quotes?:Record<string,MarketQuote>,trader?:number,
+ quotes?:Record<string,MarketQuote>,trader?:number,baseClaims?:BaseClaimsView,
  workshop?:VanWorkshopView,cargoRepair?:CargoRepairView,roadShock?:ShockServiceView,vanShock?:ShockServiceView,vanBrake?:VanBrakeView,vanWheel?:VanWheelView,vanHardware?:HardwareView,roadHardware?:HardwareView,roadMuffler?:MufflerServiceView,vanMuffler?:MufflerServiceView,roadService?:RoadElectricalServiceView,roadWheel?:RoadWheelServiceView,roadWindow?:RoadWindowServiceView,roadFrontGlass?:RoadFrontGlassServiceView,roadRearGlass?:RoadRearGlassServiceView,roadHeadlight?:RoadHeadlightServiceView,vanHeadlight?:VanHeadlightServiceView,craftHeat?:boolean,work?:{start:number,until:number,label:string,commandId:string},pinned:string[],alerts:string[],
  contacts:{id:string,rev:number,label:string,ms:number,reason?:string,section?:number,break?:boolean,vehicle?:true}[]
 }

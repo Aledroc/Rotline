@@ -8,12 +8,12 @@ import {owned,refresh,rollDrops,wear} from './actors.ts'
 import {freeHands} from '../survival/model.ts'
 import type {Thing,Root} from './model.ts'
 
-export type StorageKind='crate'|'shelf'
+export type StorageKind='crate'|'shelf'|'board'
 export type StoragePlacement={kind:StorageKind,where:Position,yaw:number,wall?:string}
-export type StorageMount={kind:StorageKind,yaw:number,wall?:string}
+export type StorageMount={kind:StorageKind,yaw:number,wall?:string,side?:1|-1}
 export const storageRoot='built-storage'
 export const mounted=(v:Thing)=>v.storage?.kind==='shelf'&&!!v.storage.wall
-export const storageDefinition=(kind:StorageKind)=>kind==='crate'?'home_05':'home_06'
+export const storageDefinition=(kind:StorageKind)=>kind==='crate'?'home_05':kind==='shelf'?'home_06':'home_11'
 const size=(kind:StorageKind)=>kind==='crate'?[.34,.205]:[.49,.16]
 function offset(q:Position,yaw:number,x:number,y:number):Position{
  return {...q,x:q.x+Math.cos(yaw)*x-Math.sin(yaw)*y,y:q.y+Math.sin(yaw)*x+Math.cos(yaw)*y}
@@ -78,7 +78,7 @@ export function findStoragePlacement(w:World,id:string,kind:StorageKind,ignore?:
   }
  }
 }
-export const storageReason=(kind:StorageKind)=>kind==='shelf'?'Подойдите к свободному участку глухой стены внутри комнаты':'Нужна свободная площадка рядом, вдали от дверей и лестницы'
+export const storageReason=(kind:StorageKind)=>kind!=='crate'?'Подойдите к свободному участку глухой стены внутри комнаты':'Нужна свободная площадка рядом, вдали от дверей и лестницы'
 function root(w:World,placement:StoragePlacement){
  const s=w.store!;return addRoot(s,'g/'+(++s.serial).toString(36),'ground',placement.kind==='crate'?'Общий ящик · 65 л':'Настенная полка · 40 л / 25 кг',{where:placement.where,object:storageRoot})
 }

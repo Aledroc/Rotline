@@ -1,3 +1,5 @@
+import {baseClaimOption} from './base-claim-state.ts'
+import {baseBoardAction} from './base-claim.ts'
 import {cargoRepairOption,repairCargoVolume} from './cargo-damage-service.ts'
 import {attachTow} from './tow-service.ts'
 import {towCoupleOption} from '../worldgen/towing.ts'
@@ -78,6 +80,7 @@ function effect(w:World,id:string,v:Thing,other:Thing|undefined,c:Request){
 export function applyItem(w:World,id:string,v:Thing,other:Thing|undefined,c:Request){
  const p=w.players[id],s=w.store!
  const name=actionName(v),last=p.notes?.at(-1)
+ if(baseClaimOption(c.option))return baseBoardAction(w,id,v,c.option)
  if(vanAirOption(c.option)){const code=serviceVanAir(w,id,v,c.option);return {code,message:code?undefined:'Конкретный вентилятор / фильтр заменён'}}
  if(vanFeedOption(c.option)){const code=serviceVanFeed(w,id,v,c.option);return {code,message:code?undefined:'Конкретный узел зажигания / подачи топлива заменён'}}
  if(vanHeadlightOption(c.option)){const code=serviceVanHeadlight(w,id,v,c.option);return {code,message:code?undefined:'Конкретная лампа фары фургона заменена'}}

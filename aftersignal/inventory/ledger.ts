@@ -1,3 +1,4 @@
+import {validBaseClaims,baseBoardRoot} from './base-claim-state.ts'
 import {cargoUsableVolume,validCargoBlock} from './cargo-volume.ts'
 import {validTowLedger} from '../worldgen/tow-state.ts'
 import {validSpareCondition} from '../worldgen/wheel-hardware-state.ts'
@@ -169,7 +170,7 @@ export function move(s:Ledger,v:Thing,dest:Root|Thing,count=v.count,options:Allo
  if(!Number.isSafeInteger(count)||count<=0||count>v.count||src===dest&&count===v.count)return {code:'BAD_COUNT'}
  if(v.storage?.wall||!isItem(src)&&(src.tentYaw!==undefined||src.bedYaw!==undefined&&!(options.internal&&isBedAccessory(v.definitionId)&&!isItem(dest)&&dest.kind==='ground'&&!dest.object)))return {code:'RESERVED'} // unmount empty shelf before transport
  if(!isItem(dest)&&dest.bedYaw!==undefined&&!(options.internal&&isBedAccessory(v.definitionId)))return {code:'NO_SLOT'}
- if(!isItem(dest)&&['built-storage','rain-collector','camp-shelter'].includes(dest.object??'')&&dest.contents.length)return {code:'NO_SLOT'}
+ if(!isItem(dest)&&['built-storage','rain-collector','camp-shelter',baseBoardRoot].includes(dest.object??'')&&dest.contents.length)return {code:'NO_SLOT'}
  const chain=line(s,dest)
  if(chain.includes(v))return {code:'CYCLE'}
  if(chain.length-1+height(s,v)>2)return {code:'TOO_DEEP'}
@@ -267,7 +268,7 @@ export function verify(s:Ledger){
     ![b.durability,b.dirt,b.wet].every(n=>valid(n)&&n<=100))throw Error('Состояние '+id)
    if(b.storage!==undefined){
     const m=b.storage,r=rootOf(s,b)
-    if(!Number.isFinite(m.yaw)||!(m.kind==='crate'&&d.id==='home_05'&&!m.wall||m.kind==='shelf'&&d.id==='home_06'&&typeof m.wall==='string'&&m.wall&&r.kind==='ground'&&r.object==='built-storage'&&b.bound==='mounted-storage'))throw Error('Размещение мебели '+id)
+    if(!Number.isFinite(m.yaw)||!(m.kind==='crate'&&d.id==='home_05'&&!m.wall||m.kind==='shelf'&&d.id==='home_06'&&typeof m.wall==='string'&&m.wall&&r.kind==='ground'&&r.object==='built-storage'&&b.bound==='mounted-storage'||m.kind==='board'&&d.id==='home_11'&&typeof m.wall==='string'&&m.wall&&(m.side===1||m.side===-1)&&r.kind==='ground'&&r.object===baseBoardRoot&&b.bound==='mounted-base-board'))throw Error('Размещение мебели '+id)
    }
    if(b.preserved!==undefined&&!validPreserved(b))throw Error('Сушёная порция '+id)
    if(b.meal!==undefined&&(b.meal!=='stew'||b.definitionId!=='fresh_01'||b.cooked!==true))throw Error('Приготовленная порция '+id)
@@ -299,6 +300,7 @@ export function verify(s:Ledger){
  }
  for(const [id,b] of Object.entries(s.roots))walk(b,id,0)
  if(seen.size!==Object.keys(s.items).length+Object.keys(s.roots).length)throw Error('Предмет без владельца')
+ if(!validBaseClaims(s))throw Error('Повреждены доски убежища')
  if(!validVanHardware(s)||!validRoadHardware(s))throw Error('Некорректные ступицы и диски')
  if(!validTowLedger(s))throw Error('Повреждена буксирная связка')
  if(!validInstalledWheels(s))throw Error('Некорректные установленные колёса')

@@ -1,3 +1,4 @@
+import {validateBaseClaimWorld} from './inventory/base-claim.ts'
 import {validateWindowStocks} from './interiors/window-stock.ts'
 import {towFollower} from './worldgen/tow-state.ts'
 import {validateTowWorld} from './worldgen/towing.ts'
@@ -203,6 +204,7 @@ w.lamps??=false
 w.region??=''
 checkLots(w)
 restoreInventory(w)
+validateBaseClaimWorld(w,scene)
 validateWindowStocks(w)
 validateTowWorld(w,scene)
 validatePopulation(w)

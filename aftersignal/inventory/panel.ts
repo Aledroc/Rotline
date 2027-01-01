@@ -9,7 +9,7 @@ import {lifeOf,freshness} from './climate.ts'
 import {compatible} from './ledger.ts'
 import {magazineSpec} from './magazine-spec.ts'
 import {thermalItem} from '../survival/thermal.ts'
-import {recipes,recipeId,recipeStock,recipePreview,targetNames,cartRecipe,type RecipeId} from './recipes.ts'
+import {recipes,recipeId,recipeStock,recipePreview,targetNames,cartRecipe,sharedConstructionRecipe,type RecipeId} from './recipes.ts'
 import {cartId,cartWheel,cartFloor,cartDonor,cartRepairable,cartRestored,cartSpeedFactor} from './cart-service.ts'
 import {driedName,driedHours,projectedDryHours} from './preservation.ts'
 import {reason} from './reasons.ts'
@@ -389,7 +389,7 @@ export function inventoryPanel(send:(packet:object)=>void,toggleCode=()=> 'KeyI'
  function isRoot(b:Root|Thing):b is Root{return 'kind' in b}
  function contentsOf(b:Root|Thing){return b.contents.map(id=>items.get(id)).filter((v):v is Thing=>!!v)}
  function eligibleTarget(b:Root|Thing){
-  if(isRoot(b))return !['market','overflow'].includes(b.kind)&&!b.rain&&b.tentYaw===undefined&&b.bedYaw===undefined&&b.object!=='built-storage'
+  if(isRoot(b))return !['market','overflow'].includes(b.kind)&&!b.rain&&b.tentYaw===undefined&&b.bedYaw===undefined&&b.object!=='built-storage'&&b.object!=='base-board'
   const d=definition(b.definitionId);return !!d.capacityMl&&!b.sealed&&(!d.accepts||d.id==='clinic_05')
  }
  function dropTarget(el:HTMLElement,id:string){
@@ -536,7 +536,7 @@ export function inventoryPanel(send:(packet:object)=>void,toggleCode=()=> 'KeyI'
  function recipeDetails(){
   if(!recipeId(focus)){detail.append(node('h3','Ремесло'),node('div','Выберите, что нужно сделать.','hint'));return}
   const r=recipes[focus],stock=recipeStock(current!.roots,current!.items,current!.personal),preview=recipePreview(stock,focus,current!.carry.hands,craftTarget,current!.craftHeat)
-  detail.append(node('h3',r.name),node('p',r.description,'hint'),node('div',preview.id==='cartDonor'?'Запчасть из донора':preview.id==='dryProduce'?'Одна порция из личных вещей':r.placement?'Материалы · доски допустимо с пола':'Материалы · из личных вещей','sectionHead'))
+  detail.append(node('h3',r.name),node('p',r.description,'hint'),node('div',preview.id==='cartDonor'?'Запчасть из донора':preview.id==='dryProduce'?'Одна порция из личных вещей':sharedConstructionRecipe(preview.id)?'Материалы · доски допустимо с пола':'Материалы · из личных вещей','sectionHead'))
   for(const need of preview.requirements){
    const line=node('div',need.label??definition(need.id).name,'row');line.append(node('strong',(need.personal+need.ground)+'/'+need.count+(need.ground?' · на полу '+need.ground:need.nearby?' · рядом '+need.nearby:''),need.personal+need.ground<need.count?'trouble':''));detail.append(line)
   }
@@ -551,7 +551,7 @@ export function inventoryPanel(send:(packet:object)=>void,toggleCode=()=> 'KeyI'
   if(preview.id==='cartRepair'&&preview.target&&preview.plan){const part=preview.plan.materials.find(v=>v.definitionId===cartWheel),wheel=part&&items.get(part.id);if(wheel)detail.append(node('p','Прочность: '+Math.round(preview.target.durability)+' → '+Math.round(cartRestored(preview.target,wheel))+'% · ход '+Math.round(cartSpeedFactor(preview.target.durability)*100)+' → '+Math.round(cartSpeedFactor(cartRestored(preview.target,wheel))*100)+'% · груз остаётся.','hint'))}
   detail.append(node('div','Ориентир '+seconds(r.ms)+' · шум '+r.noise+' м · материалы списываются в конце.','hint'))
   if(preview.code)detail.append(node('p',reason(preview.code),'hint trouble'))
-  detail.append(node('p',r.placement?'Положение проверяет сервер. Длинные доски можно оставить рядом на полу. Esc отменяет работу до расхода.':cartRecipe(preview.id)?'Тележка должна стоять рядом на земле. Ключ и детали у вас, обе руки свободны. Esc отменяет до расхода.':'Вещи рядом сначала перенесите к себе. Esc отменяет работу до расхода.','hint'))
+  detail.append(node('p',sharedConstructionRecipe(preview.id)?(r.placement?'Положение проверяет сервер. ':'')+'Длинные доски можно оставить рядом на полу. Esc отменяет работу до расхода.':cartRecipe(preview.id)?'Тележка должна стоять рядом на земле. Ключ и детали у вас, обе руки свободны. Esc отменяет до расхода.':'Вещи рядом сначала перенесите к себе. Esc отменяет работу до расхода.','hint'))
   const act=button(r.name,()=>{
    const v=preview.target??preview.tool;if(!preview.plan||!v)return
    submit('Craft',parent(v),{option:preview.id,itemId:v.id,itemRev:v.rev})
@@ -632,6 +632,19 @@ export function inventoryPanel(send:(packet:object)=>void,toggleCode=()=> 'KeyI'
   if(v.ration)attr('Порции',v.ration+' / 2 · +24 сытости каждая')
   const bedBase=root.bedYaw!==undefined?state.items.find(x=>x.parent===root.id&&isBedBase(x.definitionId)):undefined
   const bedding=bedBase&&isBedBase(bedBase.definitionId)?{kind:bedBase.definitionId,yaw:root.bedYaw!,blanket:root.contents.some(id=>items.get(id)?.definitionId==='camp_14'),pillow:root.contents.some(id=>items.get(id)?.definitionId==='home_02')}:undefined
+  if(d.id==='home_11'&&v.storage?.kind==='board'){
+   const claim=state.baseClaims?.boards[v.id],own=claim?.own===true,label=claim?.role==='main'?'Главная база':'Пост'
+   detail.append(node('p',label+' · '+(own?'Ваша доска':'Доска другого владельца')+'. Право регистрации не закрывает двери и не делает стены неуязвимыми.','hint'))
+   const blocked=own?'':'Только владелец доски',inspect=button('Проверить спальные места, выход и запас воды',()=>act('UseItem',{option:'base-inspect'}),'full primary');inspect.id='kitUse';inspect.disabled=!own;detail.append(contextControl(inspect,'primary',true,'',blocked))
+   const release=button('Снять доску убежища · 2,5 с',()=>act('UseItem',{option:'base-release'}),'full secondary');release.dataset.baseClaim='release';const releaseReason=blocked||claim?.releaseBlocked||(!state.items.some(t=>t.definitionId==='tools_01'&&t.durability>0&&rootFor(t).owner)||state.carry.hands>=2?'Нужны молоток и свободная рука':'');release.disabled=!!releaseReason;detail.append(contextControl(release,'base-release',true,'',releaseReason));if(releaseReason)detail.append(node('p',releaseReason,'hint'))
+   for(const text of state.alerts.slice(-2))detail.append(node('div',hint(text),'hint'));detail.scrollTop=y;return
+  }
+  if(self&&d.id==='home_11'){
+   const claims=state.baseClaims,hammer=state.items.some(t=>t.definitionId==='tools_01'&&t.durability>0&&rootFor(t).owner),common=!hammer?'Нужен обычный молоток':state.carry.hands>=2?'Освободите руку':''
+   detail.append(node('p','Постоянное убежище: доступная закрываемая спальня с настоящей постелью, проход наружу и свободная стена. Общее место появления и сюжетные здания нельзя присваивать.','hint'))
+   const mainReason=common||(claims?.main?'Главная база уже назначена':''),main=button('Назначить главную базу · 4 с',()=>act('UseItem',{option:'base-main'}),'full secondary');main.dataset.baseClaim='main';main.disabled=!!mainReason;detail.append(contextControl(main,'base-main',true,'',mainReason))
+   const postReason=common||(!claims?.ownMain?'Сначала назначьте свою главную базу':(claims.posts>=2?'Оба поста уже назначены':'')),post=button('Назначить пост · 4 с',()=>act('UseItem',{option:'base-post'}),'full secondary');post.dataset.baseClaim='post';post.disabled=!!postReason;detail.append(contextControl(post,'base-post',true,'',postReason));if(mainReason||postReason)detail.append(node('p',[mainReason,postReason].filter(Boolean).join(' · '),'hint'))
+  }
   if(bedding){attr('Восстановление сна',Math.round(bedComfort(bedding)*100)+'% от обычной кровати');attr('Тепло при сне',comma(bedWarmth(bedding)));attr('Принадлежности',(bedding.blanket?'Плед':'Без пледа')+' · '+(bedding.pillow?'Подушка':'Без подушки'))}
   if(root.tentYaw!==undefined&&d.id==='camp_01')attr('Укрытие','Развёрнуто · общая защита от дождя')
   if(d.liquidMl&&!v.ration)attr('Тара',litres(v.fluid?.ml??0)+' / '+litres(d.liquidMl))
@@ -784,7 +797,7 @@ export function inventoryPanel(send:(packet:object)=>void,toggleCode=()=> 'KeyI'
   const targets:[string,string][]=[]
   for(const b of state.roots){
    if(['overflow','market'].includes(b.kind))continue
-   if(b.id!==from.id&&b.object!=='built-storage'&&!b.rain&&b.tentYaw===undefined&&b.bedYaw===undefined&&!v.storage?.wall)targets.push([b.id,b.label])
+   if(b.id!==from.id&&b.object!=='built-storage'&&b.object!=='base-board'&&!b.rain&&b.tentYaw===undefined&&b.bedYaw===undefined&&!v.storage?.wall)targets.push([b.id,b.label])
    for(const t of state.items){
     const type=definition(t.definitionId)
     if(v.storage?.wall||t.id===v.id||t.id===v.parent||rootFor(t).id!==b.id||!type.capacityMl||t.sealed||type.accepts&&type.id!=='clinic_05')continue

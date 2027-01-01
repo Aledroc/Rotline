@@ -7,6 +7,7 @@ import {cookingHeat,drain,nourishment} from './care.ts'
 import {freshness} from './climate.ts'
 import type {Request,Root} from './model.ts'
 import {cartRecipe,recipeId,recipePreview,recipes,recipeStock,type CraftPart,type CraftPlan} from './recipes.ts'
+import {sharedConstructionRecipe} from './recipes.ts'
 import {buildStorage,findStoragePlacement,validStoragePlacement,storageReason} from './storage.ts'
 import {freeHands} from '../survival/model.ts'
 import {cartFloor,cartDonor,cartWheel,cartRepairable,cartRestored,cartWheelImproves} from './cart-service.ts'
@@ -22,11 +23,11 @@ export function prepareCraft(w:World,id:string,c:Request,roots:Root[],allowed:Se
  const parent=s.roots[c.from.id]??s.items[c.from.id]
  if(!parent||parent.rev!==c.from.rev||rootOf(s,parent).owner!==id&&!(cartRecipe(r)&&cartFloor(selected,rootOf(s,parent))))return {code:'STALE_CONTAINER'}
  const own=roots.filter(b=>b.owner===id)
- const sources=recipes[r].placement||cartRecipe(r)?roots:own
+ const sources=sharedConstructionRecipe(r)||cartRecipe(r)?roots:own
  // Ground boards are exact physical stock; a second construction job cannot
  // reserve the same instance while the first is progressing. The final
  // revision/ownership check also rejects concurrent pickup or window work.
- const reserved=new Set(Object.entries(w.players).filter(([key])=>key!==id).flatMap(([,a])=>{const craft=a.packing?.craft;return craft?.placement?craft.materials.map(x=>x.id):craft&&cartRecipe(craft.recipe)&&craft.target?[craft.target.id]:[]}))
+ const reserved=new Set(Object.entries(w.players).filter(([key])=>key!==id).flatMap(([,a])=>{const craft=a.packing?.craft;return craft&&sharedConstructionRecipe(craft.recipe)?craft.materials.map(x=>x.id):craft&&cartRecipe(craft.recipe)&&craft.target?[craft.target.id]:[]}))
  const stock=recipeStock(sources,sources.flatMap(b=>inside(s,b).filter(v=>allowed.has(v.id)&&!reserved.has(v.id))),own.map(b=>b.id))
  const preview=recipePreview(stock,r,p.carry.hands,recipes[r].target?selected.id:undefined,cookingHeat(w,id))
  if(!preview.plan)return {code:preview.code}
@@ -49,11 +50,11 @@ function proof(w:World,id:string,part:CraftPart,allowed:Set<string>,liquid=false
 }
 export function finishCraft(w:World,id:string,plan:CraftPlan,allowed:Set<string>){
  const s=w.store!,p=w.players[id],recipe=recipes[plan.recipe]
- if(p.carry.hands>=2||(recipe.placement||cartRecipe(plan.recipe))&&freeHands(p)<2)return {code:'NEED_HANDS'}
+ if(p.carry.hands>=2||(sharedConstructionRecipe(plan.recipe)||cartRecipe(plan.recipe))&&freeHands(p)<2)return {code:'NEED_HANDS'}
  if(recipe.placement&&(!plan.placement||plan.placement.kind!==recipe.placement||!validStoragePlacement(w,id,plan.placement)))return {code:storageReason(recipe.placement)}
  if(recipe.heat&&!cookingHeat(w,id))return {code:'Нужен очаг или питание базы'}
  const tool=proof(w,id,plan.tool,allowed),target=plan.target&&proof(w,id,plan.target,allowed,plan.recipe==='boil',false,cartRecipe(plan.recipe),plan.recipe==='cartRepair')
- const materials=plan.materials.map(part=>({part,v:proof(w,id,part,allowed,false,!!recipe.placement)})),water=(plan.liquids??[]).map(lot=>({lot,v:proof(w,id,lot.part,allowed,true)}))
+ const materials=plan.materials.map(part=>({part,v:proof(w,id,part,allowed,false,sharedConstructionRecipe(plan.recipe))})),water=(plan.liquids??[]).map(lot=>({lot,v:proof(w,id,lot.part,allowed,true)}))
  if(!tool||tool.durability<=0||materials.some(({v})=>!v||v.durability<=0)||plan.target&&!target)return {code:'STALE_CONTAINER'}
  if(water.some(({lot,v})=>!v?.fluid||v.fluid.ml<lot.ml||v.fluid.type!==lot.type||v.fluid.quality!==lot.quality||v.fluid.quality<80))return {code:'STALE_CONTAINER'}
  if(plan.recipe==='stew'&&materials.some(({v})=>v!.cooked||v!.meal||freshness(v!)==='spoiled'))return {code:'WARM'}
@@ -89,6 +90,10 @@ export function finishCraft(w:World,id:string,plan:CraftPlan,allowed:Set<string>
  // All identities, counts, ownership, freshness and heat are valid before spending.
  for(const {part,v} of materials)if(!consume(s,v!,part.count))throw Error('Craft reservation changed inside transaction')
  for(const {lot,v} of water)if(!drain(s,v!,lot.ml))throw Error('Craft liquid reservation changed inside transaction')
+ if(plan.recipe==='baseBoard'){
+  const output=grant(w,id,'home_11');wear(s,tool,1);practice(w,id,{skill:'building',op:'construct-base-board',object:output.id,source:recipe.name});rollDrops(w)
+  return {code:'',id:output.id,message:'Доска объявлений готова · '+(rootOf(s,output).owner===id?'в личных вещах':'на земле у ног')}
+ }
  if(recipe.placement&&plan.placement){
   const output=buildStorage(w,id,plan.placement);wear(s,tool,2)
   practice(w,id,{skill:'building',op:'construct-'+recipe.placement,object:output.id,source:recipe.name})
