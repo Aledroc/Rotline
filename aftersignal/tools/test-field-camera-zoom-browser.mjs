@@ -73,11 +73,11 @@ await playtest({world,port:5487,production:true},async({open})=>{
  // animation. Real map wheel must not produce a field wheel-start marker.
  await mouse.wheel(0,-100)
  const mapStart=(await starts()).length
- await kb.press('m');await page.locator('#hud.mapOpen').waitFor()
+ await kb.press('m');await page.locator('#hud.mapOpen').waitFor({state:'attached'});await page.locator('#mapPanel').waitFor({state:'visible'});await page.locator('canvas.mapPointer').waitFor({state:'attached'})
  const mapField=(await marks()).at(-1)?.zoom
  await mouse.move(640,350);await mouse.wheel(0,-100);await page.waitForTimeout(100)
  assert.equal((await starts()).length,mapStart,'map wheel stays separate')
- await kb.press('m');await page.locator('#hud:not(.mapOpen)').waitFor()
+ await kb.press('m');await page.locator('#hud:not(.mapOpen)').waitFor({state:'attached'});await page.locator('#mapPanel').waitFor({state:'hidden'});await page.locator('canvas:not(.mapPointer)').waitFor({state:'attached'})
  await mouse.wheel(0,100);const afterMapN=(await starts()).length;await waitSettled(afterMapN)
  const afterMap=(await starts()).at(-1)
  assert(close(afterMap.from,mapField),'field zoom resumes from last actual field canvas when map closes')
