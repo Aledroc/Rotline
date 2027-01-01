@@ -1,9 +1,10 @@
-/** Visual ambience derived from the same authoritative clock as the HUD.
- * No changes to gameplay visibility, AI, time, battery or server simulation. */
-export function ambientDarkness(tick:number,precip=0){
+/** Visual ambience from the authoritative solar sample. Geometry, existing
+ * light sources, battery and legacy clock remain unchanged. */
+import type {SolarSample} from './solar.ts'
+export function ambientDarkness(tick:number,precip=0,sun?:SolarSample){
  const minutes=(1100+Math.floor(Math.max(0,tick)/50))%1440
  const smooth=(x:number)=>{const a=Math.max(0,Math.min(1,x));return a*a*(3-2*a)}
- const day=smooth((minutes-300)/150)*(1-smooth((minutes-1080)/180))
+ const day=sun?smooth((sun.altitude+6)/12):smooth((minutes-300)/150)*(1-smooth((minutes-1080)/180))
  return Math.min(.60,.54*(1-day)+.055*Math.max(0,Math.min(1,precip))*day)
 }
 type Clip=(ctx:CanvasRenderingContext2D)=>void
@@ -12,8 +13,8 @@ type LitRoom={clip:Clip}
 export type Beam={origin:number[],ends:number[][],far:number[],strength:number}
 export function makeAmbientLight(){
  let mask:HTMLCanvasElement|undefined
- return (c:CanvasRenderingContext2D,tick:number,precip:number,light?:Light,room?:LitRoom,beams:readonly Beam[]=[])=>{
-  const opacity=ambientDarkness(tick,precip)
+ return (c:CanvasRenderingContext2D,tick:number,precip:number,light?:Light,room?:LitRoom,beams:readonly Beam[]=[],sun?:SolarSample)=>{
+  const opacity=ambientDarkness(tick,precip,sun)
   if(opacity<.004)return
   const {width,height}=c.canvas,tone='rgba(10,21,39,'+opacity.toFixed(3)+')'
   if(!light&&!room&&!beams.length){c.save();c.fillStyle=tone;c.fillRect(0,0,width,height);c.restore();return}

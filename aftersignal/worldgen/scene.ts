@@ -37,7 +37,7 @@ export type DistrictMap={
 }
 export type Patch={cleaned?:boolean,curtain?:boolean,windowBoards?:number,windowMounted?:boolean,strength?:number,doorDamage?:number,doorWarning?:number,open?:boolean,broken?:boolean,empty?:boolean,stockSection?:number,rev?:number,unlocked?:boolean,water?:number,read?:boolean,lit?:boolean,stoveUntil?:number,coldPower?:ColdPowerPublic,generator?:GeneratorPublic,fuel?:FuelStock}
 export type GeoState={
- version:number,id:string,seed:string,source:string,changes:Record<string,Patch>,blocked:string[],interiors?:number,legacyHalls?:string[]
+ version:number,id:string,seed:string,source:string,changes:Record<string,Patch>,blocked:string[],interiors?:number,legacyHalls?:string[],calendarStart?:number
 }
 export type GeoSite=Landmark & {id:string,open:boolean,empty:boolean,yaw?:number,speed?:number}
 export type GeoWorld={geo?:GeoState,sites:GeoSite[]}&RoadVehicleWorld

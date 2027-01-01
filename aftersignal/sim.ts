@@ -25,8 +25,9 @@ import {body,zones,vital,settlement,defaultRules,type Remains,type Rules} from '
 import {wound,bleed} from './survival/trauma.ts'
 import {emit,type Cue} from './sound/events.ts'
 import {hear,type SoundStep} from './sound/propagation.ts'
+import {scenarioCalendarStart} from './worldgen/solar.ts'
 import {direction as infectedDirection,followingDeckRoute} from './infected/navigation.ts'
-import {detect,createSenseRoster,type Sight} from './infected/perception.ts'
+import {detect,createSenseRoster,infectedSightRange,type Sight} from './infected/perception.ts'
 import {followStock,populate,releaseStock,type Origin} from './infected/origin.ts'
 import {call,pace,type Form} from './infected/forms.ts'
 import {bashHeardDoor} from './infected/barrier.ts'
@@ -869,6 +870,7 @@ export function tick(w:World,inputs:Map<string,Input>,detail?:SimDetail){
  const senseRoster=w.geo?createSenseRoster(playerEntries):undefined
  const visionScene=w.geo&&typeof process!=='undefined'&&process.env.ROTLINE_VISION_EXACT!=='0'?sceneOf(w):undefined
  const visionGeometry=visionScene?newVisionMemo(visionScene,playerEntries.map(([,p])=>p)):undefined
+ const sightRange=w.geo?infectedSightRange(w):undefined
  let crowd:CrowdGrid|undefined
  for(const z of w.mobs){
  const stockStart=detail?performance.now():0
@@ -917,7 +919,7 @@ export function tick(w:World,inputs:Map<string,Input>,detail?:SimDetail){
  z.strike=undefined
  }
  const perceptionStart=detail?performance.now():0
- let focus=w.geo?detect(w,z,playerEntries,senseRoster,visionGeometry):undefined
+ let focus=w.geo?detect(w,z,playerEntries,senseRoster,visionGeometry,sightRange):undefined
  if(!w.geo){
   let nearest=13
   for(const [id,a] of playerEntries){
@@ -1022,7 +1024,7 @@ export function district(key:string,scene?:Scene,rules?:Rules){
  if(scene){
   const {header:h,places}=scene.map
   if(key!==h.id)throw Error('Неизвестный регион')
-  w.geo={version:h.version,interiors:scene.interiorVersion,id:key,seed:h.seed,source:h.source,changes:{},blocked:[]}
+  w.geo={version:h.version,interiors:scene.interiorVersion,id:key,seed:h.seed,source:h.source,changes:{},blocked:[],...(h.terrain==='training'?{}:{calendarStart:scenarioCalendarStart})}
   w.region=key
   bindScene(w,scene)
   places.forEach((s,i)=>Object.assign(w.sites[i],s))

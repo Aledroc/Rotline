@@ -89,6 +89,7 @@ import {objectiveDefault} from './hud/objective.ts'
 import {weatherSampler} from './survival/weather.ts'
 import {makePrecipitation,underRoofDrop} from './worldgen/weather-render.ts'
 import {makeAmbientLight,ambientDarkness,type Beam} from './worldgen/daylight.ts'
+import {solarSampler} from './worldgen/solar.ts'
 import {roadHeadlightRead,roadLampSides,roadHeadlightStrength} from './worldgen/road-headlights.ts'
 import {makeRoadHeadlightArt,makeVehicleHeadlightArt} from './worldgen/road-headlight-art.ts'
 import {outlinePath,orientedBox} from './worldgen/shape.ts'
@@ -131,7 +132,7 @@ $('scale').onclick=()=>textSize(!document.body.classList.contains('large'))
 const slot=new URLSearchParams(location.search).get('player')
 const id=slot?(localStorage['after-'+slot]??=newId()):(sessionStorage.player??=newId())
 const bindings=inputBindings(id,localStorage)
-const skySample=weatherSampler(),precipitation=makePrecipitation(),paintAmbient=makeAmbientLight(),vehicleHeadlightArt=makeVehicleHeadlightArt(),roadHeadlightArt=makeRoadHeadlightArt(vehicleHeadlightArt)
+const skySample=weatherSampler(),solarSky=solarSampler(),precipitation=makePrecipitation(),paintAmbient=makeAmbientLight(),vehicleHeadlightArt=makeVehicleHeadlightArt(),roadHeadlightArt=makeRoadHeadlightArt(vehicleHeadlightArt)
 let w:World&{roomCapacity?:number,inputAck?:number,motionGrant?:MotionGrant},ws:WebSocket,ac:AudioContext,angle=0,bag=false,zoom=21
 let mouse={x:0,y:0},aiming=false,lastAimSent=0
 let controlSeq=0,lastControlPacket:object|undefined
@@ -1248,7 +1249,7 @@ function drawFrame(updateHud:boolean){
   queue(hero,()=>drawDrop(c,x-k,y+2,'carry_12',k*2))
  }
  objects.sort((a,b)=>a[0]-b[0]).forEach(o=>o[1]())
- const sky=skySample(w.t,w.region,w.geo?.seed)
+ const sky=skySample(w.t,w.region,w.geo?.seed),solar=solarSky(w.t,scene?.map.header.lat,w.geo?.calendarStart)
  if(scene&&w.geo&&sky.precip>=.045)precipitation.paint(c,scene,w.geo.seed,camera,q=>underRoofDrop(scene!,q),
   !!planAt(scene,p)||inAnyVehicle(w,id)||!!(p.track&&p.track.deck<0)||!!p.level&&!p.track,sky,w.t,xy,k,q=>!!tentAt(w,q))
  // Tint the rendered world, not the HUD or labels. A real portable light
@@ -1273,12 +1274,12 @@ function drawFrame(updateHud:boolean){
   }
   g.clip('evenodd')
  }):undefined
- const beams:Beam[]=[];if(scene&&ambientDarkness(w.t,sky.precip)>.02){
+ const beams:Beam[]=[];if(scene&&ambientDarkness(w.t,sky.precip,solar)>.02){
  for(const q of headlightPoses)for(const side of roadLampSides){const beam=roadHeadlightArt(scene,w,q.vehicle,side,q.read,xy);if(beam)beams.push(beam)}
  if(vanLightPose&&vanLightRead)for(const side of roadLampSides){const yaw=vanLightPose.motion?.yaw??vanSite.yaw??0,origin=vanHeadlightPoint({...vanSite,x:vanLightPose.x,y:vanLightPose.y,yaw},side),beam=vehicleHeadlightArt(scene,w,'van/'+side,origin,yaw,roadHeadlightStrength(vanLightRead,side),xy);if(beam)beams.push(beam)}
  }
  paintAmbient(c,w.t,sky.precip,p.light?{x:W/2,y:H/2,radius:k*8,clip:clipOccupied||clipOutdoor||undefined}:undefined,
-  occupiedPlan&&occupiedPlan.id===w.sites[0].plan&&w.lamps&&w.charge>0?{clip:g=>{outlinePath(g,occupiedPlan.shape,xy);g.clip('evenodd')}}:undefined,beams)
+  occupiedPlan&&occupiedPlan.id===w.sites[0].plan&&w.lamps&&w.charge>0?{clip:g=>{outlinePath(g,occupiedPlan.shape,xy);g.clip('evenodd')}}:undefined,beams,solar)
  paintLabels()
  for(const shot of w.projectiles??[]){
   if((shot.level??0)!==p.level||dist(p,shot)>45||!visible(w,p,shot))continue
@@ -1326,7 +1327,7 @@ function drawFrame(updateHud:boolean){
  if(updateHud){
  const minutes=(1100+Math.floor(w.t/50))%1440
  const count=Object.values(w.players).filter(a=>a.online).length
- $('clockText').textContent=[Math.floor(minutes/60),minutes%60].map(n=>String(n).padStart(2,'0')).join(':')+'   •   '+(w.roomCapacity?count+'/'+w.roomCapacity:'Игроков: '+count)
+ $('clockText').textContent=[Math.floor(minutes/60),minutes%60].map(n=>String(n).padStart(2,'0')).join(':')+(solar?' · '+solar.date+(solar.state==='polar-day'?' · Полярный день':solar.state==='polar-night'?' · Полярная ночь':''):'')+'   •   '+(w.roomCapacity?count+'/'+w.roomCapacity:'Игроков: '+count)
  field.update(p)
  const tracking=trackObjective(),track=$('objectiveTrack')
  track.setAttribute('aria-pressed',String(tracking));track.textContent=tracking?'Скрыть маршрут':'Показать задания'

@@ -18,6 +18,7 @@ import {cfg,body,needs,checkLots,type World} from './sim.ts'
 import {validateProfileProofs} from './network/profile-auth.ts'
 import {LEGACY_INTERIOR_VERSION,validInteriorVersion} from './interiors/model.ts'
 import {world} from './interiors/geometry.ts'
+import {validCalendarStart} from './worldgen/solar.ts'
 import {distance} from './worldgen/spatial.ts'
 import {bindScene,planAt,floorAt,traversable,type Scene,type Position} from './worldgen/scene.ts'
 
@@ -169,6 +170,7 @@ if(!parseRules(w.rules?.mode,w.rules?.spread)||!w.settlement)throw Error('Пов
 if((w.region??'')!==key||!!scene!==!!w.geo)throw Error('Сохранение относится к другому плану')
 if(scene){
  if(!validInteriorVersion(w.geo!.interiors))throw Error('Версия интерьера не поддерживается')
+ if(w.geo!.calendarStart!==undefined&&(!validCalendarStart(w.geo!.calendarStart)||scene.map.header.terrain==='training'))throw Error('Повреждена дата игрового календаря')
  scene=bindScene(w,scene)
  for(const patch of Object.values(w.geo!.changes)){
   if(patch.windowBoards!==undefined&&(!Number.isInteger(patch.windowBoards)||patch.windowBoards<0||patch.windowBoards>80))throw Error('Повреждено укрепление окна')

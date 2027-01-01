@@ -1,5 +1,6 @@
 import {inAnyVehicle} from '../worldgen/van-seats.ts'
 import {dist,visible,type Mob,type World} from '../sim.ts'
+import {solarSampler} from '../worldgen/solar.ts'
 import {sceneOf,geometryRevision,type Scene,type Position,type VisionMemo} from '../worldgen/scene.ts'
 
 /** The same native centre-first/shoulder-fallback checks now retain which
@@ -83,12 +84,22 @@ export type Sight={yaw:number,progress:Record<string,number>,last?:Position & {u
  search?:{until:number,points:Position[],next:number},alertReady?:number,
  investigatedSeq?:number,soundSearch?:{seq:number,origin:Position,until:number,points:Position[],next:number}}
 
+const sunByWorld=new WeakMap<World,ReturnType<typeof solarSampler>>()
+/** The simulation computes this once per tick for the entire infected set.
+ * Old no-calendar worlds retain the exact historical clock threshold. */
+export function infectedSightRange(w:World){
+ if(w.geo?.calendarStart!==undefined){
+  const scene=sceneOf(w)
+  if(scene){let sample=sunByWorld.get(w);if(!sample){sample=solarSampler();sunByWorld.set(w,sample)}
+   const sun=sample(w.t,scene.map.header.lat,w.geo.calendarStart);if(sun)return sun.daylight?24:8}
+ }
+ const minutes=(1100+Math.floor(w.t/50))%1440
+ return minutes<360||minutes>=1200?8:24
+}
 /** Detection and last-seen position belong to this body, including across saves. */
-export function detect(w:World,m:Mob,players=Object.entries(w.players),roster?:SenseRoster,geometry?:VisionMemo){
+export function detect(w:World,m:Mob,players=Object.entries(w.players),roster?:SenseRoster,geometry?:VisionMemo,range=infectedSightRange(w)){
  geometry?.actors.add(m)
  const state=m.sight??={yaw:0,progress:{}}
- const minutes=(1100+Math.floor(w.t/50))%1440
- const range=minutes<360||minutes>=1200?8:24
  const facingX=Math.cos(state.yaw),facingY=Math.sin(state.yaw),cone=Math.cos(55*Math.PI/180)
  let focus:string|undefined,nearest=Infinity
  const candidates=roster?.nearby(m,range)

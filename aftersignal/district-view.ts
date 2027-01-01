@@ -15,6 +15,7 @@ import {paintStorage} from './inventory/storage-art.ts'
 import type {GroundItem} from './inventory/model.ts'
 import {appendShadow,canopyShadow,groundSun,shadowOffset,sweptShadow} from './worldgen/shadows.ts'
 import {weatherSampler} from './survival/weather.ts'
+import {solarSampler} from './worldgen/solar.ts'
 
 export type DistrictTools={
  groundTreads?:(c:CanvasRenderingContext2D,matrix:readonly [number,number,number,number,number,number],area:Bounds)=>void,
@@ -29,7 +30,7 @@ const roofs=['#596668','#835b47','#526362','#726964','#625d57','#69524c']
 const fronts=['#acafa2','#bfaa8e','#8d9f9b','#ac9482','#b3a78a','#9b8776']
 type SurfaceLayer={image:HTMLCanvasElement,key:string,tx:number,ty:number,floraReady:boolean}
 const layers=new WeakMap<Scene,SurfaceLayer>()
-const shadowWeather=weatherSampler()
+const shadowWeather=weatherSampler(),shadowSolar=solarSampler()
 const silhouetteCache=new WeakMap<Plan,WeakMap<Plan,Map<string,boolean>>>()
 const exteriorFaces=new WeakMap<readonly Piece[],Map<string,{all:Piece[],front:Piece[],apertures:Piece[]}>>()
 const fadeScratch=new WeakMap<CanvasRenderingContext2D,HTMLCanvasElement>()
@@ -169,7 +170,7 @@ export function drawDistrict(w:World,scene:Scene,id:string,goal:number,tools:Dis
  }
  // A static surface includes roads, water and floors. Moving entities and door leaves
  // are always drawn on top. Reuse an overscanned layer throughout short steps.
- const sun=groundSun(w.t,shadowWeather(w.t,w.region,w.geo?.seed).precip)
+ const sun=groundSun(w.t,shadowWeather(w.t,w.region,w.geo?.seed).precip,shadowSolar(Math.floor(w.t/500)*500,scene.map.header.lat,w.geo?.calendarStart))
  const layerKey=[W,H,k,level,Math.sign(M[1]),Math.sign(M[3]),level===0?sun.key:''].join('/')
  const margin=Math.ceil(k*6)
  let layer=layers.get(scene)

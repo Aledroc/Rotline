@@ -1,9 +1,16 @@
 import {signedArea,type Pair,type Ring,type Shape} from './shape.ts'
 import type {XY} from './spatial.ts'
+import type {SolarSample} from './solar.ts'
 
 /** One shared, bounded visual-only sun in world metres. North is +Y.
  * Ten game-minute steps amortize static ground redraws; no server work. */
-export function groundSun(tick:number,precip:number){
+export function groundSun(tick:number,precip:number,sun?:SolarSample){
+ if(sun){const wet=Math.round(Math.max(0,Math.min(1,precip))*4)/4,h=Math.max(0,sun.sinAltitude)
+  // Geometric cast opposite the sun, with the established render-distance
+  // ceiling and precipitation softening. No fictitious cast below horizon.
+  const length=h>0?Math.min(1.55,Math.sqrt(Math.max(0,1-h*h))/Math.max(.05,h)):0
+  return {x:sun.shadowX*length,y:sun.shadowY*length,alpha:.24*Math.min(1,h*3.1)*(1-wet*.65),key:'solar/'+sun.key+'/'+wet}
+ }
  const minute=Math.floor(((1100+Math.floor(Math.max(0,tick)/50))%1440)/10)*10
  const phase=Math.max(0,Math.min(1,(minute-300)/900))
  const altitude=Math.sin(Math.PI*phase)
