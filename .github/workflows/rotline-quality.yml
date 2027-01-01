@@ -41,6 +41,7 @@ jobs:
           set -o pipefail
           node --test tests/vehicle-seatbelt.test.ts tests/vehicle-traction.test.ts tests/vehicle-towing.test.ts tests/van-dynamics.test.ts
           git -C .. worktree add --detach "${RUNNER_TEMP}/rotline-belt-baseline" b4d4db09bdf3cb31af42a9a39b222aa3a8c47ec9
+          ln -s "$PWD/node_modules" "${RUNNER_TEMP}/rotline-belt-baseline/aftersignal/node_modules"
           mkdir -p "${RUNNER_TEMP}/rotline-screens"
           ROTLINE_BELT_BASELINE="${RUNNER_TEMP}/rotline-belt-baseline/aftersignal" MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-vehicle-belt-art.mjs
       - name: Scenario 3 - actual Chromium two physical occupants, native V restraint and real wall collision/bruise/restart
