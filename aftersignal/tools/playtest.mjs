@@ -1,4 +1,5 @@
 import {snapshotReader} from '../network/snapshots.ts'
+import {poseSnapshotReader} from '../network/pose-snapshots.ts'
 import {chromium} from 'playwright'
 import {spawn} from 'node:child_process'
 import {once} from 'node:events'
@@ -71,7 +72,7 @@ export async function playtest({world,port,viewport={width:1280,height:720},prod
     if(url.pathname!=='/play')return
     view.id=url.searchParams.get('id')
     view.corpseVisuals=[];view.corpseFrames=0
-    const snapshots=snapshotReader()
+    const snapshots=(url.searchParams.get('pose')==='1'?poseSnapshotReader:snapshotReader)()
     socket.on('framereceived',({payload})=>{
      let packet=JSON.parse(payload.toString())
      if(Array.isArray(packet.corpseVisuals)){view.corpseVisuals=packet.corpseVisuals;view.corpseFrames++;return}

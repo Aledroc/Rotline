@@ -8,6 +8,7 @@ on:
       - 'AGENTS.md'
 permissions:
   contents: read
+  actions: read
 concurrency:
   group: rotline-quality-gdd-worldgen
   cancel-in-progress: false
@@ -36,17 +37,28 @@ jobs:
           if ! probe; then npx playwright install-deps chromium; probe; fi
       - name: Scenario 1 - build
         run: npm run build
-      - name: Scenario 2 - exact structural vectors and compressed actual captured native frames
+      - name: Retrieve exact previously captured native compact packets (no recapture)
+        uses: actions/download-artifact@v4
+        with:
+          name: rotline-quality-evidence
+          run-id: 53179254365
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/rotline-pose-prior
+      - name: Scenario 2 - exact saved capture replay and paired actual 16/32/64 fleet
         run: |
           node --test tests/pose-vector-micro.test.mjs tests/snapshot-delta.test.ts
-          ROTLINE_CAPTURE_DIR="${RUNNER_TEMP}/rotline-pose-capture" ROTLINE_PROFILE_PEER_GROUP=16 ROTLINE_PROFILE_COUNTS=16,32 node tools/profile-distributed-fleet.mjs | tee "${RUNNER_TEMP}/rotline-profile-pose-capture.log"
-          node tools/test-position-vector-capture-micro.mjs "${RUNNER_TEMP}/rotline-pose-capture" | tee "${RUNNER_TEMP}/rotline-profile-pose-micro.log"
-      - name: Scenario 3 - actual native position and authoritative delayed input release
+          (cd "${RUNNER_TEMP}/rotline-pose-prior/rotline-pose-capture" && printf '%s\n' 'c62cc8ef9ad1e18a3fd53ec22cb8fa869c2dc3eb6ac5265261ceb60ac7b638be  fleet-16-worker0.jsonl' 'b905bc6ec6347fa911d695b64105401d09048470c6499f8a1612b6b1d8a81beb  fleet-32-worker0.jsonl' '27052579f30a811f74075bd3cecbd3246f497bee297e39171f9a65d8dd82637c  fleet-32-worker1.jsonl' | sha256sum -c -)
+          mkdir -p "${RUNNER_TEMP}/rotline-pose-base"
+          git -C .. archive 0cc933252070bd6fb7445646ef0a8ce90fca14f0 aftersignal | tar -x -C "${RUNNER_TEMP}/rotline-pose-base"
+          ln -s "$PWD/node_modules" "${RUNNER_TEMP}/rotline-pose-base/aftersignal/node_modules"
+          ROTLINE_PROFILE_POSE_BASELINE="${RUNNER_TEMP}/rotline-pose-base/aftersignal" node tools/test-position-vector-capture-micro.mjs "${RUNNER_TEMP}/rotline-pose-prior/rotline-pose-capture" | tee "${RUNNER_TEMP}/rotline-profile-pose-micro.log"
+          ROTLINE_PROFILE_POSE_PAIRS=1 ROTLINE_PROFILE_POSE_BASELINE="${RUNNER_TEMP}/rotline-pose-base/aftersignal" ROTLINE_PROFILE_PEER_GROUP=16 ROTLINE_PROFILE_COUNTS=16,32,64 node tools/profile-distributed-fleet.mjs | tee "${RUNNER_TEMP}/rotline-profile-pose-pairs.log"
+      - name: Scenario 3 - actual mixed native pose/normal/legacy movement, resync and reconnect
         run: |
           export WEBVIEW=$(node --input-type=module -e "import {chromium} from 'playwright'; console.log(chromium.executablePath())")
           test -x "$WEBVIEW"
           mkdir -p "${RUNNER_TEMP}/rotline-screens"
-          NODE_ENV=production ROTLINE_OSM_ENDPOINT=off ROTLINE_PLAYTEST_LATENCY=150 MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-prediction-visual.mjs
+          NODE_ENV=production ROTLINE_OSM_ENDPOINT=off ROTLINE_POSE_VECTOR=1 ROTLINE_PLAYTEST_LATENCY=150 MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-pose-vector-browser.mjs
       - name: Preserve tracked development source for recovery
         run: git -C .. archive --format=zip --output="${RUNNER_TEMP}/rotline-source.zip" HEAD aftersignal AGENTS.md .agents/skills
       - uses: actions/upload-artifact@v4
@@ -57,7 +69,6 @@ jobs:
             ${{ runner.temp }}/rotline-profile-*.log
             ${{ runner.temp }}/rotline-profile-detail.log
             ${{ runner.temp }}/rotline-screens
-            ${{ runner.temp }}/rotline-pose-capture
             ${{ runner.temp }}/rotline-source.zip
           if-no-files-found: warn
           retention-days: 7

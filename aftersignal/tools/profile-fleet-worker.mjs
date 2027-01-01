@@ -4,6 +4,7 @@ import {monitorEventLoopDelay} from 'node:perf_hooks'
 import {availableParallelism} from 'node:os'
 import {writeFileSync} from 'node:fs'
 import {snapshotReader} from '../network/snapshots.ts'
+import {poseSnapshotReader} from '../network/pose-snapshots.ts'
 import {buildScene} from '../worldgen/loader.ts'
 import {bindScene} from '../worldgen/scene.ts'
 import {interaction} from '../sim.ts'
@@ -19,7 +20,7 @@ let liveWeather={min:Infinity,max:0},liveMobs={min:Infinity,max:0},minAlive=Infi
 let pathSamples={pre:{compact:0,full:0,stats:{}},fresh:{compact:0,full:0,stats:{}}},pathAttributionMs=[],decodeMs=[],receiverWritable=[],receiverBuffered=[],socketReadable=[],generator=monitorEventLoopDelay({resolution:10}),cpuStart
 const tell=(type,data={})=>process.send({type,...data})
 const point=p=>({x:p.x,y:p.y,level:p.level??0})
-const traffic=()=>({frames:0,bytes:0,first:0,last:0,wireFirst:0,wireLast:0,wireStart:0,wireEnd:0,compression:'',maxMobs:0,deltaFrames:0,negotiatedFrames:0,resyncs:0,firstTick:null,lastTick:null,preBoundaryFrames:0})
+const traffic=()=>({frames:0,bytes:0,first:0,last:0,wireFirst:0,wireLast:0,wireStart:0,wireEnd:0,compression:'',maxMobs:0,deltaFrames:0,negotiatedFrames:0,poseFrames:0,poseDeltaFrames:0,resyncs:0,firstTick:null,lastTick:null,preBoundaryFrames:0})
 const motion=()=>({sent:new Map(),lastAck:-1,lastSent:0,lastPulse:null,ackSent:0,ackSamples:[],preWindowAcks:0,ackUnknown:0,motionSent:0,grants:0,frames:0,travel:0,postTravel:0,lastPostPoint:null,lastPoint:null,lastTick:null,lastReceive:null,gaps:[],tickGaps:[],pulseGaps:[],maxSendQueue:0,sentAtBoundary:0})
 const elapsed=()=>Math.max(0,performance.now()-sampleStart)
 function receiverSample(ws){
@@ -47,8 +48,8 @@ function witness(packet){
  }
 }
 async function connect(index,id,slot){
- const ws=new WebSocket('ws://127.0.0.1:'+cfg.port+'/play?region='+encodeURIComponent(cfg.region)+'&id='+id+'&snapshot=1&control=2&motion=1',{perMessageDeflate:true})
- const p={index,id,slot,ws,t:traffic(),m:motion(),boarded:false,lastBoarding:-Infinity},reader=snapshotReader(()=>{p.t.resyncs++;if(ws.readyState===WebSocket.OPEN)ws.send(JSON.stringify({type:'SnapshotRefresh'}))})
+ const ws=new WebSocket('ws://127.0.0.1:'+cfg.port+'/play?region='+encodeURIComponent(cfg.region)+'&id='+id+'&snapshot=1&control=2&motion=1'+(cfg.pose?'&pose=1':''),{perMessageDeflate:true})
+ const p={index,id,slot,ws,t:traffic(),m:motion(),boarded:false,lastBoarding:-Infinity},reader=(cfg.pose?poseSnapshotReader:snapshotReader)(()=>{p.t.resyncs++;if(ws.readyState===WebSocket.OPEN)ws.send(JSON.stringify({type:'SnapshotRefresh'}))})
  peers.set(id,p)
  ws.on('error',error=>tell('peerError',{index,message:error.message}))
  ws.on('close',(code,reason)=>tell('peerClose',{index,code,reason:reason.toString()}))
@@ -58,6 +59,7 @@ async function connect(index,id,slot){
   if(packet.tiles){ws.send(JSON.stringify({type:'MapReady',serial:packet.tiles.serial}));return}
   if(packet.snapshotV1===1){
    t.negotiatedFrames++;if(Array.isArray(packet.snapshotPatch))t.deltaFrames++
+   if(packet.poseV1===1){t.poseFrames++;if(Array.isArray(packet.snapshotPatch))t.poseDeltaFrames++}
    if(start&&index===cfg.firstIndex&&packet.snapshotTick%5===0){
     const attributionStart=performance.now(),sample=packetPaths(packet),bucket=pathSamples[boundaryTick!==undefined&&packet.snapshotTick<=boundaryTick?'pre':'fresh'];bucket[sample.compact?'compact':'full']++
     for(const [key,value] of Object.entries(sample.stats)){const row=bucket.stats[key]??={bytes:0,ops:0};row.bytes+=value.bytes;row.ops+=value.ops}

@@ -11,7 +11,7 @@ import {disconnect,successor} from './survival/lifecycle.ts'
 import {decodeProfile} from './characters/creation.ts'
 import {pickBonus,staffInfo} from './characters/growth.ts'
 import {limited,type Profile} from './characters/catalog.ts'
-import {commonFrame,worldFrame} from './inventory/public.ts'
+import {commonFrame,commonState,worldFrame} from './inventory/public.ts'
 import {localMotionGrant} from './network/local-motion-grant.ts'
 import {predictionBackoff,predictionDeadline} from './network/prediction-budget.ts'
 import {parkVan} from './worldgen/van-control.ts'
@@ -45,6 +45,7 @@ import {createTickProfiler} from './profiling/tick.ts'
 import {makeSimDetail,simStages} from './profiling/sim-detail.ts'
 import {FrameFlow} from './network/frame-flow.ts'
 import {roomSnapshots} from './network/snapshots.ts'
+import {posePrefix,poseRequested} from './network/pose-snapshots.ts'
 import {interestGroups,roomInterests,selectInterest,type InterestViewer} from './network/interest.ts'
 import {periodicCheckpoints} from './persistence/checkpoints.ts'
 import {checkpointMask} from './profiling/checkpoint-causes.ts'
@@ -181,6 +182,7 @@ const clients=new Map<import('ws').WebSocket,string>()
 const profileAccess=new WeakMap<import('ws').WebSocket,ProfileAccess>()
 const flowClients=new Map<import('ws').WebSocket,FrameFlow>()
 const compactClients=new WeakSet<import('ws').WebSocket>()
+const poseClients=new Set<import('ws').WebSocket>()
 const interestClients=new Set<import('ws').WebSocket>()
 const interestSent=new WeakMap<import('ws').WebSocket,string>()
 const interests=roomInterests()
@@ -190,6 +192,7 @@ const noGraspTargets=new Set<string>()
 let motionClientCount=0,predictionBackoffUntil=0
 const snapshotSent=new WeakMap<import('ws').WebSocket,number>()
 const snapshots=roomSnapshots()
+let poseSnapshots:ReturnType<typeof roomSnapshots>|undefined
 // Номера команд относятся только к текущему соединению и никогда не попадают в мир.
 const applied=new WeakMap<import('ws').WebSocket,number>()
 const ackAt=profiler?new WeakMap<import('ws').WebSocket,number>():undefined,ackSent=profiler?new WeakMap<import('ws').WebSocket,number>():undefined
@@ -233,6 +236,7 @@ function join(ws:import('ws').WebSocket,req:import('node:http').IncomingMessage,
  clients.set(ws,id)
  if(url.searchParams.get('snapshot')==='1'&&process.env.ROTLINE_SNAPSHOT_DELTA!=='0'){
   compactClients.add(ws)
+  if(poseRequested(url.searchParams,process.env.ROTLINE_POSE_VECTOR==='1'))poseClients.add(ws)
   if(url.searchParams.get('flow')==='1'&&url.searchParams.get('control')==='2'&&process.env.ROTLINE_FRAME_FLOW!=='0')flowClients.set(ws,new FrameFlow())
   if(scene&&w.geo&&url.searchParams.get('aoi')==='1'&&process.env.ROTLINE_INTEREST_AOI!=='0')interestClients.add(ws)
  }
@@ -404,7 +408,7 @@ function join(ws:import('ws').WebSocket,req:import('node:http').IncomingMessage,
   return
  }
  })
- ws.once('close',()=>{if(clients.get(ws)!==id)return;parties.disconnect(ws);flowClients.delete(ws);interestClients.delete(ws);interestSent.delete(ws);if(interestClients.size<2)interests.reset();if(motionClients.delete(ws))motionClientCount--;stopInventory(w,id);disconnect(w,id);clients.delete(ws);inputs.delete(id);p.online=false;p.aiming=false;p.wake=0;delete p.job;delete p.push;w.offers=w.offers.filter(o=>o.from!==id&&o.to!==id);dropCargo(w,id);if(w.driver===id)w.driver='';save();if(!clients.size)rooms.delete(key)})
+ ws.once('close',()=>{if(clients.get(ws)!==id)return;parties.disconnect(ws);flowClients.delete(ws);poseClients.delete(ws);interestClients.delete(ws);interestSent.delete(ws);if(interestClients.size<2)interests.reset();if(motionClients.delete(ws))motionClientCount--;stopInventory(w,id);disconnect(w,id);clients.delete(ws);inputs.delete(id);p.online=false;p.aiming=false;p.wake=0;delete p.job;delete p.push;w.offers=w.offers.filter(o=>o.from!==id&&o.to!==id);dropCargo(w,id);if(w.driver===id)w.driver='';save();if(!clients.size)rooms.delete(key)})
 }
 function step(){
  if(!inputs.size)return
@@ -457,10 +461,24 @@ function step(){
  }
  if(profileCauses)profiler!.roomTick(w.t)
  const commonStart=profiler?performance.now():0
- const msg=commonFrame(w)
- let compactEnabled=false
- for(const ws of clients.keys())if(compactClients.has(ws)){compactEnabled=true;break}
+ // The existing public projection is computed exactly once. Ordinary
+ // clients keep the identical stringify path. Pose-only rooms avoid both
+ // the original extra stringify and duplicate geometry/ledger projection.
+ const publicState=poseClients.size?commonState(w):undefined
+ const projectedPose=publicState?posePrefix(publicState):undefined
+ let compactEnabled=false,ordinaryNeeded=false
+ for(const ws of clients.keys())if(!poseClients.has(ws)){
+  ordinaryNeeded=true
+  if(compactClients.has(ws)){compactEnabled=true;break}
+ }
+ const msg=publicState?ordinaryNeeded||!projectedPose?JSON.stringify(publicState).slice(0,-1):'':commonFrame(w)
  const snapshot=snapshots.capture(msg,w.t,compactEnabled,interestClients.size>1,flowClients.size>0)
+ const poseSnapshot=projectedPose?(poseSnapshots??=roomSnapshots()).capture(projectedPose.common,w.t,true,false,false):undefined
+ if(!poseSnapshot)poseSnapshots=undefined
+ // A nonfinite/missing underlying coordinate cannot be represented. Send
+ // an ordinary exact full frame, clear the per-connection base and resume
+ // vector only from a new full frame. Never chain between two histories.
+ const poseFallback=poseClients.size&&!poseSnapshot?msg+',"snapshotV1":1,"snapshotTick":'+w.t:undefined
  // Only negotiated, ready clients participate. Use the already-authoritative
  // player position and existing conservative viewport radius; never trust a
  // requested list of IDs. A large/unknown viewport or group overflow stays global.
@@ -530,11 +548,14 @@ function step(){
   }
   const flow=flowClients.get(ws)
   if(flow){profiler?.sample('flowPending',flow.pending());if(!flow.canSend()){profiler?.sample('flowSkipped',1);continue}}
-  const delta=compactClients.has(ws)&&snapshot
-  let prefix=msg
+  const vector=poseClients.has(ws)
+  const delta=compactClients.has(ws)&&(vector?poseSnapshot:snapshot)
+  let prefix=vector&&poseFallback?poseFallback:msg
+  if(vector&&!poseSnapshot)snapshotSent.delete(ws)
   if(delta){
    const tick=snapshotSent.get(ws)
-   if(interestClients.has(ws)){
+   if(vector)prefix=(delta.compactFor(tick)??delta.full)+projectedPose!.suffix
+   else if(interestClients.has(ws)){
     const selected=selectInterest(delta,tick===undefined?undefined:{tick,group:interestSent.get(ws)},interestFrames?.get(id))
     prefix=selected.prefix
     if(selected.group)interestSent.set(ws,selected.group)
@@ -553,7 +574,7 @@ function step(){
   flow?.sent(w.t)
   if(delta)snapshotSent.set(ws,w.t)
  }
- if(profiler){profiler.sample('network',performance.now()-networkStart);if(snapshot){profiler.sample('snapshotComparisons',snapshot.stats.comparisons);profiler.sample('snapshotChains',snapshot.stats.chains)}}
+ if(profiler){profiler.sample('network',performance.now()-networkStart);if(snapshot||poseSnapshot){profiler.sample('snapshotComparisons',(snapshot?.stats.comparisons??0)+(poseSnapshot?.stats.comparisons??0));profiler.sample('snapshotChains',(snapshot?.stats.chains??0)+(poseSnapshot?.stats.chains??0))}}
  if(motionClientCount)predictionBackoffUntil=predictionBackoff(now,performance.now(),predictionBackoffUntil)
 
 }

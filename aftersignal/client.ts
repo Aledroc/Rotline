@@ -24,6 +24,7 @@ import {heldRepeatEpoch} from './input/held-repeat.ts'
 import {trainingCoach} from './tutorial/coach.ts'
 import {newId} from './uuid.ts'
 import {snapshotReader} from './network/snapshots.ts'
+import {poseSnapshotReader} from './network/pose-snapshots.ts'
 import {RecoveryPlan,ReceiveWatch} from './network/recovery.ts'
 import {deviceProof,safeProofTransport,type ProfileAccess} from './network/profile-proof.ts'
 import type {CorpseVisual} from './infected/corpses.ts'
@@ -153,6 +154,7 @@ const corpseEnabled=new URLSearchParams(location.search).get('corpses')!=='0'
 const flowEnabled=new URLSearchParams(location.search).get('flow')==='1'
 const predictionEnabled=new URLSearchParams(location.search).get('prediction')!=='0'
 const interestEnabled=new URLSearchParams(location.search).get('aoi')==='1'
+const poseEnabled=presentationProfile.get('pose')==='1'&&!flowEnabled&&!interestEnabled
 const predictor=localPrediction()
 const steerArt=vehicleSteering(),treadArt=vehicleTreads()
 let motionSerial=0
@@ -456,7 +458,7 @@ $('enter').onclick=async()=>{
  const region=selected(),epoch=recovery.begin(),landing=readLanding(localStorage,region)
  // Capture the exact world/profile once. A retry never changes region, role or
  // permissions and never resends an old action/receipt/held input.
- const url=(location.protocol==='https:'?'wss://':'ws://')+location.host+'/play?region='+encodeURIComponent(region)+'&id='+id+'&build='+roster.code()+rules.query()+'&control=2&snapshot=1'+(flowEnabled?'&flow=1':'')+(predictionEnabled?'&motion=1':'')+(interestEnabled?'&aoi=1':'')+(corpseEnabled?'&corpses=1':'')+(proof?'&auth=1':'')+(party.active()?'&party=1':'')+(landing?'&landing='+encodeURIComponent(landing.id):'')
+ const url=(location.protocol==='https:'?'wss://':'ws://')+location.host+'/play?region='+encodeURIComponent(region)+'&id='+id+'&build='+roster.code()+rules.query()+'&control=2&snapshot=1'+(poseEnabled?'&pose=1':'')+(flowEnabled?'&flow=1':'')+(predictionEnabled?'&motion=1':'')+(interestEnabled?'&aoi=1':'')+(corpseEnabled?'&corpses=1':'')+(proof?'&auth=1':'')+(party.active()?'&party=1':'')+(landing?'&landing='+encodeURIComponent(landing.id):'')
  connectSession(url,region,epoch,proof)
 }
 // Do not accept clicks until module initialization has installed the handler.
@@ -485,7 +487,7 @@ function connectSession(url:string,region:string,epoch:number,proof?:string){
  const socket=ws,watch=new ReceiveWatch(performance.now())
  if(proof)socket.onopen=()=>{if(!finished&&ws===socket&&recovery.active(epoch))socket.send(JSON.stringify({type:'ProfileProof',token:proof}))}
  const uiReceipts=new Set<string>()
- const snapshots=snapshotReader(()=>{if(!finished&&socket.readyState===1)socket.send(JSON.stringify({type:'SnapshotRefresh'}))})
+ const snapshots=(poseEnabled?poseSnapshotReader:snapshotReader)(()=>{if(!finished&&socket.readyState===1)socket.send(JSON.stringify({type:'SnapshotRefresh'}))})
  const heartbeat=window.setInterval(()=>{
   if(finished||ws!==socket)return
   if(watch.pulse(performance.now(),document.hidden,recovery.established(epoch)?12000:30000)){finish(4000);return}
