@@ -49,6 +49,8 @@ import {FrameFlow} from './network/frame-flow.ts'
 import {roomSnapshots} from './network/snapshots.ts'
 import {posePrefix,poseRequested} from './network/pose-snapshots.ts'
 import {columnPrefix,columnSnapshots,columnsRequested} from './network/column-snapshots.ts'
+import {nearFarColumns,nearFarRequested,type NearFarViewer} from './network/near-far-columns.ts'
+import {readNearFarView,type NearFarView,type NearFarAck} from './network/near-far-viewport.ts'
 import {interestGroups,roomInterests,selectInterest,type InterestViewer} from './network/interest.ts'
 import {periodicCheckpoints} from './persistence/checkpoints.ts'
 import {checkpointMask} from './profiling/checkpoint-causes.ts'
@@ -187,6 +189,11 @@ const flowClients=new Map<import('ws').WebSocket,FrameFlow>()
 const compactClients=new WeakSet<import('ws').WebSocket>()
 const poseClients=new Set<import('ws').WebSocket>()
 const columnClients=new Set<import('ws').WebSocket>()
+const nearFarClients=new Set<import('ws').WebSocket>()
+const nearFarViews=new WeakMap<import('ws').WebSocket,NearFarView>()
+type NearFarSent=NearFarAck&{key?:string,version?:number}
+const nearFarSent=new WeakMap<import('ws').WebSocket,NearFarSent>()
+let farPlanner:ReturnType<typeof nearFarColumns>|undefined
 const interestClients=new Set<import('ws').WebSocket>()
 const interestSent=new WeakMap<import('ws').WebSocket,string>()
 const interests=roomInterests()
@@ -245,7 +252,10 @@ function join(ws:import('ws').WebSocket,req:import('node:http').IncomingMessage,
  if(url.searchParams.get('snapshot')==='1'&&process.env.ROTLINE_SNAPSHOT_DELTA!=='0'){
   compactClients.add(ws)
   if(poseRequested(url.searchParams,process.env.ROTLINE_POSE_VECTOR==='1'))poseClients.add(ws)
-  if(columnsRequested(url.searchParams,process.env.ROTLINE_COLUMN_VECTOR==='1'))columnClients.add(ws)
+  if(columnsRequested(url.searchParams,process.env.ROTLINE_COLUMN_VECTOR==='1')){
+   columnClients.add(ws)
+   if(nearFarRequested(url.searchParams,process.env.ROTLINE_COLUMN_NEAR_FAR==='1')){nearFarClients.add(ws);nearFarViews.set(ws,{epoch:0,radius:2048,valid:false})}
+  }
   if(url.searchParams.get('flow')==='1'&&url.searchParams.get('control')==='2'&&process.env.ROTLINE_FRAME_FLOW!=='0')flowClients.set(ws,new FrameFlow())
   if(scene&&w.geo&&url.searchParams.get('aoi')==='1'&&process.env.ROTLINE_INTEREST_AOI!=='0')interestClients.add(ws)
  }
@@ -281,7 +291,7 @@ function join(ws:import('ws').WebSocket,req:import('node:http').IncomingMessage,
  }
  if(message.type==='PartyLeave'){parties.leaveSocket(ws);return}
  if(message.type==='FrameAck'){flowClients.get(ws)?.acknowledge(message.frameAck);return}
- if(message.type==='SnapshotRefresh'){if(compactClients.has(ws)){snapshotSent.delete(ws);interestSent.delete(ws);flowClients.get(ws)?.refresh()}corpseClients.get(ws)?.projection.reset();return}
+ if(message.type==='SnapshotRefresh'){if(compactClients.has(ws)){snapshotSent.delete(ws);interestSent.delete(ws);nearFarSent.delete(ws);flowClients.get(ws)?.refresh()}corpseClients.get(ws)?.projection.reset();return}
  const {x,y,run,slow,key,loot,head,item,serial,door}=message
  if(message.type==='Health'){
   screen.health=message.open===true;screen.nextHealth=0
@@ -366,6 +376,10 @@ function join(ws:import('ws').WebSocket,req:import('node:http').IncomingMessage,
   p.aiming=passengerSeat(w,id)===undefined&&!roadSeat(w,id)&&message.aiming===true
   if(p.aiming&&Number.isFinite(message.aimX)&&Number.isFinite(message.aimY)&&Math.abs(message.aimX)+Math.abs(message.aimY)<=10000&&(message.aimX||message.aimY))p.aimYaw=Math.atan2(message.aimY,message.aimX)
  }
+ if(!key&&nearFarClients.has(ws)){
+  const old=nearFarViews.get(ws)!,next=readNearFarView(old,message.nearFarEpoch,message.nearFarRadius)
+  if(next!==old){nearFarViews.set(ws,next);nearFarSent.delete(ws)}
+ }
  if((!key||!heartbeat)&&typeof message.viewRadius==='number'&&Number.isFinite(message.viewRadius)){
   control.viewRadius=Math.max(256,Math.min(2048,message.viewRadius))
   const bodyView=corpseClients.get(ws);if(bodyView)bodyView.radius=message.viewRadius
@@ -417,7 +431,7 @@ function join(ws:import('ws').WebSocket,req:import('node:http').IncomingMessage,
   return
  }
  })
- ws.once('close',()=>{if(clients.get(ws)!==id)return;parties.disconnect(ws);flowClients.delete(ws);poseClients.delete(ws);columnClients.delete(ws);interestClients.delete(ws);interestSent.delete(ws);if(interestClients.size<2)interests.reset();if(motionClients.delete(ws))motionClientCount--;stopInventory(w,id);disconnect(w,id);clients.delete(ws);inputs.delete(id);p.online=false;p.aiming=false;p.wake=0;delete p.job;delete p.push;w.offers=w.offers.filter(o=>o.from!==id&&o.to!==id);dropCargo(w,id);if(w.driver===id)w.driver='';save();if(!clients.size)rooms.delete(key)})
+ ws.once('close',()=>{if(clients.get(ws)!==id)return;parties.disconnect(ws);flowClients.delete(ws);poseClients.delete(ws);columnClients.delete(ws);nearFarClients.delete(ws);nearFarSent.delete(ws);nearFarViews.delete(ws);if(!nearFarClients.size)farPlanner=undefined;interestClients.delete(ws);interestSent.delete(ws);if(interestClients.size<2)interests.reset();if(motionClients.delete(ws))motionClientCount--;stopInventory(w,id);disconnect(w,id);clients.delete(ws);inputs.delete(id);p.online=false;p.aiming=false;p.wake=0;delete p.job;delete p.push;w.offers=w.offers.filter(o=>o.from!==id&&o.to!==id);dropCargo(w,id);if(w.driver===id)w.driver='';save();if(!clients.size)rooms.delete(key)})
 }
 function step(){
  if(!inputs.size)return
@@ -488,6 +502,18 @@ function step(){
  if(!poseSnapshot)poseSnapshots=undefined
  const columnSnapshot=projectedColumns?(numericSnapshots??=columnSnapshots()).capture(projectedColumns,w.t):undefined
  if(!columnSnapshot)numericSnapshots=undefined
+ // Far presentation uses the already computed public columns/common baseline;
+ // it never changes the recipient's authoritative input, inventory or visibility.
+ let farFrame:ReturnType<ReturnType<typeof nearFarColumns>['capture']>|undefined
+ if(nearFarClients.size&&columnSnapshot&&projectedColumns&&publicState&&scene&&w.geo){
+  const viewers:NearFarViewer[]=[]
+  for(const ws of nearFarClients){
+   const id=clients.get(ws),p=id?w.players[id]:undefined,view=nearFarViews.get(ws),screen=screens.get(ws)
+   if(id&&p&&view?.valid&&ws.readyState===1)viewers.push({id,x:p.x,y:p.y,radius:view.radius,selected:screen?.health?screen.who:undefined})
+  }
+  farFrame=(farPlanner??=nearFarColumns()).capture(publicState,projectedColumns,w.t,viewers,scene,passageRevision(w))
+  if(profiler){profiler.sample('nearFarGroups',farFrame.stats.groups);profiler.sample('nearFarRows',farFrame.stats.farRows);profiler.sample('nearFarHistoryValues',farFrame.stats.historyValues)}
+ }else if(farPlanner){farPlanner.reset();farPlanner=undefined}
  // A nonfinite/missing underlying coordinate cannot be represented. Send
  // an ordinary exact full frame, clear the per-connection base and resume
  // vector only from a new full frame. Never chain between two histories.
@@ -586,9 +612,39 @@ function step(){
     else interestSent.delete(ws)
    }else prefix=delta.compactFor(tick)??delta.full
   }
+  // A changed/missing group or base switches through an actual global full.
+  // Entry into a projected group occurs only on the current exact sample so
+  // a receiver never jumps backwards from a newer ordinary pose.
+  let farAck:NearFarAck|undefined
+  if(nearFarClients.has(ws)){
+   const view=nearFarViews.get(ws)!,prior=nearFarSent.get(ws),group=farFrame?.frames.get(id)
+   const matching=prior?.epoch===view.epoch&&prior.radius===view.radius
+   let next:NearFarSent
+   if(columnSnapshot&&view.valid&&group&&matching&&prior?.mode==='group'&&prior.key===group.key&&prior.version===group.version){
+    const groupPrefix=group.prefixFor(snapshotSent.get(ws),columnSnapshot.common)
+    if(groupPrefix!==undefined){prefix=groupPrefix;next=prior}
+    else{prefix=columnSnapshot.prefixFor(undefined);next={epoch:view.epoch,radius:view.radius,mode:'exact'};farAck=next}
+   }else if(columnSnapshot&&view.valid&&group&&matching&&prior?.mode==='exact'&&farFrame?.sampleTick===w.t){
+    prefix=group.full(columnSnapshot.common);next={epoch:view.epoch,radius:view.radius,mode:'group',key:group.key,version:group.version};farAck={epoch:view.epoch,radius:view.radius,mode:'group'}
+   }else{
+    next={epoch:view.epoch,radius:view.radius,mode:'exact'}
+    if(!matching||prior?.mode!=='exact'||!columnSnapshot){
+     if(columnSnapshot)prefix=columnSnapshot.prefixFor(undefined)
+     farAck=next
+    }
+   }
+   nearFarSent.set(ws,next)
+   profiler?.sample(next.mode==='group'?'nearFarGroupFrames':'nearFarExactFrames',1)
+   if(farAck)profiler?.sample('nearFarFullTransitions',1)
+  }
   const ack=applied.get(ws),grantAt=deadline!==undefined&&motionClients.has(ws)?performance.now():Infinity
   const motion=deadline!==undefined&&grantAt<deadline&&grantAt-(heartbeatAt.get(ws)??-Infinity)<250?localMotionGrant(w,id,input,ack,graspTargets):undefined
-  const frame=textCache?textCache.join(prefix,worldFrame(w,id,'',ack,roomCapacity,motion)):worldFrame(w,id,prefix,ack,roomCapacity,motion)
+  let frame:string|Buffer
+  if(textCache||farAck){
+   const local=worldFrame(w,id,'',ack,roomCapacity,motion)
+   const suffix=farAck?local.slice(0,-1)+',"nearFarAck":'+JSON.stringify(farAck)+'}':local
+   frame=textCache?textCache.join(prefix,suffix):prefix+suffix
+  }else frame=worldFrame(w,id,prefix,ack,roomCapacity,motion)
   if(profiler){profiler.sample('frame',performance.now()-frameStart);profiler.wire(typeof frame==='string'?Buffer.byteLength(frame):frame.length)}
   if(profiler&&ack!==undefined&&ackSent?.get(ws)!==ack){const at=ackAt?.get(ws);if(at!==undefined)profiler.sample('inputToFrame',performance.now()-at);ackSent?.set(ws,ack)}
   if(profileCauses){
