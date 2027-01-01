@@ -11,7 +11,7 @@ await playtest({port:5339,production:true},async({open})=>{
  const coast=process.argv.includes('--coast'),forest=process.argv.includes('--forest'),city=process.argv.includes('--krasnodar')
  const prefix=forest?'44.7126,39.5559':city?'45.04,38.98':coast?'4.7633':'47.142'
  await p.locator('#search').fill(forest?'44.7126, 39.5559':city?'45.04, 38.98':coast?'4.7633, -2.0022':'47.142, 9.522')
- const response=p.waitForResponse(r=>r.url().includes('/region-preview?')&&decodeURIComponent(r.url()).includes('osm-'+prefix),{timeout:60000})
+ const response=p.waitForResponse(r=>r.url().includes('/region-preview?')&&decodeURIComponent(r.url()).includes('osm-'+prefix)&&r.request().method()==='GET'&&r.status()!==202,{timeout:155000})
  if(city&&process.argv.includes('--shortcut'))await p.locator('#real button').filter({hasText:'Краснодар'}).click()
  else await p.locator('#find').click()
  const res=await response,data=await res.json()

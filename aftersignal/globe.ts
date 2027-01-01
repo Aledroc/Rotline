@@ -10,6 +10,8 @@ import {previewRequests} from './worldgen/preview-request.ts'
 import {cityMap} from './hud/city-map.ts'
 import {cityValid,type CityView} from './worldgen/city-tiles.ts'
 import {cityAutoZoom} from './worldgen/city-auto.ts'
+import {previewPollMs,previewTotalMs} from './worldgen/preview-jobs.ts'
+import {newId} from './uuid.ts'
 
 const keyPoint=(key:string):LonLat|undefined=>{
  if(key===TRAINING)return
@@ -138,22 +140,48 @@ export function globe(){
   if(!dialog.open||pending!==key)return
   const loaded=cache.get(key)
   if(loaded){cancelPreview();loadedPreview(loaded);return}
-  const work=previews.begin(key)
+  const dynamic=!!identify(key)?.dynamic
+  const work=previews.begin(key,dynamic?previewTotalMs:undefined)
   if(!work)return
   const seq=++request
   $('zoomDistrict').hidden=true
-  if(identify(key)?.dynamic){
+  if(dynamic){
    recovery(false)
    accept.disabled=true;accept.textContent='Загрузка OSM…'
    $('details').textContent='Запрашиваем дороги и здания OpenStreetMap для района 2 × 2 км.'
   }
   $('mapHelp').textContent='Загружаем контуры и дороги…'
+  // Opt in only for dynamic real districts. The legacy direct GET still
+  // works for operators and local known maps. Short 202 polls never start
+  // another import for the same selected key/ticket.
+  const url='/region-preview?region='+encodeURIComponent(key)+(dynamic?'&preview='+newId():'')
+  let released=false
+  const release=()=>{if(dynamic&&!released){released=true;void fetch(url,{method:'DELETE',keepalive:true,cache:'no-store'}).catch(()=>{})}}
+  if(dynamic)work.signal.addEventListener('abort',release,{once:true})
+  const pause=(ms:number)=>new Promise<void>((resolve,reject)=>{
+   if(work.signal.aborted){reject(new DOMException('Отменено','AbortError'));return}
+   const abort=()=>{clearTimeout(timer);reject(new DOMException('Отменено','AbortError'))}
+   const timer=setTimeout(()=>{work.signal.removeEventListener('abort',abort);resolve()},ms)
+   work.signal.addEventListener('abort',abort,{once:true})
+  })
   try{
-   const res=await fetch('/region-preview?region='+encodeURIComponent(key),{signal:work.signal})
-   if(!res.ok){const body=await res.json().catch(()=>({}));throw Error(typeof body.error==='string'?body.error:'Предпросмотр недоступен.') }
-   const data:LandingPreview=await res.json().catch(()=>{throw Error('Не удалось прочитать карту.')})
-   if(data?.header?.id!==key||!Array.isArray(data.landings))throw Error('Ответ не соответствует выбранному району.')
-   if(seq===request&&pending===key&&previews.current(work)&&!work.signal.aborted){cache.set(key,data);if(cache.size>3)cache.delete(cache.keys().next().value!);loadedPreview(data)}
+   for(;;){
+    const res=await fetch(url,{signal:work.signal,...(dynamic?{cache:'no-store'}:{})})
+    if(dynamic&&res.status===202){
+     const state=await res.json().catch(()=>{throw Error('Не удалось прочитать статус подготовки OSM.')})
+     if(state?.status!=='queued'&&state?.status!=='building')throw Error('Сервер вернул неизвестный статус подготовки OSM.')
+     if(seq!==request||pending!==key||!previews.current(work)||work.signal.aborted)return
+     const waiting=state.status==='queued'
+     $('mapHelp').textContent=waiting?'Район в очереди · сервер ещё не начал этот запрос.':'Сервер готовит район · ожидаем дороги и здания выбранной точки.'
+     $('details').textContent=waiting?'Другой район уже загружается. Этот район 2 × 2 км начнётся автоматически, когда освободится очередь.':'Сервер получает или собирает реальные данные OpenStreetMap для района 2 × 2 км.'
+     await pause(Math.max(1000,Math.min(3000,Number(state.retryMs)||previewPollMs)));continue
+    }
+    if(!res.ok){const body=await res.json().catch(()=>({}));throw Error(typeof body.error==='string'?body.error:'Предпросмотр недоступен.') }
+    const data:LandingPreview=await res.json().catch(()=>{throw Error('Не удалось прочитать карту.')})
+    if(data?.header?.id!==key||!Array.isArray(data.landings))throw Error('Ответ не соответствует выбранному району.')
+    if(seq===request&&pending===key&&previews.current(work)&&!work.signal.aborted){cache.set(key,data);if(cache.size>3)cache.delete(cache.keys().next().value!);loadedPreview(data)}
+    break
+   }
   }catch(error){if(seq===request&&pending===key&&previews.current(work)){
    $('zoomDistrict').hidden=false
    $('zoomDistrict').textContent=city.shown()?'Загрузить район в центре карты':'Повторить загрузку'
@@ -165,7 +193,7 @@ export function globe(){
     recovery(true)
    }
   if(automatic===key){failedAuto.add(key);while(failedAuto.size>8)failedAuto.delete(failedAuto.values().next().value!);automatic=''}
-  }}finally{previews.finish(work)}
+  }}finally{work.signal.removeEventListener('abort',release);release();previews.finish(work)}
  }
  function display(key:string){
   if(key===TRAINING)return 'Зелёная лампа'

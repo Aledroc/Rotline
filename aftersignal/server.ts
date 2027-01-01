@@ -26,7 +26,8 @@ import {useRoom} from './interiors/actions.ts'
 import {directions} from './worldgen/transport.ts'
 import {directory} from './worldgen/directory.ts'
 import {restore} from './persistence.ts'
-import {loadScene} from './worldgen/loader.ts'
+import {loadScene,loadSceneStatus} from './worldgen/loader.ts'
+import {previewJobs,previewTicketValid,previewFault} from './worldgen/preview-jobs.ts'
 import {known,identify} from './worldgen/catalog.ts'
 import {encodeTiles,nextTiles,tilesMessage,streamState,confirmTiles} from './worldgen/sync.ts'
 import type {Scene} from './worldgen/scene.ts'
@@ -60,6 +61,7 @@ const production=process.env.NODE_ENV==='production'
 const app=production||process.env.SIM_ONLY?undefined:await (await import('vite')).createServer({server:{fs:{deny:['**/*.osm.pbf','**/*world.json*','**/.env*','**/.git/**']},middlewareMode:true,hmr:false,ws:{port:Number(process.env.PORT||5173)+10000,host:'127.0.0.1'}},appType:'spa'})
 const points=directory(process.env.SAVE||'world.json')
 const parties=new Parties()
+const asyncPreviews=previewJobs(loadScene,loadSceneStatus,{project:landingPreview})
 const server=createServer(async (req,res)=>{
  let url:URL
  try{url=new URL(req.url||'/','http://localhost')}catch{res.writeHead(400).end();return}
@@ -80,7 +82,17 @@ const server=createServer(async (req,res)=>{
  }
  if(url.pathname==='/region-preview'){
   const key=url.searchParams.get('region')||''
-  if(!identify(key)||!validPlace(key)){res.writeHead(404).end();return}
+  const spot=identify(key)
+  if(!spot||!validPlace(key)){res.writeHead(404).end();return}
+  const ticket=url.searchParams.get('preview')
+  if(ticket!==null){
+   if(!spot.dynamic||!previewTicketValid(ticket)){res.writeHead(400).end();return}
+   if(req.method==='DELETE'){asyncPreviews.release(key,ticket);res.writeHead(204,{'Cache-Control':'no-store'}).end();return}
+   if(req.method!=='GET'){res.writeHead(405,{'Allow':'GET, DELETE'}).end();return}
+   const answer=await asyncPreviews.poll(key,ticket),status=answer.kind==='pending'?202:answer.kind==='ready'?200:503
+   res.writeHead(status,{'Content-Type':'application/json','Cache-Control':'no-store'}).end(JSON.stringify(answer.body));return
+  }
+  if(req.method!=='GET'){res.writeHead(405,{'Allow':'GET'}).end();return}
   try{
    const scene=await loadScene(key)
    res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'private, max-age=3600'})
@@ -88,7 +100,7 @@ const server=createServer(async (req,res)=>{
   }catch(error){
    const e=error as Error&{code?:string}
    if(!identify(key)?.dynamic)console.error('Не загружена обзорная карта',error)
-   res.writeHead(503,{'Content-Type':'application/json','Cache-Control':'no-store'}).end(JSON.stringify({error:identify(key)?.dynamic?e.message:'Не удалось загрузить карту'}))
+   res.writeHead(503,{'Content-Type':'application/json','Cache-Control':'no-store'}).end(JSON.stringify(spot.dynamic?previewFault(e):{error:'Не удалось загрузить карту'}))
   }
   return
  }

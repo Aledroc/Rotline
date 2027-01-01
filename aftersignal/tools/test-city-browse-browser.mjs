@@ -14,7 +14,7 @@ const world=district('training',buildScene('training'));world.mobs=[]
 const tileRequests=[],previewRequests=[];let failNext=false
 await playtest({world,production:true,port:5318},async({open,expectHttpFailure})=>{
  const v=await open('city-browse',randomUUID(),{enter:false,beforeGoto:async page=>{
-  page.on('request',r=>{if(r.url().includes('/region-preview?'))previewRequests.push(r.url())})
+  page.on('request',r=>{if(r.method()==='GET'&&r.url().includes('/region-preview?')&&!previewRequests.includes(r.url()))previewRequests.push(r.url())})
   await page.route('https://tile.openstreetmap.org/**',route=>{
    const path=new URL(route.request().url()).pathname;tileRequests.push(path);assert.match(path,/^\/\d+\/\d+\/\d+\.png$/)
    if(failNext){failNext=false;return route.fulfill({contentType:'image/png',body:Buffer.from('intentional-invalid-test-tile')})}
@@ -31,8 +31,8 @@ await playtest({world,production:true,port:5318},async({open,expectHttpFailure})
  // This distinct actual coordinate cannot use the pinned centre's source.
  // With the external geometry provider off, show the genuine denial rather
  // than inventing the city's buildings or requesting any online service.
- const alternate='osm-'+Number(moved.lat.toFixed(4))+','+Number(moved.lon.toFixed(4))+'~map',path='/region-preview?region='+encodeURIComponent(alternate);assert.notEqual(alternate,'osm-45.04,38.98~map');expectHttpFailure(path,503)
- const deniedResponse=p.waitForResponse(r=>new URL(r.url()).pathname+new URL(r.url()).search===path&&r.status()===503);await p.locator('#zoomDistrict').click();const denied=await(await deniedResponse).json();assert.match(denied.error,/Провайдер OpenStreetMap не настроен/);assert.equal(denied.header,undefined);await p.locator('#retryDistrict').waitFor();assert.ok(await p.locator('#accept').isDisabled());assert.ok(await city.isVisible());assert.match(await p.locator('#details').textContent(),/Карта OSM недоступна/);assert.equal(previewRequests.length,2);await v.shot('actual-city-distinct-provider-off')
+ const alternate='osm-'+Number(moved.lat.toFixed(4))+','+Number(moved.lon.toFixed(4))+'~map',path='/region-preview?region='+encodeURIComponent(alternate);assert.notEqual(alternate,'osm-45.04,38.98~map');void p.waitForRequest(r=>r.method()==='GET'&&(new URL(r.url()).pathname+new URL(r.url()).search).startsWith(path)).then(r=>expectHttpFailure(new URL(r.url()).pathname+new URL(r.url()).search,503))
+ const deniedResponse=p.waitForResponse(r=>(new URL(r.url()).pathname+new URL(r.url()).search).startsWith(path)&&r.request().method()==='GET'&&r.status()===503);await p.locator('#zoomDistrict').click();const denied=await(await deniedResponse).json();assert.match(denied.error,/Провайдер OpenStreetMap не настроен/);assert.equal(denied.header,undefined);await p.locator('#retryDistrict').waitFor();assert.ok(await p.locator('#accept').isDisabled());assert.ok(await city.isVisible());assert.match(await p.locator('#details').textContent(),/Карта OSM недоступна/);assert.equal(previewRequests.length,2);await v.shot('actual-city-distinct-provider-off')
  await p.mouse.move(left,cy);await p.mouse.down();await p.mouse.move(right,cy,{steps:10});await p.mouse.up();await ready();const restored=await point();assert.ok(geodesic(restored,baseline)<.1)
  assert.ok(await city.evaluate(e=>{const box=e.getBoundingClientRect(),a=[...e.querySelectorAll('img')].filter(i=>!i.hidden);return a.length<=16&&a.every(i=>{const b=i.getBoundingClientRect();return b.right>box.left&&b.left<box.right&&b.bottom>box.top&&b.top<box.bottom})}),'only actual viewport tile elements')
  await p.setViewportSize({width:800,height:600});await p.locator('#cityZoomIn').click();await ready();assert.equal((await point()).zoom,14);await p.locator('#cityZoomOut').click();await ready();assert.equal((await point()).zoom,13);assert.equal(previewRequests.length,2);await v.shot('actual-city-compact-fixture')

@@ -8,11 +8,11 @@ export function previewRequests(timeoutMs=65000){
   const previous=active;active=undefined
   clearTimeout(previous.timer);previous.controller.abort()
  }
- function begin(key:string):PreviewRequest|undefined{
+ function begin(key:string,budget=timeoutMs):PreviewRequest|undefined{
   if(active?.request.key===key&&!active.request.signal.aborted)return
   cancel()
   const controller=new AbortController(),request={key,signal:controller.signal,timedOut:false}
-  const timer=setTimeout(()=>{request.timedOut=true;controller.abort()},timeoutMs)
+  const timer=setTimeout(()=>{request.timedOut=true;controller.abort()},budget)
   active={request,controller,timer}
   return request
  }

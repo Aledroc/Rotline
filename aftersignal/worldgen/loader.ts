@@ -60,13 +60,13 @@ if(!isMainThread&&workerData?.task==='prepareDistrict'){
   floors.push(f)
  }
  parentPort!.postMessage({map:scene.map,view:firstView(scene),floors})
- }catch(error){const e=error as Error&{code?:string};parentPort!.postMessage({error:{message:e.message,code:e.code}})}
+ }catch(error){const e=error as Error&{code?:string,status?:number};parentPort!.postMessage({error:{message:e.message,code:e.code,status:e.status}})}
 }
 
 const scheduledScene=districtLoads<Scene>((key,localOnly)=>new Promise<Scene>((resolve,reject)=>{
   const worker=new Worker(new URL(import.meta.url.endsWith('.mjs')?'./loader.mjs':'./loader.ts',import.meta.url),{workerData:{task:'prepareDistrict',key,localOnly}})
-  worker.once('message',({map,view,floors,error}:{map:DistrictMap,view:InitialView,floors:Interior[],error?:{message:string,code?:string}})=>{
-   if(error){reject(Object.assign(new Error(error.message),{code:error.code}));return}
+  worker.once('message',({map,view,floors,error}:{map:DistrictMap,view:InitialView,floors:Interior[],error?:{message:string,code?:string,status?:number}})=>{
+   if(error){reject(Object.assign(new Error(error.message),{code:error.code,status:error.status}));return}
    try{
     const scene=createScene(map)
     const {results}=layoutMap(scene)
@@ -81,8 +81,9 @@ const scheduledScene=districtLoads<Scene>((key,localOnly)=>new Promise<Scene>((r
   worker.once('exit',code=>reject(Error(code?'Сборка района прервана':'Сборка района завершилась без данных')))
 }))
 /** Expensive imports are isolated from the 20 Hz loop. Concurrent visitors share one map. */
-export function loadScene(key:string):Promise<Scene>{
+export const loadSceneStatus=scheduledScene.status
+export function loadScene(key:string,signal?:AbortSignal):Promise<Scene>{
  const spot=identify(key)
  if(!spot)return Promise.reject(Error('Неверный код района'))
- return scheduledScene(key,()=>key===TRAINING||!!known(key)||!!spot.dynamic&&localOsmCentre(spot))
+ return scheduledScene(key,()=>key===TRAINING||!!known(key)||!!spot.dynamic&&localOsmCentre(spot),signal)
 }
