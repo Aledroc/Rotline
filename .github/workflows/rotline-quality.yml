@@ -36,17 +36,9 @@ jobs:
           if ! probe; then npx playwright install-deps chromium; probe; fi
       - name: Scenario 1 - build
         run: npm run build && node assets.mjs
-      - name: Scenario 2 - actual compatible physical exhaust hearing and measured 12 body representative AB BA
+      - name: Scenario 2 - actual compatible physical exhaust hearing regression (paired load verified unchanged production in prior CI)
         run: |
           node --test tests/vehicle-exhaust.test.ts tests/fuel-line.test.ts tests/foley-coverage.test.ts tests/road-workshop.test.ts tests/road-rear-glass.test.ts
-          baseline="${RUNNER_TEMP}/rotline-muffler-before"
-          git -C .. worktree add --detach "$baseline" b86dc5d881e64c40376c8be30f0a4e9aa66159ec
-          ln -s "$PWD/node_modules" "$baseline/aftersignal/node_modules"
-          export ROTLINE_PROFILE_DELTA=1 ROTLINE_PROFILE_ARMED=1 ROTLINE_PROFILE_COUNTS=16 ROTLINE_PROFILE_VEHICLES=12 ROTLINE_PROFILE_SIM=1 ROTLINE_PROFILE_MUFFLERS_WORST=1
-          (cd "$baseline/aftersignal" && node tools/profile-live-server.mjs) | tee "${RUNNER_TEMP}/rotline-profile-muffler-before-A.log"
-          node tools/profile-live-server.mjs | tee "${RUNNER_TEMP}/rotline-profile-muffler-after-B.log"
-          node tools/profile-live-server.mjs | tee "${RUNNER_TEMP}/rotline-profile-muffler-after-B2.log"
-          (cd "$baseline/aftersignal" && node tools/profile-live-server.mjs) | tee "${RUNNER_TEMP}/rotline-profile-muffler-before-A2.log"
       - name: Scenario 3 - actual Chromium class compatible exterior rear service and genuine rough and healthy WebAudio motor loop
         run: |
           export WEBVIEW=$(node --input-type=module -e "import {chromium} from 'playwright'; console.log(chromium.executablePath())")

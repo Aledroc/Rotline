@@ -36,6 +36,7 @@ const fingerprint=data=>data.length+':'+Array.from({length:18},(_,i)=>Math.round
 const rough=fingerprint(engineSamples(24000,true)),healthy=fingerprint(engineSamples(24000,false))
 await playtest({world:vworld,port:5411,production:true,viewport:{width:800,height:600}},async({open,read,restart})=>{
  const a=await open('exhaust-van',vids[0],{beforeGoto:async page=>page.addInitScript(()=>{
+  if(location.hostname!=='127.0.0.1')return // restart's about:blank has no authorized storage origin
   localStorage.setItem('rotline.ambience.v1',JSON.stringify({volume:0,muted:true}))
   const start=AudioBufferSourceNode.prototype.start,active=new Set(),keys=[]
   const fingerprint=data=>data.length+':'+Array.from({length:18},(_,i)=>Math.round(data[Math.min(data.length-1,211+i*103)]*10000)).join(',')
