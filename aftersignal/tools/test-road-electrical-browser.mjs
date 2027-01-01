@@ -7,6 +7,8 @@ import {roadElectricalPart,roadElectricalKey} from '../worldgen/road-electrical.
 import {roadDoorPoint} from '../worldgen/road-control.ts'
 import {distance} from '../tests/road-density-fixture.ts'
 import {playtest} from './playtest.mjs'
+import {clear} from '../sim.ts'
+import {traversable} from '../worldgen/scene.ts'
 // Actual bundled OSM Vaduz, one real bonnet car and a distinct cab-side
 // service model. Isolated prior save has genuine depleted/damaged parts.
 const ids=[randomUUID(),randomUUID()],{world,scene,first:f,second:g}=roadElectricalFixture(ids),s=world.store,aCar=f.v,bCar=g.v,oldBattery=roadElectricalPart(s,aCar,'battery'),oldStarter=roadElectricalPart(s,bCar,'starter')
@@ -35,6 +37,15 @@ await playtest({world,port:5392,production:true,viewport:{width:1280,height:720}
   await panel.waitFor();assert.match(await panel.textContent(),style==='nose'?/Открыть капот/:/Открыть сервисный лючок/);assert.equal(await cmd.count(),0,'closed panel has no electrical repair action');await panel.click()
   const other=x===a?b:a;await x.wait((_,w)=>state(w,caseData.v.id).serviceOpen,'actual real panel open '+style);await other.wait((_,w)=>state(w,caseData.v.id).serviceOpen,'other peer sees same panel open')
   await x.shot('road-service-'+style+'-open');await page.keyboard.press('q');await page.keyboard.press('q');await page.waitForTimeout(120);await x.shot('road-service-'+style+'-open-opposite');await page.keyboard.press('q');await page.keyboard.press('q')
+  if(style==='cab-side'){
+   // One explicitly native visual witness, not a telemetry mock. Walk beyond
+   // the service opening so the mechanic's body cannot occlude the hatch;
+   // return physically to the original authorized reach before repair.
+   const service=caseData.service,c=Math.cos(caseData.v.yaw),s=Math.sin(caseData.v.yaw)
+   const step=[[.9,.5],[.6,.9],[1.3,0],[0,1.3]].map(([u,v])=>({...service,x:service.x+c*u-s*v,y:service.y+s*u+c*v})).find(t=>clear(world,t)&&traversable(scene,world,service,t,'walk'))
+   assert.ok(step,'actual unobstructed viewing position near cab side');await steer(x,step,.19);for(let n=0;n<3;n++)await page.mouse.wheel(0,-100)
+   await x.shot('road-service-cab-side-clear-0');for(let n=1;n<4;n++){await page.keyboard.press('q');await page.waitForTimeout(150);await x.shot('road-service-cab-side-clear-'+n)}await page.keyboard.press('q');await steer(x,service,.17)
+  }
   await page.keyboard.press('v');await wheel.waitFor()
   await cmd.waitFor();assert.equal(x.inventory.roadService.vehicle,caseData.v.id);assert.equal(x.inventory.roadService.access,style);assert.ok(!x.inventory.items.some(v=>v.id===old.id),'physical installed donor hidden from personal inventory')
   await x.shot('road-electrical-'+style+'-'+caseData.v.kind+'-fault');const count=x.receipts.length;await cmd.click()
