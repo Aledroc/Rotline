@@ -23,6 +23,8 @@ test('binary native checkpoint exact historic JSON semantics, corruption and uns
  const custom=state(1,'custom');Object.assign(custom,{extra:{toJSON(){return 'native conversion'}}});assert.equal(encodeBinaryCheckpoint(custom),undefined);assert.equal(normalized(custom).extra,'native conversion')
  const accessor=state(1,'accessor');let reads=0;Object.defineProperty(accessor,'extra',{enumerable:true,get(){reads++;return 3}});assert.equal(encodeBinaryCheckpoint(accessor),undefined);assert.equal(reads,0,'guard does not evaluate arbitrary getter');assert.equal(normalized(accessor).extra,3)
  const hidden=state(1,'hidden toJSON');Object.defineProperty(hidden,'toJSON',{value:()=>({t:1,custom:true})});assert.equal(encodeBinaryCheckpoint(hidden),undefined);assert.deepEqual(normalized(hidden),{t:1,custom:true})
+ const unusual=state(1,'nonenumerable array index'),list:number[]=[];Object.defineProperty(list,'0',{value:7,enumerable:false,configurable:true});Object.assign(unusual,{extra:list});assert.equal(encodeBinaryCheckpoint(unusual),undefined);assert.deepEqual(normalized(unusual).extra,[7])
+ const inherited=state(1,'inherited sparse array index');Object.assign(inherited,{extra:Array(6)});try{Object.defineProperty(Array.prototype,'5',{value:99,writable:true,configurable:true});assert.equal(encodeBinaryCheckpoint(inherited),undefined);assert.equal(normalized(inherited).extra[5],99)}finally{delete (Array.prototype as unknown as Record<string,unknown>)['5']}
 })
 test('one authority: sync binary/json replacement, legacy WAL tie, fault before rename and explicit exact materialization',()=>{
  const dir=mkdtempSync(join(tmpdir(),'rotline-binary-checkpoint-')),file=join(dir,'world.json'),wal=file+'.wal'

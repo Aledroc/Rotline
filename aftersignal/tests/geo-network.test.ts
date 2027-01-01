@@ -1,4 +1,3 @@
-import {readCheckpoint} from '../persistence/checkpoint-record.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {once} from 'node:events'
@@ -88,7 +87,7 @@ test('GEO-07 • четыре сокета, подтверждение ячее�
   await waitFor(()=>all.every(c=>c.w!.t>after+2),'Синхронизация')
   await Promise.all(all.map(c=>{const wait=once(c.ws,'close');c.ws.close();return wait}))
   await stop()
-  const state=readCheckpoint(file+'.'+key+'.world.json').state
+  const state=JSON.parse(readFileSync(file+'.'+key+'.world.json','utf8'))
   assert.ok(state.sites[0].open)
   assert.ok(!state.geo.plans&&!state.plans)
   await start()

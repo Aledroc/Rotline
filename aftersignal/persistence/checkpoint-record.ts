@@ -20,22 +20,37 @@ export type CheckpointRecord={state:World,format:'json'|'binary',path:string}
  * unusual depth rather than changing the admissible legacy save shape. */
 export function jsonCheckpointGraph(root:unknown):boolean{
  if(root===null||typeof root!=='object')return false
+ // JSON.stringify arrays reads inherited and non-enumerable *indices*
+ // unlike ordinary object enumeration. Never admit unusual numeric data
+ // on Array/Object prototypes or a non-ordinary own array descriptor.
+ const index=(key:string)=>{const n=Number(key);return Number.isSafeInteger(n)&&n>=0&&n<0xffffffff&&String(n)===key?n:undefined}
+ if(Object.getOwnPropertyNames(Array.prototype).some(k=>index(k)!==undefined)||
+    Object.getOwnPropertyNames(Object.prototype).some(k=>index(k)!==undefined))return false
  const ancestors:object[]=[]
  function visit(value:object):boolean{
   if(ancestors.length>=64||ancestors.includes(value))return false
-  const proto=Object.getPrototypeOf(value)
-  if(proto!==Object.prototype&&proto!==null&&proto!==Array.prototype)return false
-  // JSON.stringify may invoke even a non-enumerable custom toJSON; never
-  // use the alternate record for that contract. Game state has plain data.
+  const proto=Object.getPrototypeOf(value),array=Array.isArray(value)
+  if(array?proto!==Array.prototype:proto!==Object.prototype&&proto!==null)return false
+  // JSON.stringify may invoke even a non-enumerable custom toJSON.
   if('toJSON' in value)return false
   ancestors.push(value)
-  for(const key in value){
+  function member(property:PropertyDescriptor|undefined){
+   if(!property||!('value' in property))return false
+   const x=property.value,kind=typeof x
+   if(kind==='object'&&x!==null)return visit(x as object)
+   return kind!=='bigint'&&kind!=='function'&&kind!=='symbol'
+  }
+  if(array){
+   if(value.length>1000000)return false
+   for(const key of Object.getOwnPropertyNames(value)){
+    if(key==='length')continue
+    const n=index(key),property=Object.getOwnPropertyDescriptor(value,key)
+    if(n===undefined||n>=value.length||!property?.enumerable||!member(property))return false
+   }
+  }else for(const key in value){
    const property=Object.getOwnPropertyDescriptor(value,key)
    if(!property)continue // inherited enumerable keys are ignored by JSON
-   if(!('value' in property))return false
-   const x=property.value,kind=typeof x
-   if(kind==='object'&&x!==null){if(!visit(x as object))return false}
-   else if(kind==='bigint'||kind==='function'||kind==='symbol')return false
+   if(!member(property))return false
   }
   ancestors.pop()
   return true
