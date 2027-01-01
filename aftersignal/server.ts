@@ -12,7 +12,6 @@ import {decodeProfile} from './characters/creation.ts'
 import {pickBonus,staffInfo} from './characters/growth.ts'
 import {limited,type Profile} from './characters/catalog.ts'
 import {commonFrame,commonState,worldFrame} from './inventory/public.ts'
-import {privateInventoryFrames} from './network/private-inventory-frame.ts'
 import {localMotionGrant} from './network/local-motion-grant.ts'
 import {predictionBackoff,predictionDeadline} from './network/prediction-budget.ts'
 import {parkVan} from './worldgen/van-control.ts'
@@ -21,6 +20,7 @@ import {isHitZone} from './infected/body.ts'
 import {corpseProjection} from './infected/corpses.ts'
 import {beginInventory,byCommand,stopInventory,validRequest} from './inventory/commands.ts'
 import {view as inventoryView} from './inventory/access.ts'
+import {privateInventoryFrames} from './network/private-inventory-frame.ts'
 import {reloadSources} from './inventory/reload-sources.ts'
 import {initialize,readyActor} from './inventory/state.ts'
 import {useRoom} from './interiors/actions.ts'
@@ -616,8 +616,26 @@ sockets.on('connection',async(ws,req)=>{
     code!==null&&!decodeProfile(code,limited(key)))){ws.close(code!==null?4004:4001);return}
   const proof=await receiveProfileProof(ws,url.searchParams.get('auth'))
   if(proof===null||ws.readyState!==1)return
-  const scene=spot&&!rooms.has(key)?await loadScene(key):undefined
+  let scene:Scene|undefined
+  if(spot&&!rooms.has(key))try{
+   if(spot.dynamic){
+    let timer:NodeJS.Timeout|undefined
+    try{scene=await Promise.race([loadScene(key),new Promise<Scene>((_,reject)=>{timer=setTimeout(()=>reject(Error('OSM район готовится в фоне')),750)})])}
+    finally{if(timer)clearTimeout(timer)}
+   }else scene=await loadScene(key)
+  }catch(error){if(!spot.dynamic)throw error}
   if(ws.readyState!==1)return
+  if(spot?.dynamic&&!scene){
+   // A selected real coordinate remains playable when its OSM import is slow or
+   // unavailable. Keep the synthetic field world explicitly labeled in-game.
+   const terrain=Math.abs(spot.lat)>=66.5?'polar':'rural'
+   const fallback=spot.lat+','+spot.lon+'~'+terrain
+   if(!rooms.has(fallback))rooms.set(fallback,room(fallback,undefined,rules))
+   const active=rooms.get(fallback)!
+   active.join(ws,req,proof)
+   if(!active.load().clients&&rooms.get(fallback)===active)rooms.delete(fallback)
+   return
+  }
   if(!rooms.has(key))rooms.set(key,room(key,scene,rules))
   const active=rooms.get(key)!;active.join(ws,req,proof)
   if(!active.load().clients&&rooms.get(key)===active)rooms.delete(key)
