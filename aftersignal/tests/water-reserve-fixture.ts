@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {district,spawnHero,clear,visible} from '../sim.ts'
 import {buildScene} from '../worldgen/loader.ts'
-import {createScene,planAt,pointOf,traversable,type Plan,type Position,type Scene} from '../worldgen/scene.ts'
+import {planAt,pointOf,type Plan,type Position} from '../worldgen/scene.ts'
 import {axis,leftNormal,offset} from '../worldgen/shape.ts'
 import {distance} from '../worldgen/spatial.ts'
 import {readyActor} from '../inventory/state.ts'
@@ -22,7 +22,8 @@ function samples(plan:Plan,prefer:Position){const points=[prefer];for(let x=plan
 /** Test-only scenario placement in actual unchanged Vaduz OSM geometry. The
  * default imported laundry is single-storey: choose a genuine multilevel
  * mapped building and nearby distinct neighbour to reproduce same-XY bug.
- * Restore uses this same scenario placement; production map stays unchanged. */
+ * Only the test world base marker changes; the native scene, furniture and
+ * physical map remain byte-identical. Canonical hot-island fixture tests restore. */
 export function mappedReserveFixture(ids:readonly string[]=['p','q','r','s']){
  const raw=buildScene('osm-47.141,9.521~map'),probe=district(raw.map.header.id,raw)
  const candidates=[['osm/way/1057687814','osm/way/243055710',1150.5,817.4,1150.7,823.4],['osm/way/1057614980','osm/way/1057614981',731.8,214.9,734.9,209],['osm/way/1058147772','osm/way/243055707',1163,971.3,1167.8,966.5]] as const
@@ -40,11 +41,11 @@ export function mappedReserveFixture(ids:readonly string[]=['p','q','r','s']){
   if(selected)break
  }
  assert.ok(selected,'actual mapped ground/upper and neighbor within old radius8');const {home,at,above,near,outside,door}=selected
- const designated={...raw.map.places[0],...at,plan:home.id,door,outside},scene=createScene({...raw.map,places:[designated,...raw.map.places.slice(1)]},undefined,raw.interiorVersion),w=district(scene.map.header.id,scene);w.mobs=[];delete w.settlement.day
+ const scene=raw,w=probe;w.sites[0]={...w.sites[0],...at,plan:home.id,door,outside};w.mobs=[];delete w.settlement.day
  for(const [i,id] of ids.entries()){
   const p=w.players[id]=spawnHero(w,'mechanic',i);Object.assign(p,[at,above,near,outside][i],{online:true});readyActor(w,id)
  }
- assert.ok([at,above,near,outside].every(p=>clear(w,p)),'actual mapped physical positions remain clear');assert.equal(planAt(scene,at)?.id,home.id);assert.equal(planAt(scene,above)?.id,selected.upper.id);assert.equal(planAt(scene,near)?.id,selected.neighbour.id);assert.ok(distance(at,near)<8&&distance(at,above)===0)
+ assert.ok([at,above,near,outside].every(p=>clear(w,p)),'actual mapped physical positions remain clear in unchanged scene');assert.equal(planAt(scene,at)?.id,home.id);assert.equal(planAt(scene,above)?.id,selected.upper.id);assert.equal(planAt(scene,near)?.id,selected.neighbour.id);assert.ok(distance(at,near)<8&&distance(at,above)===0)
  const scope=waterReserveScope(w);assert.ok(scope.at(at)&&scope.at(outside)&&!scope.at(above)&&!scope.at(near));const s=w.store!
  const base=ground(s,at,'Физический запас этажа'),staging=ground(s,outside,'Вода у входа'),up=ground(s,above,'Другой этаж'),neighbor=ground(s,near,'Соседнее здание')
  issue(s,base,'drink_01');for(let i=0;i<2;i++)issue(s,staging,'drink_01');for(let i=0;i<4;i++)issue(s,up,'drink_01');for(let i=0;i<3;i++)issue(s,neighbor,'drink_01');const dirty=issue(s,base,'drink_01');dirty.fluid!.quality=20
