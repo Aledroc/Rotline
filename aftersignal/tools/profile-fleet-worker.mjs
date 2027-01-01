@@ -11,11 +11,12 @@ import {bindScene} from '../worldgen/scene.ts'
 import {interaction} from '../sim.ts'
 import {weatherAt} from '../survival/weather.ts'
 import {packetPaths} from './profile-packet-paths.mjs'
+import {localFields} from '../tests/pose-vector-micro.mjs'
 
 // One isolated headless load GENERATOR process. It uses exactly the ordinary
 // native decoder and real sockets; no server hooks, omitted frames, injected
 // actor state, changed input rate, simulated ACKs or renderer claims.
-let cfg,scene,movementStart=Infinity,sampleStart=Infinity,sampleEpoch,boundaryTick,captured=[]
+let cfg,scene,movementStart=Infinity,sampleStart=Infinity,sampleEpoch,boundaryTick,captured=[],captureCounts=new Map()
 let peers=new Map(),vehicles=new Map(),vehicleWitnessTick=-Infinity,maxVehicles={present:0,drivers:0,moving:0}
 let liveWeather={min:Infinity,max:0},liveMobs={min:Infinity,max:0},minAlive=Infinity,maxAlive=0,maxVisibleFires=0,armedCoverage=0
 let pathSamples={pre:{compact:0,full:0,stats:{}},fresh:{compact:0,full:0,stats:{}}},pathAttributionMs=[],decodeMs=[],receiverWritable=[],receiverBuffered=[],socketReadable=[],generator=monitorEventLoopDelay({resolution:10}),cpuStart
@@ -93,7 +94,16 @@ async function connect(index,id,slot){
   const fresh=boundaryTick===undefined||packet.t>boundaryTick
   // Test-only bounded actual decoded packets and original wire text. Keep
   // detached native decoder outputs, serialize after the measured window.
-  if(fresh&&cfg.capturePath&&index===cfg.firstIndex&&captured.length<32)captured.push({raw:wireText,frame:packet})
+  if(fresh&&cfg.capturePath){
+   if(cfg.nearFarCapture&&cfg.captureIndices.includes(index)){
+    const n=captureCounts.get(index)??0,canonical=index===cfg.firstIndex
+    // One full decoded common witness per real process; all selected real
+    // drivers and foot peers retain exact original received packet and their
+    // ACTUAL isolated suffix. No reconstructed per-peer data. Bound memory
+    // and serialize only after the actual sampled window.
+    if(n<(canonical?64:48)){captured.push({id,index,tick:packet.t,raw:wireText,local:localFields(packet),...(canonical?{frame:packet}:{})});captureCounts.set(index,n+1)}
+   }else if(!cfg.nearFarCapture&&index===cfg.firstIndex&&captured.length<32)captured.push({raw:wireText,frame:packet})
+  }
   if(fresh){witness(packet);maxVisibleFires=Math.max(maxVisibleFires,packet.fires?.length??0)
    armedCoverage=Math.max(armedCoverage,Object.values(packet.players).filter(a=>typeof a.weaponReserve==='number').length)}
   const now=performance.now(),actor=packet.players[id],ack=packet.inputAck
@@ -138,7 +148,7 @@ async function connect(index,id,slot){
  tell('connected',{index,id})
 }
 function startSample(epoch,tick){
- sampleEpoch=Date.now();sampleStart=performance.now();boundaryTick=tick;cpuStart=process.cpuUsage();generator.reset();captured=[]
+ sampleEpoch=Date.now();sampleStart=performance.now();boundaryTick=tick;cpuStart=process.cpuUsage();generator.reset();captured=[];captureCounts.clear()
  pathSamples={pre:{compact:0,full:0,stats:{}},fresh:{compact:0,full:0,stats:{}}};pathAttributionMs=[];decodeMs=[];receiverWritable=[];receiverBuffered=[];socketReadable=[];vehicles.clear();vehicleWitnessTick=-Infinity;maxVehicles={present:0,drivers:0,moving:0}
  liveWeather={min:Infinity,max:0};liveMobs={min:Infinity,max:0};minAlive=Infinity;maxAlive=0;maxVisibleFires=armedCoverage=0
  for(const p of peers.values()){
@@ -158,7 +168,7 @@ function finish(epoch){
   generatorLoop:{p95:generator.percentile(95)/1e6,p99:generator.percentile(99)/1e6,max:generator.max/1e6},
   availableCpus:availableParallelism(),heapMiB:process.memoryUsage().heapUsed/2**20,rssMiB:process.memoryUsage().rss/2**20,cpuMs:(cpu.user+cpu.system)/1000,
   decodeMs,pathAttributionMs,receiverWritable,receiverBuffered,socketReadable,pathSamples,rows,witness:{lastTick:vehicleWitnessTick,maxVehicles,vehicles:[...vehicles.values()],liveWeather,liveMobs,minAlive,maxAlive,maxVisibleFires},armedCoverage}
- generator.disable();if(cfg.capturePath)writeFileSync(cfg.capturePath,captured.map(v=>JSON.stringify(v)).join('\n')+'\n');tell('result',{result})
+ generator.disable();if(cfg.capturePath){writeFileSync(cfg.capturePath,captured.map(v=>JSON.stringify(v)).join('\n')+'\n');if(cfg.nearFarCapture)console.log('ROTLINE_NEAR_FAR_ACTUAL_CAPTURE '+JSON.stringify({group:cfg.group,counts:[...captureCounts.entries()],records:captured.length,canonical:cfg.firstIndex}))}tell('result',{result})
 }
 process.on('message',async msg=>{
  try{
