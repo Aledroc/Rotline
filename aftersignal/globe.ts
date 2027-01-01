@@ -9,6 +9,7 @@ import type {XY} from './worldgen/spatial.ts'
 import {previewRequests} from './worldgen/preview-request.ts'
 import {cityMap} from './hud/city-map.ts'
 import {cityValid,type CityView} from './worldgen/city-tiles.ts'
+import {cityAutoZoom} from './worldgen/city-auto.ts'
 
 const keyPoint=(key:string):LonLat|undefined=>{
  if(key===TRAINING)return
@@ -43,8 +44,26 @@ export function globe(){
  const projection=geoOrthographic().translate([300,300]).precision(.5)
  const path=geoPath(projection,c)
  const grid=geoGraticule10()
- let lastCity:CityView|undefined
- const city=cityMap(q=>{city.marker(q);select(q,'',true,true)},()=>{point=city.view().point;[lon,lat]=point;scale=950;lastCity=undefined;city.hide();canvas.hidden=false;clear();draw()})
+ let lastCity:CityView|undefined,automatic=''
+ const failedAuto=new Set<string>()
+ const nativeCityKey=(q:LonLat)=>{const k=locationKey(q[1],q[0]);return k?'osm-'+k+'~map':''}
+ const city=cityMap(q=>{city.marker(q);select(q,'',true,true)},()=>{point=city.view().point;[lon,lat]=point;scale=950;lastCity=undefined;city.hide();canvas.hidden=false;clear();draw()},cityMoved,citySettled)
+ function cityMoved(v:CityView){
+  if(!pending)return
+  const key=nativeCityKey(v.point)
+  if(key===pending&&(!automatic||v.zoom>=cityAutoZoom))return
+  // An old selected/importing world must not replace the viewport after the
+  // user has moved to a different centre. Existing request abort/sequence.
+  clear(true);city.marker();$('place').textContent='Карта города';$('details').textContent='Выберите точку или приблизьте карту: район 2 × 2 км загрузится автоматически после остановки.';$('zoomDistrict').textContent='Загрузить район в центре карты'
+ }
+ function citySettled(v:CityView){
+  if(!dialog.open||!city.shown()||v.zoom<cityAutoZoom)return
+  const key=nativeCityKey(v.point)
+  if(!key){$('details').textContent='Центр обзорной карты не подтверждён как суша. Переместите карту или выберите точку на суше.';return}
+  if(key===pending||failedAuto.has(key))return
+  select(v.point,'',true,true)
+  if(pending===key)automatic=key
+ }
  function draw(){
   if(city.shown())return
   if(overview){paintPreview(c,overview,quarter,zoom,centre,chosenLanding);return}
@@ -84,7 +103,7 @@ export function globe(){
   $('previewButtons').hidden=!view
   $('backEarth').textContent=view?.header.kind==='osm'?'К карте города':'К глобусу'
   $('zoomDistrict').hidden=!!view||!pending&&!city.shown()
-  $('mapHelp').textContent=view?'Колесо — масштаб до дома, перетаскивание — перемещение. На карте ← → выбирают здание, Home возвращает обычный старт.':city.shown()?'Перемещайтесь по городу мышью или пальцем. Колесо и +/− меняют масштаб. Нажмите точку либо Enter для центра, чтобы загрузить реальный район 2 × 2 км.':help;
+  $('mapHelp').textContent=view?'Колесо — масштаб до дома, перетаскивание — перемещение. На карте ← → выбирают здание, Home возвращает обычный старт.':city.shown()?'Перемещайтесь по городу мышью или пальцем. При достаточном приближении район 2 × 2 км загрузится автоматически после остановки. Нажмите точку или Enter для немедленного выбора.':help;
   $('landingStatus').hidden=!view
   const link=$('osmSourceLink') as HTMLAnchorElement;link.hidden=!view||view.header.kind!=='osm'||!!view.header.testFixture
   if(view&&view.header.kind==='osm'&&!view.header.testFixture)link.href='https://www.openstreetmap.org/#map=15/'+view.header.lat+'/'+view.header.lon
@@ -102,6 +121,7 @@ export function globe(){
   status.textContent=v?'Точка высадки · '+v.label+' · '+v.levels+' эт. ('+source[v.levelSource]+') · '+(overview?.header.testFixture?'ТЕСТОВАЯ карта':overview?.header.kind==='osm'&&!v.id.startsWith('game/')?'Снимок OSM':'Игровая модель'):'Выберите здание или войдите с обычной точки.'
  }
  function loadedPreview(data:LandingPreview){
+  failedAuto.delete(data.header.id);automatic=''
   if(data.header.kind==='osm'&&identify(pending)?.dynamic){
    const h=data.header
    $('details').textContent=[h.testFixture?'ТЕСТОВАЯ карта, не география города':'Снимок OSM '+h.date+' · география района',h.modeled?'Контуров OSM — '+(h.count-h.modeled)+' · игровой лагерь — '+h.modeled+' здания':'Контуров '+h.count+' · назначения известны у '+h.coverage+'%','Интерьеры, население и игровой сценарий смоделированы.'].join('\n')
@@ -136,7 +156,7 @@ export function globe(){
    if(seq===request&&pending===key&&previews.current(work)&&!work.signal.aborted){cache.set(key,data);if(cache.size>3)cache.delete(cache.keys().next().value!);loadedPreview(data)}
   }catch(error){if(seq===request&&pending===key&&previews.current(work)){
    $('zoomDistrict').hidden=false
-   $('zoomDistrict').textContent='Повторить загрузку'
+   $('zoomDistrict').textContent=city.shown()?'Загрузить район в центре карты':'Повторить загрузку'
    $('mapHelp').textContent=work.timedOut?'Сервер слишком долго готовит район. Повторите загрузку или выберите готовый снимок.':error instanceof Error?error.message:'Предпросмотр недоступен.'
    if(identify(key)?.dynamic){
     accept.disabled=true;accept.textContent='Выбрать район →'
@@ -144,6 +164,7 @@ export function globe(){
     $('details').textContent+='\nМожно открыть встроенный снимок OSM без внешнего запроса.'
     recovery(true)
    }
+  if(automatic===key){failedAuto.add(key);while(failedAuto.size>8)failedAuto.delete(failedAuto.values().next().value!);automatic=''}
   }}finally{previews.finish(work)}
  }
  function display(key:string){
@@ -171,7 +192,7 @@ export function globe(){
   else $('pinlist').before(snapshots)
  }
  function clear(keepCity=false){
-  request++;cancelPreview()
+  request++;cancelPreview();automatic=''
   if(!keepCity){city.hide();lastCity=undefined}
   $('zoomDistrict').textContent=keepCity?'Загрузить выбранный район 2 × 2 км':'Приблизить район до домов'
   recovery(false);accept.textContent='Выбрать район →'
@@ -237,7 +258,7 @@ export function globe(){
   if(!cityValid(q)){clear();$('place').textContent='Обзорная городская карта недоступна на этой широте';$('details').textContent='Проекция плиток заканчивается у 85°. Выберите точку на глобусе или введите координаты для настоящего района.';draw();return}
   clear();point=q;[lon,lat]=q;scale=950
   city.show(q,z);setPreview();city.focus()
-  $('place').textContent=name||'Карта города';$('details').textContent='Обзор OpenStreetMap для навигации. Выберите точку на карте: только затем сервер загрузит отдельный игровой район 2 × 2 км. Не весь город является одним игровым миром.'
+  $('place').textContent=name||'Карта города';$('details').textContent='Обзор OpenStreetMap для навигации. Приблизьтесь к району: после остановки сервер загрузит отдельную игровую область 2 × 2 км. Можно также нажать точку или выбрать центр вручную.'
   $('zoomDistrict').hidden=false;$('zoomDistrict').textContent='Загрузить район в центре карты';accept.disabled=true
  }
  function commit(key:string){
@@ -332,7 +353,7 @@ export function globe(){
   request++;cancelPreview();setPreview()
  }
  $('retryDistrict').onclick=()=>{if(pending)void preview(pending)}
- $('zoomDistrict').onclick=()=>{if(previewTimer!==undefined)window.clearTimeout(previewTimer);if(pending)void preview(pending);else if(city.shown())city.selectCentre()}
+ $('zoomDistrict').onclick=()=>{if(previewTimer!==undefined)window.clearTimeout(previewTimer);if(city.shown())city.selectCentre();else if(pending)void preview(pending)}
  $('turnPreview').onclick=()=>{quarter=(quarter+1)%4;draw()}
  mode.onchange=()=>select(point,pending.split('~')[0]+'~'+mode.value)
  terrain.onchange=()=>select(point,pending.split('~')[0]+'~'+terrain.value)
@@ -414,7 +435,7 @@ export function globe(){
   draw()
  }
  dialog.onclose=()=>{
-  request++;cancelPreview();cache.clear();overview=undefined;city.hide();lastCity=undefined;canvas.hidden=false;dialog.classList.remove('cityBrowsing')
+  request++;cancelPreview();automatic='';failedAuto.clear();cache.clear();overview=undefined;city.hide();lastCity=undefined;canvas.hidden=false;dialog.classList.remove('cityBrowsing')
   c.clearRect(0,0,600,600)
  }
  commit(region)

@@ -1,8 +1,9 @@
+import {settledCity} from '../worldgen/city-auto.ts'
 import {cityPixel,cityPointAt,cityTileUrl,cityValid,cityZoom,panCity,tileTemplate,visibleCityTiles,zoomCity,tilePixels,cityMinZoom,cityMaxZoom,type CityPoint,type CityView,type CityTile} from '../worldgen/city-tiles.ts'
 const $=(id:string)=>document.getElementById(id)!
 /** Human-interactive city browsing only. No server proxy, offline cache or
  * background requests. Browser handles HTTP cache and sends normal Referer. */
-export function cityMap(select:(point:CityPoint)=>void,back:()=>void){
+export function cityMap(select:(point:CityPoint)=>void,back:()=>void,changed:(view:CityView)=>void,settled:(view:CityView)=>void){
  const host=$('cityMap'),layer=$('cityTiles'),status=$('cityStatus'),controls=$('cityControls'),at=$('cityCoords'),marker=$('cityMarker')
  const zoomIn=$('cityZoomIn') as HTMLButtonElement,zoomOut=$('cityZoomOut') as HTMLButtonElement,retry=$('cityRetry') as HTMLButtonElement
  const template=tileTemplate(import.meta.env?.VITE_ROTLINE_OSM_TILE_URL)
@@ -10,7 +11,7 @@ export function cityMap(select:(point:CityPoint)=>void,back:()=>void){
  extra.hidden=!attribution;extra.textContent=attribution?` · ${attribution}`:''
  let view:CityView={point:[0,0],zoom:12},opened=false,timer:number|undefined,selected:CityPoint|undefined
  type ImageTile={tile:CityTile,node:HTMLImageElement,state:'loading'|'ready'|'failed'}
- const rendered=new Map<string,ImageTile>()
+ const rendered=new Map<string,ImageTile>(),auto=settledCity(v=>{if(opened)settled(v)})
  const dimensions=()=>({w:host.clientWidth,h:host.clientHeight})
  function cancel(){if(timer!==undefined){clearTimeout(timer);timer=undefined}}
  function report(){
@@ -47,23 +48,24 @@ export function cityMap(select:(point:CityPoint)=>void,back:()=>void){
   mark();report()
  }
  function queue(){cancel();if(opened)timer=window.setTimeout(refresh,160)}
- function zoom(z:number,x?:number,y?:number){const {w,h}=dimensions();view=zoomCity(view,z,x??w/2,y??h/2,w,h);position();queue()}
+ function changedView(settle=true){changed(view);position();if(settle){queue();auto.change(view)}}
+ function zoom(z:number,x?:number,y?:number){const {w,h}=dimensions(),next=zoomCity(view,z,x??w/2,y??h/2,w,h);if(next===view)return;view=next;changedView()}
  zoomIn.onclick=()=>zoom(view.zoom+1);zoomOut.onclick=()=>zoom(view.zoom-1)
  retry.onclick=()=>{for(const [key,v] of rendered)if(v.state==='failed'){v.node.remove();rendered.delete(key)}refresh()}
  $('cityBackGlobe').onclick=back
  const relative=(e:{clientX:number,clientY:number})=>{const r=host.getBoundingClientRect();return {x:e.clientX-r.left-host.clientLeft,y:e.clientY-r.top-host.clientTop}}
  let drag:{id:number,x:number,y:number,view:CityView,moved:boolean}|undefined,delta=0
- host.onpointerdown=e=>{if(e.button!==0||drag||(e.target as Element).closest('a,button'))return;cancel();const q=relative(e);host.setPointerCapture(e.pointerId);drag={id:e.pointerId,x:q.x,y:q.y,view,moved:false};host.classList.add('dragging')}
- host.onpointermove=e=>{if(!drag||drag.id!==e.pointerId)return;const q=relative(e),dx=q.x-drag.x,dy=q.y-drag.y;if(Math.hypot(dx,dy)>5)drag.moved=true;if(drag.moved){view=panCity(drag.view,dx,dy);position()}}
- host.onpointerup=e=>{if(!drag||drag.id!==e.pointerId)return;const q=relative(e),wasDrag=drag.moved||Math.hypot(q.x-drag.x,q.y-drag.y)>5;drag=undefined;host.classList.remove('dragging');if(wasDrag)queue();else{const {w,h}=dimensions();select(cityPointAt(view,q.x,q.y,w,h))}}
- host.onpointercancel=()=>{drag=undefined;host.classList.remove('dragging');queue()}
+ host.onpointerdown=e=>{if(e.button!==0||drag||(e.target as Element).closest('a,button'))return;cancel();auto.cancel();const q=relative(e);host.setPointerCapture(e.pointerId);drag={id:e.pointerId,x:q.x,y:q.y,view,moved:false};host.classList.add('dragging')}
+ host.onpointermove=e=>{if(!drag||drag.id!==e.pointerId)return;const q=relative(e),dx=q.x-drag.x,dy=q.y-drag.y;if(Math.hypot(dx,dy)>5)drag.moved=true;if(drag.moved){view=panCity(drag.view,dx,dy);changedView(false)}}
+ host.onpointerup=e=>{if(!drag||drag.id!==e.pointerId)return;const q=relative(e),wasDrag=drag.moved||Math.hypot(q.x-drag.x,q.y-drag.y)>5;drag=undefined;host.classList.remove('dragging');if(wasDrag){queue();auto.change(view)}else{const {w,h}=dimensions();select(cityPointAt(view,q.x,q.y,w,h))}}
+ host.onpointercancel=()=>{drag=undefined;host.classList.remove('dragging');queue();auto.cancel()}
  host.onwheel=e=>{e.preventDefault();delta+=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?dimensions().h:1);if(Math.abs(delta)<60)return;const step=Math.sign(delta),q=relative(e);delta=0;zoom(view.zoom-step,q.x,q.y)}
  host.onkeydown=e=>{if(e.altKey||e.ctrlKey||e.metaKey)return;const {w,h}=dimensions(),d=Math.min(w,h)*.25
   const shift:Record<string,[number,number]>={ArrowLeft:[d,0],ArrowRight:[-d,0],ArrowUp:[0,d],ArrowDown:[0,-d]}
-  if(shift[e.key]){e.preventDefault();view=panCity(view,...shift[e.key]);position();queue()}
+  if(shift[e.key]){e.preventDefault();view=panCity(view,...shift[e.key]);changedView()}
   else if(['+','=','-'].includes(e.key)){e.preventDefault();zoom(view.zoom+(e.key==='-'?-1:1))}
-  else if(e.key==='Enter'||e.key===' '){e.preventDefault();if(!e.repeat)select(view.point)}
+  else if(e.key==='Enter'||e.key===' '){e.preventDefault();if(!e.repeat){auto.cancel();select(view.point)}}
  }
  if(typeof ResizeObserver!=='undefined')new ResizeObserver(()=>{if(opened){position();queue()}}).observe(host)
- return {show(point:CityPoint,z=12){if(!cityValid(point))return false;opened=true;view={point,zoom:cityZoom(z)};selected=undefined;host.hidden=controls.hidden=false;report();queue();return true},hide(){opened=false;cancel();drag=undefined;delta=0;host.hidden=controls.hidden=true;host.classList.remove('dragging');for(const v of rendered.values())v.node.remove();rendered.clear()},shown:()=>opened,view:()=>view,selectCentre:()=>select(view.point),marker(point?:CityPoint){selected=point;mark()},focus:()=>host.focus()}
+ return {show(point:CityPoint,z=12){if(!cityValid(point))return false;opened=true;auto.cancel();view={point,zoom:cityZoom(z)};selected=undefined;host.hidden=controls.hidden=false;report();queue();return true},hide(){opened=false;cancel();auto.cancel();drag=undefined;delta=0;host.hidden=controls.hidden=true;host.classList.remove('dragging');for(const v of rendered.values())v.node.remove();rendered.clear()},shown:()=>opened,view:()=>view,selectCentre:()=>{auto.cancel();select(view.point)},marker(point?:CityPoint){selected=point;mark()},focus:()=>host.focus()}
 }
