@@ -9,11 +9,11 @@ import assert from 'node:assert/strict'
 
 /** Prepare an isolated prior save, then use the real Node server, menus, browser input
  * and WebSocket frames. Do not edit the live game or attach test globals to the client. */
-export async function playtest({world,port,viewport={width:1280,height:720},production=false},run){
+export async function playtest({world,port,viewport={width:1280,height:720},production=false,expectedHttpFailures=[]},run){
  const dir=mkdtempSync(join(tmpdir(),'rotline-play-')),base=join(dir,'world.json')
  const file=world?.region?base+'.'+world.region+'.world.json':base
  const executablePath=process.env.WEBVIEW||['/usr/bin/chromium','/usr/bin/google-chrome'].find(path=>existsSync(path))
- const errors=[]
+ const errors=[],remainingHttp=expectedHttpFailures.slice()
  let restartInProgress=false,restartWindow=0,expectedDisconnects=0
  let browser,server
  const pages=[]
@@ -39,6 +39,10 @@ export async function playtest({world,port,viewport={width:1280,height:720},prod
    page.on('console',message=>{
     if(message.type()!=='error')return
     const text=message.text()
+    // Opt-in expected, intentional HTTP denial only (exact same-origin URL,
+    // status and multiplicity). Never hide pageerror or unexpected resources.
+    const failure=remainingHttp.findIndex(e=>message.location().url==='http://127.0.0.1:'+port+e.path&&text.startsWith('Failed to load resource: the server responded with a status of '+e.status+' ('))
+    if(failure>=0){remainingHttp.splice(failure,1);return}
     // Killing the actual dev server intentionally interrupts its running HTTP
     // resources. Only the exact reset message during this explicit test window
     // is expected; all application exceptions and other console errors fail.
@@ -105,6 +109,8 @@ export async function playtest({world,port,viewport={width:1280,height:720},prod
   }
   await run({open,read:()=>JSON.parse(readFileSync(file,'utf8')),restart:async(during)=>{check();restartInProgress=true;try{await stop();if(during)await during();await start()}finally{restartWindow=performance.now()+1500;restartInProgress=false}}})
   check()
+  assert.deepEqual(remainingHttp,[],'Every expected HTTP denial must actually occur')
+  if(expectedHttpFailures.length)console.log('Intentional HTTP denials:',expectedHttpFailures.map(e=>e.path+' '+e.status).join(', '))
   if(expectedDisconnects)console.log('Intentional server restart resource resets:',expectedDisconnects)
   console.log('Chromium '+browser.version()+' • профилей '+pages.length+' • исключений и ошибок консоли нет')
  }catch(error){

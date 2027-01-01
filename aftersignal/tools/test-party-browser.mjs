@@ -5,7 +5,7 @@ import {buildScene} from '../worldgen/loader.ts'
 import {distance} from '../worldgen/spatial.ts'
 import {playtest} from './playtest.mjs'
 const world=district('training',buildScene('training'));world.mobs=[]
-await playtest({world,port:5312,production:true},async({open,read})=>{
+await playtest({world,port:5312,production:true,expectedHttpFailures:[{path:'/party',status:409},{path:'/party',status:404}]},async({open,read})=>{
  const host=await open('party-host',randomUUID(),{enter:false}),p=host.page
  await p.locator('#partyEntry').press('Enter');assert.equal(await p.evaluate(()=>document.activeElement.id),'partyCreate');await p.keyboard.press('Enter')
  await p.locator('#partyActive').waitFor();let code=await p.locator('#partyCode').inputValue();assert.match(code,/^[A-Z2-9]{5}-[A-Z2-9]{5}$/);assert.match(await p.locator('#partyInviteTime').textContent(),/1[45]:\d\d/);await host.shot('actual-party-code-15m')
