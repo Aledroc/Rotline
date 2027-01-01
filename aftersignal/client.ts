@@ -1,3 +1,4 @@
+import {belted,beltedAt} from './worldgen/vehicle-belts.ts'
 import {towFor,towBody,towHitch} from './worldgen/tow-state.ts'
 import {liftedVehicle} from './worldgen/wheel-hardware-state.ts'
 import {vanHeadlightRead,vanHeadlightPoint} from './worldgen/van-headlights.ts'
@@ -610,7 +611,7 @@ function sendControl(packet:object){
  if(changed)schedulePresentation(true)
 }
 function contextBusy(p:World['players'][string]){
- return !!(p.job||p.packing||p.vital.job||p.vital.drag||p.wake||p.push||p.swing||p.reloading||
+ return !!(p.job||p.packing||p.vehicleBeltWork||p.vital.job||p.vital.drag||p.wake||p.push||p.swing||p.reloading||
   p.weaponLoad||p.weaponCycle==='cycling'||p.weaponFault==='clearing')
 }
 function readContext(){
@@ -756,7 +757,7 @@ onkeydown=e=>{
   const actor=w.players[id],context=readContext()
   if(context.allowed){
    actions.begin(context.primary,showContextMenu)
-  }else if(actor.job||actor.packing||actor.vital.job||actor.vital.drag||actor.wake){
+  }else if(actor.job||actor.packing||actor.vehicleBeltWork||actor.vital.job||actor.vital.drag||actor.wake){
    // Escape has the same existing cancel/release/wake semantics, but
    // cannot become a fresh E interaction if the job finished in transit.
    send('Escape')
@@ -772,7 +773,7 @@ onkeydown=e=>{
  if(code==='KeyP'&&!bag)return
  if(code==='Escape'){
   if(aiming){aiming=false;send()}
-  if(w.players[id].job||w.players[id].packing||w.players[id].vital.job||w.players[id].vital.drag||w.players[id].weaponLoad||w.players[id].weaponCycle==='cycling'||w.players[id].weaponFault==='clearing')send('Escape')
+  if(w.players[id].job||w.players[id].packing||w.players[id].vehicleBeltWork||w.players[id].vital.job||w.players[id].vital.drag||w.players[id].weaponLoad||w.players[id].weaponCycle==='cycling'||w.players[id].weaponFault==='clearing')send('Escape')
   actions.close();bag=false;showMap=showFloor=false
  }
  if(code==='KeyM'){
@@ -1019,7 +1020,7 @@ function drawFrame(updateHud:boolean){
  queue(front,()=>{
   const [vx,vy]=xy(x,y);c.save()
   const clipped=clipVehicleBehindExteriors(c,vehicleOccluders,xy,{x:vx,y:vy,frontDepth:xy(front.x,front.y)[1]},k)
-  const occupants=Object.fromEntries(roadSeats(v).flatMap((key,seat)=>{const a=w.players[key];return a?.online&&!a.vital.deceased?[[seat,{look:a.profile.look,clothing:a.clothing}]]:[]}))
+  const occupants=Object.fromEntries(roadSeats(v).flatMap((key,seat)=>{const a=w.players[key];return a?.online&&!a.vital.deceased?[[seat,{look:a.profile.look,clothing:a.clothing,...(beltedAt(w,key,v.id,seat)?{belt:roadPrototype(v.kind).seats[seat].windowSide}:{})}]]:[]}))
   vehicleActorArt.paint(c,localDepth,g=>paintRoadVehicle(g,vx,vy,k,angle,v.kind,{yaw,powered:roadRunning(v),condition:v.condition,cargoOpen:!!v.cargoOpen,serviceOpen:!!v.serviceOpen,wheelLooks:v.wheelLooks,radiatorFault:!!v.cooling?.radiatorFault,oilFilterFault:!!v.oil?.filterFault,windows:v.windows,frontGlass:v.frontGlass,rearGlass:v.rearGlass,headlights,openDoors:v.openDoors,steer:steerArt.look(v.id),occupants}));c.restore()
   const own=roadSeat(w,id)?.vehicle===v,[u,z]=xy(x,y,roadBounds(v).height+.63)
   if((!clipped.hidesBody||own)&& (own||dist(p,v)<8||keys.has('AltLeft')))label(u,z,(own?(v.driver===id?'Водитель':'Пассажир')+' · '+Math.round(Math.abs(v.speed)*3.6)+' км/ч':roadVehicleLabel(v))+' · '+roadCount(v)+'/'+roadSeatCount(v),'#ffc373')
@@ -1038,7 +1039,7 @@ function drawFrame(updateHud:boolean){
  const [vx,vy]=xy(x,y)
  c.save()
  const clipped=clipVehicleBehindExteriors(c,vehicleOccluders,xy,{x:vx,y:vy,frontDepth:xy(front.x,front.y)[1]},k)
- const occupants=Object.fromEntries(([0,1,2] as VanSeat[]).flatMap(seat=>{const actor=w.players[seatOccupant(w,seat)];return actor?.online&&!actor.vital.deceased?[[seat,{look:actor.profile.look,clothing:actor.clothing}]]:[]}))
+ const occupants=Object.fromEntries(([0,1,2] as VanSeat[]).flatMap(seat=>{const actor=w.players[seatOccupant(w,seat)];return actor?.online&&!actor.vital.deceased?[[seat,{look:actor.profile.look,clothing:actor.clothing,...(beltedAt(w,seatOccupant(w,seat),'van',seat)?{belt:(seat===1?-1:1) as -1|1}:{})}]]:[]}))
  vehicleActorArt.paint(c,localDepth,g=>paintVehicle(g,vx,vy,k,angle,{powered:w.fixed,yaw,headlights:vanLightRead,cargoOpen:w.vehicleStatus?.cargoOpen,hoodOpen:w.vehicleStatus?.hoodOpen,frontBody:w.vehicleStatus?.frontBody,windows:w.vehicleStatus?.windows,wheelLooks:w.vehicleStatus?.wheelLooks,steer:steerArt.look('van'),occupants}))
  c.restore()
  const [u,v]=xy(x,y,2.7),speed=s.speed??0
@@ -1401,16 +1402,18 @@ function drawFrame(updateHud:boolean){
  }
  if(w.drops?.some(b=>dist(p,b)<1.4))status.push('I · Рядом есть вещи')
  
+ if(inAnyVehicle(w,id))status.push(p.vehicleBeltWork?p.vehicleBeltWork.label:(belted(w,id)?'Ремень пристёгнут · V отстегнуть':'Ремень не пристёгнут · V'))
  if(p.carry?.held)status.push('В руках · '+title(p.carry.held)+' · '+p.carry.hands+'/2')
  if(p.carry?.support)status.push('Поддерживающая рука · '+title(p.carry.support))
  if(p.carry?.cart)status.push('Тележка · проход от 0,9 м')
  if(p.notice&&p.notice.until>w.t)status.push(p.notice.text)
  if(status.length)$('taskInfo').append((f?'':'\n')+bindings.hints(status.join('\n')))
- const near=nearContext??readContext(),busy=p.job??p.packing??p.vital.job
+ const near=nearContext??readContext(),busy=p.job??p.packing??p.vital.job??p.vehicleBeltWork
+ $('use').classList.toggle('seated-context',inAnyVehicle(w,id))
  if(p.vital.down)usePrompt.message('H  Помощь · WASD ползти · осталось '+Math.max(0,Math.ceil((p.vital.down.until-w.t)/20))+' с')
  else if(p.vital.deceased)usePrompt.message('H  Создать нового героя')
  else if(busy){
-  const label=p.job?roomPhase(p.job.op):p.packing?.label??p.vital.job?.label??'Действие'
+  const label=p.job?roomPhase(p.job.op):p.packing?.label??p.vital.job?.label??p.vehicleBeltWork?.label??'Действие'
   usePrompt.busy(label,(busy.until-w.t)/20,(w.t-busy.start)/Math.max(1,busy.until-busy.start))
  }else if(p.vital.drag)usePrompt.message('E · Оставить тело')
  else if(Object.values(w.players).some(a=>a.vital.down&&dist(a,p)<=1.4&&visible(w,p,a,false)))usePrompt.message('H  Спасти напарника')

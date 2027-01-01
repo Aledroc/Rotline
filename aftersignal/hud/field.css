@@ -135,3 +135,9 @@ body.large #hud #task #objectiveTrack{font-size:13px;min-height:28px}
 #hud #fieldVitals>.moodle:first-child .moodle-tip,
 #hud #fieldVitals[data-dense=true]>.moodle:nth-child(7) .moodle-tip{top:32px}
 @media(max-width:900px){#hud #moodleStack{top:max(46px,env(safe-area-inset-top))}#hud #fieldVitals>.moodle:first-child .moodle-tip,#hud #fieldVitals[data-dense=true]>.moodle:nth-child(7) .moodle-tip{top:0}}
+
+/* Seated E/actions retain their exact buttons and reasons, but no longer
+ * cover the vehicle on the standard short viewport. */
+#hud #use.seated-context{bottom:max(3%,22px);max-width:min(390px,48vw);padding:.48em .65em}
+@media(max-width:950px){#hud #use.seated-context{left:calc(50% + 45px);bottom:18px;max-width:min(350px,48vw)}}
+@media(max-width:600px){#hud #use.seated-context{left:50%;bottom:88px;max-width:85vw}}

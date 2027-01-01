@@ -14,7 +14,7 @@ export function roadNosePath(v:RoadVehicle){const b=roadBounds(v),at=(x:number,y
 /** Test fixture only: use actual OSM facade edges and native physical hull
  * to find a straight legal player-driven impact, then a real backing/service
  * path. Never add simulated wall, mutate runtime position or invent outcome. */
-export function roadCrashFixture(w:World,scene:Scene,id:string,v:RoadVehicle){
+export function roadCrashFixture(w:World,scene:Scene,id:string,v:RoadVehicle,passengerId?:string){
  const model=roadPrototype(v.kind),b=model.bounds,handling=suspensionHandling(roadPayload(w,v),100,false),origin={x:v.x,y:v.y},previous={...v},p=w.players[id],other=(q:VanPose)=>hullOverlap(q,b,w.sites[1],vanPhysics)||(w.roadVehicles??[]).some(a=>a!==v&&hullOverlap(q,b,a,roadBounds(a)))
  const buildings=scene.index.query(around(origin,120)).filter(x=>x.level===0).sort((a,b)=>a.id.localeCompare(b.id));let attempts=0
  for(const building of buildings){const ring=building.shape[0];for(let j=1;j<ring.length;j++){const a=ring[j-1],z=ring[j],length=Math.hypot(z[0]-a[0],z[1]-a[1]);if(length<3)continue;const mid={x:(a[0]+z[0])/2,y:(a[1]+z[1])/2}
@@ -29,7 +29,7 @@ export function roadCrashFixture(w:World,scene:Scene,id:string,v:RoadVehicle){
     if(terrain||!front||hit<10.5)continue
     const parked={...v,x:pose.x-dir.x*4.8,y:pose.y-dir.y*4.8,yaw,level:0,track:undefined,speed:0},path=roadNosePath(parked)
     if(carObstruction(scene,parked,dir,b.halfLength,b.halfWidth)||other(parked)||!path.every(q=>clear(w,q))||!path.slice(1).every((q,i)=>traversable(scene,w,path[i],q,'walk'))||!visible(w,path[2],parked,false))continue
-    Object.assign(v,start,{track:undefined,condition:100});Object.assign(p,roadDoorPoint(v,0),{track:undefined});if(!clear(w,p)||!interaction(w,id)?.label.includes('Сесть за руль')){Object.assign(v,previous);continue}
+    Object.assign(v,start,{track:undefined,condition:100});Object.assign(p,roadDoorPoint(v,0),{track:undefined});const peer=passengerId?roadDoorPoint(v,1):undefined;if(!clear(w,p)||!interaction(w,id)?.label.includes('Сесть за руль')||peer&&(!clear(w,peer)||!visible(w,peer,v,false)||!traversable(scene,w,v,peer,'walk'))){Object.assign(v,previous);continue}if(peer&&passengerId)Object.assign(w.players[passengerId],peer,{track:undefined})
     const reverse=actualKeys.find(k=>k.x===-key.x&&k.y===-key.y)!;return {start,key,dir,reverse,hit,stop:pose,attempts}
    }
   }

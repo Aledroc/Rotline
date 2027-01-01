@@ -1,3 +1,4 @@
+import {beltPrompt,beltToken,advanceVehicleBelt,cancelBeltWork,beltExitReason,type SeatBelt,type SeatBeltWork} from './worldgen/vehicle-belts.ts'
 import {stopTowPairs} from './worldgen/towing.ts'
 import {towFollower,type TowRead} from './worldgen/tow-state.ts'
 import {liftedVehicle} from './worldgen/wheel-hardware-state.ts'
@@ -105,7 +106,7 @@ export function needs(){
 export function hero(role:string,build=baseProfile(roles.includes(role as Role)?role as Role:'mechanic'),now=0){
  const indoor:IndoorHero={accessKeys:[],job:undefined,notice:undefined}
  const carry:Equipment={panic:0,cleanliness:0,morale:60,fever:0,carry:{massG:0,hands:0,comfortG:16000}}
- return {...character(build,now),...carry,...indoor,x:900,y:915,level:0,track:undefined as Track|undefined,role,hp:100,body:body(),vital:vital(1,now),...needs(),bag:{drink_01:1,pantry_07:1,carry_01:1,tools_04:role==='mechanic'?1:0,med_01:role==='medic'?3:1} as Record<string,number>,...weapon(),cool:0,light:false,online:true,aiming:false,recoil:0,weaponYaw:-Math.PI/2,aimYaw:-Math.PI/2}
+ return {...character(build,now),...carry,...indoor,x:900,y:915,level:0,track:undefined as Track|undefined,role,hp:100,body:body(),vital:vital(1,now),vehicleBelt:undefined as SeatBelt|undefined,vehicleBeltWork:undefined as SeatBeltWork|undefined,beltRevision:undefined as number|undefined,...needs(),bag:{drink_01:1,pantry_07:1,carry_01:1,tools_04:role==='mechanic'?1:0,med_01:role==='medic'?3:1} as Record<string,number>,...weapon(),cool:0,light:false,online:true,aiming:false,recoil:0,weaponYaw:-Math.PI/2,aimYaw:-Math.PI/2}
 }
 export type Mob=Position & {
  hp:number,cool:number,uid?:string,remains?:string,origin?:Origin,lootRoot?:string,populationGroup?:string,populationSlot?:number,remoteGoal?:GroupGoal,remoteConsumed?:number,form?:Form,appearanceForm?:Form,rushUntil?:number,rushReady?:number,callAt?:number,callReady?:number,bashing?:boolean,doorAttack?:{id:string,hitAt:number},grasp?:Grasp,grab?:{target:string,locked:boolean},arms?:[number,number],legs?:[number,number],fallUntil?:number,stagger?:number,heardSeq?:number,heard?:Position & {until:number,seq:number,gate?:string,cost?:number,loss?:number,nextLevel?:number,steps?:SoundStep[],finishPortal?:SoundStep},sight?:Sight,strike?:{start:number,target:string,x:number,y:number,hit:boolean}
@@ -271,8 +272,8 @@ function vehicleInteraction(w:World,id:string,occupant:boolean):(PrimaryTicket &
  const doorSeat=vanDoorSeat(w,p)
  if(occupant){
  if(inVan(w,id)){
-  const seat=passengerSeat(w,id),rolling=seat!==undefined&&Math.abs(van.speed??0)>.05,exit=rolling?undefined:vanExitPoint(w,id)
-  return {context:contextId('exit-vehicle',van.id,seat??0,rolling,!!exit),label:rolling?'Выход после остановки':exit?(seat===undefined&&vanHeatLocked(w)?'Выйти · дать мотору остыть':seat===undefined&&electricalStalled(w)?'Выйти · пропала зарядка':seat===undefined&&oilStalled(w)?'Выйти · проверьте масло':seat===undefined&&vanFeedStalled(w)?'Выйти · проверьте подачу и зажигание':'Выйти'):'Нет места для выхода',reason:rolling?'Дождитесь полной остановки':exit?undefined:'Сначала остановитесь там, где есть свободный проход',run:()=>leaveVan(w,id)}
+  const seat=passengerSeat(w,id),rolling=seat!==undefined&&Math.abs(van.speed??0)>.05,belt=beltExitReason(w,id),exit=rolling||belt?undefined:vanExitPoint(w,id)
+  return {context:contextId('exit-vehicle',van.id,seat??0,rolling,!!exit,...(belt?[belt]:[])),label:belt??(rolling?'Выход после остановки':exit?(seat===undefined&&vanHeatLocked(w)?'Выйти · дать мотору остыть':seat===undefined&&electricalStalled(w)?'Выйти · пропала зарядка':seat===undefined&&oilStalled(w)?'Выйти · проверьте масло':seat===undefined&&vanFeedStalled(w)?'Выйти · проверьте подачу и зажигание':'Выйти'):'Нет места для выхода'),reason:belt??(rolling?'Дождитесь полной остановки':exit?undefined:'Сначала остановитесь там, где есть свободный проход'),run:()=>leaveVan(w,id)}
  }
  if(w.geo&&w.driver&&!vanLocked(w)&&nearVanHull(w,p,1.1)&&visible(w,p,van,false)){
   const reason=doorSeat===0?'Место водителя занято':doorSeat===undefined?'Подойдите к пассажирской двери':passengerReason(w,id,doorSeat)
@@ -304,6 +305,7 @@ export function quickVehicleInteraction(w:World,id:string){
 }
 const quickVehicleToken=(value:unknown)=>typeof value==='string'&&value.startsWith('["quick-vehicle",')
 function chosenInteraction(w:World,id:string,token:unknown){
+ if(beltToken(token))return beltPrompt(w,id)
  if(roadCrankToken(token))return roadCrankPrompt(w,id)
  if(vanCrankToken(token))return vanCrankPrompt(w,id)
  if(quickRoadPanelOpenToken(token))return roadServicePanelPrompt(w,id,true)
@@ -404,7 +406,7 @@ export function interaction(w:World,id:string,options?:Option[]):(PrimaryTicket 
 export function matchesPrimaryContext(w:World,id:string,token:unknown){
  const p=w.players[id]
  if(typeof token!=='string'||token.length>2048||!p?.online||p.hp<=0||p.vital.down||p.vital.deceased||
-    p.vital.job||p.vital.drag||p.wake||p.push||p.swing||p.packing||p.job||p.reloading||p.clearJam||
+    p.vital.job||p.vital.drag||p.wake||p.push||p.swing||p.packing||p.job||p.vehicleBeltWork||p.reloading||p.clearJam||
     p.cycleWeapon||p.singleLoad||p.longReload||p.magPrep||
     w.mobs.some(m=>m.grasp?.target===id||m.grab?.target===id))return false
  const a=chosenInteraction(w,id,token)
@@ -444,6 +446,7 @@ export function canSleep(w:World,p:Hero){
 export function beginSleep(w:World,id:string){const p=w.players[id];if(!p||!canSleep(w,p))return false;p.wake=w.t+4*hour;return true}
 export function action(w:World,id:string,key:string,aim:Point,head=false,zone?:HitZone,random=Math.random,reloadChoice?:unknown,expectedContext?:unknown){
  const p=readyActor(w,id)
+ if(key==='Escape'&&cancelBeltWork(w,id))return
  // Recheck after the inventory's authoritative normalization, before a
  // key can cancel a job or execute any newly available primary.
  if(key==='KeyE'&&expectedContext!==undefined&&!matchesPrimaryContext(w,id,expectedContext))return false
@@ -477,7 +480,7 @@ export function action(w:World,id:string,key:string,aim:Point,head=false,zone?:H
  if(key==='KeyL'){observe(w,id);return}
  if(key==='KeyT'&&beginSleep(w,id)){emit(w,{x:p.x,y:p.y,level:p.level,track:p.track,t:w.t,type:'use',action:'rest',radius:2});return}
  function sound(type:string,pos:Point=p,radius?:number,action?:string){emit(w,{x:pos.x,y:pos.y,type,t:w.t,level:p.level,radius,...(action?{action}:{})})}
- if(key==='KeyE'){const a=chosenInteraction(w,id,expectedContext);if(a){const seated=inAnyVehicle(w,id);a.run();if(!('intent' in a)&&!anyHoodToken(a.context)&&!anyRoadPanelToken(a.context)&&!roadCrankToken(a.context)&&!vanCrankToken(a.context)){const after=inAnyVehicle(w,id);sound('use',p,seated!==after?3:undefined,seated!==after?(after?'vehicle-enter':'vehicle-exit'):undefined)}}}
+ if(key==='KeyE'){const a=chosenInteraction(w,id,expectedContext);if(a){const seated=inAnyVehicle(w,id);a.run();if(!('intent' in a)&&!anyHoodToken(a.context)&&!anyRoadPanelToken(a.context)&&!roadCrankToken(a.context)&&!vanCrankToken(a.context)&&!beltToken(a.context)){const after=inAnyVehicle(w,id);sound('use',p,seated!==after?3:undefined,seated!==after?(after?'vehicle-enter':'vehicle-exit'):undefined)}}}
  if(w.power&&withinReach(w,p,w.sites[0])){
  const c=w.campaign
  if((key==='Digit4'||key==='Digit5')&&w.sent&&!c.won&&!c.carrier&&!c.cargo&&c.uptime>=4*hour&&!c.scheduled)
@@ -705,8 +708,10 @@ export function tick(w:World,inputs:Map<string,Input>,detail?:SimDetail){
  if(detail)detail.campaign+=performance.now()-campaignStart
  if(detail)detail.prepare+=performance.now()-prepareStart
  const playerStart=detail?performance.now():0
+ let beltJobs:string[]|undefined
  for(const [id,d] of inputs){
  const p=w.players[id],road=roadSeat(w,id),car=w.driver===id||road?.seat===0,passenger=passengerSeat(w,id)!==undefined||!!road&&road.seat>0
+ if(p.vehicleBeltWork)(beltJobs??=[]).push(id)
  if(p.vital.deceased||!p.online)continue
  if(p.hp<=0){
   if(!p.vital.down)collapse(w,id)
@@ -855,6 +860,7 @@ export function tick(w:World,inputs:Map<string,Input>,detail?:SimDetail){
  if(car&&!w.geo)Object.assign(w.sites[1],{x:p.x,y:p.y,track:p.track})
  }
  stopTowPairs(w)
+ if(beltJobs)for(const id of beltJobs)advanceVehicleBelt(w,id)
  if(detail)detail.players+=performance.now()-playerStart
  const mobStart=detail?performance.now():0
  // The synchronous mob loop cannot add or remove a player; keep ordered actor references.

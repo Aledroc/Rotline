@@ -1,3 +1,4 @@
+import {clearVehicleBelt} from '../worldgen/vehicle-belts.ts'
 import {leaveRoad} from '../worldgen/road-control.ts'
 import {inVan} from '../worldgen/van-seats.ts'
 import {dropReloadHand} from '../inventory/long-reload.ts'
@@ -40,6 +41,7 @@ export function disconnect(w:World,id:string){
  const p=w.players[id]
  if(inVan(w,id))leaveVan(w,id,true)
  leaveRoad(w,id,true)
+ clearVehicleBelt(w,id)
  releaseDrag(w,p)
  if(p.vital.job)p.vital.revision++
  delete p.vital.job;delete p.vital.pressure;delete p.vital.restAt;delete p.clearJam;delete p.cycleWeapon;delete p.singleLoad;delete p.longReload;delete p.magPrep;delete p.swing

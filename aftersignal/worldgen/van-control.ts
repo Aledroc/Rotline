@@ -1,3 +1,5 @@
+import {clearVehicleBelt,beltExitReason} from './vehicle-belts.ts'
+import {solidOccupantLoss,vehicleOccupantLoss,impactOccupants} from './vehicle-occupant-impact.ts'
 import {vehicleTraction} from './vehicle-traction.ts'
 import {towFollower,towLeader,towSpeedCap} from './tow-state.ts'
 import {beginTowMotion,towInput,otherCableBlocks} from './towing.ts'
@@ -50,13 +52,13 @@ function railFits(scene:Scene,p:VanPose,track:Track){
  if(!lane)return false
  return vanFitsLane(p,lane)
 }
-function surface(scene:Scene,w:World,from:VanPose,next:VanPose,tiles?:RegionStream,solid?:(speed:number,frontSolid:boolean,rearSolid:boolean,pose?:VanPose)=>void,exclude?:string):VanSurface|undefined{
+function surface(scene:Scene,w:World,from:VanPose,next:VanPose,tiles?:RegionStream,solid?:(speed:number,frontSolid:boolean,rearSolid:boolean,pose?:VanPose,loss?:number)=>void,exclude?:string):VanSurface|undefined{
  if(tiles&&!canAdvance(tiles,next,radius))return
  const track=nextSurface(scene,w,from,next,true)
  if(track===null)return
  if(track){if(!onMap(scene,next,radius)||!railFits(scene,next,track))return}
- else {const blocked=carObstruction(scene,next,{x:Math.cos(next.yaw),y:Math.sin(next.yaw)});if(blocked){if(blocked==='solid')solid?.(next.speed,next.speed>6&&fuelLineNoseImpact(scene,next,vanPhysics),exhaustRearImpact(scene,next,vanPhysics),next);return}}
- if(roadBlocksVan(w,{...next,track},exclude)){solid?.(next.speed,false,false);return}
+ else {const blocked=carObstruction(scene,next,{x:Math.cos(next.yaw),y:Math.sin(next.yaw)});if(blocked){if(blocked==='solid')solid?.(next.speed,next.speed>6&&fuelLineNoseImpact(scene,next,vanPhysics),exhaustRearImpact(scene,next,vanPhysics),next,Math.abs(next.speed)>6?solidOccupantLoss(scene,from,next,vanPhysics):0);return}}
+ if(roadBlocksVan(w,{...next,track},exclude)){solid?.(next.speed,false,false,undefined,Math.abs(next.speed)>6?vehicleOccupantLoss(w,'van',from,{...next,track},vanPhysics,exclude):0);return}
  if(otherCableBlocks(w,'van',{...next,track},vanPhysics))return
  return {level:from.level??0,track}
 }
@@ -66,8 +68,8 @@ export function driveVan(w:World,id:string,d:Point&{resist?:boolean},tiles:Regio
  if(!scene||liftedVehicle(w)||towFollower(w,'van')||!vanHasFuel(w)||vanHeatLocked(w)||electricalStalled(w)||oilStalled(w)||vanFeedStalled(w)){parkVan(w);return}
  const tow=beginTowMotion(w,'van',id,tiles,hz);if(towLeader(w,'van')&&!tow){parkVan(w);return}if(tow&&!tow.ready){parkVan(w);tow.finish(0);return}
  const load=vanPayload(w),shocks=w.store?.van.shocks,rough=roughVehicleSurface(scene,van),traction=vehicleTraction(w,scene,van),handling=suspensionHandling(load,shocks?.min??100,rough),start={x:van.x,y:van.y}
- let impact=0,frontSolid=false,rearSolid=false,tyreImpact:VanPose|undefined
- const collided=(speed:number,front:boolean,rear:boolean,pose?:VanPose)=>{impact=speed;frontSolid=front;rearSolid=rear;tyreImpact=pose}
+ let impact=0,occupantLoss=0,frontSolid=false,rearSolid=false,tyreImpact:VanPose|undefined
+ const collided=(speed:number,front:boolean,rear:boolean,pose?:VanPose,loss=0)=>{impact=speed;frontSolid=front;rearSolid=rear;tyreImpact=pose;occupantLoss=loss}
  const limit=vanSpeedLimit(w,maxSpeed)*traction.speed
  const next=advanceVan(van,towInput(d,normalizeYaw(van.yaw),!!tow),(from,to)=>{const a=surface(scene,w,from,to,tiles,collided,tow?.follow.id);if(!a||tow&&!tow.step(from,{...to,level:a.level,track:a.track}))return;return a},tow?Math.min(limit,towSpeedCap):limit,hz,brakeFactor(w),w.geo&&w.store?energy=>wearBrakes(w.store!,energy):undefined,vanPhysics,handling,traction,!!d.resist)
  Object.assign(van,next);if(tow)tow.finish(van.speed??0);Object.assign(p,position(next));syncVanPassengers(w)
@@ -75,12 +77,13 @@ export function driveVan(w:World,id:string,d:Point&{resist?:boolean},tiles:Regio
  if(impact<=-3)impactVanExhaust(w,impact,rearSolid)
  if(Math.abs(impact)>6)impactShocks(w,shocks,'van/installed',impact,frontSolid,rearSolid)
  impactTyreCorners(w,scene,tyreImpact)
+ if(occupantLoss>6)impactOccupants(w,undefined,occupantLoss)
  const metres=Math.hypot(van.x-start.x,van.y-start.y);accumulateShockTravel(w,van,shocks,'van/installed',metres,rough,load);stressWornTyres(w,scene,van,metres);wearFlatHardware(w,van,metres)
 }
 function driverReady(w:World){return !liftedVehicle(w)&&!towFollower(w,'van')&&!(w.geo?batteryFailure(w):!w.fixed)&&vanHasFuel(w)&&!starterFailed(w)&&!vanHeatLocked(w)&&!electricalStalled(w)&&!oilFailure(w)&&!oilStalled(w)&&!vanFeedRead(w).feedFault&&!vanFeedStalled(w)}
 function takeDriver(w:World,id:string){
  if(!driverReady(w)||!drawStartup(w))return false
- parkVan(w);closeVehicleCargo(w);closeVanHood(w);wearStarter(w);w.driver=id;w.fixed=true
+ parkVan(w);closeVehicleCargo(w);closeVanHood(w);wearStarter(w);clearVehicleBelt(w,id);w.driver=id;w.fixed=true
  const p=w.players[id];Object.assign(p,position(w.sites[1]));p.aiming=false;p.motion.pace=0;p.motion.quiet=false
  return true
 }
@@ -118,7 +121,7 @@ export function passengerReason(w:World,id:string,target?:1|2){
 export function boardPassenger(w:World,id:string,target?:1|2){
  if(passengerReason(w,id,target))return false
  const p=w.players[id],seat=vanDoorSeat(w,p) as 1|2
- ;(w.vanPassengers??=['',''])[seat-1]=id
+ clearVehicleBelt(w,id);(w.vanPassengers??=['',''])[seat-1]=id
  closeVehicleCargo(w);closeVanHood(w);Object.assign(p,position(w.sites[1]));p.aiming=false;p.motion.pace=0;p.motion.quiet=false
  seatChanged(w);return true
 }
@@ -128,6 +131,7 @@ export function switchVanSeatReason(w:World,id:string,target:VanSeat){
  if(seat===target)return 'Ваше место'
  if(seatOccupant(w,target))return 'Место занято'
  if(Math.abs(w.sites[1].speed??0)>.05)return 'Остановите фургон'
+ const belt=beltExitReason(w,id);if(belt)return belt
  if(vanLocked(w))return 'Фургон заперт'
  if(target===0&&!driverReady(w))return 'Двигатель не готов к запуску'
  return ''
@@ -178,12 +182,13 @@ export function vanExitPoint(w:World,id:string):Position|undefined{
 export function leaveVan(w:World,id:string,forced=false){
  const seat=passengerSeat(w,id)
  if(w.driver!==id&&seat===undefined)return false
- if(seat!==undefined&&!forced&&Math.abs(w.sites[1].speed??0)>.05)return false
+ if(!forced&&(beltExitReason(w,id)||seat!==undefined&&Math.abs(w.sites[1].speed??0)>.05))return false
  // A forced passenger release stops the vehicle as a safety fallback.
  parkVan(w)
  const p=w.players[id],point=vanExitPoint(w,id)
  if(!forced&&(!p||!point))return false
  if(p&&w.geo)Object.assign(p,point??position(w.sites[1]))
+ clearVehicleBelt(w,id)
  if(seat!==undefined)w.vanPassengers![seat-1]=''
  else {w.driver='';clearElectricalStall(w);clearOilStall(w);clearVanFeedStall(w)}
  seatChanged(w);return true

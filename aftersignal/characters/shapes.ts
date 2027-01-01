@@ -2,6 +2,8 @@
 export type Layer=[tone:string,path:string,stroke?:number]
 export type Shape=Layer[]
 const shapes:Record<string,Shape>={
+ // Real seated restraint on the native torso, visible only when buckled.
+ seatBelt:[['ink','M-12-40L-8-42 12-10 10-5 6-7Z',.8],['metallic','M-10-39L-8.5-40 9-10 7.8-8Z'],['metal','M7-11L12-11 13-6 8-5Z',.7],['rim','M8-10L11-10 11.6-8 9-8Z']],
  // Native segmented cabin control. The reverse-wound inner oval leaves
  // the real ring hollow; the spokes turn with the driver's two hand grips.
  steeringWheel:[

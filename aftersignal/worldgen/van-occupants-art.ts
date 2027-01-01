@@ -7,12 +7,12 @@ import type {VanSeat} from './van-seats.ts'
 import type {SteerLook} from './vehicle-steering-art.ts'
 type V=[number,number,number]
 type S=[number,number]
-export type OccupantArt={look:Look,clothing:Clothing}
+export type OccupantArt={look:Look,clothing:Clothing,belt?:-1|1}
 export type VanOccupants=Partial<Record<VanSeat,OccupantArt>>
 /** Shared seated native body, not the standing idle silhouette. The exterior
  * emitters retain their original actual glazing clips and seat selection. */
 export function paintSeatedPerson(c:CanvasRenderingContext2D,x:number,y:number,height:number,actor:OccupantArt,turn:number,driver:boolean,steer:SteerLook=0){
- paintPerson(c,x,y+height*.69,height,actor.look,{...actor.clothing,back:''},{turn,time:0,step:0,walk:0,crouch:0,vehicleSeat:driver?'driver':'passenger',vehicleSteer:driver?steer:0})
+ paintPerson(c,x,y+height*.69,height,actor.look,{...actor.clothing,back:''},{turn,time:0,step:0,walk:0,crouch:0,vehicleSeat:driver?'driver':'passenger',vehicleSteer:driver?steer:0,vehicleBelt:actor.belt})
 }
 /** Native character rig, clipped to actual window surfaces, never standing on
  * the vehicle roof. Fixed rear passenger glass is not an operable door pane. */

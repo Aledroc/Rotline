@@ -1,7 +1,7 @@
 import {palette,type Look,type Clothing} from './catalog.ts'
 import {shapes} from './shapes.ts'
 export const directions=['Юг','Юго-восток','Восток','Северо-восток','Север','Северо-запад','Запад','Юго-запад']
-export type Pose={turn:number,time:number,step:number,walk:number,crouch:number,hold?:string,aim?:number,action?:number,push?:number,swing?:number,hurt?:number[],sick?:boolean,down?:boolean,activity?:'parts'|'work'|'office',vehicleSeat?:'driver'|'passenger',vehicleSteer?:-1|0|1}
+export type Pose={turn:number,time:number,step:number,walk:number,crouch:number,hold?:string,aim?:number,action?:number,push?:number,swing?:number,hurt?:number[],sick?:boolean,down?:boolean,activity?:'parts'|'work'|'office',vehicleSeat?:'driver'|'passenger',vehicleSteer?:-1|0|1,vehicleBelt?:-1|1}
 export type Piece={id:string,x:number,y:number,rotation:number,sx:number,sy:number}
 type Joint={x:number,y:number}
 export const vertical=132
@@ -214,6 +214,7 @@ export function figure(a:Look,gear:Clothing,q:Pose){
  if(gear.vest)torso(gear.vest==='guard_14'?'safety':'vest')
  if(pack&&front){torso('strap',-10);torso('strap',10)}
  if(gear.neck)torso('scarf')
+ if(seated&&front&&q.vehicleBelt)place('seatBelt',hipX,bodyY,chestWidth*q.vehicleBelt,1,rotated)
  if(gear.waist||gear.pouch)place('pouch',hipX+fx*6,hipY)
  if(q.hurt?.includes(1))place('cut',hipX,bodyY-15)
  if(!front)rucksack()
