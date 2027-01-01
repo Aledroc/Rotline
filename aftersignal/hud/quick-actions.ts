@@ -77,6 +77,10 @@ export function quickOptions(w:World,id:string,view:InventoryView|undefined,hood
     const reason=!tools?'Нужны домкрат и ключ':!spare?'Нет исправной подходящей шины '+report.size:held(spare)?'Освободите руки':undefined
     tyres.push({id:'road-wheel-replace',icon:'wheel',label:report.label+' · '+report.value+'%',detail:'Шина '+report.size+(spare?' · заменить на '+Math.floor(spare.v.durability)+'%':' · состояние установленной'),reason,action:!reason&&spare?item(spare,'UseItem',report.option):undefined})
     if(patch&&report.repairable)tyres.push({id:'road-wheel-patch',icon:'wheel',label:'Латать шину '+report.size,detail:'Расходуется ремкомплект · до +20%',reason:!tools?'Нужны домкрат и ключ':held(patch)?'Освободите руки':undefined,action:tools&&!held(patch)?item(patch,'UseItem',report.option):undefined})
+    if(report.brake){
+     const brake=report.brake,donor=owned.filter(x=>x.v.definitionId==='auto_11'&&x.v.durability>brake.value).sort((a,b)=>b.v.durability-a.v.durability)[0],reason=brake.value===100?'Тормоза исправны':!tools?'Нужны домкрат и ключ':!donor?'Нет исправного комплекта колодок':held(donor)?'Освободите руки':undefined
+     tyres.push({id:'road-brakes',icon:'wheel',label:'Тормоза · '+brake.value+'%',detail:donor?'Заменить комплект на '+Math.floor(donor.v.durability)+'%':brake.value<65?'Тормозной путь увеличен':'Установленные колодки',reason,action:!reason&&donor?item(donor,'UseItem',brake.option):undefined})
+    }
    }
   }
   return {title:roadVehicleLabel(road).toUpperCase(),subtitle:'Бензин '+fuelLitres(road.fuelMl)+' / '+fuelLitres(spec.tank)+' · состояние '+road.condition+'%',options:[seat,station,cargo,...tyres,...electrical,...(close&&access?[{id:'cargo-close',icon:'cargo' as const,label:spec.cargo.bedEnd===undefined?'Закрыть отсек':'Закончить осмотр',detail:close.label,action:{kind:'room' as const,intent:exactIntentOf(close)}}]:[])]}
