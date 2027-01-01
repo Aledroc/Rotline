@@ -361,7 +361,7 @@ export function roadCargoOptions(w:World,id:string){
 export function roadDoorOptions(w:World,id:string){
  const p=w.players[id],a=roadDoorReach(w,id);if(!p||!a)return []
  const {vehicle:v,door:d,point}=a,revision=v.revision,open=roadDoorOpen(v,d.slot),label=roadDoorLabel(d),pick=choice(w,p,{id:'workshop/road-door/'+v.id+'/'+d.slot+'/'+revision},roadVehicleLabel(v)+' · '+label,point)
- return [pick('road-door-toggle',open?'Закрыть дверь':'Открыть дверь',d.mode==='slide'?.65:.45,()=>setRoadDoor(w,id,v,d.slot,revision,!open),{manual:true,reason:roadDoorReason(v,d)||undefined,tool:label})]
+ return [pick('road-door-toggle',(open?'Закрыть ':'Открыть ')+(d.mode==='slide'?'раздвижную дверь':'дверь'),d.mode==='slide'?.65:.45,()=>setRoadDoor(w,id,v,d.slot,revision,!open),{manual:true,reason:roadDoorReason(v,d)||undefined,tool:label})]
 }
 /** Shared lock and actual glove latch, selected by exact real car/door.
  * The open cargo bed is independent of the cab lock. No key is created here. */
