@@ -12,6 +12,7 @@ import {decodeProfile} from './characters/creation.ts'
 import {pickBonus,staffInfo} from './characters/growth.ts'
 import {limited,type Profile} from './characters/catalog.ts'
 import {commonFrame,commonState,worldFrame} from './inventory/public.ts'
+import {privateInventoryFrames} from './network/private-inventory-frame.ts'
 import {localMotionGrant} from './network/local-motion-grant.ts'
 import {predictionBackoff,predictionDeadline} from './network/prediction-budget.ts'
 import {parkVan} from './worldgen/van-control.ts'
@@ -200,7 +201,9 @@ let numericSnapshots:ReturnType<typeof columnSnapshots>|undefined
 const applied=new WeakMap<import('ws').WebSocket,number>()
 const ackAt=profiler?new WeakMap<import('ws').WebSocket,number>():undefined,ackSent=profiler?new WeakMap<import('ws').WebSocket,number>():undefined
 const heartbeatAt=new WeakMap<import('ws').WebSocket,number>()
-const screens=new WeakMap<import('ws').WebSocket,{open:boolean,rev:number,seq:number,waiting:Set<string>,journal:boolean,edition:number,health:boolean,who:string,zone:number,nextHealth:number,viewSeq:number}>()
+const exactPrivateInventory=process.env.ROTLINE_PRIVATE_INVENTORY_EXACT==='1'
+type ScreenState={open:boolean,rev:number,seq:number,waiting:Set<string>,journal:boolean,edition:number,health:boolean,who:string,zone:number,nextHealth:number,viewSeq:number,inventoryFrames?:ReturnType<typeof privateInventoryFrames>}
+const screens=new WeakMap<import('ws').WebSocket,ScreenState>()
 function join(ws:import('ws').WebSocket,req:import('node:http').IncomingMessage,proofHash?:string){
  const url=new URL(req.url!,'http://localhost'),id=url.searchParams.get('id')||''
  if(!/^[a-f0-9-]{36}$/.test(id)){ws.close(4001);return}
@@ -245,7 +248,7 @@ function join(ws:import('ws').WebSocket,req:import('node:http').IncomingMessage,
   if(scene&&w.geo&&url.searchParams.get('aoi')==='1'&&process.env.ROTLINE_INTEREST_AOI!=='0')interestClients.add(ws)
  }
  if(url.searchParams.get('corpses')==='1'&&process.env.ROTLINE_CORPSE_VISUALS!=='0')corpseClients.set(ws,{projection:corpseProjection(Number.parseInt(id.slice(-2),16)||0),radius:96})
- const screen={open:false,rev:-1,seq:0,waiting:new Set<string>(),journal:false,edition:-1,health:false,who:id,zone:-1,nextHealth:0,viewSeq:0}
+ const screen:ScreenState={open:false,rev:-1,seq:0,waiting:new Set<string>(),journal:false,edition:-1,health:false,who:id,zone:-1,nextHealth:0,viewSeq:0}
  screens.set(ws,screen)
  p.online=true;p.aiming=false;dirty=true
  if(party)parties.activate(party,ws,p.profile)
@@ -294,7 +297,7 @@ function join(ws:import('ws').WebSocket,req:import('node:http').IncomingMessage,
   const build=p.vital.deceased&&typeof message.build==='string'?decodeProfile(message.build,limited(key)):undefined
   if(build&&successor(w,id,message.record,build)){
    inputs.set(id,{x:0,y:0,run:false,slow:false,tiles})
-   screen.journal=screen.open=screen.health=false
+   screen.journal=screen.open=screen.health=false;screen.inventoryFrames=undefined
    dirty=true;last=w.t
   }
   return
@@ -313,20 +316,20 @@ function join(ws:import('ws').WebSocket,req:import('node:http').IncomingMessage,
  }
  if(message.type==='Inventory'){
   screen.open=message.open===true
-  screen.rev=-1;return
+  screen.inventoryFrames=undefined;screen.rev=-1;return
  }
  if(message.v===1){
   if(!validRequest(message)){
-   ws.send(JSON.stringify({receipt:{code:'BAD_COMMAND',commandId:'',message:'Ошибка команды'}}));return
+   ws.send(JSON.stringify({receipt:{code:'BAD_COMMAND',commandId:'',message:'Ошибка команды'}}));if(exactPrivateInventory)screen.rev=-1;return
   }
   const done=byCommand(w.store!,id,message.commandId)
   if(done){
    if(screen.waiting.has(message.commandId))return
-   ws.send(JSON.stringify({receipt:done}));return
+   ws.send(JSON.stringify({receipt:done}));if(exactPrivateInventory)screen.rev=-1;return
   }
   if(screen.waiting.has(message.commandId))return
   if(message.inputSeq<=screen.seq||screen.waiting.size>=6){
-   ws.send(JSON.stringify({receipt:{code:'BAD_COMMAND',commandId:message.commandId,message:'Нарушена очередь ввода'}}));return
+   ws.send(JSON.stringify({receipt:{code:'BAD_COMMAND',commandId:message.commandId,message:'Нарушена очередь ввода'}}));if(exactPrivateInventory)screen.rev=-1;return
   }
   screen.seq=message.inputSeq
   beginInventory(w,id,message)
@@ -543,8 +546,17 @@ function step(){
    const receipt=byCommand(w.store!,id,key)
    if(receipt){ws.send(JSON.stringify({receipt}));screen.waiting.delete(key);screen.rev=-1}
   }
-  if(screen.open&&(screen.rev!==w.store!.rev||w.t%4===0)){
-   ws.send(JSON.stringify({inventory:inventoryView(w,id)}))
+  if(screen.open&&(screen.rev!==w.store!.rev||w.t%4===0||exactPrivateInventory&&screen.inventoryFrames?.due(w.t))){
+   const inventoryStart=profiler?performance.now():0,view=inventoryView(w,id)
+   if(exactPrivateInventory){
+    const memo=screen.inventoryFrames??=privateInventoryFrames(),next=memo.packet(view,w.t,screen.rev<0)
+    if(next.wire!==undefined){ws.send(next.wire);profiler?.sample('inventoryWireBytes',next.bytes)}
+    else profiler?.sample('inventoryDuplicateSuppressed',next.bytes)
+   }else{
+    const wire=JSON.stringify({inventory:view});ws.send(wire)
+    if(profiler)profiler.sample('inventoryWireBytes',Buffer.byteLength(wire))
+   }
+   if(profiler)profiler.sample('inventoryRefresh',performance.now()-inventoryStart)
    screen.rev=w.store!.rev
   }
   const frameStart=profiler?performance.now():0
@@ -604,26 +616,8 @@ sockets.on('connection',async(ws,req)=>{
     code!==null&&!decodeProfile(code,limited(key)))){ws.close(code!==null?4004:4001);return}
   const proof=await receiveProfileProof(ws,url.searchParams.get('auth'))
   if(proof===null||ws.readyState!==1)return
-  let scene:Scene|undefined
-  if(spot&&!rooms.has(key))try{
-   if(spot.dynamic){
-    let timer:NodeJS.Timeout|undefined
-    try{scene=await Promise.race([loadScene(key),new Promise<Scene>((_,reject)=>{timer=setTimeout(()=>reject(Error('OSM район готовится в фоне')),750)})])}
-    finally{if(timer)clearTimeout(timer)}
-   }else scene=await loadScene(key)
-  }catch(error){if(!spot.dynamic)throw error}
+  const scene=spot&&!rooms.has(key)?await loadScene(key):undefined
   if(ws.readyState!==1)return
-  if(spot?.dynamic&&!scene){
-   // A selected real coordinate remains playable when its OSM import is slow or
-   // unavailable. Keep the synthetic field world explicitly labeled in-game.
-   const terrain=Math.abs(spot.lat)>=66.5?'polar':'rural'
-   const fallback=spot.lat+','+spot.lon+'~'+terrain
-   if(!rooms.has(fallback))rooms.set(fallback,room(fallback,undefined,rules))
-   const active=rooms.get(fallback)!
-   active.join(ws,req,proof)
-   if(!active.load().clients&&rooms.get(fallback)===active)rooms.delete(fallback)
-   return
-  }
   if(!rooms.has(key))rooms.set(key,room(key,scene,rules))
   const active=rooms.get(key)!;active.join(ws,req,proof)
   if(!active.load().clients&&rooms.get(key)===active)rooms.delete(key)

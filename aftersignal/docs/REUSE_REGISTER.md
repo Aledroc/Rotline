@@ -1,5 +1,7 @@
 # REUSE_REGISTER · повторное использование открытого кода
 
+**Q0.2 private exact screen packets (candidate):** read current official Colyseus state synchronization https://docs.colyseus.io/state (changes-only conceptual design, no code copied); existing ws8.23.4 pinned, native packet transport/deflate https://github.com/websockets/ws/blob/8.23.4/README.md. Reuse existing native authorized inventory view and root/item/vehicle revision validation, exact packet bytes, no dependency upgrade.
+
 Q2.12n: повторно использованы существующие Node `worker_threads`, OSM provider и актуальный `districtLoads`; для входа в fallback использованы текущий procedural terrain generator и региональные идентификаторы. Новых зависимостей нет.
 
 Q0.2 same-level immutable native wall union view: lazy filter existing SpatialIndex candidate array identity, preserved ordered insertion, bounded weak cache and current exact mutable geometry predicates; no new spatial/index implementation or imported assets. Current official PZ42.23 and pinned CDDA82d5aa4 map.cpp/creature.cpp visibility locality as recorded below. Native binary e831ab9 real full guard-inclusive micro rejected (slower total and tails), no changed persistence/reader or dependency; Python msgpack1.2.4 read-only exact sample incremental <6% vs accepted pose, no dependency.
