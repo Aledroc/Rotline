@@ -21,6 +21,7 @@ import {corpseProjection} from './infected/corpses.ts'
 import {beginInventory,byCommand,stopInventory,validRequest} from './inventory/commands.ts'
 import {view as inventoryView} from './inventory/access.ts'
 import {privateInventoryFrames} from './network/private-inventory-frame.ts'
+import {frameTextCache} from './network/frame-text.ts'
 import {reloadSources} from './inventory/reload-sources.ts'
 import {initialize,readyActor} from './inventory/state.ts'
 import {useRoom} from './interiors/actions.ts'
@@ -202,6 +203,7 @@ const applied=new WeakMap<import('ws').WebSocket,number>()
 const ackAt=profiler?new WeakMap<import('ws').WebSocket,number>():undefined,ackSent=profiler?new WeakMap<import('ws').WebSocket,number>():undefined
 const heartbeatAt=new WeakMap<import('ws').WebSocket,number>()
 const exactPrivateInventory=process.env.ROTLINE_PRIVATE_INVENTORY_EXACT==='1'
+const exactFrameText=process.env.ROTLINE_UTF8_FRAME==='1'
 type ScreenState={open:boolean,rev:number,seq:number,waiting:Set<string>,journal:boolean,edition:number,health:boolean,who:string,zone:number,nextHealth:number,viewSeq:number,inventoryFrames?:ReturnType<typeof privateInventoryFrames>}
 const screens=new WeakMap<import('ws').WebSocket,ScreenState>()
 function join(ws:import('ws').WebSocket,req:import('node:http').IncomingMessage,proofHash?:string){
@@ -508,6 +510,7 @@ function step(){
  }
  if(profiler)profiler.sample('frame',performance.now()-commonStart)
  const networkStart=profiler?performance.now():0
+ const textCache=exactFrameText&&clients.size>=2?frameTextCache():undefined
  const deadline=motionClientCount?predictionDeadline(now,performance.now(),predictionBackoffUntil):undefined
  const graspTargets=deadline!==undefined?new Set<string>():noGraspTargets
  if(deadline!==undefined)for(const m of w.mobs)if(m.grasp)graspTargets.add(m.grasp.target)
@@ -585,16 +588,20 @@ function step(){
   }
   const ack=applied.get(ws),grantAt=deadline!==undefined&&motionClients.has(ws)?performance.now():Infinity
   const motion=deadline!==undefined&&grantAt<deadline&&grantAt-(heartbeatAt.get(ws)??-Infinity)<250?localMotionGrant(w,id,input,ack,graspTargets):undefined
-  const frame=worldFrame(w,id,prefix,ack,roomCapacity,motion)
-  if(profiler){profiler.sample('frame',performance.now()-frameStart);profiler.wire(Buffer.byteLength(frame))}
+  const frame=textCache?textCache.join(prefix,worldFrame(w,id,'',ack,roomCapacity,motion)):worldFrame(w,id,prefix,ack,roomCapacity,motion)
+  if(profiler){profiler.sample('frame',performance.now()-frameStart);profiler.wire(typeof frame==='string'?Buffer.byteLength(frame):frame.length)}
   if(profiler&&ack!==undefined&&ackSent?.get(ws)!==ack){const at=ackAt?.get(ws);if(at!==undefined)profiler.sample('inputToFrame',performance.now()-at);ackSent?.set(ws,ack)}
   if(profileCauses){
    const sendAt=performance.now()
-   ws.send(frame,error=>{profiler!.sample('worldSendCallbackMs',performance.now()-sendAt);if(error)profiler!.sample('worldSendCallbackError',1)})
-  }else ws.send(frame)
+   const done=(error?:Error)=>{profiler!.sample('worldSendCallbackMs',performance.now()-sendAt);if(error)profiler!.sample('worldSendCallbackError',1)}
+   if(typeof frame==='string')ws.send(frame,done)
+   else ws.send(frame,{binary:false},done)
+  }else if(typeof frame==='string')ws.send(frame)
+  else ws.send(frame,{binary:false})
   flow?.sent(w.t)
   if(delta||columns&&columnSnapshot)snapshotSent.set(ws,w.t)
  }
+ if(profiler&&textCache){const stats=textCache.stats();profiler.sample('utf8SharedPrefixHits',stats.hits);profiler.sample('utf8BufferFrames',stats.frames);profiler.sample('utf8CacheBytes',stats.retained);profiler.sample('utf8FallbackFrames',stats.fallback)}
  if(profiler){profiler.sample('network',performance.now()-networkStart);if(snapshot||poseSnapshot||columnSnapshot){profiler.sample('snapshotComparisons',(snapshot?.stats.comparisons??0)+(poseSnapshot?.stats.comparisons??0)+(columnSnapshot?.stats.comparisons??0));profiler.sample('snapshotChains',(snapshot?.stats.chains??0)+(poseSnapshot?.stats.chains??0)+(columnSnapshot?.stats.chains??0))}}
  if(motionClientCount)predictionBackoffUntil=predictionBackoff(now,performance.now(),predictionBackoffUntil)
 

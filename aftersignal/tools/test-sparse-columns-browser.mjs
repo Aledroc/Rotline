@@ -28,6 +28,7 @@ search:for(let y=962;y<=982;y++)for(let x=998;x<=1028;x++){
 assert.ok(found,'fixture requires genuinely eligible outdoor ground')
 const b=world.players[other]=spawnHero(world,'medic',0)
 Object.assign(b,{x:p.x+.85,y:p.y+.25,level:0});b.water=73;b.food=64;b.energy=81;b.alertness=57
+if(process.env.ROTLINE_UTF8_FRAME==='1')b.profile={...b.profile,name:'Ёлка',call:'Север'}
 readyActor(world,other)
 const old=world.players[oldId]=spawnHero(world,'medic',0);Object.assign(old,{x:p.x-2,y:p.y+2,level:0});readyActor(world,oldId)
 const pose=world.players[poseId]=spawnHero(world,'medic',0);Object.assign(pose,{x:p.x+2,y:p.y+2,level:0});readyActor(world,poseId)
@@ -49,6 +50,7 @@ await playtest({world,port:5268},async({open})=>{
      if(packet.poseV1===1||packet.columnsV1===1)data.vector++;if(packet.columnsV1===1&&Array.isArray(packet.columnDelta))data.sparse=(data.sparse??0)+1
     }else if(packet.players){data.full++;if(kind!=='full')data.unexpected++}
     else return
+    if(process.env.ROTLINE_UTF8_FRAME==='1')assert.equal(typeof payload,'string','actual native text frame, never binary')
     const frame=read.read(packet)
     if(!frame?.players)return
     data.ticks.set(frame.t,splitFrame(frame).common)
@@ -112,6 +114,11 @@ await playtest({world,port:5268},async({open})=>{
  await a.wait((me,w)=>w.motionGrant&&w.motionGrant.control.x===0&&w.motionGrant.control.y===0,'grant with pinned windows')
  const initial={x:a.me.x,y:a.me.y,ack:a.world.inputAck}
  assert.equal(legacy.world.motionGrant,undefined)
+ if(process.env.ROTLINE_UTF8_FRAME==='1'){
+  assert.equal(a.world.players[other].profile.name,'Ёлка','real Unicode peer name survives UTF-8 materialization')
+  assert.equal(full.world.players[other].profile.call,'Север')
+  assert.equal(full.world.motionGrant,undefined);assert.equal(acceptedPose.world.motionGrant,undefined)
+ }
  await page.evaluate(()=>performance.clearMarks('rotline.predicted'))
  await page.keyboard.down('d')
  // Evidence comes from the real rendered camera pose, not a server-side simulation.
