@@ -30,6 +30,7 @@ try{
  await playtest({world,production:true,port:5480},async({open,expectHttpFailure,restart})=>{
   const v=await open('offline-coverage',randomUUID(),{enter:false,beforeGoto:async page=>{
    page.on('request',r=>{const u=new URL(r.url());if(u.pathname==='/region-preview'&&r.method()==='GET'&&!seen.includes(u.search)){seen.push(u.search);if(u.searchParams.get('region')!==exact)expectHttpFailure(u.pathname+u.search,503)}})
+   page.on('requestfailed',r=>console.log('ROTLINE_COVERAGE_REQUEST_FAILED',r.method(),new URL(r.url()).pathname,r.failure()?.errorText))
   }}),p=v.page,planet=p.locator('#planet'),city=p.locator('#cityMap')
   await p.locator('#choose').click()
   const done=p.waitForResponse(r=>new URL(r.url()).searchParams.get('region')===exact&&r.status()===200&&r.request().method()==='GET',{timeout:90000});await p.locator('#real button').filter({hasText:'Краснодар'}).click();const actual=await(await done).json()
@@ -41,11 +42,11 @@ try{
   // pretend the original wider source was installed: exact distinct request
   // reaches only configured local test provider and receives honest error.
   const again=p.waitForResponse(r=>new URL(r.url()).searchParams.get('region')===exact&&r.status()===200&&r.request().method()==='GET',{timeout:90000});await p.locator('#choose').click();await again;await p.locator('#previewButtons').waitFor();await planet.press('Home')
-  const box=await planet.boundingBox(),cy=box.y+box.height/2,fail=p.waitForResponse(r=>new URL(r.url()).pathname==='/region-preview'&&new URL(r.url()).searchParams.get('region')!==exact&&r.status()===503&&r.request().method()==='GET',{timeout:90000})
+  const box=await planet.boundingBox(),cy=box.y+box.height/2,fail=p.waitForResponse(r=>new URL(r.url()).pathname==='/region-preview'&&new URL(r.url()).searchParams.get('region')!==exact&&r.status()===503&&r.request().method()==='GET',{timeout:90000}),released=p.waitForResponse(r=>new URL(r.url()).pathname==='/region-preview'&&new URL(r.url()).searchParams.get('region')!==exact&&r.status()===204&&r.request().method()==='DELETE',{timeout:90000})
   await p.mouse.move(box.x+box.width*.76,cy);await p.mouse.down();await p.mouse.move(box.x+box.width*.24,cy,{steps:10});assert.equal(posts.length,0);await p.mouse.up()
   const denied=await fail,key=new URL(denied.url()).searchParams.get('region'),fault=await denied.json();assert.deepEqual(fault,{error:'Провайдер OSM отказал (HTTP 403)',code:'HTTP',status:403});await p.locator('#retryDistrict').waitFor();assert.ok(await city.isVisible());assert.ok(await p.locator('#accept').isDisabled());assert.match(await p.locator('#details').innerText(),/выгрузка с полным покрытием/);assert.equal(posts.length,1);assert.equal(Array.from(new Set(readdirSync(process.env.ROTLINE_OSM_CACHE))).length,2,'no pin for outside/denied region');await v.shot('actual-coverage-uncovered-denial')
   // Restored source references are usable even if provider is disabled.
-  await p.locator('#cancel').click();process.env.ROTLINE_OSM_ENDPOINT='off';await restart();await v.enter();await v.wait((m,w)=>w.region===exact&&distance(m,row.near)<36,'actual genuine covered house after server restart',35000);assert.equal(posts.length,1);assert.deepEqual(readFileSync(osmSnapshotFile(base)),alias);await v.shot('actual-coverage-real-offline-entry')
+  await released;await p.locator('#cancel').click();await p.waitForLoadState('networkidle');process.env.ROTLINE_OSM_ENDPOINT='off';await restart();await v.enter();await v.wait((m,w)=>w.region===exact&&distance(m,row.near)<36,'actual genuine covered house after server restart',35000);assert.equal(posts.length,1);assert.deepEqual(readFileSync(osmSnapshotFile(base)),alias);await v.shot('actual-coverage-real-offline-entry')
   console.log('ROTLINE_ACTUAL_COVERAGE '+JSON.stringify({actualSource:'licensed bundled Krasnodar exact known extent',registered:registered.digest,realBuildings:actual.header.count,landings:actual.landings.length,aliasBytes:alias.length,rawBytes:raw.length,cache:pinned.cache,providerPostsForCovered:0,outside:key,outsideDenial:fault,providerPosts:posts.length,restartProviderOff:true,spawnDistance:distance(v.me,row.near),publicRequests:0,adjacentLiveGeographyNotVerified:true}))
  })
 }finally{source.closeAllConnections?.();if(source.listening)await new Promise(r=>source.close(r));rmSync(temp,{recursive:true,force:true})}
