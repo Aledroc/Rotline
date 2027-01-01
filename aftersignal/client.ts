@@ -84,7 +84,9 @@ import {drawDistrict} from './district-view.ts'
 import {objectiveDefault} from './hud/objective.ts'
 import {weatherSampler} from './survival/weather.ts'
 import {makePrecipitation,underRoofDrop} from './worldgen/weather-render.ts'
-import {makeAmbientLight} from './worldgen/daylight.ts'
+import {makeAmbientLight,ambientDarkness,type Beam} from './worldgen/daylight.ts'
+import {roadHeadlightRead,roadLampSides} from './worldgen/road-headlights.ts'
+import {makeRoadHeadlightArt} from './worldgen/road-headlight-art.ts'
 import {outlinePath,orientedBox} from './worldgen/shape.ts'
 import {corners,world as interiorWorld} from './interiors/geometry.ts'
 import {infectedRenderer} from './infected/art.ts'
@@ -125,7 +127,7 @@ $('scale').onclick=()=>textSize(!document.body.classList.contains('large'))
 const slot=new URLSearchParams(location.search).get('player')
 const id=slot?(localStorage['after-'+slot]??=newId()):(sessionStorage.player??=newId())
 const bindings=inputBindings(id,localStorage)
-const skySample=weatherSampler(),precipitation=makePrecipitation(),paintAmbient=makeAmbientLight()
+const skySample=weatherSampler(),precipitation=makePrecipitation(),paintAmbient=makeAmbientLight(),roadHeadlightArt=makeRoadHeadlightArt()
 let w:World&{roomCapacity?:number,inputAck?:number,motionGrant?:MotionGrant},ws:WebSocket,ac:AudioContext,angle=0,bag=false,zoom=21
 let mouse={x:0,y:0},aiming=false,lastAimSent=0
 let controlSeq=0,lastControlPacket:object|undefined
@@ -992,9 +994,12 @@ function drawFrame(updateHud:boolean){
  const b=w.campaign.cargo
  box(b.x,b.y,.65,.42,.7,'#ffd267','#9a532b','#d58d49')
  }
+ const headlightPoses: {vehicle:NonNullable<typeof w.roadVehicles>[number],read:ReturnType<typeof roadHeadlightRead>}[]=[]
  for(const v of w.roadVehicles??[]){
- if(dist(v,p)>rad+12||!sameDeck(v,p))continue
- const pose=renderPoint(v),{x,y}=pose,yaw=pose.motion?.yaw??v.yaw
+ if(dist(v,p)>rad+20||!sameDeck(v,p))continue
+ const pose=renderPoint(v),{x,y}=pose,yaw=pose.motion?.yaw??v.yaw,headlights=roadHeadlightRead(w,v)
+ if(headlights.lit)headlightPoses.push({vehicle:{...v,x,y,yaw},read:headlights})
+ if(dist(v,p)>rad+12)continue
  const bounds=roadBounds(v),hull=orientedBox({x,y},{x:Math.cos(yaw),y:Math.sin(yaw)},bounds.halfLength,bounds.halfWidth),panels=v.openDoors?.map(slot=>roadDoorPanel({...v,x,y,yaw},roadDoor(v.kind,slot)!));let front=frontDepthPoint(hull,xy)
  if(panels)for(const q of panels)for(const a of [q.a,q.b])if(xy(a.x,a.y)[1]>xy(front.x,front.y)[1])front=a
  const localDepth=vehicleActorLayer(hull,{x,y,level:v.level,track:v.track},xy,k,bounds.halfLength,bounds.halfWidth,bounds.height,!!v.cargoOpen,!!v.serviceOpen,panels)
@@ -1003,7 +1008,7 @@ function drawFrame(updateHud:boolean){
   const [vx,vy]=xy(x,y);c.save()
   const clipped=clipVehicleBehindExteriors(c,vehicleOccluders,xy,{x:vx,y:vy,frontDepth:xy(front.x,front.y)[1]},k)
   const occupants=Object.fromEntries(roadSeats(v).flatMap((key,seat)=>{const a=w.players[key];return a?.online&&!a.vital.deceased?[[seat,{look:a.profile.look,clothing:a.clothing}]]:[]}))
-  vehicleActorArt.paint(c,localDepth,g=>paintRoadVehicle(g,vx,vy,k,angle,v.kind,{yaw,powered:roadRunning(v),condition:v.condition,cargoOpen:!!v.cargoOpen,serviceOpen:!!v.serviceOpen,wheelLooks:v.wheelLooks,radiatorFault:!!v.cooling?.radiatorFault,oilFilterFault:!!v.oil?.filterFault,windows:v.windows,frontGlass:v.frontGlass,rearGlass:v.rearGlass,openDoors:v.openDoors,steer:steerArt.look(v.id),occupants}));c.restore()
+  vehicleActorArt.paint(c,localDepth,g=>paintRoadVehicle(g,vx,vy,k,angle,v.kind,{yaw,powered:roadRunning(v),condition:v.condition,cargoOpen:!!v.cargoOpen,serviceOpen:!!v.serviceOpen,wheelLooks:v.wheelLooks,radiatorFault:!!v.cooling?.radiatorFault,oilFilterFault:!!v.oil?.filterFault,windows:v.windows,frontGlass:v.frontGlass,rearGlass:v.rearGlass,headlights,openDoors:v.openDoors,steer:steerArt.look(v.id),occupants}));c.restore()
   const own=roadSeat(w,id)?.vehicle===v,[u,z]=xy(x,y,roadBounds(v).height+.63)
   if((!clipped.hidesBody||own)&& (own||dist(p,v)<8||keys.has('AltLeft')))label(u,z,(own?(v.driver===id?'Водитель':'Пассажир')+' · '+Math.round(Math.abs(v.speed)*3.6)+' км/ч':roadVehicleLabel(v))+' · '+roadCount(v)+'/'+roadSeatCount(v),'#ffc373')
  })
@@ -1251,8 +1256,9 @@ function drawFrame(updateHud:boolean){
   }
   g.clip('evenodd')
  }):undefined
+ const beams:Beam[]=[];if(scene&&ambientDarkness(w.t,sky.precip)>.02)for(const q of headlightPoses)for(const side of roadLampSides){const beam=roadHeadlightArt(scene,w,q.vehicle,side,q.read,xy);if(beam)beams.push(beam)}
  paintAmbient(c,w.t,sky.precip,p.light?{x:W/2,y:H/2,radius:k*8,clip:clipOccupied||clipOutdoor||undefined}:undefined,
-  occupiedPlan&&occupiedPlan.id===w.sites[0].plan&&w.lamps&&w.charge>0?{clip:g=>{outlinePath(g,occupiedPlan.shape,xy);g.clip('evenodd')}}:undefined)
+  occupiedPlan&&occupiedPlan.id===w.sites[0].plan&&w.lamps&&w.charge>0?{clip:g=>{outlinePath(g,occupiedPlan.shape,xy);g.clip('evenodd')}}:undefined,beams)
  paintLabels()
  for(const shot of w.projectiles??[]){
   if((shot.level??0)!==p.level||dist(p,shot)>45||!visible(w,p,shot))continue

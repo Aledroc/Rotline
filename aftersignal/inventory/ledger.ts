@@ -1,3 +1,4 @@
+import {validRoadHeadlights} from '../worldgen/road-headlights.ts'
 import {validRoadRearGlass} from '../worldgen/road-rear-glass.ts'
 import {validRoadFrontGlass} from '../worldgen/road-front-glass.ts'
 import {validRoadLocks} from './road-lock.ts'
@@ -290,6 +291,7 @@ export function verify(s:Ledger){
  if(!validVanHood(s))throw Error('Некорректное состояние капота фургона')
  if(!validRoadFrontGlass(s))throw Error('Некорректные лобовые стёкла дорожных машин')
  if(!validRoadRearGlass(s))throw Error('Некорректные задние стёкла дорожных машин')
+ if(!validRoadHeadlights(s))throw Error('Некорректные фары дорожных машин')
  if(!validRoadLocks(s))throw Error('Некорректные ключи / бардачки дорожных машин')
  if(!validRoadElectrical(s))throw Error('Некорректные пусковые узлы автомобилей')
  if(!validRoadWheels(s))throw Error('Некорректные установленные шины дорожных машин')

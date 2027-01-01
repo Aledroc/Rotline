@@ -1,3 +1,4 @@
+import {roadHeadlightServiceView} from './road-headlight-service.ts'
 import {roadRearGlassServiceView} from './road-rear-glass-service.ts'
 import {roadFrontGlassServiceView} from './road-front-glass-service.ts'
 import {roadGloveVehicle,openRoadGlove} from './road-lock.ts'
@@ -93,7 +94,7 @@ export function view(w:World,id:string):InventoryView{
   const {profile,misses,infectedCorpse,...visible}=b
   return {...visible,contents:b.contents.slice()}
  }),items,near:w.drops.filter(b=>inReach(w,id,b)),carry:p.carry,personal:roots.filter(b=>b.owner===id).map(b=>b.id),
- workshop:vehicleWorkshopView(w,id),roadService:roadElectricalServiceView(w,id),roadWheel:roadWheelServiceView(w,id),roadWindow:roadWindowServiceView(w,id),roadFrontGlass:roadFrontGlassServiceView(w,id),roadRearGlass:roadRearGlassServiceView(w,id),craftHeat:cookingHeat(w,id),quotes,trader:trader?s.market?.cash:undefined,money:p.marketCredit??0,pinned:p.pinned??[],alerts:(p.notes??[]).slice(-4),contacts,
+ workshop:vehicleWorkshopView(w,id),roadService:roadElectricalServiceView(w,id),roadWheel:roadWheelServiceView(w,id),roadWindow:roadWindowServiceView(w,id),roadFrontGlass:roadFrontGlassServiceView(w,id),roadRearGlass:roadRearGlassServiceView(w,id),roadHeadlight:roadHeadlightServiceView(w,id),craftHeat:cookingHeat(w,id),quotes,trader:trader?s.market?.cash:undefined,money:p.marketCredit??0,pinned:p.pinned??[],alerts:(p.notes??[]).slice(-4),contacts,
  ...(q?{work:{commandId:q.intent.commandId,label:q.label,start:q.start,until:q.until}}:{})}
 }
 export function search(w:World,id:string,intent:Request){

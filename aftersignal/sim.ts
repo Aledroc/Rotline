@@ -1,3 +1,4 @@
+import {advanceRoadHeadlights} from './worldgen/road-headlights.ts'
 import {advanceRoadOil} from './worldgen/road-oil.ts'
 import {advanceRoadCooling} from './worldgen/road-cooling.ts'
 import {roadServicePanelPrompt,quickRoadPanelOpenToken,quickRoadPanelCloseToken,anyRoadPanelToken} from './inventory/road-service-panel.ts'
@@ -679,7 +680,7 @@ export function tick(w:World,inputs:Map<string,Input>,detail?:SimDetail){
   if(w.cold===0)w.spoiled=true
  }
  w.t++
- if(w.geo&&w.store&&w.t%20===0){const overheat=advanceVanCooling(w),electrical=advanceVanElectrical(w),oil=advanceVanOil(w);if(overheat||electrical||oil)parkVan(w);for(const v of w.roadVehicles??[]){const hot=advanceRoadCooling(w,v),oil=advanceRoadOil(w,v),electrical=v.driver&&advanceRoadElectrical(w,v);if(hot||oil||electrical)parkRoad(v)}}
+ if(w.geo&&w.store&&w.t%20===0){const overheat=advanceVanCooling(w),electrical=advanceVanElectrical(w),oil=advanceVanOil(w);if(overheat||electrical||oil)parkVan(w);for(const v of w.roadVehicles??[]){const hot=advanceRoadCooling(w,v),oil=advanceRoadOil(w,v),electrical=v.driver&&advanceRoadElectrical(w,v),lights=advanceRoadHeadlights(w,v);if(hot||oil||electrical||lights)parkRoad(v)}}
  advanceProjectiles(w)
  if(w.store&&w.t%20===0){const decayStart=detail?performance.now():0;decay(w);caravan(w);if(detail)detail.inventoryDecay+=performance.now()-decayStart}
  if(w.offers.length)w.offers=w.offers.filter(o=>o.until>w.t&&canGive(w,o.from,o.to,o.item))

@@ -1,3 +1,4 @@
+import {reachableRoadHeadlight} from '../inventory/road-headlight-service.ts'
 import {reachableRoadRearGlass} from '../inventory/road-rear-glass-service.ts'
 import {reachableRoadFrontGlass} from '../inventory/road-front-glass-service.ts'
 import {roadDoorOpen} from '../worldgen/road-door-geometry.ts'
@@ -21,7 +22,7 @@ import {vanHoodPrompt,vanHoodOpen} from '../inventory/van-hood.ts'
 import {vanLocked} from '../inventory/van-lock.ts'
 import {nearVanHull} from '../worldgen/van-resources.ts'
 import {distance} from '../worldgen/spatial.ts'
-import {pumpOptions,roadCargoOptions,roadWindowOptions,roadFrontGlassOptions,roadRearGlassOptions,roadLockOptions,roadDoorOptions,exactIntentOf,type Intent} from '../interiors/actions.ts'
+import {pumpOptions,roadCargoOptions,roadWindowOptions,roadFrontGlassOptions,roadRearGlassOptions,roadHeadlightOptions,roadLockOptions,roadDoorOptions,exactIntentOf,type Intent} from '../interiors/actions.ts'
 import type {PrimaryTicket} from '../interiors/context.ts'
 import {reachablePumps,fuelLitres} from '../inventory/fuel-station.ts'
 import {stationStock} from '../worldgen/fuel-sites.ts'
@@ -132,7 +133,10 @@ export function quickOptions(w:World,id:string,view:InventoryView|undefined,hood
   const rearReport=view?.roadRearGlass
   if(!inside&&rearReport?.vehicle===road.id&&reachableRoadRearGlass(w,id)?.slot===rearReport.slot){const own=quickPersonal(view),tools=own.some(x=>x.v.definitionId==='tools_02')&&own.some(x=>x.v.definitionId==='tools_04'),spare=own.filter(x=>x.v.definitionId===rearReport.definitionId&&x.v.durability>rearReport.condition).sort((a,b)=>b.v.durability-a.v.durability)[0],reason=rearReport.condition===100?'Заднее стекло исправно':!tools?'Нужны отвёртка и гаечный ключ':!spare?'Нужно '+rearReport.label.toLocaleLowerCase('ru'):p.carry.hands>=2&&spare.root.kind!=='hands'?'Освободите руки':undefined
    rear.push({id:'road-rear-replace',icon:'glass',label:rearReport.label+' · '+(rearReport.missing?'нет':rearReport.condition+'%'),detail:spare?'Установить настоящий донор '+Math.floor(spare.v.durability)+'%':rearReport.missing?'Стекло снято · открытый проём':rearReport.condition===0?'Разбито':rearReport.label,reason,action:!reason&&spare?item(spare,'UseItem',rearReport.option):undefined})}
-  return {title:roadVehicleLabel(road).toUpperCase(),subtitle:(road.locked?'ЗАПЕРТ · ':'')+'Бензин '+fuelLitres(road.fuelMl)+' / '+fuelLitres(spec.tank)+' · состояние '+road.condition+'%',options:[seat,station,cargo,...locking,...doors,...tyres,...glazing,...fixed,...rear,...electrical,...(close&&access?[{id:'cargo-close',icon:'cargo' as const,label:spec.cargo.bedEnd===undefined?'Закрыть отсек':'Закончить осмотр',detail:close.label,action:{kind:'room' as const,intent:exactIntentOf(close)}}]:[])]}
+  const lights:QuickOption[]=roadHeadlightOptions(w,id).map(o=>({id:o.op,icon:'light',label:o.label,detail:o.tool??o.object,reason:o.reason,action:!o.reason?{kind:'room',intent:exactIntentOf(o)}:undefined}))
+  const lamp=view?.roadHeadlight
+  if(!inside&&lamp?.vehicle===road.id&&reachableRoadHeadlight(w,id)?.side===lamp.side){const own=quickPersonal(view),tool=own.some(x=>x.v.definitionId==='tools_02'),spare=own.filter(x=>x.v.definitionId==='auto_19'&&x.v.durability>lamp.condition).sort((a,b)=>b.v.durability-a.v.durability)[0],reason=lamp.on?'Выключите фары':lamp.condition===100?'Лампа исправна':!tool?'Нужна отвёртка':!spare?'Нужна исправная лампа фары':p.carry.hands>=2&&spare.root.kind!=='hands'?'Освободите руки':undefined;lights.push({id:'road-lamp-replace',icon:'light',label:lamp.label+' · '+lamp.condition+'%',detail:spare?'Физическая замена на '+Math.floor(spare.v.durability)+'%':lamp.label,reason,action:!reason&&spare?item(spare,'UseItem',lamp.option):undefined})}
+  return {title:roadVehicleLabel(road).toUpperCase(),subtitle:(road.locked?'ЗАПЕРТ · ':'')+'Бензин '+fuelLitres(road.fuelMl)+' / '+fuelLitres(spec.tank)+' · состояние '+road.condition+'%',options:[seat,station,cargo,...locking,...doors,...tyres,...glazing,...fixed,...rear,...lights,...electrical,...(close&&access?[{id:'cargo-close',icon:'cargo' as const,label:spec.cargo.bedEnd===undefined?'Закрыть отсек':'Закончить осмотр',detail:close.label,action:{kind:'room' as const,intent:exactIntentOf(close)}}]:[])]}
  }
  const privateItems=quickPersonal(view),hands=p.carry.hands
  const water=privateItems.find(x=>!!x.v.fluid&&waterTypes.includes(x.v.fluid.type)&&x.v.fluid.ml>0&&x.v.fluid.quality>=80&&freshness(x.v)!=='spoiled')

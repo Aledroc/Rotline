@@ -36,19 +36,19 @@ jobs:
           if ! probe; then npx playwright install-deps chromium; probe; fi
       - name: Scenario 1 - build
         run: npm run build
-      - name: Scenario 2 - focused exact nine rear panes, actual gate access and prior front parity
+      - name: Scenario 2 - focused exact 22 lamps, battery/switch and real wall clipping, previous native lens parity
         run: |
-          node --test tests/road-rear-glass.test.ts tests/road-front-glass.test.ts tests/road-workshop.test.ts
-          git -C .. worktree add --detach "${RUNNER_TEMP}/road-rear-glass-base" 587b8874c0c6f773090b3f47897d8683c3249645
-          ln -s "$PWD/node_modules" "${RUNNER_TEMP}/road-rear-glass-base/aftersignal/node_modules"
+          node --test tests/road-headlights.test.ts tests/road-electrical.test.ts tests/road-workshop.test.ts
+          git -C .. worktree add --detach "${RUNNER_TEMP}/road-headlight-base" f35ff665b7ca4658863ceb8f23a5f483339c7498
+          ln -s "$PWD/node_modules" "${RUNNER_TEMP}/road-headlight-base/aftersignal/node_modules"
           mkdir -p "${RUNNER_TEMP}/rotline-screens"
-          ROTLINE_REAR_GLASS_BASELINE="${RUNNER_TEMP}/road-rear-glass-base/aftersignal" MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-road-rear-glass-art.mjs
-      - name: Scenario 3 - actual Chromium rear hatch passenger and two independent medical cargo panes
+          ROTLINE_HEADLIGHT_BASELINE="${RUNNER_TEMP}/road-headlight-base/aftersignal" MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-road-headlight-art.mjs
+      - name: Scenario 3 - actual Chromium night switch, parked battery, two physical independent lamp replacements
         run: |
           export WEBVIEW=$(node --input-type=module -e "import {chromium} from 'playwright'; console.log(chromium.executablePath())")
           test -x "$WEBVIEW"
           mkdir -p "${RUNNER_TEMP}/rotline-screens"
-          NODE_ENV=production MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-road-rear-glass-browser.mjs
+          NODE_ENV=production MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-road-headlight-browser.mjs
       - name: Preserve tracked development source for recovery
         run: git -C .. archive --format=zip --output="${RUNNER_TEMP}/rotline-source.zip" HEAD aftersignal AGENTS.md .agents/skills
       - uses: actions/upload-artifact@v4

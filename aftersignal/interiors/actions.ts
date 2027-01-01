@@ -1,3 +1,5 @@
+import {reachableRoadHeadlight,roadHeadlightSwitchReach,toggleRoadHeadlights} from '../inventory/road-headlight-service.ts'
+import {roadHeadlightRead,roadHeadlightLabel,damageRoadHeadlight} from '../worldgen/road-headlights.ts'
 import {reachableRoadRearGlass,removeRoadRearGlass} from '../inventory/road-rear-glass-service.ts'
 import {roadRearGlassRead,roadRearGlassLabel,damageRoadRearGlass} from '../worldgen/road-rear-glass.ts'
 import {reachableRoadFrontGlass,removeRoadFrontGlass} from '../inventory/road-front-glass-service.ts'
@@ -390,6 +392,12 @@ export function roadFrontGlassOptions(w:World,id:string){
  }
  return list
 }
+/** Actual driver switch and true separately reachable physical lamps. */
+export function roadHeadlightOptions(w:World,id:string){
+ const p=w.players[id],v=nearRoadVehicle(w,id);if(!p||!v)return [];const r=roadHeadlightRead(w,v),revision=v.revision,list:Option[]=[]
+ if(roadHeadlightSwitchReach(w,id,v)){const pick=choice(w,p,{id:'workshop/road-light-switch/'+v.id+'/'+revision+'/'+r.generation},roadVehicleLabel(v)+' · Фары',p);list.push(pick('road-lights-switch',r.on?'Выключить фары':'Включить фары',0,()=>toggleRoadHeadlights(w,id,v,revision,r.generation,!r.on),{manual:true,hands:0,tool:r.on?'Фары используют АКБ даже на стоянке':'Две настоящие лампы · питание АКБ'}))}
+ const a=reachableRoadHeadlight(w,id);if(a?.vehicle===v&&r[a.side]>0){const {side,point}=a,label=roadHeadlightLabel(side),pick=choice(w,p,{id:'workshop/road-lamp/'+v.id+'/'+side+'/'+revision+'/'+r.generation},roadVehicleLabel(v)+' · '+label,point);list.push(pick('road-lamp-smash',side==='left'?'Разбить левую фару':'Разбить правую фару',.6,()=>{const got=reachableRoadHeadlight(w,id);if(got?.vehicle===v&&got.side===side&&v.revision===revision&&roadHeadlightRead(w,v).generation===r.generation)damageRoadHeadlight(w,v,side,100)},{manual:true,hands:2,noise:17,reason:p.carry.hands>=2?'Освободите руки':p.vital.pressure!==undefined?'Рука занята · H':armPain(p)>=70?'Сильная травма руки':undefined,tool:label+' · '+r[side]+'%'}))}return list
+}
 /** Actual fixed rear glazing; cargo gate must be closed, each ambulance
  * door selects its own mounted pane. No opening toggle for fixed glass. */
 export function roadRearGlassOptions(w:World,id:string){
@@ -413,17 +421,17 @@ export function roadWindowOptions(w:World,id:string){
 export function roomOptions(w:World,id:string){
  const p=w.players[id]
  if(!p||!w.geo?.interiors||!p.online)return []
- if(roadSeat(w,id))return roadWindowOptions(w,id)
+ if(roadSeat(w,id))return [...roadWindowOptions(w,id),...roadHeadlightOptions(w,id)]
  if(inVan(w,id)){
   const generation=seatRevision(w),van=w.sites[1],pick=choice(w,p,{id:'vehicle/seats/'+generation},'Места фургона',van)
   return ([0,1,2] as VanSeat[]).map(seat=>{const occupant=seatOccupant(w,seat),name=occupant?w.players[occupant]?.profile.call??'Занято':'Свободно'
    return pick('van-seat-'+seat,vanSeatLabel[seat]+' · '+name,0,()=>{if(!switchVanSeat(w,id,seat,generation))note(w,p,'Место изменилось · выберите снова')},{hands:0,manual:true,reason:switchVanSeatReason(w,id,seat)||undefined})
   })
  }
- if(p.track)return [...roadCargoOptions(w,id),...roadWindowOptions(w,id),...roadFrontGlassOptions(w,id),...roadRearGlassOptions(w,id),...roadLockOptions(w,id),...roadDoorOptions(w,id)]
+ if(p.track)return [...roadCargoOptions(w,id),...roadWindowOptions(w,id),...roadFrontGlassOptions(w,id),...roadRearGlassOptions(w,id),...roadHeadlightOptions(w,id),...roadLockOptions(w,id),...roadDoorOptions(w,id)]
  const f=floorAt(w,p)
  const list=f?nearbyFixtures(w,p).flatMap(v=>fixtureOptions(w,id,f,v)):[]
- list.push(...clinicOptions(w,id),...roadCargoOptions(w,id),...roadWindowOptions(w,id),...roadFrontGlassOptions(w,id),...roadRearGlassOptions(w,id),...roadLockOptions(w,id),...roadDoorOptions(w,id))
+ list.push(...clinicOptions(w,id),...roadCargoOptions(w,id),...roadWindowOptions(w,id),...roadFrontGlassOptions(w,id),...roadRearGlassOptions(w,id),...roadHeadlightOptions(w,id),...roadLockOptions(w,id),...roadDoorOptions(w,id))
  const van=w.sites[1],pane=reachableVanWindow(w,id),locked=vanLocked(w),reach=vanLockReach(w,id)
  if(reach){
   const generation=lockGeneration(w),pick=choice(w,p,{id:'workshop/van-lock/'+generation},'Замки фургона',pane?vanWindowPoint(w,pane):van)

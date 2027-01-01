@@ -9,13 +9,14 @@ export function ambientDarkness(tick:number,precip=0){
 type Clip=(ctx:CanvasRenderingContext2D)=>void
 type Light={x:number,y:number,radius:number,clip?:Clip}
 type LitRoom={clip:Clip}
+export type Beam={origin:number[],ends:number[][],far:number[],strength:number}
 export function makeAmbientLight(){
  let mask:HTMLCanvasElement|undefined
- return (c:CanvasRenderingContext2D,tick:number,precip:number,light?:Light,room?:LitRoom)=>{
+ return (c:CanvasRenderingContext2D,tick:number,precip:number,light?:Light,room?:LitRoom,beams:readonly Beam[]=[])=>{
   const opacity=ambientDarkness(tick,precip)
   if(opacity<.004)return
   const {width,height}=c.canvas,tone='rgba(10,21,39,'+opacity.toFixed(3)+')'
-  if(!light&&!room){c.save();c.fillStyle=tone;c.fillRect(0,0,width,height);c.restore();return}
+  if(!light&&!room&&!beams.length){c.save();c.fillStyle=tone;c.fillRect(0,0,width,height);c.restore();return}
   mask??=document.createElement('canvas')
   if(mask.width!==width||mask.height!==height){mask.width=width;mask.height=height}
   const g=mask.getContext('2d');if(!g)return
@@ -28,6 +29,9 @@ export function makeAmbientLight(){
    falloff.addColorStop(0,'#fffffff2');falloff.addColorStop(.36,'#ffffffcd');falloff.addColorStop(.72,'#ffffff64');falloff.addColorStop(1,'#ffffff00')
    g.fillStyle=falloff;g.fillRect(-r,-r,r*2,r*2);g.restore()
   }
+  // Actual forward headlight fan in projected world coordinates. Remove
+  // darkness only inside the authoritative visual wall-clipped footprint.
+  for(const b of beams){if(b.ends.length<2)continue;g.save();g.beginPath();g.moveTo(b.origin[0],b.origin[1]);for(const q of b.ends)g.lineTo(q[0],q[1]);g.closePath();g.clip();const falloff=g.createLinearGradient(b.origin[0],b.origin[1],b.far[0],b.far[1]);falloff.addColorStop(0,'rgba(255,255,255,'+(.78*b.strength)+')');falloff.addColorStop(.36,'rgba(255,255,255,'+(.92*b.strength)+')');falloff.addColorStop(.72,'rgba(255,255,255,'+(.46*b.strength)+')');falloff.addColorStop(1,'#ffffff00');g.fillStyle=falloff;g.fillRect(0,0,width,height);g.restore()}
   g.restore();c.drawImage(mask,0,0)
  }
 }
