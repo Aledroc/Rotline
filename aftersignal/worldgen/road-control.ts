@@ -1,3 +1,4 @@
+import {impactRoadBody,roadRadiatorImpact} from './road-body.ts'
 import {initializeRoadOil,roadOilFailure,roadOilFactor} from './road-oil.ts'
 import {initializeRoadCooling,roadCoolingFactor} from './road-cooling.ts'
 import {initializeRoadBrakes,roadBrakeFactor,wearRoadBrakes,flushRoadBrakeWear} from './road-brakes.ts'
@@ -186,18 +187,18 @@ export function roadBlocksVan(w:World,pose:VanPose){return !!w.roadVehicles?.som
 export function driveRoad(w:World,id:string,v:RoadVehicle,d:Point,tiles:RegionStream|undefined,hz:number){
  const scene=sceneOf(w),p=w.players[id];if(!scene||!p||v.driver!==id)return
  if(!roadRunning(v)){parkRoad(v);return}
- const model=roadPrototype(v.kind),bounds=model.bounds,reach=radius(v),start={x:v.x,y:v.y};let impact=0
+ const model=roadPrototype(v.kind),bounds=model.bounds,reach=radius(v),start={x:v.x,y:v.y};let impact=0,frontSolid=false
  const next=advanceVan(v,d,(from,to)=>{
   if(tiles&&!canAdvance(tiles,to,reach))return
   const track=nextSurface(scene,w,from,to,true,bounds.halfWidth);if(track===null)return
   if(track){const lane=streetsOf(scene).byLane.get(track.lane);if(!lane||!onMap(scene,to,reach)||!vanFitsLane(to,lane,model.physics))return}
-  else {const blocked=carObstruction(scene,to,{x:Math.cos(to.yaw),y:Math.sin(to.yaw)},roadBounds(v).halfLength,roadBounds(v).halfWidth);if(blocked){if(blocked==='solid')impact=to.speed;return}}
+  else {const blocked=carObstruction(scene,to,{x:Math.cos(to.yaw),y:Math.sin(to.yaw)},roadBounds(v).halfLength,roadBounds(v).halfWidth);if(blocked){if(blocked==='solid'){impact=to.speed;frontSolid=roadRadiatorImpact(scene,v,to)}return}}
   const checked={...to,track};if(hullOverlap(checked,bounds,w.sites[1],vanPhysics)||(w.roadVehicles??[]).some(q=>q!==v&&hullOverlap(checked,bounds,q,roadBounds(q)))){impact=to.speed;return}
   return {level:from.level??0,track}
  },model.speed*Math.max(.28,v.condition/100)*roadWheelFactor(w,v)*roadCoolingFactor(w,v)*roadOilFactor(w,v),hz,roadBrakeFactor(w,v),energy=>wearRoadBrakes(w,v,energy),model.physics)
  Object.assign(v,next);Object.assign(p,position(v))
  for(let seat=1;seat<model.seats.length;seat++){const rider=roadSeatOccupant(v,seat);if(rider&&w.players[rider]?.online){const q=w.players[rider];Object.assign(q,position(v));q.motion.pace=0;q.aiming=false}}
- if(Math.abs(impact)>=3){v.condition=Math.max(0,v.condition-Math.max(1,Math.round(impact*impact*model.impact)));v.revision++}
+ if(Math.abs(impact)>=3)impactRoadBody(w,v,impact,frontSolid)
  const meters=Math.hypot(v.x-start.x,v.y-start.y);accumulateRoadWheelWear(w,v,meters)
  const use=(v.fuelRemainder??0)+model.idleMl/hz+meters*model.travelMl,amount=Math.floor(use)
  v.fuelRemainder=use-amount;v.fuelMl=Math.max(0,v.fuelMl-amount)

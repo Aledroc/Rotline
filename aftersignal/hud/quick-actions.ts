@@ -91,6 +91,9 @@ export function quickOptions(w:World,id:string,view:InventoryView|undefined,hood
    }
    if(cooling)electrical.push({id:'road-cooling-page',icon:'can',label:'Охлаждение',detail:'Мотор '+cooling.tempC+' °C · ОЖ '+fuelLitres(cooling.coolantMl)+' / '+fuelLitres(cooling.capacityMl)+' л',action:{kind:'road-service-page',page:{vehicle:road.id,section:'cooling'}}})
    if(oil)electrical.push({id:'road-oil-page',icon:'can',label:'Масло и мотор',detail:'Масло '+fuelLitres(oil.oilMl)+' л · Двигатель '+oil.engine+'%',action:{kind:'road-service-page',page:{vehicle:road.id,section:'oil'}}})
+   const body=service.body
+   if(body&&body.condition<95){const metal=owned.find(x=>x.v.definitionId==='salvage_11'&&x.v.count>=1),fastener=owned.some(x=>x.v.definitionId==='salvage_12'&&x.v.count>=1),hammer=owned.some(x=>x.v.definitionId==='tools_01'),reason=body.hot?'Мотор горячий · дайте остыть':!metal||!fastener||!hammer||!wrench?'Нужны металл, крепёж, молоток и гаечный ключ':p.carry.hands>=2?'Освободите руки':undefined
+    electrical.push({id:'road-body',icon:'hood',label:'Кузов · '+body.condition+'%',detail:'+18% не выше 95% · металл и крепёж · остальные узлы не меняются',reason,action:!reason&&metal?item(metal,'UseItem',body.option):undefined})}
    const block=owned.find(x=>x.v.definitionId==='garage_12'&&x.v.charge>=1)
    if(block)electrical.push({id:'road-boost',icon:'hood',label:'Подзарядить АКБ',detail:'Реальный пусковой блок · '+Math.floor(block.v.charge)+' заряд(а)',reason:blockedHands(block)?'Освободите руки':!service.canBoost?'АКБ заряжена или разрушена':undefined,action:!blockedHands(block)&&service.canBoost&&service.boost?item(block,'UseItem',service.boost):undefined})
   }
