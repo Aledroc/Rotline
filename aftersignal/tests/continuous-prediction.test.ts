@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {continuousPrediction,continuousLead,continuousHorizonMs,type FootControl} from '../network/continuous-prediction.ts'
 import type {MotionPoint} from '../network/local-prediction.ts'
-const zero={x:0,y:0},right={x:1,y:0},motion={yaw:0,step:0,pace:0,crouch:0}
+const zero={x:0,y:0},right={x:1,y:0},motion={yaw:0,step:0,pace:0,crouch:0,distance:0,quiet:false} // actual full server motion shape
 const meta=(tick:number,ack:number,x=0,serial=1,life=1,topology='door0',level=0,eligible=true)=>({point:{x,y:0,level},tick,ack,serial,life,topology,eligible,motion})
 const speed=(c:FootControl)=>c.quiet?.9:c.slow?1.7:c.run?6:3.6
 const advance=(p:MotionPoint,c:FootControl,ms:number)=>({...p,x:Math.min(continuousLead,p.x+c.x*speed(c)*ms/1000/(Math.hypot(c.x,c.y)||1)),y:p.y+c.y*speed(c)*ms/1000/(Math.hypot(c.x,c.y)||1)})
@@ -10,7 +10,7 @@ const safe=()=>true
 const close=(a:number,b:number,e=.002)=>assert(Math.abs(a-b)<e,`${a} != ${b}`)
 test('actual held client clock independent of snapshots: 750ms bound, gait, repeated heartbeat and release',()=>{
  const r=continuousPrediction(),a=meta(1,1);Object.freeze(a.point)
- r.record(1,zero,0);r.accept(a,0);assert(r.pose(0,advance,safe));assert(!r.active(0))
+ r.record(1,zero,0);r.accept(a,0);assert(r.pose(0,advance,safe),'native motion.quiet boolean is not a numeric pose field');assert(!r.active(0))
  r.record(2,right,5)
  const first=r.pose(21,advance,safe)!;close(first.x,.0576);assert(first.motion.pace>2.5&&first.motion.pace<3.6);assert(first.motion.step>0)
  for(let t=37;t<=500;t+=16){if(t%64===37)r.record(100+t,right,t);r.pose(t,advance,safe)}

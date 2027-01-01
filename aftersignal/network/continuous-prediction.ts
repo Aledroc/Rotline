@@ -42,7 +42,9 @@ export function continuousPrediction(){
   return changed
  }
  function accept(meta:Authority,now:number){
-  const prior=previous;previous={...meta,point:pointCopy(meta.point),motion:{...meta.motion}}
+  const prior=previous
+  const {yaw,step,pace,crouch}=meta.motion
+  previous={...meta,point:pointCopy(meta.point),motion:{yaw,step,pace,crouch}}
   cachedAt=-Infinity;cached=undefined
   // ACK is accepted held-input high water, NEVER a count of simulated steps.
   if(!Number.isSafeInteger(meta.ack)||meta.ack!<lastAck||meta.ack!>lastSeq){invalidate();return}
@@ -50,7 +52,7 @@ export function continuousPrediction(){
   for(const q of queue)if(q.seq<=lastAck)ackControl=q.control??neutral
   queue=queue.filter(q=>q.seq>lastAck)
   if(lastAck<fence||now<cooldown||!meta.eligible||meta.point.track||!Number.isSafeInteger(meta.point.level??0)||
-    !Number.isFinite(meta.point.x)||!Number.isFinite(meta.point.y)||!Object.values(meta.motion).every(Number.isFinite)||queue.some(q=>!q.control)){invalidate();return}
+    !Number.isFinite(meta.point.x)||!Number.isFinite(meta.point.y)||![yaw,step,pace,crouch].every(Number.isFinite)||queue.some(q=>!q.control)){invalidate();return}
   const continuous=!!prior&&meta.tick>prior.tick&&meta.serial===prior.serial&&meta.life===prior.life&&meta.topology===prior.topology&&
    (meta.point.level??0)===(prior.point.level??0)&&!prior.point.track&&prior.eligible&&
    distance(meta.point,prior.point)<=maxSpeed*(meta.tick-prior.tick)/20+.35
