@@ -14,7 +14,6 @@ import {roadWheelLooks} from '../worldgen/road-wheels.ts'
 import {roadElectricalRead} from '../worldgen/road-electrical.ts'
 import {vanStatus} from '../worldgen/van-resources.ts'
 import {audible} from '../sound/propagation.ts'
-import type {Cue} from '../sound/events.ts'
 import type {MotionGrant} from '../network/local-prediction.ts'
 import {fieldInsights} from '../characters/expertise.ts'
 import {definition} from './catalog.ts'
@@ -75,20 +74,13 @@ export function commonState(w:World,groupOwnerRoots=true){
 }
 /** Existing public serialization contract; unchanged ordinary/legacy bytes. */
 export function commonFrame(w:World,groupOwnerRoots=true){return JSON.stringify(commonState(w,groupOwnerRoots)).slice(0,-1)}
-/** Same recipient-only visibility projection, reusable once by the optional
- * latest-state scheduler. Signatures never cross the recipient boundary. */
-export function recipientFrame(w:World,id:string,cues?:Cue[]){
+export function worldFrame(w:World,id:string,base=commonFrame(w),ack?:number,roomCapacity?:number,motion?:MotionGrant){
  const actor=w.players[id]
  const drops=w.drops.filter(b=>dist(actor,b)<=45&&visible(w,actor,b))
  const blood=w.settlement.blood.filter(b=>w.t-b.at<3000&&dist(actor,b)<=18&&visible(w,actor,b))
  const projectiles=w.projectiles.filter(q=>(q.level??0)===(actor.level??0)&&(q.track?.deck??0)===(actor.track?.deck??0)&&dist(actor,q)<=45&&visible(w,actor,q)).map(({recoverable,...q})=>q)
  const npc=rescueAt(w),rescue=npc&&dist(actor,npc)<=45&&visible(w,actor,npc)?rescuePublic(w,id,npc):undefined
  const fires=w.store?.spots?.filter(q=>q.kind==='fire'&&q.until>w.t&&dist(actor,q)<=24&&visible(w,actor,q))??[]
- const left=(rescue?',"fourthBed":'+JSON.stringify(rescue):'')+',"projectiles":'+JSON.stringify(projectiles)
- const events=cues??audible(w,id)
- const right=',"fires":'+JSON.stringify(fires)+',"blood":'+JSON.stringify(blood)+',"insights":'+JSON.stringify(fieldInsights(w,id))+',"drops":'+JSON.stringify(drops)
- return {left,right,events,projectiles:projectiles.length>0}
+ return base+(rescue?',"fourthBed":'+JSON.stringify(rescue):'')+',"projectiles":'+JSON.stringify(projectiles)+',"events":'+JSON.stringify(audible(w,id))+',"fires":'+JSON.stringify(fires)+',"blood":'+JSON.stringify(blood)+',"insights":'+JSON.stringify(fieldInsights(w,id))+',"drops":'+JSON.stringify(drops)+(ack===undefined?'':',"inputAck":'+ack)+(roomCapacity===undefined?'':',"roomCapacity":'+roomCapacity)+(motion?',"motionGrant":'+JSON.stringify(motion):'')+'}'
 }
-export function worldFrame(w:World,id:string,base=commonFrame(w),ack?:number,roomCapacity?:number,motion?:MotionGrant,recipient=recipientFrame(w,id),lane=false){
- return base+recipient.left+',"events":'+JSON.stringify(recipient.events)+recipient.right+(ack===undefined?'':',"inputAck":'+ack)+(roomCapacity===undefined?'':',"roomCapacity":'+roomCapacity)+(motion?',"motionGrant":'+JSON.stringify(motion):'')+(lane?',"eventLaneV1":1':'')+'}'
-}
+

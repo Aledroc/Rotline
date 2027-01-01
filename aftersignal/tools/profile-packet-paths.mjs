@@ -2,7 +2,7 @@
  * local suffix fields. No compression estimate/additivity claim. Sample only
  * a single actual peer per worker at sparse actual tick intervals. */
 const localKeys=new Set(['projectiles','events','fires','blood','insights','drops','inputAck','roomCapacity','motionGrant','fourthBed'])
-const metaKeys=new Set(['snapshotV1','snapshotTick','snapshotBase','snapshotPatch','interestV1','interestGroup','interestBase','interestPatch','interestMobs'])
+const metaKeys=new Set(['snapshotV1','snapshotTick','snapshotBase','snapshotPatch','interestV1','interestGroup','interestBase','interestPatch','interestMobs','columnsV1','columnDelta','columnFull'])
 const needs=new Set(['food','water','energy','alertness','rest','winded','damage','panic','cleanliness','morale','fever'])
 const poses=new Set(['x','y','level','track','yaw','speed'])
 export function category(path){
@@ -27,5 +27,6 @@ export function packetPaths(packet){
  if(compact)for(const op of packet.snapshotPatch)add(category(op.path),Buffer.byteLength(JSON.stringify(op)),1)
  else for(const [key,value] of Object.entries(packet))if(!localKeys.has(key)&&!metaKeys.has(key))add('full.'+(['players','mobs','roadVehicles','sites','geo'].includes(key)?key:'other'),Buffer.byteLength(JSON.stringify({[key]:value}))-2)
  for(const [key,value] of Object.entries(packet))if(localKeys.has(key))add('local.'+key,Buffer.byteLength(JSON.stringify({[key]:value}))-2)
+ for(const key of ['columnFull','columnDelta'])if(Object.hasOwn(packet,key))add('common.numericColumns',Buffer.byteLength(JSON.stringify({[key]:packet[key]}))-2)
  return {compact,stats}
 }

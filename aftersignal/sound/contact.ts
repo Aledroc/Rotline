@@ -61,19 +61,6 @@ export function texture(e:Cue):FoleyKind{
   default:return action?'rustle':'latch'
  }
 }
-/** First-observation audio parameters. A delayed reliable cue must not
- * query a later presentation world, listener position, or door state. */
-export type PreparedContact={distance:number,radius:number,dx:number,dy:number,kind:FoleyKind,clear:boolean}
-const duplicateContact=(e:Cue)=>e.type==='use'&&(e.action==='smash'||e.action==='signal')
-function contactDistance(w:World,id:string,e:Cue){
- const p=w.players[id],distance=e.cost??dist(p,e),radius=e.radius??(e.type==='shot'?110:40)
- return {p,distance,radius}
-}
-export function prepareContact(w:World,id:string,e:Cue):PreparedContact|undefined{
- const {p,distance,radius}=contactDistance(w,id,e)
- if(radius<=0||distance>radius||duplicateContact(e))return
- return {distance,radius,dx:e.x-p.x,dy:e.y-p.y,kind:e.type==='step'&&!e.action?groundStep(w,e):texture(e),clear:!e.indirect&&(distance<.1||visible(w,p,e,false))}
-}
 export function samples(kind:FoleyKind,variant:number,rate:number){return renderFoley(kind,variant,rate)}
 export const contactCacheLimit=72,contactVoiceBudget=24
 function priority(kind:FoleyKind){return ['shot','hurt','glass','zcall','bash','motorStart'].includes(kind)?3:['step','stepGrass','stepRoad','stepTile','stepWood','stepGravel','stepSnow','zstep','zdrag','zgroan','rustle'].includes(kind)?0:1}
@@ -85,17 +72,12 @@ export function contacts(ac:AudioContext,maxVoices=contactVoiceBudget){
  const voices=new Set<Voice>();let closed=false
  const dispose=(v:Voice,stop=false)=>{if(!voices.delete(v))return;if(stop)try{v.source.stop()}catch{}v.source.disconnect();v.gain.disconnect();v.pan.disconnect();v.filter?.disconnect()}
  function play(w:World,id:string,angle:number,e:Cue){
-  const {p,distance,radius}=contactDistance(w,id,e)
-  if(closed||radius<=0||distance>radius||ac.state!=='running'||duplicateContact(e))return
-  const kind=e.type==='step'&&!e.action?groundStep(w,e):texture(e)
-  playContact(e,angle,{distance,radius,dx:e.x-p.x,dy:e.y-p.y,kind},()=>!e.indirect&&(distance<.1||visible(w,p,e,false)))
- }
- function playPrepared(e:Cue,angle:number,prepared:PreparedContact|undefined){
-  if(!prepared||closed||ac.state!=='running'||prepared.radius<=0||prepared.distance>prepared.radius||duplicateContact(e))return
-  playContact(e,angle,prepared,()=>prepared.clear)
- }
- function playContact(e:Cue,angle:number,{distance,radius,dx,dy,kind}:Omit<PreparedContact,'clear'>,isClear:()=>boolean){
-  const rank=priority(kind)
+  const p=w.players[id],distance=e.cost??dist(p,e),radius=e.radius??(e.type==='shot'?110:40)
+  if(closed||radius<=0||distance>radius||ac.state!=='running')return
+  // Smash and rescue calls already have their own explicit sound on the
+  // same tick; don't layer a duplicate copy of the exact same cue.
+  if(e.type==='use'&&(e.action==='smash'||e.action==='signal'))return
+  const kind=e.type==='step'&&!e.action?groundStep(w,e):texture(e),rank=priority(kind)
   if(voices.size>=budget){const low=[...voices].find(v=>v.priority<rank);if(!low)return;dispose(low,true)}
   let n=Math.abs(e.variant??e.seq)%6
   if(n===last.get(kind))n=(n+1)%6
@@ -104,8 +86,8 @@ export function contacts(ac:AudioContext,maxVoices=contactVoiceBudget){
   if(buffer)cache.delete(key)
   else{const rate=Math.min(32000,ac.sampleRate),data=samples(kind,n,rate);buffer=ac.createBuffer(1,data.length,rate);buffer.copyToChannel(data,0)}
   cache.set(key,buffer);if(cache.size>contactCacheLimit)cache.delete(cache.keys().next().value!)
-  const source=ac.createBufferSource(),gain=ac.createGain(),pan=ac.createStereoPanner(),clear=isClear()
-  pan.pan.value=stereo(dx,dy,angle)
+  const source=ac.createBufferSource(),gain=ac.createGain(),pan=ac.createStereoPanner(),clear=!e.indirect&&(distance<.1||visible(w,p,e,false))
+  pan.pan.value=stereo(e.x-p.x,e.y-p.y,angle)
   gain.gain.value=(clear?.56:.19)*(1-.75*distance/radius)/(1+distance*.12)*(rank===0?.85:1)
   source.buffer=buffer
   const v:Voice={source,gain,pan,priority:rank}
@@ -116,5 +98,5 @@ export function contacts(ac:AudioContext,maxVoices=contactVoiceBudget){
   source.start()
  }
  function close(){if(closed)return;closed=true;for(const v of [...voices])dispose(v,true);cache.clear();last.clear();bus.disconnect();master.disconnect()}
- return {play,playPrepared,close,sources:()=>voices.size,cached:()=>cache.size}
+ return {play,close,sources:()=>voices.size,cached:()=>cache.size}
 }
