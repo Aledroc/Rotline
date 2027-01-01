@@ -8,14 +8,16 @@ export const OPEN_INTERIOR_VERSION=2
 export const SEMANTIC_INTERIOR_VERSION=3
 export const COMPACT_INTERIOR_VERSION=4
 export const CONNECTED_INTERIOR_VERSION=5
-export const INTERIOR_VERSION=6
-export type InteriorVersion=1|2|3|4|5|6
-export const validInteriorVersion=(value:unknown):value is InteriorVersion=>value===LEGACY_INTERIOR_VERSION||value===OPEN_INTERIOR_VERSION||value===SEMANTIC_INTERIOR_VERSION||value===COMPACT_INTERIOR_VERSION||value===CONNECTED_INTERIOR_VERSION||value===INTERIOR_VERSION
-export const openInteriorVersion=(value:InteriorVersion|undefined)=>value===OPEN_INTERIOR_VERSION||value===SEMANTIC_INTERIOR_VERSION||value===COMPACT_INTERIOR_VERSION||value===CONNECTED_INTERIOR_VERSION||value===INTERIOR_VERSION
-export const semanticInteriorVersion=(value:InteriorVersion|undefined)=>value===SEMANTIC_INTERIOR_VERSION||value===COMPACT_INTERIOR_VERSION||value===CONNECTED_INTERIOR_VERSION||value===INTERIOR_VERSION
-export const compactInteriorVersion=(value:InteriorVersion|undefined)=>value===COMPACT_INTERIOR_VERSION||value===CONNECTED_INTERIOR_VERSION||value===INTERIOR_VERSION
-export const connectedInteriorVersion=(value:InteriorVersion|undefined)=>value===CONNECTED_INTERIOR_VERSION||value===INTERIOR_VERSION
-export const clinicalInterior=(d:Design)=>d.interiorVersion===INTERIOR_VERSION&&!d.reference&&d.plan.area>=300&&(d.plan.kind==='hospital'||d.program.kind==='hospital')
+export const CLINICAL_INTERIOR_VERSION=6
+export const INTERIOR_VERSION=7
+export type InteriorVersion=1|2|3|4|5|6|7
+export const validInteriorVersion=(value:unknown):value is InteriorVersion=>value===LEGACY_INTERIOR_VERSION||value===OPEN_INTERIOR_VERSION||value===SEMANTIC_INTERIOR_VERSION||value===COMPACT_INTERIOR_VERSION||value===CONNECTED_INTERIOR_VERSION||value===CLINICAL_INTERIOR_VERSION||value===INTERIOR_VERSION
+export const openInteriorVersion=(value:InteriorVersion|undefined)=>value===OPEN_INTERIOR_VERSION||value===SEMANTIC_INTERIOR_VERSION||value===COMPACT_INTERIOR_VERSION||value===CONNECTED_INTERIOR_VERSION||value===CLINICAL_INTERIOR_VERSION||value===INTERIOR_VERSION
+export const semanticInteriorVersion=(value:InteriorVersion|undefined)=>value===SEMANTIC_INTERIOR_VERSION||value===COMPACT_INTERIOR_VERSION||value===CONNECTED_INTERIOR_VERSION||value===CLINICAL_INTERIOR_VERSION||value===INTERIOR_VERSION
+export const compactInteriorVersion=(value:InteriorVersion|undefined)=>value===COMPACT_INTERIOR_VERSION||value===CONNECTED_INTERIOR_VERSION||value===CLINICAL_INTERIOR_VERSION||value===INTERIOR_VERSION
+export const connectedInteriorVersion=(value:InteriorVersion|undefined)=>value===CONNECTED_INTERIOR_VERSION||value===CLINICAL_INTERIOR_VERSION||value===INTERIOR_VERSION
+export const clinicalInterior=(d:Design)=>(d.interiorVersion===CLINICAL_INTERIOR_VERSION||d.interiorVersion===INTERIOR_VERSION)&&!d.reference&&d.plan.area>=300&&(d.plan.kind==='hospital'||d.program.kind==='hospital')
+export const policeInterior=(d:Design)=>d.interiorVersion===INTERIOR_VERSION&&!d.reference&&d.plan.area>=300&&d.program.kind==='police'
 export const internalWall=.10,externalWall=.18
 /** All rectangle bounds are local to the same building axes. Exterior shells stay in world metres. */
 export type Frame={origin:XY,right:XY,up:XY}

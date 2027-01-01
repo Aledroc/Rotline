@@ -14,7 +14,7 @@ import {personal,bodySlot,updateCarry} from '../inventory/actors.ts'
 import {issue,verify} from '../inventory/ledger.ts'
 import {playtest} from './playtest.mjs'
 
-const scene=buildScene(OSM[0].map.id),prior=sceneWithInteriors(scene,5),world=district(scene.map.header.id,scene);world.mobs=[];assert.equal(world.geo.interiors,6)
+const scene=sceneWithInteriors(buildScene(OSM[0].map.id),6),prior=sceneWithInteriors(scene,5),world=district(scene.map.header.id,scene);world.mobs=[];assert.equal(world.geo.interiors,6)
 const ids=[...Array(4)].map(()=>randomUUID())
 const floor=(s,k)=>floorOf(s,s.plans.get('osm/way/298497551@'+k+'/0/0'))
 const old=[0,1,2,3].map(k=>floor(prior,k)),now=[0,1,2,3].map(k=>floor(scene,k))

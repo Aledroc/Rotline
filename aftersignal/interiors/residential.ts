@@ -1,8 +1,8 @@
 import {between,distance,stream,touches,type Bounds,type XY} from '../worldgen/spatial.ts'
 import {distance2,inShape} from '../worldgen/shape.ts'
 import {reserved} from './design.ts'
-import {below,box,boxHit,centre,depth,enclosed,grid,inward,insideSegment,width} from './geometry.ts'
-import {connectedInteriorVersion,clinicalInterior,type Design,type Interior} from './model.ts'
+import {below,box,boxHit,centre,depth,enclosed,grid,inward,insideSegment,width,local,mid} from './geometry.ts'
+import {connectedInteriorVersion,clinicalInterior,policeInterior,type Design,type Interior} from './model.ts'
 import type {Bay} from './rooms.ts'
 import type {OpenProgram} from './open-program.ts'
 import type {RoomKind} from './presets.ts'
@@ -25,8 +25,8 @@ function doorAt(d:Design,f:Interior,b:Bounds,side:number,rooms:Bay[]){
  const y=side>0?b.bottom:b.top
  for(const ratio of [.5,.3,.7,.2,.8]){
   const x=grid(b.left+width(b)*ratio),inside={x,y:y+side*.8},outside={x,y:y-side*.8}
-  if(x<b.left+.70||x>b.right-.70)continue
-  const sweep=doorSweep(b,side,x,clinicalInterior(d))
+  if(x<b.left+(policeInterior(d)?.85:.70)||x>b.right-(policeInterior(d)?.85:.70))continue
+  const sweep=doorSweep(b,side,x,clinicalInterior(d)||policeInterior(d))
   if(!enclosed(d.outline,sweep,.10)||!inShape(inside,d.outline.shape)||!inShape(outside,d.outline.shape))continue
   if(rooms.some(v=>!v.open&&overlap(sweep,v.bounds))||f.fixtures.some(v=>touches(sweep,v.bounds,.05)||touches(sweep,v.approach)))continue
   return {x,sweep}
@@ -117,16 +117,23 @@ function circulation(d:Design,f:Interior,rooms:Bay[],keep=false):Interior['hallR
 const clinicalDimensions:Partial<Record<RoomKind,Pair[]>>={
  ward:[[9,8],[8,6.5],[6.5,5.75],[5.5,5]],exam:[[6.5,5.5],[5,4.5],[4.5,4]],treatment:[[7,6],[6,5],[4.5,4]],post:[[5.5,5],[4.5,4],[4,3.75]],linen:[[5.5,4.5],[4.5,4],[3.75,3.5]],bath:[[5,4.5],[4.5,4],[3.75,3.5]],service:[[6.5,5.5],[5,4.5],[4.5,4]],break:[[6,5],[5,4.5],[4,4]],waiting:[[8,6],[6,5],[4.5,4]],sterile:[[6,5],[5,4.5],[4,4]],medical:[[7,6],[6,5],[5,4.5]]
 }
-function findRoom(d:Design,f:Interior,rooms:Bay[],kind:RoomKind,cap:number,attempt:number,open=false):Candidate|undefined{
- const complete=connectedInteriorVersion(d.interiorVersion),clinical=clinicalInterior(d),shell=d.outline,b=shell.bounds,large=d.plan.area>=250
- const step=Math.max(.5,inward(Math.max(width(b),depth(b))/(clinical?24:32)))
+const policeDimensions:Partial<Record<RoomKind,Pair[]>>={
+ duty:[[8,7],[7,6],[5.5,4.75]],office:[[7,6],[6,5],[5,4.5]],dispatch:[[7,6],[6,5],[4.75,4.5]],
+ archive:[[7,6],[6,5],[5,4.5]],vault:[[6,5],[5,4.5],[4.5,4]],changing:[[7,6],[6,5],[5,4.5]],
+ property:[[8,6.5],[7,5.5],[5.5,4.5]],break:[[7,6],[6,5],[4.5,4]],bath:[[5,4.5],[4.5,4],[3.75,3.5]],
+ counter:[[8,7],[7,6],[5.5,5]],groceries:[[7,6],[6,5],[5,4.5]],waiting:[[8,7],[7,6],[6,4.5]],stock:[[7,6],[6,5],[4.5,4]],
+ study:[[6,5],[5,4.5],[4.5,4]],court:[[6,5],[5,4.5],[4.5,4]]
+}
+function findRoom(d:Design,f:Interior,rooms:Bay[],kind:RoomKind,cap:number,attempt:number,open=false,preferred?:XY,maxDistance?:number):Candidate|undefined{
+ const complete=connectedInteriorVersion(d.interiorVersion),clinical=clinicalInterior(d),police=policeInterior(d),shell=d.outline,b=shell.bounds,large=d.plan.area>=250
+ const step=Math.max(.5,inward(Math.max(width(b),depth(b))/(clinical||police?24:32)))
  const vertices=shell.shape.flat().slice(0,128)
  const xs=vertices.map(v=>v[0]),ys=vertices.map(v=>v[1])
  const prevX=rooms.flatMap(v=>[v.bounds.left,v.bounds.right]),prevY=rooms.flatMap(v=>[v.bounds.bottom,v.bounds.top])
  const entry=d.points.main??centre(b)
- const ranked:Candidate[]=[],random=complete?stream(d.seed,clinical?'clinical-shape-v6':'residential-shape-v5',d.plan.id,kind):undefined;let examined=0
- const base=clinical?(clinicalDimensions[kind]??clinicalDimensions.service!).flatMap(([w,h])=>w===h?[[w,h] as Pair]:[[w,h],[h,w]] as Pair[]):dimensions(kind,large,attempt),variants:Pair[]=complete?base.flatMap(([w,h])=>{const width=grid(w+(random!()<.5?-.25:.25)),height=grid(h+(random!()<.5?-.25:.25));return width>=2.75&&height>=2.75?[[width,height] as Pair,[w,h] as Pair]:[[w,h] as Pair]}):base
- const limit=clinical?20:complete?40:24
+ const ranked:Candidate[]=[],random=complete?stream(d.seed,clinical?'clinical-shape-v6':police?'police-shape-v7':'residential-shape-v5',d.plan.id,kind):undefined;let examined=0
+ const base=clinical||police?(clinical?(clinicalDimensions[kind]??clinicalDimensions.service!):(policeDimensions[kind]??policeDimensions.office!)).flatMap(([w,h])=>w===h?[[w,h] as Pair]:[[w,h],[h,w]] as Pair[]):dimensions(kind,large,attempt),variants:Pair[]=complete?base.flatMap(([w,h])=>{const width=grid(w+(random!()<.5?-.25:.25)),height=grid(h+(random!()<.5?-.25:.25));return width>=2.75&&height>=2.75?[[width,height] as Pair,[w,h] as Pair]:[[w,h] as Pair]}):base
+ const limit=clinical?20:police?28:complete?40:24
  for(const [w,h] of variants){
   if(w*h>cap+.01)continue
   const x0=positions(b.left+.108,b.right-.108,w,xs,prevX,step),y0=positions(b.bottom+.108,b.top-.108,h,ys,prevY,step)
@@ -134,12 +141,13 @@ function findRoom(d:Design,f:Interior,rooms:Bay[],kind:RoomKind,cap:number,attem
   placements: for(const x of x0)for(const y of y0){
    if(++examined>22000)break placements
    const q=box(x,y,x+w,y+h)
-   if(clinical&&f.spine&&touches(q,f.spine,.15)||rooms.some(v=>roomConflict(q,v,open,clinical))||!enclosed(shell,q,.105)||reserved(d,q,.12)||
+   if(clinical&&f.spine&&touches(q,f.spine,.15)||rooms.some(v=>roomConflict(q,v,open,clinical||police))||!enclosed(shell,q,.105)||reserved(d,q,.12)||
     f.fixtures.some(v=>touches(v.bounds,q,.12)||touches(v.approach,q,.12)))continue
-   const c=centre(q),boundary=(q:XY)=>Math.sqrt(Math.min(...shell.edges.map(e=>distance2(q,e.a,e.b))))
+   const c=centre(q);if(police&&preferred&&maxDistance!==undefined&&distance(c,preferred)>maxDistance)continue
+   const boundary=(q:XY)=>Math.sqrt(Math.min(...shell.edges.map(e=>distance2(q,e.a,e.b))))
    const near=Math.min(boundary({x:c.x,y:q.bottom}),boundary({x:c.x,y:q.top}),boundary({x:q.left,y:c.y}),boundary({x:q.right,y:c.y}))
    const adjacent=rooms.some(v=>!v.open&&(Math.abs(v.bounds.left-q.right)<.02||Math.abs(v.bounds.right-q.left)<.02)&&Math.min(v.bounds.top,q.top)-Math.max(v.bounds.bottom,q.bottom)>h*.4)
-   const privacy=kind==='bedroom'||kind==='bath'||kind==='study'
+   const privacy=kind==='bedroom'||kind==='bath'||kind==='study'||police&&['vault','archive','property','changing','break','dispatch'].includes(kind)
    for(const side of open?[1]:[1,-1]){
     const door=open?undefined:doorAt(d,f,q,side,rooms)
     if(!open&&!door)continue
@@ -149,7 +157,7 @@ function findRoom(d:Design,f:Interior,rooms:Bay[],kind:RoomKind,cap:number,attem
     const facing=boundary({x:c.x,y:front})-boundary({x:c.x,y:back})
     const score=target*(attempt<3?.13:attempt<6?.04:-.08)+(near<.75?2.8:near<1.1?-.7:0)+(adjacent?1.5:0)+
       (open?0:Math.min(3,Math.max(-3,facing))*.42)+(privacy?1:-.5)*distance(c,entry)*.067+
-      (attempt%2?c.x:-c.x)*.012+(random?(random()-.5)*1.1:0)+(clinical&&f.spine?Math.min(16,Math.abs(c.y-centre(f.spine).y))*.25:0)
+      (attempt%2?c.x:-c.x)*.012+(random?(random()-.5)*1.1:0)+(clinical&&f.spine?Math.min(16,Math.abs(c.y-centre(f.spine).y))*.25:0)+(police&&preferred?-distance(c,preferred)*.48:0)
     if(ranked.length<limit||score>ranked.at(-1)!.score){
      ranked.push({score,bay:{bounds:q,side,door:door?.x??0,kind,...(open?{open:true as const}:{})}});ranked.sort((a,b)=>b.score-a.score);if(ranked.length>limit)ranked.pop()
     }
@@ -218,6 +226,40 @@ export function clinicalBranchRooms(d:Design,f:Interior,initial:Bay[],attempt:nu
   if(!candidate)continue
   rooms.push(candidate.bay);available-=area(candidate.bay.bounds)
  }
+ f.hallRoutes=circulation(d,f,rooms,true)
+ return rooms
+}
+
+/** V7 large mapped police: one continuous circulation network through the
+ * actual footprint, distinct compact work/service rooms, and actual other
+ * tenant near its recorded frontage. Keep the existing key/door/furniture
+ * ledger and exterior entries; no generic utility bays or new stock system. */
+export function policeBranchRooms(d:Design,f:Interior,attempt:number):Bay[]{
+ const rooms:Bay[]=[],total=d.plan.area,p=d.program
+ let available=total*(attempt<3?.69:attempt<6?.61:.56)
+ const frontage=(id?:string)=>{const e=id&&d.plan.walls.find(v=>v.id===id);return e?local(d.frame,mid(e)):undefined}
+ const entry=frontage(d.plan.uses.find(v=>v.kind==='police')?.frontage)??d.points.main??centre(d.outline.bounds)
+ function add(kind:RoomKind,open=false,preferred?:XY,ref?:string,maxDistance?:number){
+  if(rooms.length>=18||available<12)return false
+  const found=findRoom(d,f,rooms,kind,available,attempt,open,preferred,maxDistance)
+  if(!found)return false
+  if(ref)found.bay.ref=ref
+  rooms.push(found.bay);available-=area(found.bay.bounds);return true
+ }
+ // Genuine mapped secondary use must own its room rather than disappearing
+ // into a generic information counter. Reuse its exact ref and module.
+ for(const tenant of p.uses)if(!add(tenant.room,false,frontage(tenant.frontage),tenant.ref))f.unplaced.push(tenant.ref)
+ const required:RoomKind[]=['duty','office','archive',...(p.secure?['vault' as const]:[]),'changing','property','dispatch','break','bath']
+ for(const kind of required)add(kind,false,kind==='duty'?entry:undefined)
+ // The public waiting room belongs near the actual mapped approach; other
+ // real work/storage roles can fill wide usable wings. No corridors as rooms.
+ add('waiting',true,entry)
+ const shop=p.uses.find(t=>['convenience','shop','supermarket'].includes(t.kind)),shopRoom=shop&&rooms.find(r=>r.ref===shop.ref)
+ // A real shop tenant can also have one nearby open display, using the
+ // same actual business (no new fictitious tenant, no duplicate till).
+ if(shopRoom)add('groceries',true,centre(shopRoom.bounds),undefined,12)
+ const extra:RoomKind[]=['office','study','office','stock','dispatch','break']
+ for(const kind of extra){if(available<18||rooms.length>=16)break;add(kind)}
  f.hallRoutes=circulation(d,f,rooms,true)
  return rooms
 }

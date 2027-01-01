@@ -9,7 +9,7 @@ import {prepareBuilding,validationError,zoneAt} from '../interiors/layout.ts'
 import {floorCoverage} from '../interiors/coverage.ts'
 import {interiorPath,pass} from '../interiors/navigation.ts'
 import {width,depth,enclosed,world} from '../interiors/geometry.ts'
-import {INTERIOR_VERSION,CONNECTED_INTERIOR_VERSION} from '../interiors/model.ts'
+import {CLINICAL_INTERIOR_VERSION,CONNECTED_INTERIOR_VERSION} from '../interiors/model.ts'
 const digest=(v:unknown)=>createHash('sha256').update(JSON.stringify(v)).digest('hex')
 // Exact accepted V5 from main 6ca69ea, prior to any clinical changes.
 const pinned:Record<string,string>={
@@ -39,7 +39,7 @@ const context={seed:raw.header.seed,home:raw.places[0].plan,clinic:raw.places[4]
 const families=new Set(packed.filter(p=>p.id in pinned).map(p=>p.building)),groups=Map.groupBy(packed.filter(p=>families.has(p.building)).map(inflatePlan),p=>p.building)
 
 test('Actual hospital V6: clinical branches + physical cart doors, 19 exact V5 and 15 unchanged nonclinical V6 layouts',()=>{
- assert.equal(INTERIOR_VERSION,6);assert.equal(CONNECTED_INTERIOR_VERSION,5)
+ assert.equal(CLINICAL_INTERIOR_VERSION,6);assert.equal(CONNECTED_INTERIOR_VERSION,5)
  let clinical=0,unchanged=0,priorOrphan=0,newOrphan=0
  const kits=new Set<string>(),rooms=new Set<string>()
  for(const plans of groups.values()){

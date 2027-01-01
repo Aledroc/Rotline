@@ -5,8 +5,8 @@ import {box,boxInside,centre,depth,enclosed,grid,inward,below,local,mid,width,wo
 import type {Design,Interior,Partition,Zone} from './model.ts'
 import {modules,type RoomKind} from './presets.ts'
 import {openProgram,type OpenProgram} from './open-program.ts'
-import {compactInteriorVersion,openInteriorVersion,clinicalInterior} from './model.ts'
-import {residentialRooms,clinicalBranchRooms} from './residential.ts'
+import {compactInteriorVersion,openInteriorVersion,clinicalInterior,policeInterior} from './model.ts'
+import {residentialRooms,clinicalBranchRooms,policeBranchRooms} from './residential.ts'
 
 export type Bay={bounds:Bounds,side:number,door:number,kind?:RoomKind,extra?:number,ref?:string,open?:true}
 const point=(x:number,y:number)=>({x,y})
@@ -239,6 +239,7 @@ export function divide(d:Design,f:Interior,attempt:number):Bay[]{
   f.unplaced.push(...p.uses.map(u=>u.ref))
   return []
  }
+ if(policeInterior(d))return policeBranchRooms(d,f,attempt)
  const rect=nearFacade(d)
  const available=width(b)-(rect?0:.5)
  const rand=stream(d.seed,'partitions',d.plan.id,attempt)
@@ -347,7 +348,7 @@ export function partition(d:Design,f:Interior,bays:Bay[]){
   if(Math.abs(l-b.left)>.025)vertical(f,z,l,bot,top)
   if(Math.abs(u-b.right)>.025)vertical(f,z,u,bot,top)
   if(Math.abs(back-(s>0?b.top:b.bottom))>.025)add(f,z,point(l,back),point(u,back),'inside')
-  const w=d.program.vehicle||d.reference?1.2:.9
+  const w=d.program.vehicle||d.reference||policeInterior(d)?1.2:.9
   let p=l
   const glass=kind==='duty'
   for(const x of [slot.door,...(slot.extra?[slot.extra]:[])]){
