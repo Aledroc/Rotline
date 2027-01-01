@@ -16,6 +16,15 @@ type Joint={hip:Pair,chest:Pair,head:Pair,shoulder:Pair[],elbow:Pair[],hand:Pair
 type Surface=CanvasRenderingContext2D|OffscreenCanvasRenderingContext2D
 const TAU=Math.PI*2,ink='#1b282c',skin='#b3aa8d',shadowSkin='#7b806b',hair='#443e39'
 const cacheMax=256,cell=64,density=2,pivotX=32,pivotY=51
+// Screen-metre envelope of the ORIGINAL active body tile, ground shadow
+// and actual caller ring. A 2-device-pixel AA margin is added by the gate.
+export const activeSpriteEnvelope={left:-2.1,right:2.1,top:-3,bottom:1} as const
+export function activeSpriteTouchesViewport(x:number,y:number,k:number,W:number,H:number){
+ if(!Number.isFinite(x+y+k+W+H)||k<=0||W<=0||H<=0)return true
+ const b=activeSpriteEnvelope,m=2
+ return x+b.right*k+m>=0&&x+b.left*k-m<=W&&y+b.bottom*k+m>=0&&y+b.top*k-m<=H
+}
+
 const style:Record<Form,[string,string,string,number,number]>={
  ordinary:['#766759','#ab9575','#49504a',0,1],
  fresh:['#9c5946','#c58362','#384447',1,.84],
@@ -379,4 +388,21 @@ export function proveNativePhasePixels(){
    comparisons++;covered.forms.add(form);covered.outfits.add(shape.outfit);covered.wounds.add(wound);covered.ground.add(ground);covered.reach.add(reach);covered.private.add(privacy);covered.attack.add(attack);covered.scar.add(scar)
   }
  return {same:true,comparisons,pixels,coverage:Object.fromEntries(Object.entries(covered).map(([k,v])=>[k,v.size]))}
+}
+
+/** Focused exact envelope proof for every original native joint state.
+ * Ink body and mask are clipped by the actual 64 artwork-pixel tile;
+ * only the real shadow/caller arc can extend beyond its bitmap. */
+export function proveActiveSpriteEnvelope(){
+ let left=-pivotX/20,right=(cell-pivotX)/20,top=-pivotY/20,bottom=(cell-pivotY)/20,poses=0
+ for(const form of Object.keys(style) as Form[]){
+  const shape=kit({form,appearanceForm:form,x:0,y:0,hp:100,cool:0},0)
+  for(let dir=0;dir<8;dir++)for(let phase=0;phase<8;phase++)for(let gait=0;gait<3;gait++)
+   for(let ground=0;ground<5;ground++)for(let reach=0;reach<4;reach++)for(const call of [false,true]){
+    const p={shape,dir,phase,gait,ground,reach,call,attack:false,wound:0,private:false},shadowX=((form==='heavy'?9:7)+ground)/20,shadowY=(3.3+ground*.25)/20;poses++
+    left=Math.min(left,-shadowX);right=Math.max(right,shadowX);top=Math.min(top,-shadowY);bottom=Math.max(bottom,shadowY)
+    if(call){const [x,y]=joints(p).head,r=7.8+1.15/2;left=Math.min(left,(x-r)/20);right=Math.max(right,(x+r)/20);top=Math.min(top,(y-r)/20);bottom=Math.max(bottom,(y+r)/20)}
+   }
+ }
+ return {left,right,top,bottom,poses}
 }

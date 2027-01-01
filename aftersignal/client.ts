@@ -101,7 +101,7 @@ import {roadHeadlightRead,roadLampSides,roadHeadlightStrength} from './worldgen/
 import {makeRoadHeadlightArt,makeVehicleHeadlightArt} from './worldgen/road-headlight-art.ts'
 import {outlinePath,orientedBox} from './worldgen/shape.ts'
 import {corners,world as interiorWorld} from './interiors/geometry.ts'
-import {infectedRenderer} from './infected/art.ts'
+import {infectedRenderer,activeSpriteTouchesViewport} from './infected/art.ts'
 import {shotClear} from './combat/raycast.ts'
 import type {HitZone} from './infected/body.ts'
 // Explicit archive keys include the empty string. New profiles start on a bundled real map even offline.
@@ -151,6 +151,7 @@ let showMap=false,showFloor=false
 const visuals=visualHistory()
 const presentationProfile=new URLSearchParams(location.search)
 const legacyPhaseCache=presentationProfile.has('profile')&&presentationProfile.get('phaseCache')==='legacy'
+const legacyActiveViewport=presentationProfile.has('profile')&&presentationProfile.get('viewportCull')==='legacy'
 const infectedArt=infectedRenderer(!presentationProfile.has('profile')||presentationProfile.get('tilePool')!=='0',presentationProfile.has('profile'),!legacyPhaseCache)
 const vehicleActorArt=vehicleActorCompositor(undefined,presentationProfile.has('profile'))
 let corpseVisuals:CorpseVisual[]=[]
@@ -982,6 +983,7 @@ function paintPresentation(updateHud:boolean){
   const infected=infectedArt.activeStats()
   performance.mark('rotline.infectedTiles',{detail:{...infected,drawn:infected.painted-paintedBefore}})
   if(performance.getEntriesByName('rotline.infectedTiles').length>3000)performance.clearMarks('rotline.infectedTiles')
+  if(performance.getEntriesByName('rotline.infectedViewport').length>3000)performance.clearMarks('rotline.infectedViewport')
   const p=w.players[id]
   if(predictionEnabled&&shownOrigin&&(grantPrediction?!!w.motionGrant:!!localVisualMotion)&&Math.hypot(shownOrigin.x-p.x,shownOrigin.y-p.y)>.001){
    performance.mark('rotline.predicted',{detail:{x:shownOrigin.x,y:shownOrigin.y,authoritativeX:p.x,authoritativeY:p.y,ack:w.inputAck,seq:controlSeq,tick:w.t,motion:localVisualMotion,grant:!!w.motionGrant}})
@@ -1359,11 +1361,23 @@ function drawFrame(updateHud:boolean){
   const body=(g:CanvasRenderingContext2D)=>paintPerson(g,x,y,k*1.225*1.75,rescueLook,rescueClothes,{turn,time:w.t*.05,step:m.step,walk:Math.min(1,m.pace/rescueSpeed),crouch:m.crouch})
   addVehicleActorMask(vehicleActorLayers,rescue,x,y,k*.9,body);queue(rescue,()=>{const hidden=roofDepth.draw(c,actorRoofProjection(x,y,k),()=>{oval(x,y,k*.7,k*.28,'#10191788');body(c)});if(!hidden&&(dist(p,rescue)<3.8||keys.has('AltLeft')))label(x,y-k*2.35,(rescue.found?'Искра':'Выживший')+' · '+rescueActivity(rescue),'#e1d3aa')})
  }
+ let activeEligible=0,activeOffscreen=0
+ // Scene projection uses actual backing pixels. If a browser/context ever
+ // supplies a different transform (e.g. DPR scaling), conservatively draw
+ // the old path rather than assume CSS coordinates match the raster.
+ const nativeViewport=typeof c.getTransform==='function'&&c.getTransform().isIdentity===true
  for(const z of w.mobs)if(dist(p,z)<rad&&visualVisible(z)){
   const [x,y]=actorXY(z)
+  const outside=nativeViewport&&!activeSpriteTouchesViewport(x,y,k,c.canvas.width,c.canvas.height)
+  if(profile){activeEligible++;activeOffscreen+=Number(outside)}
+  // A wholly clipped native tile, shadow and caller ring have zero visible
+  // pixels; their vehicle silhouette mask cannot affect the visible raster.
+  // Never cull a partial overlap, observation/history, hit or AI state.
+  if(outside&&!legacyActiveViewport)continue
   addVehicleActorMask(vehicleActorLayers,z,x,y,k*1.15,g=>infectedArt.paintMask(g,z,x,y,k,w.t,angle,health.privacy()))
   queue(z,()=>roofDepth.draw(c,actorRoofProjection(x,y,k,z.form==='crawling'),()=>infectedArt.paint(c,z,x,y,k,w.t,angle,health.privacy())))
  }
+ if(profile)performance.mark('rotline.infectedViewport',{detail:{eligible:activeEligible,offscreen:activeOffscreen,legacy:legacyActiveViewport}})
  for(const [key,a] of Object.entries(w.players))if(key!==id&&(a.online||a.vital.down)&&!inAnyVehicle(w,key)&&visualVisible(a))survivor(key)
  if(!inAnyVehicle(w,id)&&p.online)survivor(id)
  for(const hero of Object.values(w.players))if(hero.online&&hero.carry?.cart&&visualVisible(hero)){
