@@ -473,7 +473,7 @@ export function furnishPartitioned(d:Design,f:Interior){
  const essential:Partial<Record<RoomKind,FixtureKind[]>>={bedroom:['cot'],living:['couch'],kitchen:['sink','table'],dining:['table'],study:['desk'],bath:['sink'],utility:['basket'],reception:['desk'],waiting:['bench'],staff:['locker'],meeting:['table'],office:['desk'],records:['desk'],break:['table'],server:['fuse'],archive:['files']}
  for(const z of f.zones.slice(1)){
   const kind=z.kind as RoomKind,a=width(z.bounds)*depth(z.bounds);if(kind==='landing')continue
-  const kit=[...(native[kind]??modules[kind].objects)],must=z.label==='Гостевая зона'?[]:z.label==='Уборочная'?['sink']:essential[kind]??[]
+  const kit=[...(native[kind]??modules[kind].objects)],must:FixtureKind[]=z.label==='Гостевая зона'?[]:z.label==='Уборочная'?['sink']:essential[kind]??[]
   if(z.label==='Прихожая')kit.splice(0,kit.length,'hooks','bench')
   if(kind==='bath'&&f.program.kind==='office')kit.splice(0,kit.length,'sink','bench','locker')
   if(z.label==='Уборочная')kit.splice(0,kit.length,'sink','basket','shelf')
