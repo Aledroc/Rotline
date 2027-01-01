@@ -1,3 +1,4 @@
+import type {CargoRepairView} from './cargo-damage-service.ts'
 import type {TowLink} from '../worldgen/tow-state.ts'
 import type {HardwareView} from './wheel-hardware-service.ts'
 import type {WheelHardware} from '../worldgen/wheel-hardware-state.ts'
@@ -46,7 +47,7 @@ export type Thing=Bin & {
 export type RootKind='pocket'|'belt'|'body'|'hands'|'loaded'|'sling'|'overflow'|'site'|'ground'|'furniture'|
  'remains'|'stock'|'installed'|'vehicle'|'fridge'|'shipment'|'market'|'bed'
 export type Root=Bin & {
- kind:RootKind,label:string,capacityMl:number,lengthMm:number,maxLoadG:number,owner?:string,
+ kind:RootKind,label:string,capacityMl:number,lengthMm:number,maxLoadG:number,owner?:string,cargoBlocked?:number,
  where?:Position,object?:string,slot?:string,opened?:boolean,open?:boolean,cold?:number,
  searchMs?:number,unavailable?:boolean,profile?:string,misses?:number[],tableVersion?:number,lastCold?:number,
  infectedCorpse?:CorpseLook,rain?:RainCatchment,tentYaw?:number,bedYaw?:number
@@ -92,7 +93,7 @@ export type GroundItem=Position & {id:string,definitionId:string,count:number,ca
 export type InventoryView={
  sizes:Record<string,{massG:number,volumeMl:number,useMs?:number,info?:string[]}>,rev:number,roots:Root[],items:Thing[],near:GroundItem[],carry:Carry,personal:string[],money:number,
  quotes?:Record<string,{value:number,buy:boolean}>,trader?:number,
- workshop?:VanWorkshopView,roadShock?:ShockServiceView,vanShock?:ShockServiceView,vanBrake?:VanBrakeView,vanWheel?:VanWheelView,vanHardware?:HardwareView,roadHardware?:HardwareView,roadMuffler?:MufflerServiceView,vanMuffler?:MufflerServiceView,roadService?:RoadElectricalServiceView,roadWheel?:RoadWheelServiceView,roadWindow?:RoadWindowServiceView,roadFrontGlass?:RoadFrontGlassServiceView,roadRearGlass?:RoadRearGlassServiceView,roadHeadlight?:RoadHeadlightServiceView,vanHeadlight?:VanHeadlightServiceView,craftHeat?:boolean,work?:{start:number,until:number,label:string,commandId:string},pinned:string[],alerts:string[],
+ workshop?:VanWorkshopView,cargoRepair?:CargoRepairView,roadShock?:ShockServiceView,vanShock?:ShockServiceView,vanBrake?:VanBrakeView,vanWheel?:VanWheelView,vanHardware?:HardwareView,roadHardware?:HardwareView,roadMuffler?:MufflerServiceView,vanMuffler?:MufflerServiceView,roadService?:RoadElectricalServiceView,roadWheel?:RoadWheelServiceView,roadWindow?:RoadWindowServiceView,roadFrontGlass?:RoadFrontGlassServiceView,roadRearGlass?:RoadRearGlassServiceView,roadHeadlight?:RoadHeadlightServiceView,vanHeadlight?:VanHeadlightServiceView,craftHeat?:boolean,work?:{start:number,until:number,label:string,commandId:string},pinned:string[],alerts:string[],
  contacts:{id:string,rev:number,label:string,ms:number,reason?:string,section?:number,break?:boolean,vehicle?:true}[]
 }
 

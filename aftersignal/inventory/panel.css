@@ -318,3 +318,5 @@ body.large #kit[data-mode=craft] .info{height:min(400px,60vh)}
 /* A deliberate field action menu must be reachable over a pinned rail. The
    ordinary HUD stays below the inventory and the full modal remains above. */
 body.inventoryDock #hud #actions,body.inventoryDock #hud #reloadChoices{z-index:16}
+
+#kit .cargo-block-warning{font:600 10px/1.3 Arial;color:#e3b681;background:#362f26b8;border-left:2px solid #c59460;padding:4px 5px;margin:2px 0;overflow-wrap:anywhere}

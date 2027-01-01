@@ -1,3 +1,4 @@
+import {cargoUsableVolume,validCargoBlock} from './cargo-volume.ts'
 import {validTowLedger} from '../worldgen/tow-state.ts'
 import {validSpareCondition} from '../worldgen/wheel-hardware-state.ts'
 import {validRoadHardware,validVanHardware} from '../worldgen/wheel-hardware.ts'
@@ -179,6 +180,9 @@ export function move(s:Ledger,v:Thing,dest:Root|Thing,count=v.count,options:Allo
  const end=chain.at(-1) as Root
  const left=!end.owner&&!!rootOf(s,src).owner
  const before=end.owner?load(s,end.owner):0
+ // A deformed actual cargo root remains valid up to its original physical
+ // capacity, but a new deposit may not increase an over-usable load.
+ const cargoBefore=end.cargoBlocked?used(s,end):0
  const partial=count!==v.count,index=src.contents.indexOf(v.id),oldSlot=v.slot
  const changed=partial?{...v,id:'i'+(++s.serial).toString(36),contents:[],rev:0,count}:v
  if(partial){s.items[changed.id]=changed;v.count-=count}
@@ -187,7 +191,7 @@ export function move(s:Ledger,v:Thing,dest:Root|Thing,count=v.count,options:Allo
  const roots=end.owner?personalRoots(s,end.owner):[]
  const occupied=roots.some(r=>r.kind==='body'&&children(s,r).some(x=>x.definitionId==='carry_12'))&&
   roots.some(r=>r.kind==='hands'&&children(s,r).reduce((a,v)=>a+pickupHands(v),0)>1)
- const error=chain.map(b=>limits(s,b)).find(Boolean)||(occupied?'NEED_HANDS':'')
+ const error=chain.map(b=>limits(s,b)).find(Boolean)||(end.cargoBlocked&&used(s,end)>Math.max(cargoBefore,cargoUsableVolume(end))?'CARGO_BLOCKED':'')||(occupied?'NEED_HANDS':'')
  const after=end.owner?load(s,end.owner):0
  const code=error||(after>before&&after>(options.limit??gramLimit)?'OVERLOAD':'')
  if(code||options.preview){
@@ -280,6 +284,7 @@ export function verify(s:Ledger){
     !Number.isFinite(f.tempC)||!valid(f.warm)||!valid(f.quality)||f.quality>100))throw Error('Жидкость '+id)
   }else{
    if(![b.capacityMl,b.lengthMm,b.maxLoadG].every(integer))throw Error('Ёмкость '+id)
+   if(!validCargoBlock(b))throw Error('Повреждён грузовой отсек '+id)
    if(b.bedYaw!==undefined){const rows=children(s,b);if(!Number.isFinite(b.bedYaw)||b.kind!=='ground'||b.object!=='portable-bed'||!b.where||b.where.track||!rows[0]||!isBedBase(rows[0].definitionId)||rows.length>3||rows.some((v,i)=>!v||v.bound!=='deployed-bed'||i>0&&!isBedAccessory(v.definitionId))||new Set(rows.map(v=>v.definitionId)).size!==rows.length)throw Error('Разложенная постель '+id)}
    if(b.tentYaw!==undefined){const v=s.items[b.contents[0]];if(!Number.isFinite(b.tentYaw)||b.kind!=='ground'||b.object!=='camp-shelter'||!b.where||b.where.level||b.where.track||b.contents.length!==1||v?.definitionId!=='camp_01'||v?.bound!=='deployed-tent')throw Error('Развёрнутая палатка '+id)}
    if(b.rain){const r=b.rain,v=s.items[b.contents[0]];if(b.kind!=='ground'||b.object!=='rain-collector'||!b.where||b.contents.length!==1||v?.definitionId!=='camp_07'||!integer(r.sampled)||!integer(r.published)||r.published>r.sampled||!valid(r.pending)||r.pending>10000)throw Error('Дождевое ведро '+id)}

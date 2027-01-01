@@ -1,3 +1,4 @@
+import {cargoRepairOption,repairCargoVolume} from './cargo-damage-service.ts'
 import {attachTow} from './tow-service.ts'
 import {towCoupleOption} from '../worldgen/towing.ts'
 import {serviceHardware,wheelHardwareOption} from './wheel-hardware-service.ts'
@@ -87,6 +88,7 @@ export function applyItem(w:World,id:string,v:Thing,other:Thing|undefined,c:Requ
  if(shockOption(c.option)){const code=serviceShock(w,id,v,c.option);return {code,message:code?undefined:'Конкретный амортизатор заменён'}}
  if(mufflerOption(c.option)){const code=serviceMuffler(w,id,v,c.option);return {code,message:code?undefined:'Конкретный глушитель заменён'}}
  if(fuelLineOption(c.option)){const code=serviceFuelLine(w,id,v,c.option);return {code,message:code?undefined:'Топливная линия герметична · израсходованы трубка и крепёж'}}
+ if(cargoRepairOption(c.option)){const code=repairCargoVolume(w,id,v,c.option);return {code,message:code?undefined:'Грузовой отсек восстановлен · вещи сохранены'}}
  if(roadBodyOption(c.option)){const code=serviceRoadBody(w,id,v,c.option);return {code,message:code?undefined:'Кузов восстановлен · израсходован металл и крепёж'}}
  if(roadOilOption(c.option)){const code=serviceRoadOil(w,id,v,c.option);return {code,message:code?undefined:'Система смазки автомобиля обслужена'}}
  if(roadCoolingOption(c.option)){const code=serviceRoadCooling(w,id,v,c.option);return {code,message:code?undefined:'Система охлаждения автомобиля обслужена'}}

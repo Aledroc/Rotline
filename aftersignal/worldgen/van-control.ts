@@ -1,3 +1,4 @@
+import {impactCargoRear} from '../inventory/cargo-damage.ts'
 import {clearVehicleBelt,beltExitReason} from './vehicle-belts.ts'
 import {solidOccupantLoss,vehicleOccupantLoss,impactOccupants} from './vehicle-occupant-impact.ts'
 import {vehicleTraction} from './vehicle-traction.ts'
@@ -74,7 +75,7 @@ export function driveVan(w:World,id:string,d:Point&{resist?:boolean},tiles:Regio
  const next=advanceVan(van,towInput(d,normalizeYaw(van.yaw),!!tow),(from,to)=>{const a=surface(scene,w,from,to,tiles,collided,tow?.follow.id);if(!a||tow&&!tow.step(from,{...to,level:a.level,track:a.track}))return;return a},tow?Math.min(limit,towSpeedCap):limit,hz,brakeFactor(w),w.geo&&w.store?energy=>wearBrakes(w.store!,energy):undefined,vanPhysics,handling,traction,!!d.resist)
  Object.assign(van,next);if(tow)tow.finish(van.speed??0);Object.assign(p,position(next));syncVanPassengers(w)
  if(impact>=3)impactVanFront(w,impact,frontSolid)
- if(impact<=-3)impactVanExhaust(w,impact,rearSolid)
+ if(impact<=-3){impactVanExhaust(w,impact,rearSolid);impactCargoRear(w,undefined,impact,rearSolid)}
  if(Math.abs(impact)>6)impactShocks(w,shocks,'van/installed',impact,frontSolid,rearSolid)
  impactTyreCorners(w,scene,tyreImpact)
  if(occupantLoss>6)impactOccupants(w,undefined,occupantLoss)
