@@ -36,14 +36,19 @@ jobs:
           if ! probe; then npx playwright install-deps chromium; probe; fi
       - name: Scenario 1 - build
         run: npm run build
-      - name: Scenario 2 - focused accepted steering and bounded ground contact semantics
-        run: node --test tests/vehicle-steering-art.test.ts tests/vehicle-treads.test.ts
-      - name: Scenario 3 - actual Chromium real Vaduz wet/mud tyre contact motion and natural expiry
+      - name: Scenario 2 - focused seated rig geometry and native exact historical parity
+        run: |
+          node --test tests/vehicle-seat-art.test.ts
+          git -C .. worktree add --detach "${RUNNER_TEMP}/seat-baseline" fc3e19dfbdb5f9c91630a2ede07940eb7bb1e5a0
+          ln -s "$PWD/node_modules" "${RUNNER_TEMP}/seat-baseline/aftersignal/node_modules"
+          mkdir -p "${RUNNER_TEMP}/rotline-screens"
+          ROTLINE_SEAT_BASELINE="${RUNNER_TEMP}/seat-baseline/aftersignal" MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-vehicle-seat-art.mjs
+      - name: Scenario 3 - actual Chromium two drivers and two genuine passengers, moving and opposite windows
         run: |
           export WEBVIEW=$(node --input-type=module -e "import {chromium} from 'playwright'; console.log(chromium.executablePath())")
           test -x "$WEBVIEW"
           mkdir -p "${RUNNER_TEMP}/rotline-screens"
-          NODE_ENV=production MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-wheel-treads-browser.mjs
+          NODE_ENV=production MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-vehicle-seat-browser.mjs
       - name: Preserve tracked development source for recovery
         run: git -C .. archive --format=zip --output="${RUNNER_TEMP}/rotline-source.zip" HEAD aftersignal AGENTS.md .agents/skills
       - uses: actions/upload-artifact@v4

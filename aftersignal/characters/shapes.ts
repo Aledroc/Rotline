@@ -2,6 +2,14 @@
 export type Layer=[tone:string,path:string,stroke?:number]
 export type Shape=Layer[]
 const shapes:Record<string,Shape>={
+ // Native segmented cabin control. The reverse-wound inner oval leaves
+ // the real ring hollow; the spokes turn with the driver's two hand grips.
+ steeringWheel:[
+  ['metal','M-12 0A12 9 0 1 1 12 0A12 9 0 1 1-12 0ZM-8.8 0A8.8 6.1 0 1 0 8.8 0A8.8 6.1 0 1 0-8.8 0Z',1.25],
+  ['ink','M-8-1L-2-2 2-2 8-1 8 1 2 2 1 6-1 6-2 2-8 1Z',.55],
+  ['metallic','M-2.8-2.2L2.8-2.2 3.2 1.8-3.2 1.8Z',.8],
+  ['rim','M-10.2-3.3Q-6.5-8 0-7.5L.2-6.5Q-6.8-6.6-9.4-2.5Z']
+ ],
  sole:[
   ['ink','M-5-3L3-4 12 3 12 6Q9 8-5 5Z',1.2],
   ['shoe','M-5 4L-5-5 3-5 5-2Q12 0 12 4T-5 4Z',1.1],

@@ -2,9 +2,9 @@
  * Coordinates are metres, local +X toward nose, +Z above ground.
  * Van extents match worldgen/scene.ts carFits(2.4,1.04).
  * No external geometry, brands or server state. */
-import {paintSedanOccupants,paintVanOccupants,type VanOccupants,type OccupantArt} from './van-occupants-art.ts'
+import {paintSedanOccupants,paintVanOccupants,paintSeatedPerson,type VanOccupants,type OccupantArt} from './van-occupants-art.ts'
 import {roadPrototype,type RoadVehicleKind} from './road-prototypes.ts'
-import {paintPerson,cameraTurn} from '../characters/rig.ts'
+import {cameraTurn} from '../characters/rig.ts'
 import {vanWindowLook,type VanWindowsRead} from './van-windows.ts'
 import type {VanWheelLooks,WheelLook} from './van-wheels.ts'
 import type {SteerLook} from './vehicle-steering-art.ts'
@@ -290,7 +290,7 @@ export function paintVehicle(c:CanvasRenderingContext2D,x:number,y:number,zoom:n
  }
  c.closePath();c.fill()
  c.drawImage(b,-b.width/2*off,-oy*off,b.width*off,height*off)
- if(visual.occupants)paintVanOccupants(c,zoom,a,visual.yaw??0,camera,visual.occupants,visual.windows,!!visual.cargoOpen)
+ if(visual.occupants)paintVanOccupants(c,zoom,a,visual.yaw??0,camera,visual.occupants,visual.windows,!!visual.cargoOpen,steerBand(visual.steer))
  c.restore()
 }
 
@@ -390,7 +390,7 @@ export function paintSedan(c:CanvasRenderingContext2D,x:number,y:number,zoom:num
  c.save();c.translate(x,y);c.fillStyle='#19272570';c.beginPath()
  for(const [i,p] of ([[-2.15,-.90],[2.15,-.90],[2.15,.90],[-2.15,.90]] as S[]).entries()){const [x,y]=ground(p[0],p[1]);if(i)c.lineTo(x,y);else c.moveTo(x,y)}
  c.closePath();c.fill();c.drawImage(b,-b.width/2*off,-oy*off,b.width*off,height*off)
- if(visual.occupants)paintSedanOccupants(c,zoom,a,visual.yaw,camera,visual.occupants)
+ if(visual.occupants)paintSedanOccupants(c,zoom,a,visual.yaw,camera,visual.occupants,steerBand(visual.steer))
  c.restore()
 }
 
@@ -587,13 +587,13 @@ function civilGeometry(kind:Exclude<RoadVehicleKind,'sedan'>,powered:boolean,dam
  return {facets:M,panes,frontGlass,pane,body:d}
 }
 const civilSprites=new Map<string,{canvas:OffscreenCanvas|HTMLCanvasElement,anchor:number}>(),civilModels=new Map<string,ReturnType<typeof civilGeometry>>()
-function paintCivilOccupants(c:CanvasRenderingContext2D,zoom:number,a:number,yaw:number,camera:number,kind:Exclude<RoadVehicleKind,'sedan'>,geometry:ReturnType<typeof civilGeometry>,occupants:Partial<Record<number,OccupantArt>>){
+function paintCivilOccupants(c:CanvasRenderingContext2D,zoom:number,a:number,yaw:number,camera:number,kind:Exclude<RoadVehicleKind,'sedan'>,geometry:ReturnType<typeof civilGeometry>,occupants:Partial<Record<number,OccupantArt>>,steer:SteerLook=0){
  const s=Math.sin(a),v=Math.cos(a),vx=v-s,vy=-(v+s),side=vy>0?1:-1,turn=cameraTurn(yaw,camera),model=roadPrototype(kind)
  const project=([x,y,z]:V):S=>[zoom*((v+s)*x+(v-s)*y),zoom*((vx*x+vy*y)*.5-z)]
  function bust(seat:number,poly:V[]){const actor=occupants[seat];if(!actor)return
   const pts=poly.map(project),cent=pts.reduce((p,q)=>[p[0]+q[0]/pts.length,p[1]+q[1]/pts.length] as S,[0,0] as S),h=zoom*1.35
   c.save();c.beginPath();pts.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.closePath();c.clip();c.globalAlpha=.87
-  paintPerson(c,cent[0],cent[1]+h*.82,h,actor.look,{...actor.clothing,back:''},{turn,time:0,step:0,walk:0,crouch:0})
+  paintSeatedPerson(c,cent[0],cent[1],h,actor,turn,seat===0,steer)
   c.globalAlpha=1;c.fillStyle='#365d6038';c.fillRect(cent[0]-zoom,cent[1]-zoom,zoom*2,zoom*2);c.restore()
  }
  const frontal=vx>.27&&vx>=Math.abs(vy)*.8
@@ -622,6 +622,6 @@ export function paintRoadVehicle(c:CanvasRenderingContext2D,x:number,y:number,zo
  c.save();c.translate(x,y);c.fillStyle='#19272570';c.beginPath()
  for(const [i,p] of ([[-L,-W],[L,-W],[L,W],[-L,W]] as S[]).entries()){const [x,y]=ground(p[0],p[1]);if(i)c.lineTo(x,y);else c.moveTo(x,y)}
  c.closePath();c.fill();c.drawImage(b,-b.width/2*off,-stored.anchor*off,b.width*off,b.height*off)
- if(visual.occupants)paintCivilOccupants(c,zoom,a,visual.yaw,camera,kind,geometry,visual.occupants)
+ if(visual.occupants)paintCivilOccupants(c,zoom,a,visual.yaw,camera,kind,geometry,visual.occupants,steerBand(visual.steer))
  c.restore()
 }

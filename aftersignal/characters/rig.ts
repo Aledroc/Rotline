@@ -1,7 +1,7 @@
 import {palette,type Look,type Clothing} from './catalog.ts'
 import {shapes} from './shapes.ts'
 export const directions=['Юг','Юго-восток','Восток','Северо-восток','Север','Северо-запад','Запад','Юго-запад']
-export type Pose={turn:number,time:number,step:number,walk:number,crouch:number,hold?:string,aim?:number,action?:number,push?:number,swing?:number,hurt?:number[],sick?:boolean,down?:boolean,activity?:'parts'|'work'|'office'}
+export type Pose={turn:number,time:number,step:number,walk:number,crouch:number,hold?:string,aim?:number,action?:number,push?:number,swing?:number,hurt?:number[],sick?:boolean,down?:boolean,activity?:'parts'|'work'|'office',vehicleSeat?:'driver'|'passenger',vehicleSteer?:-1|0|1}
 export type Piece={id:string,x:number,y:number,rotation:number,sx:number,sy:number}
 type Joint={x:number,y:number}
 export const vertical=132
@@ -48,14 +48,16 @@ export function figure(a:Look,gear:Clothing,q:Pose){
  const gait=q.walk,step=q.step*tau,breath=Math.sin(q.time*tau/3.6),bend=q.crouch,high=hold?.startsWith('ranged_')
  const boxed=['power_05','auto_01','clinic_05'].includes(hold??'')
  const wrist=a.hand===0?-1:1
+ const seated=q.vehicleSeat,driving=seated==='driver'
  const far=side,near=-side
  const hipX=96+Math.sin(step)*gait*1.6-fx*bend*8
- const hipY=98+Math.abs(Math.sin(step))*2.2*gait+bend*(23-3*forward)
+ const hipY=98+Math.abs(Math.sin(step))*2.2*gait+bend*(23-3*forward)+(seated?18:0)
  const thrust=q.push??0
  const lean=3*gait+10*bend+(q.sick?7:0)+thrust*8
  const bodyY=hipY+breath*.8+forward*lean*.32
  const bodyX=hipX+fx*lean
  const chestWidth=build*(.72+.28*depth)
+ const wheel=driving?{x:bodyX+fx*19,y:bodyY-30+forward*5,sx:.38+.62*depth,sy:.80,rotation:(q.vehicleSteer??0)*.44*(forward<0?-1:1)}:undefined
  const shirt=gear.coat||gear.mid||gear.shirt
  const sleeves=shirt&&shirt!=='wear_01'
  const pack=gear.back
@@ -113,9 +115,10 @@ export function figure(a:Look,gear:Clothing,q:Pose){
   const px=hipX+forward*offset
   const py=hipY-fx*offset*.34
   const from=pt(px,py)
-  const ankle=pt(96+forward*offset*1.25+fx*(reach+bend*3),
+  const seatedKnee=seated?pt(px+fx*27,py+13+forward*8):undefined
+  const ankle=seatedKnee?pt(seatedKnee.x+fx*3,seatedKnee.y+25+forward*2):pt(96+forward*offset*1.25+fx*(reach+bend*3),
    pivot.y-4+forward*reach*.4-fx*offset*.47-raised*8)
-  const knee=pt((ankle.x+from.x)*.5+fx*(bend*21+raised*6+2.2),
+  const knee=seatedKnee??pt((ankle.x+from.x)*.5+fx*(bend*21+raised*6+2.2),
     (ankle.y+from.y)*.5+forward*(bend*13+raised*3)-raised*3.1)
   bone('thigh',from,knee,33,build)
   if(gear.pants!=='wear_13')bone('pocket',from,knee,33,build)
@@ -145,9 +148,14 @@ export function figure(a:Look,gear:Clothing,q:Pose){
   const use=boxed||high||!!thrust||!!q.action||!!q.swing||hold&&j===wrist||working
   const extend=(thrust?12+thrust*28:working?12+gesture*(activity==='work'?6:4):use?(boxed?16:high?(j===wrist?17:hold==='ranged_01'||hold==='ranged_02'?20:31):11):sw*18)+(j===wrist?(q.swing??0)*14:0)
   const lateral=j*(boxed?14:high?2.75:working?(activity==='parts'?15+gesture*3:12.5):18)*build
-  const tx=bodyX+forward*lateral+fx*extend
-  const ty=(bodyY-(thrust?15+thrust*18:boxed?11:high?29:working?10+gesture*2.5:use?12:0))-fx*lateral*.35+forward*extend*.4-Math.abs(sw)*5
-  const elbow=pt((s.x+tx)*.5-fx*(use?6:3)+forward*j*3,(s.y+ty)*.5+(use?9:1)+forward*2)
+  let tx=bodyX+forward*lateral+fx*extend
+  let ty=(bodyY-(thrust?15+thrust*18:boxed?11:high?29:working?10+gesture*2.5:use?12:0))-fx*lateral*.35+forward*extend*.4-Math.abs(sw)*5
+  if(wheel){
+   // Both hands are planted on the same rotated/projected steering ring.
+   const gx=j*(forward<0?-1:1)*10.4*wheel.sx,gy=-4.4*wheel.sy,cs=Math.cos(wheel.rotation),sn=Math.sin(wheel.rotation)
+   tx=wheel.x+gx*cs-gy*sn;ty=wheel.y+gx*sn+gy*cs
+  }else if(seated){tx=bodyX+forward*j*13*build+fx*13;ty=bodyY+6-fx*j*3+forward*3}
+  const elbow=driving?pt((s.x+tx)*.5-fx*6+forward*j*5,(s.y+ty)*.5+9):seated?pt((s.x+tx)*.5-fx*3+forward*j*4,(s.y+ty)*.5+5):pt((s.x+tx)*.5-fx*(use?6:3)+forward*j*3,(s.y+ty)*.5+(use?9:1)+forward*2)
   const hand=pt(tx,ty)
   bone('upper',s,elbow,21,build)
   if(!sleeves)bone('sleeve',s,elbow,21,build)
@@ -157,7 +165,7 @@ export function figure(a:Look,gear:Clothing,q:Pose){
   if(q.hurt?.includes(j>0?2:3))place('cut',elbow.x,elbow.y)
   if(hold?.startsWith('melee_')&&j===wrist)place('pry',hand.x,hand.y,side,1,(.42+(q.swing??0)*1.05)*side)
   if(high&&j===wrist)place(hold==='ranged_01'||hold==='ranged_02'?'smallGun':'longGun',hand.x,hand.y,side*(.4+.6*Math.abs(fx)),1,side*forward*.29)
-  place(gear.gloves?'glove':'hand',hand.x,hand.y,j*build,build,-fx*(use?1.4:.22))
+  place(gear.gloves?'glove':'hand',hand.x,hand.y,j*build,build,wheel?wheel.rotation-fx*.9:-fx*(use?1.4:.22))
  }
  function head(){
   const cx=bodyX+rotated*7,cy=bodyY-51+(q.sick?5:0)+bend
@@ -192,7 +200,8 @@ export function figure(a:Look,gear:Clothing,q:Pose){
  leg(far);leg(near)
  if(front)rucksack()
  if(!front&&boxed)place('box',bodyX+fx*15,bodyY-9+forward*6,.68+depth*.32)
- const overlap=facing&&(boxed||high||hold&&far===wrist)
+ const overlap=driving&&front||facing&&(boxed||high||hold&&far===wrist)
+ if(wheel&&!front)place('steeringWheel',wheel.x,wheel.y,wheel.sx,wheel.sy,wheel.rotation)
  if(!overlap)arm(far)
  place('hips',hipX,hipY,chestWidth)
  place('neck',bodyX,bodyY)
@@ -210,6 +219,7 @@ export function figure(a:Look,gear:Clothing,q:Pose){
  if(!front)rucksack()
  if(front&&boxed)place('box',bodyX+fx*15,bodyY-9+forward*6,.68+depth*.32)
  head()
+ if(wheel&&front)place('steeringWheel',wheel.x,wheel.y,wheel.sx,wheel.sy,wheel.rotation)
  if(overlap)arm(far)
  arm(near)
  return result
