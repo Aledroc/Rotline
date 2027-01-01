@@ -1,5 +1,8 @@
 # ROADMAP · подробная инструкция для разработчика и ИИ-агента · 31.12.2026
 
+**02.01.2027 02:23 МСК — прямой приоритет владельца:** «Ну, мне не нужно 64 игрока, переходи дольше». Q0.2 **PARTIAL / DEFERRED владельцем**: остановить нагрузочные эксперименты; не выдавать 16/32 за полный pass (per-client max>100,32 tick>35), не обещать hosted capacity, не ставить искусственный hard cap. Q0.2a допуск DONE. Q0.4 исторические actual 12-model/120/rain/2fire native ladder сохранены, 64 больше не обязательная цель владельца, Q0.4 остаётся PARTIAL до своего порядкового шага. Safe shared near10 read-only на720 актуальных native recipient packets: −2.21% compressed payload при +.411ms local build p95; protected actual20 foot all within12.56m, no extra position saving; unsafe upper −32.39% changes 22657 mob/782 road poses within conservative guard and is unacceptable for actual aim/treads. No near/far/near10 runtime. Larger region-worker / dense-room pure perception worker / durable ownership design saved, deferred only in [Q02_SCALE_ARCHITECTURE.md](Q02_SCALE_ARCHITECTURE.md). First active result **Q0.3**, independent foot default mapped1eb2cc7, procedural42741eb, wounded/load/aim1415a58, cache6568fd0, viewport eeda924 accepted. No OSM/owner-local changes. **Q0.3 cart movement VERIFIED isolated runtime 92716ef (production exact unchanged through e2e2e2054c7d57f90dcb6af3c5a3151683889444), CI53217160133 build/focused2/2; CI53217412585 corrected actual native build+browser green.** mapped ground-only actual worn loaded physical cart, existing exact footMotionSpeed and shared moveInScene(cart=true), native .45 capsule/.55 road hull, conservative .56 warm tiles, current cart condition, attach/drop/condition mode suspends and fences previous inputs, actual own cart art follows same local pose. Unknown/no-geo cart/track/stairs/drag/vehicle/legacy grant remain conservative; server mechanics/saves/input protocol unchanged. Three groups aggregate: actual mapped Vaduz house osm/way/1056616220@0/0/0, physical cart ID ief/cargo ieg retained, 30% condition → exact1.67825m/s. Genuine application receive stall510ms:30 actual paints, .811098m independent movement, p95 interval19.3ms/draw11.1ms, same server tick42, local hold release pace0 before authority resumed, reconciliation error0m,11 genuine ordered delayed packets. Real cart-only narrower obstruction: preflight cart route1.678m, normal foot could .636m farther; after physically dropping the same loaded cart, actual foot moved .509m through opening. Peer shared carry/drop, exact original cargo ID/condition and no old held input after reconnect; two Chromium161 profiles zero errors. No scale test. Owner current main afb9dfe verified cart client/kernel input bytes identical to tested f9ed627; owner Volgograd/map pack/preview/runtime files preserved, regular workflow restored exactly. Accepted narrow mechanic; Q0.3 overall still PARTIAL, no device FPS/other vehicle mode claim. Skills input-systems, game-feel, camera-systems, web-game-playtest; reuse existing continuousPrediction/shared movement; PZ official [Zed Clients](https://projectzomboid.com/blog/news/2020/06/zed-clients/) responsive presentation historical concept, CDDA current [grabbed_move / game.cpp](https://github.com/CleverRaven/Cataclysm-DDA/blob/0c9cd9e564000369c7a18de231978fa083329198/src/game.cpp) and [grab-aware cargo route](https://github.com/CleverRaven/Cataclysm-DDA/blob/0c9cd9e564000369c7a18de231978fa083329198/src/activity_item_handling.cpp) CC-BY-SA3 reference only for actual cart geometry, [MDN requestAnimationFrame](https://developer.mozilla.org/en-US/docs/Web/API/Window/requestAnimationFrame); no external code copied.
+
+
 Q2.12n · Выбор на карте ведёт в OSM. Встроены два участка Волгограда. За пределами подготовленных районов всё ещё нужен источник данных.
 
 Q2.12n · Прямой вход с карты. До готовности OSM доступна отдельная модель, после готовности — вход в выбранный район. Доступность реального Волгограда остаётся открытой.
@@ -443,9 +446,9 @@ Q2.12 · PARTIAL. Фокус после смены состава группы �
 | ID | Статус | Результат |
 |---|---|---|
 | Q0.1 | DONE | Серверный baseline |
-| Q0.2 | PARTIAL / IN PROGRESS (первая незакрытая карточка) | Сервер и протокол под реальной нагрузкой |
+| Q0.2 | PARTIAL / DEFERRED (владелец 02:23, 64 не требуется) | Сервер и протокол под реальной нагрузкой |
 | Q0.2a | DONE (допуск, масштабирование открыто) | Вместимость одного мира без фиксированного лимита 4 |
-| Q0.3 | PARTIAL (urgent targeted movement accepted; resume after Q0.2) | Современное управление и визуальная синхронизация |
+| Q0.3 | PARTIAL / ACTIVE (первая текущая карточка по разрешению владельца) | Современное управление и визуальная синхронизация |
 | Q0.4 | PARTIAL / DEFERRED (12 разных машин измерены, бюджеты открыты) | Масштабирование симуляции и пределы |
 | Q1.1 | PARTIAL (визуальная поставка подтверждена) | Заражённые: оригинальный визуал и движения |
 | Q1.2 | PARTIAL (12 разных кузовов и реальные визуальные состояния подтверждены) | Транспорт: оригинальные модели и визуальная читаемость |
@@ -478,7 +481,7 @@ Q2.12 · PARTIAL. Фокус после смены состава группы �
 
 **Следующий блок:** Q0.2.
 
-### Q0.2 · Сервер и протокол под реальной нагрузкой · IN PROGRESS
+### Q0.2 · Сервер и протокол под реальной нагрузкой · PARTIAL / DEFERRED by owner
 
 **Навыки:** performance-optimization, save-systems, pixijs-rendering.
 
@@ -523,7 +526,7 @@ Final opt-in source 5798b4e3, CI52915510852 all 3 groups PASS (486/486 + real op
 
 **Следующий блок:** Q0.3.
 
-### Q0.3 · Современное управление и визуальная синхронизация · IN PROGRESS
+### Q0.3 · Современное управление и визуальная синхронизация · PARTIAL / ACTIVE
 
 **Навыки:** input-systems, game-feel, camera-systems, performance-optimization.
 
@@ -535,7 +538,7 @@ Final opt-in source 5798b4e3, CI52915510852 all 3 groups PASS (486/486 + real op
 
 **Q0.3d — VERIFIED adaptive default:** source e9de7b81, CI52906868102, 474/474, actual Chromium ordinary outdoor visual movement before delayed 120ms outbound ACK (ack16/seq19), confirmed stop, explicit opt-out. Guard only optional grant: room start <24ms, deadline28ms, >=40ms room work triggers 200ms backoff, no simulation/input cuts. Prior unguarded candidate rejected (dense64 tick57,83→68,81, >50ms12→35). Adaptive paired live: cluster32 tick45,65→35,01, frames82→89; cluster64 63,39→65,27, over17→15, frames25→24; scatter32 14,71→16,96 with2643 grants, scatter64 26,75→21,86 with1190 grants, frames16→21. Mixed small costs/gains, no stable64 claim; default is narrow and optional, `?prediction=0`/server env off retains confirmed-only. Route, actual baseline Chromium, AOI, Wispbyte passed. Next CPU8 exact stationary visibility, Q2.8a generator and Q2.9a clinic local combined tsc+6 focused tests ready. Q0.2/Q0.3 remain IN PROGRESS.
 
-**Следующий блок:** Q0.4.
+**Следующий блок Q0.3:** mapped physical cart independent prediction VERIFIED (above); remaining practical responsive camera/vehicle/other movement criteria before Q0.4, no unsupported mode claim. Owner lifted 64 mandatory capacity, Q0.2 deferred, not DONE.
 
 ### Q0.4 · Масштабирование симуляции и пределы · PARTIAL / real 12-type capacity measured
 
@@ -545,7 +548,7 @@ Final opt-in source 5798b4e3, CI52915510852 all 3 groups PASS (486/486 + real op
 
 **Реализация:** Близкое активное окружение, дальние группы и локальные индексы, stagger решений, переиспользование маршрута/акустики, ревизии дверей/графа, offscreen состояние вместо исчезновения. Бюджет на тик/room и мониторинг event loop; при пике очередь контролируемая и нет freeze всех комнат. Приоритеты interest ближнее 10–20 Гц, дальнее 1–2 Гц, не терять дискретные события.
 
-**Приёмка/цифры:** 4/16/32/64, 120 близких заражённых, 12 машин после GDD-09, дождь/2 очага. Зафиксировать CPU, RAM, p95, max, wire, деградацию и честный предел конкретного теста. Проверить невидимый спавн/лестницу/открытую дверь.
+**Приёмка/цифры:** историческая проверенная лестница 4/16/32/64, 120 близких заражённых, 12 машин после GDD-09, дождь/2 очага. Прямое уточнение владельца 02.01.2027 02:23 МСК: 64 не требуется; будущая проверка по реально нужному масштабу без hard cap. Зафиксировать CPU, RAM, p95, max, wire, деградацию и честный предел конкретного теста. Проверить невидимый спавн/лестницу/открытую дверь.
 
 **Следующий блок:** Q1.1.
 

@@ -168,7 +168,7 @@ const columnsEnabled=presentationProfile.get('columns')==='1'&&!poseEnabled&&!fl
 const predictor=localPrediction(),immediate=continuousPrediction()
 const localPredictor=grantPrediction?predictor:immediate
 const steerArt=vehicleSteering(),treadArt=vehicleTreads()
-let motionSerial=0
+let motionSerial=0,localCartMode:string|undefined
 let pictureAt=0,visualFrame=0,lastPaintAt=-Infinity,lastPaintCost=0,hudDirty=false,forcePaint=false,localVisualMotion:VisualMotion|undefined
 let shownOrigin:Point|undefined
 const clinicLook={...defaultLook,build:0,face:1,hair:3,beard:0,skin:3,hairColor:5,topColor:5,pantsColor:4}
@@ -199,15 +199,15 @@ function renderPoint(q:VisualPoint){
  const position=immediate.pose(pictureAt,(from,control,ms)=>{
   const kinematics=localFootKinematics(w,id,control)
   if(!kinematics)return
-  const p=w.geo?previewFoot(scene!,w,q,from,control,ms,kinematics.speed):previewProceduralFoot(w,q,from,control,ms,kinematics.speed)
+  const p=w.geo?previewFoot(scene!,w,q,from,control,ms,kinematics.speed,!!w.players[id].carry.cart):previewProceduralFoot(w,q,from,control,ms,kinematics.speed)
   return p&&{...p,sprint:kinematics.sprint}
- },(from,to)=>w.geo?footCorrectionSafe(scene!,w,q,from,to):proceduralCorrectionSafe(w,q,from,to))
+ },(from,to)=>w.geo?footCorrectionSafe(scene!,w,q,from,to,!!w.players[id].carry.cart):proceduralCorrectionSafe(w,q,from,to))
  if(position){localVisualMotion=position.motion;return position}
  return view
 }
 function resetPresentation(){
  if(visualFrame)cancelAnimationFrame(visualFrame)
- pendingHood=undefined;visualFrame=0;hudDirty=forcePaint=false;localVisualMotion=undefined;visuals.reset();infectedArt.reset();steerArt.reset();treadArt.reset();localPredictor.invalidate();routeFrame=undefined;shownOrigin=undefined;lastPaintAt=-Infinity
+ pendingHood=undefined;localCartMode=undefined;visualFrame=0;hudDirty=forcePaint=false;localVisualMotion=undefined;visuals.reset();infectedArt.reset();steerArt.reset();treadArt.reset();localPredictor.invalidate();routeFrame=undefined;shownOrigin=undefined;lastPaintAt=-Infinity
  visibleCache=new WeakMap()
 }
 function captureVisual(){
@@ -250,7 +250,15 @@ function captureVisual(){
  if(predictionEnabled){
   const authority={point:p,tick:w.t,ack:w.inputAck,serial:motionSerial,life:p.vital.life,topology}
   if(grantPrediction)predictor.accept(authority,w.motionGrant,capturedAt)
-  else immediate.accept({...authority,eligible:(!w.geo||!!scene?.warm)&&publicFootEligible(w,id),motion:p.motion},capturedAt)
+  else {
+   // Attach/drop, condition changes are new local mode
+   // boundaries. Do not replay old plain-foot/cart input through the new
+   // physical capsule or cart condition. Current load/speed remain authoritative.
+   const mode=p.carry.cart?'|cart:'+p.carry.cartCondition:''
+   if(localCartMode!==undefined&&localCartMode!==mode)immediate.suspend(capturedAt)
+   localCartMode=mode
+   immediate.accept({...authority,topology:topology+mode,eligible:(!w.geo||!!scene?.warm)&&publicFootEligible(w,id),motion:p.motion},capturedAt)
+  }
  }
 }
 const actions=roomMenu($('actions'),submitRoomIntent,bindings.hints)
