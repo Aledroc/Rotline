@@ -1,6 +1,6 @@
 /** Authoritative van adapter for geographic districts. The archived flat
-import {closeVanHood} from '../inventory/van-hood.ts'
  * district keeps its old movement/reach behaviour for saved routes. */
+import {closeVanHood} from '../inventory/van-hood.ts'
 import {visible} from '../sim.ts'
 import type {World,Point} from '../sim.ts'
 import {carObstruction,onMap,sceneOf,traversable,type Position,type Scene} from './scene.ts'

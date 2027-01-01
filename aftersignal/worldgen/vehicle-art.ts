@@ -263,8 +263,8 @@ function model(powered:boolean,cargoOpen=false,damage=0,panes:[number,number]=[0
   const orig:V[]=[[1.70,-.93,1.22],[2.12,-.86,1.12],[2.32,-.78,1.07],[2.32,.78,1.07],[2.12,.86,1.12],[1.70,.93,1.22]],top=orig.map(fold),bottom=orig.map(([x,y,z])=>fold([x,y,z-.045]))
   const n:V=[.16*cs+sn,0,-.16*sn+cs],under:V=[-n[0],0,-n[2]]
   P(top,n,'#bbc0ad',4,ink,.041);P(bottom,under,'#68796e',4,ink,.038)
-  for(const side of [-1,1])line(M,[[1.77,.67*side,1.20],[2.25,.64*side,1.085]].map(fold),n,'#a1ad9b',.025,5)
-  for(const y of [-.40,.40])line(M,[[1.76,y,1.176],[2.23,y*.9,1.045]].map(fold),under,'#a3af9d',.026,5)
+  for(const side of [-1,1])line(M,([[1.77,.67*side,1.20],[2.25,.64*side,1.085]] as V[]).map(fold),n,'#a1ad9b',.025,5)
+  for(const y of [-.40,.40])line(M,([[1.76,y,1.176],[2.23,y*.9,1.045]] as V[]).map(fold),under,'#a3af9d',.026,5)
   for(const side of [-1,1]){
    for(const [k,j] of side===1?[[3,4],[4,5]]:[[0,1],[1,2]])P([top[k],top[j],bottom[j],bottom[k]],[0,side,0],'#829386',4,ink,.022)
    const fixed:V=[2.19,.70*side,1.085],raised=fold([2.15,.70*side,1.075]);line(M,[fixed,raised],[0,side,.35],'#a2ac94',.034,4)
