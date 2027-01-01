@@ -36,19 +36,20 @@ jobs:
           if ! probe; then npx playwright install-deps chromium; probe; fi
       - name: Scenario 1 - build
         run: npm run build
-      - name: Scenario 2 - exact live ray parity and paired actual 16/32/64 default fleet
+      - name: Scenario 2 - exact durable recovery and guard-inclusive native full state qualification
         run: |
-          node --test tests/exact-vision-pass.test.ts
-          mkdir -p "${RUNNER_TEMP}/rotline-vision-base"
-          git -C .. archive 2f74c685ac305667dbc7962d39c4afef36dffc15 aftersignal | tar -x -C "${RUNNER_TEMP}/rotline-vision-base"
-          ln -s "$PWD/node_modules" "${RUNNER_TEMP}/rotline-vision-base/aftersignal/node_modules"
-          ROTLINE_PROFILE_VISION_PAIRS=1 ROTLINE_PROFILE_VISION_BASELINE="${RUNNER_TEMP}/rotline-vision-base/aftersignal" ROTLINE_PROFILE_PEER_GROUP=16 ROTLINE_PROFILE_COUNTS=16,32,64 node tools/profile-distributed-fleet.mjs | tee "${RUNNER_TEMP}/rotline-profile-vision-pairs.log"
-      - name: Scenario 3 - actual native two-profile shoulder cover and real chase
+          node --test tests/checkpoint-record.test.ts tests/periodic-checkpoint.test.ts
+          node tools/test-binary-checkpoint-full-micro.mjs | tee "${RUNNER_TEMP}/rotline-profile-durable-full-micro.log"
+          mkdir -p "${RUNNER_TEMP}/rotline-durable-base"
+          git -C .. archive 2f74c685ac305667dbc7962d39c4afef36dffc15 aftersignal | tar -x -C "${RUNNER_TEMP}/rotline-durable-base"
+          ln -s "$PWD/node_modules" "${RUNNER_TEMP}/rotline-durable-base/aftersignal/node_modules"
+          ROTLINE_PROFILE_BINARY_PAIRS=1 ROTLINE_PROFILE_BINARY_BASELINE="${RUNNER_TEMP}/rotline-durable-base/aftersignal" ROTLINE_PROFILE_PEER_GROUP=16 ROTLINE_PROFILE_COUNTS=16,32,64 node tools/profile-distributed-fleet.mjs | tee "${RUNNER_TEMP}/rotline-profile-durable-binary-pairs.log"
+      - name: Scenario 3 - actual native cargo, parked binary crash and flag-off restart
         run: |
           export WEBVIEW=$(node --input-type=module -e "import {chromium} from 'playwright'; console.log(chromium.executablePath())")
           test -x "$WEBVIEW"
           mkdir -p "${RUNNER_TEMP}/rotline-screens"
-          NODE_ENV=production ROTLINE_OSM_ENDPOINT=off MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-infected-cover-browser.mjs
+          NODE_ENV=production ROTLINE_OSM_ENDPOINT=off ROTLINE_DURABLE_BINARY=1 MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-binary-checkpoint-browser.mjs
       - name: Preserve tracked development source for recovery
         run: git -C .. archive --format=zip --output="${RUNNER_TEMP}/rotline-source.zip" HEAD aftersignal AGENTS.md .agents/skills
       - uses: actions/upload-artifact@v4

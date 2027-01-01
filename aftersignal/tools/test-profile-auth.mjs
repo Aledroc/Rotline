@@ -1,3 +1,4 @@
+import {readCheckpoint} from '../persistence/checkpoint-record.ts'
 import assert from 'node:assert/strict'
 import {randomUUID,randomBytes} from 'node:crypto'
 import {spawn} from 'node:child_process'
@@ -44,7 +45,7 @@ function peer(id,token,compact=false){
  socket.on('error',()=>{v.error=true})
  return v
 }
-const read=()=>JSON.parse(readFileSync(file,'utf8'))
+const read=()=>readCheckpoint(file).state
 async function joined(v){await wait(()=>v.frames>0,'joined public frame');return v}
 async function denied(v){await wait(()=>v.closeCode!==undefined,'proof rejection');assert.equal(v.closeCode,4007);assert.equal(v.frames,0)}
 async function close(v){if(v.socket.readyState===WebSocket.OPEN)v.socket.close();await wait(()=>v.closeCode!==undefined,'socket close')}

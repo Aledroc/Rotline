@@ -1,3 +1,4 @@
+import {readCheckpoint} from '../persistence/checkpoint-record.ts'
 import assert from 'node:assert/strict'
 import {once} from 'node:events'
 import {spawn} from 'node:child_process'
@@ -17,7 +18,7 @@ export async function roomTest(world:World,port:number,options:{newWorld?:boolea
  if(!options.newWorld)writeFileSync(file,JSON.stringify(world))
  let proc:ReturnType<typeof spawn>|undefined
  const errors:string[]=[]
- const read=()=>JSON.parse(readFileSync(file,'utf8')) as World
+ const read=()=>readCheckpoint(file).state as World
  async function start(){
   const p=proc=spawn(process.execPath,['server.ts'],{env:{...process.env,PORT:String(port),SAVE:base,SIM_ONLY:'1'},stdio:['ignore','pipe','pipe']})
   p.stderr!.on('data',data=>errors.push(String(data)))
