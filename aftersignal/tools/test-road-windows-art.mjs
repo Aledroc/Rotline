@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import {createCanvas} from '@napi-rs/canvas'
+import {createCanvas,Path2D} from '@napi-rs/canvas'
 import {pathToFileURL} from 'node:url'
 import {join} from 'node:path'
 import {writeFileSync,mkdirSync} from 'node:fs'
@@ -7,6 +7,7 @@ import {paintRoadVehicle} from '../worldgen/vehicle-art.ts'
 import {roadKinds,roadPrototype} from '../worldgen/road-prototypes.ts'
 import {roadWindowSlots,roadWindowArtKey} from '../worldgen/road-windows.ts'
 import {defaultLook} from '../characters/catalog.ts'
+globalThis.Path2D=Path2D
 globalThis.OffscreenCanvas=class{constructor(w,h){return createCanvas(w,h)}}
 const base=process.env.ROTLINE_ROAD_WINDOWS_BASELINE;assert.ok(base,'exact accepted source required');const original=await import(pathToFileURL(join(base,'worldgen/vehicle-art.ts')).href)
 const W=490,H=350,actor={look:defaultLook,clothing:{coat:'wear_02',shirt:'wear_01',feet:'guard_12'}}
