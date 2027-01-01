@@ -1,3 +1,4 @@
+import {roadKeyLabel} from './road-lock.ts'
 import {bedComfort,bedWarmth,isBedBase,isBedAccessory} from './bedding-shape.ts'
 import {newId} from '../uuid.ts'
 import {clampWindowPosition,layoutKey,parseWindowLayout} from './window-layout.ts'
@@ -50,6 +51,7 @@ function spriteId(id:string){
 }
 function name(v:Thing){
  const d=definition(v.definitionId)
+ if(v.definitionId==='pocket_02'&&v.keyOwner){const car=roadKeyLabel(v.keyOwner);if(car)return 'Ключ · '+car}
  if(v.ration)return 'Походный набор'
  if(v.meal==='stew')return 'Овощная похлёбка'
  if(v.preserved==='dried')return driedName(v.definitionId)??d.name
@@ -585,7 +587,7 @@ export function inventoryPanel(send:(packet:object)=>void,toggleCode=()=> 'KeyI'
   if(v.dirt||v.wet)attr('Грязь и влага',Math.round(v.dirt*10)/10+'% · '+Math.round(v.wet*10)/10+'%')
   if(v.preserved==='dried')attr('Обработка','Сухой запас · до '+driedHours+' ч без охлаждения')
   if(lifeOf(v))attr('Срок',freshness(v)==='spoiled'?'Испорчено':(freshness(v)==='warning'?'Запах · ':'')+comma(remaining(v))+' ч',freshness(v)!=='fresh')
-  if(v.keyOwner)attr('Замок',v.keyOwner==='van'?'Фургон':v.keyOwner.endsWith('/flat')?'Квартира':'Дежурная смена')
+  if(v.keyOwner)attr('Замок',v.keyOwner==='van'?'Фургон':roadKeyLabel(v.keyOwner)??(v.keyOwner.endsWith('/flat')?'Квартира':'Дежурная смена'))
   const reference=items.get(compare)
   if(reference&&reference.id!==v.id){
    attr('Сравнить с',name(reference))

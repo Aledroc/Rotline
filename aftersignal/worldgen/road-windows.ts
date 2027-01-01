@@ -73,7 +73,7 @@ export function damageRoadWindow(w:World,v:RoadVehicle,slot:RoadWindowSlot,amoun
  part.durability=Math.max(0,part.durability-amount);roadWindowChanged(s,v,slot);emit(w,{...roadWindowPoint(v,slot),t:w.t,type:part.durability===0?'glass':'hit',radius:part.durability===0?26:8});return true
 }
 export function toggleRoadWindow(w:World,v:RoadVehicle,slot:RoadWindowSlot){
- const s=w.store,r=s?.roadWindows?.[v.id];if(!s||!r||!roadWindowPart(s,v,slot)?.durability||!roadWindowSlots(v.kind).includes(slot))return false
+ const s=w.store,r=s?.roadWindows?.[v.id];if(v.locked||!s||!r||!roadWindowPart(s,v,slot)?.durability||!roadWindowSlots(v.kind).includes(slot))return false
  const open=r.open[slot]=!r.open[slot];roadWindowChanged(s,v,slot);emit(w,{...roadWindowPoint(v,slot),t:w.t,type:'use',action:open?'window-open':'window-close'});return true
 }
 /** Existing per-second weather and ambient filtering, nearest open pane

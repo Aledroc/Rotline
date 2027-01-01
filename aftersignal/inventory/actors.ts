@@ -1,3 +1,4 @@
+import {roadGloveVehicle,physicalRoadKey} from './road-lock.ts'
 import {roadCargoVehicle} from './road-cargo.ts'
 import {isBedBase} from './bedding-shape.ts'
 import {freeHands} from '../survival/model.ts'
@@ -48,7 +49,7 @@ export function recoverable(w:World){
  }
  for(const b of Object.values(s.roots)){
   if(b.unavailable||b.owner||b.kind!=='ground'&&(!b.opened||!['fridge','furniture','vehicle'].includes(b.kind)))continue
-  const at=b.kind==='vehicle'?(b.id==='van/trunk'||b.id==='van/glove'?w.sites[1]:roadCargoVehicle(w,b.id)):b.where
+  const at=b.kind==='vehicle'?(b.id==='van/trunk'||b.id==='van/glove'?w.sites[1]:(roadCargoVehicle(w,b.id)??roadGloveVehicle(w,b.id))):b.where
   if(at)for(const v of children(s,b))index(v,at,b.kind==='ground'&&b.label==='На земле')
  }
  w.lost=lost
@@ -63,7 +64,7 @@ function counts(s:Ledger,roots:Root[],old:Record<string,number>){
   if(k==='drink_01'&&(!v.fluid||v.fluid.type!==k||v.fluid.ml<500||v.fluid.quality<80))continue
   result[k]=(result[k]??0)+v.count
   if(v.keyOwner&&['pocket_01','pocket_03','pocket_04'].includes(k))access.push(v.keyOwner)
-  if(k==='pocket_02'&&root.owner&&physicalVanKey(s,root.owner,v))access.push('van')
+  if(k==='pocket_02'&&root.owner){if(physicalVanKey(s,root.owner,v))access.push('van');else if(physicalRoadKey(s,root.owner,v))access.push(v.keyOwner!)}
  }
  return {bag:result,accessKeys:access}
 }

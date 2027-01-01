@@ -36,19 +36,15 @@ jobs:
           if ! probe; then npx playwright install-deps chromium; probe; fi
       - name: Scenario 1 - build
         run: npm run build
-      - name: Scenario 2 - focused actual passenger row glass, physical service/weather and intact native parity
-        run: |
-          node --test tests/road-windows.test.ts tests/van-windows.test.ts tests/road-workshop.test.ts
-          git -C .. worktree add --detach "${RUNNER_TEMP}/road-windows-base" 3096c69fc084e9e5cf26234ff6909c87c88ba303
-          ln -s "$PWD/node_modules" "${RUNNER_TEMP}/road-windows-base/aftersignal/node_modules"
-          mkdir -p "${RUNNER_TEMP}/rotline-screens"
-          ROTLINE_ROAD_WINDOWS_BASELINE="${RUNNER_TEMP}/road-windows-base/aftersignal" MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-road-windows-art.mjs
-      - name: Scenario 3 - actual Chromium sedan and multirow minibus independent glazing, same cabin rain and actual restart
+      - name: Scenario 2 - focused physical per-road keys and locks, glove and actual prior cargo/glass/van
+        run: node --test tests/road-lock.test.ts tests/road-cargo.test.ts tests/road-windows.test.ts tests/van-lock.test.ts
+      - name: Scenario 3 - actual Chromium key/glove transfer, lock, wrong key and breach, bed and prior van
         run: |
           export WEBVIEW=$(node --input-type=module -e "import {chromium} from 'playwright'; console.log(chromium.executablePath())")
           test -x "$WEBVIEW"
           mkdir -p "${RUNNER_TEMP}/rotline-screens"
-          NODE_ENV=production MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-road-windows-browser.mjs
+          NODE_ENV=production MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-road-lock-browser.mjs
+          NODE_ENV=production MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-van-lock-browser.mjs
       - name: Preserve tracked development source for recovery
         run: git -C .. archive --format=zip --output="${RUNNER_TEMP}/rotline-source.zip" HEAD aftersignal AGENTS.md .agents/skills
       - uses: actions/upload-artifact@v4

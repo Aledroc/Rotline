@@ -1,3 +1,4 @@
+import {initializeRoadLocks,closeRoadGlove,roadLockedPrompt} from '../inventory/road-lock.ts'
 import {initializeRoadWindows} from './road-windows.ts'
 import {impactRoadBody,roadRadiatorImpact} from './road-body.ts'
 import {initializeRoadOil,roadOilFailure,roadOilFactor} from './road-oil.ts'
@@ -118,7 +119,7 @@ export function spawnRoadVehicles(w:World,scene:Scene,requested=roadParkingTarge
   }
   if(!found&&kinds.length===1)break
  }
- if(parked.length){w.roadVehicles=parked;if(w.store){initializeRoadElectrical(w);initializeRoadWheels(w);initializeRoadBrakes(w);initializeRoadCooling(w);initializeRoadOil(w);initializeRoadWindows(w)}}
+ if(parked.length){w.roadVehicles=parked;if(w.store){initializeRoadElectrical(w);initializeRoadWheels(w);initializeRoadBrakes(w);initializeRoadCooling(w);initializeRoadOil(w);initializeRoadWindows(w);initializeRoadLocks(w)}}
 }
 export function nearRoadVehicle(w:World,id:string){
  const p=w.players[id],seat=roadSeat(w,id);if(seat)return seat.vehicle
@@ -128,6 +129,7 @@ export function nearRoadVehicle(w:World,id:string){
 function boardingReason(w:World,id:string,v:RoadVehicle,seat:number|undefined){
  const p=w.players[id]
  if(!p?.online||p.hp<=0||p.vital.down||p.vital.deceased||p.vital.drag||p.wake||p.job||p.packing||p.reloading||p.clearJam||p.cycleWeapon||p.singleLoad||p.longReload||p.magPrep||p.push||p.swing||inAnyVehicle(w,id))return 'Действие недоступно'
+ if(v.locked)return 'Автомобиль заперт'
  if(p.carry.cart)return 'Сначала оставьте тележку'
  if(seat===undefined||roadDoorSeat(v,p)!==seat||!visible(w,p,v,false))return 'Подойдите к боковой двери нужного места'
  if(Math.abs(v.speed)>.05)return 'Дождитесь остановки машины'
@@ -142,7 +144,7 @@ function boardingReason(w:World,id:string,v:RoadVehicle,seat:number|undefined){
 export function boardRoad(w:World,id:string,v:RoadVehicle,seat:number,revision:number){
  if(!w.roadVehicles?.includes(v)||v.revision!==revision||boardingReason(w,id,v,seat))return false
  if(seat===0){if(!drawRoadStartup(w,v))return false;delete v.electricalLocked;closeRoadCargo(w,v)}
- closeRoadServicePanel(w,v);setRoadSeat(v,seat,id);if(seat===0)v.speed=0
+ closeRoadGlove(w,v);closeRoadServicePanel(w,v);setRoadSeat(v,seat,id);if(seat===0)v.speed=0
  v.revision++;const p=w.players[id];Object.assign(p,position(v));p.aiming=false;p.motion.pace=0;p.motion.quiet=false
  return true
 }
@@ -179,6 +181,7 @@ export function roadInteraction(w:World,id:string):(PrimaryTicket&{run:()=>unkno
  const seat=roadSeat(w,id),v=seat?.vehicle??nearRoadVehicle(w,id),p=w.players[id]
  if(!v||!p)return
  if(seat){const rolling=Math.abs(v.speed)>.05,exit=rolling?undefined:roadExitPoint(w,id),reason=rolling?'Дождитесь полной остановки':exit?undefined:'Нет свободного прохода';return {context:contextId('road-exit',v.id,v.revision,seat.seat,reason),label:reason??(v.kind==='sedan'?'Выйти из седана '+roadVehicleNumber(v):'Выйти · '+roadVehicleLabel(v)),reason,run:()=>leaveRoad(w,id)}}
+ const locked=roadLockedPrompt(w,id,v);if(locked)return locked
  const target=roadDoorSeat(v,p),reason=boardingReason(w,id,v,target),rev=v.revision
  return {context:contextId('road-board',v.id,rev,target,reason),label:reason||((target===0?'Сесть за руль · ':'Сесть пассажиром · ')+roadVehicleLabel(v).toLocaleLowerCase('ru')+(target!==undefined&&target>1?' · место '+(target+1):'')),reason:reason||undefined,run:()=>target!==undefined&&boardRoad(w,id,v,target,rev)}
 }
@@ -212,9 +215,11 @@ export function restoreRoadVehicles(w:World,scene?:Scene){
  if(!scene||!Array.isArray(w.roadVehicles)||w.roadVehicles.length>roadVehicleLimit)throw Error('Повреждены дорожные машины')
  const ids=new Set<string>(),actors=new Set<string>(),checked:RoadVehicle[]=[]
  for(const v of w.roadVehicles){
-  if(!validRoadKind(v.kind)||v.cargoOpen!==undefined&&v.cargoOpen!==true||v.serviceOpen!==undefined&&v.serviceOpen!==true)throw Error('Неизвестный тип автомобиля '+v.kind)
+  if(!validRoadKind(v.kind)||v.locked!==undefined&&v.locked!==true||v.gloveOpen!==undefined&&v.gloveOpen!==true||v.cargoOpen!==undefined&&v.cargoOpen!==true||v.serviceOpen!==undefined&&v.serviceOpen!==true)throw Error('Неизвестный тип автомобиля '+v.kind)
   const model=roadPrototype(v.kind),bounds=model.bounds,rear=model.seats.length-2
   if(typeof v.id!=='string'||!new RegExp('^road/'+v.kind+'/[1-9][0-9]?$').test(v.id)||ids.has(v.id)||![v.x,v.y,v.yaw,v.speed,v.condition,v.fuelMl,v.revision].every(Number.isFinite)||!onMap(scene,v,radius(v))||v.level!==0||!Number.isSafeInteger(v.revision)||v.revision<0||!Number.isInteger(v.condition)||v.condition<0||v.condition>100||!Number.isInteger(v.fuelMl)||v.fuelMl<0||v.fuelMl>model.tank||v.fuelRemainder!==undefined&&(!Number.isFinite(v.fuelRemainder)||v.fuelRemainder<0||v.fuelRemainder>=1)||v.electricalLocked!==undefined&&v.electricalLocked!==true||v.heatLocked!==undefined&&v.heatLocked!==true||v.oilLocked!==undefined&&v.oilLocked!==true||typeof v.driver!=='string'||typeof v.passenger!=='string'||rear>0&&(!Array.isArray(v.rearPassengers)||v.rearPassengers.length!==rear||!v.rearPassengers.every(id=>typeof id==='string'))||rear===0&&v.rearPassengers!==undefined)throw Error('Повреждён транспорт '+v.id)
+  if(v.locked&&(roadCount(v)||Math.abs(v.speed)>.05||v.serviceOpen||v.gloveOpen||v.cargoOpen&&model.cargo.bedEnd===undefined))throw Error('Повреждён запертый автомобиль '+v.id)
+  if(v.gloveOpen&&(roadCount(v)||Math.abs(v.speed)>.05))throw Error('Повреждён открытый бардачок '+v.id)
   if(v.serviceOpen&&(roadCount(v)||Math.abs(v.speed)>.05))throw Error('Повреждён открытый сервисный лючок '+v.id)
   if(v.track){const lane=streetsOf(scene).byLane.get(v.track.lane);if(!lane||!Number.isFinite(v.track.deck)||!vanFitsLane(v,lane,model.physics))throw Error('Повреждён уровень автомобиля')}
   else if(carObstruction(scene,v,{x:Math.cos(v.yaw),y:Math.sin(v.yaw)},roadBounds(v).halfLength,roadBounds(v).halfWidth))throw Error('Автомобиль внутри препятствия')

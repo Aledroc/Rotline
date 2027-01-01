@@ -1,3 +1,5 @@
+import {roadLockReach,projectedRoadKey,setRoadLock,roadGlovePoint,roadGloveKey,closeRoadGlove} from '../inventory/road-lock.ts'
+import {nearRoadVehicle} from '../worldgen/road-control.ts'
 import {reachableRoadWindow} from '../inventory/road-window-service.ts'
 import {roadWindowRead,roadWindowPoint,roadWindowLabel,damageRoadWindow,toggleRoadWindow} from '../worldgen/road-windows.ts'
 import {roadCargoKey,roadCargoPoint,closeRoadCargo} from '../inventory/road-cargo.ts'
@@ -352,13 +354,25 @@ export function roadCargoOptions(w:World,id:string){
  }
  return list
 }
+/** Shared lock and actual glove latch, selected by exact real car/door.
+ * The open cargo bed is independent of the cab lock. No key is created here. */
+export function roadLockOptions(w:World,id:string){
+ const p=w.players[id],v=nearRoadVehicle(w,id);if(!p||!v)return []
+ const at=roadLockReach(w,id,v);if(!at)return []
+ const revision=v.revision,locked=!!v.locked,list:Option[]=[],pick=choice(w,p,{id:'workshop/road-lock/'+v.id+'/'+revision},roadVehicleLabel(v)+' · замки',at.point)
+ if(at.handle)list.push(pick(locked?'road-unlock':'road-lock',locked?'Отпереть автомобиль ключом':'Запереть автомобиль ключом',.6,()=>setRoadLock(w,id,v,locked?'unlock':'lock',revision),{manual:true,reason:projectedRoadKey(w,id,v)?undefined:'Нужен ключ этого автомобиля',tool:'Ключ · '+roadVehicleLabel(v)}))
+ if(locked&&at.pane&&roadWindowRead(w,v,at.pane).open)list.push(pick('road-unlock-breach','Открыть дверь через повреждённое / открытое стекло',1.2,()=>setRoadLock(w,id,v,'breach',revision),{manual:true,tool:roadWindowLabel(at.pane)}))
+ const glove=roadGlovePoint(w,id,v)
+ if(glove&&v.gloveOpen&&!locked){const close=choice(w,p,{id:'workshop/road-glove/'+v.id+'/'+revision},roadVehicleLabel(v)+' · Бардачок',glove);list.push(close('road-glove-close','Закрыть бардачок',.4,()=>{if(v.revision===revision&&canReachVehicleBay(w,id,roadGloveKey(v)))closeRoadGlove(w,v)},{manual:true}))}
+ return list
+}
 /** Actual selected passenger pane; own seat may operate its own window, not
  * another row or vehicle. Outside operations remain exact timed context. */
 export function roadWindowOptions(w:World,id:string){
  const p=w.players[id],a=reachableRoadWindow(w,id);if(!p||!a)return []
  const {vehicle:v,slot,seated}=a,row=roadWindowRead(w,v,slot),label=roadWindowLabel(slot),point=roadWindowPoint(v,slot),revision=v.revision,pick=choice(w,p,{id:'workshop/road-glass/'+v.id+'/'+slot+'/'+revision+'/'+row.generation},roadVehicleLabel(v)+' · '+label,seated?p:point),list:Option[]=[]
  const current=()=>{const x=reachableRoadWindow(w,id);return x?.vehicle===v&&x.slot===slot&&x.seated===seated&&v.revision===revision&&roadWindowRead(w,v,slot).generation===row.generation}
- if(row.condition>0){list.push(pick('road-window-toggle',row.open?'Закрыть стекло':'Открыть стекло',seated?0:.5,()=>{if(current())toggleRoadWindow(w,v,slot)},{manual:true,hands:seated?0:1,tool:label+' · '+row.condition+'%'}))
+ if(row.condition>0){list.push(pick('road-window-toggle',row.open?'Закрыть стекло':'Открыть стекло',seated?0:.5,()=>{if(current())toggleRoadWindow(w,v,slot)},{manual:true,hands:seated?0:1,reason:v.locked?'Автомобиль заперт':undefined,tool:label+' · '+row.condition+'%'}))
   if(!seated&&!row.open)list.push(pick('road-window-smash','Разбить стекло',.6,()=>{if(current())damageRoadWindow(w,v,slot,100)},{manual:true,hands:2,noise:26,reason:p.carry.hands>=2?'Освободите руки':p.vital.pressure!==undefined?'Рука занята · H':armPain(p)>=70?'Сильная травма руки':undefined,tool:label+' · '+row.condition+'%'}))}
  return list
 }
@@ -372,10 +386,10 @@ export function roomOptions(w:World,id:string){
    return pick('van-seat-'+seat,vanSeatLabel[seat]+' · '+name,0,()=>{if(!switchVanSeat(w,id,seat,generation))note(w,p,'Место изменилось · выберите снова')},{hands:0,manual:true,reason:switchVanSeatReason(w,id,seat)||undefined})
   })
  }
- if(p.track)return [...roadCargoOptions(w,id),...roadWindowOptions(w,id)]
+ if(p.track)return [...roadCargoOptions(w,id),...roadWindowOptions(w,id),...roadLockOptions(w,id)]
  const f=floorAt(w,p)
  const list=f?nearbyFixtures(w,p).flatMap(v=>fixtureOptions(w,id,f,v)):[]
- list.push(...clinicOptions(w,id),...roadCargoOptions(w,id),...roadWindowOptions(w,id))
+ list.push(...clinicOptions(w,id),...roadCargoOptions(w,id),...roadWindowOptions(w,id),...roadLockOptions(w,id))
  const van=w.sites[1],pane=reachableVanWindow(w,id),locked=vanLocked(w),reach=vanLockReach(w,id)
  if(reach){
   const generation=lockGeneration(w),pick=choice(w,p,{id:'workshop/van-lock/'+generation},'Замки фургона',pane?vanWindowPoint(w,pane):van)

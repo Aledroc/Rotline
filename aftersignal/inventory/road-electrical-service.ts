@@ -24,7 +24,7 @@ export function roadElectricalPoint(v:RoadVehicle):Position{
 }
 export function roadElectricalReach(w:World,id:string,v:RoadVehicle){
  const p=w.players[id],b=roadBounds(v)
- if(!w.geo||!p?.online||p.hp<=0||p.vital.down||p.vital.deceased||p.carry.cart||inAnyVehicle(w,id)||roadCount(v)||Math.abs(v.speed)>.05||!nearRoadHull(v,p,.9)||!visible(w,p,v,false))return false
+ if(v.locked||!w.geo||!p?.online||p.hp<=0||p.vital.down||p.vital.deceased||p.carry.cart||inAnyVehicle(w,id)||roadCount(v)||Math.abs(v.speed)>.05||!nearRoadHull(v,p,.9)||!visible(w,p,v,false))return false
  const q=localVehiclePoint(v,p)
  if(roadCabService(v)){const door=roadElectricalPoint(v);return Math.hypot(p.x-door.x,p.y-door.y)<=.85&&q.y>=b.halfWidth*.8}
  return q.x>=b.halfLength*.72&&q.x<=b.halfLength+.9&&Math.abs(q.y)<=b.halfWidth*.86

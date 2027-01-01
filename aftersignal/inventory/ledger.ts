@@ -1,3 +1,4 @@
+import {validRoadLocks} from './road-lock.ts'
 import {validRoadWindows} from '../worldgen/road-windows.ts'
 import {validRoadOil} from '../worldgen/road-oil.ts'
 import {validRoadCooling} from '../worldgen/road-cooling.ts'
@@ -285,6 +286,7 @@ export function verify(s:Ledger){
  if(!validFrontBody(s))throw Error('Некорректное состояние кузова')
  if(!validVanLock(s))throw Error('Некорректное состояние замка фургона')
  if(!validVanHood(s))throw Error('Некорректное состояние капота фургона')
+ if(!validRoadLocks(s))throw Error('Некорректные ключи / бардачки дорожных машин')
  if(!validRoadElectrical(s))throw Error('Некорректные пусковые узлы автомобилей')
  if(!validRoadWheels(s))throw Error('Некорректные установленные шины дорожных машин')
  if(!validRoadBrakes(s))throw Error('Некорректные тормоза дорожных машин')

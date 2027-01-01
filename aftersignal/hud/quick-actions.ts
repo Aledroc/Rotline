@@ -1,3 +1,5 @@
+import {roadGloveKey,roadGlovePoint} from '../inventory/road-lock.ts'
+import {roadCargoPoint} from '../inventory/road-cargo.ts'
 import {reachableRoadWindow} from '../inventory/road-window-service.ts'
 import {roadWheelReach} from '../inventory/road-wheel-service.ts'
 import {wheelLabel} from '../worldgen/van-wheels.ts'
@@ -16,14 +18,14 @@ import {vanHoodPrompt,vanHoodOpen} from '../inventory/van-hood.ts'
 import {vanLocked} from '../inventory/van-lock.ts'
 import {nearVanHull} from '../worldgen/van-resources.ts'
 import {distance} from '../worldgen/spatial.ts'
-import {pumpOptions,roadCargoOptions,roadWindowOptions,exactIntentOf,type Intent} from '../interiors/actions.ts'
+import {pumpOptions,roadCargoOptions,roadWindowOptions,roadLockOptions,exactIntentOf,type Intent} from '../interiors/actions.ts'
 import type {PrimaryTicket} from '../interiors/context.ts'
 import {reachablePumps,fuelLitres} from '../inventory/fuel-station.ts'
 import {stationStock} from '../worldgen/fuel-sites.ts'
 import {definition,allowsLiquid,waterTypes} from '../inventory/catalog.ts'
 import {freshness} from '../inventory/climate.ts'
 import type {InventoryView,Thing,Root,Revision,Operation,Request} from '../inventory/model.ts'
-export type QuickIcon='wheel'|'seat'|'exit'|'hood'|'can'|'pump'|'cargo'|'water'|'food'|'light'|'glass'
+export type QuickIcon='wheel'|'seat'|'exit'|'hood'|'can'|'pump'|'cargo'|'water'|'food'|'light'|'glass'|'lock'
 export type QuickPage={vehicle:string,section:'cooling'|'oil'}
 export type QuickAction={kind:'road-workshop',vehicle:string,revision:number}|{kind:'road-service-page',page?:QuickPage}|{kind:'vehicle',ticket:PrimaryTicket}|{kind:'room',intent:Intent}|{kind:'item',type:Operation,from:Revision,fields:Partial<Request>}|{kind:'hood',ticket:PrimaryTicket}|{kind:'cargo'}
 export type QuickOption={id:string,icon:QuickIcon,label:string,detail:string,reason?:string,action?:QuickAction}
@@ -52,15 +54,17 @@ export function quickOptions(w:World,id:string,view:InventoryView|undefined,hood
  const road=nearRoadVehicle(w,id)
  if(road){
   const inside=!!roadSeat(w,id),ticket=quickVehicleInteraction(w,id)
-  const seat:QuickOption=ticket?{id:'seat',icon:inside?'exit':'seat',label:inside?'Выйти':ticket.label.includes('пассажиром')?'Пассажир':'За руль',detail:ticket.label,reason:ticket.reason,action:ticket.reason?undefined:{kind:'vehicle',ticket}}:unavailable('Сесть','seat','seat','Подойдите к двери')
+  const seat:QuickOption=ticket?{id:'seat',icon:inside?'exit':road.locked?'lock':'seat',label:inside?'Выйти':road.locked?(ticket.reason?'Заперт':'Отпереть'):ticket.label.includes('пассажиром')?'Пассажир':'За руль',detail:ticket.label,reason:ticket.reason,action:ticket.reason?undefined:{kind:'vehicle',ticket}}:unavailable('Сесть','seat','seat','Подойдите к двери')
   const refuel=pumpOptions(w,id).find(o=>o.op==='road-refuel:'+road.id)
   const station:QuickOption=refuel?{id:'station',icon:'pump',label:'Заправка АЗС',detail:refuel.tool??refuel.label,reason:refuel.reason,action:!refuel.reason?{kind:'room',intent:exactIntentOf(refuel)}:undefined}:unavailable('Заправка АЗС','pump','station',inside?'Сначала выйдите':'Подгоните машину к колонке')
-  const spec=roadPrototype(road.kind),key=roadCargoKey(road),access=!!view&&(view.roots.some(r=>r.id===key&&r.kind==='vehicle'&&!r.unavailable)||view.contacts.some(c=>c.id===key&&c.vehicle&&!c.reason))
-  const cargo:QuickOption={id:'cargo',icon:'cargo',label:spec.cargo.label,detail:spec.cargoLitres+' л · '+spec.cargo.maxLoadG/1000+' кг',reason:inside?'Сначала выйдите':road.driver||Math.abs(road.speed)>.05?'Остановите автомобиль и выйдите':!view?'Проверяем грузовой отсек…':!access?spec.cargo.bedEnd===undefined?'Подойдите к задней части':'Подойдите к открытому кузову':undefined,action:{kind:'cargo'}}
+  const spec=roadPrototype(road.kind),key=roadCargoKey(road),gloveKey=roadGloveKey(road),atBed=!!roadCargoPoint(w,id,road),atGlove=!!roadGlovePoint(w,id,road),gloveSelected=atGlove&&!atBed,actualKey=gloveSelected?gloveKey:key
+  const access=!!view&&(view.roots.some(r=>r.id===actualKey&&r.kind==='vehicle'&&!r.unavailable)||view.contacts.some(c=>c.id===actualKey&&c.vehicle&&!c.reason)),lockedBay=!!road.locked&&(gloveSelected||spec.cargo.bedEnd===undefined)
+  const cargo:QuickOption={id:'cargo',icon:'cargo',label:gloveSelected?'Бардачок':spec.cargo.label,detail:gloveSelected?'Передняя боковая дверь · 5 л':spec.cargoLitres+' л · '+spec.cargo.maxLoadG/1000+' кг'+(road.locked&&spec.cargo.bedEnd!==undefined?' · открытый кузов доступен':'') ,reason:inside?'Сначала выйдите':road.driver||Math.abs(road.speed)>.05?'Остановите автомобиль и выйдите':lockedBay?'Автомобиль заперт · нужен ключ':!view?'Проверяем отсек…':!access?spec.cargo.bedEnd===undefined?'Подойдите к задней или передней боковой двери':'Подойдите к открытому кузову или передней боковой двери':undefined,action:{kind:'cargo'}}
+  const locking:QuickOption[]=roadLockOptions(w,id).filter(o=>o.op!=='road-unlock').map(o=>({id:o.op,icon:o.op==='road-glove-close'?'cargo':'lock',label:o.op==='road-lock'?'Запереть':o.op==='road-unlock-breach'?'Через стекло':'Закрыть бардачок',detail:o.label+(o.tool?' · '+o.tool:''),reason:o.reason,action:!o.reason?{kind:'room',intent:exactIntentOf(o)}:undefined}))
   const close=roadCargoOptions(w,id).find(o=>o.op==='road-cargo-close:'+road.id)
   const electrical:QuickOption[]=[],service=view?.roadService?.vehicle===road.id?view.roadService:undefined,here=roadElectricalReach(w,id,road)
   const panel=roadServicePanelPrompt(w,id,!road.serviceOpen),panelLabel=(road.serviceOpen?'Закрыть ':'Открыть ')+(roadCabService(road)?'сервисный лючок':'капот')
-  if(!inside)electrical.push({id:'road-panel',icon:'hood',label:panelLabel,detail:road.serviceOpen?'Закрыть настоящий сервисный доступ':'Открыть для осмотра и замены установленных деталей',reason:panel?undefined:road.driver||Math.abs(road.speed)>.05?'Остановите автомобиль и выйдите':roadCabService(road)?'Подойдите к сервису сбоку кабины':'Подойдите к передней части автомобиля',action:panel?{kind:'vehicle',ticket:panel}:undefined})
+  if(!inside)electrical.push({id:'road-panel',icon:'hood',label:panelLabel,detail:road.serviceOpen?'Закрыть настоящий сервисный доступ':'Открыть для осмотра и замены установленных деталей',reason:panel?undefined:road.locked?'Автомобиль заперт':road.driver||Math.abs(road.speed)>.05?'Остановите автомобиль и выйдите':roadCabService(road)?'Подойдите к сервису сбоку кабины':'Подойдите к передней части автомобиля',action:panel?{kind:'vehicle',ticket:panel}:undefined})
   const cooling=service?.cooling,back:QuickOption={id:'road-service-back',icon:'exit',label:'К узлам',detail:'Вернуться к быстрым действиям автомобиля',action:{kind:'road-service-page'}}
   if(page?.vehicle===road.id&&page.section==='cooling'&&road.serviceOpen&&here){
    if(!cooling)return {title:roadVehicleLabel(road).toUpperCase()+' · ОХЛАЖДЕНИЕ',subtitle:'Читаем реальные установленные детали',options:[back,unavailable('Радиатор','hood','road-radiator','Читаем установленный узел') ]}
@@ -116,7 +120,7 @@ export function quickOptions(w:World,id:string,view:InventoryView|undefined,hood
   const pane=view?.roadWindow
   if(!inside&&pane?.vehicle===road.id&&reachableRoadWindow(w,id,false)?.slot===pane.slot){const own=quickPersonal(view),tools=own.some(x=>x.v.definitionId==='tools_02')&&own.some(x=>x.v.definitionId==='tools_04'),spare=own.filter(x=>x.v.definitionId==='auto_20'&&x.v.durability>pane.condition).sort((a,b)=>b.v.durability-a.v.durability)[0],reason=pane.condition===100?'Стекло исправно':!tools?'Нужны отвёртка и гаечный ключ':!spare?'Нет исправного стекла':p.carry.hands>=2?'Освободите руки':undefined
    glazing.push({id:'road-glass-replace',icon:'glass',label:'Стекло · '+pane.condition+'%',detail:pane.label+(spare?' · заменить на '+Math.floor(spare.v.durability)+'%':pane.open?' · открыто / разбито':' · закрыто'),reason,action:!reason&&spare?item(spare,'UseItem',pane.option):undefined})}
-  return {title:roadVehicleLabel(road).toUpperCase(),subtitle:'Бензин '+fuelLitres(road.fuelMl)+' / '+fuelLitres(spec.tank)+' · состояние '+road.condition+'%',options:[seat,station,cargo,...tyres,...glazing,...electrical,...(close&&access?[{id:'cargo-close',icon:'cargo' as const,label:spec.cargo.bedEnd===undefined?'Закрыть отсек':'Закончить осмотр',detail:close.label,action:{kind:'room' as const,intent:exactIntentOf(close)}}]:[])]}
+  return {title:roadVehicleLabel(road).toUpperCase(),subtitle:(road.locked?'ЗАПЕРТ · ':'')+'Бензин '+fuelLitres(road.fuelMl)+' / '+fuelLitres(spec.tank)+' · состояние '+road.condition+'%',options:[seat,station,cargo,...locking,...tyres,...glazing,...electrical,...(close&&access?[{id:'cargo-close',icon:'cargo' as const,label:spec.cargo.bedEnd===undefined?'Закрыть отсек':'Закончить осмотр',detail:close.label,action:{kind:'room' as const,intent:exactIntentOf(close)}}]:[])]}
  }
  const privateItems=quickPersonal(view),hands=p.carry.hands
  const water=privateItems.find(x=>!!x.v.fluid&&waterTypes.includes(x.v.fluid.type)&&x.v.fluid.ml>0&&x.v.fluid.quality>=80&&freshness(x.v)!=='spoiled')

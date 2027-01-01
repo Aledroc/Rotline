@@ -16,7 +16,7 @@ export function reachableRoadWindow(w:World,id:string,inside=true):{vehicle:Road
 }
 export type RoadWindowServiceView={vehicle:string,slot:RoadWindowSlot,label:string,condition:number,open:boolean,option:string}
 export function roadWindowServiceView(w:World,id:string):RoadWindowServiceView|undefined{
- const a=reachableRoadWindow(w,id,false);if(!w.store||!a||roadCount(a.vehicle))return
+ const a=reachableRoadWindow(w,id,false);if(!w.store||!a||a.vehicle.locked||roadCount(a.vehicle))return
  const v=a.vehicle,slot=a.slot,r=roadWindowRead(w,v,slot);return {vehicle:v.id,slot,label:roadWindowLabel(slot),condition:r.condition,open:r.open,option:contextId('road-window',v.id,v.revision,slot,r.generation)}
 }
 export const roadWindowOption=(v:unknown)=>typeof v==='string'&&v.startsWith('["road-window",')
@@ -29,7 +29,7 @@ function parse(raw:unknown){
 export function serviceRoadWindow(w:World,id:string,item:Thing,raw:unknown){
  const s=w.store,p=w.players[id],ref=parse(raw);if(!s||!p||!ref)return 'NO_ACCESS'
  const a=reachableRoadWindow(w,id,false),v=a?.vehicle,slot=a?.slot;if(!v||!slot||v.id!==ref.id||v.revision!==ref.revision||slot!==ref.slot||roadWindowRead(w,v,slot).generation!==ref.generation)return 'STALE_CONTAINER'
- if(roadCount(v)||s.items[item.id]!==item||rootOf(s,item).owner!==id||item.bound||item.keyOwner||p.carry.hands>=2||item.definitionId!=='auto_20'||item.count!==1||item.durability<=0)return 'NO_ACCESS'
+ if(v.locked||roadCount(v)||s.items[item.id]!==item||rootOf(s,item).owner!==id||item.bound||item.keyOwner||p.carry.hands>=2||item.definitionId!=='auto_20'||item.count!==1||item.durability<=0)return 'NO_ACCESS'
  const record=s.roadWindows?.[v.id],old=roadWindowPart(s,v,slot),dest=s.roots[roadWindowKey(v.id)];if(!record||!old||!dest||old===item)return 'NO_TARGET'
  const driver=owned(s,id,'tools_02').find(x=>x.durability>0),key=owned(s,id,'tools_04').find(x=>x.durability>0);if(!driver||!key)return 'Нужны отвёртка и гаечный ключ'
  const floor=ground(s,p),into=move(s,item,dest,1,{preview:true}).code,out=move(s,old,floor,1,{preview:true}).code;if(into||out)return into||out

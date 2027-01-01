@@ -1,9 +1,9 @@
+import {roadGloveVehicle,openRoadGlove} from './road-lock.ts'
 import {roadWheelServiceView} from './road-wheel-service.ts'
 import {roadElectricalServiceView} from './road-electrical-service.ts'
 import {roadCargoVehicle,openRoadCargo} from './road-cargo.ts'
 import {roadSeat} from '../worldgen/road-vehicle-state.ts'
-import {vanLocked} from './van-lock.ts'
-import {canReachVehicleBay,vehicleBayApproach,cargoOpenCue} from './van-cargo.ts'
+import {canReachVehicleBay,vehicleBayApproach,vehicleBayLocked,cargoOpenCue} from './van-cargo.ts'
 import {roadWindowServiceView} from './road-window-service.ts'
 import {vehicleWorkshopView} from './van-workshop-view.ts'
 import {cookingHeat} from './care.ts'
@@ -51,8 +51,8 @@ export function adjacent(w:World,id:string){
   if(b.unavailable||b.owner)continue
   if(b.kind==='market'&&inReach(w,id,w.sites[2])){roots.push(b);continue}
   if(b.kind==='vehicle'&&vehicleBayApproach(w,id,b.id)){
-   const road=roadCargoVehicle(w,b.id)
-   if(!road&&vanLocked(w)){contacts.push({id:b.id,rev:b.rev,label:b.label,ms:0,reason:'Фургон заперт · нужен ключ'});continue}
+   const road=roadCargoVehicle(w,b.id)??roadGloveVehicle(w,b.id)
+   if(vehicleBayLocked(w,b.id)){contacts.push({id:b.id,rev:b.rev,label:b.label,ms:0,reason:road?'Автомобиль заперт · нужен ключ':'Фургон заперт · нужен ключ',...(road?{vehicle:true as const}:{})});continue}
    if(b.opened&&b.open)roots.push(b)
    else contacts.push({id:b.id,rev:b.rev,label:b.label,ms:b.opened?250:b.searchMs!,...(road?{vehicle:true as const}:{})})
   }else if((b.kind==='ground'||b.kind==='remains')&&b.where&&b.contents.length&&inReach(w,id,b.where))roots.push(b)
@@ -102,7 +102,9 @@ export function search(w:World,id:string,intent:Request){
   const was=vehicle.open
   vehicleStore(w,vehicle)
   const road=roadCargoVehicle(w,vehicle.id)
+  const glove=roadGloveVehicle(w,vehicle.id)
   if(road)openRoadCargo(w,road)
+  else if(glove)openRoadGlove(w,glove)
   else if(w.geo&&vehicle.id==='van/trunk'&&!was)cargoOpenCue(w)
   return ''
  }

@@ -1,3 +1,4 @@
+import {setRoadLock,roadKeyLabel} from './road-lock.ts'
 import {practice,talent,level} from '../characters/growth.ts'
 import {repaired} from '../characters/work.ts'
 import {definition,fuelTypes} from './catalog.ts'
@@ -84,6 +85,7 @@ export function work(w:World,id:string,v:Thing,other?:Thing):string|undefined{
  }
  if(a==='unlock'){
   if(v.definitionId==='pocket_02'){
+   if(w.geo&&roadKeyLabel(v.keyOwner)){const car=w.roadVehicles?.find(a=>a.id===v.keyOwner);return car?setRoadLock(w,id,car,'unlock',car.revision,v):'Нет автомобиля этого ключа'}
    if(w.geo)return setVanLock(w,id,'unlock',lockGeneration(w),v)
    if(!at(w,id,1)||v.keyOwner!=='van')return 'Нужен фургон этого ключа'
    const b=s.roots['van/glove']
