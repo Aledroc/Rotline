@@ -57,8 +57,9 @@ function exits(w:World,s:Scene,f:Interior,p:Plan,from:Position){
  }
  return result
 }
-export function inspectBaseFloor(w:World,id:string,s:Scene,p:Plan){
- const f=floorOf(s,p),actor=w.players[id]
+export function inspectBaseFloor(w:World,id:string,s:Scene,p:Plan){return inspectBasePosition(w,s,p,w.players[id])}
+export function inspectBasePosition(w:World,s:Scene,p:Plan,actor:Position){
+ const f=floorOf(s,p)
  if(!f||f.legacyFallback||!sameGround(actor)||p.level!==0||planAt(s,actor)?.id!==p.id)return {error:'Нужен доступный первый этаж внутри дома'} as const
  const possible=eligibleBeds(w,s,f,p).filter(b=>reachable(w,s,f,actor,b.stand))
  if(!possible.length)return {error:'Нужно доступное спальное место в закрываемой комнате'} as const

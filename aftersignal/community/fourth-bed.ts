@@ -2,12 +2,14 @@
  * Follow the real leader's bounded accepted footsteps, not hidden objectives;
  * native capsule/door rules, persistent position, actual bed or real neighbor. */
 import type {World} from '../sim.ts'
-import {sceneOf,planAt,traversable,isOpen,setOpen,localWalls,pointOf,type Position,type Scene} from '../worldgen/scene.ts'
+import {sceneOf,planAt,traversable,isOpen,setOpen,localWalls,pointOf,type Position,type Scene,type Plan} from '../worldgen/scene.ts'
 import {distance,byId,around,clamp} from '../worldgen/spatial.ts'
 import {distance2,offset} from '../worldgen/shape.ts'
 import {floorOf,zoneAt} from '../interiors/layout.ts'
 import {interiorPath} from '../interiors/navigation.ts'
-import {eligibleBeds,bedroom} from '../inventory/base-claim.ts'
+import {eligibleBeds,bedroom,inspectBasePosition} from '../inventory/base-claim.ts'
+import {findBoardPlacementAt} from '../inventory/storage.ts'
+import {world as project} from '../interiors/geometry.ts'
 import {waterSupply} from '../survival/conditions.ts'
 import {inAnyVehicle} from '../worldgen/van-seats.ts'
 import {residentAt} from './resident.ts'
@@ -37,6 +39,15 @@ function durable(r:Rescue,s:Scene){
   (!r.target||text(r.target.board)&&text(r.target.plan)&&text(r.target.bed)&&finitePoint(r.target.stand)&&Array.isArray(r.target.path)&&r.target.path.length>=2&&r.target.path.length<=128&&r.target.path.every(finitePoint)&&Number.isSafeInteger(r.target.next)&&r.target.next>=1&&r.target.next<=r.target.path.length)&&
   (r.phase==='settled'||r.phase==='to-bed'?!!r.target:!r.target)&&(!r.rewarded||r.phase==='neighbor')
 }
+/** Same exact existing base/board checks before offering this story. This
+ * read-only geometric preflight uses position arguments, never a fake player
+ * or temporary world mutation. Only a bounded nearby set is considered. */
+export function rescueCandidateClaim(w:World,s:Scene,plan:Plan){const f=floorOf(s,plan);if(!f||f.legacyFallback||eligibleBeds(w,s,f,plan).length<2||!plan.access)return
+ const entryFit=inspectBasePosition(w,s,plan,position(plan.access));if('error' in entryFit||entryFit.beds<2)return
+ const samples=[position(plan.access),...f.goals.map(g=>project(f.frame,g.local,f.level)),...f.fixtures.filter(v=>v.kind!=='cot').map(v=>v.stand)]
+ for(let y=f.outline.bounds.bottom+.75;y<f.outline.bounds.top-.5;y+=1)for(let x=f.outline.bounds.left+.75;x<f.outline.bounds.right-.5;x+=1){if(samples.length>=112)break;samples.push(project(f.frame,{x,y},0))}
+ for(const q of samples){if(planAt(s,q)?.id!==plan.id||!traversable(s,w,q,q,'walk')||!findBoardPlacementAt(w,q)?.wall)continue;const fit=inspectBasePosition(w,s,plan,q);if(!('error' in fit)&&fit.beds>=2)return q}
+}
 /** Deterministic once, only actual imported map districts; never generate a
  * replacement NPC or relocate an existing save. A previous escort pauses on
  * restart, awaiting another real conversation. */
@@ -44,17 +55,17 @@ export function prepareFourthBed(w:World){
  const s=sceneOf(w);if(!s||!w.geo?.interiors||s.map.header.kind!=='osm'||s.map.header.terrain==='training')return
  const old=rescueAt(w)
  if(old){if(!durable(old,s))throw Error('Повреждена история «Четвёртая кровать»');old.motion.pace=0;if(old.phase==='escorting')stop(old);return}
- const start=w.sites[0].outside??w.sites[0],protectedBuildings=new Set(w.sites.flatMap(v=>v.plan?[s.plans.get(v.plan)?.building]:[]))
- const candidates=s.index.query(around(start,160)).filter(p=>p.level===0&&p.usable&&p.approach&&p.entry&&['house','detached','apartments','terrace','residential'].includes(p.kind)&&!protectedBuildings.has(p.building)).sort((a,b)=>distance(a.approach!,start)-distance(b.approach!,start)||byId(a,b))
- for(const plan of candidates.slice(0,24)){const q=position(plan.approach!),d=distance(q,start);if(d<4||d>160||planAt(s,q)||!traversable(s,w,q,q,'walk')||w.mobs.some(z=>z.hp>0&&distance(z,q)<8))continue
+ const start=w.sites[0].outside??w.sites[0],protectedBuildings=new Set([...w.sites.flatMap(v=>v.plan?[s.plans.get(v.plan)?.building]:[]),...s.map.spawn.map(v=>planAt(s,v)?.building)])
+ const candidates=s.index.query(around(start,250)).filter(p=>p.level===0&&p.usable&&p.approach&&p.entry&&['house','detached','terrace','residential'].includes(p.kind)&&p.area>=85&&p.area<=350&&!protectedBuildings.has(p.building)).sort((a,b)=>distance(a.approach!,start)-distance(b.approach!,start)||byId(a,b))
+ for(const plan of candidates.slice(0,32)){const q=position(plan.approach!),d=distance(q,start);if(d<4||d>250||planAt(s,q)||!traversable(s,w,q,q,'walk')||w.mobs.some(z=>z.hp>0&&distance(z,q)<8))continue
   // Offer only if this actual house has a plausible spare-bed route. The
   // player still must physically register a base and allocate a second bed.
-  const f=floorOf(s,plan);if(!f||f.legacyFallback||!plan.access||!traversable(s,w,q,position(plan.access),'unlocked')||eligibleBeds(w,s,f,plan).length<2)continue
+  const f=floorOf(s,plan);if(!f||f.legacyFallback||!plan.access||!traversable(s,w,q,position(plan.access),'unlocked')||!rescueCandidateClaim(w,s,plan))continue
   const toward={x:plan.anchor.x-q.x,y:plan.anchor.y-q.y};w.campaign.fourthBed={...q,level:0,origin:plan.id,rev:1,created:w.t,phase:'waiting',motion:{yaw:Math.atan2(toward.y,toward.x),step:0,pace:0,crouch:0},trail:[],retryAt:0};return
  }
 }
 export function nearFourthBed(w:World,id:string){const r=rescueAt(w)??w.fourthBed,p=live(w,id),s=sceneOf(w);return !!r&&!!p&&!!s&&onGround(p)&&distance(p,r)<=1.4&&traversable(s,w,p,r,'hand')}
-export function rescueActivity(r:Rescue|RescuePublic){return r.phase==='neighbor'?'у соседей':r.phase==='settled'?'дежурный убежища':r.phase==='to-bed'?'идёт к койке':r.phase==='escorting'?('waiting' in r?r.waiting:r.blockedSince!==undefined)?'ждёт помощи':'сопровождение':'ищет ночлег'}
+export function rescueActivity(r:Rescue|RescuePublic){return r.phase==='neighbor'?'у соседей':r.phase==='settled'?'дежурный убежища':r.phase==='to-bed'?(('waiting' in r?r.waiting:r.blockedSince!==undefined)?'ждёт у преграды':'идёт к койке'):r.phase==='escorting'?('waiting' in r?r.waiting:r.blockedSince!==undefined)?'ждёт помощи':'сопровождение':'ищет ночлег'}
 export function rescueBedReserved(w:World,bed:string){const r=rescueAt(w);return !!r?.target&&r.target.bed===bed&&(r.phase==='to-bed'||r.phase==='settled')||w.fourthBed?.bed===bed&&(w.fourthBed.phase==='to-bed'||w.fourthBed.phase==='settled')}
 function targetBed(w:World,r:Rescue){const s=sceneOf(w),t=r.target,claim=t&&w.store?.baseClaims?.[t.board],p=t&&s?.plans.get(t.plan),f=p&&s?floorOf(s,p):undefined
  if(!s||!t||!claim||claim.plan!==t.plan||!p||!f)return
@@ -67,7 +78,7 @@ export function fourthBedSpeech(w:World,id:string){const r=rescueAt(w);if(!r||!n
  if(r.found===undefined){r.found=w.t;r.rev++}
  if(r.phase==='neighbor')return 'Искра: Лев принял меня. Теперь здесь есть человек, которому можно доверять.'
  if(r.phase==='settled'&&r.target){const c=w.store!.baseClaims?.[r.target.board],s=sceneOf(w),plan=c&&s?.plans.get(c.plan),f=plan&&s?floorOf(s,plan):undefined,edge=f&&(f.facade??plan!.walls).find(e=>e.id===c!.exit);if(!c||!plan||!edge)return 'Искра: Убежище больше не закреплено.';const outside=edge.normal?{...offset(pointOf(edge),edge.normal,-.8),level:0}:undefined;const water=waterSupply(w,{home:{...plan.anchor,plan:plan.id,level:0,outside},owner:c.owner});return 'Искра: Принял дежурство. Выход '+(w.geo?.changes[edge.id]?.broken?'повреждён':isOpen(w,edge,s)?'открыт':'закрыт')+' · местный запас питьевой воды '+(water.ml/1000).toFixed(2)+' л.'}
- if(r.phase==='to-bed')return 'Искра: Койка закреплена. Иду туда по доступному проходу.'
+ if(r.phase==='to-bed')return r.blockedSince!==undefined?'Искра: Проход к койке закрыт. Помогите открыть дверь.':'Искра: Койка закреплена. Иду туда по доступному проходу.'
  if(r.phase==='escorting')return r.leader===id?'Искра: Иду за вами. Не отрывайтесь дальше трёх метров. Можно привести к свободной койке или к Льву в мастерскую.':'Искра: Сейчас меня сопровождает другой человек.'
  return 'Искра: Ночлега нет. Нужна свободная койка в убежище или знакомство со Львом в мастерской. Пойдём пешком?'
 }
@@ -94,7 +105,8 @@ export function introduceFourthBed(w:World,id:string,rev:number){const r=rescueA
  const m=w.store.market;m.relation=clamp(m.relation+relationReward,-100,100);w.store.rev++;r.rewarded=true;r.completed=w.t;delete r.leader;r.trail=[];change(r,'neighbor');return ''
 }
 function blocked(w:World,r:Rescue,why:string){r.motion.pace=0;r.blockedSince??=w.t
- if(w.t-r.blockedSince>=5*movementHz&&r.leader&&(r.helpAt===undefined||w.t-r.helpAt>=5*movementHz)){r.helpAt=w.t;notify(w,r.leader,'Искра: '+why+' · вернитесь, помогите пройти')}
+ const helper=r.leader??(r.target?w.store?.baseClaims?.[r.target.board]?.owner:undefined)
+ if(w.t-r.blockedSince>=5*movementHz&&helper&&(r.helpAt===undefined||w.t-r.helpAt>=5*movementHz)){r.helpAt=w.t;notify(w,helper,'Искра: '+why+' · вернитесь, помогите пройти')}
 }
 function advanceTo(w:World,s:Scene,r:Rescue,end:Position){
  const d=distance(r,end);if(d<.015)return true

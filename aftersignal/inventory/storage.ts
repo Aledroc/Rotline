@@ -29,8 +29,9 @@ function sharesSpace(w:World,q:Position,pad:number,ignore?:Thing){
 }
 /** Validate once at begin and again immediately before spending. All world
  * positions come from real current geometry; no remote or through-wall use. */
-export function validStoragePlacement(w:World,id:string,placement:StoragePlacement,ignore?:Thing){
- const p=w.players[id],scene=sceneOf(w),{where:q,yaw,kind,wall}=placement
+export function validStoragePlacement(w:World,id:string,placement:StoragePlacement,ignore?:Thing){return validStorageAt(w,w.players[id],placement,ignore)}
+function validStorageAt(w:World,p:Position,placement:StoragePlacement,ignore?:Thing){
+ const scene=sceneOf(w),{where:q,yaw,kind,wall}=placement
  if(!scene||!w.geo||p.track||q.track||!Number.isFinite(yaw)||(p.level??0)!==(q.level??0)||distance(p,q)>1.4||!visible(w,p,q,false)||sharesSpace(w,q,kind==='crate'?.77:1.0,ignore))return false
  const [l,b]=size(kind),points=[offset(q,yaw,l,b),offset(q,yaw,l,-b),offset(q,yaw,-l,b),offset(q,yaw,-l,-b)]
  const plan=planAt(scene,q),floor=floorAt(w,q)
@@ -53,15 +54,17 @@ export function validStoragePlacement(w:World,id:string,placement:StoragePlaceme
  if(floor?.goals.some(g=>['entry','landing','reserved'].includes(g.type)&&distance(q,world(floor.frame,g.local,floor.level))<(kind==='crate'?.72:.55)))return false
  return true
 }
-export function findStoragePlacement(w:World,id:string,kind:StorageKind,ignore?:Thing):StoragePlacement|undefined{
- const p=w.players[id],scene=sceneOf(w)
+export function findStoragePlacement(w:World,id:string,kind:StorageKind,ignore?:Thing):StoragePlacement|undefined{return findStorageAt(w,w.players[id],kind,ignore)}
+export function findBoardPlacementAt(w:World,p:Position){return findStorageAt(w,p,'board')}
+function findStorageAt(w:World,p:Position&{motion?:{yaw:number}},kind:StorageKind,ignore?:Thing):StoragePlacement|undefined{
+ const scene=sceneOf(w)
  if(!scene||p.track)return
  if(kind==='crate'){
-  const yaw=Math.round(p.motion.yaw/(Math.PI/2))*Math.PI/2
+  const yaw=Math.round((p.motion?.yaw??0)/(Math.PI/2))*Math.PI/2
   for(const radius of [.82,1.08,1.32])for(let i=0;i<8;i++){
    const a=yaw+i*Math.PI/4,q={x:snap(p.x+Math.cos(a)*radius),y:snap(p.y+Math.sin(a)*radius),level:p.level??0}
    const row={kind,where:q,yaw}
-   if(validStoragePlacement(w,id,row,ignore))return row
+   if(validStorageAt(w,p,row,ignore))return row
   }
  }else{
   const floor=floorAt(w,p);if(!floor)return
@@ -73,7 +76,7 @@ export function findStoragePlacement(w:World,id:string,kind:StorageKind,ignore?:
     const l=base+step;if(l<.6||l>len-.6)continue
     const x=e.a.x+axis.x*l,y=e.a.y+axis.y*l,sign=(p.x-x)*(-axis.y)+(p.y-y)*axis.x>=0?1:-1
     const row={kind,wall:e.id,yaw,where:{x:x-axis.y*.27*sign,y:y+axis.x*.27*sign,level:p.level??0}}
-    if(validStoragePlacement(w,id,row,ignore))return row
+    if(validStorageAt(w,p,row,ignore))return row
    }
   }
  }
