@@ -36,23 +36,14 @@ jobs:
           if ! probe; then npx playwright install-deps chromium; probe; fi
       - name: Scenario 1 - build
         run: npm run build
-      - name: Scenario 2 - exact real Krasnodar outdoor high-rise section
-        run: ROTLINE_OSM_ENDPOINT=off node --test tests/foot-highrise.test.ts
-      - name: Scenario 3 - paired actual same real Krasnodar camera before and after
+      - name: Scenario 2 - complete operator coverage and immutable real source references
+        run: node --test tests/osm-coverage.test.ts
+      - name: Scenario 3 - actual registered real OSM source, uncovered denial and provider-off restart
         run: |
           export WEBVIEW=$(node --input-type=module -e "import {chromium} from 'playwright'; console.log(chromium.executablePath())")
           test -x "$WEBVIEW"
           mkdir -p "${RUNNER_TEMP}/rotline-screens"
-          NODE_ENV=production ROTLINE_OSM_ENDPOINT=off ROTLINE_HIGHRISE_VARIANT=after ROTLINE_HIGHRISE_REPORT="${RUNNER_TEMP}/rotline-screens/highrise-after.json" MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-foot-highrise-browser.mjs
-          base="${RUNNER_TEMP}/rotline-highrise-before"
-          git -C .. worktree add --detach "$base" b198553a69790a69bc3c12c1785dc27ab43d7620
-          ln -s "$PWD/node_modules" "$base/aftersignal/node_modules"
-          cp tools/test-foot-highrise-browser.mjs "$base/aftersignal/tools/"
-          (
-            cd "$base/aftersignal"
-            npm run build
-            NODE_ENV=production ROTLINE_OSM_ENDPOINT=off ROTLINE_HIGHRISE_VARIANT=before ROTLINE_HIGHRISE_REPORT="${RUNNER_TEMP}/rotline-screens/highrise-before.json" MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-foot-highrise-browser.mjs
-          )
+          NODE_ENV=production ROTLINE_OSM_ENDPOINT=off MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-osm-coverage-browser.mjs
       - name: Preserve tracked development source for recovery
         run: git -C .. archive --format=zip --output="${RUNNER_TEMP}/rotline-source.zip" HEAD aftersignal AGENTS.md .agents/skills
       - uses: actions/upload-artifact@v4

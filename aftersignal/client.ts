@@ -945,7 +945,7 @@ function paintPresentation(updateHud:boolean){
    performance.mark('rotline.predicted',{detail:{x:shownOrigin.x,y:shownOrigin.y,authoritativeX:p.x,authoritativeY:p.y,ack:w.inputAck,seq:controlSeq}})
    if(performance.getEntriesByName('rotline.predicted').length>3000)performance.clearMarks('rotline.predicted')
   }
-  for(const name of ['rotline.draw',tag,'rotline.vehicleActorMask','rotline.occupiedVehicleGhost','rotline.footHighriseCut','rotline.footHighriseReveal'])if(performance.getEntriesByName(name).length>3000)performance.clearMeasures(name)
+  for(const name of ['rotline.draw',tag,'rotline.vehicleActorMask','rotline.occupiedVehicleGhost'])if(performance.getEntriesByName(name).length>3000)performance.clearMeasures(name)
  }
 }
 // Free survival keeps the optional story available without a permanent

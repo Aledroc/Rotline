@@ -28,7 +28,9 @@ export type OsmPartitionReceipt={sourceUrl:string,earliest:string,latest:string,
 // An internal permission to reduce the same query, never to change providers.
 class SplitOsmError extends OsmProviderError{}
 export type OsmImportReceipt={sourceUrl:string,sourceSha256:string,format:'overpass-json'|'osm-pbf',coverage:Bounds[]}
-type CacheHead={version:string,centre:Location,digest:string,date:string,bytes:number,attribution:string,license:string,imported?:OsmImportReceipt}
+type SourceRef={kind:'coverage'}|{kind:'snapshot',centre:Location}
+type CacheHead={version:string,centre:Location,digest:string,date:string,bytes:number,attribution:string,license:string,imported?:OsmImportReceipt,sourceRef?:SourceRef}
+type SourceBytes={head:CacheHead,raw:Buffer,parsed:Parsed,imported?:OsmImportReceipt}
 const err=(code:OsmErrorCode,message:string,status?:number)=>new OsmProviderError(code,message,status)
 const validCentre=(v:Location)=>v&&Number.isFinite(v.lat)&&Number.isFinite(v.lon)&&Math.abs(v.lat)<=90&&Math.abs(v.lon)<=180
 const roundDown=(x:number)=>Math.floor(x*1e7)/1e7,roundUp=(x:number)=>Math.ceil(x*1e7)/1e7
@@ -138,7 +140,7 @@ function configuredEndpoint(){
  return u
 }
 const codeOf=(error:unknown)=>record(error)&&typeof error.code==='string'?error.code:''
-function checkedImport(value:unknown,centre:Location):OsmImportReceipt{
+function importReceipt(value:unknown):OsmImportReceipt{
  if(!record(value)||typeof value.sourceUrl!=='string'||value.sourceUrl.length>512||typeof value.sourceSha256!=='string'||!(/^[a-f0-9]{64}$/).test(value.sourceSha256)||!['overpass-json','osm-pbf'].includes(String(value.format))||!Array.isArray(value.coverage)||value.coverage.length<1||value.coverage.length>16)throw err('INVALID','Неверный манифест импорта OSM')
  let source:URL;try{source=new URL(value.sourceUrl)}catch{throw err('INVALID','Неверный источник импорта OSM')}
  if(source.protocol!=='https:'||source.username||source.password||source.search||source.hash)throw err('INVALID','Источник импорта должен быть публичным HTTPS URL без ключей')
@@ -146,9 +148,19 @@ function checkedImport(value:unknown,centre:Location):OsmImportReceipt{
   if(!Array.isArray(b)||b.length!==4||!b.every(Number.isFinite)||b[0]<-90||b[2]>90||b[1]<-180||b[3]>180||b[0]>=b[2]||b[1]>=b[3])throw err('INVALID','Некорректная область импорта OSM')
   return [b[0],b[1],b[2],b[3]]
  })
- if(!osmBounds(centre).every(([s,w,n,e])=>coverage.some(([a,b,c,d])=>a<=s&&b<=w&&c>=n&&d>=e)))throw err('INVALID','Вырезка OSM не покрывает весь запрошенный район с полями')
  return {sourceUrl:source.href,sourceSha256:value.sourceSha256,format:value.format as OsmImportReceipt['format'],coverage}
 }
+function checkedImport(value:unknown,centre:Location):OsmImportReceipt{
+ const receipt=importReceipt(value)
+ if(!osmCovered(centre,receipt.coverage))throw err('INVALID','Вырезка OSM не покрывает весь запрошенный район с полями')
+ return receipt
+}
+/** Conservatively require each entire target bbox inside a declared source
+ * rectangle. A distant member node is not evidence of wider coverage. */
+export function osmCovered(centre:Location,coverage:readonly Bounds[]){
+ return coversBounds(osmBounds(centre),coverage)
+}
+const coversBounds=(targets:readonly Bounds[],coverage:readonly Bounds[])=>targets.every(([s,w,n,e])=>coverage.some(([a,b,c,d])=>a<=s&&b<=w&&c>=n&&d>=e))
 /** All planned query rectangles must form the original exact, non-overlapping
  * union in integer 1e-7-degree units. This also handles the two date-line boxes. */
 const units=(x:number)=>BigInt(Math.round(x*1e7))
@@ -185,34 +197,129 @@ function snapshot(raw:Buffer,centre:Location,cached:boolean,parsed=parseOverpass
  const digest=sha(raw),partition=parsed.partition===undefined?undefined:checkedPartition(parsed.partition,centre,parsed.date)
  return {layer:extractLayer(parsed.all,centre),digest,date:parsed.date,source:parsed.testFixture?'fixture':'openstreetmap',attribution:parsed.testFixture?'Тестовые искусственные данные, не OSM':osmAttribution,license:parsed.testFixture?'TEST_ONLY':osmLicense,licenseUrl:parsed.testFixture?'':osmCopyright,cached,elements:parsed.elements,...(parsed.testFixture?{testFixture:true as const}:{}),...(partition?{partition}:{})}
 }
-async function readCache(file:string,centre:Location):Promise<OsmSnapshot|undefined>{
+const digestValid=(v:unknown):v is string=>typeof v==='string'&&/^[a-f0-9]{64}$/.test(v)
+const coveragePath=(dir:string,digest:string)=>join(dir,'source-'+digest+'.osm-source')
+const snapshotNames=/^[a-f0-9]{64}\.osm-snapshot$/
+const sourceNames=/^source-[a-f0-9]{64}\.osm-source$/
+function headerOf(bytes:Buffer):{head:unknown,divider:number}{
+ const divider=bytes.indexOf(10)
+ if(divider<1||divider>=headLimit)throw err('CACHE','Неизвестный формат OSM snapshot')
+ try{return {head:JSON.parse(bytes.subarray(0,divider).toString('utf8')),divider}}catch{throw err('CACHE','Повреждён заголовок OSM snapshot')}
+}
+function headCentre(v:unknown):Location|undefined{
+ if(!record(v)||typeof v.lat!=='number'||typeof v.lon!=='number'||!validCentre({lat:v.lat,lon:v.lon}))return
+ const q=normalize({lat:v.lat,lon:v.lon});if(q.lat===v.lat&&q.lon===v.lon)return q
+}
+/** Read and verify a single immutable raw source or a bounded one-hop
+ * reference. A reference never accepts a path or follows another reference.
+ * Broken source/metadata fails closed even when a provider is configured. */
+async function readSourceBytes(file:string,centre:Location,allowRef=true):Promise<SourceBytes|undefined>{
  let handle;try{handle=await open(file,'r')}catch(e){if(codeOf(e)==='ENOENT')return;throw err('CACHE','Невозможно открыть локальный OSM-кэш')}
  try{
   const st=await handle.stat();if(!st.isFile()||st.size>rawLimit+headLimit||st.size<2)throw err('CACHE','Повреждён локальный OSM snapshot')
   const bytes=Buffer.alloc(st.size);let got=0
   while(got<bytes.length){const read=await handle.read(bytes,got,bytes.length-got,got);if(!read.bytesRead)break;got+=read.bytesRead}
   if(got!==bytes.length)throw err('CACHE','Неполный локальный OSM snapshot')
-  const divider=bytes.indexOf(10);if(divider<1||divider>=headLimit)throw err('CACHE','Неизвестный формат OSM snapshot')
-  let h:unknown;try{h=JSON.parse(bytes.subarray(0,divider).toString('utf8'))}catch{throw err('CACHE','Повреждён заголовок OSM snapshot')}
-  const raw=bytes.subarray(divider+1)
-  if(!record(h)||h.version!==queryVersion||!record(h.centre)||h.centre.lat!==centre.lat||h.centre.lon!==centre.lon||h.bytes!==raw.length||h.digest!==sha(raw))throw err('CACHE','Не совпадает контрольная сумма или источник OSM snapshot')
+  const {head:h,divider}=headerOf(bytes),raw=bytes.subarray(divider+1)
+  if(!record(h)||h.version!==queryVersion||!record(h.centre)||h.centre.lat!==centre.lat||h.centre.lon!==centre.lon||!digestValid(h.digest)||!Number.isSafeInteger(h.bytes)||Number(h.bytes)<1||Number(h.bytes)>rawLimit)throw err('CACHE','Не совпадает контрольная сумма или источник OSM snapshot')
+  if(h.sourceRef!==undefined){
+   if(!allowRef||raw.length!==0||!record(h.sourceRef)||!h.imported||h.attribution!==osmAttribution||h.license!==osmLicense)throw err('CACHE','Некорректная ссылка на OSM-выгрузку')
+   const dir=dirname(file),ref=h.sourceRef,sourceFile=ref.kind==='coverage'?coveragePath(dir,h.digest):ref.kind==='snapshot'&&headCentre(ref.centre)?osmSnapshotFile(headCentre(ref.centre)!):undefined
+   if(!sourceFile||sourceFile===file||dirname(sourceFile)!==dir)throw err('CACHE','Недопустимая ссылка на OSM-выгрузку')
+   // The coverage package's registered origin is read from its header; the
+   // full source is still verified independently, never trusted by filename.
+   const origin=ref.kind==='snapshot'?headCentre(ref.centre):await peekCentre(sourceFile)
+   if(!origin)throw err('CACHE','Исходная OSM-выгрузка отсутствует или повреждена')
+   const source=await readSourceBytes(sourceFile,origin,false)
+   if(!source?.imported||source.head.digest!==h.digest||source.head.date!==h.date||source.raw.length!==h.bytes||source.parsed.testFixture)throw err('CACHE','Исходная OSM-выгрузка отсутствует или изменилась')
+   const imported=checkedImport(source.imported,centre),declared=checkedImport(h.imported,centre)
+   if(!same(imported,declared))throw err('CACHE','Не совпадает исходная область OSM-выгрузки')
+   return {head:h as unknown as CacheHead,raw:source.raw,parsed:source.parsed,imported}
+  }
+  if(h.bytes!==raw.length||h.digest!==sha(raw))throw err('CACHE','Не совпадает контрольная сумма или источник OSM snapshot')
   const parsed=parseOverpass(raw);if(parsed.date!==h.date||h.attribution!==(parsed.testFixture?'Тестовые искусственные данные, не OSM':osmAttribution)||h.license!==(parsed.testFixture?'TEST_ONLY':osmLicense))throw err('CACHE','Не совпадает дата или лицензия OSM snapshot')
-  const result=snapshot(raw,centre,true,parsed)
-  if(h.imported!==undefined){if(parsed.testFixture)throw err('CACHE','Тестовый снимок не является импортом');result.imported=checkedImport(h.imported,centre)}
-  return result
+  let imported:OsmImportReceipt|undefined
+  if(h.imported!==undefined){if(parsed.testFixture)throw err('CACHE','Тестовый снимок не является импортом');imported=checkedImport(h.imported,centre)}
+  return {head:h as unknown as CacheHead,raw,parsed,imported}
  }catch(e){if(e instanceof OsmProviderError)throw e;throw err('CACHE','Не удалось прочитать локальный OSM snapshot')}finally{await handle.close()}
 }
+async function peekHeader(file:string):Promise<unknown>{
+ let handle;try{
+  handle=await open(file,'r');const bytes=Buffer.alloc(headLimit);let got=0
+  while(got<bytes.length){const r=await handle.read(bytes,got,bytes.length-got,got);if(!r.bytesRead)break;got+=r.bytesRead;if(bytes.subarray(0,got).includes(10))break}
+  return headerOf(bytes.subarray(0,got)).head
+ }
+ catch(e){if(codeOf(e)==='ENOENT')return;throw e}finally{await handle?.close()}
+}
+async function peekCentre(file:string){const h=await peekHeader(file);return record(h)?headCentre(h.centre):undefined}
+async function readCache(file:string,centre:Location):Promise<OsmSnapshot|undefined>{
+ const source=await readSourceBytes(file,centre);if(!source)return
+ const result=snapshot(source.raw,centre,true,source.parsed)
+ if(source.imported)result.imported=source.imported
+ return result
+}
+/** Worker-only tiny-header scan before using an external provider. Choose
+ * newest declared complete operator source, deterministically on ties; verify
+ * actual raw checksum, import date and all topology once selected. Existing
+ * pinned district always wins, and partial coverage never qualifies. */
+async function coveringSource(dir:string,centre:Location){
+ let rows:string[];try{rows=(await readdir(dir)).filter(n=>snapshotNames.test(n)||sourceNames.test(n))}catch(e){if(codeOf(e)==='ENOENT')return;throw err('CACHE','Недоступна папка локального OSM-кэша')}
+ if(rows.length>adminLimit(process.env.ROTLINE_OSM_CACHE_FILES,defaultCacheFiles,2,2048))throw err('CACHE','Лимит снимков OSM достигнут · требуется дополнительное хранилище')
+ const candidates:{name:string,digest:string,date:string,origin:Location,ref:SourceRef}[]=[]
+ let targets:Bounds[]|undefined
+ for(const name of rows.sort()){
+  const regional=sourceNames.test(name)
+  let h:unknown;try{h=await peekHeader(join(dir,name))}catch{if(regional)throw err('CACHE','Повреждён заголовок зарегистрированной OSM-выгрузки');continue}
+  if(!record(h)||!h.imported||h.sourceRef!==undefined){if(regional)throw err('CACHE','Отсутствует исходный манифест OSM-выгрузки');continue}
+  const origin=headCentre(h.centre);if(!origin){if(regional)throw err('CACHE','Неверный центр OSM-выгрузки');continue}
+  let receipt:OsmImportReceipt;try{receipt=importReceipt(h.imported)}catch(e){if(regional)throw e;continue}
+  targets??=osmBounds(centre)
+  if(!coversBounds(targets,receipt.coverage))continue
+  if(!osmCovered(origin,receipt.coverage))throw err('CACHE','Неверное покрытие исходной OSM-выгрузки')
+  if(h.version!==queryVersion||!digestValid(h.digest)||typeof h.date!=='string'||!Number.isFinite(Date.parse(h.date)))throw err('CACHE','Повреждён источник подходящей OSM-выгрузки')
+  const ref:SourceRef=sourceNames.test(name)?{kind:'coverage'}:{kind:'snapshot',centre:origin}
+  const expected=ref.kind==='coverage'?coveragePath(dir,h.digest):osmSnapshotFile(origin)
+  if(expected!==join(dir,name))throw err('CACHE','Неверное имя подходящей OSM-выгрузки')
+  candidates.push({name,digest:h.digest,date:h.date,origin,ref})
+ }
+ candidates.sort((a,b)=>Date.parse(b.date)-Date.parse(a.date)||a.name.localeCompare(b.name))
+ const selected=candidates[0];if(!selected)return
+ const source=await readSourceBytes(join(dir,selected.name),selected.origin,false)
+ if(!source?.imported||source.head.digest!==selected.digest||source.head.date!==selected.date)throw err('CACHE','Подходящая OSM-выгрузка исчезла или изменилась')
+ return {...source,imported:checkedImport(source.imported,centre),ref:selected.ref}
+}
 function adminLimit(value:string|undefined,fallback:number,min:number,max:number){if(value===undefined)return fallback;const n=Number(value);if(!Number.isSafeInteger(n)||n<min||n>max)throw err('CACHE','Неверный лимит OSM-кэша сервера');return n}
-async function budget(dir:string){
+async function cacheUsage(dir:string){
  const maxBytes=adminLimit(process.env.ROTLINE_OSM_CACHE_MB,defaultCacheBytes/(1024*1024),Math.ceil(2*(rawLimit+headLimit)/(1024*1024)),16384)*1024*1024
  const maxFiles=adminLimit(process.env.ROTLINE_OSM_CACHE_FILES,defaultCacheFiles,2,2048)
- try{await mkdir(dir,{recursive:true,mode:0o700});const rows=(await readdir(dir)).filter(x=>/^[a-f0-9]{64}\.osm-snapshot(?:\.tmp-[a-f0-9]+)?$/.test(x))
-  if(rows.length+maxActive>maxFiles)throw err('CACHE','Лимит снимков OSM достигнут · требуется дополнительное хранилище')
+ try{
+  let rows:string[];try{rows=(await readdir(dir)).filter(x=>/^(?:[a-f0-9]{64}\.osm-snapshot|source-[a-f0-9]{64}\.osm-source)(?:\.tmp-[a-f0-9]+)?$/.test(x))}catch(e){if(codeOf(e)==='ENOENT')rows=[];else throw e}
   let bytes=0;for(const name of rows){try{bytes+=(await stat(join(dir,name))).size}catch(e){if(codeOf(e)!=='ENOENT')throw e}}
-  // Reserve headroom for the existing two district loader workers. Published
-  // world snapshots never evicted or overwritten; remove no user data.
-  if(bytes+maxActive*(rawLimit+headLimit)>maxBytes)throw err('CACHE','OSM-кэш заполнен · требуется дополнительное хранилище')
+  return {files:rows.length,maxFiles,bytes,maxBytes,regionalSources:rows.filter(n=>sourceNames.test(n)).length}
  }catch(e){if(e instanceof OsmProviderError)throw e;throw err('CACHE','Недоступна папка локального OSM-кэша')}
+}
+async function budget(dir:string){
+ await mkdir(dir,{recursive:true,mode:0o700}).catch(()=>{throw err('CACHE','Недоступна папка локального OSM-кэша')})
+ const {files,maxFiles,bytes,maxBytes}=await cacheUsage(dir)
+ if(files+maxActive>maxFiles)throw err('CACHE','Лимит снимков OSM достигнут · требуется дополнительное хранилище')
+ // Never evict or overwrite sources, including reference-backed worlds.
+ if(bytes+maxActive*(rawLimit+headLimit)>maxBytes)throw err('CACHE','OSM-кэш заполнен · требуется дополнительное хранилище')
+}
+/** Local operator diagnostics, not a remote probe and never returns paths,
+ * endpoint URLs or credentials. Verify the exact installed data if present. */
+export async function osmSourceStatus(v:Location){
+ const centre=normalize(v),file=osmSnapshotFile(centre),dir=dirname(file)
+ let provider:'configured'|'off'|'invalid'='configured'
+ try{configuredEndpoint()}catch{provider=process.env.ROTLINE_OSM_ENDPOINT?.trim()==='off'?'off':'invalid'}
+ const usage=await cacheUsage(dir)
+ try{
+  const pinned=await readSourceBytes(file,centre)
+  if(pinned)return {centre,provider,source:pinned.head.sourceRef?'pinned-coverage':'pinned',date:pinned.parsed.date,cache:usage}
+  if(bundledOsmCentre(centre))return {centre,provider,source:'bundled',cache:usage}
+  const covering=await coveringSource(dir,centre)
+  if(covering)return {centre,provider,source:'covered-operator-import',date:covering.parsed.date,cache:usage}
+  return {centre,provider,source:'not-installed',cache:usage,message:'Нужен работающий разрешённый провайдер или ODbL-выгрузка, покрывающая весь район.'}
+ }catch(e){return {centre,provider,source:'invalid',cache:usage,code:e instanceof OsmProviderError?e.code:'CACHE',message:e instanceof Error?e.message:'Невозможно проверить OSM-кэш'}}
 }
 /** Keep the successful single response byte-for-byte; only a genuine
  * resource/timeout failure permits smaller requests to the SAME endpoint.
@@ -300,10 +407,10 @@ async function download(centre:Location):Promise<{raw:Buffer,parsed:Parsed}>{
  if(left()<1)throw timeout()
  return {raw,parsed}
 }
-async function publish(file:string,centre:Location,raw:Buffer,parsed:Parsed,imported?:OsmImportReceipt){
- const tmp=file+'.tmp-'+randomBytes(12).toString('hex'),header:CacheHead={version:queryVersion,centre,digest:sha(raw),date:parsed.date,bytes:raw.length,attribution:parsed.testFixture?'Тестовые искусственные данные, не OSM':osmAttribution,license:parsed.testFixture?'TEST_ONLY':osmLicense,...(imported?{imported}:{})}
+async function publish(file:string,centre:Location,raw:Buffer,parsed:Parsed,imported?:OsmImportReceipt,sourceRef?:SourceRef){
+ const tmp=file+'.tmp-'+randomBytes(12).toString('hex'),header:CacheHead={version:queryVersion,centre,digest:sha(raw),date:parsed.date,bytes:raw.length,attribution:parsed.testFixture?'Тестовые искусственные данные, не OSM':osmAttribution,license:parsed.testFixture?'TEST_ONLY':osmLicense,...(imported?{imported}:{}),...(sourceRef?{sourceRef}:{})}
  try{
-  const h=await open(tmp,'wx',0o600);try{await h.writeFile(JSON.stringify(header)+'\n');await h.writeFile(raw);await h.sync()}finally{await h.close()}
+  const h=await open(tmp,'wx',0o600);try{await h.writeFile(JSON.stringify(header)+'\n');if(!sourceRef)await h.writeFile(raw);await h.sync()}finally{await h.close()}
   try{await link(tmp,file)}catch(e){if(codeOf(e)==='EEXIST')return false;throw e}
   // Atomic create-if-absent in same directory; never replace a pinned world.
   // Best effort directory durability (directory sync not supported on Windows).
@@ -326,6 +433,15 @@ export function loadOsmLayer(centre:Location,localOnly=false):Promise<OsmSnapsho
    return snapshot(gunzipSync(packed,{maxOutputLength:rawLimit}),centre,false)
   }
   if(localOnly)throw err('CACHE','Закреплённый снимок OSM больше не доступен. Повторите выбор района.')
+  const covering=await coveringSource(dir,centre)
+  if(covering){
+   // Same immutable source digest/date across individually clipped districts.
+   // Pin only the small reference, never copy a full regional extract per pan.
+   const result=snapshot(covering.raw,centre,false,covering.parsed);result.imported=covering.imported
+   await budget(dir)
+   if(await publish(file,centre,covering.raw,covering.parsed,covering.imported,covering.ref))return result
+   const winner=await readCache(file,centre);if(!winner)throw err('CACHE','Не найден закреплённый OSM snapshot');return winner
+  }
   configuredEndpoint();await budget(dir);const {raw,parsed}=await download(centre)
   if(parsed.testFixture&&!loopback(configuredEndpoint()))throw err('INVALID','Тестовые данные допустимы только из локального mock-провайдера')
   // Validate conversion before committing the raw snapshot. If another worker
@@ -359,6 +475,27 @@ export async function pinImportedOsm(centre:Location,raw:Buffer,receipt:OsmImpor
  const winner=await readCache(file,centre)
  if(!winner||winner.digest!==result.digest)throw err('CACHE','Другой снимок уже закреплён; не заменяем его')
  return winner
+}
+/** Operator installs one complete, explicitly covered source before any
+ * individual playable district exists. No network, no player upload, no
+ * overwrite; SHA-addressed original bytes plus receipt shared by aliases. */
+export async function registerOsmCoverage(centre:Location,raw:Buffer,receipt:OsmImportReceipt,date:string){
+ centre=normalize(centre);const imported=checkedImport(receipt,centre),parsed=parseOverpass(raw)
+ if(parsed.testFixture)throw err('INVALID','Искусственный тестовый снимок нельзя импортировать')
+ if(!Number.isFinite(Date.parse(date))||new Date(Date.parse(date)).toISOString()!==parsed.date)throw err('INVALID','Дата манифеста и источника не совпадает')
+ if(parsed.partition!==undefined){
+  checkedPartition(parsed.partition,centre,parsed.date)
+  if(!same(imported.coverage,osmBounds(centre)))throw err('INVALID','Составной снимок одного района не подтверждает более широкое покрытие')
+ }
+ const digest=sha(raw),dir=dirname(osmSnapshotFile(centre)),file=coveragePath(dir,digest)
+ const existing=async()=>{
+  const origin=await peekCentre(file);if(!origin)return false
+  const source=await readSourceBytes(file,origin,false)
+  if(!source?.imported||source.head.digest!==digest||source.head.date!==parsed.date||!same(source.imported,imported))throw err('CACHE','Эта OSM-выгрузка уже зарегистрирована с другими исходными сведениями')
+  return true
+ }
+ if(!await existing()){await budget(dir);if(!await publish(file,centre,raw,parsed,imported)&&!await existing())throw err('CACHE','Не удалось закрепить исходную OSM-выгрузку')}
+ return {digest,date:parsed.date,source:'openstreetmap' as const,license:osmLicense,elements:parsed.elements,coverage:imported.coverage}
 }
 /** Convert the existing complete-node PBF parser output, never raster tiles.
  * Only tags consumed by the game and complete topology are serialized. */

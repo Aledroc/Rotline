@@ -201,7 +201,7 @@ export function globe(){
    if(identify(key)?.dynamic){
     accept.disabled=true;accept.textContent='Выбрать район →'
     $('details').textContent='Карта OSM недоступна. '+$('mapHelp').textContent
-    $('details').textContent+='\nМожно открыть встроенный снимок OSM без внешнего запроса.'
+    $('details').textContent+='\nДля нового района нужен доступный провайдер или установленная выгрузка с полным покрытием. Готовые снимки доступны без сети.'
     recovery(true)
    }
   if(automatic===key){failedAuto.add(key);while(failedAuto.size>8)failedAuto.delete(failedAuto.values().next().value!);automatic=''}
