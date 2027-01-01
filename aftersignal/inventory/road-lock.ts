@@ -1,3 +1,4 @@
+import {closeRoadDoors} from './road-door.ts'
 import type {World} from '../sim.ts'
 import {visible} from '../sim.ts'
 import type {Position} from '../worldgen/scene.ts'
@@ -92,6 +93,7 @@ export function setRoadLock(w:World,id:string,v:RoadVehicle,mode:LockMode,expect
   if(!v.locked||!reach.pane||!roadWindowRead(w,v,reach.pane).open)return 'Нужно открытое или разбитое пассажирское стекло'
  }else if(!reach.handle||!(key?physicalRoadKey(s,id,key,v.id):owned(s,id,'pocket_02').some(k=>physicalRoadKey(s,id,k,v.id))))return 'Нужен ключ именно этого автомобиля и доступная дверь'
  const locked=mode==='lock';if(!!v.locked===locked)return ''
+ if(locked&&!closeRoadDoors(w,v,id))return 'Сначала освободите боковые двери'
  if(locked){closeRoadCargo(w,v);closeRoadGlove(w,v);closeRoadServicePanel(w,v);v.locked=true}else delete v.locked
  v.revision++;const roots=[roadCargoKey(v),roadGloveKey(v)].flatMap(k=>s.roots[k]?[s.roots[k]]:[]);if(roots.length)touch(s,...roots)
  emit(w,{...reach.point,t:w.t,type:'use',action:'unlock',radius:3});const bed=roadPrototype(v.kind).cargo.bedEnd!==undefined

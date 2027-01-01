@@ -1,3 +1,5 @@
+import {roadDoorReach,roadDoorReason,setRoadDoor} from '../inventory/road-door.ts'
+import {roadDoorLabel,roadDoorOpen} from '../worldgen/road-door-geometry.ts'
 import {roadLockReach,projectedRoadKey,setRoadLock,roadGlovePoint,roadGloveKey,closeRoadGlove} from '../inventory/road-lock.ts'
 import {nearRoadVehicle} from '../worldgen/road-control.ts'
 import {reachableRoadWindow} from '../inventory/road-window-service.ts'
@@ -354,6 +356,13 @@ export function roadCargoOptions(w:World,id:string){
  }
  return list
 }
+/** Real exact shared side door. The authoritative operation performs the
+ * physical sweep at completion, not a costly speculative client tick. */
+export function roadDoorOptions(w:World,id:string){
+ const p=w.players[id],a=roadDoorReach(w,id);if(!p||!a)return []
+ const {vehicle:v,door:d,point}=a,revision=v.revision,open=roadDoorOpen(v,d.slot),label=roadDoorLabel(d),pick=choice(w,p,{id:'workshop/road-door/'+v.id+'/'+d.slot+'/'+revision},roadVehicleLabel(v)+' · '+label,point)
+ return [pick('road-door-toggle',open?'Закрыть дверь':'Открыть дверь',d.mode==='slide'?.65:.45,()=>setRoadDoor(w,id,v,d.slot,revision,!open),{manual:true,reason:roadDoorReason(v,d)||undefined,tool:label})]
+}
 /** Shared lock and actual glove latch, selected by exact real car/door.
  * The open cargo bed is independent of the cab lock. No key is created here. */
 export function roadLockOptions(w:World,id:string){
@@ -386,10 +395,10 @@ export function roomOptions(w:World,id:string){
    return pick('van-seat-'+seat,vanSeatLabel[seat]+' · '+name,0,()=>{if(!switchVanSeat(w,id,seat,generation))note(w,p,'Место изменилось · выберите снова')},{hands:0,manual:true,reason:switchVanSeatReason(w,id,seat)||undefined})
   })
  }
- if(p.track)return [...roadCargoOptions(w,id),...roadWindowOptions(w,id),...roadLockOptions(w,id)]
+ if(p.track)return [...roadCargoOptions(w,id),...roadWindowOptions(w,id),...roadLockOptions(w,id),...roadDoorOptions(w,id)]
  const f=floorAt(w,p)
  const list=f?nearbyFixtures(w,p).flatMap(v=>fixtureOptions(w,id,f,v)):[]
- list.push(...clinicOptions(w,id),...roadCargoOptions(w,id),...roadWindowOptions(w,id),...roadLockOptions(w,id))
+ list.push(...clinicOptions(w,id),...roadCargoOptions(w,id),...roadWindowOptions(w,id),...roadLockOptions(w,id),...roadDoorOptions(w,id))
  const van=w.sites[1],pane=reachableVanWindow(w,id),locked=vanLocked(w),reach=vanLockReach(w,id)
  if(reach){
   const generation=lockGeneration(w),pick=choice(w,p,{id:'workshop/van-lock/'+generation},'Замки фургона',pane?vanWindowPoint(w,pane):van)

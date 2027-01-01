@@ -1,3 +1,4 @@
+import {roadDoorNear} from './road-door-geometry.ts'
 /** Authoritative van adapter for geographic districts. The archived flat
  * district keeps its old movement/reach behaviour for saved routes. */
 import {closeVanHood} from '../inventory/van-hood.ts'
@@ -133,7 +134,7 @@ export function vanExitPoint(w:World,id:string):Position|undefined{
   const track=nextSurface(scene,w,van,point,false)
   if(track===null||(track?.deck??0)!==(van.track?.deck??0))continue
   point.track=track
-  if(onMap(scene,point,.41)&&traversable(scene,w,van,point,'walk')&&!occupied(w,id,point)&&!(w.roadVehicles??[]).some(v=>roadHullContains(v,point)))return point
+  if(onMap(scene,point,.41)&&traversable(scene,w,van,point,'walk')&&!occupied(w,id,point)&&!(w.roadVehicles??[]).some(v=>roadHullContains(v,point)||roadDoorNear(v,point,.385)))return point
  }
 }
 /** Requested exit never crosses an obstacle or places the operator in

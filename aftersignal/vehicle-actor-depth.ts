@@ -3,7 +3,7 @@ import type {Position} from './worldgen/scene.ts'
 import type {Shape,Pair} from './worldgen/shape.ts'
 type Project=(x:number,y:number,h?:number)=>number[]
 type Paint=(c:CanvasRenderingContext2D)=>void
-export type VehicleActorLayer={ground:Pair[],position:Position,left:number,right:number,near:number,far:number,masks:Paint[],x:number,y:number,radius:number,top:number,k:number}
+export type VehicleActorLayer={ground:Pair[],doorEdges?:[Pair,Pair][],position:Position,left:number,right:number,near:number,far:number,masks:Paint[],x:number,y:number,radius:number,top:number,k:number}
 /** Compute exact near-ground edge of the oriented hull at a screen column.
  * A globally nearest corner cannot order a long vehicle against an actor
  * near one side/nose. Same camera projection as the existing house sort. */
@@ -17,18 +17,18 @@ export function nearestHullEdge(ground:readonly Pair[],x:number){
  }
  return near
 }
-export function vehicleActorLayer(hull:Shape,position:Position,project:Project,k:number,halfLength:number,halfWidth:number,height:number,cargoOpen=false,serviceOpen=false):VehicleActorLayer{
- const ground=hull[0].map(([x,y])=>project(x,y) as Pair),[x,y]=project(position.x,position.y),left=Math.min(...ground.map(p=>p[0])),right=Math.max(...ground.map(p=>p[0])),near=Math.max(...ground.map(p=>p[1])),far=Math.min(...ground.map(p=>p[1]))
+export function vehicleActorLayer(hull:Shape,position:Position,project:Project,k:number,halfLength:number,halfWidth:number,height:number,cargoOpen=false,serviceOpen=false,panels?:readonly {a:Position,b:Position}[]):VehicleActorLayer{
+ const ground=hull[0].map(([x,y])=>project(x,y) as Pair),[x,y]=project(position.x,position.y),doorEdges=panels?.map(q=>[project(q.a.x,q.a.y) as Pair,project(q.b.x,q.b.y) as Pair] as [Pair,Pair]),all=doorEdges?.length?[...ground,...doorEdges.flat()]:ground,left=Math.min(...all.map(p=>p[0])),right=Math.max(...all.map(p=>p[0])),near=Math.max(...all.map(p=>p[1])),far=Math.min(...all.map(p=>p[1]))
  // Native cached sprite includes ground shadow and actual open-panel overhang.
  // Bounded only for the temporary composite; physical hull is unchanged.
- const radius=Math.SQRT2*Math.hypot(halfLength+(cargoOpen?1.12:0),halfWidth)+.28,top=height+(cargoOpen?.65:0)+(serviceOpen?1.45:0)+.25
- return {ground,position,left,right,near,far,masks:[],x,y,radius,top,k}
+ let r=Math.SQRT2*Math.hypot(halfLength+(cargoOpen?1.12:0),halfWidth);if(panels)for(const q of panels)for(const p of [q.a,q.b])r=Math.max(r,Math.SQRT2*Math.hypot(p.x-position.x,p.y-position.y));const radius=r+.28,top=height+(cargoOpen?.65:0)+(serviceOpen?1.45:0)+.25
+ return {ground,...(doorEdges?.length?{doorEdges}:{}),position,left,right,near,far,masks:[],x,y,radius,top,k}
 }
 export function foregroundActor(layer:VehicleActorLayer,position:Position,x:number,y:number,halfWidth:number){
  // Actors with later ground painter depth already draw normally in front.
  // Back-facing actors and occupants on another deck must remain occluded.
  if(!sameDeck(layer.position,position)||y>=layer.near-1e-6||y<=layer.far||x+halfWidth<=layer.left||x-halfWidth>=layer.right)return false
- const column=Math.max(layer.left,Math.min(layer.right,x)),edge=nearestHullEdge(layer.ground,column)
+ const column=Math.max(layer.left,Math.min(layer.right,x));let edge=nearestHullEdge(layer.ground,column);if(layer.doorEdges)for(const pair of layer.doorEdges)edge=Math.max(edge,nearestHullEdge(pair,column))
  // The feet really are on the camera-facing side of this local hull cross
  // section; do not make an actor behind the car visible through its roof.
  return Number.isFinite(edge)&&y>edge+.01

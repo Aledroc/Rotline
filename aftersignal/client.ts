@@ -1,3 +1,4 @@
+import {roadDoor,roadDoorPanel} from './worldgen/road-door-geometry.ts'
 import {vehicleActorCompositor,vehicleActorLayer,addVehicleActorMask,type VehicleActorLayer} from './vehicle-actor-depth.ts'
 import {anyRoadPanelToken} from './inventory/road-service-panel.ts'
 import {roadCargoPoint} from './inventory/road-cargo.ts'
@@ -994,13 +995,15 @@ function drawFrame(updateHud:boolean){
  for(const v of w.roadVehicles??[]){
  if(dist(v,p)>rad+12||!sameDeck(v,p))continue
  const pose=renderPoint(v),{x,y}=pose,yaw=pose.motion?.yaw??v.yaw
- const bounds=roadBounds(v),hull=orientedBox({x,y},{x:Math.cos(yaw),y:Math.sin(yaw)},bounds.halfLength,bounds.halfWidth),front=frontDepthPoint(hull,xy),localDepth=vehicleActorLayer(hull,{x,y,level:v.level,track:v.track},xy,k,bounds.halfLength,bounds.halfWidth,bounds.height,!!v.cargoOpen,!!v.serviceOpen)
+ const bounds=roadBounds(v),hull=orientedBox({x,y},{x:Math.cos(yaw),y:Math.sin(yaw)},bounds.halfLength,bounds.halfWidth),panels=v.openDoors?.map(slot=>roadDoorPanel({...v,x,y,yaw},roadDoor(v.kind,slot)!));let front=frontDepthPoint(hull,xy)
+ if(panels)for(const q of panels)for(const a of [q.a,q.b])if(xy(a.x,a.y)[1]>xy(front.x,front.y)[1])front=a
+ const localDepth=vehicleActorLayer(hull,{x,y,level:v.level,track:v.track},xy,k,bounds.halfLength,bounds.halfWidth,bounds.height,!!v.cargoOpen,!!v.serviceOpen,panels)
  vehicleActorLayers.push(localDepth)
  queue(front,()=>{
   const [vx,vy]=xy(x,y);c.save()
   const clipped=clipVehicleBehindExteriors(c,vehicleOccluders,xy,{x:vx,y:vy,frontDepth:xy(front.x,front.y)[1]},k)
   const occupants=Object.fromEntries(roadSeats(v).flatMap((key,seat)=>{const a=w.players[key];return a?.online&&!a.vital.deceased?[[seat,{look:a.profile.look,clothing:a.clothing}]]:[]}))
-  vehicleActorArt.paint(c,localDepth,g=>paintRoadVehicle(g,vx,vy,k,angle,v.kind,{yaw,powered:roadRunning(v),condition:v.condition,cargoOpen:!!v.cargoOpen,serviceOpen:!!v.serviceOpen,wheelLooks:v.wheelLooks,radiatorFault:!!v.cooling?.radiatorFault,oilFilterFault:!!v.oil?.filterFault,windows:v.windows,steer:steerArt.look(v.id),occupants}));c.restore()
+  vehicleActorArt.paint(c,localDepth,g=>paintRoadVehicle(g,vx,vy,k,angle,v.kind,{yaw,powered:roadRunning(v),condition:v.condition,cargoOpen:!!v.cargoOpen,serviceOpen:!!v.serviceOpen,wheelLooks:v.wheelLooks,radiatorFault:!!v.cooling?.radiatorFault,oilFilterFault:!!v.oil?.filterFault,windows:v.windows,openDoors:v.openDoors,steer:steerArt.look(v.id),occupants}));c.restore()
   const own=roadSeat(w,id)?.vehicle===v,[u,z]=xy(x,y,roadBounds(v).height+.63)
   if((!clipped.hidesBody||own)&& (own||dist(p,v)<8||keys.has('AltLeft')))label(u,z,(own?(v.driver===id?'Водитель':'Пассажир')+' · '+Math.round(Math.abs(v.speed)*3.6)+' км/ч':roadVehicleLabel(v))+' · '+roadCount(v)+'/'+roadSeatCount(v),'#ffc373')
  })

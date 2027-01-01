@@ -1,3 +1,4 @@
+import {roadDoorOpen} from '../worldgen/road-door-geometry.ts'
 import {roadGloveKey,roadGlovePoint} from '../inventory/road-lock.ts'
 import {roadCargoPoint} from '../inventory/road-cargo.ts'
 import {reachableRoadWindow} from '../inventory/road-window-service.ts'
@@ -18,7 +19,7 @@ import {vanHoodPrompt,vanHoodOpen} from '../inventory/van-hood.ts'
 import {vanLocked} from '../inventory/van-lock.ts'
 import {nearVanHull} from '../worldgen/van-resources.ts'
 import {distance} from '../worldgen/spatial.ts'
-import {pumpOptions,roadCargoOptions,roadWindowOptions,roadLockOptions,exactIntentOf,type Intent} from '../interiors/actions.ts'
+import {pumpOptions,roadCargoOptions,roadWindowOptions,roadLockOptions,roadDoorOptions,exactIntentOf,type Intent} from '../interiors/actions.ts'
 import type {PrimaryTicket} from '../interiors/context.ts'
 import {reachablePumps,fuelLitres} from '../inventory/fuel-station.ts'
 import {stationStock} from '../worldgen/fuel-sites.ts'
@@ -64,7 +65,7 @@ export function quickOptions(w:World,id:string,view:InventoryView|undefined,hood
   const close=roadCargoOptions(w,id).find(o=>o.op==='road-cargo-close:'+road.id)
   const electrical:QuickOption[]=[],service=view?.roadService?.vehicle===road.id?view.roadService:undefined,here=roadElectricalReach(w,id,road)
   const panel=roadServicePanelPrompt(w,id,!road.serviceOpen),panelLabel=(road.serviceOpen?'Закрыть ':'Открыть ')+(roadCabService(road)?'сервисный лючок':'капот')
-  if(!inside)electrical.push({id:'road-panel',icon:'hood',label:panelLabel,detail:road.serviceOpen?'Закрыть настоящий сервисный доступ':'Открыть для осмотра и замены установленных деталей',reason:panel?undefined:road.locked?'Автомобиль заперт':road.driver||Math.abs(road.speed)>.05?'Остановите автомобиль и выйдите':roadCabService(road)?'Подойдите к сервису сбоку кабины':'Подойдите к передней части автомобиля',action:panel?{kind:'vehicle',ticket:panel}:undefined})
+  if(!inside)electrical.push({id:'road-panel',icon:'hood',label:panelLabel,detail:road.serviceOpen?'Закрыть настоящий сервисный доступ':'Открыть для осмотра и замены установленных деталей',reason:panel?undefined:road.locked?'Автомобиль заперт':roadCabService(road)&&roadDoorOpen(road,0)?'Сначала закройте водительскую дверь':road.driver||Math.abs(road.speed)>.05?'Остановите автомобиль и выйдите':roadCabService(road)?'Подойдите к сервису сбоку кабины':'Подойдите к передней части автомобиля',action:panel?{kind:'vehicle',ticket:panel}:undefined})
   const cooling=service?.cooling,back:QuickOption={id:'road-service-back',icon:'exit',label:'К узлам',detail:'Вернуться к быстрым действиям автомобиля',action:{kind:'road-service-page'}}
   if(page?.vehicle===road.id&&page.section==='cooling'&&road.serviceOpen&&here){
    if(!cooling)return {title:roadVehicleLabel(road).toUpperCase()+' · ОХЛАЖДЕНИЕ',subtitle:'Читаем реальные установленные детали',options:[back,unavailable('Радиатор','hood','road-radiator','Читаем установленный узел') ]}
@@ -117,10 +118,11 @@ export function quickOptions(w:World,id:string,view:InventoryView|undefined,hood
    }
   }
   const glazing:QuickOption[]=roadWindowOptions(w,id).map(o=>({id:o.op==='road-window-toggle'?'road-glass-toggle':'road-glass-smash',icon:'glass' as const,label:o.label,detail:o.tool??o.object,reason:o.reason,action:!o.reason?{kind:'room' as const,intent:exactIntentOf(o)}:undefined}))
-  const pane=view?.roadWindow
+  const doors:QuickOption[]=roadDoorOptions(w,id).map(o=>({id:o.op,icon:'exit',label:o.label,detail:o.tool??o.object,reason:o.reason,action:!o.reason?{kind:'room',intent:exactIntentOf(o)}:undefined}))
+ const pane=view?.roadWindow
   if(!inside&&pane?.vehicle===road.id&&reachableRoadWindow(w,id,false)?.slot===pane.slot){const own=quickPersonal(view),tools=own.some(x=>x.v.definitionId==='tools_02')&&own.some(x=>x.v.definitionId==='tools_04'),spare=own.filter(x=>x.v.definitionId==='auto_20'&&x.v.durability>pane.condition).sort((a,b)=>b.v.durability-a.v.durability)[0],reason=pane.condition===100?'Стекло исправно':!tools?'Нужны отвёртка и гаечный ключ':!spare?'Нет исправного стекла':p.carry.hands>=2?'Освободите руки':undefined
    glazing.push({id:'road-glass-replace',icon:'glass',label:'Стекло · '+pane.condition+'%',detail:pane.label+(spare?' · заменить на '+Math.floor(spare.v.durability)+'%':pane.open?' · открыто / разбито':' · закрыто'),reason,action:!reason&&spare?item(spare,'UseItem',pane.option):undefined})}
-  return {title:roadVehicleLabel(road).toUpperCase(),subtitle:(road.locked?'ЗАПЕРТ · ':'')+'Бензин '+fuelLitres(road.fuelMl)+' / '+fuelLitres(spec.tank)+' · состояние '+road.condition+'%',options:[seat,station,cargo,...locking,...tyres,...glazing,...electrical,...(close&&access?[{id:'cargo-close',icon:'cargo' as const,label:spec.cargo.bedEnd===undefined?'Закрыть отсек':'Закончить осмотр',detail:close.label,action:{kind:'room' as const,intent:exactIntentOf(close)}}]:[])]}
+  return {title:roadVehicleLabel(road).toUpperCase(),subtitle:(road.locked?'ЗАПЕРТ · ':'')+'Бензин '+fuelLitres(road.fuelMl)+' / '+fuelLitres(spec.tank)+' · состояние '+road.condition+'%',options:[seat,station,cargo,...locking,...doors,...tyres,...glazing,...electrical,...(close&&access?[{id:'cargo-close',icon:'cargo' as const,label:spec.cargo.bedEnd===undefined?'Закрыть отсек':'Закончить осмотр',detail:close.label,action:{kind:'room' as const,intent:exactIntentOf(close)}}]:[])]}
  }
  const privateItems=quickPersonal(view),hands=p.carry.hands
  const water=privateItems.find(x=>!!x.v.fluid&&waterTypes.includes(x.v.fluid.type)&&x.v.fluid.ml>0&&x.v.fluid.quality>=80&&freshness(x.v)!=='spoiled')

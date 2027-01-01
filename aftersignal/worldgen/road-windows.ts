@@ -1,3 +1,4 @@
+import {movedRoadPane} from './road-door-geometry.ts'
 import type {World} from '../sim.ts'
 import type {Ledger,Thing} from '../inventory/model.ts'
 import {addRoot,issue,touch} from '../inventory/ledger.ts'
@@ -64,7 +65,7 @@ export function nearRoadWindow(v:RoadVehicle,p:Position):RoadWindowSlot|undefine
  if(!sameDeck(v,p)||v.driver||Math.abs(v.speed)>.05||v.serviceOpen)return
  const b=roadBounds(v),q=localVehiclePoint(v,p);if(Math.abs(q.y)<b.halfWidth*.83||Math.abs(q.y)>b.halfWidth+.88)return
  const side=q.y>0?1:-1;let best:RoadWindowSlot|undefined,distance=.70
- for(const k of roadWindowSlots(v.kind)){if(windowSide(k)!==side)continue;const d=Math.abs(q.x-(roadWindowCenterX(v.kind,windowRow(k))??0));if(d<distance||d===distance&&(!best||k<best)){best=k;distance=d}}return best
+ for(const k of roadWindowSlots(v.kind)){if(windowSide(k)!==side||movedRoadPane(v,k))continue;const d=Math.abs(q.x-(roadWindowCenterX(v.kind,windowRow(k))??0));if(d<distance||d===distance&&(!best||k<best)){best=k;distance=d}}return best
 }
 export function roadWindowChanged(s:Ledger,v:RoadVehicle,slot:RoadWindowSlot){const r=s.roadWindows?.[v.id];if(!r)return;r.generation[slot]++;const p=roadWindowPart(s,v,slot);if(p)touch(s,p)}
 export function damageRoadWindow(w:World,v:RoadVehicle,slot:RoadWindowSlot,amount:number){

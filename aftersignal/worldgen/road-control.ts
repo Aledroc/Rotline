@@ -1,3 +1,5 @@
+import {roadDoorNear,roadDoorBlocksHull,validRoadDoorState,roadDoorPanel,roadDoor,panelHitsHull} from './road-door-geometry.ts'
+import {closeRoadDoors} from '../inventory/road-door.ts'
 import {initializeRoadLocks,closeRoadGlove,roadLockedPrompt} from '../inventory/road-lock.ts'
 import {initializeRoadWindows} from './road-windows.ts'
 import {impactRoadBody,roadRadiatorImpact} from './road-body.ts'
@@ -124,7 +126,7 @@ export function spawnRoadVehicles(w:World,scene:Scene,requested=roadParkingTarge
 export function nearRoadVehicle(w:World,id:string){
  const p=w.players[id],seat=roadSeat(w,id);if(seat)return seat.vehicle
  if(!p||inAnyVehicle(w,id))return
- return (w.roadVehicles??[]).filter(v=>nearRoadHull(v,p)&&visible(w,p,v,false)).sort((a,b)=>Math.hypot(a.x-p.x,a.y-p.y)-Math.hypot(b.x-p.x,b.y-p.y)||a.id.localeCompare(b.id))[0]
+ return (w.roadVehicles??[]).filter(v=>(nearRoadHull(v,p)||roadDoorNear(v,p))&&visible(w,p,v,false)).sort((a,b)=>Math.hypot(a.x-p.x,a.y-p.y)-Math.hypot(b.x-p.x,b.y-p.y)||a.id.localeCompare(b.id))[0]
 }
 function boardingReason(w:World,id:string,v:RoadVehicle,seat:number|undefined){
  const p=w.players[id]
@@ -143,13 +145,14 @@ function boardingReason(w:World,id:string,v:RoadVehicle,seat:number|undefined){
 }
 export function boardRoad(w:World,id:string,v:RoadVehicle,seat:number,revision:number){
  if(!w.roadVehicles?.includes(v)||v.revision!==revision||boardingReason(w,id,v,seat))return false
+ if(!closeRoadDoors(w,v,id,true))return false
  if(seat===0){if(!drawRoadStartup(w,v))return false;delete v.electricalLocked;closeRoadCargo(w,v)}
  closeRoadGlove(w,v);closeRoadServicePanel(w,v);setRoadSeat(v,seat,id);if(seat===0)v.speed=0
  v.revision++;const p=w.players[id];Object.assign(p,position(v));p.aiming=false;p.motion.pace=0;p.motion.quiet=false
  return true
 }
 function outsideClear(w:World,id:string,v:RoadVehicle,q:Position){
- if((w.roadVehicles??[]).some(a=>roadHullContains(a,q,.32)))return false
+ if((w.roadVehicles??[]).some(a=>roadHullContains(a,q,.32)||roadDoorNear(a,q,.385)))return false
  if(hullOverlap({...q,yaw:0},{halfLength:.35,halfWidth:.35},w.sites[1],vanPhysics))return false
  const touching=(a:Position)=>sameDeck(a,q)&&Math.hypot(a.x-q.x,a.y-q.y)<.7
  return !Object.entries(w.players).some(([key,p])=>id!==key&&p.online&&!p.vital.deceased&&!inAnyVehicle(w,key)&&touching(p))&&!w.mobs.some(touching)
@@ -185,7 +188,7 @@ export function roadInteraction(w:World,id:string):(PrimaryTicket&{run:()=>unkno
  const target=roadDoorSeat(v,p),reason=boardingReason(w,id,v,target),rev=v.revision
  return {context:contextId('road-board',v.id,rev,target,reason),label:reason||((target===0?'Сесть за руль · ':'Сесть пассажиром · ')+roadVehicleLabel(v).toLocaleLowerCase('ru')+(target!==undefined&&target>1?' · место '+(target+1):'')),reason:reason||undefined,run:()=>target!==undefined&&boardRoad(w,id,v,target,rev)}
 }
-export function roadBlocksVan(w:World,pose:VanPose){return !!w.roadVehicles?.some(v=>hullOverlap(pose,vanPhysics,v,roadBounds(v)))}
+export function roadBlocksVan(w:World,pose:VanPose){return !!w.roadVehicles?.some(v=>hullOverlap(pose,vanPhysics,v,roadBounds(v))||roadDoorBlocksHull(v,pose,vanPhysics))}
 /** Reuse the fixed swept directional integrator; independent geometry,
  * finite tank, condition and seat ownership. No campaign ledger mutation. */
 export function driveRoad(w:World,id:string,v:RoadVehicle,d:Point,tiles:RegionStream|undefined,hz:number){
@@ -197,7 +200,7 @@ export function driveRoad(w:World,id:string,v:RoadVehicle,d:Point,tiles:RegionSt
   const track=nextSurface(scene,w,from,to,true,bounds.halfWidth);if(track===null)return
   if(track){const lane=streetsOf(scene).byLane.get(track.lane);if(!lane||!onMap(scene,to,reach)||!vanFitsLane(to,lane,model.physics))return}
   else {const blocked=carObstruction(scene,to,{x:Math.cos(to.yaw),y:Math.sin(to.yaw)},roadBounds(v).halfLength,roadBounds(v).halfWidth);if(blocked){if(blocked==='solid'){impact=to.speed;frontSolid=roadRadiatorImpact(scene,v,to)}return}}
-  const checked={...to,track};if(hullOverlap(checked,bounds,w.sites[1],vanPhysics)||(w.roadVehicles??[]).some(q=>q!==v&&hullOverlap(checked,bounds,q,roadBounds(q)))){impact=to.speed;return}
+  const checked={...to,track};if(hullOverlap(checked,bounds,w.sites[1],vanPhysics)||(w.roadVehicles??[]).some(q=>q!==v&&(hullOverlap(checked,bounds,q,roadBounds(q))||roadDoorBlocksHull(q,checked,bounds)))){impact=to.speed;return}
   return {level:from.level??0,track}
  },model.speed*Math.max(.28,v.condition/100)*roadWheelFactor(w,v)*roadCoolingFactor(w,v)*roadOilFactor(w,v),hz,roadBrakeFactor(w,v),energy=>wearRoadBrakes(w,v,energy),model.physics)
  Object.assign(v,next);Object.assign(p,position(v))
@@ -218,6 +221,7 @@ export function restoreRoadVehicles(w:World,scene?:Scene){
   if(!validRoadKind(v.kind)||v.locked!==undefined&&v.locked!==true||v.gloveOpen!==undefined&&v.gloveOpen!==true||v.cargoOpen!==undefined&&v.cargoOpen!==true||v.serviceOpen!==undefined&&v.serviceOpen!==true)throw Error('Неизвестный тип автомобиля '+v.kind)
   const model=roadPrototype(v.kind),bounds=model.bounds,rear=model.seats.length-2
   if(typeof v.id!=='string'||!new RegExp('^road/'+v.kind+'/[1-9][0-9]?$').test(v.id)||ids.has(v.id)||![v.x,v.y,v.yaw,v.speed,v.condition,v.fuelMl,v.revision].every(Number.isFinite)||!onMap(scene,v,radius(v))||v.level!==0||!Number.isSafeInteger(v.revision)||v.revision<0||!Number.isInteger(v.condition)||v.condition<0||v.condition>100||!Number.isInteger(v.fuelMl)||v.fuelMl<0||v.fuelMl>model.tank||v.fuelRemainder!==undefined&&(!Number.isFinite(v.fuelRemainder)||v.fuelRemainder<0||v.fuelRemainder>=1)||v.electricalLocked!==undefined&&v.electricalLocked!==true||v.heatLocked!==undefined&&v.heatLocked!==true||v.oilLocked!==undefined&&v.oilLocked!==true||typeof v.driver!=='string'||typeof v.passenger!=='string'||rear>0&&(!Array.isArray(v.rearPassengers)||v.rearPassengers.length!==rear||!v.rearPassengers.every(id=>typeof id==='string'))||rear===0&&v.rearPassengers!==undefined)throw Error('Повреждён транспорт '+v.id)
+  if(!validRoadDoorState(v))throw Error('Повреждены боковые двери '+v.id)
   if(v.locked&&(roadCount(v)||Math.abs(v.speed)>.05||v.serviceOpen||v.gloveOpen||v.cargoOpen&&model.cargo.bedEnd===undefined))throw Error('Повреждён запертый автомобиль '+v.id)
   if(v.gloveOpen&&(roadCount(v)||Math.abs(v.speed)>.05))throw Error('Повреждён открытый бардачок '+v.id)
   if(v.serviceOpen&&(roadCount(v)||Math.abs(v.speed)>.05))throw Error('Повреждён открытый сервисный лючок '+v.id)
@@ -227,5 +231,8 @@ export function restoreRoadVehicles(w:World,scene?:Scene){
   checked.push(v);ids.add(v.id);if(v.yaw< -Math.PI||v.yaw>Math.PI)v.yaw=normalizeYaw(v.yaw);parkRoad(v);delete v.electricalLocked;delete v.electrical;delete v.wheelLooks;delete v.brakeWeak;delete v.cooling;delete v.oil;delete v.windows
   for(const id of roadSeats(v))if(id){if(!Object.hasOwn(w.players,id)||actors.has(id)||w.driver===id||w.vanPassengers?.includes(id))throw Error('Повреждены места автомобиля');actors.add(id)}
  }
+ // Only explicitly saved open leaves need validation. Static geometry and
+ // other parked hulls must still admit the actual final thin panel.
+ for(const v of checked)for(const slot of v.openDoors??[]){const s=roadDoorPanel(v,roadDoor(v.kind,slot)!);if(!onMap(scene,s.a,.11)||!onMap(scene,s.b,.11)||!traversable(scene,w,s.a,s.b,'walk')||panelHitsHull(s,w.sites[1],vanPhysics)||checked.some(a=>a!==v&&panelHitsHull(s,a,roadBounds(a))))throw Error('Сохранённая дверь внутри препятствия '+v.id)}
  for(const id of actors)leaveRoad(w,id,true)
 }
