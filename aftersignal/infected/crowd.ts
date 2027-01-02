@@ -101,9 +101,9 @@ export function crowdDeckSpacing(w:World,index:CrowdGrid,m:Mob,heading:Point):{h
  let a:DeckBody|undefined,b:DeckBody|undefined,ad=near2,bd=near2
  for(let x=Math.floor((me.x-near)/cell);x<=Math.floor((me.x+near)/cell);x++)for(let y=Math.floor((me.y-near)/cell);y<=Math.floor((me.y+near)/cell);y++){
   const members=index.deck!.cells.get(deckKey(me.lane,me.deck,x,y));if(!members)continue
-  const count=Math.min(bucketBudget,members.length),start=members.length>count?me.order%members.length:0
+  const count:number=Math.min(bucketBudget,members.length),start:number=members.length>count?me.order%members.length:0
   for(let i=0;i<count;i++){
-   const other=members[(start+i)%members.length],body=other.mob
+   const other:DeckBody=members[(start+i)%members.length],body:Mob=other.mob
    if(other===me||body.hp<=0||body.track?.lane!==me.lane||body.track.deck!==me.deck||(body.level??0)!==0)continue
    const dd=(me.x-other.x)**2+(me.y-other.y)**2
    if(dd<ad){b=a;bd=ad;a=other;ad=dd}

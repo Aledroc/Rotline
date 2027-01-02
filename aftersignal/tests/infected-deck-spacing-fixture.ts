@@ -12,9 +12,9 @@ export function deckSpacingFixture(ids:readonly string[],count=6){
  assert.ok(bridge.lane.bridge&&bridge.lane.foot&&!bridge.lane.vehicle&&bridge.lane.width>=1.5,'actual pedestrian bridge supports native soft spacing')
  const target=[3,2.5,2,1.5].flatMap(d=>[0,.5,-.5,1,-1].map(n=>({...offset(offset(bridge.end,forward,d),side,n),level:0}))).find(p=>distance(bridge.exit,p)>3.5&&clear(w,p)&&!planAt(scene,p)&&traversable(scene,w,bridge.end,p))
  assert.ok(target,'actual farther dry-bank reachable player')
- const positions=[target]
+ const positions:{x:number,y:number,level:number}[]=[target]
  for(const id of ids.slice(1)){
-  const p=[.75,-.75,1,-1].map(n=>({...offset(target,side,n),level:0})).find(p=>clear(w,p)&&!planAt(scene,p)&&traversable(scene,w,target,p)&&positions.every(q=>distance(p,q)>.55))
+  const p:{x:number,y:number,level:number}|undefined=[.75,-.75,1,-1].map(n=>({...offset(target,side,n),level:0})).find((p):boolean=>clear(w,p)&&!planAt(scene,p)&&traversable(scene,w,target,p)&&positions.every(q=>distance(p,q)>.55))
   assert.ok(p,'actual adjacent reachable dry-bank peer');positions.push(p)
  }
  for(const [i,id] of ids.entries())Object.assign(w.players[id],positions[i],{track:undefined})
