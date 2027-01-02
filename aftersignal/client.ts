@@ -1175,7 +1175,7 @@ function drawFrame(updateHud:boolean){
   cotSleepers??=new Map();queuedCots??=new Set();cotSleepers.set(actor.sleepCot,{key,look:actor.profile.look,gear:actor.clothing,call:key!==id||keys.has('AltLeft')?actor.profile.call:undefined,mask:key===id?undefined:(q,yaw,l,b,h,paint)=>roofDepth.draw(c,boxRoofProjection(q,yaw,l,b,h,xy),paint)})
  }
  const districtStart=profile?performance.now():0
- if(scene)drawDistrict(w,scene,id,{c,xy,k,rad,queue,box,label,glow,profile,occupiedVehicleReveal:reveal,highlight:keys.has('AltLeft'),mountedShelves,vehicleOccluders,groundTreads:treadArt.paint,cotSleepers,queuedCots})
+ if(scene)drawDistrict(w,scene,id,{c,xy,k,rad,queue,box,label,glow,profile,footObserver:!ownVehicle&&!p.track&&!p.vital.down&&!p.vital.deceased&&p.hp>0?camera:undefined,occupiedVehicleReveal:reveal,highlight:keys.has('AltLeft'),mountedShelves,vehicleOccluders,groundTreads:treadArt.paint,cotSleepers,queuedCots})
  else for(let x=Math.floor(p.x)-rad;x<p.x+rad;x++)for(let y=Math.floor(p.y)-rad;y<p.y+rad;y++){
  const [u,v]=xy(x,y)
  if(u< -100||u>W+100||v< -80||v>H+170)continue
