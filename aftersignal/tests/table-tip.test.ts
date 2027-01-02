@@ -30,7 +30,7 @@ test('Actual native domestic table timed overturn spills only known physical sur
  const spill=surface.contents.slice(),physical=spill.map(id=>{const v=s.items[id];return {id,count:v.count,children:v.contents.slice(),born:v.born}})
  assert(!clear(w,table.centre),'the original furniture remains a physical obstacle');start('table-overturn');finish()
  const dropped=Object.values(s.roots).filter(r=>r.kind==='ground'&&r.label==='Со стола');assert.equal(dropped.length,1);const floor=dropped[0]
- assert.deepEqual(floor.contents,spill);assert(surface.contents.length===0&&surface.open===false&&drawer.open===false&&!drawer.opened);assert.deepEqual(drawer.contents,hidden);assert.deepEqual(hidden.map(id=>{const v=s.items[id];return {id,parent:v.parent,count:v.count,born:v.born,contents:v.contents.slice()}}),hiddenItems)
+ assert.deepEqual(floor.contents,spill);assert.equal(surface.open,false);assert(surface.contents.length===0&&drawer.open===false&&!drawer.opened);assert.deepEqual(drawer.contents,hidden);assert.deepEqual(hidden.map(id=>{const v=s.items[id];return {id,parent:v.parent,count:v.count,born:v.born,contents:v.contents.slice()}}),hiddenItems)
  assert(!clear(w,table.centre));assert(w.geo!.changes[table.id].tableTipped&&!w.geo!.changes[table.id].broken)
  assert(!adjacent(w,owner).contacts.some(v=>v.id===table.id)&&!adjacent(w,peer).roots.some(v=>v.object===table.id));assert(!view(w,peer).items.some(v=>hidden.includes(v.id)))
  assert.equal(search(w,peer,{v:1,type:'Search',commandId:'deny',inputSeq:999,from:{id:table.id,rev:w.geo!.changes[table.id].rev!},option:'1'}),'NO_ACCESS');assert.deepEqual(floor.where,table.stand)
