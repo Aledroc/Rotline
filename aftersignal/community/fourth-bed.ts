@@ -26,9 +26,17 @@ import {drain} from '../inventory/care.ts'
 import type {Ledger,Root} from '../inventory/model.ts'
 import {freeHands} from '../survival/model.ts'
 import {baseBoardRoot} from '../inventory/base-claim-state.ts'
+import {roadDoorCandidates,roadDoorPoint,rescueRearExitPoint} from '../worldgen/road-control.ts'
+import {roadSeatTaken,roadSeatOccupant,roadHullContains,roadBounds,type RoadVehicle} from '../worldgen/road-vehicle-state.ts'
+import {roadDoorBlocksMove,panelHitsHull} from '../worldgen/road-door-geometry.ts'
+import {towFollower,towLeader} from '../worldgen/tow-state.ts'
+import {liftedVehicle} from '../worldgen/wheel-hardware-state.ts'
+import {usesGddVehicleClasses} from '../worldgen/road-prototypes.ts'
 
 export const fourthBedKey='community/fourth-bed',fourthBedName='Искра',rescueSpeed=1.65
-export type RescuePhase='waiting'|'escorting'|'to-bed'|'settled'
+export type RescuePhase='waiting'|'escorting'|'to-bed'|'settled'|'riding'
+export type RescueRide={vehicle:string,seat:number}
+export type RescueTransportOffer={kind:'board'|'exit',subject:string,vehicle:string,seat:number,point:Position,reason?:string}
 type Motion={yaw:number,step:number,pace:number,crouch:number}
 type BedTarget={board:string,plan:string,bed:string,stand:Position,path:Position[],next:number}
 // Bounded latest real gift memory, shared NPC personal trust (not
@@ -36,10 +44,10 @@ type BedTarget={board:string,plan:string,bed:string,stand:Position,path:Position
 type WaterMemory={at:number,by:string,trust:number}
 export const rescueWaterMl=500,rescueWaterTrust=2
 export type RescueWaterOffer={subject:string,needMl:number,trust:number,tool?:string,reason?:string}
-export type Rescue=Position&{level:0,origin:string,rev:number,created:number,found?:number,phase:RescuePhase,motion:Motion,leader?:string,trail:Position[],target?:BedTarget,blockedSince?:number,helpAt?:number,retryAt:number,accepted?:number,completed?:number,water?:WaterMemory}
-export type RescuePublic=Position&{level:0,rev:number,phase:RescuePhase,motion:Motion,waiting:boolean,found:boolean,ownEscort:boolean,bedWhy?:string,neighbor?:boolean,neighborWhy?:string,canPause:boolean,bed?:string,water?:RescueWaterOffer}
+export type Rescue=Position&{level:0,origin:string,rev:number,created:number,found?:number,phase:RescuePhase,motion:Motion,leader?:string,trail:Position[],target?:BedTarget,blockedSince?:number,helpAt?:number,retryAt:number,accepted?:number,completed?:number,water?:WaterMemory,ride?:RescueRide}
+export type RescuePublic=Position&{level:0,rev:number,phase:RescuePhase,motion:Motion,waiting:boolean,found:boolean,ownEscort:boolean,bedWhy?:string,neighbor?:boolean,neighborWhy?:string,canPause:boolean,bed?:string,water?:RescueWaterOffer,ride?:RescueRide,transport?:RescueTransportOffer}
 export const rescueAt=(w:World)=>w.campaign.fourthBed
-export function rescuePublic(w:World,id:string,r:Rescue):RescuePublic{const ownEscort=r.phase==='escorting'&&r.leader===id,near=ownEscort&&nearFourthBed(w,id);return {x:r.x,y:r.y,level:0,rev:r.rev,phase:r.phase,motion:r.motion,waiting:r.blockedSince!==undefined,found:r.found!==undefined,ownEscort,canPause:ownEscort||r.phase==='to-bed'&&w.store?.baseClaims?.[r.target!.board]?.owner===id,...(near?{bedWhy:bedReason(w,id,r),neighbor:false,neighborWhy:neighborReason(w)}:{}),...(r.target?{bed:r.target.bed}:{}),...(r.phase==='settled'?{water:rescueWaterOffer(w,id,r)}:{})}}
+export function rescuePublic(w:World,id:string,r:Rescue):RescuePublic{const ownEscort=r.phase==='escorting'&&r.leader===id,near=ownEscort&&nearFourthBed(w,id),transport=rescueTransportOffer(w,id,r);return {x:r.x,y:r.y,level:0,rev:r.rev,phase:r.phase,motion:r.motion,waiting:r.blockedSince!==undefined,found:r.found!==undefined,ownEscort,canPause:ownEscort||r.phase==='to-bed'&&w.store?.baseClaims?.[r.target!.board]?.owner===id,...(near?{bedWhy:bedReason(w,id,r),neighbor:false,neighborWhy:neighborReason(w)}:{}),...(r.target?{bed:r.target.bed}:{}),...(r.phase==='settled'?{water:rescueWaterOffer(w,id,r)}:{}),...(r.phase==='riding'&&r.ride?{ride:r.ride,...(r.track?{track:r.track}:{})}:{}),...(transport?{transport}:{})}}
 const onGround=(q:Position)=>!q.level&&!q.track
 const position=(q:Position):Position=>({x:q.x,y:q.y,level:0})
 const live=(w:World,id:string)=>{const p=w.players[id];return p?.online&&p.hp>0&&!p.vital.down&&!p.vital.deceased&&!inAnyVehicle(w,id)?p:undefined}
@@ -48,10 +56,10 @@ function stop(r:Rescue){delete r.leader;r.trail=[];change(r,'waiting')}
 const text=(v:unknown)=>typeof v==='string'&&v.length>0&&v.length<260
 const finitePoint=(v:Position)=>!!v&&Number.isFinite(v.x)&&Number.isFinite(v.y)&&onGround(v)
 function durable(r:Rescue,s:Scene){
- return finitePoint(r)&&r.level===0&&text(r.origin)&&s.plans.has(r.origin)&&Number.isSafeInteger(r.rev)&&r.rev>=1&&Number.isSafeInteger(r.created)&&r.created>=0&&
-  ['waiting','escorting','to-bed','settled'].includes(r.phase)&&r.motion&&[r.motion.yaw,r.motion.step,r.motion.pace,r.motion.crouch].every(Number.isFinite)&&Array.isArray(r.trail)&&r.trail.length<=28&&r.trail.every(finitePoint)&&
+ return (r.phase==='riding'?Number.isFinite(r.x)&&Number.isFinite(r.y):finitePoint(r))&&r.level===0&&text(r.origin)&&s.plans.has(r.origin)&&Number.isSafeInteger(r.rev)&&r.rev>=1&&Number.isSafeInteger(r.created)&&r.created>=0&&
+  ['waiting','escorting','to-bed','settled','riding'].includes(r.phase)&&r.motion&&[r.motion.yaw,r.motion.step,r.motion.pace,r.motion.crouch].every(Number.isFinite)&&Array.isArray(r.trail)&&r.trail.length<=28&&r.trail.every(finitePoint)&&
   (!r.target||text(r.target.board)&&text(r.target.plan)&&text(r.target.bed)&&finitePoint(r.target.stand)&&Array.isArray(r.target.path)&&r.target.path.length>=2&&r.target.path.length<=128&&r.target.path.every(finitePoint)&&Number.isSafeInteger(r.target.next)&&r.target.next>=1&&r.target.next<=r.target.path.length)&&
-  (r.phase==='settled'||r.phase==='to-bed'?!!r.target:!r.target)&&
+  (r.phase==='settled'||r.phase==='to-bed'?!!r.target:!r.target)&&(r.phase==='riding'?!!r.ride:!r.ride)&&
   (r.water===undefined||!!r.water&&Number.isSafeInteger(r.water.at)&&r.water.at>=r.created&&text(r.water.by)&&Number.isSafeInteger(r.water.trust)&&r.water.trust>=0&&r.water.trust<=100)
 }
 /** Same exact existing base/board checks before offering this story. This
@@ -83,8 +91,8 @@ export function prepareFourthBed(w:World){
   w.campaign.fourthBed={...q,level:0,origin:plan.id,rev:1,created:w.t,phase:'waiting',motion:{yaw:Math.atan2(plan.anchor.y-q.y,plan.anchor.x-q.x),step:0,pace:0,crouch:0},trail:[],retryAt:0};return
  }
 }
-export function nearFourthBed(w:World,id:string){const r=rescueAt(w)??w.fourthBed,p=live(w,id),s=sceneOf(w);return !!r&&!!p&&!!s&&onGround(p)&&distance(p,r)<=1.4&&traversable(s,w,p,r,'hand')}
-export function rescueActivity(r:Rescue|RescuePublic){return r.phase==='settled'?'дежурный убежища':r.phase==='to-bed'?(('waiting' in r?r.waiting:r.blockedSince!==undefined)?'ждёт у преграды':'идёт к койке'):r.phase==='escorting'?('waiting' in r?r.waiting:r.blockedSince!==undefined)?'ждёт помощи':'сопровождение':'ищет ночлег'}
+export function nearFourthBed(w:World,id:string){const r=rescueAt(w)??w.fourthBed,p=live(w,id),s=sceneOf(w);return !!r&&r.phase!=='riding'&&!!p&&!!s&&onGround(p)&&distance(p,r)<=1.4&&traversable(s,w,p,r,'hand')}
+export function rescueActivity(r:Rescue|RescuePublic){return r.phase==='riding'?'едет в микроавтобусе':r.phase==='settled'?'дежурный убежища':r.phase==='to-bed'?(('waiting' in r?r.waiting:r.blockedSince!==undefined)?'ждёт у преграды':'идёт к койке'):r.phase==='escorting'?('waiting' in r?r.waiting:r.blockedSince!==undefined)?'ждёт помощи':'сопровождение':'ищет ночлег'}
 export function rescueBedReserved(w:World,bed:string){const r=rescueAt(w);return !!r?.target&&r.target.bed===bed&&(r.phase==='to-bed'||r.phase==='settled')||w.fourthBed?.bed===bed&&(w.fourthBed.phase==='to-bed'||w.fourthBed.phase==='settled')}
 function targetBed(w:World,r:Rescue){const s=sceneOf(w),t=r.target,claim=t&&w.store?.baseClaims?.[t.board],p=t&&s?.plans.get(t.plan),f=p&&s?floorOf(s,p):undefined
  if(!s||!t||!claim||claim.camp||claim.plan!==t.plan||!p||!f)return
@@ -180,10 +188,21 @@ function blocked(w:World,r:Rescue,why:string){r.motion.pace=0;r.blockedSince??=w
  const helper=r.leader??(r.target?w.store?.baseClaims?.[r.target.board]?.owner:undefined)
  if(w.t-r.blockedSince>=5*movementHz&&helper&&(r.helpAt===undefined||w.t-r.helpAt>=5*movementHz)){r.helpAt=w.t;notify(w,helper,'Искра: '+why+' · вернитесь, помогите пройти')}
 }
+/** Existing real escort shortcuts must also miss the same actual parked
+ * road hulls/door leaves as the native one-step walker. Without an intersected
+ * body the previous geometry/path order is exact; no new search. */
+export function rescueWalkClear(w:World,s:Scene,a:Position,b:Position,kind:'walk'|'unlocked'='walk'){
+ if(!traversable(s,w,a,b,kind))return false
+ return !(w.roadVehicles??[]).some(v=>roadDoorBlocksMove(v,a,b,.32)||panelHitsHull({a,b},v,roadBounds(v),.32)&&(!roadHullContains(v,a,.32)||distance(b,v)<=distance(a,v)))
+}
 function advanceTo(w:World,s:Scene,r:Rescue,end:Position){
  const d=distance(r,end);if(d<.015)return true
  if(w.t<r.retryAt){r.motion.pace=0;return false}
  const n=Math.min(d,rescueSpeed/movementHz),yaw=Math.atan2(end.y-r.y,end.x-r.x),next={x:r.x+n*Math.cos(yaw),y:r.y+n*Math.sin(yaw),level:0}
+ // An escort on foot must reach the real outside door, not cut through a
+ // parked road hull or its open native leaf. Same existing player guard.
+ const vehicle=(w.roadVehicles??[]).some(v=>roadHullContains(v,next,.32)&&(!roadHullContains(v,r,.32)||distance(next,v)<=distance(r,v))||roadDoorBlocksMove(v,r,next,.32))
+ if(vehicle){blocked(w,r,'Проход закрыт автомобилем');r.retryAt=w.t+20;return false}
  if(!traversable(s,w,r,next,'walk')){
   const gate=localWalls(w,r,1.05).find(e=>e.kind==='door'&&!isOpen(w,e,s)&&(!e.key||w.geo?.changes[e.id]?.unlocked)&&distance2(r,e.a,e.b)<.85**2&&traversable(s,w,r,next,'walk',e.id))
   if(gate){setOpen(w,gate,true);if(!gate.interior)activateHistory(w,gate.owner);emit(w,{...position(pointOf(gate)),type:'door',t:w.t});r.retryAt=w.t+8;r.motion.pace=0}
@@ -193,7 +212,64 @@ function advanceTo(w:World,s:Scene,r:Rescue,end:Position){
  Object.assign(r,next);r.motion.yaw=yaw;r.motion.step=(r.motion.step+n/.92)%1;r.motion.pace=n*movementHz;delete r.blockedSince;delete r.helpAt
  return d<=n+1e-8
 }
+/** Exactly one existing survivor can voluntarily occupy one real rear
+ * seat of a mapped minibus. Nothing in player seat IDs or NPC supply/health
+ * is invented. Public common slot is merely occupied; this story link is
+ * recipient-local under the existing fourthBed visibility filter. */
+const rearSeats=[3,2,5,4,7,6] as const
+const rearContact=(v:RoadVehicle,q:Position)=>roadDoorCandidates(v,q).some(n=>n>=2)
+const escortAvailable=(w:World,id:string|undefined)=>{const a=id?w.players[id]:undefined;return !!a?.online&&a.hp>0&&!a.vital.down&&!a.vital.deceased}
+function transportReason(w:World,v:RoadVehicle){
+ if(v.kind!=='minibus'||v.level!==0||v.track)return 'Нужна остановка на обычной дороге'
+ if(v.locked)return 'Микроавтобус заперт'
+ if(!Number.isFinite(v.speed)||Math.abs(v.speed)>.05)return 'Дождитесь полной остановки'
+ if(towFollower(w,v.id)||towLeader(w,v.id)||liftedVehicle(w,v))return 'Сначала отсоедините буксир или завершите ремонт'
+ if(v.openDoors?.length||v.cargoOpen||v.gloveOpen||v.serviceOpen)return 'Закройте открытые двери и отсеки'
+ return ''
+}
+function rideLink(w:World,r:Rescue){return r.ride&&w.roadVehicles?.find(v=>v.id===r.ride!.vehicle&&v.rescueSeat===r.ride!.seat)}
+export function followRescueTransport(w:World,v:RoadVehicle){
+ const r=rescueAt(w);if(r?.phase!=='riding'||r.ride?.vehicle!==v.id||r.ride.seat!==v.rescueSeat)return
+ Object.assign(r,{x:v.x,y:v.y,level:0,track:v.track?{...v.track}:undefined});r.motion.yaw=v.yaw;r.motion.pace=0
+}
+export function validateRescueTransport(w:World){
+ const r=rescueAt(w),reserved=(w.roadVehicles??[]).filter(v=>v.rescueSeat!==undefined)
+ if(!reserved.length&&r?.ride===undefined&&r?.phase!=='riding')return
+ const v=reserved[0],ride=r?.ride
+ if(!usesGddVehicleClasses(w)||sceneOf(w)?.map.header.kind!=='osm'||!w.geo?.interiors||reserved.length!==1||!r||r.phase!=='riding'||!ride||Object.keys(ride).length!==2||!Object.hasOwn(ride,'vehicle')||!Object.hasOwn(ride,'seat')||!v||v.kind!=='minibus'||!Number.isInteger(ride.seat)||!rearSeats.includes(ride.seat as typeof rearSeats[number])||ride.vehicle!==v.id||v.rescueSeat!==ride.seat||roadSeatOccupant(v,ride.seat)||v.openDoors?.length||v.cargoOpen&&!!v.driver||v.serviceOpen||v.gloveOpen||!text(r.leader)||!Object.hasOwn(w.players,r.leader!)||!Number.isSafeInteger(r.found)||r.found!<r.created||r.found!>w.t||!Array.isArray(r.trail)||r.trail.length||r.target||r.x!==v.x||r.y!==v.y||r.level!==0||r.track?.lane!==v.track?.lane||r.track?.deck!==v.track?.deck||r.motion?.pace!==0)throw Error('Повреждена эвакуация Искры')
+}
+export function rescueTransportOffer(w:World,id:string,r:Rescue):RescueTransportOffer|undefined{
+ const p=live(w,id),s=sceneOf(w);if(!p||!s||!onGround(p)||!usesGddVehicleClasses(w))return
+ if(r.phase==='escorting'&&r.leader===id&&r.found!==undefined&&nearFourthBed(w,id)){
+  const v=(w.roadVehicles??[]).filter(v=>v.kind==='minibus'&&distance(v,r)<=4&&distance(v,p)<=4).sort((a,b)=>distance(a,r)-distance(b,r)||byId(a,b))[0];if(!v)return
+  const seat=rearSeats.find(n=>!roadSeatTaken(v,n)),point=roadDoorPoint(v,seat??2)
+  const reason=transportReason(w,v)||(v.rescueSeat!==undefined||seat===undefined?'Задние места заняты':!rearContact(v,r)||roadHullContains(v,r,.32)||distance(r,point)>.85||distance(p,point)>1.65||!traversable(s,w,r,point,'walk')||!traversable(s,w,p,point,'hand')?'Подведите Искру к правой раздвижной двери':undefined)
+  return {kind:'board',subject:fourthBedKey+'/ride/board/'+r.rev+'/'+v.id+'/'+v.revision+'/'+(seat??-1),vehicle:v.id,seat:seat??-1,point,...(reason?{reason}:{})}
+ }
+ if(r.phase!=='riding'||!r.ride)return
+ const v=rideLink(w,r);if(!v||distance(v,p)>4)return
+ const point=roadDoorPoint(v,r.ride.seat)
+ if(!rearContact(v,p)||!traversable(s,w,p,point,'hand'))return
+ const reason=escortAvailable(w,r.leader)&&r.leader!==id?'Искру сопровождает другой человек':transportReason(w,v)||(!rescueRearExitPoint(w,v,r.ride.seat)?'Нет свободного выхода через правую дверь':undefined)
+ return {kind:'exit',subject:fourthBedKey+'/ride/exit/'+r.rev+'/'+v.id+'/'+v.revision+'/'+r.ride.seat,vehicle:v.id,seat:r.ride.seat,point,...(reason?{reason}:{})}
+}
+export function useRescueTransport(w:World,id:string,subject:string){
+ const r=rescueAt(w),option=r&&rescueTransportOffer(w,id,r),p=live(w,id)
+ if(!r||!option||!p||option.subject!==subject)return 'Предложение изменилось · выберите снова'
+ if(option.reason)return option.reason
+ const v=w.roadVehicles?.find(v=>v.id===option.vehicle);if(!v)return 'Микроавтобус недоступен'
+ if(option.kind==='board'){
+  if(roadSeatTaken(v,option.seat)||v.rescueSeat!==undefined)return 'Заднее место занято'
+  v.rescueSeat=option.seat;v.revision++;r.ride={vehicle:v.id,seat:option.seat};r.trail=[];change(r,'riding');followRescueTransport(w,v)
+  return 'Искра: Сел на заднее место. Поехали.'
+ }
+ const q=rescueRearExitPoint(w,v,option.seat);if(!q||v.rescueSeat!==option.seat)return 'Нет свободного выхода'
+ delete v.rescueSeat;v.revision++;delete r.ride;Object.assign(r,position(q));delete r.track
+ if(r.leader===id){r.trail=[position(p)];change(r,'escorting');return 'Искра: Вышел. Продолжим пешком.'}
+ stop(r);return 'Искра: Спасибо, подожду здесь.'
+}
 export function advanceFourthBed(w:World){const r=rescueAt(w),s=sceneOf(w);if(!r||!s)return
+ if(r.phase==='riding')return
  if(r.phase==='settled'||r.phase==='to-bed'){
   // Recheck local factual bed/board only once each second, not every AI tick.
   if(w.t%20===0&&!targetBed(w,r)){delete r.target;stop(r);return}
@@ -207,13 +283,13 @@ export function advanceFourthBed(w:World){const r=rescueAt(w),s=sceneOf(w);if(!r
  if(!onGround(p)){blocked(w,r,'Я не могу идти по другому этажу или в машине');return}
  const d=distance(p,r);if(d>4.5){blocked(w,r,'Вы слишком далеко');return}
  const last=r.trail.at(-1),q=position(p)
- if((!last||distance(last,q)>=.45)&&(!last||traversable(s,w,last,q,'unlocked'))){if(r.trail.length<28)r.trail.push(q)}
+ if((!last||distance(last,q)>=.45)&&(!last||rescueWalkClear(w,s,last,q,'unlocked'))){if(r.trail.length<28)r.trail.push(q)}
  while(r.trail.length&&distance(r,r.trail[0])<.13)r.trail.shift()
  if(d<=1.55){r.motion.pace=0;delete r.blockedSince;delete r.helpAt;return}
- if(traversable(s,w,r,q,'walk')){r.trail=[q];advanceTo(w,s,r,q);return}
+ if(rescueWalkClear(w,s,r,q)){r.trail=[q];advanceTo(w,s,r,q);return}
  // Follow the earliest accepted player footprint. Shortcut only if an exact
  // native route is already traversable; never invent hidden destination.
- let end=r.trail[0];for(let i=Math.min(3,r.trail.length-1);i>0;i--)if(traversable(s,w,r,r.trail[i],'walk')){r.trail.splice(0,i);end=r.trail[0];break}
- if(!end){if(traversable(s,w,r,q,'walk'))end=q;else{blocked(w,r,'Проход закрыт');return}}
+ let end=r.trail[0];for(let i=Math.min(3,r.trail.length-1);i>0;i--)if(rescueWalkClear(w,s,r,r.trail[i])){r.trail.splice(0,i);end=r.trail[0];break}
+ if(!end){if(rescueWalkClear(w,s,r,q))end=q;else{blocked(w,r,'Проход закрыт');return}}
  if(advanceTo(w,s,r,end)&&end===r.trail[0])r.trail.shift()
 }
