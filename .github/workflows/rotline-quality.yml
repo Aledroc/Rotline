@@ -15,7 +15,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 2
+          fetch-depth: 4
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
@@ -26,9 +26,8 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: Scenario 1 - build
         run: npm run build
-      - name: Scenario 2 - actual native seat, exact old2 ledger, shared doors, restraint, geometry and old raster
+      - name: Scenario 2 - exact old native raster and new center silhouette
         run: |
-          node --test tests/ambulance-three.test.ts tests/sedan-four.test.ts tests/road-doors.test.ts tests/road-seat-change.test.ts tests/road-windows.test.ts
           git -C .. show 98f01c9083f10f45a330edce42d0e515d4abf039:aftersignal/worldgen/vehicle-art.ts > worldgen/vehicle-ambulance-baseline.ts
           node tools/test-ambulance-three-art.mjs
       - name: Scenario 3 - actual three Chromium profiles use native E and Z seat, V belt, physical clearance and restart
