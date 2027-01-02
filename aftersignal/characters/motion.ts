@@ -2,6 +2,7 @@ import {towLeader} from '../worldgen/tow-state.ts'
 import {emit} from '../sound/events.ts'
 import type {World} from '../sim.ts'
 import {roadSeat} from '../worldgen/road-vehicle-state.ts'
+import type {GripTerrain} from '../worldgen/vehicle-traction.ts'
 import {burnVanFuel} from '../worldgen/van-resources.ts'
 import {accumulateWheelWear} from '../worldgen/van-wheels.ts'
 import {parkVan} from '../worldgen/van-control.ts'
@@ -10,7 +11,7 @@ import {landmark} from './work.ts'
 import {level,practice,stepNoise,talent} from './growth.ts'
 
 /** Stride phase is advanced from measured displacement, so it stops against a wall. */
-export function trackProgress(w:World,id:string,x:number,y:number,car:boolean,sprint:boolean,slow:boolean){
+export function trackProgress(w:World,id:string,x:number,y:number,car:boolean,sprint:boolean,slow:boolean,vanFuelTerrain?:GripTerrain){
  const p=w.players[id],m=p.motion,b=p.book
  const dx=p.x-x,dy=p.y-y,meters=Math.hypot(dx,dy)
  if(car){
@@ -25,7 +26,7 @@ export function trackProgress(w:World,id:string,x:number,y:number,car:boolean,sp
    s.van.service=Math.max(0,s.van.service-wear)
    accumulateWheelWear(s,wear*(maintained?.6:1)*(talent(p,'mechanics',6,1)?.7:1))
   }
-  if(!burnVanFuel(w,meters,20))parkVan(w)
+  if(!burnVanFuel(w,meters,20,vanFuelTerrain))parkVan(w)
   m.pace=0;m.crouch=0
   return
  }

@@ -53,6 +53,8 @@ export const roadPrototype=(kind:RoadVehicleKind,historical=false):RoadPrototype
 type ClassWorld={region?:string,geo?:{id:string,source:string}}
 export const usesGddVehicleClasses=(w:ClassWorld)=>!!w.geo&&w.region!=='training'&&w.geo.id!=='training'&&w.geo.source!=='gdd-training-v1'
 export const roadClassPrototype=(w:ClassWorld,kind:RoadVehicleKind)=>roadPrototype(kind,!usesGddVehicleClasses(w))
+export const gddRoadFuelKind=(kind:RoadVehicleKind)=>Object.hasOwn(historicalClass,kind)
+export const usesGddRoadFuel=(w:ClassWorld,kind:RoadVehicleKind)=>usesGddVehicleClasses(w)&&gddRoadFuelKind(kind)
 const nativeVanHistorical={tank:55000,speed:12,travelMl:.90,cargo:{capacityMl:540000,lengthMm:1900,maxLoadG:500000}} as const
 const nativeVanClass={tank:75000,speed:80/3.6,travelMl:.14,cargo:{capacityMl:2600000,lengthMm:1900,maxLoadG:850000}} as const
 export const vanClassSpec=(w:ClassWorld)=>usesGddVehicleClasses(w)?nativeVanClass:nativeVanHistorical

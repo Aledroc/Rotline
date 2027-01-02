@@ -1,3 +1,4 @@
+import type {GripTerrain} from './worldgen/vehicle-traction.ts'
 import {vanClassSpec} from './worldgen/road-prototypes.ts'
 import {prepareConvoy,type ConvoyRead} from './community/convoy.ts'
 import {advanceCrateGrip,crateDoorwayFree,releaseCrateGrip} from './inventory/crate-carry.ts'
@@ -843,16 +844,17 @@ export function tick(w:World,inputs:Map<string,Input>,detail?:SimDetail){
  const speed=footMotionSpeed(p,d,sprint,ratio,leg,w.t,cfg.walk,cfg.run)
  const {x,y}=p
  const playerMoveStart=detail?performance.now():0,vehicleMoveRev=detail&&car?w.store?.rev??0:0
+ let vanFuelTerrain:GripTerrain|undefined
  // move() itself immediately returns for zero input; do not scan the mob
  // list for a possible locked grasp unless movement can actually occur.
  if(p.vital.crateGrip)advanceCrateGrip(w,id,d,speed)
  else if(road?.seat===0){
   if(held(w,id))parkRoad(road.vehicle);else driveRoad(w,id,road.vehicle,d,d.tiles,cfg.hz)
  }else if(car&&w.geo){
-  if(d.x||d.y||w.sites[1].speed){if(held(w,id))parkVan(w);else driveVan(w,id,d,d.tiles,vanClassSpec(w).speed,cfg.hz)}
+  if(d.x||d.y||w.sites[1].speed){if(held(w,id))parkVan(w);else vanFuelTerrain=driveVan(w,id,d,d.tiles,vanClassSpec(w).speed,cfg.hz)}
  }else if(!passenger&&(d.x||d.y)&&!held(w,id))move(w,p,d,car?cfg.drive:speed,car,d.tiles,p.carry.cart)
  const moving=!car&&!passenger&&(p.x!==x||p.y!==y)
- if(!passenger)trackProgress(w,id,x,y,car,sprint,d.slow&&!p.vital.crateGrip)
+ if(!passenger)trackProgress(w,id,x,y,car,sprint,d.slow&&!p.vital.crateGrip,vanFuelTerrain)
  if(detail){detail.playerMove+=performance.now()-playerMoveStart;if(car)detail.ledgerVehicleMoveRevAdds+=(w.store?.rev??0)-vehicleMoveRev}
  if(p.aiming&&!p.swing&&!p.push&&!car){
   p.weaponYaw=turnToward(p.weaponYaw??p.motion.yaw,p.aimYaw??p.motion.yaw,aimTurnStep(p.alertness))

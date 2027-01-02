@@ -3,7 +3,7 @@ import {conditions} from '../survival/conditions.ts'
 import {impactCargoRear} from '../inventory/cargo-damage.ts'
 import {clearVehicleBelt,beltExitReason} from './vehicle-belts.ts'
 import {solidOccupantLoss,vehicleOccupantLoss,impactOccupants} from './vehicle-occupant-impact.ts'
-import {vehicleTraction} from './vehicle-traction.ts'
+import {vehicleTraction,type GripTerrain} from './vehicle-traction.ts'
 import {towFollower,towLeader,towSpeedCap} from './tow-state.ts'
 import {beginTowMotion,towInput,otherCableBlocks} from './towing.ts'
 import {wearFlatHardware} from './wheel-hardware.ts'
@@ -65,7 +65,7 @@ function surface(scene:Scene,w:World,from:VanPose,next:VanPose,tiles?:RegionStre
  if(otherCableBlocks(w,'van',{...next,track},vanPhysics))return
  return {level:from.level??0,track}
 }
-export function driveVan(w:World,id:string,d:Point&{resist?:boolean},tiles:RegionStream|undefined,maxSpeed:number,hz:number){
+export function driveVan(w:World,id:string,d:Point&{resist?:boolean},tiles:RegionStream|undefined,maxSpeed:number,hz:number):GripTerrain|undefined{
  const scene=sceneOf(w),van=w.sites[1],p=w.players[id]
  if(!p||w.driver!==id)return
  if(!scene||liftedVehicle(w)||towFollower(w,'van')||!vanHasFuel(w)||vanHeatLocked(w)||electricalStalled(w)||oilStalled(w)||vanFeedStalled(w)){parkVan(w);return}
@@ -82,6 +82,9 @@ export function driveVan(w:World,id:string,d:Point&{resist?:boolean},tiles:Regio
  impactTyreCorners(w,scene,tyreImpact)
  if(occupantLoss>6)impactOccupants(w,undefined,occupantLoss)
  const metres=Math.hypot(van.x-start.x,van.y-start.y);if(w.geo&&w.store&&metres>0&&!tow&&start.level===0&&!start.track&&(van.level??0)===0&&!van.track)advanceBodyMud(w.store.van,metres,traction,conditions(w),true);accumulateShockTravel(w,van,shocks,'van/installed',metres,rough,load,id);stressWornTyres(w,scene,van,metres);wearFlatHardware(w,van,metres)
+ // This immutable already-computed actual terrain is consumed once by
+ // the caller in the same fixed tick, not sampled from a stale after-pose.
+ return traction.terrain
 }
 function driverReady(w:World){return !liftedVehicle(w)&&!towFollower(w,'van')&&!(w.geo?batteryFailure(w):!w.fixed)&&vanHasFuel(w)&&!starterFailed(w)&&!vanHeatLocked(w)&&!electricalStalled(w)&&!oilFailure(w)&&!oilStalled(w)&&!vanFeedRead(w).feedFault&&!vanFeedStalled(w)}
 function takeDriver(w:World,id:string){
