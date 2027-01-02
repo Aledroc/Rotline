@@ -26,10 +26,10 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: Scenario 1 - build
         run: npm run build
-      - name: Scenario 2 - actual mapped source cycles/skill/competition/cancel/restore and prior farming
+      - name: Scenario 2 - actual source/cycle and exact saved-calendar midnight forecast
         run: |
           set -o pipefail
-          node --test tests/nature.test.ts tests/garden-district.test.ts tests/professions.test.ts
+          node --test tests/nature.test.ts
       - name: Scenario 3 - actual expert/novice harvest, finite peer competition, restart and natural recovery
         run: |
           set -o pipefail

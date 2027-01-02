@@ -1,6 +1,7 @@
 import type {World} from '../sim.ts'
 import {clear,visible} from '../sim.ts'
 import {onMap,planAt,sceneOf,waterAt,type Position,type Scene} from '../worldgen/scene.ts'
+import {calendarAt,scenarioCalendarStart,validCalendarStart} from '../worldgen/solar.ts'
 import {nearRoadHull} from '../worldgen/road-vehicle-state.ts'
 import {nearVanHull} from '../worldgen/van-resources.ts'
 import {ridingBicycle} from '../worldgen/bicycle-state.ts'
@@ -44,9 +45,11 @@ export function forageCycle(source:Source,t:number){
  const cycle=Math.floor((t+source.offset)/source.period)
  return {cycle,next:(cycle+1)*source.period-source.offset}
 }
-function displayTime(t:number){
- const minute=(1100+Math.floor(t/50))%1440
- return 'день '+(1+Math.floor(t/(24*tickHour)))+' · '+String(Math.floor(minute/60)).padStart(2,'0')+':'+String(minute%60).padStart(2,'0')
+function displayTime(w:World,t:number){
+ const start=w.geo?.calendarStart,known=validCalendarStart(start),cal=calendarAt(t,known?start:scenarioCalendarStart),minute=cal.minute
+ // Stable actual calendar/time in the revisioned menu. Old saves without
+ // calendar date still have the same HH:MM clock; a <=12h cycle is unique.
+ return (known?cal.date+' · ':'')+String(Math.floor(minute/60)).padStart(2,'0')+':'+String(minute%60).padStart(2,'0')
 }
 function currentSource(w:World,id:string){
  const p=w.players[id],scene=sceneOf(w)
@@ -68,7 +71,7 @@ function offerFor(w:World,id:string,source:Source):ForageOffer{
  const known=skill>=3?definition(source.definition).name:undefined
  const reason=depleted?'Участок восстанавливается':full?'Все участки сейчас восстанавливаются':freeHands(p)<1?'Освободите руку':undefined
  return {subject:'forage/'+source.key+'/'+cycle,point:source.point,label:known?'Собрать · '+known:'Собрать природный ресурс',seconds:workTime(p,'nature',3000)/1000,
-  ...(reason?{reason}:{}),...(skill>=7?{tool:'Следующее пополнение: '+displayTime(next)}:{})}
+  ...(reason?{reason}:{}),...(skill>=7?{tool:'Следующее пополнение: '+displayTime(w,next)}:{})}
 }
 export function forageOffer(w:World,id:string){
  const source=currentSource(w,id);return source?offerFor(w,id,source):undefined

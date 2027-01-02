@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import {natureFixture} from './nature-fixture.ts'
 import {forageOffer,forageCycle,forageSource,validForage} from '../inventory/forage.ts'
+import {calendarAt} from '../worldgen/solar.ts'
 import {forageLimit,validForageRows} from '../inventory/forage-state.ts'
 import {roomOptions,useRoom,workRoom,exactIntentOf} from '../interiors/actions.ts'
 import {commonState,worldFrame} from '../inventory/public.ts'
@@ -17,6 +18,12 @@ const finish=(f:Fixture,id:string)=>{const job=f.w.players[id].job;assert(job);f
 test('Actual true forest legal source, level3 type/7 cycle, timed two-hero finite competition, shared restoration and original inventory identity',()=>{
  const f=natureFixture(),{w,s,source,expert,novice}=f,a=w.players[expert],b=w.players[novice]
  assert(!s.forage);assert.equal(rows(f).length,0)
+ // The actual scenario starts 18:20: immediately before midnight the
+ // replenishment boundary belongs to tomorrow, not elapsed-day index 1.
+ const originalTick=w.t,start=w.geo!.calendarStart!;w.t=(1440-1100)*50-1
+ const cal=calendarAt(forageCycle(source,w.t).next,start),hhmm=String(Math.floor(cal.minute/60)).padStart(2,'0')+':'+String(cal.minute%60).padStart(2,'0')
+ assert(cal.dayOffset>=1);assert.equal(forageOffer(w,expert)!.tool,'Следующее пополнение: '+cal.date+' · '+hhmm)
+ delete w.geo!.calendarStart;assert.equal(forageOffer(w,expert)!.tool,'Следующее пополнение: '+hhmm);w.geo!.calendarStart=start;w.t=originalTick
  const noviceOffer=forageOffer(w,novice)!;assert.equal(noviceOffer.label,'Собрать природный ресурс');assert.equal(noviceOffer.tool,undefined)
  b.skills.nature.level=3;assert.match(forageOffer(w,novice)!.label,/Грибы/);assert.equal(forageOffer(w,novice)!.tool,undefined);b.skills.nature.level=2
  const before=commonState(w);assert(!Object.hasOwn(before,'store')&&!Object.hasOwn(before,'insights'));assert.match(JSON.parse(worldFrame(w,expert)).insights.forage.label,/Грибы/);assert.equal(JSON.parse(worldFrame(w,novice)).insights.forage.label,noviceOffer.label)
