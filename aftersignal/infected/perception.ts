@@ -109,7 +109,11 @@ export function detect(w:World,m:Mob,players=Object.entries(w.players),roster?:S
   const d=dist(m,p),dx=p.x-m.x,dy=p.y-m.y
   const crouch=p.motion.crouch>.5?.7:1
   const r=range*crouch
-  const facing=d<1.1||dx*facingX+dy*facingY>=cone*d
+  // GDD §09: only real close movement bypasses the normal sight cone.
+  // trackProgress publishes actual displacement ×20 (zero at a wall or
+  // release), not held input. Keep existing frontal/LOS/memory/decay.
+  const closeMoving=d<1.1&&Number.isFinite(p.motion.pace)&&p.motion.pace>.02
+  const facing=closeMoving||dx*facingX+dy*facingY>=cone*d
   // Shoulder ray is needed only if the centre is in range/cone but obscured.
   const cover=d<r&&facing?exactVisible(w,m,p,d,dx,dy,id,memo,geometry):0
   // GDD §09: partial cover reduces the already stance-adjusted range to
