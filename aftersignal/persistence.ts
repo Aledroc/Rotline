@@ -9,6 +9,8 @@ import {restoreRoadVehicles} from './worldgen/road-control.ts'
 import {type VanPassengers} from './worldgen/van-seats.ts'
 import {validateLives,disconnect} from './survival/lifecycle.ts'
 import {leaveVan,parkVan} from './worldgen/van-control.ts'
+import {validWheelAngle,validSideSpeed} from './worldgen/van-dynamics.ts'
+import {usesGddVehicleClasses} from './worldgen/road-prototypes.ts'
 import {validatePopulation} from './infected/population.ts'
 import {vital,settlement,defaultRules,parseRules} from './survival/model.ts'
 import {functionOf} from './survival/trauma.ts'
@@ -195,6 +197,9 @@ validateBicycle(w,scene)
 const legacySedans=restoreRoadVehicles(w,scene)
 if(towFollower(w,'van')&&(w.driver||w.vanPassengers?.some(Boolean)))throw Error('Пассажиры в буксируемом фургоне')
 if(w.store&&liftedVehicle(w)&&(w.driver||w.vanPassengers?.some(Boolean)||Math.abs(w.sites[1].speed??0)>.05))throw Error('Фургон на домкрате не может двигаться')
+const originalVan=w.sites[1]
+if(originalVan.wheelAngle!==undefined&&(!usesGddVehicleClasses(w)||!validWheelAngle(originalVan.wheelAngle))||
+ originalVan.sideSpeed!==undefined&&(!usesGddVehicleClasses(w)||!validWheelAngle(originalVan.wheelAngle)||!validSideSpeed(originalVan.sideSpeed,originalVan.speed)))throw Error('Некорректное движение фургона')
 parkVan(w)
 if(w.driver)leaveVan(w,w.driver,true)
 w.driver=''

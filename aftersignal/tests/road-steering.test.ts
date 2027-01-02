@@ -35,37 +35,40 @@ test('GDD actual native axle lengths and 34 to 11 degree speed cap, .35 s return
  const high=step({...initial,speed:80/3.6,wheelAngle:gddWheelLock},{x:.7,y:.7});assert(Math.abs(high.wheelAngle!)<=gddWheelLimit(80/3.6)+1e-9);assert(Math.abs(high.yaw)<=grip.lateral/(80/3.6)/20+1e-9)
  console.log('ROTLINE_GDD_WHEEL_ANGLE '+JSON.stringify({speedKmh:[0,40,80,100],angle:[0,40,80,100].map(k=>gddWheelLimit(k/3.6)*degree),wheelbase,returnTicks:7,oldStraightGearBrakeSteps:commands.length,reverseAngle:back.wheelAngle!*degree,highAngle:high.wheelAngle!*degree,highYaw:high.yaw}))
 })
-test('actual mapped sedan: signed turn, exact v2 owner preview, actual return/swept geometry, private v1 legacy and parked lifecycle',()=>{
+test('actual mapped sedan: signed turn, exact v3 owner preview, actual return/swept geometry, private v1/v2 legacy and parked lifecycle',()=>{
  const {world:w,scene,v,key,turn,start,road,wheelbase}=roadSteeringFixture(['a','b'])
  assert(boardRoad(w,'a',v,0,v.revision));roadPreviewRequested(w,'a',true)
  const client={...scene,warm:new Set(cells(around(v,128)))}
  const step=(d:{x:number,y:number,resist?:boolean})=>{
   w.t++;driveRoad(w,'a',v,d,undefined,20)
  }
- step(neutral);let basis=roadMotionRead(w,'a');assert(basis?.v===2&&basis.pose.wheelAngle===0)
+ step(neutral);let basis=roadMotionRead(w,'a');assert(basis?.v===3&&basis.pose.wheelAngle===0&&basis.pose.sideSpeed===0)
  let pub=JSON.parse(worldFrame(w,'a')) as World,context=ownRoadBasis(pub,'a',client,basis);assert(context)
  assert(!roadMotionRead(w,'b'));assert(!JSON.parse(worldFrame(w,'b')).roadMotion)
- assert(!ownRoadBasis(pub,'a',client,{...basis,v:1}));assert(!ownRoadBasis(pub,'a',client,{...basis,pose:{...basis.pose,wheelAngle:1.9}}))
+ assert(!ownRoadBasis(pub,'a',client,{...basis,v:1}));assert(!ownRoadBasis(pub,'a',client,{...basis,pose:{...basis.pose,sideSpeed:4}}));assert(!ownRoadBasis(pub,'a',client,{...basis,pose:{...basis.pose,wheelAngle:1.9}}))
  // Same genuine old v1 snapshot shape remains safe for a new client.
- const {wheelAngle:_,...oldPose}=basis.pose,oldPublic=JSON.parse(JSON.stringify(pub)) as World;delete oldPublic.roadVehicles!.find(a=>a.id===v.id)!.wheelAngle
+ const {wheelAngle:_,sideSpeed:__,...oldPose}=basis.pose,oldPublic=JSON.parse(JSON.stringify(pub)) as World,oldCar=oldPublic.roadVehicles!.find(a=>a.id===v.id)!
+ delete oldCar.sideSpeed
+ assert(ownRoadBasis(oldPublic,'a',client,{...basis,v:2,pose:{...oldPose,wheelAngle:0}}))
+ delete oldCar.wheelAngle
  assert(ownRoadBasis(oldPublic,'a',client,{...basis,v:1,pose:oldPose}))
  let exact=0,maxAngle=0
  const move=(d:{x:number,y:number,resist?:boolean})=>{
-  const b=roadMotionRead(w,'a');assert(b?.v===2)
+  const b=roadMotionRead(w,'a');assert(b?.v===3)
   const p=JSON.parse(worldFrame(w,'a')) as World,c=ownRoadBasis(p,'a',client,b);assert(c)
   const bytes=JSON.stringify(p),q=previewRoad(client,p,c.car,b,b.pose,{...d,resist:!!d.resist},50);assert(q&&roadCorrectionSafe(client,p,c.car,b,b.pose,q))
   assert.equal(JSON.stringify(p),bytes);step(d)
-  assert(distance(v,q)<.003&&Math.abs(normalizeYaw(v.yaw-q.yaw))<.003&&Math.abs(v.speed-q.speed)<.02&&Math.abs(v.wheelAngle!-q.wheelAngle!)<.003)
+  assert(distance(v,q)<.003&&Math.abs(normalizeYaw(v.yaw-q.yaw))<.003&&Math.abs(v.speed-q.speed)<.02&&Math.abs(v.wheelAngle!-q.wheelAngle!)<.003&&Math.abs(v.sideSpeed!-q.sideSpeed!)<.003)
   maxAngle=Math.max(maxAngle,Math.abs(v.wheelAngle!));exact++
  }
  for(let i=0;i<10;i++)move(key)
  const first={...v};for(let i=0;i<6;i++)move(turn)
- const turned={...v};assert(Math.abs(normalizeYaw(turned.yaw-first.yaw))>.07&&Math.abs(turned.wheelAngle!)>.07&&turned.speed>0&&distance(turned,first)>.5)
+ const turned={...v};assert(Math.abs(normalizeYaw(turned.yaw-first.yaw))>.07&&Math.abs(turned.wheelAngle!)>.07&&turned.speed>0&&Math.abs(turned.sideSpeed!)>.02&&distance(turned,first)>.5)
  let returnTicks=0;while(v.wheelAngle&&returnTicks<7){move(neutral);returnTicks++}
  assert.equal(v.wheelAngle,0);assert(returnTicks>0&&returnTicks<=7)
  for(let i=0;i<20&&v.speed>0;i++)step({...neutral,resist:true})
  const rest={...v};assert.equal(rest.speed,0);step(neutral);assert.equal(v.yaw,rest.yaw);assert.equal(v.x,rest.x);assert.equal(v.y,rest.y)
- assert(leaveRoad(w,'a'));assert(v.wheelAngle===undefined&&!roadMotionRead(w,'a'));assert(verify(w.store!))
- const restored=restore(JSON.parse(JSON.stringify(w)),w.region,scene),r=restored.roadVehicles!.find(a=>a.id===v.id)!;assert(!r.driver&&r.speed===0&&r.wheelAngle===undefined&&distance(v,r)<1e-10)
- console.log('ROTLINE_ACTUAL_WHEEL_ANGLE_FOCUS '+JSON.stringify({road,vehicle:v.id,wheelbase,exactSteps:exact,travel:distance(v,start),turnYaw:normalizeYaw(turned.yaw-first.yaw)*degree,turnAngle:turned.wheelAngle!*degree,maxAngle:maxAngle*degree,returnTicks,privateV2:true,legacyV1:true,parked:true}))
+ assert(leaveRoad(w,'a'));assert(v.wheelAngle===undefined&&v.sideSpeed===undefined&&!roadMotionRead(w,'a'));assert(verify(w.store!))
+ const restored=restore(JSON.parse(JSON.stringify(w)),w.region,scene),r=restored.roadVehicles!.find(a=>a.id===v.id)!;assert(!r.driver&&r.speed===0&&r.wheelAngle===undefined&&r.sideSpeed===undefined&&distance(v,r)<1e-10)
+ console.log('ROTLINE_ACTUAL_WHEEL_ANGLE_FOCUS '+JSON.stringify({road,vehicle:v.id,wheelbase,exactSteps:exact,travel:distance(v,start),turnYaw:normalizeYaw(turned.yaw-first.yaw)*degree,turnAngle:turned.wheelAngle!*degree,maxAngle:maxAngle*degree,returnTicks,sideSpeed:turned.sideSpeed,privateV3:true,legacyV1V2:true,parked:true}))
 })

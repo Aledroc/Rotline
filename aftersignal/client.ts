@@ -1073,7 +1073,7 @@ function paintPresentation(updateHud:boolean){
   const paintedRoad=shownRoadProof()
   if(paintedRoad&&roadContext&&shownOrigin){
    const b=roadContext.basis,q=paintedRoad
-   performance.mark('rotline.localRoadPose',{detail:{vehicle:b.vehicle,tick:w.t,ack:w.inputAck,seq:controlSeq,x:q.x,y:q.y,yaw:q.yaw,speed:q.speed,cameraX:shownOrigin.x,cameraY:shownOrigin.y,authoritativeX:b.pose.x,authoritativeY:b.pose.y,authoritativeYaw:b.pose.yaw,authoritativeSpeed:b.pose.speed,...(q.wheelAngle!==undefined?{wheelAngle:q.wheelAngle,authoritativeWheelAngle:b.pose.wheelAngle}:{})}})
+   performance.mark('rotline.localRoadPose',{detail:{vehicle:b.vehicle,tick:w.t,ack:w.inputAck,seq:controlSeq,x:q.x,y:q.y,yaw:q.yaw,speed:q.speed,cameraX:shownOrigin.x,cameraY:shownOrigin.y,authoritativeX:b.pose.x,authoritativeY:b.pose.y,authoritativeYaw:b.pose.yaw,authoritativeSpeed:b.pose.speed,...(q.wheelAngle!==undefined?{wheelAngle:q.wheelAngle,authoritativeWheelAngle:b.pose.wheelAngle}:{}),...(q.sideSpeed!==undefined?{sideSpeed:q.sideSpeed,authoritativeSideSpeed:b.pose.sideSpeed}:{})}})
    if(performance.getEntriesByName('rotline.localRoadPose').length>3000)performance.clearMarks('rotline.localRoadPose')
   }
   if(!grantPrediction&&predictionEnabled&&shownOrigin&&localGraspMode.mode!=='none'){
@@ -1290,7 +1290,7 @@ function drawFrame(updateHud:boolean){
  c.save()
  const clipped=clipVehicleBehindExteriors(c,vehicleOccluders,xy,{x:vx,y:vy,frontDepth:xy(front.x,front.y)[1]},k)
  const occupants=Object.fromEntries(([0,1,2] as VanSeat[]).flatMap(seat=>{const actor=w.players[seatOccupant(w,seat)];return actor?.online&&!actor.vital.deceased?[[seat,{look:actor.profile.look,clothing:actor.clothing,...(beltedAt(w,seatOccupant(w,seat),'van',seat)?{belt:(seat===1?-1:1) as -1|1}:{})}]]:[]}))
- vehicleActorArt.paint(c,localDepth,g=>paintVehicle(g,vx,vy,k,angle,{powered:w.fixed,yaw,headlights:vanLightRead,cargoBlocked:w.vehicleStatus?.cargoBlocked,cargoOpen:w.vehicleStatus?.cargoOpen,hoodOpen:w.vehicleStatus?.hoodOpen,frontBody:w.vehicleStatus?.frontBody,bodyMudBand:w.vehicleStatus?.bodyMudBand,windows:w.vehicleStatus?.windows,wheelLooks:w.vehicleStatus?.wheelLooks,steer:steerArt.look('van'),occupants}))
+ vehicleActorArt.paint(c,localDepth,g=>paintVehicle(g,vx,vy,k,angle,{powered:w.fixed,yaw,headlights:vanLightRead,cargoBlocked:w.vehicleStatus?.cargoBlocked,cargoOpen:w.vehicleStatus?.cargoOpen,hoodOpen:w.vehicleStatus?.hoodOpen,frontBody:w.vehicleStatus?.frontBody,bodyMudBand:w.vehicleStatus?.bodyMudBand,windows:w.vehicleStatus?.windows,wheelLooks:w.vehicleStatus?.wheelLooks,steer:wheelSteerLook(vanSite.wheelAngle,steerArt.look('van')),occupants}))
  const steam=vanSteamAmount(w.vehicleStatus)
  if(steam){const count=paintVehicleSteam(c,vx,vy,k,'van',yaw,angle,!!w.vehicleStatus?.hoodOpen,steam,pictureAt/1000,'van')
   if(profile&&count){performance.mark('rotline.coolingSteam',{detail:{id:'van',kind:'van',amount:steam,count,tick:w.t,bodyHidden:clipped.hidesBody,angle}});if(performance.getEntriesByName('rotline.coolingSteam').length>3000)performance.clearMarks('rotline.coolingSteam')}

@@ -860,7 +860,7 @@ export function tick(w:World,inputs:Map<string,Input>,detail?:SimDetail){
  else if(road?.seat===0){
   if(held(w,id))parkRoad(road.vehicle);else driveRoad(w,id,road.vehicle,d,d.tiles,cfg.hz)
  }else if(car&&w.geo){
-  if(d.x||d.y||w.sites[1].speed){if(held(w,id))parkVan(w);else vanFuelTerrain=driveVan(w,id,d,d.tiles,vanClassSpec(w).speed,cfg.hz)}
+  if(d.x||d.y||w.sites[1].speed||w.sites[1].wheelAngle){if(held(w,id))parkVan(w);else vanFuelTerrain=driveVan(w,id,d,d.tiles,vanClassSpec(w).speed,cfg.hz)}
  }else if(!passenger&&(d.x||d.y)&&!held(w,id))move(w,p,d,car?cfg.drive:speed,car,d.tiles,p.carry.cart)
  const moving=!car&&!passenger&&(p.x!==x||p.y!==y)
  if(!bike&&!passenger)trackProgress(w,id,x,y,car,sprint,d.slow&&!p.vital.crateGrip,vanFuelTerrain)

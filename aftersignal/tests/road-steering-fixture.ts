@@ -12,7 +12,7 @@ export function roadSteeringFixture(ids:readonly [string,string]){
  for(const turn of nearby){
   let p:VanPose=start,blocked=false
   const guard=(a:VanPose,b:VanPose)=>{const q=roadGroundSurface(scene,b)==='asphalt'&&gripGuard(w,scene,v,a,b);if(!q)blocked=true;return q||undefined}
-  const tick=(d:{x:number,y:number})=>advanceVan(p,d,guard,model.speed,20,1,undefined,model.physics,undefined,traction,false,true,false,wheelbase)
+  const tick=(d:{x:number,y:number})=>advanceVan(p,d,guard,model.speed,20,1,undefined,model.physics,undefined,traction,false,true,false,wheelbase,true)
   for(let i=0;i<10;i++)p=tick(key)
   for(let i=0;i<9;i++)p=tick(turn)
   for(let i=0;i<8;i++)p=tick({x:0,y:0})

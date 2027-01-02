@@ -41,7 +41,7 @@ export type Patch={cleaned?:boolean,curtain?:boolean,windowBoards?:number,window
 export type GeoState={
  version:number,id:string,seed:string,source:string,changes:Record<string,Patch>,blocked:string[],interiors?:number,legacyHalls?:string[],calendarStart?:number,climateProfile?:GeographicClimate
 }
-export type GeoSite=Landmark & {id:string,open:boolean,empty:boolean,yaw?:number,speed?:number}
+export type GeoSite=Landmark & {id:string,open:boolean,empty:boolean,yaw?:number,speed?:number,wheelAngle?:number,sideSpeed?:number}
 export type GeoWorld={geo?:GeoState,sites:GeoSite[]}&RoadVehicleWorld&BicycleWorld
 type Segment=Piece & {bounds:Bounds}
 type RoadWithBounds=Road & {bounds:Bounds}

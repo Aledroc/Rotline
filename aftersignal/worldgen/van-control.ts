@@ -34,7 +34,8 @@ import {impactVanFront} from './van-body.ts'
 import {brakeFactor,flushBrakeWear,wearBrakes} from './van-brakes.ts'
 import {vanLocked,lockGeneration} from '../inventory/van-lock.ts'
 import {closeVehicleCargo} from '../inventory/van-cargo.ts'
-import {flushWheelWear} from './van-wheels.ts'
+import {flushWheelWear,vanWheelAxles} from './van-wheels.ts'
+import {usesGddVehicleClasses} from './road-prototypes.ts'
 import {vanHeatLocked} from './van-cooling.ts'
 import {vanDoorSeat,vanSeatDoorOffset} from './van-seat-door.ts'
 import {inAnyVehicle,inVan,passengerSeat,vanSeat,vanSeatLabel,seatOccupant,seatRevision,seatChanged,type VanSeat} from './van-seats.ts'
@@ -49,7 +50,7 @@ export function parkVan(w:World){
  // Old raised-road saves had only a centre/deck, no physical facing. Initialise
  // their missing angle along the saved lane, not across the railing.
  if(!Number.isFinite(yaw)&&van.track){const scene=sceneOf(w),lane=scene&&streetsOf(scene).byLane.get(van.track.lane);if(lane)yaw=Math.atan2(lane.b.y-lane.a.y,lane.b.x-lane.a.x)}
- van.yaw=normalizeYaw(yaw);van.speed=0
+ van.yaw=normalizeYaw(yaw);van.speed=0;delete van.wheelAngle;delete van.sideSpeed
 }
 function railFits(scene:Scene,p:VanPose,track:Track){
  const lane=streetsOf(scene).byLane.get(track.lane)
@@ -75,9 +76,9 @@ export function driveVan(w:World,id:string,d:Point&{resist?:boolean},tiles:Regio
  const load=vanPayload(w),shocks=w.store?.van.shocks,rough=roughVehicleSurface(scene,van),traction=vehicleTraction(w,scene,van),handling=suspensionHandling(load,shocks?.min??100,rough),start=position(van)
  let impact=0,occupantLoss=0,frontSolid=false,rearSolid=false,tyreImpact:VanPose|undefined
  const collided=(speed:number,front:boolean,rear:boolean,pose?:VanPose,loss=0)=>{impact=speed;frontSolid=front;rearSolid=rear;tyreImpact=pose;occupantLoss=loss}
- const limit=vanSpeedLimit(w,maxSpeed)*traction.speed
- const next=advanceVan(van,towInput(d,normalizeYaw(van.yaw),!!tow),(from,to)=>{const a=surface(scene,w,from,to,tiles,collided,tow?.follow.id);if(!a||tow&&!tow.step(from,{...to,level:a.level,track:a.track}))return;return a},tow?Math.min(limit,towSpeedCap):limit,hz,brakeFactor(w),w.geo&&w.store?energy=>wearBrakes(w.store!,energy):undefined,vanPhysics,handling,traction,!!d.resist)
- Object.assign(van,next);if(tow)tow.finish(van.speed??0);Object.assign(p,position(next));syncVanPassengers(w)
+ const limit=vanSpeedLimit(w,maxSpeed)*traction.speed,wheelbase=usesGddVehicleClasses(w)&&!tow&&!van.track?vanWheelAxles[1]-vanWheelAxles[0]:undefined
+ const next=advanceVan(van,towInput(d,normalizeYaw(van.yaw),!!tow),(from,to)=>{const a=surface(scene,w,from,to,tiles,collided,tow?.follow.id);if(!a||tow&&!tow.step(from,{...to,level:a.level,track:a.track}))return;return a},tow?Math.min(limit,towSpeedCap):limit,hz,brakeFactor(w),w.geo&&w.store?energy=>wearBrakes(w.store!,energy):undefined,vanPhysics,handling,traction,!!d.resist,false,false,wheelbase,wheelbase!==undefined)
+ Object.assign(van,next);if(wheelbase===undefined||van.track){delete van.wheelAngle;delete van.sideSpeed}if(tow)tow.finish(van.speed??0);Object.assign(p,position(next));syncVanPassengers(w)
  if(impact>=3)impactVanFront(w,impact,frontSolid)
  if(impact<=-3){impactVanExhaust(w,impact,rearSolid);impactCargoRear(w,undefined,impact,rearSolid)}
  if(Math.abs(impact)>6)impactShocks(w,shocks,'van/installed',impact,frontSolid,rearSolid)
