@@ -15,7 +15,7 @@ await playtest({world,production:true,port:5484,viewport:{width:1280,height:720}
   const prior=x.receipts.length,before=x.inventory.items.find(v=>v.id===id).count,food=x.me.food
   if(context){await row(x,id).click({button:'right'});const primary=x.page.locator('#itemContext [data-item-action="primary"]');await primary.waitFor();assert.equal(await primary.getAttribute('aria-disabled'),'false');await x.shot('actual-cold-edible-context');await primary.click()}
   else await x.page.locator('#kitUse:enabled').click()
-  await x.wait(()=>x.receipts.length>prior&&x.inventory?.items.some(v=>v.id===id&&v.count===before-1)&&!x.inventory?.work,'actual one serving consumed')
+  await x.wait(()=>x.receipts.length>prior&&x.inventory?.items.some(v=>v.id===id&&v.count===before-1)&&!x.inventory?.work&&x.me.food>food,'actual one serving consumed and authoritative food increased')
   assert.equal(x.receipts.at(-1).code,'OK');assert.ok(x.me.food>food)
   return x.receipts.at(-1)
  }

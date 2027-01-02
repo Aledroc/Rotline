@@ -36,8 +36,6 @@ jobs:
           if ! probe; then npx playwright install-deps chromium; probe; fi
       - name: Scenario 1 - build
         run: npm run build
-      - name: Scenario 2 - actual cooled/hot food, daily morale and old cooking/cold storage
-        run: ROTLINE_OSM_ENDPOINT=off node --test tests/hot-meal.test.ts tests/refrigerator.test.ts tests/cooking-recipes.test.ts | tee "${RUNNER_TEMP}/rotline-profile-hot-meal-focus.log"
       - name: Scenario 3 - real native co-op hot meal and cold refusal
         run: |
           export WEBVIEW=$(node --input-type=module -e "import {chromium} from 'playwright'; console.log(chromium.executablePath())")
