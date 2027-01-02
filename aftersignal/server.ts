@@ -270,8 +270,12 @@ function join(ws:import('ws').WebSocket,req:import('node:http').IncomingMessage,
  if(party)parties.activate(party,ws,p.profile)
  else if(partyFlag==='1')parties.missing(ws)
  const tiles=scene?streamState():undefined
- inputs.set(id,{x:0,y:0,run:false,slow:false,tiles})
  const heartbeat=url.searchParams.get('control')==='2'
+ // A property of the currently joined renderer/socket, never a mutable
+ // movement command, saved actor field or AOI radius. Legacy stays exact.
+ const nativeLivingView=heartbeat&&url.searchParams.get('livingView')==='1'
+ const livingViewInput=nativeLivingView?{nativeLivingView:true}:{}
+ inputs.set(id,{x:0,y:0,run:false,slow:false,tiles,...livingViewInput})
  const predicts=heartbeat&&url.searchParams.get('motion')==='1'&&process.env.ROTLINE_LOCAL_PREDICTION!=='0'
  if(heartbeat)heartbeatAt.set(ws,performance.now())
  if(predicts){motionClients.add(ws);motionClientCount++}
@@ -314,7 +318,7 @@ function join(ws:import('ws').WebSocket,req:import('node:http').IncomingMessage,
  if(message.type==='Successor'){
   const build=p.vital.deceased&&typeof message.build==='string'?decodeProfile(message.build,limited(key)):undefined
   if(build&&successor(w,id,message.record,build)){
-   inputs.set(id,{x:0,y:0,run:false,slow:false,tiles})
+   inputs.set(id,{x:0,y:0,run:false,slow:false,tiles,...livingViewInput})
    screen.journal=screen.open=screen.health=false;screen.inventoryFrames=undefined
    dirty=true;last=w.t
   }
@@ -426,7 +430,7 @@ function join(ws:import('ws').WebSocket,req:import('node:http').IncomingMessage,
   const appliedAction=action(w,id,key,{x,y},head===true,isHitZone(message.hitZone)?message.hitZone:undefined,Math.random,key==='KeyR'?message.reloadSource:undefined,key==='KeyE'?message.context:undefined)
   if(appliedAction===false){ws.send(JSON.stringify({conflict:'context'}));return}
   dirty=true;last=w.t
- }else inputs.set(id,{x,y,run:!!run,slow:!!slow,quiet:message.quiet===true,resist:control.resist,autoResist:control.autoResist,viewRadius:control.viewRadius,tiles})
+ }else inputs.set(id,{x,y,run:!!run,slow:!!slow,quiet:message.quiet===true,resist:control.resist,autoResist:control.autoResist,viewRadius:control.viewRadius,tiles,...livingViewInput})
  if(seq!==undefined){applied.set(ws,seq);if(ackAt)ackAt.set(ws,performance.now())}
  }catch(error){
   if(!(error instanceof SyntaxError))console.error('Ошибка обработки команды',error)

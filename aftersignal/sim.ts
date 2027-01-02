@@ -687,7 +687,7 @@ export function action(w:World,id:string,key:string,aim:Point,head=false,zone?:H
  w.mobs=w.mobs.filter(m=>m.hp>0)
  if(z.remains)followTurned(w)
  }}
-export type Input=Point & {run:boolean,slow:boolean,quiet?:boolean,resist?:boolean,autoResist?:boolean,viewRadius?:number,tiles?:RegionStream}
+export type Input=Point & {run:boolean,slow:boolean,quiet?:boolean,resist?:boolean,autoResist?:boolean,viewRadius?:number,nativeLivingView?:boolean,tiles?:RegionStream}
 type Hero=ReturnType<typeof hero>
 export function stepRoom(w:World,inputs:Map<string,Input>,detail?:SimDetail){
  if(!inputs.size)return

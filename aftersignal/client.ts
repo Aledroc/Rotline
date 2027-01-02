@@ -534,7 +534,7 @@ $('enter').onclick=async()=>{
  const region=selected(),epoch=recovery.begin(),landing=readLanding(localStorage,region)
  // Capture the exact world/profile once. A retry never changes region, role or
  // permissions and never resends an old action/receipt/held input.
- const url=(location.protocol==='https:'?'wss://':'ws://')+location.host+'/play?region='+encodeURIComponent(region)+'&id='+id+'&build='+roster.code()+rules.query()+'&control=2&snapshot=1'+(poseEnabled?'&pose=1':'')+(columnsEnabled?'&columns=1':'')+(flowEnabled?'&flow=1':'')+(grantPrediction?'&motion=1':'')+(roadPredictionEnabled?'&roadMotion=1':'')+(interestEnabled?'&aoi=1':'')+(corpseEnabled?'&corpses=1':'')+(proof?'&auth=1':'')+(party.active()?'&party=1':'')+(landing?'&landing='+encodeURIComponent(landing.id):'')
+ const url=(location.protocol==='https:'?'wss://':'ws://')+location.host+'/play?region='+encodeURIComponent(region)+'&id='+id+'&build='+roster.code()+rules.query()+'&control=2&snapshot=1&livingView=1'+(poseEnabled?'&pose=1':'')+(columnsEnabled?'&columns=1':'')+(flowEnabled?'&flow=1':'')+(grantPrediction?'&motion=1':'')+(roadPredictionEnabled?'&roadMotion=1':'')+(interestEnabled?'&aoi=1':'')+(corpseEnabled?'&corpses=1':'')+(proof?'&auth=1':'')+(party.active()?'&party=1':'')+(landing?'&landing='+encodeURIComponent(landing.id):'')
  connectSession(url,region,epoch,proof)
 }
 // Do not accept clicks until module initialization has installed the handler.
