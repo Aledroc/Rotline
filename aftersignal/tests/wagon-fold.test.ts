@@ -45,7 +45,7 @@ test('actual wagon rear configuration and exact existing cargo, timed stale prot
   (x:typeof saved)=>{x.players.q.vehicleBelt={vehicle:v.id,seat:2}},
   (x:typeof saved)=>{x.roadVehicles.find((a:RoadVehicle)=>a.kind==='sedan').rearFolded=true}
  ]){const bad=JSON.parse(JSON.stringify(w));mut(bad);assert.throws(()=>restore(bad,w.region,scene))}
- assert.equal(transfer(board,root,floor),'OK');assert.equal(board.parent,floor.id);assert.equal(wagonFoldRead(w,v)?.blocked,undefined)
+ const hands=s.roots['p/p/hands'];assert.equal(transfer(board,root,hands),'OK');assert.equal(board.parent,hands.id);assert.equal(inv({v:1,type:'Drop',commandId:'wagon-drop-'+(++n),inputSeq:n,from:ref(hands),itemId:board.id,itemRev:board.rev,count:board.count}),'OK');assert.equal(s.roots[board.parent].kind,'ground');assert.equal(wagonFoldRead(w,v)?.blocked,undefined)
  // Reuse the established rear damage effect in focused isolated state
  // (not a claim of a new live collision). Short cargo fits nominal upright
  // but not its physically deformed available volume.
