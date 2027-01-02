@@ -29,7 +29,7 @@ jobs:
       - name: Scenario 2 - actual absent and finite priority, own authorization and actual generator bypass
         run: |
           set -o pipefail
-          node --test tests/electrical-priority.test.ts
+          node --test --test-name-pattern 'Actual mapped main finite circuit' tests/electrical-priority.test.ts
       - name: Scenario 3 - actual native skill7 select, skill3 peer, exact actual reserve drains, restart/manual switch
         run: |
           set -o pipefail

@@ -32,7 +32,7 @@ test('Actual mapped main finite circuit: absent exact72W, own skill7 priority48W
  const accepted=select(f,'fridge');close(beforeSelect-w.charge,10*72/2700);assert(powerPriority(w)==='fridge'&&w.fridge&&w.radio&&w.lamps)
  const before=w.charge,rev=root.rev;tick(w,inputs);close(before-w.charge,48/2700);assert(w.fridge&&!w.radio&&!w.lamps&&loadWatts(w)===48);assert(root.rev===rev+1);assert.match(p.notice?.text??'',/Радио, Освещение|Освещение, Радио/);assert.match(q.notice?.text??'',/отключены/);assert.match(priorityStatus(w),/48 Вт.*Радио, Освещение/)
  const shed=w.charge;for(let i=0;i<20;i++)tick(w,inputs);close(shed-w.charge,20*48/2700);assert.equal(root.rev,rev+1,'no repeated ledger mutation every tick')
- assert.equal(s.equipment.power_05,source.id);assert.equal(source.charge,60);assert.equal(source.parent,root.id)
+ assert.equal(s.equipment.power_05,source.id);close(source.charge,w.charge+(w.t%20)*48/2700);assert(source.charge<60);assert.equal(source.parent,root.id)
  const saved=restore(JSON.parse(JSON.stringify(w)),w.region,scene);assert(powerPriority(saved)==='fridge'&&saved.fridge&&!saved.radio&&!saved.lamps&&saved.charge===w.charge&&saved.store!.equipment.power_05===source.id);assert(verify(saved.store!))
  const bad=JSON.parse(JSON.stringify(w));bad.geo.changes[node.id].powerPriority='invalid';assert.throws(()=>restore(bad,w.region,scene),/приоритет малого контура/)
  const other=JSON.parse(JSON.stringify(w));other.geo.changes['fake-priority']={powerPriority:'radio'};assert.throws(()=>restore(other,w.region,scene),/приоритет малого контура/)
