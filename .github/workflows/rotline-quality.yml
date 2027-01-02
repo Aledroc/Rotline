@@ -1,7 +1,7 @@
 name: Rotline quality gate
 on:
   push:
-    branches: [gdd/worldgen]
+    branches: [q13-exterior-window-sector]
     paths:
       - 'aftersignal/**'
       - '.github/workflows/rotline-quality.yml'
@@ -9,7 +9,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: rotline-quality-gdd-worldgen
+  group: rotline-quality-q13-exterior-window-sector
   cancel-in-progress: true
 jobs:
   quality:
@@ -36,15 +36,19 @@ jobs:
           if ! probe; then npx playwright install-deps chromium; probe; fi
       - name: Scenario 1 - build
         run: npm run build
-      - name: Scenario 2 - exact UTF-8 native text bytes (paired fleet already measured in CI53207746723)
+      - name: Scenario 2 - actual projected real window and exact outside raster
         run: |
-          ROTLINE_OSM_ENDPOINT=off node --test tests/shared-utf8-frames.test.ts
-      - name: Scenario 3 - actual native UTF-8 text mixed transports, refresh and peer control
+          git show 0518dde6566de935714962652e52e89a947bdc8f:aftersignal/district-view.ts > district-view-baseline-window.ts
+          ROTLINE_OSM_ENDPOINT=off node tools/test-window-peek-raster.mjs | tee "${RUNNER_TEMP}/rotline-profile-q13-window-focus.log"
+      - name: Scenario 3 - actual same native window before/after, physical curtain and peer
         run: |
           export WEBVIEW=$(node --input-type=module -e "import {chromium} from 'playwright'; console.log(chromium.executablePath())")
           test -x "$WEBVIEW"
           mkdir -p "${RUNNER_TEMP}/rotline-screens"
-          NODE_ENV=production ROTLINE_OSM_ENDPOINT=off ROTLINE_UTF8_FRAME=1 ROTLINE_COLUMN_VECTOR=1 ROTLINE_POSE_VECTOR=1 ROTLINE_PLAYTEST_LATENCY=150 MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-sparse-columns-browser.mjs | tee "${RUNNER_TEMP}/rotline-profile-utf8-browser.log"
+          NODE_ENV=production ROTLINE_OSM_ENDPOINT=off ROTLINE_WINDOW_VARIANT=after MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-window-peek-browser.mjs | tee "${RUNNER_TEMP}/rotline-profile-q13-window-native-after.log"
+          git show 0518dde6566de935714962652e52e89a947bdc8f:aftersignal/district-view.ts > district-view.ts
+          npx vite build && node tools/package-data.mjs
+          NODE_ENV=production ROTLINE_OSM_ENDPOINT=off ROTLINE_WINDOW_VARIANT=before MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-window-peek-browser.mjs | tee "${RUNNER_TEMP}/rotline-profile-q13-window-native-before.log"
       - name: Preserve tracked development source for recovery
         run: git -C .. archive --format=zip --output="${RUNNER_TEMP}/rotline-source.zip" HEAD aftersignal AGENTS.md .agents/skills
       - uses: actions/upload-artifact@v4

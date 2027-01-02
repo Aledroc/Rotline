@@ -1,4 +1,5 @@
 import {paintRooms} from './interiors/render.ts'
+import {makeWindowPeek,matchesWindowPeek,paintWindowPeek,projectedWindowArea,type WindowPeek} from './worldgen/window-peek.ts'
 import type {KnownRoomMemory} from './interiors/room-memory.ts'
 import {wallFinish} from "./interiors/finishes.ts"
 import {wallCutHeight,wallRenderStrips,projectionBounds,occupiedSilhouetteOverlap,protectOccupiedFloor,frontDepthPoint,exteriorWallFacing,revealOverlaps,removeOccupiedVehicleGhost,type VehicleGhostReveal,type GhostReveal} from './district-cut.ts'
@@ -37,6 +38,7 @@ const fronts=['#acafa2','#bfaa8e','#8d9f9b','#ac9482','#b3a78a','#9b8776']
 type SurfaceLayer={image:HTMLCanvasElement,key:string,tx:number,ty:number,floraReady:boolean}
 const layers=new WeakMap<Scene,SurfaceLayer>()
 const shadowWeather=weatherSampler(),shadowSolar=solarSampler(),puddleWeather=puddleSampler(),puddleArt=makePuddleArt()
+const windowPeek=makeWindowPeek()
 const silhouetteCache=new WeakMap<Plan,WeakMap<Plan,Map<string,boolean>>>()
 const exteriorFaces=new WeakMap<readonly Piece[],Map<string,{all:Piece[],front:Piece[],apertures:Piece[]}>>()
 const fadeScratch=new WeakMap<CanvasRenderingContext2D,HTMLCanvasElement>()
@@ -70,6 +72,7 @@ export function drawDistrict(w:World,scene:Scene,id:string,tools:DistrictTools){
  // The streamed scene contains the full imported building family. Scope the
  // cut to the occupied floor, otherwise paint its actual stacked exterior.
  const signs={x:Math.sign(M[1]),y:Math.sign(M[3])}
+ let peek:WindowPeek|undefined
  const maxHeight=Math.max(0,exteriorHeight(scene)-level*storeyHeight)
  const families=exteriorFamilies(scene,stackQuery(area,maxHeight,signs))
  const active=new Set(plans.map(p=>p.id))
@@ -277,6 +280,10 @@ export function drawDistrict(w:World,scene:Scene,id:string,tools:DistrictTools){
   // One common cut plane for the entire supporting wall, including panes.
   const target=wallCutHeight(p,s,player,depth,cut),localExterior=cut&&p===home&&!s.interior
   const h=localExterior?easedExteriorHeight(p,s,player,target,wallFrame,k):target
+  const glimpse=!cut&&base===0&&isWindow&&matchesWindowPeek(peek,p,s)?peek:undefined
+  const showGlimpse=()=>{if(!glimpse)return;paintWindowPeek(c,glimpse,layerXY,open)
+   if(tools.profile){const area=projectedWindowArea(glimpse,layerXY);if(area>1){performance.mark('rotline.windowPeek',{detail:{plan:p.id,pane:s.id,room:glimpse.room,area,rays:glimpse.rays,tick:w.t}});if(performance.getEntriesByName('rotline.windowPeek').length>3000)performance.clearMarks('rotline.windowPeek')}}
+  }
   if(localExterior&&wallWitness&&wallFrame&&(target===.43||h<3.1)&&!wallWitness.has(s.id)&&wallWitness.size<24){
    wallWitness.add(s.id);performance.mark('rotline.wallCutMotion',{detail:{plan:p.id,id:s.id,kind:s.kind,target,height:h,quarter:wallFrame.quarter,active:wallFrame.active,progress:wallFrame.progress,at:transition!.now}})
    if(performance.getEntriesByName('rotline.wallCutMotion').length>3000)performance.clearMarks('rotline.wallCutMotion')
@@ -286,7 +293,7 @@ export function drawDistrict(w:World,scene:Scene,id:string,tools:DistrictTools){
   }
   if(open){
    // A broken/open aperture has no glass, but its sill/lintel are still solid.
-   if(isWindow){quad(0,Math.min(.82,h),colour);if(h>2.45)quad(2.45,h,colour);line(pos(a,Math.min(.82,h)),pos(b,Math.min(.82,h)),'#9bada3',k*.08)}
+   if(isWindow){quad(0,Math.min(.82,h),colour);if(h>2.45)quad(2.45,h,colour);line(pos(a,Math.min(.82,h)),pos(b,Math.min(.82,h)),'#9bada3',k*.08);showGlimpse()}
    else line(pos(a),pos(b),isDoor?'#746d5c':'#65796d',k*.24)
    if(isDoor&&!w.geo?.changes[s.id]?.broken){
     const leaf=offset(a,s.normal!,distance(a,b))
@@ -337,6 +344,7 @@ export function drawDistrict(w:World,scene:Scene,id:string,tools:DistrictTools){
     if(h>1){
      quad(.82,2.45,'#2c3c3a')
      quad(.97,2.31,w.geo?.changes[s.id]?.open?'#172e38':shade?'#34525b':'#51717a',lerp(a,b,.06),lerp(a,b,.94))
+     showGlimpse()
      line(pos(q,.92),pos(q,2.38),'#b2b7a3',.085*k)
      line(pos(a,1.78),pos(b,1.78),'#a6a996',k*.05)
      line(pos(a,.92),pos(b,.92),'#d0d1b3',k*.14)
@@ -434,6 +442,9 @@ export function drawDistrict(w:World,scene:Scene,id:string,tools:DistrictTools){
    if(tools.highlight){const [u,v]=pos(shelf,1.3);label(u,v,shelf.storage?.kind==='board'?'Доска убежища':'Полка','#99e4c4')}
   })
  }
+ // Only a current confirmed foot observer outside; retain all cabin and
+ // indoor paths. A single native sight fan carries one actual aperture.
+ if(!home&&tools.footObserver&&!tools.occupiedVehicleReveal&&level===0&&!player.track)peek=windowPeek(scene,w,player,signs)
  const prepared=visibleStacks.map(stack=>{
   const {family,visible}=stack
   const cutLayers=visible.filter(({plan:p})=>p===home||!w.geo?.interiors&&active.has(p.id)&&p.walls.some(e=>distance2(player,e.a,e.b)<1.9**2))
