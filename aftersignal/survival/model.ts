@@ -40,7 +40,7 @@ export type Episode={at:number,zone:number,episode:number,kind:Injury,chance:num
 export type Syndrome={at:number,symptoms:number,end:number,strict:boolean,zone:number}
 export type Vital={
  life:number,revision:number,wet:number,cold:number,heat?:number,falls:number,selfUsed:boolean,saved:boolean,neighbour:boolean,
- restAt?:number,away?:boolean,meal?:number,mealDay?:number,fastUntil?:number,
+ restAt?:number,away?:boolean,meal?:number,hotMeal?:number,mealDay?:number,fastUntil?:number,
  pressure?:number,drag?:string,crateGrip?:CrateGrip,exposures:Episode[],syndrome?:Syndrome,
  jumps:Record<string,number>,unsafeUntil:number,drain:number[],waterCost:number,lastSample:number,waterSampleTicks?:number,
  down?:Down,deceased?:string,job?:Treatment,deathReason?:string,lastHit?:number

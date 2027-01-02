@@ -234,6 +234,7 @@ export function validateLives(w:World){
    ![p.water,p.food,p.energy,p.alertness,p.panic??0,p.morale??60,p.cleanliness??0].every(valid)||
    !Array.isArray(v.exposures)||v.exposures.some(e=>!Number.isFinite(e.roll)||e.roll<0||e.roll>=1||
      ![0,.02,.35,1].includes(e.chance)||e.affected!==(e.roll<e.chance)||!p.body[e.zone]))throw Error('Повреждены сведения о состоянии')
+  if(v.hotMeal!==undefined&&(!Number.isSafeInteger(v.hotMeal)||v.hotMeal<0||v.hotMeal>w.t||v.meal!==v.hotMeal))throw Error('Повреждён учёт горячей еды')
   if(v.waterSampleTicks!==undefined&&(!Number.isSafeInteger(v.waterSampleTicks)||v.waterSampleTicks<0||v.waterSampleTicks>=hour||!Number.isFinite(v.waterCost)||v.waterCost<0))throw Error('Повреждён учёт активного расхода воды')
   const illness=v.syndrome
   if(illness&&(!p.body[illness.zone]||!Number.isSafeInteger(illness.at)||illness.symptoms!==illness.at+4*hour||

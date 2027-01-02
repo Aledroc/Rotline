@@ -56,9 +56,12 @@ function danger(w:World,p:Hero){
 }
 export function sharedMeal(w:World,id:string){
  const p=w.players[id],today=Math.floor(w.t/day)
- p.vital.meal=w.t
- const diners=Object.values(w.players).filter(q=>q.online&&q.hp>0&&typeof q.vital.meal==='number'&&
-  w.t-q.vital.meal<=hour/4&&dist(q,p)<=3&&visible(w,p,q,false))
+ // Legacy 'meal' could have represented a cold dish. The new positive
+ // hot observation is saved independently; old daily rewards stay intact.
+ p.vital.meal=w.t;p.vital.hotMeal=w.t
+ const diners=Object.values(w.players).filter(q=>q.online&&q.hp>0&&typeof q.vital.hotMeal==='number'&&
+  q.vital.hotMeal<=w.t&&Math.floor(q.vital.hotMeal/day)===today&&
+  w.t-q.vital.hotMeal<=hour/4&&dist(q,p)<=3&&visible(w,p,q,false))
  if(diners.length<2)return
  for(const q of diners)if(q.vital.mealDay!==today){
   q.vital.mealDay=today

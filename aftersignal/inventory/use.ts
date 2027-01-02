@@ -121,8 +121,9 @@ export function applyItem(w:World,id:string,v:Thing,other:Thing|undefined,c:Requ
  if(v.definitionId==='camp_15'&&c.option!=='empty')return {code:v.fluid?'Перелейте воду из большого бака в переносную тару':refill(w,id,v)}
  if(p.carry.hands>=2&&rootOf(s,v).kind!=='hands'&&!['equip','haul','deliver','cool'].includes(definition(v.definitionId).action))
   return {code:'NEED_HANDS'}
- const wasCooked=v.cooked,wasRation=!!v.ration
+ const wasCooked=v.cooked,wasRation=!!v.ration,priorMealDay=p.vital.mealDay
  const code=effect(w,id,v,other,c)
+ if(!code&&wasCooked&&p.vital.mealDay!==priorMealDay)return {code:'',message:'Горячая еда вместе · мораль +4'}
  if(!code&&!wasCooked&&!wasRation&&c.option!=='compost'&&c.option!=='empty')used(w,id,v,other)
  if(wasRation&&!code)return {code:'',message:v.ration?'Съедена порция · одна осталась':'Последняя порция · пустая банка сохранена'}
  const note=p.notes?.at(-1)

@@ -28,7 +28,7 @@ export function itemUsePolicy(v:Thing,root:Root,view:InventoryView){
  else if(view.carry.hands>=2&&root.kind!=='hands'&&!['equip','haul','deliver','cool'].includes(d.action))reason='Освободите руки'
  else if((v.cooked||['eat','openCan','cook','drink'].includes(d.action)||d.action==='fill'&&v.fluid?.type.startsWith('drink_'))&&freshness(v)==='spoiled')reason='Продукт испорчен'
  else if(v.fluid?.type.startsWith('drink_')&&['drink','fill'].includes(d.action)&&v.fluid.quality<80)reason='Техническая вода · нужна очистка'
- else if(d.action==='cook'&&!view.craftHeat)reason='Нужен очаг или тёплая кухня'
+ else if(!v.cooked&&d.action==='cook'&&!view.craftHeat)reason='Нужен очаг или тёплая кухня'
  else if(d.action==='light'&&d.id!=='utility_05'&&!v.active&&v.charge<=0)reason='Нет заряда'
  return {configure:!simple,reason}
 }

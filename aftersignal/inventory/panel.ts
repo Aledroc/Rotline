@@ -8,6 +8,7 @@ import {clampWindowPosition,layoutKey,parseWindowLayout} from './window-layout.t
 import {catalog,definition,groups,tickHour,waterTypes} from './catalog.ts'
 import {actionName,actionMs} from './verbs.ts'
 import {lifeOf,freshness} from './climate.ts'
+import {cookedSolid,hotMealReady} from './cooked-heat.ts'
 import {compatible} from './ledger.ts'
 import {magazineSpec} from './magazine-spec.ts'
 import {thermalItem} from '../survival/thermal.ts'
@@ -669,6 +670,7 @@ export function inventoryPanel(send:(packet:object)=>void,toggleCode=()=> 'KeyI'
   if(d.liquidMl&&!v.ration)attr('Тара',litres(v.fluid?.ml??0)+' / '+litres(d.liquidMl))
   if(root.rain&&d.id==='camp_07'){attr('Дождесбор',litres(v.fluid?.ml??0)+' / 10 л');attr('Источник','Открытое ведро на улице')}
   if(d.id==='camp_15'){attr('Каркас',v.rainFrame?(root.rain?'Развёрнут · 2 м²':'Сложен · тот же бак'):'Нужно собрать 2 м²');if(v.rainFrame){attr('Засор решётки',Math.round(v.rainFrame.dirt)+'%',v.rainFrame.dirt>40);attr('Перелив всего',litres(v.rainFrame.overflowMl));attr('Дождесбор',litres(v.fluid?.ml??0)+' / 80 л')}}
+  if(cookedSolid(v))attr('Температура',hotMealReady(v)?'Горячее · общий ужин':'Остыло · без бонуса морали')
   if(v.fluid)attr('Качество',Math.round(v.fluid.quality)+'% · '+Math.round(v.fluid.tempC)+' °C',v.fluid.quality<80)
   attr('Прочность',Math.floor(v.durability)+' / '+(v.maxDurability??100)+'%',v.durability<35)
   if(d.charge||v.charge)attr(d.detail?.charges?'Дозы':'Заряд',Math.floor(v.charge)+(d.detail?.charges?'':d.id==='power_05'?' Вт·ч':'%'))

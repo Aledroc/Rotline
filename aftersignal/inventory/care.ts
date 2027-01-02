@@ -7,6 +7,7 @@ import {definition,tickHour,waterTypes} from './catalog.ts'
 import {bin,consume,move,touch,line,rootOf} from './ledger.ts'
 import {carrying,grant,owned,wear,type Hero} from './actors.ts'
 import {freshness} from './climate.ts'
+import {hotMealReady} from './cooked-heat.ts'
 import {change} from '../worldgen/scene.ts'
 import {nearbyFixtures} from '../interiors/actions.ts'
 import {palette} from '../interiors/presets.ts'
@@ -66,9 +67,12 @@ function eat(w:World,id:string,v:Thing){
  if(freshness(v)==='spoiled')return 'WARM'
  const boost=p.bonus&&p.bonus.until>w.t?p.bonus.food:0
  p.food=increase(p.food,Math.min(28,d.food+(v.cooked?6:0)+(v.prepared??0)+boost))
- if(v.cooked&&w.t-v.born<tickHour/2)sharedMeal(w,id)
+ const hot=hotMealReady(v),before=v.count
  delete p.bonus
  useUnit(s,v)
+ // The authoritative timed action has aged this actual item. Cold fresh
+ // meals and a rejected/non-consuming action never count as a hot dinner.
+ if(hot&&v.count<before)sharedMeal(w,id)
  if(d.tag==='cans')grant(w,id,'salvage_12')
  return ''
 }
