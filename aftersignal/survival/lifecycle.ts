@@ -1,3 +1,4 @@
+import {validMemorialMark} from './memorial.ts'
 import {releaseCrateGrip} from '../inventory/crate-carry.ts'
 import {clearVehicleBelt} from '../worldgen/vehicle-belts.ts'
 import {leaveRoad} from '../worldgen/road-control.ts'
@@ -257,6 +258,7 @@ export function validateLives(w:World){
   seen.add(b.root)
  }
  for(const record of w.settlement.records){
+  if(!validMemorialMark(record,w.t))throw Error('Повреждена памятная отметка')
   const v=s.items[record.diary]
   if(v&&v.bound!=='memory/'+record.key)throw Error('Повреждён дневник')
  }

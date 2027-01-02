@@ -1286,6 +1286,20 @@ function drawFrame(updateHud:boolean){
  if(!near&&matrix.d>0)return
  const [m,n]=xy(x,y-6,.15);oval(m,n,5,3,s.open?'#7b816d':'#886c50')
  })
+ // Permanent chalk belongs to the ground, beneath all queued actors and
+ // props. Only same-level actual visible points in the private insight.
+ for(const mark of w.insights?.memorials??[]){
+  if(p.track||mark.track||!sameDeck(p,mark)||dist(p,mark)>rad+2||!visible(w,p,mark,false))continue
+  const [x,y]=xy(mark.x,mark.y,.008),paint=()=>{
+   c.save();c.lineCap='round';c.lineJoin='round'
+   const stroke=(points:number[][])=>{c.beginPath();for(let i=0;i<points.length;i++){const [u,v]=xy(mark.x+points[i][0],mark.y+points[i][1],.008);if(i)c.lineTo(u,v);else c.moveTo(u,v)}c.stroke()}
+   for(const [color,width] of [['#343c3377',.085],['#dfdcc6df',.045]] as const){c.strokeStyle=color;c.lineWidth=Math.max(1,k*width);stroke([[-.17,-.17],[.17,.17]]);stroke([[.17,-.17],[-.17,.17]]);stroke([[-.14,-.24],[.14,-.24]])}
+   c.restore()
+  }
+  const overlap=roofDepth.mightOverlap({left:x-k*.45,right:x+k*.45,top:y-k*.32,bottom:y+k*.32})
+  const hidden=overlap?roofDepth.draw(c,boxRoofProjection(mark,0,.24,.24,.015,xy),paint):(paint(),false)
+  if(profile){if(performance.getEntriesByName('rotline.memorialMark').length>3000)performance.clearMarks('rotline.memorialMark');performance.mark('rotline.memorialMark',{detail:{x:mark.x,y:mark.y,level:mark.level,tick:w.t,hidden}})}
+ }
  if(!health.privacy())for(const mark of w.blood??[]){
   const [x,y]=xy(mark.x,mark.y,.012)
   const r=k*.1

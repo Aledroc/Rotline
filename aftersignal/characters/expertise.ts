@@ -1,3 +1,4 @@
+import {memorialsNear} from '../survival/memorial.ts'
 import {restSanitationHint} from '../survival/rest-sanitation.ts'
 import {isSpare,rimCondition} from '../worldgen/wheel-hardware-state.ts'
 import {tyrePressureBand,tyrePressure} from '../worldgen/tyre-pressure-state.ts'
@@ -15,7 +16,7 @@ import type {Thing} from '../inventory/model.ts'
 import {notify,onFoot} from '../inventory/actors.ts'
 
 export type Trace=Position & {at:number,size:number}
-export type Insight={streets?:string[],hints:string[],near?:Position,skills:number[],rest?:string}
+export type Insight={streets?:string[],hints:string[],near?:Position,skills:number[],rest?:string,memorials?:Position[]}
 export function recordTrace(w:World,m:Mob){
  const tracks=w.traces??=[]
  if(m.track||tracks.some(t=>w.t-t.at<200&&t.level===m.level&&distance(t,m)<4))return
@@ -70,7 +71,8 @@ export function fieldInsights(w:World,id:string):Insight{
   if(level(p,'driving')>=3&&w.geo)hints.push('Отпускание педали · '+(cfg.drive**2/(2*vanPhysics.idleBrake)).toFixed(1)+' м с '+Math.round(cfg.drive*3.6)+' км/ч')
  }
  const rest=restSanitationHint(p);if(rest)hints.push(rest)
- return {hints,near:near?onFoot(near):undefined,streets:p.book.streets,...(rest?{rest}:{}),skills:[level(p,'medicine'),level(p,'stealth'),level(p,'building')]}
+ const memorials=memorialsNear(w,id)
+ return {...(memorials?{memorials}:{}),hints,near:near?onFoot(near):undefined,streets:p.book.streets,...(rest?{rest}:{}),skills:[level(p,'medicine'),level(p,'stealth'),level(p,'building')]}
 }
 export function itemInsight(w:World,id:string,v:Thing){
  const p=w.players[id],d=definition(v.definitionId),info:string[]=hygieneHint(d.id)

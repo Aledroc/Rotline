@@ -49,7 +49,7 @@ export function vital(life=1,t=0):Vital{
  return {life,revision:0,wet:0,cold:0,heat:0,falls:0,selfUsed:false,saved:false,neighbour:false,
   exposures:[],jumps:{},unsafeUntil:0,drain:[],waterCost:0,lastSample:t,waterSampleTicks:0}
 }
-export const operations=['pressure','release','help','self','signal','neighbour','clinic','medic','treat','drag','drop','wash','settle'] as const
+export const operations=['pressure','release','help','self','signal','neighbour','clinic','medic','treat','drag','drop','wash','settle','memorial'] as const
 export type Procedure=typeof operations[number]
 export type AidRequest={op:Procedure,who?:string,zone?:number,item?:string,life:number,count?:number,revision:number,episode?:number}
 export type Treatment=AidRequest & {
@@ -59,7 +59,7 @@ export type Treatment=AidRequest & {
 export type Remains=Position & {root?:string,bag:Record<string,number>,accessKeys?:string[],
  down?:string,record?:string,converted?:string,carrier?:string}
 export type Memorial={key:string,owner:string,name:string,call:string,at:number,last:Position,reason:string,
- best:Skill[],turn:boolean,diary:string,read?:string}
+ best:Skill[],turn:boolean,diary:string,read?:string,marked?:{where:Position,at:number,by:string}}
 export type Environment={rain:number,tempC:number,windX?:number,windY?:number}
 export type Settlement={
  records:Memorial[],knowledge:string[],debt:number,blood:(Position & {at:number})[],
