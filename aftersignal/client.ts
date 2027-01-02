@@ -1067,6 +1067,12 @@ function paintPresentation(updateHud:boolean){
    performance.mark('rotline.ownGraspPose',{detail:{mode:localGraspMode.mode,until:localGraspMode.until,tick:w.t,ack:w.inputAck,seq:controlSeq,x:shownOrigin.x,y:shownOrigin.y,authoritativeX:p.x,authoritativeY:p.y,predicted:!!localVisualMotion,motion:localVisualMotion??p.motion}})
    if(performance.getEntriesByName('rotline.ownGraspPose').length>3000)performance.clearMarks('rotline.ownGraspPose')
   }
+  // Explicit native test-only observation of the actual painted camera and
+  // selected authored floor, including authoritative stair jobs (not a grant).
+  if(presentationProfile.get('floorMotion')==='1'&&!showMap&&shownOrigin){
+   performance.mark('rotline.floorMotion',{detail:{tick:w.t,ack:w.inputAck,seq:controlSeq,level:p.level,paintedFloor:routeFrame?.f?.level,plan:routeFrame?.f?.id,x:shownOrigin.x,y:shownOrigin.y,authoritativeX:p.x,authoritativeY:p.y,job:p.job?.op,predicted:!!localVisualMotion}})
+   if(performance.getEntriesByName('rotline.floorMotion').length>3000)performance.clearMarks('rotline.floorMotion')
+  }
   if(!grantPrediction&&predictionEnabled&&shownOrigin&&localVisualMotion){
    performance.mark('rotline.localPose',{detail:{x:shownOrigin.x,y:shownOrigin.y,authoritativeX:p.x,authoritativeY:p.y,tick:w.t,ack:w.inputAck,seq:controlSeq,motion:localVisualMotion,track:p.track}})
    if(performance.getEntriesByName('rotline.localPose').length>3000)performance.clearMarks('rotline.localPose')
