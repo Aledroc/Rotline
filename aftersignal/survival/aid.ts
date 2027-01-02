@@ -1,3 +1,4 @@
+import {ridingBicycle} from '../worldgen/bicycle-state.ts'
 import {stretcherPermissionChoice,setStretcherPermission,stretcherLoadChoice,loadStretcher,stretcherAidAccess,stretcherRearAccess,unloadStretcher,revokeStretcherPermission,stretcherLoadActive} from './stretcher.ts'
 import {roadStretcher} from '../worldgen/road-vehicle-state.ts'
 import {leaveMemorial,memorialCandidate,usableChalk} from './memorial.ts'
@@ -45,6 +46,7 @@ export function urgent(p:Hero){
 export function available(w:World,id:string,who=id,zone=1):Option[]{
  const p=w.players[id],q=w.players[who],options:Option[]=[],s=w.store!
  if(!p?.online||p.vital.deceased||!q||!canSee(w,id,who)||!Number.isInteger(zone)||!q.body[zone])return options
+ if(ridingBicycle(w,id)||ridingBicycle(w,who))return [{key:'bike-denied/'+who+'/'+zone,op:'treat',title:'Первая помощь',ms:0,reason:'Сначала сойдите с велосипеда'}]
  if(p.vital.crateGrip||q.vital.crateGrip)return [{key:'crate-denied/'+who+'/'+zone,op:'treat',title:'Первая помощь',ms:0,reason:'Сначала поставьте ящик'}]
  const gate=cabinAidGate(w,id,who)
  if(gate&&'reason' in gate)return [{key:'cabin-denied/'+who+'/'+zone,op:'treat',title:'Первая помощь в салоне',ms:0,reason:gate.reason}]
@@ -181,7 +183,7 @@ export function healthView(w:World,id:string,who?:string,index=-1){
 export type HealthView=ReturnType<typeof healthView>
 export function startAid(w:World,id:string,who:string,zone:number,key:string){
  const p=w.players[id]
- if(!p?.online||!Object.hasOwn(w.players,who)||typeof key!=='string')return false
+ if(!p?.online||ridingBicycle(w,id)||ridingBicycle(w,who)||!Object.hasOwn(w.players,who)||typeof key!=='string')return false
  if(who===id&&key.startsWith('decline:'))return declineAid(w,id,key)
  const b=p.vital
  if(b.crateGrip||w.players[who]?.vital.crateGrip||b.job||p.job||p.packing||p.reloading||p.clearJam||p.cycleWeapon||p.singleLoad||p.longReload||p.magPrep||p.push||p.swing||p.wake){notify(w,id,'BUSY');return false}

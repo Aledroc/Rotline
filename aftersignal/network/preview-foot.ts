@@ -1,3 +1,4 @@
+import {bicycleBlocksFoot,ridingBicycle} from '../worldgen/bicycle-state.ts'
 import {clear,move,type World} from '../sim.ts'
 import type {GeoWorld,Scene,Position} from '../worldgen/scene.ts'
 import {onMap,traversable} from '../worldgen/scene.ts'
@@ -53,7 +54,7 @@ export function publicFootGrasp(w:World,id:string):FootGraspMode{
  * collision geometry. No per-tick server grant or guessed inventory state. */
 export function publicFootEligible(w:World,id:string,scene?:Scene,grasp=publicFootGrasp(w,id)){
  const p=w.players[id],leg=p?Math.max(...p.body.slice(6).map(z=>z.trauma)):Infinity
- return !!(p&&p.online&&p.hp>1&&!p.vital.deceased&&!p.vital.down&&!p.wake&&(!p.track||!!scene&&!!w.geo&&!p.carry.cart&&!p.vital.drag&&!!bridgeInterior(scene,w,p))&&!inAnyVehicle(w,id)&&
+ return !!(p&&p.online&&p.hp>1&&!p.vital.deceased&&!p.vital.down&&!p.wake&&(!p.track||!!scene&&!!w.geo&&!p.carry.cart&&!p.vital.drag&&!!bridgeInterior(scene,w,p))&&!inAnyVehicle(w,id)&&!ridingBicycle(w,id)&&
  !p.vital.crateGrip&&(!p.vital.drag||!!publicDragRemains(w,id))&&p.vital.pressure===undefined&&!p.vital.syndrome&&!p.job&&!p.packing&&!p.vital.job&&!p.vehicleBeltWork&&
  !p.reloading&&!p.weaponLoad&&p.weaponFault!=='clearing'&&p.weaponCycle!=='cycling'&&!p.push&&!p.swing&&
  (!p.carry.cart||!!w.geo&&(p.level??0)===0&&typeof p.carry.cartCondition==='number'&&Number.isFinite(p.carry.cartCondition)&&p.carry.cartCondition>=0&&p.carry.cartCondition<=100)&&p.water>0&&p.carry.comfortG>0&&Number.isFinite(p.food)&&Number.isFinite(leg)&&
@@ -136,6 +137,7 @@ export function footCorrectionSafe(scene:Scene,w:GeoWorld,base:MotionPoint,from:
  if(cart&&(base.level??0)!==0||!ready(scene,base,to,cart?.56:.41)||from.track||(from.level??0)!==(to.level??0))return false
  const a:Position={x:from.x,y:from.y,level:from.level??0},b:Position={x:to.x,y:to.y,level:to.level??0}
  const radius=cart?.55:.32
+ if(bicycleBlocksFoot(w,a,b,radius))return false
  if(w.roadVehicles?.some(v=>roadHullContains(v,b,radius)&&(!roadHullContains(v,a,radius)||distance(b,v)<=distance(a,v))||roadDoorBlocksMove(v,a,b,radius)))return false
  return traversable(scene,w,a,b,cart?'cart':'walk')
 }

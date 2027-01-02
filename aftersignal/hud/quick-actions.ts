@@ -1,3 +1,5 @@
+import {bicycleInteraction} from '../worldgen/bicycle-control.ts'
+import {bicycleCargo,ridingBicycle} from '../worldgen/bicycle-state.ts'
 import {roadClassPrototype,roadClassCargoDimensions,vanClassSpec} from '../worldgen/road-prototypes.ts'
 import type {CargoRepairView} from '../inventory/cargo-damage-service.ts'
 import {beltPrompt} from '../worldgen/vehicle-belts.ts'
@@ -132,6 +134,7 @@ function towQuickActions(w:World,id:string,view:InventoryView|undefined):QuickOp
  return [{id:'tow-attach',icon:'cargo',label:'Закрепить трос',detail:a.leader.label+' → '+a.follower.label+' · 3 с · до 15 км/ч вперёд',reason,action:!reason&&cable?item(cable,'UseItem',a.option):undefined}]
 }
 export function quickOptions(w:World,id:string,view:InventoryView|undefined,hoodNear:boolean,page?:QuickPage):QuickView{
+ const bike=bicycleInteraction(w,id);if(bike){const mounted=ridingBicycle(w,id),options:QuickOption[]=[{id:'bike-seat',icon:mounted?'exit':'seat',label:bike.label,detail:bike.detail??'Остановка · Пробел',reason:bike.reason,action:bike.reason?undefined:{kind:'vehicle',ticket:bike}}];if(!mounted){const access=!!view&&(view.roots.some(r=>r.id===bicycleCargo)||view.contacts.some(r=>r.id===bicycleCargo&&!r.reason));options.push({id:'cargo',icon:'cargo',label:'Корзина',detail:'30 л · 25 кг',reason:access?undefined:'Сначала освободите велосипед',action:access?{kind:'cargo'}:undefined})}return {title:'ВЕЛОСИПЕД',subtitle:'Педали · без топлива',options}}
  const p=w.players[id],van=w.sites[1],seated=inVan(w,id),same=(p.level??0)===(van.level??0)&&(p.track?.deck??0)===(van.track?.deck??0)
  const shockVan=vanShockReach(w,id),exhaustVan=vanMufflerReach(w,id),crankVan=vanCrankPrompt(w,id),vanLamp=reachableVanHeadlight(w,id),vanLightSwitch=vanHeadlightSwitchReach(w,id),near=seated||!!shockVan||exhaustVan||!!vanLamp||vanLightSwitch||same&&distance(p,van)<3.2&&visible(w,p,van),parked=!w.driver&&Math.abs(van.speed??0)<=.05
  const road=nearRoadVehicle(w,id),towRows=towQuickActions(w,id,view),belt=beltPrompt(w,id),beltRows:QuickOption[]=belt?[{id:'vehicle-belt',icon:'seat',label:belt.label,detail:belt.detail??'',reason:belt.reason,action:belt.reason?undefined:{kind:'vehicle',ticket:belt}}]:[]

@@ -1,3 +1,5 @@
+import {ridingBicycle,type Bicycle} from './worldgen/bicycle-state.ts'
+import {bicycleInteraction,driveBicycle,spawnBicycle} from './worldgen/bicycle-control.ts'
 import type {GripTerrain} from './worldgen/vehicle-traction.ts'
 import {vanClassSpec} from './worldgen/road-prototypes.ts'
 import {prepareConvoy,type ConvoyRead} from './community/convoy.ts'
@@ -123,7 +125,7 @@ export type Mob=Position & {
  hp:number,cool:number,uid?:string,remains?:string,origin?:Origin,lootRoot?:string,populationGroup?:string,populationSlot?:number,remoteGoal?:GroupGoal,remoteConsumed?:number,form?:Form,appearanceForm?:Form,rushUntil?:number,rushReady?:number,rushWindupUntil?:number,rushWindupTick?:number,callAt?:number,callReady?:number,bashing?:boolean,doorAttack?:{id:string,hitAt:number},grasp?:Grasp,grab?:{target:string,locked:boolean,windupUntil?:number,arm?:0|1},arms?:[number,number],legs?:[number,number],fallUntil?:number,stagger?:number,heardSeq?:number,heard?:Position & {until:number,seq:number,gate?:string,cost?:number,loss?:number,nextLevel?:number,steps?:SoundStep[],finishPortal?:SoundStep},sight?:Sight,strike?:{start:number,target:string,x:number,y:number,hit:boolean}
 }
 export function fresh(){
- return {rules:defaultRules(''),settlement:settlement(),blood:undefined as (Position & {at:number})[]|undefined,fires:undefined as Position[]|undefined,nextMob:0,traces:[] as Trace[],insights:undefined as Insight|undefined,lost:{} as Record<string,Position>,store:undefined as Ledger|undefined,drops:[] as GroundItem[],exchange:0,offers:[] as {from:string,to:string,item:string,instance?:string,itemRev?:number,until:number,serial:number}[],campaign:campaign(),fourthBed:undefined as RescuePublic|undefined,convoy:undefined as ConvoyRead|undefined,seatSwap:undefined as SeatSwapRead|undefined,region:"",version:cfg.version,t:0,players:{} as Record<string,ReturnType<typeof hero>>,profileProofs:undefined as Record<string,string>|undefined,driver:'',roadVehicles:undefined as RoadVehicle[]|undefined,towLinks:undefined as TowRead[]|undefined,vanPassengers:undefined as VanPassengers|undefined,vanSeatRevision:0,fixed:false,vehicleStatus:undefined as VanStatus|undefined,power:false,sent:false,caseTaken:false,stored:false,spoiled:false,cold:18000,charge:0,fridge:false,lamps:false,radio:false,
+ return {rules:defaultRules(''),settlement:settlement(),blood:undefined as (Position & {at:number})[]|undefined,fires:undefined as Position[]|undefined,nextMob:0,traces:[] as Trace[],insights:undefined as Insight|undefined,lost:{} as Record<string,Position>,store:undefined as Ledger|undefined,drops:[] as GroundItem[],exchange:0,offers:[] as {from:string,to:string,item:string,instance?:string,itemRev?:number,until:number,serial:number}[],campaign:campaign(),fourthBed:undefined as RescuePublic|undefined,convoy:undefined as ConvoyRead|undefined,seatSwap:undefined as SeatSwapRead|undefined,region:"",version:cfg.version,t:0,players:{} as Record<string,ReturnType<typeof hero>>,profileProofs:undefined as Record<string,string>|undefined,driver:'',roadVehicles:undefined as RoadVehicle[]|undefined,bicycle:undefined as Bicycle|undefined,towLinks:undefined as TowRead[]|undefined,vanPassengers:undefined as VanPassengers|undefined,vanSeatRevision:0,fixed:false,vehicleStatus:undefined as VanStatus|undefined,power:false,sent:false,caseTaken:false,stored:false,spoiled:false,cold:18000,charge:0,fridge:false,lamps:false,radio:false,
  geo:undefined as GeoState|undefined,population:undefined as Population|undefined,projectiles:[] as Projectile[],
  sites:data.sites.map((s,i):GeoSite=>({x:s.xM,y:s.yM,id:s.id,open:false,empty:false,...(i===1?{yaw:0,speed:0}:{})})),
  dead:[] as Remains[],
@@ -311,11 +313,13 @@ function vehicleInteraction(w:World,id:string,occupant:boolean):(PrimaryTicket &
  }}}
 }
 export function quickVehicleInteraction(w:World,id:string){
+ if(ridingBicycle(w,id))return bicycleInteraction(w,id)
  const a=roadInteraction(w,id)??vehicleInteraction(w,id,true)??vehicleInteraction(w,id,false)
  return a?{...a,context:contextId('quick-vehicle',a.context)}:undefined
 }
 const quickVehicleToken=(value:unknown)=>typeof value==='string'&&value.startsWith('["quick-vehicle",')
 function chosenInteraction(w:World,id:string,token:unknown){
+ if(ridingBicycle(w,id))return bicycleInteraction(w,id)
  if(beltToken(token))return beltPrompt(w,id)
  if(roadCrankToken(token))return roadCrankPrompt(w,id)
  if(vanCrankToken(token))return vanCrankPrompt(w,id)
@@ -328,9 +332,11 @@ function chosenInteraction(w:World,id:string,token:unknown){
 export function interaction(w:World,id:string,options?:Option[]):(PrimaryTicket & {run:()=>unknown})|undefined{
  const p=w.players[id],van=w.sites[1]
  if(p.hp<=0||p.vital.drag)return
+ if(ridingBicycle(w,id))return bicycleInteraction(w,id)
  if(p.vital.crateGrip)return {context:contextId('crate-release',p.vital.crateGrip.root,p.vital.crateGrip.side),label:'Отпустить ящик',run:()=>releaseCrateGrip(w,id)}
  if(p.packing)return {context:contextId('cancel-inventory',p.packing.start,p.packing.label),label:'Прервать действие',run:()=>stopInventory(w,id)}
  if(p.job)return {context:contextId('cancel-room',p.job.subject,p.job.op,p.job.start,p.job.rev),label:'Прервать действие',run:()=>cancelRoomJob(w,p)}
+ const ownBike=bicycleInteraction(w,id);if(ownBike&&!inAnyVehicle(w,id))return ownBike
  const occupant=roadInteraction(w,id)??vehicleInteraction(w,id,true)
  if(occupant)return occupant
  const departed=Object.entries(w.players).find(([,a])=>!a.online&&Object.values(a.bag).some(Boolean)&&dist(a,p)<2&&visible(w,p,a,false))
@@ -426,7 +432,7 @@ export function matchesPrimaryContext(w:World,id:string,token:unknown){
 }
 export function canGive(w:World,from:string,to:string,item:string){
  const a=w.players[from],b=w.players[to]
- if(!a?.online||!b?.online||a===b||a.hp<=0||b.hp<=0||a.vital.crateGrip||b.vital.crateGrip||a.vital.job||b.vital.job||a.wake||b.wake||a.packing||b.packing||inAnyVehicle(w,from)||inAnyVehicle(w,to)||
+ if(!a?.online||!b?.online||a===b||a.hp<=0||b.hp<=0||a.vital.crateGrip||b.vital.crateGrip||a.vital.job||b.vital.job||a.wake||b.wake||a.packing||b.packing||inAnyVehicle(w,from)||inAnyVehicle(w,to)||ridingBicycle(w,from)||ridingBicycle(w,to)||
  !(a.bag[item]>0)||dist(a,b)>2.5||!visible(w,a,b,false))return false
  if(['ranged_01','ammo_01','ammo_08'].includes(item)&&(a.reloading||a.progress||item==='ranged_01'&&(a.inserted||a.ammo)))return false
  if(['clinic_05','clinic_06','clinic_12'].includes(item))return false
@@ -470,6 +476,7 @@ export function action(w:World,id:string,key:string,aim:Point,head=false,zone?:H
  // Recheck after the inventory's authoritative normalization, before a
  // key can cancel a job or execute any newly available primary.
  if(key==='KeyE'&&expectedContext!==undefined&&!matchesPrimaryContext(w,id,expectedContext))return false
+ if(ridingBicycle(w,id)){if(key==='KeyE'&&p.hp>0)bicycleInteraction(w,id)?.run();return}
  if(p.vital.crateGrip){if(key==='Escape'||key==='KeyE')releaseCrateGrip(w,id);return}
  // Passengers read the map, but cannot move, shoot, loot or operate the
  // roadside world through the closed cabin. E is the sole boarding exit.
@@ -733,7 +740,7 @@ export function tick(w:World,inputs:Map<string,Input>,detail?:SimDetail){
  const playerStart=detail?performance.now():0,playersRev=detail?w.store?.rev??0:0
  let beltJobs:string[]|undefined,cabinAidJobs:{id:string,moving:boolean}[]|undefined
  for(const [id,d] of inputs){
- const p=w.players[id],road=roadSeat(w,id),car=w.driver===id||road?.seat===0,passenger=passengerSeat(w,id)!==undefined||!!road&&road.seat>0
+ const p=w.players[id],bike=ridingBicycle(w,id),road=roadSeat(w,id),car=w.driver===id||road?.seat===0,passenger=passengerSeat(w,id)!==undefined||!!road&&road.seat>0
  if(p.vehicleBeltWork)(beltJobs??=[]).push(id)
  if(p.vital.deceased||!p.online)continue
  if(p.hp<=0){
@@ -837,26 +844,27 @@ export function tick(w:World,inputs:Map<string,Input>,detail?:SimDetail){
  if(p.wake&&(d.x||d.y||!canSleep(w,p)))p.wake=0
  p.carry.comfortG=capacityOf(p)
  const ratio=p.carry.massG/p.carry.comfortG
- p.motion.quiet=!passenger&&!!d.quiet
+ p.motion.quiet=!bike&&!passenger&&!!d.quiet
  if(passenger){p.aiming=false;p.motion.pace=0}
  if(p.vital.crateGrip)p.aiming=false
- const sprint=footSprintGate(p,d,ratio,leg,p.aiming)&&!car&&!passenger&&canSprint(p,w.t)
+ const sprint=footSprintGate(p,d,ratio,leg,p.aiming)&&!bike&&!car&&!passenger&&canSprint(p,w.t)
  const speed=footMotionSpeed(p,d,sprint,ratio,leg,w.t,cfg.walk,cfg.run)
  const {x,y}=p
  const playerMoveStart=detail?performance.now():0,vehicleMoveRev=detail&&car?w.store?.rev??0:0
- let vanFuelTerrain:GripTerrain|undefined
+ let vanFuelTerrain:GripTerrain|undefined,pedalling=false
  // move() itself immediately returns for zero input; do not scan the mob
  // list for a possible locked grasp unless movement can actually occur.
- if(p.vital.crateGrip)advanceCrateGrip(w,id,d,speed)
+ if(bike)pedalling=driveBicycle(w,id,d,d.tiles,cfg.hz)
+ else if(p.vital.crateGrip)advanceCrateGrip(w,id,d,speed)
  else if(road?.seat===0){
   if(held(w,id))parkRoad(road.vehicle);else driveRoad(w,id,road.vehicle,d,d.tiles,cfg.hz)
  }else if(car&&w.geo){
   if(d.x||d.y||w.sites[1].speed){if(held(w,id))parkVan(w);else vanFuelTerrain=driveVan(w,id,d,d.tiles,vanClassSpec(w).speed,cfg.hz)}
  }else if(!passenger&&(d.x||d.y)&&!held(w,id))move(w,p,d,car?cfg.drive:speed,car,d.tiles,p.carry.cart)
  const moving=!car&&!passenger&&(p.x!==x||p.y!==y)
- if(!passenger)trackProgress(w,id,x,y,car,sprint,d.slow&&!p.vital.crateGrip,vanFuelTerrain)
+ if(!bike&&!passenger)trackProgress(w,id,x,y,car,sprint,d.slow&&!p.vital.crateGrip,vanFuelTerrain)
  if(detail){detail.playerMove+=performance.now()-playerMoveStart;if(car)detail.ledgerVehicleMoveRevAdds+=(w.store?.rev??0)-vehicleMoveRev}
- if(p.aiming&&!p.swing&&!p.push&&!car){
+ if(!bike&&p.aiming&&!p.swing&&!p.push&&!car){
   p.weaponYaw=turnToward(p.weaponYaw??p.motion.yaw,p.aimYaw??p.motion.yaw,aimTurnStep(p.alertness))
   p.motion.yaw=p.weaponYaw
  }
@@ -872,7 +880,7 @@ export function tick(w:World,inputs:Map<string,Input>,detail?:SimDetail){
  }
  if(p.mark&&p.mark.until<=w.t)delete p.mark
  const metabolismStart=detail?performance.now():0
- metabolism(w,id,moving,moving&&sprint)
+ metabolism(w,id,moving,moving&&sprint,pedalling)
  if(detail)detail.metabolism+=performance.now()-metabolismStart
  if(p.wake&&w.t>=p.wake)p.wake=0
  if(p.hp<=0){collapse(w,id);continue}
@@ -1085,7 +1093,7 @@ export function district(key:string,scene?:Scene,rules?:Rules){
   w.mobs.forEach(z=>populate(w,z,startingPlaces.get(z)!))
   prepareResident(w)
   prepareFourthBed(w)
-  if(rules)prepareConvoy(w) // same explicit fresh-room creation path as population; never on restore
+  if(rules){prepareConvoy(w);spawnBicycle(w,scene)} // explicit fresh-room path only; no retrofit of old saves
   return w
  }
  if(!key){checkLots(w);return w}

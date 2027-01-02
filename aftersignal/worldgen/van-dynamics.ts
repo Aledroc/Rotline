@@ -33,7 +33,7 @@ export function vanVelocity(v:VanMotion):XY{
  const yaw=normalizeYaw(v.yaw),speed=Number.isFinite(v.speed)?v.speed!:0
  return {x:Math.cos(yaw)*speed,y:Math.sin(yaw)*speed}
 }
-export function advanceVan(state:Position&VanMotion,input:XY,guard:VanGuard,maxSpeed=12,hz=20,brakeFactor=1,onBraking?:(energy:number)=>void,physics:VehiclePhysics=vanPhysics,handling?:VehicleHandling,traction?:VehicleTraction,explicitBrake=false,freeCoast=false):VanPose{
+export function advanceVan(state:Position&VanMotion,input:XY,guard:VanGuard,maxSpeed=12,hz=20,brakeFactor=1,onBraking?:(energy:number)=>void,physics:VehiclePhysics=vanPhysics,handling?:VehicleHandling,traction?:VehicleTraction,explicitBrake=false,freeCoast=false,forwardOnly=false):VanPose{
  const corner=Math.hypot(physics.halfLength,physics.halfWidth)
  const dt=1/hz,maxReverse=Math.min(physics.maxReverse,maxSpeed*.45)
  let current:VanPose={x:state.x,y:state.y,level:state.level??0,track:state.track,
@@ -44,7 +44,7 @@ export function advanceVan(state:Position&VanMotion,input:XY,guard:VanGuard,maxS
  let turn=0,target=0
  if(hasInput){
   const bearing=Math.atan2(input.y,input.x),error=normalizeYaw(bearing-current.yaw)
-  const reverse=Math.abs(error)>Math.PI*.60
+  const reverse=!forwardOnly&&Math.abs(error)>Math.PI*.60
   turn=normalizeYaw(bearing+(reverse?Math.PI:0)-current.yaw)
   // Slow into a strong turn instead of strafing. Holding the reverse
   // direction brakes to zero first, then backs up with a lower limit.

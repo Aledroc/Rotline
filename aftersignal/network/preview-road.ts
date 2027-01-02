@@ -1,3 +1,4 @@
+import {bicycleBlocksHull} from '../worldgen/bicycle-state.ts'
 import {roadClassPrototype} from '../worldgen/road-prototypes.ts'
 import type {World} from '../sim.ts'
 import {carObstruction,onMap,type Scene} from '../worldgen/scene.ts'
@@ -36,7 +37,7 @@ function knownPose(scene:Scene,w:World,car:RoadVehicle,basis:RoadMotionBasis,fro
  if(!finitePose(to)||distance(basis.pose,to)>roadPreviewLead+.0001||Math.abs(deltaYaw(basis.pose.yaw,to.yaw))>.56||
   !onMap(scene,to,r)||roadGroundSurface(scene,to)!==basis.surface||nextSurface(scene,w,from,to,true,bounds.halfWidth)!==undefined||
   carObstruction(scene,to,{x:Math.cos(to.yaw),y:Math.sin(to.yaw)},bounds.halfLength,bounds.halfWidth)||
-  hullOverlap(to,bounds,w.sites[1],vanPhysics)||w.roadVehicles?.some(v=>v!==car&&v.id!==car.id&&(hullOverlap(to,bounds,v,roadBounds(v))||roadDoorBlocksHull(v,to,bounds))))return false
+  bicycleBlocksHull(w,to,bounds)||hullOverlap(to,bounds,w.sites[1],vanPhysics)||w.roadVehicles?.some(v=>v!==car&&v.id!==car.id&&(hullOverlap(to,bounds,v,roadBounds(v))||roadDoorBlocksHull(v,to,bounds))))return false
  return true
 }
 export function previewRoad(scene:Scene,w:World,car:RoadVehicle,basis:RoadMotionBasis,from:VanPose,control:RoadControl,ms:number):VanPose|undefined{

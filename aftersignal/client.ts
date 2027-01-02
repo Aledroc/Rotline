@@ -1,3 +1,5 @@
+import {bicyclePhysics,bicycleSpeed,ridingBicycle} from './worldgen/bicycle-state.ts'
+import {paintBicycle} from './worldgen/bicycle-art.ts'
 import {roadClassPrototype,vanClassSpec,usesGddVehicleClasses} from './worldgen/road-prototypes.ts'
 import {crateDrop,crateRaised} from './inventory/crate-carry.ts'
 import {belted,beltedAt} from './worldgen/vehicle-belts.ts'
@@ -217,7 +219,7 @@ function visualVisible(q:Point){
 function ownInfectedCone(p:World['players'][string],yaw=p.motion.yaw){return inAnyVehicle(w,id)?undefined:livingViewCone(p,yaw,aiming)}
 function livingInfectedVisible(q:World['mobs'][number],cone:LivingViewCone|undefined){return (!cone||inLivingView(cone,q))&&visualVisible(q)}
 function canPredictLocal(){
- return predictionEnabled&&!!w&&!inAnyVehicle(w,id)&&(grantPrediction?!!scene?.warm:!w.geo||!!scene?.warm)&&!document.hidden&&(!grantPrediction||!aiming)&&!bag&&!showMap&&
+ return predictionEnabled&&!!w&&!inAnyVehicle(w,id)&&!ridingBicycle(w,id)&&(grantPrediction?!!scene?.warm:!w.geo||!!scene?.warm)&&!document.hidden&&(!grantPrediction||!aiming)&&!bag&&!showMap&&
    !actions.visible()&&!reloadChoices.visible()&&!quickWheel.shown()&&!workshopShown()&&!pack.interactionActive()&&!health.shown()&&!career.shown()
 }
 function canPredictRoad(){
@@ -263,9 +265,9 @@ function captureVisual(){
  if(document.hidden||showMap){visuals.reset();steerArt.reset();treadArt.suspend(w.t);localPredictor.invalidate();roadPredictor.invalidate();return}
  const nearby=(q:VisualPoint)=>dist(p,q)<rad&&(p.level??0)===(q.level??0)&&(p.track?.deck??0)===(q.track?.deck??0)
  for(const [key,a] of Object.entries(w.players))if(key===id||a.online&&nearby(a)&&visualVisible(a)){
-  const car=inAnyVehicle(w,key),road=roadSeat(w,key)
-  items.push({key:'p:'+key,entity:a,local:key===id,kind:car?'vehicle':a.carry?.cart?'cart':'walk',maxSpeed:car?(road?roadClassPrototype(w,road.vehicle.kind).speed:vanClassSpec(w).speed):6,
-   identity:[a.vital.life,!!a.vital.down,a.vital.deceased,a.online,road?road.vehicle.id+'/'+road.seat:vanSeat(w,key)].join('/'),motion:a.motion,allowExtra:!car&&!a.vital.down&&!a.vital.deceased&&!a.vital.drag})
+  const bike=ridingBicycle(w,key),car=inAnyVehicle(w,key),road=roadSeat(w,key)
+  items.push({key:'p:'+key,entity:a,local:key===id,kind:car||bike?'vehicle':a.carry?.cart?'cart':'walk',maxSpeed:bike?bicycleSpeed:car?(road?roadClassPrototype(w,road.vehicle.kind).speed:vanClassSpec(w).speed):6,
+   identity:[a.vital.life,!!a.vital.down,a.vital.deceased,a.online,bike?'bicycle/'+w.bicycle!.revision:road?road.vehicle.id+'/'+road.seat:vanSeat(w,key)].join('/'),motion:a.motion,allowExtra:!car&&!bike&&!a.vital.down&&!a.vital.deceased&&!a.vital.drag})
  }
  const infectedCone=ownInfectedCone(p),capturedInfected=profile?[] as string[]:undefined
  for(const m of w.mobs){const key=m.uid??m.remains
@@ -276,6 +278,7 @@ function captureVisual(){
  if(resident&&nearby(resident)&&visualVisible(resident))items.push({key:'resident:'+resident.home,entity:resident,
   kind:'walk',maxSpeed:residentSpeed,identity:resident.home,motion:resident.motion,allowExtra:false})
  const rescue=w.fourthBed;if(rescue&&rescue.phase!=='riding'&&nearby(rescue)&&visualVisible(rescue))items.push({key:'fourth-bed',entity:rescue,kind:'walk',maxSpeed:rescueSpeed,identity:'fourth-bed',motion:rescue.motion,allowExtra:false})
+ const bike=w.bicycle;if(bike&&!bike.rider&&nearby(bike))items.push({key:bike.id,entity:bike,kind:'vehicle',maxSpeed:bicycleSpeed,identity:String(bike.revision),motion:{yaw:bike.yaw,step:0,pace:0,crouch:0}})
  const van=w.sites[1];if(van&&(inVan(w,id)||nearby(van)))items.push({key:'van',entity:van,kind:'vehicle',local:w.driver===id,maxSpeed:vanClassSpec(w).speed,identity:w.driver,
   motion:{yaw:van.yaw??0,step:0,pace:Math.abs(van.speed??0),crouch:0}})
  for(const v of w.roadVehicles??[])if(roadSeat(w,id)?.vehicle===v||nearby(v))items.push({key:v.id,entity:v,kind:'vehicle',local:v.driver===id,maxSpeed:roadClassPrototype(w,v.kind).speed,identity:v.driver,motion:{yaw:v.yaw,step:0,pace:Math.abs(v.speed),crouch:0}})
@@ -304,7 +307,7 @@ function captureVisual(){
   else {
    // Attach/drop and identity/condition changes fence old held input.
    // The confirmed physical root, not a local guess, selects drag mode.
-   const mode=(p.carry.cart?'|cart:'+p.carry.cartCondition:'')+(p.vital.drag?'|drag:'+p.vital.drag:'')
+   const mode=(ridingBicycle(w,id)?'|bike':'')+(p.carry.cart?'|cart:'+p.carry.cartCondition:'')+(p.vital.drag?'|drag:'+p.vital.drag:'')
    if(localFootMode!==undefined&&localFootMode!==mode)immediate.suspend(capturedAt)
    localFootMode=mode
    const eligible=(!w.geo||!!scene?.warm)&&publicFootEligible(w,id,scene,localGraspMode)
@@ -719,7 +722,7 @@ function readContext(){
  const p=w.players[id]
  const present=!!(p?.online&&p.hp>0&&!p.vital.down&&!p.vital.deceased&&!contextBusy(p)&&
   !w.mobs.some(z=>z.grab?.target===id)&&!quickWheel.shown()&&!showMap&&!document.hidden&&!workshopShown()&&!pack.fieldBlocked()&&!health.shown()&&!career.shown())
- const allowed=present&&!!w.geo?.interiors&&(inAnyVehicle(w,id)||!p.track)
+ const allowed=present&&!!w.geo?.interiors&&!ridingBicycle(w,id)&&(inAnyVehicle(w,id)||!p.track)
  // The same nearby list is reused for HUD primary/alternatives and open
  // menu. Do not separately recompute it for each row or render frame.
  const options=allowed?fieldRoomOptions(roomOptions(w,id)):[]
@@ -1221,6 +1224,20 @@ function drawFrame(updateHud:boolean){
   const [x,y]=xy(a.x,a.y,.20),[u,v]=xy(b.x,b.y,.20),slack=Math.max(0,link.length-Math.hypot(a.x-b.x,a.y-b.y)),[mx,my]=xy((a.x+b.x)/2,(a.y+b.y)/2,Math.max(.025,.16-slack*.16))
   c.save();c.lineCap='round';c.lineJoin='round';c.beginPath();c.moveTo(x,y);c.quadraticCurveTo(mx,my,u,v);c.strokeStyle='#25302c';c.lineWidth=Math.max(2,k*.105);c.stroke();c.strokeStyle='#bba274';c.lineWidth=Math.max(1,k*.052);c.stroke();c.restore()
  }
+ const actualBike=w.bicycle,bikeActor=actualBike?.rider?w.players[actualBike.rider]:undefined
+ if(actualBike&&sameDeck(actualBike,p)&&dist(actualBike,p)<rad+4&&(bikeActor===p||visualVisible(actualBike))){
+  const pose=renderPoint(bikeActor??actualBike),[bx,by]=xy(pose.x,pose.y),yaw=pose.motion?.yaw??actualBike.yaw,turn=cameraTurn(yaw,angle,turns.get(actualBike.id)),self=bikeActor===p
+  turns.set(actualBike.id,turn)
+  const mounted=bikeActor?.online&&!bikeActor.vital.deceased&&bikeActor.hp>0,phase=mounted?(pose.motion?.step??bikeActor.motion.step):0
+  const figure=mounted?survivorFigure(actualBike.rider,pose).figure:undefined
+  const body=(g:CanvasRenderingContext2D)=>{paintBicycle(g,bx,by,k*1.225*1.75,turn,phase);if(figure&&bikeActor)paintPerson(g,bx,by,k*1.225*1.75,bikeActor.profile.look,bikeActor.clothing,figure)}
+  const hull=orientedBox(pose,{x:Math.cos(yaw),y:Math.sin(yaw)},bicyclePhysics.halfLength,bicyclePhysics.halfWidth),front=frontDepthPoint(hull,xy)
+  addVehicleActorMask(vehicleActorLayers,actualBike,bx,by,k*1.15,body)
+  queue(front,()=>{const paint=()=>{oval(bx,by,k*.9,k*.26,'#10191777');body(c)};const hidden=self?(paint(),false):roofDepth.draw(c,boxRoofProjection({...actualBike,x:pose.x,y:pose.y},yaw,bicyclePhysics.halfLength,bicyclePhysics.halfWidth,figure?1.8:1.10,xy),paint)
+   if(!hidden&&(self||dist(p,actualBike)<4||keys.has('AltLeft')))label(bx,by-k*(figure?2.45:1.52),self?'Велосипед · '+Math.round(actualBike.speed*3.6)+' км/ч':mounted?bikeActor!.profile.call+' · велосипед':'Велосипед','#e3c28a')
+   if(profile&&!hidden){if(performance.getEntriesByName('rotline.bicycle').length>3000)performance.clearMarks('rotline.bicycle');performance.mark('rotline.bicycle',{detail:{rider:actualBike.rider,turn,phase,speed:actualBike.speed,x:pose.x,y:pose.y,tick:w.t}})}
+  })
+ }
  const vanLightRead=w.geo?vanHeadlightRead(w):undefined,vanSite=w.sites[1]
  const vanLightPose=vanLightRead?.lit&&dist(vanSite,p)<=rad+20&&sameDeck(vanSite,p)?renderPoint(vanSite):undefined
  const headlightPoses: {vehicle:NonNullable<typeof w.roadVehicles>[number],read:ReturnType<typeof roadHeadlightRead>}[]=[]
@@ -1458,18 +1475,18 @@ function drawFrame(updateHud:boolean){
  }
  function survivorFigure(key:string,pose:ReturnType<typeof renderPoint>,commitTurn=false){
   const actor=w.players[key],m=pose.motion??actor.motion
-  const carried=actor.vital.crateGrip&&crateDrop(w,actor.vital.crateGrip.root),face=carried?Math.atan2(carried.y-actor.y,carried.x-actor.x):m.yaw,turn=cameraTurn(face,angle,turns.get(key))
+  const carried=actor.vital.crateGrip&&crateDrop(w,actor.vital.crateGrip.root),face=carried?Math.atan2(carried.y-actor.y,carried.x-actor.x):m.yaw,bike=ridingBicycle(w,key),turn=cameraTurn(face,angle,turns.get(bike?w.bicycle!.id:key))
   if(commitTurn)turns.set(key,turn)
   const shove=actor.push,elapsed=shove?w.t-shove.start:0
   const thrust=shove?Math.max(0,elapsed<=4?elapsed/4:1-(elapsed-4)/(shove.duration-4)):0
   const swing=actor.swing,phase=swing?Math.max(0,w.t-swing.start):0
   const swingPose=swing?Math.max(0,Math.min(1,phase/swing.windup,(swing.duration-phase)/Math.max(1,swing.duration-swing.windup))):0
-  const hold=thrust||carried?undefined:swing?.weaponDef??(actor.carry.held==='home_05'?'home_05':actor.ammo?actor.carry.held?.startsWith('ranged_')?actor.carry.held:'ranged_01':actor.carry.held)
+  const hold=thrust||carried||ridingBicycle(w,key)?undefined:swing?.weaponDef??(actor.carry.held==='home_05'?'home_05':actor.ammo?actor.carry.held?.startsWith('ranged_')?actor.carry.held:'ranged_01':actor.carry.held)
   const mask=legLimpMask(actor.body)
-  const limp=mask&&m.pace>.025&&m.crouch===0&&actor.hp>0&&!actor.vital.down&&!actor.vital.deceased&&!actor.vital.drag&&!actor.vital.crateGrip&&!actor.carry.cart&&!actor.wake&&!actor.job&&!actor.packing&&!actor.vital.job&&!shove&&!swing&&!inAnyVehicle(w,key)?mask:0
+  const limp=mask&&m.pace>.025&&m.crouch===0&&actor.hp>0&&!actor.vital.down&&!actor.vital.deceased&&!actor.vital.drag&&!actor.vital.crateGrip&&!actor.carry.cart&&!actor.wake&&!actor.job&&!actor.packing&&!actor.vital.job&&!shove&&!swing&&!inAnyVehicle(w,key)&&!ridingBicycle(w,key)?mask:0
   const figure:HeroArtPose={
-   turn,time:w.t*.05,step:m.step,walk:Math.min(1,m.pace/1.65),crouch:m.crouch,hold,...(limp?{limp}:{}),...(hold==='home_05'&&actor.carry.heldCrateFilled?{crateFilled:true as const}:{}),
-   down:!!actor.vital.down,push:thrust,swing:swingPose,action:actor.job||actor.packing||actor.vital.job||carried?1:0,hurt:health.privacy()?[]:actor.body.flatMap((b,i)=>b.loss>0?[i]:[])
+   turn,time:w.t*.05,step:m.step,walk:bike?0:Math.min(1,m.pace/1.65),crouch:bike?0:m.crouch,hold,...(limp?{limp}:{}),...(hold==='home_05'&&actor.carry.heldCrateFilled?{crateFilled:true as const}:{}),
+   ...(ridingBicycle(w,key)?{bike:true as const}:{}),down:!!actor.vital.down,push:thrust,swing:swingPose,action:actor.job||actor.packing||actor.vital.job||carried?1:0,hurt:health.privacy()?[]:actor.body.flatMap((b,i)=>b.loss>0?[i]:[])
   }
   return {figure,turn,hold}
  }
@@ -1581,8 +1598,8 @@ function drawFrame(updateHud:boolean){
   queue(z,()=>roofDepth.draw(c,actorRoofProjection(x,y,k,z.form==='crawling'),()=>infectedArt.paint(c,z,x,y,k,w.t,angle,health.privacy(),grip)))
  }
  if(profile)performance.mark('rotline.infectedViewport',{detail:{eligible:activeEligible,offscreen:activeOffscreen,legacy:legacyActiveViewport}})
- for(const [key,a] of Object.entries(w.players))if(key!==id&&(a.online||a.vital.down)&&!inAnyVehicle(w,key)&&visualVisible(a))survivor(key)
- if(!inAnyVehicle(w,id)&&p.online)survivor(id)
+ for(const [key,a] of Object.entries(w.players))if(key!==id&&(a.online||a.vital.down)&&!inAnyVehicle(w,key)&&!ridingBicycle(w,key)&&visualVisible(a))survivor(key)
+ if(!inAnyVehicle(w,id)&&!ridingBicycle(w,id)&&p.online)survivor(id)
  for(const hero of Object.values(w.players))if(hero.online&&hero.carry?.cart&&visualVisible(hero)){
   const [x,y]=actorXY(hero)
   queue(hero,()=>{const paint=()=>drawDrop(c,x-k,y+2,'carry_12',k*2);if(hero===p)paint();else roofDepth.draw(c,spriteRoofProjection(x-k,y+2,k*2),paint)})
@@ -1775,6 +1792,7 @@ function drawFrame(updateHud:boolean){
  }
  if(w.drops?.some(b=>dist(p,b)<1.4))status.push('I · Рядом есть вещи')
  
+ if(w.bicycle&&(ridingBicycle(w,id)||dist(p,w.bicycle)<3&&visualVisible(w.bicycle))){status.push('Велосипед · '+Math.round(w.bicycle.speed*3.6)+' км/ч · корзина 30 л / 25 кг');if(ridingBicycle(w,id))status.push('Пробел · тормоз · E сойти после остановки')}
  if(inAnyVehicle(w,id))status.push(p.vehicleBeltWork?p.vehicleBeltWork.label:(belted(w,id)?'Ремень пристёгнут · V отстегнуть':'Ремень не пристёгнут · V'))
  if(p.carry?.held)status.push('В руках · '+title(p.carry.held)+' · '+p.carry.hands+'/2')
  if(p.carry?.support)status.push('Поддерживающая рука · '+title(p.carry.support))

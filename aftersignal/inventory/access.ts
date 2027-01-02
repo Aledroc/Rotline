@@ -1,3 +1,4 @@
+import {bicycleCargo,ridingBicycle} from '../worldgen/bicycle-state.ts'
 import {crateReserved} from './crate-carry.ts'
 import {solarView} from './solar-panel.ts'
 import {claimView} from './base-claim-state.ts'
@@ -38,10 +39,10 @@ import {setLid} from './climate.ts'
 import {ground,pockets,wear,carrying,rollDrops} from './actors.ts'
 import type {InventoryView,Request,Root,Thing} from './model.ts'
 
-export const inReach=(w:World,id:string,to:Position)=>!roadSeat(w,id)&&distance(w.players[id],to)<=1.4&&visible(w,w.players[id],to,false)
+export const inReach=(w:World,id:string,to:Position)=>!ridingBicycle(w,id)&&!roadSeat(w,id)&&distance(w.players[id],to)<=1.4&&visible(w,w.players[id],to,false)
 export function adjacent(w:World,id:string){
  const p=w.players[id],s=w.store!,roots:Root[]=[],contacts:InventoryView['contacts']=[]
- if(roadSeat(w,id))return {roots,contacts}
+ if(roadSeat(w,id)||ridingBicycle(w,id))return {roots,contacts}
  const near=nearbyFixtures(w,p)
  for(const v of near.filter(searchable)){
   const state=w.geo!.changes[v.id]??{},rev=state.rev??0
@@ -68,7 +69,7 @@ export function adjacent(w:World,id:string){
    const road=roadCargoVehicle(w,b.id)??roadGloveVehicle(w,b.id)
    if(vehicleBayLocked(w,b.id)){contacts.push({id:b.id,rev:b.rev,label:b.label,ms:0,reason:road?'Автомобиль заперт · нужен ключ':'Фургон заперт · нужен ключ',...(road?{vehicle:true as const}:{})});continue}
    if(b.opened&&b.open)roots.push(b)
-   else contacts.push({id:b.id,rev:b.rev,label:b.label,ms:b.opened?250:b.searchMs!,...(road?{vehicle:true as const}:{})})
+   else contacts.push({id:b.id,rev:b.rev,label:b.label,ms:b.opened?250:b.searchMs!,...(road||b.id===bicycleCargo?{vehicle:true as const}:{})})
   }else if((b.kind==='ground'||b.kind==='remains')&&b.where&&b.contents.length&&inReach(w,id,b.where))roots.push(b)
  }
  if(armPain(p)>=45)for(const contact of contacts)if(!contact.break&&contact.ms)contact.ms=Math.round(contact.ms*1.35)

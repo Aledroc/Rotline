@@ -1,3 +1,4 @@
+import {bicycleBlocksPath,bicycleContains,ridingBicycle} from '../worldgen/bicycle-state.ts'
 import type {World} from '../sim.ts'
 import {clear,visible} from '../sim.ts'
 import {traversable,type Scene,type Position} from '../worldgen/scene.ts'
@@ -23,16 +24,16 @@ export function partySpawn(w:World,scene:Scene|undefined,friends:string[]):Party
  const living=indexes(w.mobs.filter(a=>a.hp>0)),occupied=indexes(Object.values(w.players).filter(a=>a.online&&!a.vital.deceased))
  const threat=(q:Position)=>living.some(around(q,partyThreatRadius),a=>sameDeck(a.p,q)&&distance(a.p,q)<=partyThreatRadius)
  const anchors=friends.flatMap(id=>{
-  const a=w.players[id];if(!a?.online||a.hp<=0||a.vital.deceased||a.vital.down||a.track||inAnyVehicle(w,id))return []
+  const a=w.players[id];if(!a?.online||a.hp<=0||a.vital.deceased||a.vital.down||a.track||inAnyVehicle(w,id)||ridingBicycle(w,id))return []
   const p={x:a.x,y:a.y,level:a.level??0}
   return [{p,threatened:threat(p)}]
  })
  const vehicles=w.roadVehicles??[],van=w.sites[1]
  const available=(q:Position)=>!threat(q)&&!occupied.some(around(q,.7),a=>sameDeck(a.p,q)&&distance(a.p,q)<.7)&&
-  !nearVanHull(w,q,.32)&&!vehicles.some(v=>roadHullContains(v,q)||roadDoorNear(v,q,.385))
+  !bicycleContains(w,q,.32)&&!nearVanHull(w,q,.32)&&!vehicles.some(v=>roadHullContains(v,q)||roadDoorNear(v,q,.385))
  const safe=(q:Position)=>available(q)&&clear(w,q)
  const geometry=(a:Position,b:Position)=>scene?traversable(scene,w,a,b,'walk'):visible(w,a,b,false)
- const vehiclePath=(a:Position,b:Position)=>!(!nearVanHull(w,a,.32)&&panelHitsHull({a,b},van,vanPhysics,.32))&&
+ const vehiclePath=(a:Position,b:Position)=>!bicycleBlocksPath(w,a,b)&&!(!nearVanHull(w,a,.32)&&panelHitsHull({a,b},van,vanPhysics,.32))&&
   !vehicles.some(v=>!roadHullContains(v,a)&&panelHitsHull({a,b},v,roadBounds(v),.32)||roadDoorBlocksMove(v,a,b,.32))
  const direct=(a:Position,b:Position)=>geometry(a,b)&&vehiclePath(a,b)
  const point=(p:Position,d:number,n:typeof directions[number]):Position=>({x:p.x+d*n.x,y:p.y+d*n.y,level:p.level})

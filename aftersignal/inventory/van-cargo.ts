@@ -1,3 +1,5 @@
+import {bicycleCargo,ridingBicycle} from '../worldgen/bicycle-state.ts'
+import {bicycleBayApproach} from '../worldgen/bicycle-control.ts'
 import {roadGloveVehicle,roadGlovePoint,closeRoadGlove} from './road-lock.ts'
 import {roadPrototype} from '../worldgen/road-vehicle-state.ts'
 import {roadCargoVehicle,roadCargoPoint,closeRoadCargo} from './road-cargo.ts'
@@ -12,6 +14,8 @@ import {setLid} from './climate.ts'
 /** Geographic access is reevaluated both at projection and at transaction
  * start/completion. No root contents or revisions are sent beyond reach. */
 export function vehicleBayApproach(w:World,id:string,key:string){
+ if(key===bicycleCargo)return bicycleBayApproach(w,id)
+ if(ridingBicycle(w,id))return false
  const v=roadCargoVehicle(w,key);if(v)return !!roadCargoPoint(w,id,v)
  const glove=roadGloveVehicle(w,key);if(glove)return !!roadGlovePoint(w,id,glove)
  if(key!=='van/trunk'&&key!=='van/glove')return false
@@ -23,6 +27,7 @@ export function vehicleBayApproach(w:World,id:string,key:string){
  return reachable&&visible(w,p,van,false)
 }
 export function vehicleBayLocked(w:World,key:string){
+ if(key===bicycleCargo)return false
  const v=roadCargoVehicle(w,key);if(v)return !!v.locked&&roadPrototype(v.kind).cargo.bedEnd===undefined
  const glove=roadGloveVehicle(w,key);if(glove)return !!glove.locked
  return vanLocked(w)
