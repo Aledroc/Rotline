@@ -1,3 +1,4 @@
+import {advanceCrateGrip,crateDoorwayFree,releaseCrateGrip} from './inventory/crate-carry.ts'
 import {beltPrompt,beltToken,advanceVehicleBelt,cancelBeltWork,beltExitReason,type SeatBelt,type SeatBeltWork} from './worldgen/vehicle-belts.ts'
 import {stopTowPairs} from './worldgen/towing.ts'
 import {towFollower,type TowRead} from './worldgen/tow-state.ts'
@@ -321,6 +322,7 @@ function chosenInteraction(w:World,id:string,token:unknown){
 export function interaction(w:World,id:string,options?:Option[]):(PrimaryTicket & {run:()=>unknown})|undefined{
  const p=w.players[id],van=w.sites[1]
  if(p.hp<=0||p.vital.drag)return
+ if(p.vital.crateGrip)return {context:contextId('crate-release',p.vital.crateGrip.root,p.vital.crateGrip.side),label:'Отпустить ящик',run:()=>releaseCrateGrip(w,id)}
  if(p.packing)return {context:contextId('cancel-inventory',p.packing.start,p.packing.label),label:'Прервать действие',run:()=>stopInventory(w,id)}
  if(p.job)return {context:contextId('cancel-room',p.job.subject,p.job.op,p.job.start,p.job.rev),label:'Прервать действие',run:()=>cancelRoomJob(w,p)}
  const occupant=roadInteraction(w,id)??vehicleInteraction(w,id,true)
@@ -345,7 +347,7 @@ export function interaction(w:World,id:string,options?:Option[]):(PrimaryTicket 
    }
    const open=isOpen(w,entry)
    return {context:contextId('portal',entry.id,open,w.geo.changes[entry.id]?.rev??0),label:open?'Закрыть дверь':'Открыть дверь',run:()=>{
-    if(isOpen(w,entry)!==open||open&&!doorwayFree(entry,[...Object.values(w.players),...w.mobs]))return
+    if(isOpen(w,entry)!==open||open&&(!doorwayFree(entry,[...Object.values(w.players),...w.mobs])||!crateDoorwayFree(w,entry)))return
     setOpen(w,entry,!open)
    }}
   }
@@ -418,7 +420,7 @@ export function matchesPrimaryContext(w:World,id:string,token:unknown){
 }
 export function canGive(w:World,from:string,to:string,item:string){
  const a=w.players[from],b=w.players[to]
- if(!a?.online||!b?.online||a===b||a.hp<=0||b.hp<=0||a.vital.job||b.vital.job||a.wake||b.wake||a.packing||b.packing||inAnyVehicle(w,from)||inAnyVehicle(w,to)||
+ if(!a?.online||!b?.online||a===b||a.hp<=0||b.hp<=0||a.vital.crateGrip||b.vital.crateGrip||a.vital.job||b.vital.job||a.wake||b.wake||a.packing||b.packing||inAnyVehicle(w,from)||inAnyVehicle(w,to)||
  !(a.bag[item]>0)||dist(a,b)>2.5||!visible(w,a,b,false))return false
  if(['ranged_01','ammo_01','ammo_08'].includes(item)&&(a.reloading||a.progress||item==='ranged_01'&&(a.inserted||a.ammo)))return false
  if(['clinic_05','clinic_06','clinic_12'].includes(item))return false
@@ -444,7 +446,7 @@ export function answer(w:World,id:string,serial:number,accept:boolean){
 export function bed(w:World){return sceneOf(w)?.map.cot??{x:w.sites[0].x+3,y:w.sites[0].y+3}}
 export function canSleep(w:World,p:Hero){
  const portable=bedAt(w,p),site=portable?!rescueBedReserved(w,portable.id)&&dist(p,portable)<=.4&&!Object.values(w.players).some(other=>other!==p&&other.online&&other.wake>0&&bedAt(w,other)?.id===portable.id)&&(sheltered(w,p)||conditions(w).rain<.35):withinReach(w,p,bed(w),2.4)||!!usableBed(w,p)||!!tentAt(w,p)
- return p.hp>0&&!p.vital.drag&&site&&!p.body.some(b=>b.loss)&&p.food>5&&p.water>5&&
+ return p.hp>0&&!p.vital.drag&&!p.vital.crateGrip&&site&&!p.body.some(b=>b.loss)&&p.food>5&&p.water>5&&
  !w.mobs.some(z=>dist(z,p)<10&&visible(w,z,p))&&!w.campaign.carrier
 }
 export function beginSleep(w:World,id:string){const p=w.players[id];if(!p||!canSleep(w,p))return false;p.wake=w.t+4*hour;return true}
@@ -454,6 +456,7 @@ export function action(w:World,id:string,key:string,aim:Point,head=false,zone?:H
  // Recheck after the inventory's authoritative normalization, before a
  // key can cancel a job or execute any newly available primary.
  if(key==='KeyE'&&expectedContext!==undefined&&!matchesPrimaryContext(w,id,expectedContext))return false
+ if(p.vital.crateGrip){if(key==='Escape'||key==='KeyE')releaseCrateGrip(w,id);return}
  // Passengers read the map, but cannot move, shoot, loot or operate the
  // roadside world through the closed cabin. E is the sole boarding exit.
  if(passengerSeat(w,id)!==undefined||roadSeat(w,id)){
@@ -823,19 +826,21 @@ export function tick(w:World,inputs:Map<string,Input>,detail?:SimDetail){
  const ratio=p.carry.massG/p.carry.comfortG
  p.motion.quiet=!passenger&&!!d.quiet
  if(passenger){p.aiming=false;p.motion.pace=0}
+ if(p.vital.crateGrip)p.aiming=false
  const sprint=footSprintGate(p,d,ratio,leg,p.aiming)&&!car&&!passenger&&canSprint(p,w.t)
  const speed=footMotionSpeed(p,d,sprint,ratio,leg,w.t,cfg.walk,cfg.run)
  const {x,y}=p
  const playerMoveStart=detail?performance.now():0,vehicleMoveRev=detail&&car?w.store?.rev??0:0
  // move() itself immediately returns for zero input; do not scan the mob
  // list for a possible locked grasp unless movement can actually occur.
- if(road?.seat===0){
+ if(p.vital.crateGrip)advanceCrateGrip(w,id,d,speed)
+ else if(road?.seat===0){
   if(held(w,id))parkRoad(road.vehicle);else driveRoad(w,id,road.vehicle,d,d.tiles,cfg.hz)
  }else if(car&&w.geo){
   if(d.x||d.y||w.sites[1].speed){if(held(w,id))parkVan(w);else driveVan(w,id,d,d.tiles,cfg.drive,cfg.hz)}
  }else if(!passenger&&(d.x||d.y)&&!held(w,id))move(w,p,d,car?cfg.drive:speed,car,d.tiles,p.carry.cart)
  const moving=!car&&!passenger&&(p.x!==x||p.y!==y)
- if(!passenger)trackProgress(w,id,x,y,car,sprint,d.slow)
+ if(!passenger)trackProgress(w,id,x,y,car,sprint,d.slow&&!p.vital.crateGrip)
  if(detail){detail.playerMove+=performance.now()-playerMoveStart;if(car)detail.ledgerVehicleMoveRevAdds+=(w.store?.rev??0)-vehicleMoveRev}
  if(p.aiming&&!p.swing&&!p.push&&!car){
   p.weaponYaw=turnToward(p.weaponYaw??p.motion.yaw,p.aimYaw??p.motion.yaw,weaponTurnStep)

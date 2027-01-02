@@ -1,3 +1,4 @@
+import {crateReserved} from './crate-carry.ts'
 import {solarView} from './solar-panel.ts'
 import {claimView} from './base-claim-state.ts'
 import {cargoRepairView} from './cargo-damage-service.ts'
@@ -60,7 +61,7 @@ export function adjacent(w:World,id:string){
   }
  }
  for(const b of Object.values(s.roots)){
-  if(b.unavailable||b.owner)continue
+  if(b.unavailable||b.owner||crateReserved(w,b.id))continue
   if(b.kind==='market'&&inReach(w,id,w.sites[2])){roots.push(b);continue}
   if(b.kind==='vehicle'&&vehicleBayApproach(w,id,b.id)){
    const road=roadCargoVehicle(w,b.id)??roadGloveVehicle(w,b.id)

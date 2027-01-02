@@ -1,3 +1,4 @@
+import {crateLook,resetCrateProjection,rememberCrateProjection} from './crate-carry.ts'
 import {solarLook} from './solar-panel.ts'
 import {roadGloveVehicle,physicalRoadKey} from './road-lock.ts'
 import {roadCargoVehicle} from './road-cargo.ts'
@@ -5,7 +6,7 @@ import {isBedBase} from './bedding-shape.ts'
 import {freeHands} from '../survival/model.ts'
 import {capacityOf} from '../characters/growth.ts'
 import type {World} from '../sim.ts'
-import type {Ledger,Root,RootKind,Thing} from './model.ts'
+import type {Ledger,Root,RootKind,Thing,GroundItem} from './model.ts'
 import {definition,catalog,fuelTypes} from './catalog.ts'
 import {addRoot,children,inside,issue,load,move,personalRoots,pickupHands,rootOf,fluid,consume,touch,item} from './ledger.ts'
 import type {Position} from '../worldgen/scene.ts'
@@ -32,10 +33,10 @@ export function ground(s:Ledger,p:Position,label='На земле'){
  return found??addRoot(s,'g/'+(++s.serial).toString(36),'ground',label,{where})
 }
 export function rollDrops(w:World){
- const s=w.store!
+ const s=w.store!;resetCrateProjection(w)
  w.drops=Object.values(s.roots).filter(r=>r.kind==='ground'&&r.where&&r.contents.length).map(b=>{
   const rows=children(s,b),v=rows.find(x=>x.definitionId==='carry_12')??s.items[b.contents[0]]
-  return {...b.where!,id:b.id,definitionId:v.definitionId,count:b.contents.length,...(v.meal?{meal:v.meal}:{}),...(v.storage?{storage:{...v.storage,filled:!!v.contents.length}}:{}),...(b.tentYaw!==undefined?{tentYaw:b.tentYaw}:{}),...(b.bedYaw!==undefined&&isBedBase(v.definitionId)?{bedding:{kind:v.definitionId,yaw:b.bedYaw,blanket:rows.some(x=>x.definitionId==='camp_14'),pillow:rows.some(x=>x.definitionId==='home_02')}}:{}),...(b.solar?{solar:solarLook(w,b,v)}:{}),...(b.rain?{rain:Math.ceil((v.fluid?.ml??0)/definition(v.definitionId).liquidMl*10),...(b.rain.yaw!==undefined?{rainYaw:b.rain.yaw,rainClog:Math.round((v.rainFrame?.dirt??0)/10)}:{})}:{}),...(v.definitionId==='carry_12'?{cart:true}:{})}
+  const crate=crateLook(w,b,v),drop:GroundItem={...b.where!,id:b.id,definitionId:v.definitionId,count:b.contents.length,...(crate?{crate}:{}),...(v.meal?{meal:v.meal}:{}),...(v.storage?{storage:{...v.storage,filled:!!v.contents.length}}:{}),...(b.tentYaw!==undefined?{tentYaw:b.tentYaw}:{}),...(b.bedYaw!==undefined&&isBedBase(v.definitionId)?{bedding:{kind:v.definitionId,yaw:b.bedYaw,blanket:rows.some(x=>x.definitionId==='camp_14'),pillow:rows.some(x=>x.definitionId==='home_02')}}:{}),...(b.solar?{solar:solarLook(w,b,v)}:{}),...(b.rain?{rain:Math.ceil((v.fluid?.ml??0)/definition(v.definitionId).liquidMl*10),...(b.rain.yaw!==undefined?{rainYaw:b.rain.yaw,rainClog:Math.round((v.rainFrame?.dirt??0)/10)}:{})}:{}),...(v.definitionId==='carry_12'?{cart:true}:{})};rememberCrateProjection(w,drop);return drop
  })
 }
 const tracked=['auto_01','power_05','clinic_05','clinic_06','clinic_12','drink_01','pantry_07','med_01','tools_04']
@@ -75,8 +76,8 @@ export function refresh(w:World,id:string){
  const support=s.roots['p/'+id+'/reloadhand'],mag=support?children(s,support)[0]:undefined
  const outfit=children(s,personal(s,id,'body'))
  p.clothing=Object.fromEntries(outfit.map(v=>[v.slot,v.definitionId]))
- const carry:Hero['carry']={massG:load(s,id),comfortG:capacityOf(p),
-  hands:held.reduce((n,v)=>n+pickupHands(v)-(mag&&v.id===p.gunId&&pickupHands(v)===2?1:0),cart?1:0)+Number(!!mag),packed:true}
+ const carry:Hero['carry']={massG:load(s,id)+(p.vital.crateGrip?.shareG??0),comfortG:capacityOf(p),
+  hands:(p.vital.crateGrip?2:0)+held.reduce((n,v)=>n+pickupHands(v)-(mag&&v.id===p.gunId&&pickupHands(v)===2?1:0),cart?1:0)+Number(!!mag),packed:true}
  if(cart){carry.cart=true;carry.cartCondition=cart.durability}
  if(held[0])carry.held=held[0].definitionId
  if(mag)carry.support=mag.definitionId

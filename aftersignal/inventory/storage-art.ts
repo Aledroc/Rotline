@@ -1,9 +1,10 @@
+import {crateRaised} from './crate-carry.ts'
 import type {GroundItem} from './model.ts'
 /** World-metre furniture art in the native isometric scene; no floor icon
  * enlarged into furniture. Faces are depth sorted for all camera rotations. */
 export function paintStorage(c:CanvasRenderingContext2D,v:GroundItem,xy:(x:number,y:number,h?:number)=>number[]){
  const s=v.storage;if(!s)return
- const point=(x:number,y:number,z=0)=>xy(v.x+x*Math.cos(s.yaw)-y*Math.sin(s.yaw),v.y+x*Math.sin(s.yaw)+y*Math.cos(s.yaw),z)
+ const lift=s.kind==='crate'?crateRaised(v):0,ground=(x:number,y:number,z=0)=>xy(v.x+x*Math.cos(s.yaw)-y*Math.sin(s.yaw),v.y+x*Math.sin(s.yaw)+y*Math.cos(s.yaw),z),point=(x:number,y:number,z=0)=>ground(x,y,z+lift)
  type P=number[]
  const poly=(fill:string,pts:P[],stroke='#302d25')=>{c.beginPath();pts.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.closePath();c.fillStyle=fill;c.fill();c.strokeStyle=stroke;c.lineWidth=1.05;c.stroke()}
  const stroke=(col:string,a:P,b:P)=>{c.beginPath();c.moveTo(a[0],a[1]);c.lineTo(b[0],b[1]);c.strokeStyle=col;c.lineWidth=.75;c.stroke()}
@@ -18,7 +19,7 @@ export function paintStorage(c:CanvasRenderingContext2D,v:GroundItem,xy:(x:numbe
   const l=.34,b=.205,h=.36
   // Low shadow, lower body and open inner well. Real stock presence changes
   // the well silhouette without leaking item identities to distant viewers.
-  poly('#17272470',[point(-l-.06,-b-.06),point(l+.07,-b-.03),point(l+.07,b+.07),point(-l-.03,b+.07)],'#17272444')
+  poly('#17272470',[ground(-l-.06,-b-.06),ground(l+.07,-b-.03),ground(l+.07,b+.07),ground(-l-.03,b+.07)],'#17272444')
   prism(0,0,l,b,0,h,['#69513b','#826344','#b09770'])
   poly('#382e23',[point(-l+.045,-b+.04,h+.003),point(l-.045,-b+.04,h+.003),point(l-.045,b-.04,h+.003),point(-l+.045,b-.04,h+.003)])
   if(s.filled){

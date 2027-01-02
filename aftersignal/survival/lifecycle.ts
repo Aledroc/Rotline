@@ -1,3 +1,4 @@
+import {releaseCrateGrip} from '../inventory/crate-carry.ts'
 import {clearVehicleBelt} from '../worldgen/vehicle-belts.ts'
 import {leaveRoad} from '../worldgen/road-control.ts'
 import {inVan} from '../worldgen/van-seats.ts'
@@ -38,7 +39,7 @@ export function releaseDrag(w:World,p:Hero){
  delete p.vital.drag
 }
 export function disconnect(w:World,id:string){
- const p=w.players[id]
+ const p=w.players[id];releaseCrateGrip(w,id)
  if(inVan(w,id))leaveVan(w,id,true)
  leaveRoad(w,id,true)
  clearVehicleBelt(w,id)

@@ -43,6 +43,7 @@ export function urgent(p:Hero){
 export function available(w:World,id:string,who=id,zone=1):Option[]{
  const p=w.players[id],q=w.players[who],options:Option[]=[],s=w.store!
  if(!p?.online||p.vital.deceased||!q||!canSee(w,p,q)||!Number.isInteger(zone)||!q.body[zone])return options
+ if(p.vital.crateGrip||q.vital.crateGrip)return [{key:'crate-denied/'+who+'/'+zone,op:'treat',title:'Первая помощь',ms:0,reason:'Сначала поставьте ящик'}]
  const gate=cabinAidGate(w,id,who)
  if(gate&&'reason' in gate)return [{key:'cabin-denied/'+who+'/'+zone,op:'treat',title:'Первая помощь в салоне',ms:0,reason:gate.reason}]
  const cabin=gate&&'cabin' in gate?gate.cabin:undefined
@@ -170,7 +171,7 @@ export function startAid(w:World,id:string,who:string,zone:number,key:string){
  if(!p?.online||!Object.hasOwn(w.players,who)||typeof key!=='string')return false
  if(who===id&&key.startsWith('decline:'))return declineAid(w,id,key)
  const b=p.vital
- if(b.job||p.job||p.packing||p.reloading||p.clearJam||p.cycleWeapon||p.singleLoad||p.longReload||p.magPrep||p.push||p.swing||p.wake){notify(w,id,'BUSY');return false}
+ if(b.crateGrip||w.players[who]?.vital.crateGrip||b.job||p.job||p.packing||p.reloading||p.clearJam||p.cycleWeapon||p.singleLoad||p.longReload||p.magPrep||p.push||p.swing||p.wake){notify(w,id,'BUSY');return false}
  const gate=cabinAidGate(w,id,who);if(gate&&'reason' in gate){notify(w,id,gate.reason);return false}
  const cabin=gate&&'cabin' in gate?gate.cabin:undefined
  const q=w.players[who]

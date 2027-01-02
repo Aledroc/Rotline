@@ -1,3 +1,4 @@
+import type {CrateLook} from './crate-carry.ts'
 import type {BaseClaim,BaseClaimsView} from './base-claim-state.ts'
 import type {MarketQuote} from './market-price.ts'
 import type {CargoRepairView} from './cargo-damage-service.ts'
@@ -93,7 +94,7 @@ export type Equipment={
  weaponLoad?:{start:number,until:number,kind:'round'|'clip'|'magazine'|'packing'},
  clearJam?:{gun:string,until:number,hp:number},cycleWeapon?:{gun:string,until:number,hp:number},weaponCycle?:'needed'|'cycling',weaponFault?:'jammed'|'clearing'|'broken',weaponDef?:string,weaponAmmo?:string,weaponSpread?:number,weaponReserve?:number
 }
-export type GroundItem=Position & {id:string,definitionId:string,count:number,cart?:boolean,meal?:'stew',storage?:StorageMount & {filled:boolean},rain?:number,rainYaw?:number,rainClog?:number,solar?:SolarLook,tentYaw?:number,bedding?:BedLook}
+export type GroundItem=Position & {id:string,definitionId:string,count:number,cart?:boolean,meal?:'stew',storage?:StorageMount & {filled:boolean},crate?:CrateLook,rain?:number,rainYaw?:number,rainClog?:number,solar?:SolarLook,tentYaw?:number,bedding?:BedLook}
 export type InventoryView={
  sizes:Record<string,{massG:number,volumeMl:number,useMs?:number,info?:string[]}>,rev:number,roots:Root[],items:Thing[],near:GroundItem[],carry:Carry,personal:string[],money:number,
  quotes?:Record<string,MarketQuote>,trader?:number,baseClaims?:BaseClaimsView,solarDeploy?:boolean,

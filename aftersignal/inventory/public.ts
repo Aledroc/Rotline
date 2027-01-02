@@ -63,9 +63,9 @@ export function commonState(w:World,groupOwnerRoots=true){
   const weaponAmmo=weaponSpec?.round,weaponSpread=weaponSpec?accuracy(p,weaponSpec.spread):undefined
   const mag=weaponSpec&&magazineSpec(weaponSpec.mag)
   const weaponReserve=mag&&store?(p.bag[mag.round]??0)+owned(store,k,weaponSpec!.mag,rootsFor(k)).reduce((n,v)=>n+(v.magRounds??0),0):undefined
-  const {exposures,jumps,drain,waterSampleTicks,down,job,syndrome,...status}=vital
+  const {exposures,jumps,drain,waterSampleTicks,down,job,syndrome,crateGrip,...status}=vital
   const symptom=syndrome&&w.t>=syndrome.symptoms?syndrome:undefined
-  const health={...status,syndrome:symptom,down:down?{at:down.at,until:down.until,signal:down.signal}:undefined,
+  const health={...status,...(crateGrip?{crateGrip}:{}),syndrome:symptom,down:down?{at:down.at,until:down.until,signal:down.signal}:undefined,
    job:job?{label:job.label,start:job.start,until:job.until}:undefined}
   return [k,{...hero,weaponLoad:singleLoad?{start:singleLoad.start,until:singleLoad.until,kind:singleLoad.kind}:longReload?{start:longReload.start,until:longReload.until,kind:'magazine'}:magPrep?{start:magPrep.start,until:magPrep.until,kind:'packing'}:undefined,weaponFault,weaponCycle,weaponDef,weaponAmmo,weaponSpread,weaponReserve,swing:swing?{start:swing.start,windup:swing.windup,duration:swing.duration,angle:swing.angle,weaponDef:store?.items[swing.weapon]?.definitionId}:undefined,clothing:down?.loadout.clothing??p.clothing,vital:health,
    body:body.map(({contaminated,healedAt,recovery,...z})=>z),
