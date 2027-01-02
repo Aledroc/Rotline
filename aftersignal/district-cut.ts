@@ -1,4 +1,4 @@
-import {axis,leftNormal,offset,inShape,inRing,lerp,edges,turn,clearance,orientedBox,xy as pairPoint,type Pair,type Shape} from './worldgen/shape.ts'
+import {axis,leftNormal,offset,inShape,inRing,lerp,edges,turn,clearance,orientedBox,outlinePath,xy as pairPoint,type Pair,type Shape} from './worldgen/shape.ts'
 import type {XY} from './worldgen/spatial.ts'
 import type {Plan,Piece} from './worldgen/scene.ts'
 import type {ExteriorLayer} from './district-stack.ts'
@@ -84,14 +84,34 @@ export function occupiedSilhouetteOverlap(shape:Shape,occupied:Shape,project:Pro
  return false
 }
 
-/** The old late faded-neighbor pass is useful context outside the occupied
- * authored floor, but may not overlay its actual walkable floor silhouette.
- * Clip only that pass, preserving courtyard holes and edge antialiasing.
- * Caller saves/restores the same context; no geometry or visibility change. */
-export function clipOutsideOccupiedFloor(c:CanvasRenderingContext2D,shape:Shape,project:Project){
- c.beginPath();c.rect(0,0,c.canvas.width,c.canvas.height)
- for(const ring of shape){for(const [i,[x,y]] of ring.entries()){const [u,v]=project(x,y,0);if(i)c.lineTo(u,v);else c.moveTo(u,v)}c.closePath()}
- c.clip('evenodd')
+/** Restore only the actual authored floor (never its courtyard holes). */
+export function clipOccupiedFloor(c:CanvasRenderingContext2D,shape:Shape,project:Project){
+ outlinePath(c,shape,(x,y)=>project(x,y,0));c.clip('evenodd')
+}
+const occupiedFloorScratch=new WeakMap<CanvasRenderingContext2D,HTMLCanvasElement>()
+/** Preserve the exact old outside alpha compositing. Clipping the *faded*
+ * draw globally changes low-bit rounding even outside the mask in native
+ * Canvas implementations; a new scratch-composited single-storey façade
+ * also changes its old per-primitive blend. Save the already opaque native
+ * ground/floor only inside the viewport-clipped AABB, run the exact old
+ * late pass, restore only actual floor rings. One bounded reusable buffer,
+ * no readback, no new geometry, no copy if the old fade pass is absent. */
+export function protectOccupiedFloor(c:CanvasRenderingContext2D,shape:Shape,project:Project,b:ScreenBounds,paint:()=>void){
+ const {width:W,height:H}=c.canvas,left=Math.max(0,Math.floor(b.left)-2),right=Math.min(W,Math.ceil(b.right)+2),top=Math.max(0,Math.floor(b.top)-2),bottom=Math.min(H,Math.ceil(b.bottom)+2)
+ const width=right-left,height=bottom-top
+ if(!(width>0&&height>0&&Number.isFinite(width+height))){paint();return}
+ let image=occupiedFloorScratch.get(c)
+ if(!image){image=document.createElement('canvas');occupiedFloorScratch.set(c,image)}
+ // Grow in small buckets and retain only within the current real viewport.
+ const bucket=(size:number,prior:number,max:number)=>Math.min(max,Math.max(prior<=max?prior:0,Math.ceil(size/64)*64))
+ const iw=bucket(width,image.width,W),ih=bucket(height,image.height,H)
+ if(image.width!==iw)image.width=iw
+ if(image.height!==ih)image.height=ih
+ const ctx=image.getContext('2d')
+ if(!ctx){paint();return}
+ ctx.save();ctx.resetTransform();ctx.globalAlpha=1;ctx.globalCompositeOperation='copy';ctx.drawImage(c.canvas,left,top,width,height,0,0,width,height);ctx.restore()
+ paint()
+ c.save();clipOccupiedFloor(c,shape,project);c.globalAlpha=1;c.globalCompositeOperation='copy';c.drawImage(image,0,0,width,height,left,top,width,height);c.restore()
 }
 
 /** Painter depth must come from the projected ground silhouette, not roof
