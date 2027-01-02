@@ -3,16 +3,18 @@
  * position or gameplay effects. Bounded replay/reconciliation on authority. */
 import type {MotionPoint} from './local-prediction.ts'
 import type {VisualMotion} from './visual-history.ts'
-export const continuousHorizonMs=750,continuousLead=2.7
+export const continuousHorizonMs=750,continuousLead=2.7,pendingGraspHorizonMs=100,pendingGraspLead=.45
 const quantum=50,queueMax=128,correctionRate=1.5,maxSpeed=6
 export type FootControl={x:number,y:number,run:boolean,slow:boolean,quiet:boolean,aiming?:boolean}
 export type FootPose=MotionPoint&{motion:VisualMotion}
-type Authority={point:MotionPoint,tick:number,ack?:number,serial:number,life:number,topology:string,eligible:boolean,motion:VisualMotion}
+type Authority={point:MotionPoint,tick:number,ack?:number,serial:number,life:number,topology:string,eligible:boolean,motion:VisualMotion,pendingGrasp?:string}
 type Command={seq:number,at:number,control?:FootControl}
 type Advance=(point:MotionPoint,control:FootControl,ms:number)=>(MotionPoint&{sprint?:boolean})|undefined
 type Guard=(a:MotionPoint,b:MotionPoint)=>boolean
 type Basis={meta:Authority,received:number,at:number,point:MotionPoint,control:FootControl,cursor:number}
 const neutral:FootControl={x:0,y:0,run:false,slow:false,quiet:false}
+const horizon=(a:Authority)=>a.pendingGrasp?pendingGraspHorizonMs:continuousHorizonMs
+const maxLead=(a:Authority)=>a.pendingGrasp?pendingGraspLead:continuousLead
 const moving=(d?:FootControl)=>!!(d&&(d.x||d.y))
 const same=(a?:FootControl,b?:FootControl)=>a===b||!!(a&&b&&a.x===b.x&&a.y===b.y&&a.run===b.run&&a.slow===b.slow&&a.quiet===b.quiet&&!!a.aiming===!!b.aiming)
 const distance=(a:MotionPoint,b:MotionPoint)=>Math.hypot(a.x-b.x,a.y-b.y)
@@ -68,27 +70,27 @@ export function continuousPrediction(){
   if(lastAck<fence||now<cooldown||!meta.eligible||!validSurface(meta.point)||!Number.isSafeInteger(meta.point.level??0)||
     !Number.isFinite(meta.point.x)||!Number.isFinite(meta.point.y)||![yaw,step,pace,crouch].every(Number.isFinite)||queue.some(q=>!q.control)){invalidate();return}
   const continuous=!!prior&&meta.tick>prior.tick&&meta.serial===prior.serial&&meta.life===prior.life&&meta.topology===prior.topology&&
-   sameSurface(meta.point,prior.point)&&prior.eligible&&
+   sameSurface(meta.point,prior.point)&&prior.eligible&&meta.pendingGrasp===prior.pendingGrasp&&
    distance(meta.point,prior.point)<=maxSpeed*(meta.tick-prior.tick)/20+.35
   if(!continuous){shown=undefined;shownAt=-Infinity;offset={x:0,y:0}}
   // Only replay unacknowledged control EDGES after the known authoritative
   // state; repeated identical heartbeat commands never create extra steps.
   let start=now,control=ackControl
   if(continuous)for(const q of queue)if(!same(control,q.control)){start=Math.min(start,q.at);control=q.control!}
-  start=Math.max(now-continuousHorizonMs,start)
+  start=Math.max(now-horizon(meta),start)
   const initial=continuous?ackControl:held??ackControl
   basis={meta:previous,received:now,at:start,point:pointCopy(meta.point),control:initial,cursor:continuous?lastAck:lastSeq}
   rebase=true
  }
  function active(now:number){
-  return !!basis&&now>=basis.received&&now<=basis.received+continuousHorizonMs+250&&(now<=basis.received+continuousHorizonMs&&moving(held)||Math.hypot(offset.x,offset.y)>.002||!!shown?.motion.pace)
+  return !!basis&&now>=basis.received&&now<=basis.received+horizon(basis.meta)+250&&(now<=basis.received+horizon(basis.meta)&&moving(held)||Math.hypot(offset.x,offset.y)>.002||!!shown?.motion.pace)
  }
  function pose(now:number,advance:Advance,guard:Guard):FootPose|undefined{
   const b=basis
   if(!b||now<b.received||queue.some(q=>!q.control))return
   if(cachedAt===now)return cached
   cachedAt=now;cached=undefined
-  const until=Math.min(now,b.received+continuousHorizonMs)
+  const until=Math.min(now,b.received+horizon(b.meta)),lead=maxLead(b.meta)
   let moved=0,sprinted=false
   function integrate(end:number){
    const stop=Math.max(b!.at,Math.min(end,until))
@@ -96,10 +98,15 @@ export function continuousPrediction(){
     const dt=Math.min(quantum,stop-b!.at)
     if(moving(b!.control)){
      const next=advance(b!.point,b!.control,dt)
-     if(!next||!sameSurface(next,b!.meta.point)||distance(b!.meta.point,next)>continuousLead+.0001)return false
-     const segment=distance(b!.point,next)
-     if(segment>0)sprinted=next.sprint??segment/dt*1000>4.5
-     moved+=segment;b!.point=pointCopy(next)
+     if(!next||!sameSurface(next,b!.meta.point))return false
+     // The short *public pending* budget is a legal stop, not an assumed
+     // release or a snap across the attacker when reaching its small cap.
+     if(distance(b!.meta.point,next)>lead+.0001){if(!b!.meta.pendingGrasp)return false}
+     else {
+      const segment=distance(b!.point,next)
+      if(segment>0)sprinted=next.sprint??segment/dt*1000>4.5
+      moved+=segment;b!.point=pointCopy(next)
+     }
     }
     b!.at+=dt
    }
@@ -120,7 +127,7 @@ export function continuousPrediction(){
   if(error){const scale=Math.max(0,1-correctionRate*elapsed/1000/error);offset.x*=scale;offset.y*=scale}
   let next={...b.point,x:b.point.x+offset.x,y:b.point.y+offset.y}
   const ahead=distance(b.meta.point,next)
-  if(ahead>continuousLead){const scale=continuousLead/ahead;next={...next,x:b.meta.point.x+(next.x-b.meta.point.x)*scale,y:b.meta.point.y+(next.y-b.meta.point.y)*scale}}
+  if(ahead>lead){const scale=lead/ahead;next={...next,x:b.meta.point.x+(next.x-b.meta.point.x)*scale,y:b.meta.point.y+(next.y-b.meta.point.y)*scale}}
   if(shown){
    // A delayed rAF cannot create a single long visual teleport.
    const d=distance(shown,next),limit=(maxSpeed+correctionRate)*elapsed/1000+.005
@@ -129,8 +136,8 @@ export function continuousPrediction(){
     // If the authority is now separated by real geometry, never lerp through
     // it. Prefer one legal local step, otherwise stop or reset to authority.
     const fallback=moving(held)&&elapsed>0?advance(shown,held!,Math.min(quantum,elapsed)):shown
-    if(fallback&&sameSurface(fallback,b.meta.point)&&distance(b.meta.point,fallback)<=continuousLead&&guard(shown,fallback))next=fallback
-    else if(distance(b.meta.point,shown)<=continuousLead&&guard(shown,shown))next=shown
+    if(fallback&&sameSurface(fallback,b.meta.point)&&distance(b.meta.point,fallback)<=lead&&guard(shown,fallback))next=fallback
+    else if(distance(b.meta.point,shown)<=lead&&guard(shown,shown))next=shown
     else {invalidate();return}
    }
   }else if(!guard(b.meta.point,next)&&distance(b.meta.point,next)>.001){next={...b.meta.point}}
