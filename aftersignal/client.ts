@@ -1231,7 +1231,7 @@ function drawFrame(updateHud:boolean){
   const clipped=clipVehicleBehindExteriors(c,vehicleOccluders,xy,{x:vx,y:vy,frontDepth:xy(front.x,front.y)[1]},k)
   const occupants=Object.fromEntries(roadSeats(v).flatMap((key,seat)=>{const a=w.players[key];return a?.online&&!a.vital.deceased?[[seat,{look:a.profile.look,clothing:a.clothing,...(beltedAt(w,key,v.id,seat)?{belt:roadPrototype(v.kind).seats[seat].windowSide}:{})}]]:[]}))
   if(roadContext?.car===v&&localRoadPose)localRoadPainted=true
-  vehicleActorArt.paint(c,localDepth,g=>paintRoadVehicle(g,vx,vy,k,angle,v.kind,{yaw,powered:roadRunning(v),condition:v.condition,cargoBlocked:v.cargoBlocked,rearFolded:!!v.rearFolded,cargoOpen:!!v.cargoOpen,serviceOpen:!!v.serviceOpen,wheelLooks:v.wheelLooks,radiatorFault:!!v.cooling?.radiatorFault,oilFilterFault:!!v.oil?.filterFault,windows:v.windows,frontGlass:v.frontGlass,rearGlass:v.rearGlass,headlights,openDoors:v.openDoors,steer:steerArt.look(v.id),occupants}))
+  vehicleActorArt.paint(c,localDepth,g=>paintRoadVehicle(g,vx,vy,k,angle,v.kind,{yaw,powered:roadRunning(v),condition:v.condition,bodyMudBand:v.bodyMudBand,cargoBlocked:v.cargoBlocked,rearFolded:!!v.rearFolded,cargoOpen:!!v.cargoOpen,serviceOpen:!!v.serviceOpen,wheelLooks:v.wheelLooks,radiatorFault:!!v.cooling?.radiatorFault,oilFilterFault:!!v.oil?.filterFault,windows:v.windows,frontGlass:v.frontGlass,rearGlass:v.rearGlass,headlights,openDoors:v.openDoors,steer:steerArt.look(v.id),occupants}))
   // Translucent steam is not part of the physical vehicle/body mask. Keep
   // the existing actual exterior clip and native depth queue in force.
   const steam=roadSteamAmount(v.cooling)
@@ -1257,7 +1257,7 @@ function drawFrame(updateHud:boolean){
  c.save()
  const clipped=clipVehicleBehindExteriors(c,vehicleOccluders,xy,{x:vx,y:vy,frontDepth:xy(front.x,front.y)[1]},k)
  const occupants=Object.fromEntries(([0,1,2] as VanSeat[]).flatMap(seat=>{const actor=w.players[seatOccupant(w,seat)];return actor?.online&&!actor.vital.deceased?[[seat,{look:actor.profile.look,clothing:actor.clothing,...(beltedAt(w,seatOccupant(w,seat),'van',seat)?{belt:(seat===1?-1:1) as -1|1}:{})}]]:[]}))
- vehicleActorArt.paint(c,localDepth,g=>paintVehicle(g,vx,vy,k,angle,{powered:w.fixed,yaw,headlights:vanLightRead,cargoBlocked:w.vehicleStatus?.cargoBlocked,cargoOpen:w.vehicleStatus?.cargoOpen,hoodOpen:w.vehicleStatus?.hoodOpen,frontBody:w.vehicleStatus?.frontBody,windows:w.vehicleStatus?.windows,wheelLooks:w.vehicleStatus?.wheelLooks,steer:steerArt.look('van'),occupants}))
+ vehicleActorArt.paint(c,localDepth,g=>paintVehicle(g,vx,vy,k,angle,{powered:w.fixed,yaw,headlights:vanLightRead,cargoBlocked:w.vehicleStatus?.cargoBlocked,cargoOpen:w.vehicleStatus?.cargoOpen,hoodOpen:w.vehicleStatus?.hoodOpen,frontBody:w.vehicleStatus?.frontBody,bodyMudBand:w.vehicleStatus?.bodyMudBand,windows:w.vehicleStatus?.windows,wheelLooks:w.vehicleStatus?.wheelLooks,steer:steerArt.look('van'),occupants}))
  const steam=vanSteamAmount(w.vehicleStatus)
  if(steam){const count=paintVehicleSteam(c,vx,vy,k,'van',yaw,angle,!!w.vehicleStatus?.hoodOpen,steam,pictureAt/1000,'van')
   if(profile&&count){performance.mark('rotline.coolingSteam',{detail:{id:'van',kind:'van',amount:steam,count,tick:w.t,bodyHidden:clipped.hidesBody,angle}});if(performance.getEntriesByName('rotline.coolingSteam').length>3000)performance.clearMarks('rotline.coolingSteam')}

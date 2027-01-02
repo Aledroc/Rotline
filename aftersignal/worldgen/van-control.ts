@@ -1,3 +1,5 @@
+import {advanceBodyMud} from './vehicle-mud.ts'
+import {conditions} from '../survival/conditions.ts'
 import {impactCargoRear} from '../inventory/cargo-damage.ts'
 import {clearVehicleBelt,beltExitReason} from './vehicle-belts.ts'
 import {solidOccupantLoss,vehicleOccupantLoss,impactOccupants} from './vehicle-occupant-impact.ts'
@@ -68,7 +70,7 @@ export function driveVan(w:World,id:string,d:Point&{resist?:boolean},tiles:Regio
  if(!p||w.driver!==id)return
  if(!scene||liftedVehicle(w)||towFollower(w,'van')||!vanHasFuel(w)||vanHeatLocked(w)||electricalStalled(w)||oilStalled(w)||vanFeedStalled(w)){parkVan(w);return}
  const tow=beginTowMotion(w,'van',id,tiles,hz);if(towLeader(w,'van')&&!tow){parkVan(w);return}if(tow&&!tow.ready){parkVan(w);tow.finish(0);return}
- const load=vanPayload(w),shocks=w.store?.van.shocks,rough=roughVehicleSurface(scene,van),traction=vehicleTraction(w,scene,van),handling=suspensionHandling(load,shocks?.min??100,rough),start={x:van.x,y:van.y}
+ const load=vanPayload(w),shocks=w.store?.van.shocks,rough=roughVehicleSurface(scene,van),traction=vehicleTraction(w,scene,van),handling=suspensionHandling(load,shocks?.min??100,rough),start=position(van)
  let impact=0,occupantLoss=0,frontSolid=false,rearSolid=false,tyreImpact:VanPose|undefined
  const collided=(speed:number,front:boolean,rear:boolean,pose?:VanPose,loss=0)=>{impact=speed;frontSolid=front;rearSolid=rear;tyreImpact=pose;occupantLoss=loss}
  const limit=vanSpeedLimit(w,maxSpeed)*traction.speed
@@ -79,7 +81,7 @@ export function driveVan(w:World,id:string,d:Point&{resist?:boolean},tiles:Regio
  if(Math.abs(impact)>6)impactShocks(w,shocks,'van/installed',impact,frontSolid,rearSolid)
  impactTyreCorners(w,scene,tyreImpact)
  if(occupantLoss>6)impactOccupants(w,undefined,occupantLoss)
- const metres=Math.hypot(van.x-start.x,van.y-start.y);accumulateShockTravel(w,van,shocks,'van/installed',metres,rough,load,id);stressWornTyres(w,scene,van,metres);wearFlatHardware(w,van,metres)
+ const metres=Math.hypot(van.x-start.x,van.y-start.y);if(w.geo&&w.store&&metres>0&&!tow&&start.level===0&&!start.track&&(van.level??0)===0&&!van.track)advanceBodyMud(w.store.van,metres,traction,conditions(w),true);accumulateShockTravel(w,van,shocks,'van/installed',metres,rough,load,id);stressWornTyres(w,scene,van,metres);wearFlatHardware(w,van,metres)
 }
 function driverReady(w:World){return !liftedVehicle(w)&&!towFollower(w,'van')&&!(w.geo?batteryFailure(w):!w.fixed)&&vanHasFuel(w)&&!starterFailed(w)&&!vanHeatLocked(w)&&!electricalStalled(w)&&!oilFailure(w)&&!oilStalled(w)&&!vanFeedRead(w).feedFault&&!vanFeedStalled(w)}
 function takeDriver(w:World,id:string){
