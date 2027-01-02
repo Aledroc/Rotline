@@ -13,6 +13,7 @@ import {cancelStair,stairLanding} from './stairs.ts'
 import {nextSoundGoal,soundPortal} from './sound-route.ts'
 import {inAnyVehicle} from '../worldgen/van-seats.ts'
 import {aimViewRange,calmViewRange} from './view-cone.ts'
+import {advanceDormantDoors,watchDormantDoor,releaseDormantDoor} from './dormant-door.ts'
 
 export type Density='residential'|'commercial'|'transport'|'sparse'
 export type GroupGoal=Position & {until:number,gate?:string,seq?:number,nextLevel?:number,steps?:SoundStep[],finishPortal?:SoundStep}
@@ -222,7 +223,7 @@ function groupArrivals(w:World,cue:Cue,population:Population){
   for(const mob of group.dormant){
    if(dist(mob,cue)>=radius)continue
    const arrival=listen(mob)
-   if(arrival)member(group,mob,arrival)
+   if(arrival){member(group,mob,arrival);watchDormantDoor(w,population,group,mob)}
   }
   if(group.pendingMembers){
    if(group.pending.length&&distanceToCell(cue,cellBounds(group.cell))<radius)reservePending(w,group)
@@ -476,6 +477,9 @@ function advanceGroups(w:World,population:Population,active:Set<string>,nearScre
    }
   }
   if(moved){group.fatigue=Math.min(100,group.fatigue+2);changed=true}
+  // Reuse this pre-existing slow group iteration to refresh actual close
+  // dormant barrier candidates after a genuine portal/position change.
+  for(const body of group.dormant)watchDormantDoor(w,population,group,body)
  }
  population.last=w.t
  if(population.signals?.length){population.signals=[];changed=true}
@@ -529,6 +533,8 @@ export function populationStep(w:World,inputs?:Map<string,Input>){
  const nearSegment=(a:Position,b:Position)=>observers.some(({player,radius})=>distance2(player,a,b)<=(radius+64)**2)
  const {active}=interest(players,scene.map.header.bounds,false)
  advanceGroups(w,population,active,nearScreen,nearSegment)
+ // The old movement pass does not observe door mutations mid-iteration.
+ advanceDormantDoors(w,population,active,nearScreen,nearSegment)
  let changed=false
  const live:Mob[]=[]
  for(const mob of w.mobs){
@@ -537,7 +543,7 @@ export function populationStep(w:World,inputs?:Map<string,Input>){
    dist(player,mob)<=radius+64&&visible(w,player,mob))
   if(group&&!active.has(cellId(mob))&&!onScreen&&!mob.grasp&&!mob.remains){
    cancelStair(mob)
-   group.dormant.push(mob);changed=true
+   group.dormant.push(mob);watchDormantDoor(w,population,group,mob);changed=true
   }else live.push(mob)
  }
  if(changed)w.mobs=live
@@ -564,6 +570,7 @@ export function populationStep(w:World,inputs?:Map<string,Input>){
     (active.has(cellId(m))||nearScreen(m))&&unseen(w,m,activationObservers,w.mobs))
    const dormant=index<0?undefined:group.dormant[index]
    if(dormant){
+    releaseDormantDoor(w,population,dormant)
     applyGroupStimulus(w,group,dormant)
     group.dormant.splice(index,1);w.mobs.push(dormant)
    }else{

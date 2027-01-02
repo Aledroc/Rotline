@@ -8,8 +8,8 @@ import {change,isOpen,localWalls,pointOf,sceneOf,setOpen,traversable,windowBoard
 
 /** A heard doorway is a physical object. Damage is shared through the world
  * patch and survives restart. Values are provisional until base balancing. */
-export function bashHeardDoor(w:World,m:Mob){
- const memory=m.heard,scene=sceneOf(w)
+export function bashHeardDoor(w:World,m:Mob,memory=m.heard){
+ const scene=sceneOf(w)
  if(!scene||!memory?.gate||memory.until<=w.t){delete m.doorAttack;return false}
  const door=localWalls(w,m,1.6).find(e=>e.id===memory.gate&&(e.kind==='door'||windowBoardHealth(w,e)>0))
  if(!door||!windowBoardHealth(w,door)&&isOpen(w,door)){delete m.doorAttack;return false}
