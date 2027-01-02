@@ -27,6 +27,8 @@ import {actionName,applyItem,extraItem} from './use.ts'
 import {reason} from './reasons.ts'
 import {recipeId,recipes,stewBatchId,reheatMealId} from './recipes.ts'
 import {prepareCraft,finishCraft} from './craft.ts'
+import {poweredCartRecipe} from './workshop-power-state.ts'
+import {advanceWorkshopPower,releaseWorkshopPower,activeWorkshopOwner} from './workshop-power.ts'
 import {cookingHeat} from './care.ts'
 import {collectRain} from './rain-collector.ts'
 import {bedFoldMs,bedAddMs,bedDetachMs} from './bedding.ts'
@@ -52,7 +54,7 @@ export function validRequest(c:Request){
  }
  if(c.basket!==undefined)return false
  if(['Search','Dismantle','TakeAll'].includes(c.type))return true
- if(c.type==='Craft')return recipeId(c.option)&&stringId(c.itemId)&&Number.isSafeInteger(c.itemRev)&&!c.to&&!c.other&&!c.count&&!c.point
+ if(c.type==='Craft')return recipeId(c.option)&&stringId(c.itemId)&&Number.isSafeInteger(c.itemRev)&&!c.count&&!c.point&&(c.option===poweredCartRecipe?!!c.to&&!!c.other:!c.to&&!c.other)
  if(!c.itemId||c.type==='MoveItem'&&(!c.count||!c.to))return false
  if(['Pour','Combine','Load'].includes(c.type)&&!c.other)return false
  if(['Split','Pour'].includes(c.type)&&!c.count)return false
@@ -78,6 +80,7 @@ function record(w:World,id:string,c:Request,code:string,message?:string,moved?:n
 export function stopInventory(w:World,id:string,code='INTERRUPTED'){
  const p=w.players[id],active=p.packing
  if(!active)return
+ if(active.craft?.recipe===poweredCartRecipe)releaseWorkshopPower(w,active.craft)
  delete p.packing
  const partial=active.intent.option==='pack-magazine'&&active.moved?reason(code)+' · вложено патронов: '+active.moved:undefined
  return record(w,id,active.intent,code,partial,active.moved)
@@ -178,6 +181,23 @@ export function beginInventory(w:World,id:string,c:Request):Receipt|undefined{
  if(p.packing)return record(w,id,c,'BUSY')
  const ctx=reachables(w,id),code=check(w,id,c,ctx)
  if(code)return record(w,id,c,code)
+ // The block's integer-Wh revision can change during an ordinary timed
+ // retrieval. Disconnect at the start of an EXACT authorized removal,
+ // never for a stale/failed request. Preview normal physical capacity,
+ // release the existing job (including committed fraction), then refresh
+ // only the refs changed by this synchronous unplug of the same block.
+ if((c.type==='Retrieve'||c.type==='MoveItem')&&!c.other&&Number.isSafeInteger(c.itemRev)){
+  const block=item(s,c.itemId??''),root=block&&s.roots[block.parent]
+  const worker=block?.definitionId==='power_05'&&root?.id===c.from.id?activeWorkshopOwner(w,block,root):undefined
+  if(worker&&block&&root){
+   const dest=c.to&&bin(s,c.to.id),count=c.count??block.count
+   const preview=c.type==='Retrieve'?stow(s,id,block,count,limit(p),true,p):
+    dest&&!(isItem(dest)&&definition(dest.definitionId).accepts&&dest.definitionId!=='clinic_05')?move(s,block,dest,count,{limit:limit(p),preview:true}):{code:'Выберите «Установить питание»'}
+   if(preview.code)return record(w,id,c,preview.code)
+   stopInventory(w,worker,'Питание верстака прервано')
+   c={...c,from:ref(root),itemRev:block.rev}
+  }
+ }
  const craft=c.type==='Craft'?prepareCraft(w,id,c,ctx.roots,ctx.allowed):undefined
  if(craft&&!craft.plan)return record(w,id,c,craft.code)
  const camp=c.type==='UseItem'&&item(s,c.itemId??'')?.definitionId===campKit&&(c.option==='base-main'||c.option==='base-post')?prepareCamp(w,id):undefined
@@ -227,6 +247,7 @@ export function advanceInventory(w:World,id:string,moving:boolean):Receipt|undef
   return stopInventory(w,id)
  // Expert batch and reheating require uninterrupted actual working heat.
  if((q.craft?.recipe===stewBatchId||q.craft?.recipe===reheatMealId)&&!cookingHeat(w,id))return stopInventory(w,id,'Нужен очаг или питание базы')
+ if(q.craft?.recipe===poweredCartRecipe){const reason=advanceWorkshopPower(w,id,q.craft);if(reason)return stopInventory(w,id,reason)}
  if(w.t<q.until)return
  decay(w)
  const ctx=reachables(w,id),basket=c.type==='TradeBasket'?prepareBasket(w,id,c,ctx.allowed):undefined,code=check(w,id,c,ctx,basket?.code)
@@ -273,7 +294,7 @@ export function advanceInventory(w:World,id:string,moving:boolean):Receipt|undef
  }else result=perform(w,id,c,bin(s,c.from.id)!,item(s,c.itemId!)!)
  if(result.code)return stopInventory(w,id,result.code)
  updateCarry(w);refreshStorage(w)
- emit(w,{...onFoot(p),type:'use',action:q.craft?({boil:'boil',stew:'cook',stewBatch:'cook',reheatMeal:'cook',receiver:'repair',curtain:'sew',jacket:'sew',crate:'construct-crate',shelf:'construct-shelf',baseBoard:'construct-shelf',campStakes:'construct-shelf',rainTank:'construct-crate',rainFrame:'construct-crate',ration:'pack-ration',cartDonor:'dismantle',cartRepair:'repair',dryProduce:'cook'}[q.craft.recipe]):sound,t:w.t,...(q.craft?{radius:recipes[q.craft.recipe].noise}:{})})
+ emit(w,{...onFoot(p),type:'use',action:q.craft?({boil:'boil',stew:'cook',stewBatch:'cook',reheatMeal:'cook',receiver:'repair',curtain:'sew',jacket:'sew',crate:'construct-crate',shelf:'construct-shelf',baseBoard:'construct-shelf',campStakes:'construct-shelf',rainTank:'construct-crate',rainFrame:'construct-crate',ration:'pack-ration',cartDonor:'dismantle',cartRepair:'repair',cartRepairPowered:'repair',dryProduce:'cook'}[q.craft.recipe]):sound,t:w.t,...(q.craft?{radius:recipes[q.craft.recipe].noise}:{})})
  if(q.queue?.length){
   q.start=w.t;q.until=w.t+8;return
  }

@@ -7,13 +7,15 @@ import {cookingHeat,drain,nourishment} from './care.ts'
 import {freshness} from './climate.ts'
 import {definition} from './catalog.ts'
 import type {Request,Root} from './model.ts'
-import {cartRecipe,recipeId,recipePreview,recipes,recipeStock,stewBatchId,stewBatchVegetableMl,reheatMealId,reheatable,type CraftPart,type CraftPlan} from './recipes.ts'
+import {cartRecipe,cartRepairRecipe,recipeId,recipePreview,recipes,recipeStock,stewBatchId,stewBatchVegetableMl,reheatMealId,reheatable,type CraftPart,type CraftPlan} from './recipes.ts'
 import {sharedConstructionRecipe,sharedGroundMaterial} from './recipes.ts'
 import {freeRainTank,largeRainPlacement,validLargeRainPlacement,mountLargeRain} from './rain-collector.ts'
 import {buildStorage,findStoragePlacement,validStoragePlacement,storageReason} from './storage.ts'
 import {freeHands} from '../survival/model.ts'
 import {cartFloor,cartDonor,cartWheel,cartRepairable,cartRestored,cartWheelImproves} from './cart-service.ts'
 import {dryable,driedWarm,driedName} from './preservation.ts'
+import {poweredCartRecipe} from './workshop-power-state.ts'
+import {reserveWorkshopPower,workshopPowerView,completedWorkshopPower} from './workshop-power.ts'
 
 /** Personal resources, exact instance/revision/quantity reservation in the
  * existing busy inventory job. Check entire plan before atomic completion. */
@@ -31,7 +33,9 @@ export function prepareCraft(w:World,id:string,c:Request,roots:Root[],allowed:Se
  // revision/ownership check also rejects concurrent pickup or window work.
  const reserved=new Set(Object.entries(w.players).filter(([key])=>key!==id).flatMap(([,a])=>{const craft=a.packing?.craft;return craft&&sharedConstructionRecipe(craft.recipe)?[...craft.materials.map(x=>x.id),...(craft.recipe==='rainFrame'&&craft.target?[craft.target.id]:[])]:craft&&cartRecipe(craft.recipe)&&craft.target?[craft.target.id]:[]}))
  const stock=recipeStock(sources,sources.flatMap(b=>inside(s,b).filter(v=>allowed.has(v.id)&&!reserved.has(v.id))),own.map(b=>b.id))
- const preview=recipePreview(stock,r,p.carry.hands,recipes[r].target?selected.id:undefined,cookingHeat(w,id),level(p,recipes[r].skill))
+ const ms=workTime(p,recipes[r].skill,recipes[r].ms)
+ const power=r===poweredCartRecipe?workshopPowerView(w,id,roots,allowed,ms):undefined
+ const preview=recipePreview(stock,r,p.carry.hands,recipes[r].target?selected.id:undefined,cookingHeat(w,id),level(p,recipes[r].skill),power)
  if(!preview.plan)return {code:preview.code}
  if(!recipes[r].target&&selected.id!==preview.plan.tool.id)return {code:'STALE_CONTAINER'}
  if(recipes[r].placement){
@@ -41,7 +45,8 @@ export function prepareCraft(w:World,id:string,c:Request,roots:Root[],allowed:Se
   preview.plan.placement=place
  }
  if(r==='rainFrame'){const place=largeRainPlacement(w,id,rootOf(s,selected));if(!place)return {code:'Нужна открытая площадка 2 м² вдали от дверей и дорог'};preview.plan.rain=place}
- return {code:'',plan:preview.plan,ms:workTime(p,recipes[r].skill,recipes[r].ms),label:recipes[r].name}
+ if(r===poweredCartRecipe){const code=reserveWorkshopPower(w,id,roots,allowed,ms,preview.plan,c.other,c.to);if(code)return {code}}
+ return {code:'',plan:preview.plan,ms,label:recipes[r].name}
 }
 function proof(w:World,id:string,part:CraftPart,allowed:Set<string>,liquid=false,shared=false,cart=false,loadedCart=false,rainTank=false){
  const s=w.store!,v=item(s,part.id)
@@ -53,11 +58,12 @@ function proof(w:World,id:string,part:CraftPart,allowed:Set<string>,liquid=false
 }
 export function finishCraft(w:World,id:string,plan:CraftPlan,allowed:Set<string>){
  const s=w.store!,p=w.players[id],recipe=recipes[plan.recipe]
+ if(plan.recipe===poweredCartRecipe&&!completedWorkshopPower(w,plan))return {code:'Питание верстака прервано'}
  if(recipe.minSkill&&level(p,recipe.skill)<recipe.minSkill)return {code:'Нужна кулинария '+recipe.minSkill+' · у вас '+level(p,recipe.skill)}
  if(p.carry.hands>=2||(sharedConstructionRecipe(plan.recipe)||cartRecipe(plan.recipe))&&freeHands(p)<2)return {code:'NEED_HANDS'}
  if(recipe.placement&&(!plan.placement||plan.placement.kind!==recipe.placement||!validStoragePlacement(w,id,plan.placement)))return {code:storageReason(recipe.placement)}
  if(recipe.heat&&!cookingHeat(w,id))return {code:'Нужен очаг или питание базы'}
- const tool=proof(w,id,plan.tool,allowed),target=plan.target&&proof(w,id,plan.target,allowed,plan.recipe==='boil',false,cartRecipe(plan.recipe),plan.recipe==='cartRepair',plan.recipe==='rainFrame')
+ const tool=proof(w,id,plan.tool,allowed),target=plan.target&&proof(w,id,plan.target,allowed,plan.recipe==='boil',false,cartRecipe(plan.recipe),cartRepairRecipe(plan.recipe),plan.recipe==='rainFrame')
  const materials=plan.materials.map(part=>({part,v:proof(w,id,part,allowed,false,sharedGroundMaterial(plan.recipe,part.definitionId))})),water=(plan.liquids??[]).map(lot=>({lot,v:proof(w,id,lot.part,allowed,true)}))
  if(!tool||tool.durability<=0||materials.some(({v})=>!v||v.durability<=0)||plan.target&&!target)return {code:'STALE_CONTAINER'}
  if(water.some(({lot,v})=>!v?.fluid||v.fluid.ml<lot.ml||v.fluid.type!==lot.type||v.fluid.quality!==lot.quality||v.fluid.quality<80))return {code:'STALE_CONTAINER'}
@@ -100,8 +106,8 @@ export function finishCraft(w:World,id:string,plan:CraftPlan,allowed:Set<string>
   practice(w,id,{skill:'mechanics',op:'salvage-cart',object:target.id,source:'Донорская тележка'})
   return {code:'',id:output.id,message:'Колесо '+Math.floor(condition)+'% · '+(rootOf(s,output).owner===id?'в личных вещах':'на земле у ног')+' · донор разобран'}
  }
- const repairWheel=plan.recipe==='cartRepair'?materials.find(x=>x.v?.definitionId===cartWheel)?.v:undefined
- if(plan.recipe==='cartRepair'&&(!target||!cartRepairable(target)||!repairWheel||!cartWheelImproves(target,repairWheel)))return {code:'Нужно колесо лучше состояния тележки'}
+ const repairWheel=cartRepairRecipe(plan.recipe)?materials.find(x=>x.v?.definitionId===cartWheel)?.v:undefined
+ if(cartRepairRecipe(plan.recipe)&&(!target||!cartRepairable(target)||!repairWheel||!cartWheelImproves(target,repairWheel)))return {code:'Нужно колесо лучше состояния тележки'}
  if(plan.recipe==='boil'){
   if(!target||target===tool)return {code:'NO_TARGET'}
   const code=nourishment(w,id,tool,target)
@@ -130,7 +136,7 @@ export function finishCraft(w:World,id:string,plan:CraftPlan,allowed:Set<string>
   practice(w,id,{skill:'building',op:'construct-'+recipe.placement,object:output.id,source:recipe.name})
   return {code:'',id:output.id,message:recipe.placement==='crate'?'Ящик собран · 65 л на полу':'Полка закреплена · 40 л / 25 кг'}
  }
- if(target&&repairWheel&&plan.recipe==='cartRepair'){
+ if(target&&repairWheel&&cartRepairRecipe(plan.recipe)){
   const before=target.durability;target.durability=cartRestored(target,repairWheel)
   if(target.durability>=Math.min(35,Math.max(0,(target.maxDurability??100)-5)))delete target.severeRepair
   touch(s,target);wear(s,tool,2)

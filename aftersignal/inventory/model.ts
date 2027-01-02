@@ -36,6 +36,7 @@ import type {VanWorkshopView} from './van-workshop-view.ts'
 import type {Position} from '../worldgen/scene.ts'
 import type {Plot} from './garden.ts'
 import type {CraftPlan} from './recipes.ts'
+import type {WorkshopPowerView} from './workshop-power-state.ts'
 import type {CorpseLook} from '../infected/corpses.ts'
 import type {StorageMount} from './storage.ts'
 import type {BedLook} from './bedding-shape.ts'
@@ -100,7 +101,7 @@ export type GroundItem=Position & {id:string,definitionId:string,count:number,ca
 export type InventoryView={
  sizes:Record<string,{massG:number,volumeMl:number,useMs?:number,info?:string[]}>,rev:number,roots:Root[],items:Thing[],near:GroundItem[],carry:Carry,personal:string[],money:number,
  quotes?:Record<string,MarketQuote>,trader?:number,baseClaims?:BaseClaimsView,solarDeploy?:boolean,
- workshop?:VanWorkshopView,cargoRepair?:CargoRepairView,roadShock?:ShockServiceView,vanShock?:ShockServiceView,vanBrake?:VanBrakeView,vanWheel?:VanWheelView,vanHardware?:HardwareView,roadHardware?:HardwareView,roadMuffler?:MufflerServiceView,vanMuffler?:MufflerServiceView,roadService?:RoadElectricalServiceView,roadWheel?:RoadWheelServiceView,roadWindow?:RoadWindowServiceView,roadFrontGlass?:RoadFrontGlassServiceView,roadRearGlass?:RoadRearGlassServiceView,roadHeadlight?:RoadHeadlightServiceView,vanHeadlight?:VanHeadlightServiceView,craftHeat?:boolean,craftCooking?:number,work?:{start:number,until:number,label:string,commandId:string},pinned:string[],alerts:string[],
+ workshop?:VanWorkshopView,cargoRepair?:CargoRepairView,roadShock?:ShockServiceView,vanShock?:ShockServiceView,vanBrake?:VanBrakeView,vanWheel?:VanWheelView,vanHardware?:HardwareView,roadHardware?:HardwareView,roadMuffler?:MufflerServiceView,vanMuffler?:MufflerServiceView,roadService?:RoadElectricalServiceView,roadWheel?:RoadWheelServiceView,roadWindow?:RoadWindowServiceView,roadFrontGlass?:RoadFrontGlassServiceView,roadRearGlass?:RoadRearGlassServiceView,roadHeadlight?:RoadHeadlightServiceView,vanHeadlight?:VanHeadlightServiceView,craftHeat?:boolean,craftCooking?:number,craftPower?:WorkshopPowerView,work?:{start:number,until:number,label:string,commandId:string},pinned:string[],alerts:string[],
  contacts:{id:string,rev:number,label:string,ms:number,reason?:string,section?:number,break?:boolean,vehicle?:true}[]
 }
 
