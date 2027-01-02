@@ -688,6 +688,19 @@ function civilGeometry(kind:Exclude<RoadVehicleKind,'sedan'>,powered:boolean,dam
    edge([[rear+.15,Z-.28],[cr-.12,Z-.28]],d.belt,.037)
   }
   if(damage){const x=kind==='pickup'?cf+.20:nose-.39;side([[x,Z-.20],[nose-.06,Z-.33],[nose-.17,Z-.44],[x+.12,Z-.36]],d.shade,3,sideWidth+.012,ink,.024);edge([[x,Z-.19],[nose-.075,Z-.32]],'#c5b7a0',.032,sideWidth+.015)}
+  if(damage===2){
+   // The existing aggregate severe body condition is a visual metal-wear
+   // band, NOT an invented impact location or a broken glass/tyre/lamp.
+   // Keep the new fold inside the actual outer front metal, beyond the
+   // front wheel arch. The native door partition below owns any overlap.
+   const x0=Math.max(nose-.48,b+R+.065),x1=nose-.055,z0=Math.max(.49,low+.09,Z-.45),z1=Z-.14
+   if(x1-x0>.10&&z1-z0>.065){
+    const q=(u:number,v:number)=>[x0+(x1-x0)*u,z0+(z1-z0)*v],fold=[q(.04,.82),q(.27,.39),q(.51,.58),q(.95,.25)]
+    side([...fold,q(.82,.08),q(.32,.08)],d.shade,4,sideWidth+.017,ink,.021)
+    side([q(.27,.39),q(.51,.58),q(.95,.25),q(.69,.78),q(.40,.91)],d.belt,4,sideWidth+.018,d.shade,.018)
+    edge(fold,d.roof,.027,sideWidth+.020,5)
+   }
+  }
   openNativeSideDoors(M,sideStart,kind,sign,openDoors)
  }
  // Distinct enclosed back hatch / sloped fastback deck / truly open bed.
@@ -699,6 +712,18 @@ function civilGeometry(kind:Exclude<RoadVehicleKind,'sedan'>,powered:boolean,dam
  if(!serviceOpen||roadServiceAccess(kind)==='cab-side'){
  P([[cf,-topWidth,Z],[nose-.10,-topWidth*.90,Z-.06],[nose-.10,topWidth*.90,Z-.06],[cf,topWidth,Z]],[.05,0,1],d.roof)
  line(M,[[cf+.15,-topWidth*.73,Z+.004],[nose-.19,-topWidth*.69,Z-.055],[nose-.19,topWidth*.69,Z-.055],[cf+.15,topWidth*.73,Z+.004]],[.05,0,1],d.belt,.026,3)
+ // Folded sheet-metal shading lies on the actual closed bonnet plane.
+ // A cab-over has no normal bonnet; an open service panel never receives
+ // this closed-panel art. Nothing changes the existing physical hull.
+ if(damage===2&&!serviceOpen&&roadServiceAccess(kind)==='nose'&&nose-.10-cf>.16){
+  // Keep the crease front-facing in the native facet visibility gate:
+  // never paint it through the cabin roof from the rear.
+  const q=(u:number,v:number):V=>[cf+(nose-.10-cf)*u,v*topWidth*(1-.10*u),Z-.06*u+.006],normal=front
+  const fold=[q(.23,-.68),q(.47,-.34),q(.36,-.06),q(.56,.28),q(.43,.64)]
+  P([...fold,q(.73,.52),q(.77,-.53)],normal,d.shade,3,ink,.022)
+  P([q(.47,-.34),q(.36,-.06),q(.56,.28),q(.68,-.10)],normal,d.belt,4,d.shade,.018)
+  line(M,fold,normal,d.roof,.031,4)
+ }
  if(serviceOpen)roadCabHatch(M,roadPrototype(kind).seats[0].doorX,W,Z,d.body,d.shade)
  }else roadBonnet(M,cf,nose-.10,topWidth,topWidth*.90,Z,Z-.06,d.roof,d.shade,radiatorFault,oilFilterFault)
  if(!cargoOpen||d.bed||d.loadBody||kind==='coupe')P([[rr,-roofW,H-.055],[cr,-topWidth,Z],[cr,topWidth,Z],[rr,roofW,H-.055]],[-1,0,1],d.body)
@@ -815,6 +840,15 @@ function civilGeometry(kind:Exclude<RoadVehicleKind,'sedan'>,powered:boolean,dam
  const tallFront=kind==='pickup'||d.highClearance||d.coach||!!d.loadBody, lamp=kind==='coupe'?.20:tallFront?.30:.25,bumper=tallFront?.23:.14
  bodyFace(nose,[[-topWidth,Z-.36],[topWidth,Z-.36],[topWidth,Z-.085],[-topWidth,Z-.085]],front,d.body)
  bodyFace(nose+.013,[[-topWidth*.96,Z-.37],[topWidth*.96,Z-.37],[topWidth*.96,Z-.37+bumper],[-topWidth*.96,Z-.37+bumper]],front,d.belt,2,ink,.038)
+ // A cab-over's only front-facing added cue is the folded real lower
+ // bumper lip; keep it strictly below the grille and both installed lamps.
+ // The large upper metal, cabin glazing and all component states are exact.
+ if(damage===2&&roadServiceAccess(kind)==='cab-side'){
+  const q=(u:number,v:number):V=>[nose+.016,topWidth*u,Z-.364+v*.035]
+  const fold=[q(-.78,.73),q(-.44,.22),q(-.11,.79),q(.32,.30),q(.73,.69)]
+  P([...fold,q(.66,.06),q(-.64,.06)],front,d.shade,3,'',0)
+  line(M,fold,front,d.roof,.021,4)
+ }
  bodyFace(nose+.016,[[-topWidth*.48,Z-.31],[topWidth*.48,Z-.31],[topWidth*.48,Z-.12],[-topWidth*.48,Z-.12]],front,'#303f3c',3,ink,.027)
  for(let i=0;i<3;i++)line(M,[[nose+.019,-topWidth*.43,Z-.27+i*.05],[nose+.019,topWidth*.43,Z-.27+i*.05]],front,'#8e9c90',.024,4)
  for(const sign of [-1,1]){
