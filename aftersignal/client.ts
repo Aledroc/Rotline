@@ -44,7 +44,7 @@ import {ambientLoopBudget} from './sound/ambient-model.ts'
 import {editor} from './characters/editor.ts'
 import {journal} from './characters/journal.ts'
 import {jobs,defaultLook} from './characters/catalog.ts'
-import {cameraTurn,paintPerson,nativeGripTargets,type Pose as HeroArtPose} from './characters/rig.ts'
+import {cameraTurn,paintPerson,nativeGripTargets,legLimpMask,type Pose as HeroArtPose} from './characters/rig.ts'
 import {residentAt,residentActivity,residentWork,residentSpeed} from './community/resident.ts'
 import {rescueActivity,rescueSpeed} from './community/fourth-bed.ts'
 import {inventoryPanel} from './inventory/panel.ts'
@@ -164,6 +164,7 @@ let conflictText=''
 let showMap=false,showFloor=false
 const visuals=visualHistory()
 const presentationProfile=new URLSearchParams(location.search)
+const heroLimpWitness=presentationProfile.get('heroLimp')==='1'
 const roomMemory=knownRoomMemory(localStorage)
 const frontWallEase=wallCutEase(),wallMotionWitness=presentationProfile.get('wallCutMotion')==='1'
 const legacyPhaseCache=presentationProfile.has('profile')&&presentationProfile.get('phaseCache')==='legacy'
@@ -1457,8 +1458,10 @@ function drawFrame(updateHud:boolean){
   const swing=actor.swing,phase=swing?Math.max(0,w.t-swing.start):0
   const swingPose=swing?Math.max(0,Math.min(1,phase/swing.windup,(swing.duration-phase)/Math.max(1,swing.duration-swing.windup))):0
   const hold=thrust||carried?undefined:swing?.weaponDef??(actor.carry.held==='home_05'?'home_05':actor.ammo?actor.carry.held?.startsWith('ranged_')?actor.carry.held:'ranged_01':actor.carry.held)
+  const mask=legLimpMask(actor.body)
+  const limp=mask&&m.pace>.025&&m.crouch===0&&actor.hp>0&&!actor.vital.down&&!actor.vital.deceased&&!actor.vital.drag&&!actor.vital.crateGrip&&!actor.carry.cart&&!actor.wake&&!actor.job&&!actor.packing&&!actor.vital.job&&!shove&&!swing&&!inAnyVehicle(w,key)?mask:0
   const figure:HeroArtPose={
-   turn,time:w.t*.05,step:m.step,walk:Math.min(1,m.pace/1.65),crouch:m.crouch,hold,...(hold==='home_05'&&actor.carry.heldCrateFilled?{crateFilled:true as const}:{}),
+   turn,time:w.t*.05,step:m.step,walk:Math.min(1,m.pace/1.65),crouch:m.crouch,hold,...(limp?{limp}:{}),...(hold==='home_05'&&actor.carry.heldCrateFilled?{crateFilled:true as const}:{}),
    down:!!actor.vital.down,push:thrust,swing:swingPose,action:actor.job||actor.packing||actor.vital.job||carried?1:0,hurt:health.privacy()?[]:actor.body.flatMap((b,i)=>b.loss>0?[i]:[])
   }
   return {figure,turn,hold}
@@ -1507,6 +1510,7 @@ function drawFrame(updateHud:boolean){
    // Own actor retains the exact existing ghost/cutaway visibility. Only
    // other bodies behind actual opaque roofs are physically occluded.
    if(self)paint();else hidden=roofDepth.draw(c,actorRoofProjection(x,y,k,!!actor.vital.down),paint)
+   if(heroLimpWitness&&!hidden&&figure.walk>.02&&!actor.vital.down){if(performance.getEntriesByName('rotline.heroLimp').length>3000)performance.clearMarks('rotline.heroLimp');performance.mark('rotline.heroLimp',{detail:{key,turn,step:figure.step,walk:figure.walk,limp:figure.limp??0,tick:w.t}})}
    if(profile&&!hidden&&hold==='home_05'&&!actor.vital.down){if(performance.getEntriesByName('rotline.heldCrate').length>3000)performance.clearMarks('rotline.heldCrate');performance.mark('rotline.heldCrate',{detail:{key,turn,filled:!!actor.carry.heldCrateFilled,tick:w.t}})}
    if(!hidden&&actor.vital.down)label(x,y-k*1.45,'SOS · '+Math.ceil((actor.vital.down.until-w.t)/20)+' с','#ffc59f')
    else if(!hidden&&(!self||keys.has('AltLeft')))label(x,y-k*2.35,actor.profile.call,self?'#ffcc7c':'#a0ebd4')

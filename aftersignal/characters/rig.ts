@@ -2,9 +2,17 @@ import {paintNativeCrate,crateHeight,crateHalfWidth} from '../inventory/crate-ar
 import {palette,type Look,type Clothing} from './catalog.ts'
 import {shapes} from './shapes.ts'
 export const directions=['Юг','Юго-восток','Восток','Северо-восток','Север','Северо-запад','Запад','Юго-запад']
-export type Pose={turn:number,time:number,step:number,walk:number,crouch:number,hold?:string,crateFilled?:true,aim?:number,action?:number,push?:number,swing?:number,hurt?:number[],sick?:boolean,down?:boolean,activity?:'parts'|'work'|'office',vehicleSeat?:'driver'|'passenger',vehicleSteer?:-1|0|1,vehicleBelt?:-1|1}
+export type Pose={turn:number,time:number,step:number,walk:number,crouch:number,hold?:string,crateFilled?:true,aim?:number,action?:number,push?:number,swing?:number,hurt?:number[],limp?:1|2|3,sick?:boolean,down?:boolean,activity?:'parts'|'work'|'office',vehicleSeat?:'driver'|'passenger',vehicleSteer?:-1|0|1,vehicleBelt?:-1|1}
 export type Piece={id:string,x:number,y:number,rotation:number,sx:number,sy:number}
 type Joint={x:number,y:number}
+/** The existing public twelve-zone body and same authoritative 45-point
+ * leg threshold used for ordinary walking. Only a coarse left/right bit
+ * is needed by native presentation; no new state, speed or damage. */
+export function legLimpMask(body:readonly {trauma:number}[]):0|1|2|3{
+ if(body.length<12)return 0
+ const injured=(i:number)=>Number.isFinite(body[i]?.trauma)&&body[i].trauma>=45
+ return ((injured(6)||injured(8)||injured(10)?1:0)|(injured(7)||injured(9)||injured(11)?2:0)) as 0|1|2|3
+}
 export const vertical=132
 export const pivot={x:96,y:164}
 const hues=new Map<string,Record<string,string>>()
@@ -126,8 +134,12 @@ export function figure(a:Look,gear:Clothing,q:Pose){
   return result
  }
  function leg(j:number){
-  const swing=gait*Math.cos(step)*j
-  const raised=gait*Math.max(0,-j*Math.sin(step))
+  // The actual measured stride phase/pace is unchanged. The injured
+  // side takes a shorter, lower swing within existing joint geometry;
+  // the other healthy leg and upper body use exact original arithmetic.
+  const impaired=!!(q.limp&&(q.limp&(j>0?1:2)))&&!seated&&!q.action&&!q.push&&!q.swing&&bend===0&&gait>.02
+  const swing=(impaired?gait*.56:gait)*Math.cos(step)*j
+  const raised=(impaired?gait*.43:gait)*Math.max(0,-j*Math.sin(step))
   const reach=swing*(18-6*bend)
   const offset=j*(6.6+bend*3)*build
   const px=hipX+forward*offset
