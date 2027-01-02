@@ -1,3 +1,4 @@
+import {forageOffer,harvestForage} from '../inventory/forage.ts'
 import {circuitWatts,priorityLines,priorityLabel,priorityBinding,powerPriority,mayConfigurePriority,priorityReason,priorityStatus,setPowerPriority,type PowerLine} from '../inventory/power-priority.ts'
 import {canTipTable,tableOp,reserveTable,bindTableJob,finishTableJob} from './table-work.ts'
 import {ridingBicycle} from '../worldgen/bicycle-state.ts'
@@ -532,6 +533,9 @@ export function roomOptions(w:World,id:string){
  if(p.track)return [...roadDiagnosticOptions(w,id),...roadCargoOptions(w,id),...roadWindowOptions(w,id),...roadFrontGlassOptions(w,id),...roadRearGlassOptions(w,id),...roadHeadlightOptions(w,id),...vanHeadlightOptions(w,id),...vanLegacySpareOptions(w,id),...towRoomOptions(w,id),...roadLockOptions(w,id),...roadDoorOptions(w,id)]
  const f=floorAt(w,p)
  const list=f?nearbyFixtures(w,p).flatMap(v=>fixtureOptions(w,id,f,v)):[]
+ const forage=w.store?forageOffer(w,id):w.insights?.forage
+ if(forage){const pick=choice(w,p,{id:forage.subject},'Природный участок',forage.point)
+  list.push(pick('forage-gather',forage.label,forage.seconds,()=>note(w,p,harvestForage(w,id,forage.subject)),{manual:true,hands:1,reason:forage.reason,tool:forage.tool}))}
  list.push(...crateOptions(w,id),...clinicOptions(w,id),...roadDiagnosticOptions(w,id),...roadCargoOptions(w,id),...roadWindowOptions(w,id),...roadFrontGlassOptions(w,id),...roadRearGlassOptions(w,id),...roadHeadlightOptions(w,id),...vanHeadlightOptions(w,id),...vanLegacySpareOptions(w,id),...towRoomOptions(w,id),...roadLockOptions(w,id),...roadDoorOptions(w,id))
  const van=w.sites[1],pane=reachableVanWindow(w,id),locked=vanLocked(w),reach=vanLockReach(w,id)
  if(reach){

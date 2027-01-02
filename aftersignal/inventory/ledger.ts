@@ -1,3 +1,4 @@
+import {validForageRows} from './forage-state.ts'
 import {validMarketHolds} from './market-hold-state.ts'
 import {validBodyMud} from '../worldgen/vehicle-mud.ts'
 import {solarObject,solarPowerRoot,solarPowerPrefix,solarCapacityWh,validSolarMount} from './solar-panel-state.ts'
@@ -331,6 +332,7 @@ export function verify(s:Ledger,legacySedans?:ReadonlySet<string>){
  }
  for(const [id,b] of Object.entries(s.roots))walk(b,id,0)
  if(seen.size!==Object.keys(s.items).length+Object.keys(s.roots).length)throw Error('Предмет без владельца')
+ if(!validForageRows(s.forage))throw Error('Повреждено восстановление природного участка')
  if(!validMarketHolds(s))throw Error('Повреждена бронь лота каравана')
  if(!validBaseClaims(s))throw Error('Повреждены доски убежища')
  if(!validVanHardware(s)||!validRoadHardware(s))throw Error('Некорректные ступицы и диски')
