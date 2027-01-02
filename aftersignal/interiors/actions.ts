@@ -14,11 +14,11 @@ import {roadFrontGlassRead,roadFrontGlassLabel,damageRoadFrontGlass} from '../wo
 import {roadDoorReach,roadDoorReason,setRoadDoor} from '../inventory/road-door.ts'
 import {roadDoorLabel,roadDoorOpen} from '../worldgen/road-door-geometry.ts'
 import {roadLockReach,projectedRoadKey,setRoadLock,roadGlovePoint,roadGloveKey,closeRoadGlove} from '../inventory/road-lock.ts'
-import {nearRoadVehicle} from '../worldgen/road-control.ts'
+import {nearRoadVehicle,switchRoadSeat,switchRoadSeatReason} from '../worldgen/road-control.ts'
 import {reachableRoadWindow} from '../inventory/road-window-service.ts'
 import {roadWindowRead,roadWindowPoint,roadWindowLabel,damageRoadWindow,toggleRoadWindow} from '../worldgen/road-windows.ts'
 import {roadCargoKey,roadCargoPoint,closeRoadCargo} from '../inventory/road-cargo.ts'
-import {nearRoadHull,roadSeat,roadVehicleLabel,roadPrototype} from '../worldgen/road-vehicle-state.ts'
+import {nearRoadHull,roadSeat,roadSeatOccupant,roadVehicleLabel,roadPrototype} from '../worldgen/road-vehicle-state.ts'
 import {roadPumpReason,refuelParkedRoad} from '../inventory/fuel-station.ts'
 import {inVan,seatOccupant,seatRevision,vanSeatLabel,type VanSeat} from '../worldgen/van-seats.ts'
 import {switchVanSeat,switchVanSeatReason} from '../worldgen/van-control.ts'
@@ -461,7 +461,14 @@ export function roadDiagnosticOptions(w:World,id:string):Option[]{
 export function roomOptions(w:World,id:string){
  const p=w.players[id]
  if(!p||!w.geo?.interiors||!p.online)return []
- if(roadSeat(w,id))return [...roadWindowOptions(w,id),...roadHeadlightOptions(w,id)]
+ const road=roadSeat(w,id)
+ if(road){
+  const v=road.vehicle,from=road.seat,revision=v.revision,pick=choice(w,p,{id:'vehicle/road-seats/'+v.id+'/'+revision},'Места · '+roadVehicleLabel(v),v)
+  return [...roadPrototype(v.kind).seats.map((spec,seat)=>{
+   const occupant=roadSeatOccupant(v,seat),title=seat===0?'Водительское':spec.row===0?'Переднее правое':('Ряд '+(spec.row+1)+' · '+(spec.windowSide===1?'слева':'справа')),name=occupant?w.players[occupant]?.profile.call??'Занято':'Свободно'
+   return pick('road-seat-'+seat,title+' · '+name,0,()=>{if(!switchRoadSeat(w,id,v,from,seat,revision))note(w,p,'Место изменилось · выберите снова')},{hands:0,manual:true,reason:switchRoadSeatReason(w,id,v,from,seat)||undefined})
+  }),...roadWindowOptions(w,id),...roadHeadlightOptions(w,id)]
+ }
  if(inVan(w,id)){
   const generation=seatRevision(w),van=w.sites[1],pick=choice(w,p,{id:'vehicle/seats/'+generation},'Места фургона',van)
   return [...([0,1,2] as VanSeat[]).map(seat=>{const occupant=seatOccupant(w,seat),name=occupant?w.players[occupant]?.profile.call??'Занято':'Свободно'

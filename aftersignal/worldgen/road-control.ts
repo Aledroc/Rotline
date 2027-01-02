@@ -158,12 +158,14 @@ function boardingReason(w:World,id:string,v:RoadVehicle,seat:number|undefined){
  if(seat===undefined||roadDoorSeat(v,p)!==seat||!visible(w,p,v,false))return 'Подойдите к боковой двери нужного места'
  if(Math.abs(v.speed)>.05)return 'Дождитесь остановки машины'
  if(roadSeatOccupant(v,seat))return 'Это место занято'
- if(seat===0&&!v.fuelMl)return 'Нет топлива'
- if(seat===0&&!v.condition)return 'Двигатель не работает'
- if(seat===0&&v.heatLocked)return 'Двигатель перегрет · дайте остыть'
- if(seat===0){const oil=roadOilFailure(w,v);if(oil||v.oilLocked)return oil==='engine'?'Двигатель изношен · требуется обслуживание':'Низкий уровень масла · долейте масло'}
- if(seat===0){const fault=roadStartupReason(w,v);if(fault)return fault}
- return ''
+ return seat===0?roadDriverStartReason(w,v):''
+}
+function roadDriverStartReason(w:World,v:RoadVehicle){
+ if(!v.fuelMl)return 'Нет топлива'
+ if(!v.condition)return 'Двигатель не работает'
+ if(v.heatLocked)return 'Двигатель перегрет · дайте остыть'
+ const oil=roadOilFailure(w,v);if(oil||v.oilLocked)return oil==='engine'?'Двигатель изношен · требуется обслуживание':'Низкий уровень масла · долейте масло'
+ return roadStartupReason(w,v)
 }
 export const roadCrankToken=(v:unknown)=>typeof v==='string'&&v.startsWith('["road-crank",')
 /** Explicit retry from the same real driver-door context as boarding.
@@ -183,6 +185,34 @@ export function boardRoad(w:World,id:string,v:RoadVehicle,seat:number,revision:n
  if(seat===0){if(!drawRoadStartup(w,v))return false;delete v.electricalLocked;delete v.feedLocked;closeRoadCargo(w,v)}
  closeRoadGlove(w,v);closeRoadServicePanel(w,v);clearVehicleBelt(w,id);setRoadSeat(v,seat,id);if(seat===0)v.speed=0
  v.revision++;const p=w.players[id];Object.assign(p,position(v));p.aiming=false;p.motion.pace=0;p.motion.quiet=false
+ return true
+}
+function releaseRoadDriver(w:World,v:RoadVehicle){
+ delete v.electricalLocked;delete v.oilLocked;delete v.feedLocked;flushRoadWheelWear(w,v);flushRoadBrakeWear(w,v);if(w.store)flushShockWear(w.store,w.store.roadShocks?.[v.id],shockKey(v.id))
+}
+/** A genuine free place inside the same stopped cabin, never a remote
+ * seat claim or a swap with an occupied rider. Exact source and target
+ * identities and the shared vehicle revision are checked on commit. */
+export function switchRoadSeatReason(w:World,id:string,v:RoadVehicle,from:number,target:number){
+ const p=w.players[id],n=roadSeatCount(v)
+ if(!w.geo||!w.roadVehicles?.includes(v)||!Number.isInteger(from)||from<0||from>=n||roadSeatOccupant(v,from)!==id||!p?.online||p.hp<=0||p.vital.down||p.vital.deceased||p.vital.drag||p.vital.job||p.wake||p.job||p.packing||p.reloading||p.clearJam||p.cycleWeapon||p.singleLoad||p.longReload||p.magPrep||p.push||p.swing||p.carry.cart)return 'Смена места недоступна'
+ if(!Number.isInteger(target)||target<0||target>=n||target>=2&&(!Array.isArray(v.rearPassengers)||v.rearPassengers.length!==n-2))return 'Несуществующее место'
+ if(from===target)return 'Ваше место'
+ if(roadSeatOccupant(v,target))return 'Место занято'
+ if(!Number.isFinite(v.speed)||Math.abs(v.speed)>.05)return 'Дождитесь полной остановки'
+ const belt=beltExitReason(w,id);if(belt)return belt
+ if(v.locked)return 'Автомобиль заперт'
+ if(towFollower(w,v.id))return 'Машина на буксире · отсоедините трос'
+ if(liftedVehicle(w,v))return 'Машина на домкрате · завершите работу'
+ return target===0?roadDriverStartReason(w,v):''
+}
+export function switchRoadSeat(w:World,id:string,v:RoadVehicle,from:number,target:number,expected:number){
+ if(v.revision!==expected||switchRoadSeatReason(w,id,v,from,target))return false
+ // All checks precede any physical debit/assignment. Gaining the only
+ // driver seat uses the existing real ignition, not a free motor start.
+ if(target===0){if(!drawRoadStartup(w,v))return false;delete v.electricalLocked;delete v.feedLocked;closeRoadCargo(w,v)}
+ parkRoad(v);setRoadSeat(v,from,'');if(from===0)releaseRoadDriver(w,v);setRoadSeat(v,target,id);v.revision++
+ const p=w.players[id];Object.assign(p,position(v));p.aiming=false;p.motion.pace=0;p.motion.quiet=false
  return true
 }
 function outsideClear(w:World,id:string,v:RoadVehicle,q:Position){
@@ -210,7 +240,7 @@ export function leaveRoad(w:World,id:string,forced=false){
  const seat=roadSeat(w,id);if(!seat)return false
  const v=seat.vehicle;if(!forced&&(Math.abs(v.speed)>.05||beltExitReason(w,id)))return false
  const p=w.players[id],q=roadExitPoint(w,id);if(!forced&&(!q||!p))return false
- parkRoad(v);if(p)Object.assign(p,q??position(v));clearVehicleBelt(w,id);setRoadSeat(v,seat.seat,'');if(seat.seat===0){delete v.electricalLocked;delete v.oilLocked;delete v.feedLocked;flushRoadWheelWear(w,v);flushRoadBrakeWear(w,v);if(w.store)flushShockWear(w.store,w.store.roadShocks?.[v.id],shockKey(v.id))}v.revision++
+ parkRoad(v);if(p)Object.assign(p,q??position(v));clearVehicleBelt(w,id);setRoadSeat(v,seat.seat,'');if(seat.seat===0)releaseRoadDriver(w,v);v.revision++
  return true
 }
 export function roadInteraction(w:World,id:string):(PrimaryTicket&{run:()=>unknown})|undefined{
