@@ -1,28 +1,21 @@
-name: Rotline quality gate
+name: Rotline Q2.3 actual ordinary table overturn
 on:
   push:
-    branches: [gdd/worldgen]
-    paths:
-      - 'aftersignal/**'
-      - '.github/workflows/rotline-quality.yml'
-      - 'AGENTS.md'
-permissions:
-  contents: read
-concurrency:
-  group: rotline-quality-gdd-worldgen
-  cancel-in-progress: true
+    branches: [q23-table-native]
 jobs:
   quality:
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 18
     defaults:
       run:
         working-directory: aftersignal
-        shell: bash
+    env:
+      ROTLINE_OSM_ENDPOINT: off
+      MAP_OUT: ${{ github.workspace }}/rotline-screens
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 6
+          fetch-depth: 2
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
@@ -30,31 +23,28 @@ jobs:
           cache-dependency-path: aftersignal/package-lock.json
       - run: npm ci
       - name: Prepare real Chromium (install OS dependencies only if needed)
-        run: |
-          npx playwright install chromium
-          probe() { node --input-type=module -e "import {chromium} from 'playwright'; const b=await chromium.launch({executablePath:chromium.executablePath(),headless:true,args:['--no-sandbox']}); await b.close()"; }
-          if ! probe; then npx playwright install-deps chromium; probe; fi
+        run: npx playwright install --with-deps chromium
       - name: Scenario 1 - build
         run: npm run build
-      - name: Scenario 2 - exact UTF-8 native text bytes (paired fleet already measured in CI53207746723)
+      - name: Scenario 2 - actual physical surface atomic conflict and paired native raster
         run: |
-          ROTLINE_OSM_ENDPOINT=off node --test tests/shared-utf8-frames.test.ts
-      - name: Scenario 3 - actual native UTF-8 text mixed transports, refresh and peer control
+          set -o pipefail
+          git -C .. show 5eb0a4f7a20b9ff6700b2229a3dd187bffcbe4d4:aftersignal/interiors/render.ts > interiors/render-baseline-table.ts
+          node --test tests/table-tip.test.ts
+          node tools/test-table-tip-raster.mjs
+      - name: Scenario 3 - actual native I deposit/E overturn/peer/restart/right same IDs
         run: |
-          export WEBVIEW=$(node --input-type=module -e "import {chromium} from 'playwright'; console.log(chromium.executablePath())")
-          test -x "$WEBVIEW"
-          mkdir -p "${RUNNER_TEMP}/rotline-screens"
-          NODE_ENV=production ROTLINE_OSM_ENDPOINT=off ROTLINE_UTF8_FRAME=1 ROTLINE_COLUMN_VECTOR=1 ROTLINE_POSE_VECTOR=1 ROTLINE_PLAYTEST_LATENCY=150 MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-sparse-columns-browser.mjs | tee "${RUNNER_TEMP}/rotline-profile-utf8-browser.log"
+          set -o pipefail
+          mkdir -p "$MAP_OUT"
+          node tools/test-table-tip-browser.mjs | tee ../rotline-profile-q23-table-native.log
       - name: Preserve tracked development source for recovery
-        run: git -C .. archive --format=zip --output="${RUNNER_TEMP}/rotline-source.zip" HEAD aftersignal AGENTS.md .agents/skills
+        if: always()
+        run: git -C .. archive --format=zip --output="$GITHUB_WORKSPACE/rotline-source.zip" HEAD AGENTS.md aftersignal
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: rotline-quality-evidence
           path: |
-            ${{ runner.temp }}/rotline-profile-*.log
-            ${{ runner.temp }}/rotline-profile-detail.log
-            ${{ runner.temp }}/rotline-screens
-            ${{ runner.temp }}/rotline-source.zip
-          if-no-files-found: warn
-          retention-days: 7
+            rotline-screens/
+            rotline-profile-q23-table-native.log
+            rotline-source.zip

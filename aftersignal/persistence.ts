@@ -1,3 +1,4 @@
+import {validateTippedTables} from './interiors/table-work.ts'
 import {validateBicycle} from './worldgen/bicycle-control.ts'
 import {validateConvoy} from './community/convoy.ts'
 import {validateBaseClaimWorld} from './inventory/base-claim.ts'
@@ -214,6 +215,7 @@ w.region??=''
 checkLots(w)
 validateConvoy(w)
 restoreInventory(w,legacySedans)
+validateTippedTables(w)
 delete w.fourthBed;delete w.seatSwap;delete w.convoy
 prepareFourthBed(w)
 validateBaseClaimWorld(w,scene)
