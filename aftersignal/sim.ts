@@ -1,4 +1,5 @@
 import {ridingBicycle,type Bicycle} from './worldgen/bicycle-state.ts'
+import {prepareRoadStock} from './worldgen/road-stock.ts'
 import {bicycleInteraction,driveBicycle,spawnBicycle} from './worldgen/bicycle-control.ts'
 import type {GripTerrain} from './worldgen/vehicle-traction.ts'
 import {vanClassSpec} from './worldgen/road-prototypes.ts'
@@ -1093,7 +1094,7 @@ export function district(key:string,scene?:Scene,rules?:Rules){
   w.mobs.forEach(z=>populate(w,z,startingPlaces.get(z)!))
   prepareResident(w)
   prepareFourthBed(w)
-  if(rules){prepareConvoy(w);spawnBicycle(w,scene)} // explicit fresh-room path only; no retrofit of old saves
+  if(rules){prepareConvoy(w);prepareRoadStock(w);spawnBicycle(w,scene)} // explicit fresh-room path only; no retrofit of old saves
   return w
  }
  if(!key){checkLots(w);return w}
