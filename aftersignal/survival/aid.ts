@@ -1,4 +1,4 @@
-import {inAnyVehicle} from '../worldgen/van-seats.ts'
+import {cabinAidGate,sameCabinAid} from './cabin-aid.ts'
 import {caseSpot,dist,visible,type World} from '../sim.ts'
 import {emit} from '../sound/events.ts'
 import {duration} from '../characters/work.ts'
@@ -43,14 +43,16 @@ export function urgent(p:Hero){
 export function available(w:World,id:string,who=id,zone=1):Option[]{
  const p=w.players[id],q=w.players[who],options:Option[]=[],s=w.store!
  if(!p?.online||p.vital.deceased||!q||!canSee(w,p,q)||!Number.isInteger(zone)||!q.body[zone])return options
- if(inAnyVehicle(w,id)||inAnyVehicle(w,who))return options
+ const gate=cabinAidGate(w,id,who)
+ if(gate&&'reason' in gate)return [{key:'cabin-denied/'+who+'/'+zone,op:'treat',title:'Первая помощь в салоне',ms:0,reason:gate.reason}]
+ const cabin=gate&&'cabin' in gate?gate.cabin:undefined
  const b=p.vital,fallen=q.vital.down,self=who===id,z=q.body[zone]
  const stock=owned(s,id).filter(v=>v.durability>0&&!line(s,v).some(k=>'sealed' in k&&k.sealed))
  const find=(d:string)=>stock.find(v=>v.definitionId===d)
  const add=(op:Procedure,title:string,ms:number,reason?:string,v?:Thing,subject?:string,sourceLabel?:string)=>{
   const rev=v?.rev??(subject?s.roots[subject]?.rev:0)
-  const key=[b.life,b.revision,who,q.vital.life,fallen?.at,zone,z.episode,op,v?.id,rev,subject].join('/')
-  options.push({key,op,title,ms,reason,item:v?.id,subject,rev,...(sourceLabel?{source:'station' as const,sourceLabel}:{})})
+  const key=[b.life,b.revision,who,q.vital.life,fallen?.at,zone,z.episode,op,v?.id,rev,subject].join('/')+(cabin?'/'+JSON.stringify(cabin):'')
+  options.push({key,op,title:cabin?'В салоне · '+title:title,ms,reason,item:v?.id,subject,rev,...(sourceLabel?{source:'station' as const,sourceLabel}:{})})
  }
  if(b.drag){if(self)add('drop','Оставить тело',0);return options}
  if(fallen){
@@ -75,13 +77,13 @@ export function available(w:World,id:string,who=id,zone=1):Option[]{
   if(b.pressure!==undefined)add('release','Освободить руку',0)
   else if(z.loss>=.5)add('pressure','Удерживать рану · потеря −70%',0,busy)
  }
- const station=medicalStation(w,p,q),treated=new Set<string>()
+ const station=cabin?undefined:medicalStation(w,p,q),treated=new Set<string>()
  const personal=stock.map(item=>({item,root:undefined,fixture:undefined}))
  for(const supply of [...personal,...(station?.stock??[])]){
   const {item:v,root,fixture}=supply
   const marker=(root?'station/':'personal/')+v.definitionId
   const d=definition(v.definitionId),a=d.action
-  if(treated.has(marker)||!['med','clinic'].includes(d.tag))continue
+  if(treated.has(marker)||!['med','clinic'].includes(d.tag)||cabin&&!['dress','compress','patch','wipe'].includes(a))continue
   if(a==='dress'||a==='compress'||a==='patch'||a==='wipe'){
    if(!z.loss&&!(z.bandaged&&(z.complication||z.bandageWet||z.kind==='burn')))continue
    if(z.loss>.18&&d.id!=='med_14'||z.loss>.03&&(a==='wipe'||a==='patch'))continue
@@ -134,7 +136,7 @@ export function incomingAid(w:World,id:string){
  for(const [helper,a] of Object.entries(w.players)){
   const j=a.vital.job
   if(helper===id||!a.online||!j||j.who!==id||j.victimLife!==p.vital.life||
-     (j.op!=='help'&&j.op!=='treat')||!canSee(w,a,p))continue
+     (j.op!=='help'&&j.op!=='treat')||!canSee(w,a,p)||!sameCabinAid(w,helper,id,j.cabin))continue
   active.push({helper,call:a.profile.call,label:j.label,zone:j.zone!,start:j.start,until:j.until,
    key:declineKey(id,helper,j)})
  }
@@ -168,7 +170,9 @@ export function startAid(w:World,id:string,who:string,zone:number,key:string){
  if(!p?.online||!Object.hasOwn(w.players,who)||typeof key!=='string')return false
  if(who===id&&key.startsWith('decline:'))return declineAid(w,id,key)
  const b=p.vital
- if(b.job||p.job||p.packing||p.reloading||p.clearJam||p.cycleWeapon||p.singleLoad||p.longReload||p.magPrep||p.push||p.swing||p.wake||inAnyVehicle(w,id)||inAnyVehicle(w,who)){notify(w,id,'BUSY');return false}
+ if(b.job||p.job||p.packing||p.reloading||p.clearJam||p.cycleWeapon||p.singleLoad||p.longReload||p.magPrep||p.push||p.swing||p.wake){notify(w,id,'BUSY');return false}
+ const gate=cabinAidGate(w,id,who);if(gate&&'reason' in gate){notify(w,id,gate.reason);return false}
+ const cabin=gate&&'cabin' in gate?gate.cabin:undefined
  const q=w.players[who]
  const choice=available(w,id,who,zone).find(o=>o.key===key)
  if(!choice||choice.reason){notify(w,id,choice?.reason??'Условия помощи изменились');return false}
@@ -177,7 +181,7 @@ export function startAid(w:World,id:string,who:string,zone:number,key:string){
  const job:Treatment={op,label:title,who,zone,item:instance,rev,object:subject,from:v?.parent,
   start:w.t,until:w.t+Math.ceil(ms/50),origin:onFoot(p),hp:p.hp,revision:b.revision,
   life:b.life,episode:q.body[zone].episode,downAt:q.vital.down?.at,victimLife:q.vital.life,
-  ...(who!==id?{patientPose:patientPose(q)}:{})}
+  ...(who!==id?{patientPose:patientPose(q)}:{}),...(cabin?{cabin}:{})}
  b.job=job
  if(who!==id&&ms)notify(w,who,p.profile.call+' · оказывает помощь · H')
  if(!ms)advanceAid(w,id,false)
@@ -186,7 +190,7 @@ export function startAid(w:World,id:string,who:string,zone:number,key:string){
 function complete(w:World,id:string,r:Treatment){
  const p=w.players[id],s=w.store!,b=p.vital,who=r.who!,q=w.players[who],zone=r.zone!,target=q.body[zone]
  if(b.life!==r.life||q.vital.life!==r.victimLife||q.vital.down?.at!==r.downAt||
-  b.revision!==r.revision||r.episode!==target.episode||!canSee(w,p,q))return 'NO_ACCESS'
+  b.revision!==r.revision||r.episode!==target.episode||!canSee(w,p,q)||!sameCabinAid(w,id,who,r.cabin))return 'NO_ACCESS'
  const v=r.item?item(s,r.item):undefined
  if(r.item&&(!v||r.rev!==v.rev||v.parent!==r.from))return 'STALE_CONTAINER'
  const ok=available(w,id,who,zone).find(a=>a.op===r.op&&a.item===r.item&&a.subject===r.object)
@@ -248,7 +252,7 @@ export function advanceAid(w:World,id:string,moving:boolean){
  const p=w.players[id],b=p.vital,job=b.job
  if(!job)return
  const q=w.players[job.who!]
- const interrupted=q&&job.patientPose?patientInterrupted(job,q):''
+ const interrupted=!sameCabinAid(w,id,job.who!,job.cabin)?'Помощь прервана · движение или места изменились':q&&job.patientPose?patientInterrupted(job,q):''
  if(!interrupted&&!moving&&p.online&&p.hp>=job.hp-.01&&dist(p,job.origin)<=.12&&job.origin.level===p.level&&q&&canSee(w,p,q)){
   if(w.t<job.until)return
   const error=complete(w,id,job)
