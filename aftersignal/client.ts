@@ -73,7 +73,7 @@ import {frontDepthPoint,clipVehicleBehindExteriors,occupiedVehicleReveal} from '
 import {worldRoofDepth,actorRoofProjection,spriteRoofProjection,boxRoofProjection,maskAt} from './district-roof-depth.ts'
 import {wallCutEase} from './district-wall-ease.ts'
 import {knownRoomMemory} from './interiors/room-memory.ts'
-import {vehicleSteering} from './worldgen/vehicle-steering-art.ts'
+import {vehicleSteering,wheelSteerLook} from './worldgen/vehicle-steering-art.ts'
 import {vehicleTreads,type TreadPose} from './worldgen/vehicle-treads.ts'
 import {groundTreadSurface} from './worldgen/vehicle-tread-surface.ts'
 import type {ExteriorLayer} from './district-stack.ts'
@@ -1073,7 +1073,7 @@ function paintPresentation(updateHud:boolean){
   const paintedRoad=shownRoadProof()
   if(paintedRoad&&roadContext&&shownOrigin){
    const b=roadContext.basis,q=paintedRoad
-   performance.mark('rotline.localRoadPose',{detail:{vehicle:b.vehicle,tick:w.t,ack:w.inputAck,seq:controlSeq,x:q.x,y:q.y,yaw:q.yaw,speed:q.speed,cameraX:shownOrigin.x,cameraY:shownOrigin.y,authoritativeX:b.pose.x,authoritativeY:b.pose.y,authoritativeYaw:b.pose.yaw,authoritativeSpeed:b.pose.speed}})
+   performance.mark('rotline.localRoadPose',{detail:{vehicle:b.vehicle,tick:w.t,ack:w.inputAck,seq:controlSeq,x:q.x,y:q.y,yaw:q.yaw,speed:q.speed,cameraX:shownOrigin.x,cameraY:shownOrigin.y,authoritativeX:b.pose.x,authoritativeY:b.pose.y,authoritativeYaw:b.pose.yaw,authoritativeSpeed:b.pose.speed,...(q.wheelAngle!==undefined?{wheelAngle:q.wheelAngle,authoritativeWheelAngle:b.pose.wheelAngle}:{})}})
    if(performance.getEntriesByName('rotline.localRoadPose').length>3000)performance.clearMarks('rotline.localRoadPose')
   }
   if(!grantPrediction&&predictionEnabled&&shownOrigin&&localGraspMode.mode!=='none'){
@@ -1262,7 +1262,9 @@ function drawFrame(updateHud:boolean){
   }
   const patient=v.stretcherPatient?w.players[v.stretcherPatient]:undefined,stretcher=hasStretcherPatient(v)?{occupied:true as const,...(patient?.vital.down&&!patient.vital.deceased?{patient:{look:patient.profile.look,clothing:patient.clothing}}:{})}:undefined
   if(roadContext?.car===v&&localRoadPose)localRoadPainted=true
-  vehicleActorArt.paint(c,localDepth,g=>paintRoadVehicle(g,vx,vy,k,angle,v.kind,{yaw,powered:roadRunning(v),condition:v.condition,burned:v.burned,bodyMudBand:v.bodyMudBand,cargoBlocked:v.cargoBlocked,rearFolded:!!v.rearFolded,cargoOpen:!!v.cargoOpen,serviceOpen:!!v.serviceOpen,wheelLooks:v.wheelLooks,radiatorFault:!!v.cooling?.radiatorFault,oilFilterFault:!!v.oil?.filterFault,windows:v.windows,frontGlass:v.frontGlass,rearGlass:v.rearGlass,headlights,openDoors:v.openDoors,steer:steerArt.look(v.id),occupants,stretcher}))
+  const wheelAngle=roadContext?.car===v&&localRoadPose?localRoadPose.wheelAngle:v.wheelAngle,steer=wheelSteerLook(wheelAngle,steerArt.look(v.id))
+  vehicleActorArt.paint(c,localDepth,g=>paintRoadVehicle(g,vx,vy,k,angle,v.kind,{yaw,powered:roadRunning(v),condition:v.condition,burned:v.burned,bodyMudBand:v.bodyMudBand,cargoBlocked:v.cargoBlocked,rearFolded:!!v.rearFolded,cargoOpen:!!v.cargoOpen,serviceOpen:!!v.serviceOpen,wheelLooks:v.wheelLooks,radiatorFault:!!v.cooling?.radiatorFault,oilFilterFault:!!v.oil?.filterFault,windows:v.windows,frontGlass:v.frontGlass,rearGlass:v.rearGlass,headlights,openDoors:v.openDoors,steer,occupants,stretcher}))
+  if(profile&&v.driver&&wheelAngle!==undefined){performance.mark('rotline.roadSteering',{detail:{vehicle:v.id,tick:w.t,wheelAngle,steer,yaw,bodyHidden:clipped.hidesBody}});if(performance.getEntriesByName('rotline.roadSteering').length>3000)performance.clearMarks('rotline.roadSteering')}
   // Translucent steam is not part of the physical vehicle/body mask. Keep
   // the existing actual exterior clip and native depth queue in force.
   const steam=roadSteamAmount(v.cooling)

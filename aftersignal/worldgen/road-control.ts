@@ -1,6 +1,6 @@
 import {bicycleBlocksHull,ridingBicycle} from './bicycle-state.ts'
 import {followRescueTransport,validateRescueTransport} from '../community/fourth-bed.ts'
-import {roadClassPrototype,usesGddVehicleClasses,usesGddRoadFuel,type RoadPrototype} from './road-prototypes.ts'
+import {roadClassPrototype,roadWheelbase,usesGddVehicleClasses,usesGddRoadFuel,type RoadPrototype} from './road-prototypes.ts'
 import {settleLegacyRoadFuel} from './road-vehicle-state.ts'
 import {followStretcher,stretcherReady,validateStretchers} from '../survival/stretcher.ts'
 import {advanceBodyMud,validBodyMud} from './vehicle-mud.ts'
@@ -47,7 +47,7 @@ import {contextId,type PrimaryTicket} from '../interiors/context.ts'
 import {carObstruction,onMap,sceneOf,traversable,type Position,type Scene} from './scene.ts'
 import {nextSurface,streetsOf} from './transport.ts'
 import {canAdvance,type RegionStream} from './sync.ts'
-import {advanceVan,normalizeYaw,vanFitsLane,vanPhysics,type VanPose} from './van-dynamics.ts'
+import {advanceVan,normalizeYaw,validWheelAngle,vanFitsLane,vanPhysics,type VanPose} from './van-dynamics.ts'
 import {inAnyVehicle} from './van-seats.ts'
 import {hullOverlap,localVehiclePoint,nearRoadHull,roadBounds,roadCount,roadHullContains,roadRunning,roadSeat,roadVehicleLabel,roadVehicleNumber,roadVehicleLimit,sameDeck,roadPrototype,roadKinds,validRoadKind,roadSeats,roadSeatOccupant,roadSeatTaken,roadSeatCount,setRoadSeat,type RoadVehicle,type RoadVehicleKind} from './road-vehicle-state.ts'
 const radius=(v:RoadVehicle)=>Math.hypot(roadBounds(v).halfLength,roadBounds(v).halfWidth)+.09
@@ -197,7 +197,7 @@ export function boardRoad(w:World,id:string,v:RoadVehicle,seat:number,revision:n
  if(!w.roadVehicles?.includes(v)||v.revision!==revision||boardingReason(w,id,v,seat))return false
  if(!closeRoadDoors(w,v,id,true))return false
  if(seat===0){if(!drawRoadStartup(w,v))return false;delete v.electricalLocked;delete v.feedLocked;closeRoadCargo(w,v)}
- closeRoadGlove(w,v);closeRoadServicePanel(w,v);clearVehicleBelt(w,id);setRoadSeat(v,seat,id);if(seat===0)v.speed=0
+ closeRoadGlove(w,v);closeRoadServicePanel(w,v);clearVehicleBelt(w,id);setRoadSeat(v,seat,id);if(seat===0)parkRoad(v)
  v.revision++;const p=w.players[id];Object.assign(p,position(v));p.aiming=false;p.motion.pace=0;p.motion.quiet=false
  return true
 }
@@ -277,7 +277,7 @@ export function rescueRearExitPoint(w:World,v:RoadVehicle,seat:number){
  if(!scene||v.kind!=='minibus'||v.track||v.level!==0||seat<2||!spec||spec.side!==-1)return
  return findRoadExitPoint(w,scene,'',v,[0,.45,.90].map(extra=>[spec.doorX,spec.side*(roadBounds(v).halfWidth+.52+extra)]))
 }
-export function parkRoad(v:RoadVehicle){v.speed=0}
+export function parkRoad(v:RoadVehicle){v.speed=0;delete v.wheelAngle}
 export function leaveRoad(w:World,id:string,forced=false){
  const seat=roadSeat(w,id);if(!seat)return false
  const v=seat.vehicle;if(!forced&&(Math.abs(v.speed)>.05||beltExitReason(w,id)))return false
@@ -319,6 +319,7 @@ export function driveRoad(w:World,id:string,v:RoadVehicle,d:Point&{resist?:boole
  const surface=preview?vehicleGroundSurface(scene,v):undefined,brake=roadBrakeFactor(w,v)
  let blocked=false,tracked=false
  const stop=()=>{blocked=true;return undefined}
+ const wheelbase=usesGddVehicleClasses(w)&&!tow&&!v.track?roadWheelbase(v.kind):undefined
  const next=advanceVan(v,towInput(d,v.yaw,!!tow),(from,to)=>{
   if(tiles&&!canAdvance(tiles,to,reach))return stop()
   const track=nextSurface(scene,w,from,to,true,bounds.halfWidth);if(track===null)return stop()
@@ -327,8 +328,8 @@ export function driveRoad(w:World,id:string,v:RoadVehicle,d:Point&{resist?:boole
   const checked={...to,track};if(bicycleBlocksHull(w,checked,bounds))return stop();if((tow?.follow.id!=='van'&&hullOverlap(checked,bounds,w.sites[1],vanPhysics))||(w.roadVehicles??[]).some(q=>q!==v&&q.id!==tow?.follow.id&&(hullOverlap(checked,bounds,q,roadBounds(q))||roadDoorBlocksHull(q,checked,bounds)))){impact=to.speed;if(Math.abs(to.speed)>6)occupantLoss=vehicleOccupantLoss(w,v.id,from,checked,bounds,tow?.follow.id);return stop()}
   if(otherCableBlocks(w,v.id,checked,bounds)||tow&&!tow.step(from,checked))return stop()
   return {level:from.level??0,track}
- },tow?Math.min(limit,towSpeedCap):limit,hz,brake,energy=>wearRoadBrakes(w,v,energy),model.physics,handling,traction,!!d.resist,v.kind==='sedan')
- Object.assign(v,next);recordConvoyDrive(w,v,start,!!tow);if(tow)tow.finish(v.speed);Object.assign(p,position(v));if(v.stretcher)followStretcher(w,v);if(v.rescueSeat!==undefined)followRescueTransport(w,v)
+ },tow?Math.min(limit,towSpeedCap):limit,hz,brake,energy=>wearRoadBrakes(w,v,energy),model.physics,handling,traction,!!d.resist,v.kind==='sedan',false,wheelbase)
+ Object.assign(v,next);if(wheelbase===undefined||v.track)delete v.wheelAngle;recordConvoyDrive(w,v,start,!!tow);if(tow)tow.finish(v.speed);Object.assign(p,position(v));if(v.stretcher)followStretcher(w,v);if(v.rescueSeat!==undefined)followRescueTransport(w,v)
  for(let seat=1;seat<model.seats.length;seat++){const rider=roadSeatOccupant(v,seat);if(rider&&w.players[rider]?.online){const q=w.players[rider];Object.assign(q,position(v));q.motion.pace=0;q.aiming=false}}
  if(Math.abs(impact)>=3){impactRoadBody(w,v,impact,frontSolid);impactRoadExhaust(w,v,impact,rearSolid);impactCargoRear(w,v,impact,rearSolid);impactShocks(w,shocks,shockKey(v.id),impact,frontSolid,rearSolid);impactTyreCorners(w,scene,tyreImpact,v)}
  if(occupantLoss>6)impactOccupants(w,v,occupantLoss)
@@ -371,6 +372,7 @@ export function restoreRoadVehicles(w:World,scene?:Scene){
   if(!validFuelLine(v.fuelLine))throw Error('Некорректная топливная линия '+v.id)
   if(v.burned!==undefined&&(v.burned!==true||!mappedClasses))throw Error('Некорректный след пожара '+v.id)
   if(!validBodyMud(v.bodyMud))throw Error('Некорректная грязь кузова '+v.id)
+  if(v.wheelAngle!==undefined&&(!mappedClasses||!validWheelAngle(v.wheelAngle)))throw Error('Некорректный угол колёс '+v.id)
   if(w.store&&liftedVehicle(w,v)&&(roadCount(v)||Math.abs(v.speed)>.05))throw Error('Автомобиль на домкрате не может двигаться '+v.id)
   if(!validRoadDoorState(v))throw Error('Повреждены боковые двери '+v.id)
   if(towFollower(w,v.id)&&roadCount(v))throw Error('Пассажиры в буксируемой машине '+v.id)

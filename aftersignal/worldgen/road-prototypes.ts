@@ -77,6 +77,7 @@ export const roadServiceAccess=(kind:RoadVehicleKind):'nose'|'cab-side'=>kind===
  * tyre facets, actual approach and service, never synthetic hitboxes. */
 const nativeAxles:Record<RoadVehicleKind,readonly [number,number]>={sedan:[-1.34,1.35],hatchback:[-1.16,1.18],coupe:[-1.33,1.34],pickup:[-1.55,1.50],wagon:[-1.43,1.42],suv:[-1.47,1.48],minivan:[-1.56,1.50],minibus:[-1.80,1.85],ambulance:[-1.67,1.73],boxtruck:[-1.78,2.10],flatbed:[-2.02,2.12]}
 export const roadWheelAxles=(kind:RoadVehicleKind)=>nativeAxles[kind]
+export const roadWheelbase=(kind:RoadVehicleKind)=>nativeAxles[kind][1]-nativeAxles[kind][0]
 export const roadWheelSize=(kind:RoadVehicleKind):'S'|'M'|'L'=>kind==='hatchback'?'S':['sedan','coupe','wagon','minivan'].includes(kind)?'M':'L'
 
 /** Actual originally authored cabin window bands, shared by native art and

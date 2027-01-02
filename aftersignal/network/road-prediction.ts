@@ -17,7 +17,7 @@ const moving=(d?:RoadControl)=>!!(d&&(d.x||d.y||d.resist))
 const distance=(a:VanPose,b:VanPose)=>Math.hypot(a.x-b.x,a.y-b.y)
 const yawDelta=(a:number,b:number)=>normalizeYaw(b-a)
 const plain=(p:any):RoadControl|undefined=>p&&Number.isFinite(p.x)&&Number.isFinite(p.y)&&Math.abs(p.x)+Math.abs(p.y)<10000&&!p.key?{x:p.x,y:p.y,resist:!!p.resist}:undefined
-const sameAuthority=(a:Authority,b:Authority)=>a.serial===b.serial&&a.life===b.life&&a.topology===b.topology&&a.basis.vehicle===b.basis.vehicle&&a.basis.revision===b.basis.revision&&a.basis.surface===b.basis.surface
+const sameAuthority=(a:Authority,b:Authority)=>a.serial===b.serial&&a.life===b.life&&a.topology===b.topology&&a.basis.v===b.basis.v&&a.basis.vehicle===b.basis.vehicle&&a.basis.revision===b.basis.revision&&a.basis.surface===b.basis.surface
 export function roadPrediction(){
  let queue:Command[]=[],basis:Basis|undefined,previous:Authority|undefined,lastSeq=0,lastAck=0,fence=0,held:RoadControl|undefined,ackControl:RoadControl=neutral
  let shown:VanPose|undefined,shownAt=-Infinity,offset={x:0,y:0,yaw:0},rebase=false,cooldown=-Infinity,cachedAt=-Infinity,cached:VanPose|undefined
@@ -48,7 +48,7 @@ export function roadPrediction(){
   rebase=true
  }
  function active(now:number){
-  return !!basis&&now>=basis.received&&now<=basis.received+roadPreviewHorizon&&(moving(held)||Math.abs(basis.point.speed)>.001||Math.hypot(offset.x,offset.y)>.002||Math.abs(offset.yaw)>.002)
+  return !!basis&&now>=basis.received&&now<=basis.received+roadPreviewHorizon&&(moving(held)||Math.abs(basis.point.speed)>.001||Math.abs(basis.point.wheelAngle??0)>.001||Math.hypot(offset.x,offset.y)>.002||Math.abs(offset.yaw)>.002)
  }
  function pose(now:number,advance:Advance,guard:Guard):VanPose|undefined{
   const b=basis
@@ -63,7 +63,7 @@ export function roadPrediction(){
    const stop=Math.max(b!.at,Math.min(end,until))
    while(b!.at<stop-1e-6){
     const dt=Math.min(50,stop-b!.at)
-    if(moving(b!.control)||Math.abs(b!.point.speed)>.001){
+    if(moving(b!.control)||Math.abs(b!.point.speed)>.001||Math.abs(b!.point.wheelAngle??0)>.001){
      const n=advance(b!.point,b!.control,dt)
      if(!n||n.track||distance(b!.meta.basis.pose,n)>roadPreviewLead+.0001)return false
      b!.point=n
