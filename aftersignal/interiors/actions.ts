@@ -14,13 +14,14 @@ import {roadFrontGlassRead,roadFrontGlassLabel,damageRoadFrontGlass} from '../wo
 import {roadDoorReach,roadDoorReason,setRoadDoor} from '../inventory/road-door.ts'
 import {roadDoorLabel,roadDoorOpen} from '../worldgen/road-door-geometry.ts'
 import {roadLockReach,projectedRoadKey,setRoadLock,roadGlovePoint,roadGloveKey,closeRoadGlove} from '../inventory/road-lock.ts'
+import {answerSeatSwap,offerSeatSwap,seatSwapFeedback,seatSwapFor,seatSwapReason} from '../worldgen/seat-swap.ts'
 import {nearRoadVehicle,switchRoadSeat,switchRoadSeatReason} from '../worldgen/road-control.ts'
 import {reachableRoadWindow} from '../inventory/road-window-service.ts'
 import {roadWindowRead,roadWindowPoint,roadWindowLabel,damageRoadWindow,toggleRoadWindow} from '../worldgen/road-windows.ts'
 import {roadCargoKey,roadCargoPoint,closeRoadCargo} from '../inventory/road-cargo.ts'
 import {nearRoadHull,roadSeat,roadSeatOccupant,roadVehicleLabel,roadPrototype} from '../worldgen/road-vehicle-state.ts'
 import {roadPumpReason,refuelParkedRoad} from '../inventory/fuel-station.ts'
-import {inVan,seatOccupant,seatRevision,vanSeatLabel,type VanSeat} from '../worldgen/van-seats.ts'
+import {inVan,vanSeat,seatOccupant,seatRevision,vanSeatLabel,type VanSeat} from '../worldgen/van-seats.ts'
 import {switchVanSeat,switchVanSeatReason} from '../worldgen/van-control.ts'
 import {wound} from '../survival/trauma.ts'
 import {armPain,freeHands} from '../survival/model.ts'
@@ -458,20 +459,33 @@ export function roadDiagnosticOptions(w:World,id:string):Option[]{
  }
  return rows
 }
+function swapOptions(w:World,id:string,vehicle:string,q:Position,label:string):Option[]{
+ const r=seatSwapFor(w,id);if(r?.kind!=='offer'||r.vehicle!==vehicle)return []
+ const p=w.players[id],other=w.players[r.from===id?r.to:r.from]?.profile.call??'Пассажир',pick=choice(w,p,{id:'vehicle/seat-swap/'+vehicle+'/'+r.revision+'/'+r.serial},'Обмен местами · '+label,q),tool=r.fromSeat===0||r.toSeat===0?'При согласии: реальный пуск −4% АКБ':'Только после согласия, без расхода АКБ'
+ if(r.from===id)return [pick('seat-swap-cancel','Отменить запрос · '+other,0,()=>answerSeatSwap(w,id,r.serial,'cancel'),{hands:0,manual:true,tool:'Ответ ожидается · до 15 с'})]
+ return [pick('seat-swap-accept','Принять обмен · '+other,0,()=>answerSeatSwap(w,id,r.serial,'accept'),{hands:0,manual:true,tool}),
+  pick('seat-swap-decline','Отказаться · '+other,0,()=>answerSeatSwap(w,id,r.serial,'decline'),{hands:0,manual:true})]
+}
+function swapOfferOption(w:World,id:string,vehicle:string,from:number,seat:number,occupant:string,revision:number,title:string,name:string,label:string,q:Position):Option{
+ const p=w.players[id],r=seatSwapFor(w,id),pick=choice(w,p,{id:'vehicle/seat-swap-offer/'+vehicle+'/'+revision+'/'+from+'/'+seat+'/'+occupant},label,q)
+ return pick('seat-swap-offer-'+seat,'Предложить обмен · '+name+' · '+title,0,()=>offerSeatSwap(w,vehicle,id,from,occupant,seat,revision),{hands:0,manual:true,tool:from===0||seat===0?'Согласие 15 с · при обмене пуск −4% АКБ':'Согласие второго игрока · 15 с',reason:r?.kind==='offer'?'Сначала завершите запрос':seatSwapReason(w,vehicle,id,from,occupant,seat)||undefined})
+}
 export function roomOptions(w:World,id:string){
  const p=w.players[id]
  if(!p||!w.geo?.interiors||!p.online)return []
  const road=roadSeat(w,id)
  if(road){
   const v=road.vehicle,from=road.seat,revision=v.revision,pick=choice(w,p,{id:'vehicle/road-seats/'+v.id+'/'+revision},'Места · '+roadVehicleLabel(v),v)
-  return [...roadPrototype(v.kind).seats.map((spec,seat)=>{
+  return [...swapOptions(w,id,v.id,v,roadVehicleLabel(v)),...roadPrototype(v.kind).seats.map((spec,seat)=>{
    const occupant=roadSeatOccupant(v,seat),title=seat===0?'Водительское':spec.row===0?'Переднее правое':('Ряд '+(spec.row+1)+' · '+(spec.windowSide===1?'слева':'справа')),name=occupant?w.players[occupant]?.profile.call??'Занято':'Свободно'
+   if(occupant&&occupant!==id)return swapOfferOption(w,id,v.id,from,seat,occupant,revision,title,name,'Места · '+roadVehicleLabel(v),v)
    return pick('road-seat-'+seat,title+' · '+name,0,()=>{if(!switchRoadSeat(w,id,v,from,seat,revision))note(w,p,'Место изменилось · выберите снова')},{hands:0,manual:true,reason:switchRoadSeatReason(w,id,v,from,seat)||undefined})
   }),...roadWindowOptions(w,id),...roadHeadlightOptions(w,id)]
  }
  if(inVan(w,id)){
   const generation=seatRevision(w),van=w.sites[1],pick=choice(w,p,{id:'vehicle/seats/'+generation},'Места фургона',van)
-  return [...([0,1,2] as VanSeat[]).map(seat=>{const occupant=seatOccupant(w,seat),name=occupant?w.players[occupant]?.profile.call??'Занято':'Свободно'
+  return [...swapOptions(w,id,'van',van,'Фургон'),...([0,1,2] as VanSeat[]).map(seat=>{const occupant=seatOccupant(w,seat),name=occupant?w.players[occupant]?.profile.call??'Занято':'Свободно'
+   if(occupant&&occupant!==id)return swapOfferOption(w,id,'van',vanSeat(w,id)!,seat,occupant,generation,vanSeatLabel[seat],name,'Места фургона',van)
    return pick('van-seat-'+seat,vanSeatLabel[seat]+' · '+name,0,()=>{if(!switchVanSeat(w,id,seat,generation))note(w,p,'Место изменилось · выберите снова')},{hands:0,manual:true,reason:switchVanSeatReason(w,id,seat)||undefined})
   }),...vanHeadlightOptions(w,id)]
  }
@@ -545,7 +559,8 @@ export function useRoom(w:World,id:string,intent:Intent){
  readyActor(w,id)
  const option=match(w,id,intent)
  if(!option)return false
- if(option.reason){note(w,p,option.reason);return true}
+ const privateSwap=option.op.startsWith('seat-swap-')
+ if(option.reason){if(privateSwap)seatSwapFeedback(w,id,option.reason);else note(w,p,option.reason);return true}
  const window=windowOp(option.op)?localWalls(w,p).find(e=>e.id===option.subject&&e.kind===(option.op==='install-door-bolt'?'door':'window')):undefined
  const reservation=window&&windowOp(option.op)?reserveWindow(w,id,window,option.op):undefined
  if(windowOp(option.op)&&(!reservation||typeof reservation==='string')){note(w,p,typeof reservation==='string'?reservation:'Преграда недоступна');return true}
@@ -563,7 +578,7 @@ export function useRoom(w:World,id:string,intent:Intent){
   if(option.op==='force')event(w,p,'scrape',option.noise)
  }else{
   option.execute()
-  event(w,option.point,'use',option.noise,option.op==='window'?(option.label.startsWith('Закрыть')?'window-close':'window-open'):option.op)
+  if(!privateSwap)event(w,option.point,'use',option.noise,option.op==='window'?(option.label.startsWith('Закрыть')?'window-close':'window-open'):option.op)
  }
  return true
 }

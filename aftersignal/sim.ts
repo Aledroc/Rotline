@@ -88,6 +88,7 @@ import {nearVanHull,nearVanHood,nearVanRear,vanHasFuel,starterFailed,type VanSta
 import {advanceVanOil,oilFailure,oilStalled} from './worldgen/van-oil.ts'
 import {advanceVanElectrical,batteryFailure,electricalStalled} from './worldgen/van-electrical.ts'
 import {advanceVanCooling,vanHeatLocked} from './worldgen/van-cooling.ts'
+import {advanceSeatSwaps,type SeatSwapRead} from './worldgen/seat-swap.ts'
 import {boardVan,boardPassenger,passengerReason,driveVan,leaveVan,parkVan,vanExitPoint,vanCrankToken,vanCrankPrompt} from './worldgen/van-control.ts'
 import {driveRoad,parkRoad,roadInteraction,spawnRoadVehicles,roadCrankToken,roadCrankPrompt} from './worldgen/road-control.ts'
 import {roadSeat,type RoadVehicle} from './worldgen/road-vehicle-state.ts'
@@ -115,7 +116,7 @@ export type Mob=Position & {
  hp:number,cool:number,uid?:string,remains?:string,origin?:Origin,lootRoot?:string,populationGroup?:string,populationSlot?:number,remoteGoal?:GroupGoal,remoteConsumed?:number,form?:Form,appearanceForm?:Form,rushUntil?:number,rushReady?:number,rushWindupUntil?:number,rushWindupTick?:number,callAt?:number,callReady?:number,bashing?:boolean,doorAttack?:{id:string,hitAt:number},grasp?:Grasp,grab?:{target:string,locked:boolean},arms?:[number,number],legs?:[number,number],fallUntil?:number,stagger?:number,heardSeq?:number,heard?:Position & {until:number,seq:number,gate?:string,cost?:number,loss?:number,nextLevel?:number,steps?:SoundStep[],finishPortal?:SoundStep},sight?:Sight,strike?:{start:number,target:string,x:number,y:number,hit:boolean}
 }
 export function fresh(){
- return {rules:defaultRules(''),settlement:settlement(),blood:undefined as (Position & {at:number})[]|undefined,fires:undefined as Position[]|undefined,nextMob:0,traces:[] as Trace[],insights:undefined as Insight|undefined,lost:{} as Record<string,Position>,store:undefined as Ledger|undefined,drops:[] as GroundItem[],exchange:0,offers:[] as {from:string,to:string,item:string,instance?:string,itemRev?:number,until:number,serial:number}[],campaign:campaign(),fourthBed:undefined as RescuePublic|undefined,region:"",version:cfg.version,t:0,players:{} as Record<string,ReturnType<typeof hero>>,profileProofs:undefined as Record<string,string>|undefined,driver:'',roadVehicles:undefined as RoadVehicle[]|undefined,towLinks:undefined as TowRead[]|undefined,vanPassengers:undefined as VanPassengers|undefined,vanSeatRevision:0,fixed:false,vehicleStatus:undefined as VanStatus|undefined,power:false,sent:false,caseTaken:false,stored:false,spoiled:false,cold:18000,charge:0,fridge:false,lamps:false,radio:false,
+ return {rules:defaultRules(''),settlement:settlement(),blood:undefined as (Position & {at:number})[]|undefined,fires:undefined as Position[]|undefined,nextMob:0,traces:[] as Trace[],insights:undefined as Insight|undefined,lost:{} as Record<string,Position>,store:undefined as Ledger|undefined,drops:[] as GroundItem[],exchange:0,offers:[] as {from:string,to:string,item:string,instance?:string,itemRev?:number,until:number,serial:number}[],campaign:campaign(),fourthBed:undefined as RescuePublic|undefined,seatSwap:undefined as SeatSwapRead|undefined,region:"",version:cfg.version,t:0,players:{} as Record<string,ReturnType<typeof hero>>,profileProofs:undefined as Record<string,string>|undefined,driver:'',roadVehicles:undefined as RoadVehicle[]|undefined,towLinks:undefined as TowRead[]|undefined,vanPassengers:undefined as VanPassengers|undefined,vanSeatRevision:0,fixed:false,vehicleStatus:undefined as VanStatus|undefined,power:false,sent:false,caseTaken:false,stored:false,spoiled:false,cold:18000,charge:0,fridge:false,lamps:false,radio:false,
  geo:undefined as GeoState|undefined,population:undefined as Population|undefined,projectiles:[] as Projectile[],
  sites:data.sites.map((s,i):GeoSite=>({x:s.xM,y:s.yM,id:s.id,open:false,empty:false,...(i===1?{yaw:0,speed:0}:{})})),
  dead:[] as Remains[],
@@ -993,7 +994,7 @@ export function tick(w:World,inputs:Map<string,Input>,detail?:SimDetail){
  populationStep(w,inputs)
  if(detail){detail.population+=performance.now()-populationStart;detail.ledgerPopulationRevAdds+=(w.store?.rev??0)-populationRev}
  const lifeStart=detail?performance.now():0,lifecycleRev=detail?w.store?.rev??0:0
- endOfLife(w)
+ endOfLife(w);advanceSeatSwaps(w)
  if(detail){detail.lifecycle+=performance.now()-lifeStart;detail.ledgerLifecycleRevAdds+=(w.store?.rev??0)-lifecycleRev}
 }
 

@@ -2,7 +2,7 @@
 import {compare,applyPatch} from '../vendor/json-patch/index.mjs'
 import type {InterestMob,InterestBudget} from './interest.ts'
 type JsonObject=Record<string,any>
-const localKeys=['projectiles','events','fires','blood','insights','drops','inputAck','roomCapacity','motionGrant','fourthBed'] as const
+const localKeys=['projectiles','events','fires','blood','insights','drops','inputAck','roomCapacity','motionGrant','fourthBed','seatSwap'] as const
 const interestKeys=['interestV1','interestGroup','interestBase','interestPatch','interestMobs'] as const
 const metaKeys=['snapshotV1','snapshotTick','snapshotBase','snapshotPatch',...interestKeys] as const
 const own=(o:object,k:string)=>Object.hasOwn(o,k)

@@ -126,16 +126,32 @@ export function boardPassenger(w:World,id:string,target?:1|2){
  closeVehicleCargo(w);closeVanHood(w);Object.assign(p,position(w.sites[1]));p.aiming=false;p.motion.pace=0;p.motion.quiet=false
  seatChanged(w);return true
 }
-export function switchVanSeatReason(w:World,id:string,target:VanSeat){
+function vanSeatMoveReason(w:World,id:string,target:VanSeat,occupied=false){
  const p=w.players[id],seat=vanSeat(w,id)
  if(!w.geo||seat===undefined||!p?.online||p.hp<=0||p.vital.down||p.vital.deceased)return 'Сначала сядьте в фургон'
  if(seat===target)return 'Ваше место'
- if(seatOccupant(w,target))return 'Место занято'
+ if(!occupied&&seatOccupant(w,target))return 'Место занято'
  if(Math.abs(w.sites[1].speed??0)>.05)return 'Остановите фургон'
  const belt=beltExitReason(w,id);if(belt)return belt
  if(vanLocked(w))return 'Фургон заперт'
  if(target===0&&!driverReady(w))return 'Двигатель не готов к запуску'
  return ''
+}
+export function switchVanSeatReason(w:World,id:string,target:VanSeat){return vanSeatMoveReason(w,id,target)}
+export function vanSeatSwapReason(w:World,a:string,from:VanSeat,b:string,to:VanSeat){
+ if(!a||!b||a===b||!([0,1,2].includes(from)&&[0,1,2].includes(to))||seatOccupant(w,from)!==a||seatOccupant(w,to)!==b)return 'Места изменились'
+ if(liftedVehicle(w)||towFollower(w,'van')||!Number.isFinite(w.sites[1].speed??0))return 'Смена места недоступна'
+ return vanSeatMoveReason(w,a,to,true)||vanSeatMoveReason(w,b,from,true)
+}
+export function commitVanSeatSwap(w:World,a:string,from:VanSeat,b:string,to:VanSeat,expected:number){
+ if(seatRevision(w)!==expected||vanSeatSwapReason(w,a,from,b,to))return false
+ if(from===0||to===0){
+  const next=from===0?b:a,old=from===0?a:b,target=from===0?to:from
+  if(!takeDriver(w,next))return false
+  w.vanPassengers![target-1]=old
+ }else{w.vanPassengers![from-1]=b;w.vanPassengers![to-1]=a}
+ for(const id of [a,b]){const p=w.players[id];Object.assign(p,position(w.sites[1]));p.aiming=false;p.motion.pace=0;p.motion.quiet=false}
+ seatChanged(w);return true
 }
 /** One authoritative transition; stale tickets cannot take a newly occupied
  * seat. Starting from a passenger seat uses the same real battery/fuel path. */
