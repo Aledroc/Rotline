@@ -36,7 +36,7 @@ await playtest({world,port:5499,production:true},async({open,read})=>{
  await page.bringToFront();await a.wait((_,w)=>Number.isSafeInteger(w.inputAck)&&w.players[ids[1]].online,'actual initial peer/ACK')
  for(let i=0;i<5;i++){await page.mouse.wheel(0,-100);await page.waitForTimeout(35)}
  await page.locator('#use').filter({hasText:'Сесть за руль'}).waitFor();await a.shot('actual-road-wheel-before')
- await kb.press('e');await a.wait((_,w)=>car(w).driver===ids[0]&&w.roadMotion?.v===2&&w.roadMotion.pose.wheelAngle===0,'real current driver v2 exact neutral')
+ await kb.press('e');await a.wait((_,w)=>car(w).driver===ids[0]&&w.roadMotion?.v===3&&w.roadMotion.pose.wheelAngle===0,'real current driver v3 exact neutral')
  await peer.wait((_,w)=>car(w).driver===ids[0]&&car(w).wheelAngle===0,'peer actual neutral front wheels')
  assert.equal(peer.world.roadMotion,undefined,'private driver basis not sent to observer')
  await switchKeys([],key.keys)
@@ -75,7 +75,7 @@ await playtest({world,port:5499,production:true},async({open,read})=>{
  assert(distance(stop,car(a.world))<1e-9&&Math.abs(normalizeYaw(stop.yaw-car(a.world).yaw))<1e-9)
  await a.shot('actual-road-wheel-stop')
  // A genuine reload releases the same actual driver, removes wheel state
- // and owner v2 basis; no pending drive/steer can replay.
+ // and owner current basis; no pending drive/steer can replay.
  const previousFrames=a.frames;await page.reload();await page.locator('#enter').waitFor();await a.enter();await a.wait((_,w)=>a.frames>previousFrames&&!car(w).driver&&!w.roadMotion&&car(w).wheelAngle===undefined,'actual same-life reconnect parked')
  assert(distance(car(a.world),stop)<.001)
  const saved=read();assert(verify(saved.store)&&!saved.roadMotion)
