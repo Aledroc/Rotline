@@ -1,7 +1,7 @@
 name: Rotline quality gate
 on:
   push:
-    branches: [gdd/worldgen]
+    branches: [q13-indoor-neighbor-cut]
     paths:
       - 'aftersignal/**'
       - '.github/workflows/rotline-quality.yml'
@@ -9,7 +9,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: rotline-quality-gdd-worldgen
+  group: rotline-quality-q13-indoor-neighbor-cut
   cancel-in-progress: true
 jobs:
   quality:
@@ -36,15 +36,19 @@ jobs:
           if ! probe; then npx playwright install-deps chromium; probe; fi
       - name: Scenario 1 - build
         run: npm run build
-      - name: Scenario 2 - exact UTF-8 native text bytes (paired fleet already measured in CI53207746723)
+      - name: Scenario 2 - actual same native indoor floor raster and exact old outside
         run: |
-          ROTLINE_OSM_ENDPOINT=off node --test tests/shared-utf8-frames.test.ts
-      - name: Scenario 3 - actual native UTF-8 text mixed transports, refresh and peer control
+          git show 8f0f10eac90589267b7ce7a6e57ef5f9e698164b:aftersignal/district-view.ts > district-view-baseline-indoor.ts
+          ROTLINE_OSM_ENDPOINT=off node tools/test-indoor-neighbor-raster.mjs | tee "${RUNNER_TEMP}/rotline-profile-q13-indoor-raster.log"
+      - name: Scenario 3 - actual same saved indoor floor and native peer old/new
         run: |
           export WEBVIEW=$(node --input-type=module -e "import {chromium} from 'playwright'; console.log(chromium.executablePath())")
           test -x "$WEBVIEW"
           mkdir -p "${RUNNER_TEMP}/rotline-screens"
-          NODE_ENV=production ROTLINE_OSM_ENDPOINT=off ROTLINE_UTF8_FRAME=1 ROTLINE_COLUMN_VECTOR=1 ROTLINE_POSE_VECTOR=1 ROTLINE_PLAYTEST_LATENCY=150 MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-sparse-columns-browser.mjs | tee "${RUNNER_TEMP}/rotline-profile-utf8-browser.log"
+          NODE_ENV=production ROTLINE_OSM_ENDPOINT=off ROTLINE_INDOOR_VARIANT=after MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-indoor-neighbor-browser.mjs | tee "${RUNNER_TEMP}/rotline-profile-q13-indoor-native-after.log"
+          git show 8f0f10eac90589267b7ce7a6e57ef5f9e698164b:aftersignal/district-view.ts > district-view.ts
+          npx vite build && node tools/package-data.mjs
+          NODE_ENV=production ROTLINE_OSM_ENDPOINT=off ROTLINE_INDOOR_VARIANT=before MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-indoor-neighbor-browser.mjs | tee "${RUNNER_TEMP}/rotline-profile-q13-indoor-native-before.log"
       - name: Preserve tracked development source for recovery
         run: git -C .. archive --format=zip --output="${RUNNER_TEMP}/rotline-source.zip" HEAD aftersignal AGENTS.md .agents/skills
       - uses: actions/upload-artifact@v4

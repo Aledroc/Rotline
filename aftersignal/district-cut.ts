@@ -84,6 +84,16 @@ export function occupiedSilhouetteOverlap(shape:Shape,occupied:Shape,project:Pro
  return false
 }
 
+/** The old late faded-neighbor pass is useful context outside the occupied
+ * authored floor, but may not overlay its actual walkable floor silhouette.
+ * Clip only that pass, preserving courtyard holes and edge antialiasing.
+ * Caller saves/restores the same context; no geometry or visibility change. */
+export function clipOutsideOccupiedFloor(c:CanvasRenderingContext2D,shape:Shape,project:Project){
+ c.beginPath();c.rect(0,0,c.canvas.width,c.canvas.height)
+ for(const ring of shape){for(const [i,[x,y]] of ring.entries()){const [u,v]=project(x,y,0);if(i)c.lineTo(u,v);else c.moveTo(u,v)}c.closePath()}
+ c.clip('evenodd')
+}
+
 /** Painter depth must come from the projected ground silhouette, not roof
  * height, plan centre or a fixed screen shift. Recompute just for the current
  * camera quadrant; no gameplay or persistent data. */

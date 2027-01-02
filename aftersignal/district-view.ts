@@ -1,6 +1,6 @@
 import {paintRooms} from './interiors/render.ts'
 import {wallFinish} from "./interiors/finishes.ts"
-import {wallCutHeight,wallRenderStrips,projectionBounds,occupiedSilhouetteOverlap,frontDepthPoint,exteriorWallFacing,revealOverlaps,removeOccupiedVehicleGhost,type VehicleGhostReveal,type GhostReveal} from './district-cut.ts'
+import {wallCutHeight,wallRenderStrips,projectionBounds,occupiedSilhouetteOverlap,clipOutsideOccupiedFloor,frontDepthPoint,exteriorWallFacing,revealOverlaps,removeOccupiedVehicleGhost,type VehicleGhostReveal,type GhostReveal} from './district-cut.ts'
 import {floorOf,layoutMap} from './interiors/layout.ts'
 import {partyRuns,partySlabs} from './district-party.ts'
 import {footSection,footReveal,sectionOccluder,type SectionLayer} from './district-foot-section.ts'
@@ -522,5 +522,13 @@ export function drawDistrict(w:World,scene:Scene,id:string,tools:DistrictTools){
   }
   // Building functions belong to the map and native contextual UI, not hovering text over a real roof.
  }
- for(const paint of fadedExteriors)paint()
+ // Only the actual authored floor drawn above is protected; existing
+ // non-interior/cabin/outdoor fade and all normal depth/masks stay exact.
+ // Clip the completed late neighbor pass, not individual facade parts:
+ // no translucent windows/upper roofs across the active floor/stair.
+ if(fadedExteriors.length&&home&&w.geo?.interiors&&layoutMap(scene).results.get(home.id)?.floor){
+  c.save();clipOutsideOccupiedFloor(c,home.shape,xy)
+  for(const paint of fadedExteriors)paint()
+  c.restore()
+ }else for(const paint of fadedExteriors)paint()
 }
