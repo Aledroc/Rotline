@@ -8,7 +8,7 @@ import {readyActor} from '../inventory/state.ts'
 import {roadDoorPoint} from '../worldgen/road-control.ts'
 import {roadHullContains,localVehiclePoint} from '../worldgen/road-vehicle-state.ts'
 import {roadElectricalPart,roadIntakeDeficit} from '../worldgen/road-electrical.ts'
-import {roadCargoKey} from '../inventory/road-cargo.ts'
+import {roadCargoKey,roadCargoRear} from '../inventory/road-cargo.ts'
 import {ground,rollDrops} from '../inventory/actors.ts'
 import {move,touch,verify} from '../inventory/ledger.ts'
 import {traversable,type Position} from '../worldgen/scene.ts'
@@ -37,7 +37,7 @@ export function minibusRescueFixture(ids:readonly [string,string]){
     if(!gripGuard(w,scene,v,pose,pose))continue
     let clearDrive=true,last=pose;for(let m=.35;m<=9.5;m+=.35){const next={...pose,x:pose.x+m*c,y:pose.y+m*n};if(!gripGuard(w,scene,v,last,next)){clearDrive=false;break}last=next}if(!clearDrive)continue
     Object.assign(v,pose);const door=roadDoorPoint(v,2),driverDoor=roadDoorPoint(v,0),local=localVehiclePoint(v,npc)
-    if(distance(door,npc)<3||distance(door,npc)>25||local.y>-.9||!clear(w,driverDoor)||!traversable(scene,w,v,driverDoor,'walk')){Object.assign(v,home);continue}
+    if(distance(door,npc)<3||distance(door,npc)>25||local.y>-.9||!clear(w,roadCargoRear(v))||!clear(w,driverDoor)||!traversable(scene,w,v,driverDoor,'walk')){Object.assign(v,home);continue}
     const at=(x:number,y:number):Position=>({x:v.x+x*c-y*n,y:v.y+x*n+y*c,level:0}),dx=-.12,dy=-1.59
     for(const sign of [1,-1]){
      const sideStart=at(dx-sign*2.5,dy),end=at(dx+sign*1.62,dy),near=at(dx+sign*1.05,dy)
