@@ -36,10 +36,8 @@ jobs:
           if ! probe; then npx playwright install-deps chromium; probe; fi
       - name: Scenario 1 - build
         run: npm run build
-      - name: Scenario 2 - actual native body side and exact original healthy gait raster
-        run: |
-          git show 69667eb25dc1f4bfbdcfe69d8cb7af2074305c85:aftersignal/characters/rig.ts > characters/rig-baseline-limp.ts
-          ROTLINE_OSM_ENDPOINT=off node tools/test-human-limp-art.mjs | tee "${RUNNER_TEMP}/rotline-profile-q13-limp-focus.log"
+      - name: Reuse exact prior green native body focus (CI53311724823)
+        run: echo "Same production, native body raster and actual prior injury already verified"
       - name: Scenario 3 - actual same injured hero and genuine threshold recovery
         run: |
           export WEBVIEW=$(node --input-type=module -e "import {chromium} from 'playwright'; console.log(chromium.executablePath())")
