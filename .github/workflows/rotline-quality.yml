@@ -39,7 +39,7 @@ jobs:
       - name: Scenario 2 - actual same native indoor floor raster and exact old outside
         run: |
           git show 8f0f10eac90589267b7ce7a6e57ef5f9e698164b:aftersignal/district-view.ts > district-view-baseline-indoor.ts
-          ROTLINE_OSM_ENDPOINT=off node tools/test-indoor-neighbor-raster.mjs | tee "${RUNNER_TEMP}/rotline-profile-q13-indoor-raster.log"
+          MAP_OUT="${RUNNER_TEMP}/rotline-screens" ROTLINE_OSM_ENDPOINT=off node tools/test-indoor-neighbor-raster.mjs | tee "${RUNNER_TEMP}/rotline-profile-q13-indoor-raster.log"
       - name: Scenario 3 - actual same saved indoor floor and native peer old/new
         run: |
           export WEBVIEW=$(node --input-type=module -e "import {chromium} from 'playwright'; console.log(chromium.executablePath())")
