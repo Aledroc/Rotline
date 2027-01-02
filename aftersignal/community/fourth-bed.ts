@@ -1,3 +1,4 @@
+import {bicycleBlocksPath} from '../worldgen/bicycle-state.ts'
 /** GDD §14: one actual optional survivor, independent of the campaign.
  * Follow the real leader's bounded accepted footsteps, not hidden objectives;
  * native capsule/door rules, persistent position, actual bed or real neighbor. */
@@ -192,7 +193,7 @@ function blocked(w:World,r:Rescue,why:string){r.motion.pace=0;r.blockedSince??=w
  * road hulls/door leaves as the native one-step walker. Without an intersected
  * body the previous geometry/path order is exact; no new search. */
 export function rescueWalkClear(w:World,s:Scene,a:Position,b:Position,kind:'walk'|'unlocked'='walk'){
- if(!traversable(s,w,a,b,kind))return false
+ if(!traversable(s,w,a,b,kind)||bicycleBlocksPath(w,a,b))return false
  return !(w.roadVehicles??[]).some(v=>roadDoorBlocksMove(v,a,b,.32)||panelHitsHull({a,b},v,roadBounds(v),.32)&&(!roadHullContains(v,a,.32)||distance(b,v)<=distance(a,v)))
 }
 function advanceTo(w:World,s:Scene,r:Rescue,end:Position){

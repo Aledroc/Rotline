@@ -1,3 +1,4 @@
+import {bicycleBlocksHull,ridingBicycle} from './bicycle-state.ts'
 import {advanceBodyMud} from './vehicle-mud.ts'
 import {conditions} from '../survival/conditions.ts'
 import {impactCargoRear} from '../inventory/cargo-damage.ts'
@@ -61,6 +62,7 @@ function surface(scene:Scene,w:World,from:VanPose,next:VanPose,tiles?:RegionStre
  if(track===null)return
  if(track){if(!onMap(scene,next,radius)||!railFits(scene,next,track))return}
  else {const blocked=carObstruction(scene,next,{x:Math.cos(next.yaw),y:Math.sin(next.yaw)});if(blocked){if(blocked==='solid')solid?.(next.speed,next.speed>6&&fuelLineNoseImpact(scene,next,vanPhysics),exhaustRearImpact(scene,next,vanPhysics),next,Math.abs(next.speed)>6?solidOccupantLoss(scene,from,next,vanPhysics):0);return}}
+ if(bicycleBlocksHull(w,{...next,track},vanPhysics))return
  if(roadBlocksVan(w,{...next,track},exclude)){solid?.(next.speed,false,false,undefined,Math.abs(next.speed)>6?vehicleOccupantLoss(w,'van',from,{...next,track},vanPhysics,exclude):0);return}
  if(otherCableBlocks(w,'van',{...next,track},vanPhysics))return
  return {level:from.level??0,track}
@@ -105,7 +107,7 @@ export function vanCrankPrompt(w:World,id:string):(PrimaryTicket&{run:()=>unknow
 }
 export function boardVan(w:World,id:string){
  const p=w.players[id],van=w.sites[1]
- if(!p||!p.online||p.hp<=0||p.vital.down||p.vital.deceased||w.driver||vanLocked(w)||inAnyVehicle(w,id)||p.carry.cart)return false
+ if(!p||!p.online||p.hp<=0||p.vital.down||p.vital.deceased||w.driver||vanLocked(w)||inAnyVehicle(w,id)||ridingBicycle(w,id)||p.carry.cart)return false
  if(w.geo&&(Math.abs(van.speed??0)>.05||vanDoorSeat(w,p)!==0||!visible(w,p,van,false)))return false
  if(!takeDriver(w,id))return false
  seatChanged(w);return true
@@ -116,7 +118,7 @@ export function passengerReason(w:World,id:string,target?:1|2){
  if(towFollower(w,'van'))return 'Фургон на буксире · отсоедините трос'
  if(liftedVehicle(w))return 'Фургон на домкрате · завершите работу'
  const p=w.players[id],van=w.sites[1],seat=p&&vanDoorSeat(w,p)
- if(!w.geo||!p?.online||p.hp<=0||p.vital.down||p.vital.deceased||inAnyVehicle(w,id)||!nearVanHull(w,p,1.1)||!visible(w,p,van,false))return 'Подойдите к фургону'
+ if(!w.geo||!p?.online||p.hp<=0||p.vital.down||p.vital.deceased||inAnyVehicle(w,id)||ridingBicycle(w,id)||!nearVanHull(w,p,1.1)||!visible(w,p,van,false))return 'Подойдите к фургону'
  if(vanLocked(w))return 'Фургон заперт'
  if(Math.abs(van.speed??0)>.05)return 'Дождитесь остановки фургона'
  if(p.carry.cart)return 'Сначала оставьте тележку'

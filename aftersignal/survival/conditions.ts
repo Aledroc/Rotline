@@ -128,7 +128,7 @@ export function grip(w:World,id:string){
   updateCarry(w)
  }
 }
-export function metabolism(w:World,id:string,moving:boolean,running:boolean){
+export function metabolism(w:World,id:string,moving:boolean,running:boolean,pedalling=false){
  const p=w.players[id],b=p.vital,t=w.t
  const withdrawal=trait(p,'coffee')&&t-p.book.coffeeAt>=day&&t-p.book.coffeeAt<day+hour*4
  const weather=conditions(w)
@@ -161,7 +161,7 @@ export function metabolism(w:World,id:string,moving:boolean,running:boolean){
  if(b.away&&dist(p,w.sites[0])<2&&!moving&&visible(w,p,w.sites[0],false)){
   b.away=false;b.selfUsed=false
  }
- const working=running||moving&&!!(p.bag.power_05||p.bag.auto_01||b.drag||p.carry.massG>p.carry.comfortG)
+ const working=pedalling||running||moving&&!!(p.bag.power_05||p.bag.auto_01||b.drag||p.carry.massG>p.carry.comfortG)
  const hot=b.heat??0
  const drain=3*(working?1.4:1)*(weather.tempC>=30?1.3:1)*heatWaterFactor(hot)
  // Measure actual metabolism calls, never elapsed offline world time. Old
@@ -180,7 +180,7 @@ export function metabolism(w:World,id:string,moving:boolean,running:boolean){
  const recovery=(moving?3:p.rest>20?level(p,'endurance')>=3?10.35:9:0)*(p.water<30?.7:1)*(withdrawal?.8:1)*heatRecoveryFactor(hot)
  const exertion=p.carry.massG>p.carry.comfortG?1.4:1
  const climb=p.track&&level(p,'endurance')>=7?.85:1
- p.energy=clamp(p.energy+(running?-11*exertion*climb*(1+(1-heatRecoveryFactor(hot))*.65):recovery)/20)
+ p.energy=clamp(p.energy+(pedalling?-4.5*exertion*(1+(1-heatRecoveryFactor(hot))*.65):running?-11*exertion*climb*(1+(1-heatRecoveryFactor(hot))*.65):recovery)/20)
  if(p.energy<20)p.winded=true
  if(p.energy>=30)p.winded=false
  p.damage+=((p.water?0:4)+(p.food?0:2)+(b.cold>85?1:0))/hour

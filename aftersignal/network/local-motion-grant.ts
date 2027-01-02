@@ -1,3 +1,4 @@
+import {bicycleContains,ridingBicycle} from '../worldgen/bicycle-state.ts'
 import {nearRoadHull} from '../worldgen/road-vehicle-state.ts'
 import {inAnyVehicle} from '../worldgen/van-seats.ts'
 /** Server-only certification of the conservative ordinary walking mode.
@@ -27,7 +28,7 @@ function outdoor(scene:Scene,p:Position){
 export function localMotionGrant(w:World,id:string,input:Input,ack:number|undefined,graspTargets:Set<string>):MotionGrant|undefined{
  const p=w.players[id],tiles=input.tiles,scene=sceneOf(w)
  if(!p||!w.geo||!scene||!tiles||tiles.warning||!Number.isSafeInteger(ack)||ack!<=0||
-  !p.online||p.hp<=1||p.vital.deceased||p.vital.down||p.wake||p.track||(p.level??0)!==0||inAnyVehicle(w,id)||
+  !p.online||p.hp<=1||p.vital.deceased||p.vital.down||p.wake||p.track||(p.level??0)!==0||inAnyVehicle(w,id)||ridingBicycle(w,id)||
   graspTargets.has(id)||p.vital.drag||p.vital.pressure!==undefined||p.vital.syndrome||
   p.job||p.packing||p.vital.job||p.reloading||p.clearJam||p.cycleWeapon||p.singleLoad||p.longReload||p.magPrep||
   p.push||p.swing||p.aiming||input.run||input.slow||input.quiet||input.resist||p.motion.crouch>.05||
@@ -35,7 +36,7 @@ export function localMotionGrant(w:World,id:string,input:Input,ack:number|undefi
   !Number.isFinite(p.carry.massG)||!Number.isFinite(p.carry.comfortG)||p.carry.comfortG<=0||p.carry.massG>p.carry.comfortG*.95||
   armPain(p)>=70||p.body.some((z,i)=>z.loss>0||z.pain>=70||i>=6&&z.trauma>=45)||
   !Number.isFinite(input.x)||!Number.isFinite(input.y)||Math.abs(input.x)+Math.abs(input.y)>10000)return
- if(w.roadVehicles?.some(v=>nearRoadHull(v,p,predictionRadius))||!outdoor(scene,p)||!cells(around(p,predictionRadius)).every(cell=>tiles.ready.has(cell)&&tiles.warm.has(cell)))return
+ if(bicycleContains(w,p,predictionRadius)||w.roadVehicles?.some(v=>nearRoadHull(v,p,predictionRadius))||!outdoor(scene,p)||!cells(around(p,predictionRadius)).every(cell=>tiles.ready.has(cell)&&tiles.warm.has(cell)))return
  return {v:1,tick:w.t,ack:ack!,serial:tiles.serial,life:p.vital.life,control:{x:input.x,y:input.y}}
 }
 

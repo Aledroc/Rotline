@@ -2,7 +2,7 @@ import {paintNativeCrate,crateHeight,crateHalfWidth} from '../inventory/crate-ar
 import {palette,type Look,type Clothing} from './catalog.ts'
 import {shapes} from './shapes.ts'
 export const directions=['Юг','Юго-восток','Восток','Северо-восток','Север','Северо-запад','Запад','Юго-запад']
-export type Pose={turn:number,time:number,step:number,walk:number,crouch:number,hold?:string,crateFilled?:true,aim?:number,action?:number,push?:number,swing?:number,hurt?:number[],limp?:1|2|3,sick?:boolean,down?:boolean,activity?:'parts'|'work'|'office',vehicleSeat?:'driver'|'passenger',vehicleSteer?:-1|0|1,vehicleBelt?:-1|1}
+export type Pose={turn:number,time:number,step:number,walk:number,crouch:number,hold?:string,crateFilled?:true,aim?:number,action?:number,push?:number,swing?:number,hurt?:number[],limp?:1|2|3,sick?:boolean,down?:boolean,activity?:'parts'|'work'|'office',bike?:true,vehicleSeat?:'driver'|'passenger',vehicleSteer?:-1|0|1,vehicleBelt?:-1|1}
 export type Piece={id:string,x:number,y:number,rotation:number,sx:number,sy:number}
 type Joint={x:number,y:number}
 /** The existing public twelve-zone body and same authoritative 45-point
@@ -68,12 +68,13 @@ export function figure(a:Look,gear:Clothing,q:Pose){
  const boxed=['power_05','auto_01','clinic_05'].includes(hold??'')
  const wrist=a.hand===0?-1:1
  const soloCrate=hold==='home_05'&&!q.down&&!q.vehicleSeat&&!q.push&&!q.swing
- const seated=q.vehicleSeat,driving=seated==='driver'
+ const bicycle=q.bike===true,seated=q.vehicleSeat,driving=seated==='driver'
  const far=side,near=-side
- const hipX=96+Math.sin(step)*gait*1.6-fx*bend*8
- const hipY=98+Math.abs(Math.sin(step))*2.2*gait+bend*(23-3*forward)+(seated?18:0)
+ const bikeHip=bicycle?heldCratePoint(turn,-.12,0,.91):undefined
+ const hipX=bikeHip?pivot.x+bikeHip[0]:96+Math.sin(step)*gait*1.6-fx*bend*8
+ const hipY=bikeHip?pivot.y+bikeHip[1]:98+Math.abs(Math.sin(step))*2.2*gait+bend*(23-3*forward)+(seated?18:0)
  const thrust=q.push??0
- const lean=3*gait+10*bend+(q.sick?7:0)+thrust*8
+ const lean=bicycle?13:3*gait+10*bend+(q.sick?7:0)+thrust*8
  const bodyY=hipY+breath*.8+forward*lean*.32
  const bodyX=hipX+fx*lean
  const chestWidth=build*(.72+.28*depth)
@@ -146,9 +147,10 @@ export function figure(a:Look,gear:Clothing,q:Pose){
   const py=hipY-fx*offset*.34
   const from=pt(px,py)
   const seatedKnee=seated?pt(px+fx*27,py+13+forward*8):undefined
-  const ankle=seatedKnee?pt(seatedKnee.x+fx*3,seatedKnee.y+25+forward*2):pt(96+forward*offset*1.25+fx*(reach+bend*3),
+  const pedal=bicycle?heldCratePoint(turn,.04+j*Math.cos(step)*.17,j*.16,.34+j*Math.sin(step)*.14):undefined
+  const ankle=pedal?pt(pivot.x+pedal[0],pivot.y+pedal[1]):seatedKnee?pt(seatedKnee.x+fx*3,seatedKnee.y+25+forward*2):pt(96+forward*offset*1.25+fx*(reach+bend*3),
    pivot.y-4+forward*reach*.4-fx*offset*.47-raised*8)
-  const knee=seatedKnee??pt((ankle.x+from.x)*.5+fx*(bend*21+raised*6+2.2),
+  const knee=bicycle?pt((ankle.x+from.x)*.5+fx*12,(ankle.y+from.y)*.5+forward*6):seatedKnee??pt((ankle.x+from.x)*.5+fx*(bend*21+raised*6+2.2),
     (ankle.y+from.y)*.5+forward*(bend*13+raised*3)-raised*3.1)
   bone('thigh',from,knee,33,build)
   if(gear.pants!=='wear_13')bone('pocket',from,knee,33,build)
@@ -181,7 +183,8 @@ export function figure(a:Look,gear:Clothing,q:Pose){
   let tx=bodyX+forward*lateral+fx*extend
   let ty=(bodyY-(thrust?15+thrust*18:boxed?11:high?29:working?10+gesture*2.5:use?12:0))-fx*lateral*.35+forward*extend*.4-Math.abs(sw)*5
   if(crateAnchor&&j===wrist){const [x,y]=heldCrateGrip(turn,wrist);tx=crateAnchor.x+x;ty=crateAnchor.y+y}
-  if(wheel){
+  if(bicycle){const [x,y]=heldCratePoint(turn,.52,j*.28,1.06);tx=pivot.x+x;ty=pivot.y+y}
+  else if(wheel){
    // Both hands are planted on the same rotated/projected steering ring.
    const gx=j*(forward<0?-1:1)*10.4*wheel.sx,gy=-4.4*wheel.sy,cs=Math.cos(wheel.rotation),sn=Math.sin(wheel.rotation)
    tx=wheel.x+gx*cs-gy*sn;ty=wheel.y+gx*sn+gy*cs

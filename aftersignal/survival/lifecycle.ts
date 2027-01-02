@@ -1,3 +1,4 @@
+import {leaveBicycle} from '../worldgen/bicycle-control.ts'
 import {expireStretcher,revokeStretcherPermission} from './stretcher.ts'
 import {roadStretcher} from '../worldgen/road-vehicle-state.ts'
 import {validMemorialMark} from './memorial.ts'
@@ -42,7 +43,7 @@ export function releaseDrag(w:World,p:Hero){
  delete p.vital.drag
 }
 export function disconnect(w:World,id:string){
- const p=w.players[id];releaseCrateGrip(w,id);revokeStretcherPermission(w,id)
+ const p=w.players[id];leaveBicycle(w,id,true);releaseCrateGrip(w,id);revokeStretcherPermission(w,id)
  if(inVan(w,id))leaveVan(w,id,true)
  leaveRoad(w,id,true)
  clearVehicleBelt(w,id)

@@ -1,3 +1,4 @@
+import {ridingBicycle} from '../worldgen/bicycle-state.ts'
 import {solarAction,solarObject} from './solar-panel-state.ts'
 import {filterDurationMs,filterReason,isFilterSupply} from './water-filter-state.ts'
 import {baseClaimOption,baseBoardRoot} from './base-claim-state.ts'
@@ -88,7 +89,7 @@ export function stopInventory(w:World,id:string,code='INTERRUPTED'){
 type Context=ReturnType<typeof reachables>
 function check(w:World,id:string,c:Request,ctx:Context,basketCode?:string){
  const p=w.players[id],s=w.store!
- if(!p.online||p.wake||p.job||p.push||p.swing||p.vital.job||p.vital.drag||p.vital.crateGrip||p.reloading||p.clearJam||p.cycleWeapon||p.singleLoad||p.longReload||p.magPrep||p.hp<=0||inAnyVehicle(w,id))return 'BUSY'
+ if(!p.online||p.wake||p.job||p.push||p.swing||p.vital.job||p.vital.drag||p.vital.crateGrip||p.reloading||p.clearJam||p.cycleWeapon||p.singleLoad||p.longReload||p.magPrep||p.hp<=0||inAnyVehicle(w,id)||ridingBicycle(w,id))return 'BUSY'
  if(c.type==='TradeBasket')return basketCode??prepareBasket(w,id,c,ctx.allowed).code
  if(c.type==='Craft')return '' // exact private materials and target are verified by the craft plan
  if(c.type==='Search'||c.type==='Dismantle'){

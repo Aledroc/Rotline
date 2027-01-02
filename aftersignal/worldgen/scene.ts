@@ -1,3 +1,4 @@
+import type {BicycleWorld} from './bicycle-state.ts'
 import type {GeographicClimate} from '../survival/geographic-climate.ts'
 import type {RoadVehicleWorld} from './road-vehicle-state.ts'
 import {floorOf} from '../interiors/layout.ts'
@@ -41,7 +42,7 @@ export type GeoState={
  version:number,id:string,seed:string,source:string,changes:Record<string,Patch>,blocked:string[],interiors?:number,legacyHalls?:string[],calendarStart?:number,climateProfile?:GeographicClimate
 }
 export type GeoSite=Landmark & {id:string,open:boolean,empty:boolean,yaw?:number,speed?:number}
-export type GeoWorld={geo?:GeoState,sites:GeoSite[]}&RoadVehicleWorld
+export type GeoWorld={geo?:GeoState,sites:GeoSite[]}&RoadVehicleWorld&BicycleWorld
 type Segment=Piece & {bounds:Bounds}
 type RoadWithBounds=Road & {bounds:Bounds}
 export type Scene={

@@ -1,3 +1,4 @@
+import {bicycleBlocksHull} from './bicycle-state.ts'
 import type {World,Point} from '../sim.ts'
 import {visible} from '../sim.ts'
 import {sceneOf,carObstruction,onMap,traversable,type Scene,type Position} from './scene.ts'
@@ -91,6 +92,7 @@ function fitFollower(w:World,scene:Scene,body:TowBody,from:VanPose,to:VanPose,ti
  if(track===null||!!track!==!!from.track||(track?.deck??0)!==layer(from))return
  if(track){const lane=streetsOf(scene).byLane.get(track.lane);if(!lane||!onMap(scene,to,vehicleRadius(body))||!vanFitsLane(to,lane,body.physics))return}
  else if(carObstruction(scene,to,{x:Math.cos(to.yaw),y:Math.sin(to.yaw)},body.physics.halfLength,body.physics.halfWidth))return
+ if(bicycleBlocksHull(w,{...to,track},body.physics))return
  return {...to,level:from.level??0,track}
 }
 function collideOther(body:TowBody,pose:VanPose,others:readonly TowBody[]){return others.some(q=>hullOverlap(pose,body.physics,q.pose,q.physics)||!!q.road&&roadDoorBlocksHull(q.road,pose,body.physics))}

@@ -1,3 +1,4 @@
+import {bicycleBlocksHull,ridingBicycle} from './bicycle-state.ts'
 import {followRescueTransport,validateRescueTransport} from '../community/fourth-bed.ts'
 import {roadClassPrototype,usesGddVehicleClasses,usesGddRoadFuel,type RoadPrototype} from './road-prototypes.ts'
 import {settleLegacyRoadFuel} from './road-vehicle-state.ts'
@@ -101,7 +102,7 @@ export function spawnRoadVehicles(w:World,scene:Scene,requested=roadParkingTarge
  if(!requested)return
  const origin=scene.map.spawn[0]??w.sites[0],choices:{vehicle:RoadVehicle,score:number}[]=[],parked:RoadVehicle[]=[]
  const valid=(v:RoadVehicle)=>Math.hypot(v.x-w.sites[1].x,v.y-w.sites[1].y)>=10&&Math.hypot(v.x-origin.x,v.y-origin.y)>=9&&
-  !parked.some(q=>Math.hypot(q.x-v.x,q.y-v.y)<22||hullOverlap(q,roadBounds(q),v,roadBounds(v)))&&
+  !bicycleBlocksHull(w,v,roadBounds(v))&&!parked.some(q=>Math.hypot(q.x-v.x,q.y-v.y)<22||hullOverlap(q,roadBounds(q),v,roadBounds(v)))&&
   carObstruction(scene,v,{x:Math.cos(v.yaw),y:Math.sin(v.yaw)},roadBounds(v).halfLength,roadBounds(v).halfWidth)===undefined&&
   roadPrototype(v.kind).seats.every((_,seat)=>{const p=roadDoorPoint(v,seat);return onMap(scene,p,.41)&&traversable(scene,w,v,p,'walk')})&&
   onMap(scene,roadCargoRear(v),.41)&&traversable(scene,w,v,roadCargoRear(v),'walk')&&
@@ -156,12 +157,12 @@ export function spawnRoadVehicles(w:World,scene:Scene,requested=roadParkingTarge
 }
 export function nearRoadVehicle(w:World,id:string){
  const p=w.players[id],seat=roadSeat(w,id);if(seat)return seat.vehicle
- if(!p||inAnyVehicle(w,id))return
+ if(!p||inAnyVehicle(w,id)||ridingBicycle(w,id))return
  return (w.roadVehicles??[]).filter(v=>(nearRoadHull(v,p)||roadDoorNear(v,p))&&visible(w,p,v,false)).sort((a,b)=>Math.hypot(a.x-p.x,a.y-p.y)-Math.hypot(b.x-p.x,b.y-p.y)||a.id.localeCompare(b.id))[0]
 }
 function boardingReason(w:World,id:string,v:RoadVehicle,seat:number|undefined){
  const p=w.players[id]
- if(!p?.online||p.hp<=0||p.vital.down||p.vital.deceased||p.vital.drag||p.wake||p.job||p.packing||p.reloading||p.clearJam||p.cycleWeapon||p.singleLoad||p.longReload||p.magPrep||p.push||p.swing||inAnyVehicle(w,id))return 'Действие недоступно'
+ if(!p?.online||p.hp<=0||p.vital.down||p.vital.deceased||p.vital.drag||p.wake||p.job||p.packing||p.reloading||p.clearJam||p.cycleWeapon||p.singleLoad||p.longReload||p.magPrep||p.push||p.swing||inAnyVehicle(w,id)||ridingBicycle(w,id))return 'Действие недоступно'
  if(towFollower(w,v.id))return 'Машина на буксире · отсоедините трос'
  if(v.locked)return 'Автомобиль заперт'
  if(liftedVehicle(w,v))return 'Машина на домкрате · завершите работу'
@@ -322,7 +323,7 @@ export function driveRoad(w:World,id:string,v:RoadVehicle,d:Point&{resist?:boole
   const track=nextSurface(scene,w,from,to,true,bounds.halfWidth);if(track===null)return stop()
   if(track){tracked=true;const lane=streetsOf(scene).byLane.get(track.lane);if(!lane||!onMap(scene,to,reach)||!vanFitsLane(to,lane,model.physics))return stop()}
   else {const blocked=carObstruction(scene,to,{x:Math.cos(to.yaw),y:Math.sin(to.yaw)},roadBounds(v).halfLength,roadBounds(v).halfWidth);if(blocked){if(blocked==='solid'){tyreImpact=to;impact=to.speed;frontSolid=fuelLineNoseImpact(scene,to,bounds);rearSolid=exhaustRearImpact(scene,to,bounds);if(Math.abs(to.speed)>6)occupantLoss=solidOccupantLoss(scene,from,to,bounds)}return stop()}}
-  const checked={...to,track};if((tow?.follow.id!=='van'&&hullOverlap(checked,bounds,w.sites[1],vanPhysics))||(w.roadVehicles??[]).some(q=>q!==v&&q.id!==tow?.follow.id&&(hullOverlap(checked,bounds,q,roadBounds(q))||roadDoorBlocksHull(q,checked,bounds)))){impact=to.speed;if(Math.abs(to.speed)>6)occupantLoss=vehicleOccupantLoss(w,v.id,from,checked,bounds,tow?.follow.id);return stop()}
+  const checked={...to,track};if(bicycleBlocksHull(w,checked,bounds))return stop();if((tow?.follow.id!=='van'&&hullOverlap(checked,bounds,w.sites[1],vanPhysics))||(w.roadVehicles??[]).some(q=>q!==v&&q.id!==tow?.follow.id&&(hullOverlap(checked,bounds,q,roadBounds(q))||roadDoorBlocksHull(q,checked,bounds)))){impact=to.speed;if(Math.abs(to.speed)>6)occupantLoss=vehicleOccupantLoss(w,v.id,from,checked,bounds,tow?.follow.id);return stop()}
   if(otherCableBlocks(w,v.id,checked,bounds)||tow&&!tow.step(from,checked))return stop()
   return {level:from.level??0,track}
  },tow?Math.min(limit,towSpeedCap):limit,hz,brake,energy=>wearRoadBrakes(w,v,energy),model.physics,handling,traction,!!d.resist,v.kind==='sedan')

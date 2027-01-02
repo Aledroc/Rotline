@@ -1,3 +1,4 @@
+import {ridingBicycle} from '../worldgen/bicycle-state.ts'
 import type {Input,Mob,World} from '../sim.ts'
 import {clear,dist,visible} from '../sim.ts'
 import {followStock,populate} from './origin.ts'
@@ -557,7 +558,7 @@ export function populationStep(w:World,inputs?:Map<string,Input>){
  // inferred from a client-provided movement or view-radius number.
  const activationObservers=groups.length?observers.map((observer,i)=>{
   const [id,p]=connected[i]
-  return inputs?.get(id)?.nativeLivingView===true&&Number.isFinite(p.x)&&Number.isFinite(p.y)&&Number.isSafeInteger(p.level)&&!p.track&&!p.vital.down&&!p.wake&&!inAnyVehicle(w,id)?
+  return inputs?.get(id)?.nativeLivingView===true&&Number.isFinite(p.x)&&Number.isFinite(p.y)&&Number.isSafeInteger(p.level)&&!p.track&&!p.vital.down&&!p.wake&&!inAnyVehicle(w,id)&&!ridingBicycle(w,id)?
    {player:p,radius:nativeFootActivationRadius}:observer
  }):observers
  const start=groups.length?(cursors.get(w)??0)%groups.length:0

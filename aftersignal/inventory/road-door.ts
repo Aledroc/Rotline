@@ -1,3 +1,4 @@
+import {bicyclePhysics} from '../worldgen/bicycle-state.ts'
 import {visible,type World} from '../sim.ts'
 import type {Position} from '../worldgen/scene.ts'
 import {sceneOf,traversable,onMap} from '../worldgen/scene.ts'
@@ -39,6 +40,7 @@ export function roadDoorSweepReason(w:World,v:RoadVehicle,d:RoadDoor,opening:boo
  for(let i=0;i<=steps;i++){
   const t=opening?i/steps:1-i/steps,s=roadDoorPanel(v,d,t)
   if(!onMap(scene,s.a,.11)||!onMap(scene,s.b,.11)||!traversable(scene,w,s.a,s.b,'walk'))return 'Двери мешает стена или препятствие'
+  if(w.bicycle&&panelHitsHull(s,w.bicycle,bicyclePhysics))return 'Двери мешает велосипед'
   if(panelHitsHull(s,van,vanPhysics)||(w.roadVehicles??[]).some(a=>a!==v&&(panelHitsHull(s,a,roadBounds(a))||(a.openDoors??[]).some(k=>{const q=roadDoorPanel(a,roadDoor(a.kind,k)!);return sameDeck(q.a,s.a)&&segmentDistance2(s.a,s.b,q.a,q.b)<.10**2}))))return 'Двери мешает другой автомобиль'
   if((v.openDoors??[]).some(k=>k!==d.slot&&(()=>{const q=roadDoorPanel(v,roadDoor(v.kind,k)!);return segmentDistance2(s.a,s.b,q.a,q.b)<.08**2})()))return 'Двери мешает другая открытая дверь'
   const body=(p:Position)=>sameDeck(p,v)&&panelDistance2(p,s)<.28**2

@@ -1,3 +1,4 @@
+import {validateBicycle} from './worldgen/bicycle-control.ts'
 import {validateConvoy} from './community/convoy.ts'
 import {validateBaseClaimWorld} from './inventory/base-claim.ts'
 import {validateWindowStocks} from './interiors/window-stock.ts'
@@ -190,6 +191,7 @@ dropCargo(w,w.campaign.carrier)
 // raised lane gets its own bearing); a
 // crash/reconnect never resumes velocity or keeps a disconnected driver.
 w.vanSeatRevision=Number.isSafeInteger(w.vanSeatRevision)&&w.vanSeatRevision>=0?w.vanSeatRevision:0
+validateBicycle(w,scene)
 const legacySedans=restoreRoadVehicles(w,scene)
 if(towFollower(w,'van')&&(w.driver||w.vanPassengers?.some(Boolean)))throw Error('Пассажиры в буксируемом фургоне')
 if(w.store&&liftedVehicle(w)&&(w.driver||w.vanPassengers?.some(Boolean)||Math.abs(w.sites[1].speed??0)>.05))throw Error('Фургон на домкрате не может двигаться')

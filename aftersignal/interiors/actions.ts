@@ -1,3 +1,4 @@
+import {ridingBicycle} from '../worldgen/bicycle-state.ts'
 import {roadClassCargoDimensions} from '../worldgen/road-prototypes.ts'
 import {certifyConvoyArrival,convoyRead,convoySpeech,deliverConvoy,nearConvoyDriver} from '../community/convoy.ts'
 import {crateDoorwayFree,crateDrop,crateGripReason,crateSide,gripCrate,nearCrateDrops,releaseCrateGrip} from '../inventory/crate-carry.ts'
@@ -493,7 +494,7 @@ function crateOptions(w:World,id:string){
 }
 export function roomOptions(w:World,id:string){
  const p=w.players[id]
- if(!p||!w.geo?.interiors||!p.online)return []
+ if(!p||!w.geo?.interiors||!p.online||ridingBicycle(w,id))return []
  if(p.vital.crateGrip)return crateOptions(w,id)
  const road=roadSeat(w,id)
  if(road){
@@ -597,7 +598,7 @@ export function cancelRoomJob(w:World,p:Character,reason='Действие пр�
 }
 export function useRoom(w:World,id:string,intent:Intent){
  const p=w.players[id]
- if(!p?.online||p.job||p.push||p.swing||p.vital.job||p.vital.drag||p.vital.crateGrip&&intent.op!=='crate-release'||p.packing||p.reloading||p.clearJam||p.wake||p.hp<=0)return false
+ if(!p?.online||ridingBicycle(w,id)||p.job||p.push||p.swing||p.vital.job||p.vital.drag||p.vital.crateGrip&&intent.op!=='crate-release'||p.packing||p.reloading||p.clearJam||p.wake||p.hp<=0)return false
  readyActor(w,id)
  const option=match(w,id,intent)
  if(!option)return false

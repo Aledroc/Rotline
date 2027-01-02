@@ -1,3 +1,5 @@
+import {ridingBicycle} from './worldgen/bicycle-state.ts'
+import {parkBicycle} from './worldgen/bicycle-control.ts'
 import {roadPreviewRequested} from './network/road-driver-basis.ts'
 import {bundledOsmCentre,localOsmCentre,defaultOsmEndpoint} from './worldgen/osm-cache-path.ts'
 import {roadDriver,roadSeat} from './worldgen/road-vehicle-state.ts'
@@ -445,7 +447,7 @@ function step(){
  // A final parked vehicle pose/fuel is a durable gameplay boundary. Capture
  // before watchdog parking and flush only the transition, never driving ticks.
  const wasRolling=!!w.geo&&Math.abs(w.sites[1].speed??0)>0
- const rollingRoad=w.roadVehicles?.filter(v=>Math.abs(v.speed)>0)
+ const rollingRoad=w.roadVehicles?.filter(v=>Math.abs(v.speed)>0),rollingBike=!!w.bicycle?.speed
  const now=performance.now()
  for(const [ws,id] of clients){
   const at=heartbeatAt.get(ws)
@@ -454,7 +456,7 @@ function step(){
   if(!d)continue
   d.x=d.y=0;d.run=d.slow=d.quiet=d.resist=false
   if(w.driver===id)parkVan(w)
-  const road=roadDriver(w,id);if(road)parkRoad(road)
+  const road=roadDriver(w,id);if(road)parkRoad(road);parkBicycle(w,id)
   w.players[id].aiming=false
  }
  advancePopulationClock(w,now-lastWall)
@@ -465,7 +467,7 @@ function step(){
  const simulationStart=profiler?performance.now():0
  const detail=profiler&&profileSim?makeSimDetail():undefined
  stepRoom(w,inputs,detail)
- if(wasRolling&&!w.sites[1].speed||rollingRoad?.some(v=>!v.speed))dirty=true
+ if(wasRolling&&!w.sites[1].speed||rollingRoad?.some(v=>!v.speed)||rollingBike&&!w.bicycle?.speed)dirty=true
  if(profiler){
   profiler.sample('simulation',performance.now()-simulationStart)
   if(detail)for(const name of simStages)profiler.sample(`sim.${name}`,detail[name])
@@ -549,8 +551,8 @@ function step(){
   if(access){ws.send(JSON.stringify({profileAccess:access}));profileAccess.delete(ws)}
   const input=inputs.get(id)!
   if(scene&&input.tiles){
-   const p=w.players[id],len=Math.hypot(input.x,input.y)||1,driving=inAnyVehicle(w,id)
-   const velocity=driving?vanVelocity(roadSeat(w,id)?.vehicle??w.sites[1]):undefined,rolling=velocity&&Math.hypot(velocity.x,velocity.y)>.05
+   const p=w.players[id],len=Math.hypot(input.x,input.y)||1,driving=inAnyVehicle(w,id)||ridingBicycle(w,id)
+   const velocity=driving?vanVelocity(ridingBicycle(w,id)?w.bicycle!:roadSeat(w,id)?.vehicle??w.sites[1]):undefined,rolling=velocity&&Math.hypot(velocity.x,velocity.y)>.05
    const packet=tilesMessage(scene,input.tiles,{x:p.x,y:p.y,driving,vx:rolling?velocity!.x:12*input.x/len,vy:rolling?velocity!.y:12*input.y/len})
    if(packet)ws.send(packet)
    if(input.tiles.warning)ws.send(JSON.stringify({boundary:true}))
