@@ -1,4 +1,5 @@
 import {paintRooms} from './interiors/render.ts'
+import type {KnownRoomMemory} from './interiors/room-memory.ts'
 import {wallFinish} from "./interiors/finishes.ts"
 import {wallCutHeight,wallRenderStrips,projectionBounds,occupiedSilhouetteOverlap,protectOccupiedFloor,frontDepthPoint,exteriorWallFacing,revealOverlaps,removeOccupiedVehicleGhost,type VehicleGhostReveal,type GhostReveal} from './district-cut.ts'
 import {floorOf,layoutMap} from './interiors/layout.ts'
@@ -24,7 +25,7 @@ export type CotSleeper={key:string,look:Look,gear:Clothing,call?:string,mask?:(q
 export type DistrictTools={
  cotSleepers?:ReadonlyMap<string,CotSleeper>,queuedCots?:Set<string>,
  groundTreads?:(c:CanvasRenderingContext2D,matrix:readonly [number,number,number,number,number,number],area:Bounds)=>void,
- profile?:boolean,wallTransition?:{state:WallCutEase,quarter:number,now:number,witness?:boolean},footObserver?:XY,occupiedVehicleReveal?:()=>VehicleGhostReveal,highlight?:boolean,mountedShelves?:ReadonlyMap<string,GroundItem[]>,vehicleOccluders?:ExteriorLayer[],
+ roomMemory?:KnownRoomMemory,profile?:boolean,wallTransition?:{state:WallCutEase,quarter:number,now:number,witness?:boolean},footObserver?:XY,occupiedVehicleReveal?:()=>VehicleGhostReveal,highlight?:boolean,mountedShelves?:ReadonlyMap<string,GroundItem[]>,vehicleOccluders?:ExteriorLayer[],
  c:CanvasRenderingContext2D,k:number,rad:number,
  xy:(x:number,y:number,h?:number)=>number[],queue:(pos:XY,paint:()=>void)=>void,
  box:(x:number,y:number,w:number,d:number,h:number,top:string,l:string,r:string)=>void,

@@ -5,6 +5,7 @@ import {distance,stream,type XY} from '../worldgen/spatial.ts'
 import {outlinePath} from '../worldgen/shape.ts'
 import {isOpen,pointOf,sceneOf,siteFor,traversable,type Plan,type Position} from '../worldgen/scene.ts'
 import {zoneAt} from './layout.ts'
+import {observedRooms,partitionVisibility} from './room-memory.ts'
 import {unproject,corners,width,depth} from './geometry.ts'
 import {palette} from './presets.ts'
 import {centre} from './geometry.ts'
@@ -424,19 +425,17 @@ export function paintRooms(w:World,id:string,plan:Plan,f:Interior,tools:District
  const project=(v:XY,h=0)=>xy(v.x,v.y,h)
  const loc=(x:number,y:number)=>project(unproject(f.frame,{x,y}))
  const current=zoneAt(f,p)
- const shown=new Set([current.id])
+ const shown=observedRooms(w,f,current,visible),memory=f.architecture===10?tools.roomMemory:undefined
+ const known=memory?.observe(w,s,id,plan,f,shown)
+ const wallVisibility=known?(e:Partition)=>partitionVisibility(f,e,shown,known):()=> 'visible' as const
  const other=f.architecture?f.zones:f.zones.slice(1)
- if(current.open&&!f.architecture)shown.add(f.zones[0].id)
- for(const e of f.walls){
-  if(e.kind==='inside'||!isOpen(w,e)&&e.kind!=='glass')continue
-  if(visible({...pointOf(e),level:f.level},e.id)){
-   shown.add(e.room);if(f.architecture&&e.links)for(const id of e.links)shown.add(id);else shown.add(f.zones[0].id)
-  }
- }
- if(f.architecture){let change=true;while(change){change=false;for(const link of f.openLinks??[]){if(shown.has(link.a)&&!shown.has(link.b)){shown.add(link.b);change=true}else if(shown.has(link.b)&&!shown.has(link.a)){shown.add(link.a);change=true}}}}
  // Floors never extend over a courtyard, irrespective of how a wing was divided.
  c.save()
  outlinePath(c,plan.shape,xy);c.clip('evenodd')
+ // An unseen closed area is a single opaque unknown shell, never a set
+ // of private room polygons over the street. Current native floor art
+ // stays exact; memorized areas contain only muted static plan geometry.
+ if(known&&f.zones.some(z=>!shown.has(z.id))){outlinePath(c,plan.shape,xy);c.fillStyle='#19282c';c.fill('evenodd')}
  const hall=f.zones[0]
  if(!f.architecture&&!shown.has(hall.id)){
   outlinePath(c,plan.shape,xy);c.fillStyle='#182a30b0';c.fill('evenodd')
@@ -458,6 +457,7 @@ export function paintRooms(w:World,id:string,plan:Plan,f:Interior,tools:District
  }
  for(const z of other){
   const finish=roomFinish(z),{floor:base,seam:dark,pale}=finish,b=z.bounds,seen=shown.has(z.id)||!f.architecture&&z.open&&shown.has(f.zones[0].id)
+  if(known&&!seen&&!known.has(z.id))continue
   c.save()
   const poly=corners(b).map(v=>loc(v.x,v.y))
   let floorBounds=b
@@ -480,11 +480,14 @@ export function paintRooms(w:World,id:string,plan:Plan,f:Interior,tools:District
   c.restore()
  }
  for(const e of f.walls){
-  if(!e.facadeJamb&&(e.kind==='inside'||e.kind==='glass'))line(c,'#18292746',k*.16,project(e.a),project(e.b))
+  if(e.facadeJamb)continue
+  const state=wallVisibility(e)
+  if(state==='remembered')line(c,'#81918799',Math.max(1,k*.09),project(e.a),project(e.b))
+  else if(state==='visible'&&(e.kind==='inside'||e.kind==='glass'))line(c,'#18292746',k*.16,project(e.a),project(e.b))
  }
  c.restore()
  for(const e of f.walls){
-  if(e.facadeJamb)continue
+  if(e.facadeJamb||wallVisibility(e)!=='visible')continue
   const q=pointOf(e)
   queueWall(plan,e)
   if((e.kind==='door'||e.kind==='arch')&&distance(q,p)<8.6){
