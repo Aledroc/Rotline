@@ -33,6 +33,16 @@ test('old exact two-seat/two-glass saves migrate only two installed physical pan
  const missing=structuredClone(old);delete missing.store!.roadWindows![v.id].generation['0-left'];assert.throws(()=>restore(missing,w.region,scene),/стёкла/)
  const corrupt=structuredClone(old);corrupt.roadVehicles!.find(x=>x.id===v.id)!.rearPassengers=['',''];assert.throws(()=>restore(corrupt,w.region,scene),/стёкла/)
  const dupe=structuredClone(old);dupe.store!.roadWindows![v.id].mounted['0-right']=dupe.store!.roadWindows![v.id].mounted['0-left'];assert.throws(()=>restore(dupe,w.region,scene),/стёкла/)
+ const modernMissingSeats=structuredClone(w);delete modernMissingSeats.roadVehicles!.find(x=>x.id===v.id)!.rearPassengers;assert.throws(()=>restore(modernMissingSeats,w.region,scene),/стёкла/)
+ const badDoor=structuredClone(old);badDoor.roadVehicles!.find(x=>x.id===v.id)!.openDoors=[2];assert.throws(()=>restore(badDoor,w.region,scene),/двери/)
+ const badBelt=structuredClone(old);badBelt.players.p.vehicleBelt={vehicle:v.id,seat:2};assert.throws(()=>restore(badBelt,w.region,scene),/места/)
+ const badWork=structuredClone(old);badWork.players.p.vehicleBeltWork={vehicle:v.id,seat:3,start:old.t,until:old.t+8,hp:100,fasten:true,label:'old invalid'};assert.throws(()=>restore(badWork,w.region,scene),/места/)
+ const noRecord=structuredClone(old);for(const id of noRecord.store!.roots[roadWindowKey(v.id)].contents)delete noRecord.store!.items[id];delete noRecord.store!.roots[roadWindowKey(v.id)];delete noRecord.store!.roadWindows![v.id];assert.throws(()=>restore(noRecord,w.region,scene),/стёкла/)
+ const modernNoRecord=structuredClone(noRecord);modernNoRecord.roadVehicles!.find(x=>x.id===v.id)!.rearPassengers=['',''];assert.throws(()=>restore(modernNoRecord,w.region,scene),/стёкла/)
+ // Actual pre-part save had no side-glass ledger at all; still additive.
+ const preParts=structuredClone(old);for(const car of preParts.roadVehicles!){for(const id of preParts.store!.roots[roadWindowKey(car.id)].contents)delete preParts.store!.items[id];delete preParts.store!.roots[roadWindowKey(car.id)]}delete preParts.store!.roadWindows
+ const migratedPre=restore(preParts,w.region,scene);assert.ok(verify(migratedPre.store!));assert.equal(migratedPre.store!.roots[roadWindowKey(v.id)].contents.length,4)
+
  const prior=structuredClone(old),restored=restore(old,w.region,scene),r=restored.store!,car=restored.roadVehicles!.find(x=>x.id===v.id)!,record=r.roadWindows![v.id],newIDs=Object.keys(r.items).filter(k=>!known.has(k))
  assert.deepEqual(roadSeats(car),['','','','']);assert.equal(car.revision,oldRevision);assert.equal(car.x,v.x);assert.equal(car.y,v.y);assert.equal(car.fuelMl,v.fuelMl);assert.equal(car.condition,v.condition);assert.equal(newIDs.length,2)
  for(const slot of ['0-left','0-right'] as const){assert.equal(record.mounted[slot],front.mounted[slot]);assert.equal(record.open[slot],front.open[slot]);assert.equal(record.generation[slot],front.generation[slot]);assert.deepEqual(r.items[record.mounted[slot]],prior.store!.items[front.mounted[slot]])}

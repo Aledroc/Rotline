@@ -259,7 +259,12 @@ export function restoreRoadVehicles(w:World,scene?:Scene){
   const model=roadPrototype(v.kind),bounds=model.bounds,rear=model.seats.length-2
   // Only the former exact two-seat sedan shape is an additive migration.
   // An existing rear array (including malformed arrays) must validate normally.
-  if(v.kind==='sedan'&&v.rearPassengers===undefined){v.rearPassengers=['',''];legacySedans.add(v.id)}
+  if(v.kind==='sedan'){
+   if(v.rearPassengers===undefined){
+    if(v.openDoors!==undefined&&(!Array.isArray(v.openDoors)||v.openDoors.some(slot=>slot!==0&&slot!==1)))throw Error('Повреждены старые боковые двери '+v.id)
+    v.rearPassengers=['',''];legacySedans.add(v.id)
+   }else if(!w.store?.roadWindows?.[v.id])throw Error('Потеряны пассажирские стёкла четырёхместного седана '+v.id)
+  }
   if(typeof v.id!=='string'||!new RegExp('^road/'+v.kind+'/[1-9][0-9]?$').test(v.id)||ids.has(v.id)||![v.x,v.y,v.yaw,v.speed,v.condition,v.fuelMl,v.revision].every(Number.isFinite)||!onMap(scene,v,radius(v))||v.level!==0||!Number.isSafeInteger(v.revision)||v.revision<0||!Number.isInteger(v.condition)||v.condition<0||v.condition>100||!Number.isInteger(v.fuelMl)||v.fuelMl<0||v.fuelMl>model.tank||v.fuelRemainder!==undefined&&(!Number.isFinite(v.fuelRemainder)||v.fuelRemainder<0||v.fuelRemainder>=1)||v.feedLocked!==undefined&&v.feedLocked!==true||v.electricalLocked!==undefined&&v.electricalLocked!==true||v.heatLocked!==undefined&&v.heatLocked!==true||v.oilLocked!==undefined&&v.oilLocked!==true||typeof v.driver!=='string'||typeof v.passenger!=='string'||rear>0&&(!Array.isArray(v.rearPassengers)||v.rearPassengers.length!==rear||!v.rearPassengers.every(id=>typeof id==='string'))||rear===0&&v.rearPassengers!==undefined)throw Error('Повреждён транспорт '+v.id)
   if(!validFuelLine(v.fuelLine))throw Error('Некорректная топливная линия '+v.id)
   if(w.store&&liftedVehicle(w,v)&&(roadCount(v)||Math.abs(v.speed)>.05))throw Error('Автомобиль на домкрате не может двигаться '+v.id)
@@ -277,6 +282,9 @@ export function restoreRoadVehicles(w:World,scene?:Scene){
  // Only explicitly saved open leaves need validation. Static geometry and
  // other parked hulls must still admit the actual final thin panel.
  for(const v of checked)for(const slot of v.openDoors??[]){const s=roadDoorPanel(v,roadDoor(v.kind,slot)!);if(!onMap(scene,s.a,.11)||!onMap(scene,s.b,.11)||!traversable(scene,w,s.a,s.b,'walk')||panelHitsHull(s,w.sites[1],vanPhysics)||checked.some(a=>a!==v&&panelHitsHull(s,a,roadBounds(a))))throw Error('Сохранённая дверь внутри препятствия '+v.id)}
+ // Reject an impossible saved rear restraint in a genuinely former
+ // two-seat car before releasing actors or clearing their saved belt work.
+ if(legacySedans.size)for(const p of Object.values(w.players))for(const b of [p.vehicleBelt,p.vehicleBeltWork])if(b&&legacySedans.has(b.vehicle)&&b.seat!==0&&b.seat!==1)throw Error('Повреждены старые места автомобиля '+b.vehicle)
  for(const id of actors)leaveRoad(w,id,true)
  return legacySedans
 }

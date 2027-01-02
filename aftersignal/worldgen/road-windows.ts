@@ -24,11 +24,14 @@ export function roadWindowPart(s:Ledger,v:Pick<RoadVehicle,'id'>,slot:RoadWindow
 }
 export function validRoadWindows(s:Ledger,legacySedans?:ReadonlySet<string>){
  if(s.roadWindows!==undefined&&(!s.roadWindows||typeof s.roadWindows!=='object'||Array.isArray(s.roadWindows)))return false
+ // A two-seat sedan can only carry its exact former two-window record,
+ // or come from a genuinely pre-window save (entire optional ledger absent).
+ if(s.roadWindows!==undefined&&legacySedans)for(const id of legacySedans)if(!Object.hasOwn(s.roadWindows,id))return false
  const shared=new Set(Object.values(s.equipment))
  for(const [id,r] of Object.entries(s.roadWindows??{})){
   const [prefix,kind,num,...extra]=id.split('/'),root=s.roots[roadWindowKey(id)]
   if(prefix!=='road'||!validRoadKind(kind)||!num||!(/^[1-9][0-9]?$/).test(num)||extra.length||!r||!r.mounted||!r.open||!r.generation)return false
-  const actual=kind==='sedan'&&legacySedans?.has(id)&&root?.contents.length===2?roadWindowSlots(kind).slice(0,2):roadWindowSlots(kind);if(root?.kind!=='installed'||root.owner||root.where||root.contents.length!==actual.length||Object.keys(r.mounted).length!==actual.length||Object.keys(r.open).length!==actual.length||Object.keys(r.generation).length!==actual.length)return false
+  const actual=kind==='sedan'&&legacySedans?.has(id)?roadWindowSlots(kind).slice(0,2):roadWindowSlots(kind);if(root?.kind!=='installed'||root.owner||root.where||root.contents.length!==actual.length||Object.keys(r.mounted).length!==actual.length||Object.keys(r.open).length!==actual.length||Object.keys(r.generation).length!==actual.length)return false
   const parts=actual.map(k=>roadWindowPart(s,{id},k));if(parts.some((p,i)=>!p||p.count!==1||!root.contents.includes(p.id)||shared.has(p.id)||typeof r.open[actual[i]]!=='boolean'||!Number.isSafeInteger(r.generation[actual[i]])||r.generation[actual[i]]<0)||new Set(parts.map(p=>p?.id)).size!==actual.length)return false
  }
  for(const b of Object.values(s.roots))if(b.id.endsWith('/glass-installed')&&!Object.hasOwn(s.roadWindows??{},b.id.slice(0,-'/glass-installed'.length)))return false
