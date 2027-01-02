@@ -1,16 +1,17 @@
-name: Rotline Q2.1 actual dormant-door acoustic preflight
+name: Rotline Q2.1 actual known dormant ordinary door
 on:
   push:
     branches: [q21-dormant-door-native]
 jobs:
   quality:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 18
     defaults:
       run:
         working-directory: aftersignal
     env:
       ROTLINE_OSM_ENDPOINT: off
+      MAP_OUT: ${{ github.workspace }}/rotline-screens
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -19,5 +20,27 @@ jobs:
           cache: npm
           cache-dependency-path: aftersignal/package-lock.json
       - run: npm ci
-      - name: Test-only actual timed native glass action and existing dormant individual closed-door receipt
-        run: node tools/preflight-dormant-door.mjs
+      - name: Prepare real Chromium (install OS dependencies only if needed)
+        run: npx playwright install --with-deps chromium
+      - name: Scenario 1 - build
+        run: npm run build
+      - name: Scenario 2 - exact current native ordinary door damage, real cue, offscreen, reinforcement, interruption, restore and old portal regressions
+        run: |
+          node tools/test-dormant-door-focus.mjs
+          node --test tests/infected-population-sound.test.ts tests/infected-pending-portals.test.ts
+      - name: Scenario 3 - actual real glass action, source disconnect, far native timed door and same body root, genuine return/restart
+        run: |
+          set -o pipefail
+          mkdir -p "$MAP_OUT"
+          node tools/test-dormant-door-browser.mjs | tee ../rotline-profile-q21-dormant-native.log
+      - name: Preserve tracked development source for recovery
+        if: always()
+        run: git -C .. archive --format=zip --output="$GITHUB_WORKSPACE/rotline-source.zip" HEAD AGENTS.md aftersignal
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: rotline-quality-evidence
+          path: |
+            rotline-screens/
+            rotline-profile-q21-dormant-native.log
+            rotline-source.zip
