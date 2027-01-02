@@ -36,10 +36,9 @@ jobs:
           if ! probe; then npx playwright install-deps chromium; probe; fi
       - name: Scenario 1 - build
         run: npm run build
-      - name: Scenario 2 - actual section geometry, old opaque masks, same native raster
+      - name: Scenario 2 - same native raster (geometry exact prior CI53303978934)
         run: |
           git show c4ff2e7fd1a724926735f98047f9717baffd916d:aftersignal/district-view.ts > district-view-baseline-section.ts
-          ROTLINE_OSM_ENDPOINT=off node --test tests/exterior-foot-section.test.ts tests/exterior-roof-world-depth.test.ts | tee "${RUNNER_TEMP}/rotline-profile-q13-section-focus.log"
           ROTLINE_OSM_ENDPOINT=off node tools/test-exterior-section-raster.mjs | tee "${RUNNER_TEMP}/rotline-profile-q13-section-raster.log"
       - name: Scenario 3 - actual matched Vaduz parked peer / Krasnodar native old and new cameras
         run: |

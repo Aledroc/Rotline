@@ -5,6 +5,8 @@ import {drawDistrict as before} from '../district-view-baseline-section.ts'
 import {occupiedVehicleReveal} from '../district-cut.ts'
 import {vanBounds} from '../worldgen/vehicle-art.ts'
 import {camera,lowSectionWorld,highSectionWorld,ids} from '../tests/exterior-foot-section-fixture.ts'
+import {floraForView} from '../district-flora.ts'
+import {around} from '../worldgen/spatial.ts'
 globalThis.Path2D=Path2D;globalThis.OffscreenCanvas=class{constructor(w,h){return createCanvas(w,h)}};globalThis.document={createElement:()=>createCanvas(1280,720)}
 function draw(api,w,scene,k,q,foot,occupied=false){
  const g=createCanvas(1280,720).getContext('2d'),p=w.players[ids[0]],xy=camera(p,k,q),vehicleOccluders=[],objects=[]
@@ -17,6 +19,11 @@ function draw(api,w,scene,k,q,foot,occupied=false){
 function diff(a,b){let n=0;for(let i=0;i<a.length;i+=4)if(a[i]!==b[i]||a[i+1]!==b[i+1]||a[i+2]!==b[i+2]||a[i+3]!==b[i+3])n++;return n}
 const low=lowSectionWorld(),high=await highSectionWorld(),results=[]
 for(const {world,scene,k} of [{...low,k:35},{...high,k:21}]){
+ // Both modules share real incremental Flora cache (8 tiles / 2.5ms per
+ // paint). Compare the same completed actual ground, never cold vs another
+ // progressively filled frame. Native generation itself is unchanged.
+ const rad=Math.ceil((1280+720*2)/k/4)+3,area=around(world.players[ids[0]],rad+19)
+ let warmed=false;for(let i=0;i<32;i++)if(floraForView(scene,area,()=>0).complete){warmed=true;break}assert(warmed,'same actual completed bounded flora')
  const old=draw(before,world,scene,k,0,true),current=draw(drawDistrict,world,scene,k,0,true)
  const changed=diff(old.pixels,current.pixels),oldIds=new Set(old.layers.map(l=>l.plan.id)),added=current.layers.filter(l=>!oldIds.has(l.plan.id)).map(l=>l.plan.id)
  assert(changed>1000&&added.length>0,'actual old ghost becomes solid layer cut, not merely reordered art '+world.region)
