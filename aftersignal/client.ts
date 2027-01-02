@@ -44,7 +44,7 @@ import {ambientLoopBudget} from './sound/ambient-model.ts'
 import {editor} from './characters/editor.ts'
 import {journal} from './characters/journal.ts'
 import {jobs,defaultLook} from './characters/catalog.ts'
-import {cameraTurn,paintPerson} from './characters/rig.ts'
+import {cameraTurn,paintPerson,nativeGripTargets,type Pose as HeroArtPose} from './characters/rig.ts'
 import {residentAt,residentActivity,residentWork,residentSpeed} from './community/resident.ts'
 import {rescueActivity,rescueSpeed} from './community/fourth-bed.ts'
 import {inventoryPanel} from './inventory/panel.ts'
@@ -66,7 +66,7 @@ import {generatorPublic} from './inventory/generator-state.ts'
 import {paintRoadVehicle,paintVehicle,vanBounds,vehicleTyreContact} from './worldgen/vehicle-art.ts'
 import {roadSteamAmount,vanSteamAmount,paintVehicleSteam} from './worldgen/vehicle-steam.ts'
 import {frontDepthPoint,clipVehicleBehindExteriors,occupiedVehicleReveal} from './district-cut.ts'
-import {worldRoofDepth,actorRoofProjection,spriteRoofProjection,boxRoofProjection} from './district-roof-depth.ts'
+import {worldRoofDepth,actorRoofProjection,spriteRoofProjection,boxRoofProjection,maskAt} from './district-roof-depth.ts'
 import {vehicleSteering} from './worldgen/vehicle-steering-art.ts'
 import {vehicleTreads,type TreadPose} from './worldgen/vehicle-treads.ts'
 import {groundTreadSurface} from './worldgen/vehicle-tread-surface.ts'
@@ -111,7 +111,7 @@ import {makeFlashlightArt} from './worldgen/flashlight-art.ts'
 import {livingViewCone,inLivingView,type LivingViewCone} from './infected/view-cone.ts'
 import {outlinePath,orientedBox} from './worldgen/shape.ts'
 import {corners,world as interiorWorld} from './interiors/geometry.ts'
-import {infectedRenderer,activeSpriteTouchesViewport} from './infected/art.ts'
+import {infectedRenderer,activeSpriteTouchesViewport,type GripContact} from './infected/art.ts'
 import {shotClear} from './combat/raycast.ts'
 import type {HitZone} from './infected/body.ts'
 // Explicit archive keys include the empty string. New profiles start on a bundled real map even offline.
@@ -195,6 +195,9 @@ const rescueLook={...defaultLook,build:1,face:1,hair:2,beard:0,skin:3,hairColor:
 const convoyLook={...defaultLook,build:1,face:2,hair:1,beard:1,skin:2,hairColor:3,topColor:5,pantsColor:3},convoyClothes={coat:'wear_07',shirt:'wear_03',pants:'wear_12',feet:'guard_10'}
 let visibleCache=new WeakMap<object,boolean>()
 let shownInfectedYaw:number|undefined
+// The same actual painted reach is used by masks and UI hit parts. A new
+// snapshot changes object identity; a new frame discards every old anchor.
+let gripFrame=new WeakMap<World['mobs'][number],GripContact>(),gripFrameCamera=NaN,gripFrameZoom=NaN
 let routeFrame:{goal:ReturnType<typeof target>,names:ReturnType<typeof localNames>,f:ReturnType<typeof floorAt>,course:ReturnType<typeof guideTo>|undefined}|undefined
 function visualVisible(q:Point){
  const value=visibleCache.get(q)
@@ -240,7 +243,7 @@ function renderPoint(q:VisualPoint){
  return view
 }
 function resetPresentation(){
- shownInfectedYaw=undefined;localGraspMode={mode:'none'}
+ shownInfectedYaw=undefined;gripFrame=new WeakMap();localGraspMode={mode:'none'}
  if(visualFrame)cancelAnimationFrame(visualFrame)
  fieldZoom.cancel()
  pendingHood=undefined;localFootMode=undefined;localDragBody=undefined;visualFrame=0;hudDirty=forcePaint=false;localVisualMotion=undefined;visuals.reset();infectedArt.reset();steerArt.reset();treadArt.reset();localPredictor.invalidate();roadPredictor.invalidate();roadContext=undefined;localRoadPose=undefined;routeFrame=undefined;shownOrigin=undefined;lastPaintAt=-Infinity
@@ -682,7 +685,7 @@ function aimZone(cone=ownInfectedCone(w.players[id],shownInfectedYaw??w.players[
  const pose=renderPoint(m),origin=shownOrigin??p
  if(cone&&!inLivingView(cone,m,pose.x,pose.y))continue
  const screen=matrix.apply({x:pose.x-origin.x,y:pose.y-origin.y})
- for(const part of infectedArt.parts(m,w.t,angle)){
+ for(const part of infectedArt.parts(m,w.t,angle,gripFrameCamera===angle&&gripFrameZoom===zoom?gripFrame.get(m):undefined)){
  const delta=Math.hypot(mouse.x-innerWidth/2-screen.x-part.x*zoom,mouse.y-innerHeight/2-screen.y-part.y*zoom)/(part.r*zoom)
  if(delta<best&&delta<1&&visualVisible(m)){
  best=delta;match={x,y,zone:part.zone,dx:part.x,dy:part.y,r:part.r,viewX:pose.x,viewY:pose.y,uid:m.uid??m.remains}
@@ -1099,6 +1102,7 @@ $('objectiveTrack').onclick=()=>{
  routeFrame=undefined;draw()
 }
 function drawFrame(updateHud:boolean){
+ gripFrame=new WeakMap();gripFrameCamera=angle;gripFrameZoom=zoom
  const p=w.players[id],W=innerWidth,H=innerHeight,k=zoom
  let muzzleBlocked=false,nearContext:ReturnType<typeof readContext>|undefined
  if(canvas.width!==W||canvas.height!==H){canvas.width=W;canvas.height=H}
@@ -1439,25 +1443,54 @@ function drawFrame(updateHud:boolean){
  for(const body of corpseVisuals)if(dist(p,body)<rad+2&&visualVisible(body)){
   const [x,y]=xy(body.x,body.y);roofDepth.draw(c,actorRoofProjection(x,y,k,true),()=>infectedArt.paintCorpse(c,body,x,y,k,w.t,angle,health.privacy()))
  }
+ function survivorFigure(key:string,pose:ReturnType<typeof renderPoint>,commitTurn=false){
+  const actor=w.players[key],m=pose.motion??actor.motion
+  const carried=actor.vital.crateGrip&&crateDrop(w,actor.vital.crateGrip.root),face=carried?Math.atan2(carried.y-actor.y,carried.x-actor.x):m.yaw,turn=cameraTurn(face,angle,turns.get(key))
+  if(commitTurn)turns.set(key,turn)
+  const shove=actor.push,elapsed=shove?w.t-shove.start:0
+  const thrust=shove?Math.max(0,elapsed<=4?elapsed/4:1-(elapsed-4)/(shove.duration-4)):0
+  const swing=actor.swing,phase=swing?Math.max(0,w.t-swing.start):0
+  const swingPose=swing?Math.max(0,Math.min(1,phase/swing.windup,(swing.duration-phase)/Math.max(1,swing.duration-swing.windup))):0
+  const hold=thrust||carried?undefined:swing?.weaponDef??(actor.carry.held==='home_05'?'home_05':actor.ammo?actor.carry.held?.startsWith('ranged_')?actor.carry.held:'ranged_01':actor.carry.held)
+  const figure:HeroArtPose={
+   turn,time:w.t*.05,step:m.step,walk:Math.min(1,m.pace/1.65),crouch:m.crouch,hold,...(hold==='home_05'&&actor.carry.heldCrateFilled?{crateFilled:true as const}:{}),
+   down:!!actor.vital.down,push:thrust,swing:swingPose,action:actor.job||actor.packing||actor.vital.job||carried?1:0,hurt:health.privacy()?[]:actor.body.flatMap((b,i)=>b.loss>0?[i]:[])
+  }
+  return {figure,turn,hold}
+ }
+ /** Existing actual locked target only. The anchors use precisely the
+  * rendered native silhouette, and non-self anchors behind opaque roofs
+  * or outside the current canvas are not candidates. No hidden target
+  * data, no pending reach, no world mutation or extra actor scan. */
+ function displayedGrip(z:World['mobs'][number],pose:ReturnType<typeof renderPoint>):GripContact|undefined{
+  const g=z.grab,key=g?.target,actor=key&&w.players[key]
+  if(!g?.locked||(g.arm!==0&&g.arm!==1)||!actor||!key||!actor.online||actor.hp<=0||actor.vital.deceased||actor.wake||actor.sleepCot||queuedCots?.has(key)||inAnyVehicle(w,key)||
+   (z.arms?.[g.arm]??0)>=45||(z.level??0)!==(actor.level??0)||(z.track?.deck??0)!==(actor.track?.deck??0)||(z.track?.lane??'')!==(actor.track?.lane??'')||
+   dist(z,actor)>1.251||!visible(w,z,actor,false)||key!==id&&!visualVisible(actor))return
+  const target=renderPoint(actor),[tx,ty]=xy(target.x,target.y),dx=actor.x-z.x,dy=actor.y-z.y
+  if(!Number.isFinite(tx+ty+dx+dy)||dx*dx+dy*dy<.0001)return
+  const {figure}=survivorFigure(key,target),points=nativeGripTargets(actor.profile.look,actor.clothing,figure)
+  const q=matrix.apply({x:target.x-pose.x,y:target.y-pose.y}),ground:[number,number]=[q.x*20/k,q.y*20/k]
+  if(!ground.every(Number.isFinite))return
+  const roofs=key===id?[]:roofDepth.masksFor(actorRoofProjection(tx,ty,k,!!actor.vital.down))
+  const anchors=(values:[number,number][])=>values.filter(v=>{
+   const x=tx+v[0]*k/20,y=ty+v[1]*k/20
+   return x>=0&&x<=W&&y>=0&&y<=H&&!roofs.some(rings=>maskAt(rings,{x,y}))
+  }).map(([x,y]):[number,number]=>[x+ground[0],y+ground[1]])
+  const body=anchors(points.body),legs=anchors(points.legs)
+  if(!body.length&&!legs.length)return
+  return {arm:g.arm,yaw:Math.atan2(dy,dx),ground,body,legs}
+ }
  function survivor(key:string){
-  const actor=w.players[key],self=key===id,pose=renderPoint(actor),m=pose.motion??actor.motion
+  const actor=w.players[key],self=key===id,pose=renderPoint(actor)
   if(actor.vital.deceased||queuedCots?.has(key))return
   const [x,y]=xy(pose.x,pose.y)
   const resting=actor.wake&&!actor.vital.down?bedAt(w,actor):undefined
   if(resting){queue(resting,()=>{const paint=()=>paintBedSleeper(c,resting,xy,actor.profile.look,actor.clothing,w.t*.05);let hidden=false
    if(self)paint();else{const b=bedSpecs[resting.bedding.kind];hidden=roofDepth.draw(c,boxRoofProjection(resting,resting.bedding.yaw,b.l,b.b,b.h+.18,xy),paint)}
    if(!hidden&&(!self||keys.has('AltLeft')))label(x,y-k*.9,actor.profile.call+' · сон','#d3cba8')});return}
-  const carried=actor.vital.crateGrip&&crateDrop(w,actor.vital.crateGrip.root),face=carried?Math.atan2(carried.y-actor.y,carried.x-actor.x):m.yaw,turn=cameraTurn(face,angle,turns.get(key))
-  turns.set(key,turn)
-  const shove=actor.push,elapsed=shove?w.t-shove.start:0
-  const thrust=shove?Math.max(0,elapsed<=4?elapsed/4:1-(elapsed-4)/(shove.duration-4)):0
-  const swing=actor.swing,phase=swing?Math.max(0,w.t-swing.start):0
-  const swingPose=swing?Math.max(0,Math.min(1,phase/swing.windup,(swing.duration-phase)/Math.max(1,swing.duration-swing.windup))):0
-  const hold=thrust||carried?undefined:swing?.weaponDef??(actor.carry.held==='home_05'?'home_05':actor.ammo?actor.carry.held?.startsWith('ranged_')?actor.carry.held:'ranged_01':actor.carry.held)
-  const body=(g:CanvasRenderingContext2D)=>paintPerson(g,x,y,k*1.225*1.75,actor.profile.look,actor.clothing,{
-   turn,time:w.t*.05,step:m.step,walk:Math.min(1,m.pace/1.65),crouch:m.crouch,hold,...(hold==='home_05'&&actor.carry.heldCrateFilled?{crateFilled:true as const}:{}),
-   down:!!actor.vital.down,push:thrust,swing:swingPose,action:actor.job||actor.packing||actor.vital.job||carried?1:0,hurt:health.privacy()?[]:actor.body.flatMap((b,i)=>b.loss>0?[i]:[])
-  })
+  const {figure,turn,hold}=survivorFigure(key,pose,true)
+  const body=(g:CanvasRenderingContext2D)=>paintPerson(g,x,y,k*1.225*1.75,actor.profile.look,actor.clothing,figure)
   addVehicleActorMask(vehicleActorLayers,actor,x,y,k*1.05,body)
   queue(actor,()=>{
    const paint=()=>{
@@ -1527,8 +1560,9 @@ function drawFrame(updateHud:boolean){
   // Never cull a partial overlap, observation/history, hit or AI state.
   if(outside&&!legacyActiveViewport)continue
   const uid=z.uid??z.remains;if(uid)drawnInfected?.push(uid)
-  addVehicleActorMask(vehicleActorLayers,z,x,y,k*1.15,g=>infectedArt.paintMask(g,z,x,y,k,w.t,angle,health.privacy()))
-  queue(z,()=>roofDepth.draw(c,actorRoofProjection(x,y,k,z.form==='crawling'),()=>infectedArt.paint(c,z,x,y,k,w.t,angle,health.privacy())))
+  const grip=displayedGrip(z,pose);if(grip)gripFrame.set(z,grip)
+  addVehicleActorMask(vehicleActorLayers,z,x,y,k*1.15,g=>infectedArt.paintMask(g,z,x,y,k,w.t,angle,health.privacy(),grip))
+  queue(z,()=>roofDepth.draw(c,actorRoofProjection(x,y,k,z.form==='crawling'),()=>infectedArt.paint(c,z,x,y,k,w.t,angle,health.privacy(),grip)))
  }
  if(profile)performance.mark('rotline.infectedViewport',{detail:{eligible:activeEligible,offscreen:activeOffscreen,legacy:legacyActiveViewport}})
  for(const [key,a] of Object.entries(w.players))if(key!==id&&(a.online||a.vital.down)&&!inAnyVehicle(w,key)&&visualVisible(a))survivor(key)

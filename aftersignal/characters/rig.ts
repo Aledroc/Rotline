@@ -248,6 +248,29 @@ export function figure(a:Look,gear:Clothing,q:Pose){
  return result
 }
 
+/** Actual native figure contact points in the infected rig's 20px/metre
+ * units. Each local point lies on an existing body shape; apply EXACTLY
+ * the same rounded figure translation/rotation/scale as paintPerson.
+ * No new player pose, weapon, collision sphere or guessed body height. */
+export function nativeGripTargets(a:Look,kit:Clothing,pose:Pose){
+ const body:[number,number][]=[],legs:[number,number][]=[],s=20/rigMetre
+ for(const part of figure(a,kit,pose)){
+  const points=part.id==='torso'?[[-10,-33],[10,-33],[-10,-21],[10,-21],[0,-25],[-8,-10],[8,-10]]:
+   part.id==='hips'?[[-8,2],[8,2],[0,2]]:
+   part.id==='thigh'?[[-3,8],[3,8],[0,19],[0,29]]:
+   part.id==='shin'||part.id==='calf'?[[-3,7],[3,7],[-2,19],[2,19],[0,26]]:
+   part.id==='sole'?[[0,0],[4,2]]:undefined
+  if(!points)continue
+  const cs=Math.cos(part.rotation),sn=Math.sin(part.rotation)
+  for(const [x,y] of points){
+   const u=x*part.sx,v=y*part.sy,point:[number,number]=[(part.x+u*cs-v*sn-pivot.x)*s,(part.y+u*sn+v*cs-pivot.y)*s]
+   if(part.id==='torso'||part.id==='hips'||part.id==='thigh'&&y<10)body.push(point)
+   if(part.id==='thigh'||part.id==='shin'||part.id==='calf'||part.id==='sole')legs.push(point)
+  }
+ }
+ return {body,legs}
+}
+
 const cache=new Map<string,Path2D>()
 export function paintPerson(c:CanvasRenderingContext2D,x:number,y:number,height:number,a:Look,kit:Clothing,pose:Pose){
  const layers=figure(a,kit,pose),tones=dyes(a,kit,pose.sick)

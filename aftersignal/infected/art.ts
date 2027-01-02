@@ -8,10 +8,13 @@ import {appearanceOf} from './appearance.ts'
 import type {CorpseVisual} from './corpses.ts'
 
 type Pair=[number,number]
+/** Current rendered target anchors, in this infected rig's local artwork
+ * coordinates. They are never stored, replicated, or used by the server. */
+export type GripContact={arm:0|1,yaw:number,ground:Pair,body:Pair[],legs:Pair[]}
 type Motion={x:number,y:number,level:number,yaw:number,travel:number,speed:number,seed:number,t:number}
 type Outfit='civilian'|'shopper'|'medical'|'patient'|'technician'|'officer'|'visitor'
 type Shape={form:Form,outfit:Outfit,coat:string,edge:string,pants:string,detail:number,build:number,scar:number}
-type Pose={shape:Shape,dir:number,phase:number,gait:number,ground:number,reach:number,call:boolean,attack:boolean,wound:number,private:boolean,windup?:boolean}
+type Pose={shape:Shape,dir:number,phase:number,gait:number,ground:number,reach:number,call:boolean,attack:boolean,wound:number,private:boolean,windup?:boolean,grip?:GripContact,oldDir?:number}
 type Joint={hip:Pair,chest:Pair,head:Pair,shoulder:Pair[],elbow:Pair[],hand:Pair[],knee:Pair[],foot:Pair[],side:number,sideScale:number,depth:number,forward:number}
 type Surface=CanvasRenderingContext2D|OffscreenCanvasRenderingContext2D
 const TAU=Math.PI*2,ink='#1b282c',skin='#b3aa8d',shadowSkin='#7b806b',hair='#443e39'
@@ -35,6 +38,7 @@ const style:Record<Form,[string,string,string,number,number]>={
 }
 const kits=new Map<string,Shape>()
 const clamp=(n:number,lo:number,hi:number)=>Math.min(hi,Math.max(lo,n))
+const sector=(value:number,camera:number)=>(Math.round((value+Math.PI/4+camera*Math.PI/2)*4/Math.PI)%8+8)%8
 function hash(key:string){let n=2166136261;for(let i=0;i<key.length;i++)n=Math.imul(n^key.charCodeAt(i),16777619);return n>>>0}
 /** Origin is already stable on the server and corpse snapshots. Visual
  * outfits reuse the existing body rig and are a bounded visual family only. */
@@ -59,10 +63,11 @@ function kit(m:Mob,seed:number):Shape{
  }
  return s
 }
-function pose(m:Mob,v:Motion,t:number,camera:number,privacy:boolean):Pose{
+function pose(m:Mob,v:Motion,t:number,camera:number,privacy:boolean,grip?:GripContact):Pose{
  let yaw=v.yaw
  if(m.strike){const dx=m.strike.x,dy=m.strike.y;if(dx*dx+dy*dy>.001)yaw=Math.atan2(dy,dx)}
- const shape=kit(m,v.seed),dir=(Math.round((yaw+Math.PI/4+camera*Math.PI/2)*4/Math.PI)%8+8)%8
+ const oldDir=sector(yaw,camera),locked=grip&&m.hp>0&&m.grab?.locked===true&&m.grab.arm===grip.arm&&(grip.arm===0||grip.arm===1)&&(m.arms?.[grip.arm]??0)<45&&Number.isFinite(grip.yaw)&&grip.ground.every(Number.isFinite)&&grip.body.length<=64&&grip.legs.length<=64&&[...grip.body,...grip.legs].every(v=>v.every(Number.isFinite))?grip:undefined
+ const shape=kit(m,v.seed)
  const rush=(m.rushUntil??0)>t,move=v.speed>.045,gait=move?(rush?2:1):0
  const phase=move?Math.floor(v.travel*8+(v.seed%8))%8:0
  const ground=m.fallUntil!=null?Math.round(4*clamp(1-(m.fallUntil-t)/14,0,1)):m.form==='crawling'?4:0
@@ -71,7 +76,8 @@ function pose(m:Mob,v:Motion,t:number,camera:number,privacy:boolean):Pose{
  const level=(d:number)=>d>=45?2:d>0?1:0
  const wound=level(m.arms?.[0]??0)+3*level(m.arms?.[1]??0)+9*level(m.legs?.[0]??0)+27*level(m.legs?.[1]??0)
  const windup=m.form==='fresh'&&shape.form==='fresh'&&typeof m.rushWindupUntil==='number'&&m.rushWindupUntil>t&&!rush&&ground===0&&!reach&&!m.callAt&&elapsed<0&&!m.bashing
- const p:Pose={shape,dir,phase,gait,ground,reach,call:!!m.callAt,attack:!!m.bashing||elapsed>=0&&elapsed<13,wound,private:privacy};if(windup)p.windup=true;return p
+ const active=locked&&(ground>=2?locked.legs.length:locked.body.length)?locked:undefined,dir=active?sector(active.yaw,camera):oldDir
+ const p:Pose={shape,dir,phase,gait,ground,reach,call:!!m.callAt,attack:!!m.bashing||elapsed>=0&&elapsed<13,wound,private:privacy};if(windup)p.windup=true;if(active){p.grip=active;p.oldDir=oldDir}return p
 }
 function joints(p:Pose):Joint{
  const a=p.dir*Math.PI/4,s=Math.sin(a),d=Math.cos(a),ground=p.ground/4,limp=p.shape.form==='limping',heavy=p.shape.form==='heavy',fresh=p.shape.form==='fresh',caller=p.shape.form==='caller'
@@ -119,6 +125,60 @@ function joints(p:Pose):Joint{
   shoulder.push(sh);elbow.push(el);hand.push(ha);knee.push(kt);foot.push(ft)
  }
  return {hip,chest,head,shoulder,elbow,hand,knee,foot,side:s<0?-1:1,sideScale:s,depth:Math.abs(d),forward:d}
+}
+type GripProof={arm:0|1,dir:number,beforeGap:number,afterGap:number,contact:boolean,lean:number,hand:Pair,elbow:Pair,shoulder:Pair,target:Pair,upper:number,lower:number,maxUpper:number,maxLower:number,slackError:number,planted:boolean}
+const jointDistance=(a:Pair,b:Pair)=>Math.hypot(a[0]-b[0],a[1]-b[1])
+const nearestGap=(a:Pair,points:Pair[])=>Math.min(...points.map(b=>jointDistance(a,b)))
+/** Only an existing locked working arm may seek a real hero anchor. The
+ * screen-space upper/lower segment lengths may foreshorten/extend in
+ * projection, but NEVER exceed any original eight-direction native arm
+ * for this same form/wound/gait/ground. A short coherent torso lean is
+ * bounded to 3px; hip/feet remain planted and a disabled arm stays slack.
+ * Impossible contact remains an honest partial reach. */
+function gripJoints(p:Pose):{joint:Joint,proof?:GripProof}{
+ const j=joints(p),g=p.grip
+ if(!g)return {joint:j}
+ const i=g.arm,points=p.ground>=2?g.legs:g.body
+ if(!points.length||Math.floor(p.wound/(i?3:1))%3===2)return {joint:j}
+ const old=joints({...p,dir:p.oldDir??p.dir}),beforeGap=nearestGap(old.hand[i],points)
+ const length1=jointDistance(j.shoulder[i],j.elbow[i]),length2=jointDistance(j.elbow[i],j.hand[i]);let maxUpper=length1,maxLower=length2
+ for(let dir=0;dir<8;dir++){
+  const q=joints({...p,dir});maxUpper=Math.max(maxUpper,jointDistance(q.shoulder[i],q.elbow[i]));maxLower=Math.max(maxLower,jointDistance(q.elbow[i],q.hand[i]))
+ }
+ // Prefer a real reachable point closest to the original hand, otherwise
+ // the smallest possible residual. Stable input order resolves exact ties.
+ const reach=maxUpper+maxLower-.04
+ const score=(v:Pair)=>Math.max(0,jointDistance(j.shoulder[i],v)-reach)*100+jointDistance(j.hand[i],v)
+ const target=points.reduce((a,b)=>score(b)<score(a)?b:a)
+ const room=Math.hypot(...g.ground),needed=jointDistance(j.shoulder[i],target)-reach
+ const lean=room>.01?clamp(needed+.14,0,3):0
+ if(lean>0){
+  const x=g.ground[0]/room*lean,y=g.ground[1]/room*lean
+  for(const part of [j.chest,j.head,...j.shoulder,...j.elbow,...j.hand]){part[0]+=x;part[1]+=y}
+ }
+ const baseline=joints(p),other=i===0?1:0
+ const relative=(a:Pair,b:Pair):Pair=>[a[0]-b[0],a[1]-b[1]]
+ const slackError=jointDistance(relative(j.elbow[other],j.shoulder[other]),relative(baseline.elbow[other],baseline.shoulder[other]))+jointDistance(relative(j.hand[other],j.elbow[other]),relative(baseline.hand[other],baseline.elbow[other]))
+ const planted=jointDistance(j.hip,baseline.hip)===0&&j.knee.every((v,n)=>jointDistance(v,baseline.knee[n])===0)&&j.foot.every((v,n)=>jointDistance(v,baseline.foot[n])===0)
+ const sh=j.shoulder[i],dx=target[0]-sh[0],dy=target[1]-sh[1],distance=Math.hypot(dx,dy)
+ if(distance<.05)return {joint:old}
+ // Only use the extra native projection length if actual reach needs it.
+ const extra=clamp((distance+.04-length1-length2)/Math.max(.0001,maxUpper+maxLower-length1-length2),0,1)
+ let upper=length1+(maxUpper-length1)*extra,lower=length2+(maxLower-length2)*extra
+ // A close anchor can fold the forearm instead of reversing the endpoint.
+ // Foreshortening is bounded by the other original segment; no arm growth.
+ if(distance<Math.abs(upper-lower)+.04){if(upper>lower)upper=Math.min(upper,lower+Math.max(0,distance-.04));else lower=Math.min(lower,upper+Math.max(0,distance-.04))}
+ const d=Math.min(distance,upper+lower-.02),ux=dx/distance,uy=dy/distance
+ if(d<.04||d<Math.abs(upper-lower))return {joint:old}
+ const h:Pair=[sh[0]+ux*d,sh[1]+uy*d],along=(upper*upper-lower*lower+d*d)/(2*d),height=Math.sqrt(Math.max(0,upper*upper-along*along))
+ const e1:Pair=[sh[0]+ux*along-uy*height,sh[1]+uy*along+ux*height],e2:Pair=[sh[0]+ux*along+uy*height,sh[1]+uy*along-ux*height]
+ const e=jointDistance(e1,j.elbow[i])<=jointDistance(e2,j.elbow[i])?e1:e2
+ j.elbow[i]=e;j.hand[i]=h
+ const afterGap=nearestGap(h,points),inside=(v:Pair)=>v[0]>=-pivotX+4&&v[0]<=cell-pivotX-4&&v[1]>=-pivotY+4&&v[1]<=cell-pivotY-4
+ // Keep inherited tile/depth envelope; don't add ink outside the old tile.
+ // A pose that cannot improve the actual anchor stays on the native old rig.
+ if(afterGap>beforeGap+.001||![j.head,j.chest,...j.shoulder,...j.elbow,...j.hand].every(inside))return {joint:old,proof:{arm:i,dir:p.oldDir??p.dir,beforeGap,afterGap:beforeGap,contact:beforeGap<.15,lean:0,hand:old.hand[i],elbow:old.elbow[i],shoulder:old.shoulder[i],target,upper:jointDistance(old.shoulder[i],old.elbow[i]),lower:jointDistance(old.elbow[i],old.hand[i]),maxUpper,maxLower,slackError:0,planted:true}}
+ return {joint:j,proof:{arm:i,dir:p.dir,beforeGap,afterGap,contact:afterGap<.15,lean,hand:h,elbow:e,shoulder:sh,target,upper:jointDistance(sh,e),lower:jointDistance(e,h),maxUpper,maxLower,slackError,planted}}
 }
 function poly(c:Surface,color:string,xy:number[],line=0){
  c.beginPath();c.moveTo(xy[0],xy[1]);for(let i=2;i<xy.length;i+=2)c.lineTo(xy[i],xy[i+1]);c.closePath()
@@ -258,12 +318,13 @@ function offsets(p:Pose,j:Joint){
  return [j.head,lerp(j.chest,j.hip,.43),lerp(j.elbow[0],j.shoulder[0],.25),lerp(j.elbow[1],j.shoulder[1],.25),j.knee[0],j.knee[1]]
 }
 const zones:HitZone[]=['head','torso','leftArm','rightArm','leftLeg','rightLeg']
-type Tile={image:HTMLCanvasElement|OffscreenCanvas,j:Joint,phase?:number}
+type Tile={image:HTMLCanvasElement|OffscreenCanvas,j:Joint,phase?:number,gripProof?:GripProof}
 const phaseClasses=[0,1,2,1,0,5,6,5] as const
 export function infectedRenderer(reuseActiveTiles=true,diagnose=false,canonicalPhase=true){
  let activeMisses=0,activeCreates=0,activeReuses=0,activePaints=0,phaseAliasHits=0
  let tracks=new Map<string,Motion>(),current=new WeakMap<Mob,Motion>(),prevTick=-1
  const frames=new Map<string,Tile>(),remainsFrames=new Map<string,Tile>()
+ let gripScratch:HTMLCanvasElement|OffscreenCanvas|undefined,gripPaints=0
  const remainMax=128,collapseTicks=8
  let falls=new Set<string>(),remainsBuilds=0
  function reset(){tracks.clear();current=new WeakMap();prevTick=-1;falls.clear()}
@@ -290,10 +351,10 @@ export function infectedRenderer(reuseActiveTiles=true,diagnose=false,canonicalP
   }
   tracks=next;current=fresh;prevTick=t
  }
- function get(m:Mob,t:number,camera:number,privacy:boolean){
+ function get(m:Mob,t:number,camera:number,privacy:boolean,grip?:GripContact){
   const v=current.get(m)
   if(!v)return undefined
-  return pose(m,v,t,camera,privacy)
+  return pose(m,v,t,camera,privacy,grip)
  }
  function tile(p:Pose){
   const sh=p.shape,phase=canonicalPhase&&p.gait?(phaseClasses[p.phase]??p.phase):p.phase
@@ -320,8 +381,21 @@ export function infectedRenderer(reuseActiveTiles=true,diagnose=false,canonicalP
   if(oldest!==undefined)frames.delete(oldest)
   frames.set(key,b);return b
  }
+ /** At most ONE reusable dynamic scratch bitmap for all actual locked
+  * reaches. Draw synchronously before reuse; no target or float in the
+  * ordinary 256-tile cache, and no new corpse/idle tile. */
+ function displayTile(p:Pose):Tile|undefined{
+  if(!p.grip)return tile(p)
+  const {joint,proof}=gripJoints(p)
+  if(!gripScratch)gripScratch=typeof OffscreenCanvas!=='undefined'?new OffscreenCanvas(cell*density,cell*density):Object.assign(document.createElement('canvas'),{width:cell*density,height:cell*density})
+  const g=gripScratch.getContext('2d') as (Surface&{reset?:()=>void})|null
+  if(!g)return
+  if(typeof g.reset==='function')g.reset();else{g.setTransform(1,0,0,1,0,0);g.globalAlpha=1;g.globalCompositeOperation='source-over';g.clearRect(0,0,cell*density,cell*density)}
+  g.save();g.scale(density,density);g.translate(pivotX,pivotY);g.lineJoin='round';g.lineCap='round';inkBody(g,p,joint);g.restore()
+  return {image:gripScratch,j:joint,phase:p.phase,gripProof:proof}
+ }
  function paintPose(c:CanvasRenderingContext2D,p:Pose,x:number,y:number,k:number){
-  const b=tile(p);if(!b)return
+  const b=displayTile(p);if(!b)return
   const sc=k/20
   c.save();c.translate(x,y);c.scale(sc,sc)
   c.fillStyle='#19242270';c.beginPath()
@@ -331,16 +405,16 @@ export function infectedRenderer(reuseActiveTiles=true,diagnose=false,canonicalP
    const [hx,hy]=(b.phase===p.phase?b.j:joints(p)).head;c.strokeStyle='#e4b976';c.lineWidth=1.15
    c.beginPath();c.arc(hx,hy,7.8,Math.PI*1.1,Math.PI*1.88);c.stroke()
   }
-  c.restore()
+  c.restore();return b.gripProof
  }
- function paint(c:CanvasRenderingContext2D,m:Mob,x:number,y:number,k:number,t:number,camera:number,privacy:boolean){
-  const p=get(m,t,camera,privacy);if(p){if(diagnose)activePaints++;paintPose(c,p,x,y,k);if(diagnose&&p.windup){performance.mark('rotline.freshWindup',{detail:{uid:m.uid,tick:t,dir:p.dir}});if(performance.getEntriesByName('rotline.freshWindup').length>512)performance.clearMarks('rotline.freshWindup')}}
+ function paint(c:CanvasRenderingContext2D,m:Mob,x:number,y:number,k:number,t:number,camera:number,privacy:boolean,grip?:GripContact){
+  const p=get(m,t,camera,privacy,grip);if(p){if(diagnose)activePaints++;const proof=paintPose(c,p,x,y,k);if(proof){gripPaints++;if(diagnose){performance.mark('rotline.gripContact',{detail:{...proof,uid:m.uid,target:m.grab?.target,tick:t,camera,k,x,y}});if(performance.getEntriesByName('rotline.gripContact').length>512)performance.clearMarks('rotline.gripContact')}}if(diagnose&&p.windup){performance.mark('rotline.freshWindup',{detail:{uid:m.uid,tick:t,dir:p.dir}});if(performance.getEntriesByName('rotline.freshWindup').length>512)performance.clearMarks('rotline.freshWindup')}}
  }
  /** Exact same native active body tile. For a proven earlier foreground
   * actor, erase only its actual silhouette from a temporary vehicle layer;
   * never punch a hole for the separate ground shadow or call marker. */
- function paintMask(c:CanvasRenderingContext2D,m:Mob,x:number,y:number,k:number,t:number,camera:number,privacy:boolean){
-  const p=get(m,t,camera,privacy),b=p&&tile(p);if(!b)return
+ function paintMask(c:CanvasRenderingContext2D,m:Mob,x:number,y:number,k:number,t:number,camera:number,privacy:boolean,grip?:GripContact){
+  const p=get(m,t,camera,privacy,grip),b=p&&displayTile(p);if(!b)return
   const sc=k/20;c.save();c.translate(x,y);c.scale(sc,sc);c.drawImage(b.image,-pivotX,-pivotY,cell,cell);c.restore()
  }
  /** Original coat/head/limb geometry, projected along the ground plane with
@@ -381,12 +455,14 @@ export function infectedRenderer(reuseActiveTiles=true,diagnose=false,canonicalP
  function corpseStats(){return {cached:remainsFrames.size,created:remainsBuilds,collapsing:falls.size}}
  /** Match visible anatomy, especially a prone body or a north-facing left
   * arm. The server still owns damage and reach; offsets are only UI metres. */
- function parts(m:Mob,t:number,camera:number){
-  const p=get(m,t,camera,false);if(!p)return []
-  const j=joints(p),points=offsets(p,j),r=[.38,.42,.23,.23,.21,.21],size=Math.max(.7,1-p.ground/8)
+ function parts(m:Mob,t:number,camera:number,grip?:GripContact){
+  const p=get(m,t,camera,false,grip);if(!p)return []
+  const j=p.grip?gripJoints(p).joint:joints(p),points=offsets(p,j),r=[.38,.42,.23,.23,.21,.21],size=Math.max(.7,1-p.ground/8)
   return zones.map((zone,i)=>({zone,x:points[i][0]/20,y:points[i][1]/20,r:r[i]*size}))
  }
- return {observe,observeCorpses,paint,paintMask,paintCorpse,parts,reset,corpseStats,activeStats}
+ function gripGeometry(m:Mob,t:number,camera:number,grip?:GripContact){const p=get(m,t,camera,false,grip);return p?.grip?gripJoints(p).proof:undefined}
+ function gripStats(){return {scratch:gripScratch?1:0,painted:gripPaints}}
+ return {observe,observeCorpses,paint,paintMask,paintCorpse,parts,reset,corpseStats,activeStats,gripGeometry,gripStats}
 }
 
 
