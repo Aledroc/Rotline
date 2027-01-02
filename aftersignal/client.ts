@@ -67,6 +67,7 @@ import {paintRoadVehicle,paintVehicle,vanBounds,vehicleTyreContact} from './worl
 import {roadSteamAmount,vanSteamAmount,paintVehicleSteam} from './worldgen/vehicle-steam.ts'
 import {frontDepthPoint,clipVehicleBehindExteriors,occupiedVehicleReveal} from './district-cut.ts'
 import {worldRoofDepth,actorRoofProjection,spriteRoofProjection,boxRoofProjection,maskAt} from './district-roof-depth.ts'
+import {wallCutEase} from './district-wall-ease.ts'
 import {vehicleSteering} from './worldgen/vehicle-steering-art.ts'
 import {vehicleTreads,type TreadPose} from './worldgen/vehicle-treads.ts'
 import {groundTreadSurface} from './worldgen/vehicle-tread-surface.ts'
@@ -162,6 +163,7 @@ let conflictText=''
 let showMap=false,showFloor=false
 const visuals=visualHistory()
 const presentationProfile=new URLSearchParams(location.search)
+const frontWallEase=wallCutEase(),wallMotionWitness=presentationProfile.get('wallCutMotion')==='1'
 const legacyPhaseCache=presentationProfile.has('profile')&&presentationProfile.get('phaseCache')==='legacy'
 const legacyActiveViewport=presentationProfile.has('profile')&&presentationProfile.get('viewportCull')==='legacy'
 const infectedArt=infectedRenderer(!presentationProfile.has('profile')||presentationProfile.get('tilePool')!=='0',presentationProfile.has('profile'),!legacyPhaseCache)
@@ -245,7 +247,7 @@ function renderPoint(q:VisualPoint){
 function resetPresentation(){
  shownInfectedYaw=undefined;gripFrame=new WeakMap();localGraspMode={mode:'none'}
  if(visualFrame)cancelAnimationFrame(visualFrame)
- fieldZoom.cancel()
+ fieldZoom.cancel();frontWallEase.reset()
  pendingHood=undefined;localFootMode=undefined;localDragBody=undefined;visualFrame=0;hudDirty=forcePaint=false;localVisualMotion=undefined;visuals.reset();infectedArt.reset();steerArt.reset();treadArt.reset();localPredictor.invalidate();roadPredictor.invalidate();roadContext=undefined;localRoadPose=undefined;routeFrame=undefined;shownOrigin=undefined;lastPaintAt=-Infinity
  visibleCache=new WeakMap()
 }
@@ -1019,14 +1021,14 @@ function paintLabels(){
 }
 const profile=presentationProfile.has('profile')
 function localPresentationActive(now:number){return canPredictLocal()&&localPredictor.active(now)||canPredictRoad()&&roadPredictor.active(now)}
-function presentationActive(now:number){return visuals.active(now)||localPresentationActive(now)||!showMap&&fieldZoom.active}
+function presentationActive(now:number){return visuals.active(now)||localPresentationActive(now)||!showMap&&(fieldZoom.active||frontWallEase.active())}
 function schedulePresentation(force=false){
  if(force)forcePaint=true
  if(visualFrame||document.hidden||$('hud').hidden||!hudDirty&&!forcePaint&&(showMap||!presentationActive(performance.now())))return
  visualFrame=requestAnimationFrame(now=>{
   visualFrame=0
   if(document.hidden||$('hud').hidden)return
-  const local=!showMap&&(localPresentationActive(now)||fieldZoom.active),active=!showMap&&presentationActive(now)
+  const local=!showMap&&(localPresentationActive(now)||fieldZoom.active||frontWallEase.active()),active=!showMap&&presentationActive(now)
   // One Canvas paint per actual animation frame. A fresh snapshot marks
   // HUD dirty, not a second immediate render. Held own input follows rAF
   // directly; remote-only visual updates retain the prior adaptive budget.
@@ -1119,6 +1121,7 @@ function drawFrame(updateHud:boolean){
  const {goal,names,f,course}=routeFrame!
  tags.length=0
  if(showMap&&scene){
+  frontWallEase.reset()
   canvas.classList.toggle('mapPointer',!showFloor)
   mapInterface.update(w,scene,id,showFloor&&!!f,bindings.label('KeyM'))
   if(showFloor&&f)planMap(c,w,id,scene,f,course,bindings.label('KeyM'))
@@ -1175,7 +1178,7 @@ function drawFrame(updateHud:boolean){
   cotSleepers??=new Map();queuedCots??=new Set();cotSleepers.set(actor.sleepCot,{key,look:actor.profile.look,gear:actor.clothing,call:key!==id||keys.has('AltLeft')?actor.profile.call:undefined,mask:key===id?undefined:(q,yaw,l,b,h,paint)=>roofDepth.draw(c,boxRoofProjection(q,yaw,l,b,h,xy),paint)})
  }
  const districtStart=profile?performance.now():0
- if(scene)drawDistrict(w,scene,id,{c,xy,k,rad,queue,box,label,glow,profile,footObserver:!ownVehicle&&!p.track&&!p.vital.down&&!p.vital.deceased&&p.hp>0?camera:undefined,occupiedVehicleReveal:reveal,highlight:keys.has('AltLeft'),mountedShelves,vehicleOccluders,groundTreads:treadArt.paint,cotSleepers,queuedCots})
+ if(scene)drawDistrict(w,scene,id,{c,xy,k,rad,queue,box,label,glow,profile,wallTransition:{state:frontWallEase,quarter:angle,now:pictureAt,witness:wallMotionWitness},footObserver:!ownVehicle&&!p.track&&!p.vital.down&&!p.vital.deceased&&p.hp>0?camera:undefined,occupiedVehicleReveal:reveal,highlight:keys.has('AltLeft'),mountedShelves,vehicleOccluders,groundTreads:treadArt.paint,cotSleepers,queuedCots})
  else for(let x=Math.floor(p.x)-rad;x<p.x+rad;x++)for(let y=Math.floor(p.y)-rad;y<p.y+rad;y++){
  const [u,v]=xy(x,y)
  if(u< -100||u>W+100||v< -80||v>H+170)continue

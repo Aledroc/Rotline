@@ -4,6 +4,7 @@ import {wallCutHeight,wallRenderStrips,projectionBounds,occupiedSilhouetteOverla
 import {floorOf,layoutMap} from './interiors/layout.ts'
 import {partyRuns,partySlabs} from './district-party.ts'
 import {footSection,footReveal,sectionOccluder,type SectionLayer} from './district-foot-section.ts'
+import {easedExteriorHeight,clipIntermediateWall,type WallCutEase} from './district-wall-ease.ts'
 import {exteriorFamilies,exteriorHeight,exteriorLayer,stackQuery,storeyHeight,type ExteriorLayer} from './district-stack.ts'
 import {ready,type World} from './sim.ts'
 import {around,byId,distance,type XY,type Bounds} from './worldgen/spatial.ts'
@@ -23,7 +24,7 @@ export type CotSleeper={key:string,look:Look,gear:Clothing,call?:string,mask?:(q
 export type DistrictTools={
  cotSleepers?:ReadonlyMap<string,CotSleeper>,queuedCots?:Set<string>,
  groundTreads?:(c:CanvasRenderingContext2D,matrix:readonly [number,number,number,number,number,number],area:Bounds)=>void,
- profile?:boolean,footObserver?:XY,occupiedVehicleReveal?:()=>VehicleGhostReveal,highlight?:boolean,mountedShelves?:ReadonlyMap<string,GroundItem[]>,vehicleOccluders?:ExteriorLayer[],
+ profile?:boolean,wallTransition?:{state:WallCutEase,quarter:number,now:number,witness?:boolean},footObserver?:XY,occupiedVehicleReveal?:()=>VehicleGhostReveal,highlight?:boolean,mountedShelves?:ReadonlyMap<string,GroundItem[]>,vehicleOccluders?:ExteriorLayer[],
  c:CanvasRenderingContext2D,k:number,rad:number,
  xy:(x:number,y:number,h?:number)=>number[],queue:(pos:XY,paint:()=>void)=>void,
  box:(x:number,y:number,w:number,d:number,h:number,top:string,l:string,r:string)=>void,
@@ -53,6 +54,8 @@ export function drawDistrict(w:World,scene:Scene,id:string,tools:DistrictTools){
  const {xy,k,rad,queue,box,glow,label}=tools
  let c=tools.c
  const player=w.players[id],level=player.level??0,home=planAt(scene,player)
+ const transition=tools.wallTransition,wallFrame=transition?.state.frame(home?w.region+'|'+home.id:undefined,transition.quarter,transition.now)
+ const wallWitness=transition?.witness?new Set<string>():undefined
  const {width:W,height:H}=c.canvas
  const area=around(player,rad+19)
  const plans=scene.index.query(area).filter(p=>p.level===level).sort(byId)
@@ -271,7 +274,12 @@ export function drawDistrict(w:World,scene:Scene,id:string,tools:DistrictTools){
   const colour=finish?(shade?finish.shade:finish.wall):s.interior?(shade?'#677878':'#a0a997'):shade?'#6a736b':fronts[p.colour]
   const isDoor=s.kind==='door',isWindow=s.kind==='window'||s.kind==='glass',boards=windowBoardHealth(w,s),open=!boards&&isOpen(w,s)
   // One common cut plane for the entire supporting wall, including panes.
-  const h=wallCutHeight(p,s,player,depth,cut)
+  const target=wallCutHeight(p,s,player,depth,cut),localExterior=cut&&p===home&&!s.interior
+  const h=localExterior?easedExteriorHeight(p,s,player,target,wallFrame,k):target
+  if(localExterior&&wallWitness&&wallFrame&&(target===.43||h<3.1)&&!wallWitness.has(s.id)&&wallWitness.size<24){
+   wallWitness.add(s.id);performance.mark('rotline.wallCutMotion',{detail:{plan:p.id,id:s.id,kind:s.kind,target,height:h,quarter:wallFrame.quarter,active:wallFrame.active,progress:wallFrame.progress,at:transition!.now}})
+   if(performance.getEntriesByName('rotline.wallCutMotion').length>3000)performance.clearMarks('rotline.wallCutMotion')
+  }
   const quad=(low:number,high:number,colour:string,l=a,r=b)=>{
    if(high>low)fill(colour,pos(l,low),pos(r,low),pos(r,high),pos(l,high))
   }
@@ -286,6 +294,8 @@ export function drawDistrict(w:World,scene:Scene,id:string,tools:DistrictTools){
    }
    if(h>2.5)quad(2.5,h,colour)
   }else{
+   const intermediate=localExterior&&wallFrame?.active&&h>.43&&h<3.1
+   if(intermediate)clipIntermediateWall(c,a,b,h,pos)
    quad(0,h,colour)
    quad(0,Math.min(.27,h),shade?'#43504d':'#5a6157')
    if(!s.interior&&!finish)paintFacadeDetail(c,p,a,b,h,layerXY,k)
@@ -344,6 +354,7 @@ export function drawDistrict(w:World,scene:Scene,id:string,tools:DistrictTools){
      }else line(pos(l,h),pos(r,h),'#b88d5a',k*.3)
     }
    }
+   if(intermediate)c.restore()
   }
   if(!open||h>2.5)line(pos(a,h),pos(b,h),isDoor&&h<1?'#8f7655':isWindow&&h<1?boards?'#cba273':'#97ddd9':'#d7cfae',k*.1)
   if(isDoor&&p.entry===s.id&&h>=2.9){
