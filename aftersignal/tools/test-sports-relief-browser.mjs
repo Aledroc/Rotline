@@ -1,0 +1,21 @@
+import assert from 'node:assert/strict'
+import {randomUUID} from 'node:crypto'
+import {sportsReliefFixture} from '../tests/sports-relief-fixture.ts'
+import {rootOf,verify} from '../inventory/ledger.ts'
+import {playtest} from './playtest.mjs'
+const ids=[randomUUID(),randomUUID()],{world,v,owner,partner,expected}=sportsReliefFixture(ids)
+const row=(x,id,near=true)=>x.page.locator((near?'#kitNearbyList':'#kitList')+' [data-id='+JSON.stringify(id)+']')
+await playtest({world,production:true,port:5488},async({open,read,restart})=>{
+ let [a,b]=await Promise.all(ids.map((id,i)=>open('sports-relief-'+i,id)));await b.page.setViewportSize({width:800,height:600});await a.shot('actual-sports-centre')
+ const inventory=async x=>{await x.page.bringToFront();await x.page.keyboard.press('i');await x.page.locator('#kitList .line').first().waitFor();await x.page.locator('[data-rail="1"]').click()}
+ const search=async x=>{const control=x.page.locator('[data-search='+JSON.stringify(v.id)+']').filter({hasText:'Осмотреть'}).first();await control.waitFor();const before=x.receipts.length;await control.click();await x.wait(()=>x.receipts.length>before&&x.inventory?.roots.some(r=>r.object===v.id&&r.opened),'real original sports storage section searched');assert.equal(x.receipts.at(-1).code,'OK')}
+ await inventory(a);await search(a);const initial=read().store,rootIds=initial.searched[v.id],stock=rootIds.flatMap(k=>initial.roots[k].contents),waterId=stock[0],gearId=stock[1];assert.deepEqual(stock.map(id=>[initial.items[id].definitionId,initial.items[id].count]),expected.map(x=>[x.id,x.count]));assert.ok(rootIds.every(id=>initial.roots[id].profile==='sports_relief'));assert.equal(initial.items[waterId].fluid.ml,500);assert.equal(initial.items[waterId].fluid.quality,100);await row(a,waterId).click();await a.shot('actual-sports-relief-stock')
+ await inventory(b);await b.wait(()=>b.inventory?.items.some(x=>x.id===waterId),'peer sees same physical bottle');await b.shot('actual-sports-relief-shared')
+ const retrieve=async(x,id)=>{await x.page.bringToFront();await row(x,id).click();const n=x.receipts.length;await x.page.locator('#kitUse:enabled').click();await x.wait(()=>x.receipts.length>n&&rootOf(read().store,read().store.items[id]).owner===x.id,'actual same physical item withdrawn');assert.equal(x.receipts.at(-1).code,'OK')}
+ await retrieve(a,waterId);await b.wait(()=>b.inventory&&!b.inventory.items.some(x=>x.id===waterId),'peer sees actual water item removed from shared stock');await b.page.bringToFront();await b.shot('actual-sports-water-taken')
+ if(!(await row(b,gearId).count()))await search(b);await row(b,gearId).waitFor();await b.shot('actual-sports-gear');await retrieve(b,gearId);await a.wait((_,w)=>w.geo.changes[v.id]?.empty,'real shared storage exhausted');assert.ok(rootIds.every(id=>!read().store.roots[id].contents.length));await b.shot('actual-sports-empty')
+ await a.page.bringToFront();await a.page.locator('[data-rail="0"]').click();await row(a,waterId,false).click();const prior=a.receipts.length,water=a.me.water;await a.page.locator('#kitUse:enabled').click();await a.wait(p=>a.receipts.length>prior&&p.water>water+3&&a.inventory?.items.find(x=>x.id===waterId)?.fluid?.ml===400,'actual 100ml consumed from same bottle');assert.equal(a.receipts.at(-1).code,'OK');const gain=a.me.water-water;await a.shot('actual-sports-water-drunk')
+ assert.equal(read().store.items[waterId].fluid.ml,400);await Promise.all([a.page,b.page].map(page=>page.goto('about:blank')));await restart()
+ ;[a,b]=await Promise.all(ids.map((id,i)=>open('sports-restored-'+i,id)));const saved=read().store;assert.ok(rootIds.every(id=>!saved.roots[id].contents.length));assert.equal(saved.items[waterId].fluid.ml,400);assert.equal(rootOf(saved,saved.items[waterId]).owner,owner);assert.equal(rootOf(saved,saved.items[gearId]).owner,partner);assert.ok(verify(saved));await b.wait((_,w)=>w.geo.changes[v.id]?.empty,'same physical empty storage restored');await inventory(a);await a.page.locator('[data-rail="0"]').click();await row(a,waterId,false).click();await a.shot('actual-sports-restarted')
+ console.log('ROTLINE_ACTUAL_SPORTS_RELIEF '+JSON.stringify({fixture:v.id,stock:stock.map(id=>[id,initial.items[id].definitionId]),waterId,gearId,waterMl:[500,400],waterGain:gain,actualSharedStock:true,emptyAfterRestart:true,noReroll:true,profiles:4}))
+})

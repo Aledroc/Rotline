@@ -55,7 +55,10 @@ export const profiles={
  provisions_bulk:table(.82,2,4,choice(35,'pantry'),choice(25,'cans'),choice(20,'drink'),choice(20,'home_05','carry_10')),
  hardware_bulk:table(.8,1,4,choice(40,'build'),choice(25,'salvage'),choice(15,'tools'),choice(20,'home_05','carry_09','carry_10')),
  warehouse_bulk:table(.79,2,4,choice(35,'build'),choice(25,'salvage'),choice(15,'home_05','carry_09','carry_10'),choice(5,'carry_12','cartpart_01'),choice(20,'tools','home_02','home_03','home_04')),
- postal_parcel:table(.78,1,3,choice(45,'carry_06','carry_04','carry_10','home_05'),choice(25,'paper_06','pocket_10','paper_02','paper_04'),choice(20,'wear'),choice(10,'wash_01','snack_06'))
+ postal_parcel:table(.78,1,3,choice(45,'carry_06','carry_04','carry_10','home_05'),choice(25,'paper_06','pocket_10','paper_02','paper_04'),choice(20,'wear'),choice(10,'wash_01','snack_06')),
+ // GDD05 ordinary sports hall / relief supplies. The pre-existing outdoor
+ // sporting table is a different role and must not be changed or reused here.
+ sports_relief:table(.8,1,3,choice(50,'drink_01','drink_02','drink_11'),choice(20,'carry_04','carry_03'),choice(20,'guard_06','guard_07','guard_12'),choice(10,'wash_02','wash_07'))
 }
 export type Profile=keyof typeof profiles
 const types:Partial<Record<FixtureKind,Profile>>={
@@ -67,6 +70,9 @@ const types:Partial<Record<FixtureKind,Profile>>={
 export function profileOf(f:Interior,v:Fixture):Profile{
  const use=f.program.kind,zone=f.zones.find(z=>z.id===v.room),room=zone?.openKind??zone?.kind
  if(use==='unknown'||use==='abandoned')return 'neutral'
+ // Canonical existing sports_centre role, only its actual sports, shower
+ // and stock storage. Materialized roots are never redrawn by materialize().
+ if(use==='sports_centre'&&['gym','shower','stock'].includes(room??'')&&['locker','pack','shelf','basket','pallet'].includes(v.kind))return 'sports_relief'
  // These explicit semantic variants exist only on new v3 fixture IDs.
  if(v.semantic==='linen')return 'cleaning'
  if(v.semantic==='produce-display')return 'produce_display'
