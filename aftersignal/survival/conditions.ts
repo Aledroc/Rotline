@@ -1,3 +1,4 @@
+import {restSanitation} from './rest-sanitation.ts'
 import {bedAt,bedComfort,bedWarmth} from '../inventory/bedding-shape.ts'
 import {tentAt} from '../inventory/tent-shape.ts'
 import {cabinWindowLeak} from '../worldgen/van-windows.ts'
@@ -148,7 +149,7 @@ export function metabolism(w:World,id:string,moving:boolean,running:boolean){
  }
  danger(w,p)
  const quality=p.body.some(z=>z.kind==='burn'&&z.trauma&&!z.bandaged)?.6:1
- const crowded=p.wake&&w.dead.some(v=>!v.down&&dist(v,p)<4&&visible(w,v,p,false))
+ const crowded=restSanitation(w,p)
  const restingBed=p.wake?bedAt(w,p):undefined
  const comfort=(crowded?.75:1)*(restingBed?bedComfort(restingBed.bedding):p.wake&&tentAt(w,p)? .75:1)
  p.alertness=clamp(p.alertness+(p.wake?11*recoveryBoost(p)*quality*comfort:withdrawal?-5:-4)/hour)

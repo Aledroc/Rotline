@@ -187,7 +187,7 @@ export function healthPanel(id:string,send:(packet:object)=>void,create:(fn:(cod
   const feedback=me.notice&&w.t<me.notice.until?keyHint(me.notice.text):''
   if(get('careResponse').textContent!==feedback)get('careResponse').textContent=feedback
   refresh('reserves',[v.water,w.settlement.debt],el=>el.replaceChildren(reserves(w,v)))
-  const stats=readings(p).map(([label,num,bad,note])=>({label,num:Math.ceil(num),bad,note}))
+  const stats=readings(p,own?w.insights?.rest:undefined).map(([label,num,bad,note])=>({label,num:Math.ceil(num),bad,note}))
   refresh('conditionList',[stats,dead],el=>{
    el.replaceChildren()
    if(dead)return
