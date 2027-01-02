@@ -1,3 +1,4 @@
+import {forageOffer,type ForageOffer} from '../inventory/forage.ts'
 import type {RoadElectricalServiceView} from '../inventory/road-electrical-service.ts'
 import {rootOf} from '../inventory/ledger.ts'
 import {convoyCrateInfo} from '../community/convoy.ts'
@@ -19,7 +20,7 @@ import type {Thing} from '../inventory/model.ts'
 import {notify,onFoot} from '../inventory/actors.ts'
 
 export type Trace=Position & {at:number,size:number}
-export type Insight={streets?:string[],hints:string[],near?:Position,skills:number[],rest?:string,memorials?:Position[],electricalPriority?:true}
+export type Insight={streets?:string[],hints:string[],near?:Position,skills:number[],rest?:string,memorials?:Position[],electricalPriority?:true,forage?:ForageOffer}
 export function recordTrace(w:World,m:Mob){
  const tracks=w.traces??=[]
  if(m.track||tracks.some(t=>w.t-t.at<200&&t.level===m.level&&distance(t,m)<4))return
@@ -74,8 +75,9 @@ export function fieldInsights(w:World,id:string):Insight{
   if(level(p,'driving')>=3&&w.geo)hints.push('Отпускание педали · '+(cfg.drive**2/(2*vanPhysics.idleBrake)).toFixed(1)+' м с '+Math.round(cfg.drive*3.6)+' км/ч')
  }
  const rest=restSanitationHint(p);if(rest)hints.push(rest)
- const memorials=memorialsNear(w,id)
- return {...(memorials?{memorials}:{}),...(w.geo&&w.region!=='training'&&level(p,'electrical')>=7?{electricalPriority:true as const}:{}),hints,near:near?onFoot(near):undefined,streets:p.book.streets,...(rest?{rest}:{}),skills:[level(p,'medicine'),level(p,'stealth'),level(p,'building')]}
+ const memorials=memorialsNear(w,id),forage=forageOffer(w,id)
+ if(forage)hints.push('E удержать · '+(forage.reason??forage.label))
+ return {...(forage?{forage}:{}),...(memorials?{memorials}:{}),...(w.geo&&w.region!=='training'&&level(p,'electrical')>=7?{electricalPriority:true as const}:{}),hints,near:near?onFoot(near):undefined,streets:p.book.streets,...(rest?{rest}:{}),skills:[level(p,'medicine'),level(p,'stealth'),level(p,'building')]}
 }
 export function itemInsight(w:World,id:string,v:Thing,road?:RoadElectricalServiceView){
  const p=w.players[id],d=definition(v.definitionId),info:string[]=hygieneHint(d.id)

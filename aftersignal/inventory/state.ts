@@ -1,3 +1,4 @@
+import {validForage} from './forage.ts'
 import {conditionResource} from './water-filter-state.ts'
 import {initializeVanHardware,initializeRoadHardware} from '../worldgen/wheel-hardware.ts'
 import {initializeVanShocks,initializeRoadShocks} from '../worldgen/vehicle-suspension.ts'
@@ -111,6 +112,7 @@ function ensureVanPart(s:Ledger,def:string){
 export function restoreInventory(w:World,legacySedans?:ReadonlySet<string>){
  if(w.store){
   verify(w.store,legacySedans)
+  if(!validForage(w))throw Error('Повреждено восстановление природного участка')
   for(const hold of Object.values(w.store.market?.holds??{})){
    const p=Object.hasOwn(w.players,hold.actor)?w.players[hold.actor]:undefined
    if(!p||p.vital.deceased||p.vital.life!==hold.life||level(p,'trade')<7)throw Error('Владелец брони лота не найден')
