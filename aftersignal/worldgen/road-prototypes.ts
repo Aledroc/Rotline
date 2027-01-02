@@ -38,6 +38,14 @@ export type RoadVehicleKind=keyof typeof roadPrototypes
 export const roadKinds=Object.keys(roadPrototypes) as RoadVehicleKind[]
 export const validRoadKind=(v:unknown):v is RoadVehicleKind=>typeof v==='string'&&Object.hasOwn(roadPrototypes,v)
 export const roadPrototype=(kind:RoadVehicleKind):RoadPrototype=>roadPrototypes[kind]
+// Native wagon row spans .90m (-1.27..-.37), usable width ~1.6m and
+// conservative .28m effective stacked height (~403L). Use 380L of the
+// actual freed cabin space, not more payload mass or a new inventory.
+export const wagonFoldVolumeMl=380000,wagonFoldLengthMm=650
+export function roadCargoDimensions(kind:RoadVehicleKind,folded=false){
+ const model=roadPrototype(kind),extra=kind==='wagon'&&folded
+ return {capacityMl:model.cargoLitres*1000+(extra?wagonFoldVolumeMl:0),lengthMm:model.cargo.lengthMm+(extra?wagonFoldLengthMm:0),maxLoadG:model.cargo.maxLoadG}
+}
 
 /** Actual service access, matching native body and its reachable point. */
 export const roadServiceAccess=(kind:RoadVehicleKind):'nose'|'cab-side'=>kind==='boxtruck'||kind==='flatbed'?'cab-side':'nose'

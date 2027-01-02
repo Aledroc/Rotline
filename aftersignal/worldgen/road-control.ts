@@ -156,6 +156,7 @@ function boardingReason(w:World,id:string,v:RoadVehicle,seat:number|undefined){
  if(liftedVehicle(w,v))return 'Машина на домкрате · завершите работу'
  if(p.carry.cart)return 'Сначала оставьте тележку'
  if(seat===undefined||roadDoorSeat(v,p)!==seat||!visible(w,p,v,false))return 'Подойдите к боковой двери нужного места'
+ if(v.rearFolded&&seat>=2)return 'Задний ряд сложен · разложите через багажник'
  if(Math.abs(v.speed)>.05)return 'Дождитесь остановки машины'
  if(roadSeatOccupant(v,seat))return 'Это место занято'
  return seat===0?roadDriverStartReason(w,v):''
@@ -198,6 +199,7 @@ function roadSeatMoveReason(w:World,id:string,v:RoadVehicle,from:number,target:n
  if(!w.geo||!w.roadVehicles?.includes(v)||!Number.isInteger(from)||from<0||from>=n||roadSeatOccupant(v,from)!==id||!p?.online||p.hp<=0||p.vital.down||p.vital.deceased||p.vital.drag||p.vital.job||p.wake||p.job||p.packing||p.reloading||p.clearJam||p.cycleWeapon||p.singleLoad||p.longReload||p.magPrep||p.push||p.swing||p.carry.cart)return 'Смена места недоступна'
  if(!Number.isInteger(target)||target<0||target>=n||target>=2&&(!Array.isArray(v.rearPassengers)||v.rearPassengers.length!==n-2))return 'Несуществующее место'
  if(from===target)return 'Ваше место'
+ if(v.rearFolded&&target>=2)return 'Задний ряд сложен · разложите через багажник'
  if(!occupied&&roadSeatOccupant(v,target))return 'Место занято'
  if(!Number.isFinite(v.speed)||Math.abs(v.speed)>.05)return 'Дождитесь полной остановки'
  const belt=beltExitReason(w,id);if(belt)return belt
@@ -299,7 +301,7 @@ export function restoreRoadVehicles(w:World,scene?:Scene){
  if(!scene||!Array.isArray(w.roadVehicles)||w.roadVehicles.length>roadVehicleLimit)throw Error('Повреждены дорожные машины')
  const ids=new Set<string>(),actors=new Set<string>(),checked:RoadVehicle[]=[],legacySedans=new Set<string>()
  for(const v of w.roadVehicles){
-  if(!validRoadKind(v.kind)||v.locked!==undefined&&v.locked!==true||v.gloveOpen!==undefined&&v.gloveOpen!==true||v.cargoOpen!==undefined&&v.cargoOpen!==true||v.serviceOpen!==undefined&&v.serviceOpen!==true)throw Error('Неизвестный тип автомобиля '+v.kind)
+  if(!validRoadKind(v.kind)||v.rearFolded!==undefined&&(v.rearFolded!==true||v.kind!=='wagon')||v.locked!==undefined&&v.locked!==true||v.gloveOpen!==undefined&&v.gloveOpen!==true||v.cargoOpen!==undefined&&v.cargoOpen!==true||v.serviceOpen!==undefined&&v.serviceOpen!==true)throw Error('Неизвестный тип автомобиля '+v.kind)
   const model=roadPrototype(v.kind),bounds=model.bounds,rear=model.seats.length-2
   // Only the former exact two-seat sedan shape is an additive migration.
   // An existing rear array (including malformed arrays) must validate normally.
@@ -310,6 +312,7 @@ export function restoreRoadVehicles(w:World,scene?:Scene){
    }else if(!w.store?.roadWindows?.[v.id])throw Error('Потеряны пассажирские стёкла четырёхместного седана '+v.id)
   }
   if(typeof v.id!=='string'||!new RegExp('^road/'+v.kind+'/[1-9][0-9]?$').test(v.id)||ids.has(v.id)||![v.x,v.y,v.yaw,v.speed,v.condition,v.fuelMl,v.revision].every(Number.isFinite)||!onMap(scene,v,radius(v))||v.level!==0||!Number.isSafeInteger(v.revision)||v.revision<0||!Number.isInteger(v.condition)||v.condition<0||v.condition>100||!Number.isInteger(v.fuelMl)||v.fuelMl<0||v.fuelMl>model.tank||v.fuelRemainder!==undefined&&(!Number.isFinite(v.fuelRemainder)||v.fuelRemainder<0||v.fuelRemainder>=1)||v.feedLocked!==undefined&&v.feedLocked!==true||v.electricalLocked!==undefined&&v.electricalLocked!==true||v.heatLocked!==undefined&&v.heatLocked!==true||v.oilLocked!==undefined&&v.oilLocked!==true||typeof v.driver!=='string'||typeof v.passenger!=='string'||rear>0&&(!Array.isArray(v.rearPassengers)||v.rearPassengers.length!==rear||!v.rearPassengers.every(id=>typeof id==='string'))||rear===0&&v.rearPassengers!==undefined)throw Error('Повреждён транспорт '+v.id)
+  if(v.rearFolded&&v.rearPassengers?.some(Boolean))throw Error('Пассажиры в сложенном ряду '+v.id)
   if(!validFuelLine(v.fuelLine))throw Error('Некорректная топливная линия '+v.id)
   if(w.store&&liftedVehicle(w,v)&&(roadCount(v)||Math.abs(v.speed)>.05))throw Error('Автомобиль на домкрате не может двигаться '+v.id)
   if(!validRoadDoorState(v))throw Error('Повреждены боковые двери '+v.id)
@@ -320,7 +323,7 @@ export function restoreRoadVehicles(w:World,scene?:Scene){
   if(v.track){const lane=streetsOf(scene).byLane.get(v.track.lane);if(!lane||!Number.isFinite(v.track.deck)||!vanFitsLane(v,lane,model.physics))throw Error('Повреждён уровень автомобиля')}
   else if(carObstruction(scene,v,{x:Math.cos(v.yaw),y:Math.sin(v.yaw)},roadBounds(v).halfLength,roadBounds(v).halfWidth))throw Error('Автомобиль внутри препятствия')
   if(hullOverlap(v,bounds,w.sites[1],vanPhysics)||checked.some(a=>hullOverlap(v,bounds,a,roadBounds(a))))throw Error('Перекрываются сохранённые автомобили')
-  checked.push(v);ids.add(v.id);if(v.yaw< -Math.PI||v.yaw>Math.PI)v.yaw=normalizeYaw(v.yaw);parkRoad(v);delete v.feedLocked;delete v.electricalLocked;delete v.electrical;delete v.wheelLooks;delete v.brakeWeak;delete v.cooling;delete v.oil;delete v.windows;delete v.frontGlass;delete v.rearGlass;delete v.headlights;delete v.exhaustNoise;delete v.payloadPct;delete v.shockWeak;delete v.tyrePressureLow
+  checked.push(v);ids.add(v.id);if(v.yaw< -Math.PI||v.yaw>Math.PI)v.yaw=normalizeYaw(v.yaw);parkRoad(v);delete v.feedLocked;delete v.electricalLocked;delete v.electrical;delete v.wheelLooks;delete v.brakeWeak;delete v.cooling;delete v.oil;delete v.windows;delete v.frontGlass;delete v.rearGlass;delete v.headlights;delete v.exhaustNoise;delete v.payloadPct;delete v.shockWeak;delete v.tyrePressureLow;delete v.cargoRevision;delete v.rearFoldBlock
   for(const id of roadSeats(v))if(id){if(!Object.hasOwn(w.players,id)||actors.has(id)||w.driver===id||w.vanPassengers?.includes(id))throw Error('Повреждены места автомобиля');actors.add(id)}
  }
  // Only explicitly saved open leaves need validation. Static geometry and
@@ -328,7 +331,8 @@ export function restoreRoadVehicles(w:World,scene?:Scene){
  for(const v of checked)for(const slot of v.openDoors??[]){const s=roadDoorPanel(v,roadDoor(v.kind,slot)!);if(!onMap(scene,s.a,.11)||!onMap(scene,s.b,.11)||!traversable(scene,w,s.a,s.b,'walk')||panelHitsHull(s,w.sites[1],vanPhysics)||checked.some(a=>a!==v&&panelHitsHull(s,a,roadBounds(a))))throw Error('Сохранённая дверь внутри препятствия '+v.id)}
  // Reject an impossible saved rear restraint in a genuinely former
  // two-seat car before releasing actors or clearing their saved belt work.
- if(legacySedans.size)for(const p of Object.values(w.players))for(const b of [p.vehicleBelt,p.vehicleBeltWork])if(b&&legacySedans.has(b.vehicle)&&b.seat!==0&&b.seat!==1)throw Error('Повреждены старые места автомобиля '+b.vehicle)
+ const folded=new Set(checked.filter(v=>v.rearFolded).map(v=>v.id))
+ if(legacySedans.size||folded.size)for(const p of Object.values(w.players))for(const b of [p.vehicleBelt,p.vehicleBeltWork])if(b&&(legacySedans.has(b.vehicle)||folded.has(b.vehicle))&&b.seat!==0&&b.seat!==1)throw Error('Повреждены недоступные места автомобиля '+b.vehicle)
  for(const id of actors)leaveRoad(w,id,true)
  return legacySedans
 }

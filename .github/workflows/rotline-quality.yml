@@ -1,7 +1,7 @@
 name: Rotline quality gate
 on:
   push:
-    branches: [gdd/worldgen]
+    branches: [q22-wagon-fold-native]
     paths:
       - 'aftersignal/**'
       - '.github/workflows/rotline-quality.yml'
@@ -9,7 +9,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: rotline-quality-gdd-worldgen
+  group: rotline-quality-q22-wagon-fold-native
   cancel-in-progress: true
 jobs:
   quality:
@@ -36,15 +36,19 @@ jobs:
           if ! probe; then npx playwright install-deps chromium; probe; fi
       - name: Scenario 1 - build
         run: npm run build
-      - name: Scenario 2 - exact UTF-8 native text bytes (paired fleet already measured in CI53207746723)
+      - name: Scenario 2 - actual wagon physical cargo and exact native art
         run: |
-          ROTLINE_OSM_ENDPOINT=off node --test tests/shared-utf8-frames.test.ts
-      - name: Scenario 3 - actual native UTF-8 text mixed transports, refresh and peer control
+          ROTLINE_OSM_ENDPOINT=off node --test tests/wagon-fold.test.ts tests/road-cargo.test.ts | tee "${RUNNER_TEMP}/rotline-profile-wagon-fold-focus.log"
+          base=$(mktemp -d)
+          git -C .. archive b2a50ac08afcb8df375c691792031d7576f7020e aftersignal | tar -xf - -C "$base"
+          ln -s "$PWD/node_modules" "$base/aftersignal/node_modules"
+          ROTLINE_WAGON_BASELINE="$base/aftersignal" MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-wagon-fold-art.mjs | tee "${RUNNER_TEMP}/rotline-profile-wagon-fold-art.log"
+      - name: Scenario 3 - native two peers, physical board and wagon rear fold
         run: |
           export WEBVIEW=$(node --input-type=module -e "import {chromium} from 'playwright'; console.log(chromium.executablePath())")
           test -x "$WEBVIEW"
           mkdir -p "${RUNNER_TEMP}/rotline-screens"
-          NODE_ENV=production ROTLINE_OSM_ENDPOINT=off ROTLINE_UTF8_FRAME=1 ROTLINE_COLUMN_VECTOR=1 ROTLINE_POSE_VECTOR=1 ROTLINE_PLAYTEST_LATENCY=150 MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-sparse-columns-browser.mjs | tee "${RUNNER_TEMP}/rotline-profile-utf8-browser.log"
+          NODE_ENV=production ROTLINE_OSM_ENDPOINT=off MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-wagon-fold-browser.mjs | tee "${RUNNER_TEMP}/rotline-profile-wagon-fold-native.log"
       - name: Preserve tracked development source for recovery
         run: git -C .. archive --format=zip --output="${RUNNER_TEMP}/rotline-source.zip" HEAD aftersignal AGENTS.md .agents/skills
       - uses: actions/upload-artifact@v4

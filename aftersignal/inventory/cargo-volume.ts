@@ -1,5 +1,5 @@
 import type {Root} from './model.ts'
-import {roadPrototype,validRoadKind} from '../worldgen/road-prototypes.ts'
+import {roadCargoDimensions,validRoadKind} from '../worldgen/road-prototypes.ts'
 /** GDD specifies blocked cargo volume and retention of existing contents,
  * not a numeric curve. Rotline's conservative arcade tuning: at most 50%
  * blocked; reuse the van's established (speed-2.5) severity scale for a
@@ -17,5 +17,5 @@ export function validCargoBlock(root:Root){
  if(!Number.isSafeInteger(n)||n<=0||n>cargoBlockLimit||root.kind!=='vehicle'||root.owner||root.where)return false
  if(root.id==='van/trunk')return root.capacityMl===540000
  const match=/^road\/([^/]+)\/([1-9][0-9]?)\/cargo$/.exec(root.id)
- return !!match&&validRoadKind(match[1])&&root.capacityMl===roadPrototype(match[1]).cargoLitres*1000
+ return !!match&&validRoadKind(match[1])&&(root.capacityMl===roadCargoDimensions(match[1]).capacityMl||match[1]==='wagon'&&root.capacityMl===roadCargoDimensions('wagon',true).capacityMl)
 }
