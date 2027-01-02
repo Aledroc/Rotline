@@ -293,6 +293,7 @@ function join(ws:import('ws').WebSocket,req:import('node:http').IncomingMessage,
   else ws.send(JSON.stringify({party:null,partyNotice:'Требуется защищённый профиль'}));return
  }
  if(message.type==='PartyLeave'){parties.leaveSocket(ws);return}
+ if(message.type==='PartyChat'){if(profileDecision(true,w.profileProofs?.[id],proofHash)==='protected')parties.chat(ws,message.text);return}
  if(message.type==='FrameAck'){flowClients.get(ws)?.acknowledge(message.frameAck);return}
  if(message.type==='SnapshotRefresh'){if(compactClients.has(ws)){snapshotSent.delete(ws);interestSent.delete(ws);flowClients.get(ws)?.refresh()}corpseClients.get(ws)?.projection.reset();return}
  const {x,y,run,slow,key,loot,head,item,serial,door}=message

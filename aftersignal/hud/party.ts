@@ -1,4 +1,5 @@
 import type {PartyState,PartyPreview,PartyMember} from '../network/party.ts'
+import {partyChatText,partyChatHistory,partyChatRows} from '../network/party-chat.ts'
 type Action='create'|'resolve'|'accept'|'cancel'|'invite'|'status'|'leave'
 const $=(id:string)=>document.getElementById(id)!
 const b=(id:string)=>$(id) as HTMLButtonElement
@@ -7,9 +8,32 @@ const previewValid=(v:unknown):v is PartyPreview=>!!v&&typeof v==='object'&&(v a
 export function partyPanel(id:string,region:()=>string,proof:()=>string|undefined,selectRegion:(key:string)=>void,live:()=>boolean,send:(packet:object)=>void,regionName=(key:string)=>key){
  const dialog=$('partyWindow') as HTMLDialogElement,input=$('partyInput') as HTMLInputElement,codeField=$('partyCode') as HTMLInputElement
  const key='rotline:party:'+id,pendingKey=key+':pending'
+ const chat=partyChatHistory(),chatInput=$('partyChatInput') as HTMLInputElement,chatLog=$('partyChatLog'),chatBlock=$('partyChatBlock')
+ let chatActive=false,outgoing:{text:string,until:number}|undefined
  let state:PartyState|undefined,pending:PartyPreview|undefined,busy=false,inviteDeadline=0,acceptDeadline=0,timer:number|undefined
  try{const v=JSON.parse(sessionStorage.getItem(key)??'null');if(valid(v))state=v;const p=JSON.parse(sessionStorage.getItem(pendingKey)??'null');if(previewValid(p))pending=p}catch{}
  const notice=(text:string)=>{$('partyNotice').textContent=text}
+ const chatFeedback=(text:string)=>{const status=$('partyChatStatus');status.textContent=text;status.hidden=!text}
+ function updateChat(){
+  chatBlock.hidden=!(state&&chatActive&&live());chatInput.disabled=chatBlock.hidden
+  if(outgoing&&performance.now()>=outgoing.until){outgoing=undefined;chatFeedback('Нет подтверждения · проверьте связь; повторите вручную при необходимости')}
+  b('partyChatSend').disabled=chatBlock.hidden||!!outgoing||!chatInput.value.trim()
+ }
+ function resetChat(){chat.reset();chatActive=false;outgoing=undefined;chatLog.replaceChildren();chatInput.value='';chatFeedback('');updateChat()}
+ function submitChat(){
+  if(!chatActive||!live()||!state||outgoing)return
+  const text=partyChatText(chatInput.value);if(!text){chatFeedback('До 160 символов без управляющих знаков');return}
+  outgoing={text,until:performance.now()+4000};chatFeedback('Отправляем…');updateChat();send({type:'PartyChat',text})
+ }
+ function receiveChat(value:unknown,error:unknown){
+  if(!chatActive)return
+  if(typeof error==='string'){outgoing=undefined;chatFeedback(error);updateChat();return}
+  const message=chat.receive(value);if(!message)return
+  const row=document.createElement('div'),name=document.createElement('strong'),text=document.createElement('span');row.className='party-chat-row';row.dataset.self=String(message.from===id);name.textContent=(message.from===id?'Вы · ':'')+message.call+': ';text.textContent=message.text;row.append(name,text);chatLog.append(row)
+  while(chatLog.childElementCount>partyChatRows)chatLog.firstElementChild?.remove();chatLog.scrollTop=chatLog.scrollHeight
+  if(message.from===id&&outgoing?.text===message.text){if(partyChatText(chatInput.value)===outgoing.text)chatInput.value='';outgoing=undefined;chatFeedback('')}
+  updateChat()
+ }
  const remaining=(deadline:number)=>Math.max(0,Math.ceil((deadline-performance.now())/1000))
  const clock=(secs:number)=>Math.floor(secs/60)+':'+String(secs%60).padStart(2,'0')
  function roster(target:string,members:PartyMember[],leader:string){$(target).replaceChildren();for(const m of members){const row=document.createElement('div');row.className='party-member';row.dataset.online=String(!!m.online)
@@ -17,6 +41,7 @@ export function partyPanel(id:string,region:()=>string,proof:()=>string|undefine
  function updateTimers(){
   if(state){const secs=remaining(inviteDeadline),leader=state.leader===id,active=leader&&!!state.code&&secs>0;$('partyInviteBlock').hidden=!leader;codeField.value=active?state.code:'';b('partyCopy').disabled=busy||!active;b('partyRenew').disabled=busy;$('partyInviteTime').textContent=active?'Одноразовый код · '+clock(secs)+(state.invitePending?' · друг подтверждает':''):'Код использован или истёк. Создайте новый для следующего друга.';b('partyRenew').textContent=active?'Заменить код':'Новый код приглашения'}
   if(pending){const secs=remaining(acceptDeadline);$('partyAcceptTime').textContent=secs?'Подтвердите за '+clock(secs):'Подтверждение истекло. Отмените и снова проверьте код.';b('partyConfirm').disabled=busy||!secs;b('partyCancel').disabled=busy}
+  updateChat()
  }
  function render(){
   $('partyLabel').textContent=state?'В группе':pending?'Подтвердить приглашение':'Не в группе'
@@ -28,9 +53,9 @@ export function partyPanel(id:string,region:()=>string,proof:()=>string|undefine
   if(pending){$('partyPreviewRegion').textContent=regionName(pending.region);roster('partyPreviewMembers',pending.members,pending.leader)}else $('partyPreviewMembers').replaceChildren()
   updateTimers()
  }
- function saveGroup(value:PartyState|undefined){state=value;pending=undefined;inviteDeadline=value?.inviteUntil&&Number.isFinite(value.serverNow)?performance.now()+Math.max(0,value.inviteUntil-value.serverNow):0;acceptDeadline=0
+ function saveGroup(value:PartyState|undefined){if(!value||state?.chatChannel!==value.chatChannel)resetChat();state=value;pending=undefined;inviteDeadline=value?.inviteUntil&&Number.isFinite(value.serverNow)?performance.now()+Math.max(0,value.inviteUntil-value.serverNow):0;acceptDeadline=0
   try{if(value)sessionStorage.setItem(key,JSON.stringify(value));else sessionStorage.removeItem(key);sessionStorage.removeItem(pendingKey)}catch{}render()}
- function savePreview(value:PartyPreview){pending=value;state=undefined;acceptDeadline=performance.now()+Math.max(0,value.acceptUntil-value.serverNow);inviteDeadline=0
+ function savePreview(value:PartyPreview){resetChat();pending=value;state=undefined;acceptDeadline=performance.now()+Math.max(0,value.acceptUntil-value.serverNow);inviteDeadline=0
   try{sessionStorage.removeItem(key);sessionStorage.setItem(pendingKey,JSON.stringify(value))}catch{}render()}
  function focusAction(retry=false,force=false){if(!dialog.open)return;const focused=document.activeElement;if(focused&&focused!==document.body&&focused!==dialog&&!focused.closest('[hidden]')&&!retry&&!force)return
   if(pending)b(remaining(acceptDeadline)>0?'partyConfirm':'partyCancel').focus();else if(state){if(state.leader===id&&remaining(inviteDeadline)>0&&state.code)codeField.focus();else b(state.leader===id?'partyRenew':!$('partyRegion').hidden?'partyRegion':'partyClose').focus()}
@@ -61,13 +86,15 @@ export function partyPanel(id:string,region:()=>string,proof:()=>string|undefine
  input.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();if(!live())void call('resolve')}}
  b('partyCopy').onclick=async()=>{if(!state?.code||!remaining(inviteDeadline))return;try{await navigator.clipboard.writeText(state.code);notice('Одноразовый код скопирован.')}catch{codeField.focus();codeField.select();notice('Выделен код. Скопируйте его.')}}
  b('partyRegion').onclick=()=>{if(state&&!live()){selectRegion(state.region);render();notice('Район группы выбран.')}}
- b('partyLeave').onclick=()=>{if(live()){send({type:'PartyLeave'});notice('Покидаем группу…')}else void call('leave')}
+ b('partyLeave').onclick=()=>{if(live()){resetChat();send({type:'PartyLeave'});notice('Покидаем группу…')}else void call('leave')}
+ chatInput.oninput=updateChat;chatInput.onkeydown=e=>{if(e.key==='Escape'||e.key==='Tab')return;e.stopPropagation();if(e.key==='Enter'&&!e.isComposing){e.preventDefault();if(!e.repeat)submitChat()}}
+ b('partyChatSend').onclick=submitChat
  function close(){if(dialog.open)dialog.close()}
  b('partyClose').onclick=close;dialog.addEventListener('close',()=>{if(timer!==undefined){clearInterval(timer);timer=undefined}})
  function open(refresh=true){render();notice('');dialog.showModal();focusAction(false,true);timer??=window.setInterval(updateTimers,500);if(refresh&&(state||pending))void call('status')}
  render()
- return {open,close,shown:()=>dialog.open,active:()=>!!state&&state.region===region(),mismatch:()=>!!state&&state.region!==region(),
+ return {open,close,resetChat,receiveChat,shown:()=>dialog.open,active:()=>!!state&&state.region===region(),mismatch:()=>!!state&&state.region!==region(),
   async beforeEntry(){if(busy)return 'Подождите завершения действия группы.';if(!state&&!pending)return '';try{if(await reconcile())return 'Группа или приглашение больше не доступны. Выберите группу или войдите отдельно.';if(pending)return 'Сначала подтвердите или отмените приглашение.';return ''}catch(error){return error instanceof Error?error.message:'Не удалось проверить группу.'}},
-  receive(value:unknown,message?:unknown){if(value===null){saveGroup(undefined);if(dialog.open)notice('Вы не в группе.')}else if(valid(value)){const changed=state?.code!==value.code;saveGroup(value);if(changed||live())notice('')}if(typeof message==='string')notice(message);focusAction()}
+  receive(value:unknown,message?:unknown){if(value===null){saveGroup(undefined);if(dialog.open)notice('Вы не в группе.')}else if(valid(value)){const changed=state?.code!==value.code;saveGroup(value);chatActive=chat.join(value.chatChannel);if(!chatActive)resetChat();updateChat();if(changed||live())notice('')}if(typeof message==='string')notice(message);focusAction()}
  }
 }

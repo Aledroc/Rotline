@@ -152,6 +152,13 @@ body.large #mapHover{font-size:15px}
 #partyWindow .party-member{display:flex;justify-content:space-between;gap:9px;background:#263e30;border-left:2px solid #9ab78b;padding:6px 8px;font:13px/1.2 Arial;color:#d5dfbd}
 #partyWindow .party-member[data-online=false]{border-left-color:#7c7c61;color:#aeb7a3}
 #partyNotice{color:#dbbe89!important;min-height:1.3em}
+#partyChatBlock{margin:8px 0 12px;border-top:1px solid #74866a;padding-top:7px}
+#partyChatLog{max-height:104px;min-height:34px;overflow:auto;display:flex;flex-direction:column;gap:4px;padding:5px 6px;background:#1f3729;border:1px solid #74866a;overflow-wrap:anywhere;white-space:pre-wrap}
+#partyChatLog .party-chat-row{font:13px/1.26 Arial;color:#e5dcc1}
+#partyChatLog .party-chat-row strong{color:#a7c7a2;font-weight:700}
+#partyChatLog .party-chat-row[data-self=true] strong{color:#e5c180}
+#partyChatStatus{font:12px/1.25 Arial!important;color:#dbbe89!important;margin:3px 0}
+#partyChatInput{font:14px/1.25 Arial!important}
 #earth #landingStatus{font:600 13px/1.3 Arial;color:#e6cd98;background:#314737;border-left:3px solid #c5a66e;padding:7px}
 
 #start .dispatch footer {justify-content:space-between;flex-wrap:wrap}

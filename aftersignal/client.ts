@@ -537,7 +537,7 @@ function connectSession(url:string,region:string,epoch:number,proof?:string){
  motor.connect(volume).connect(ac.destination)
  motor.start()
  controlSeq=0;lastControlPacket=undefined;corpseVisuals=[];resetPresentation();localPredictor.reset();motionSerial=0
- ws=new WebSocket(url)
+ party.resetChat();ws=new WebSocket(url)
  const socket=ws,watch=new ReceiveWatch(performance.now())
  if(proof)socket.onopen=()=>{if(!finished&&ws===socket&&recovery.active(epoch))socket.send(JSON.stringify({type:'ProfileProof',token:proof}))}
  const uiReceipts=new Set<string>()
@@ -554,7 +554,7 @@ function connectSession(url:string,region:string,epoch:number,proof?:string){
   motor.stop();volume.disconnect();localSfx.close();fx.close();atmosphere.close()
   if(activeAtmosphere===atmosphere)activeAtmosphere=undefined
   if(ws!==socket)return
-  ambience.close()
+  party.resetChat();ambience.close()
   finishSession=undefined
   claimProfile.hidden=true
   coach.disconnect()
@@ -580,6 +580,7 @@ function connectSession(url:string,region:string,epoch:number,proof?:string){
  watch.received(performance.now())
  const packet=JSON.parse(e.data)
  if(Object.hasOwn(packet,'party')||packet.partyNotice){party.receive(packet.party,packet.partyNotice);return}
+ if(Object.hasOwn(packet,'partyChat')||packet.partyChatError){party.receiveChat(packet.partyChat,packet.partyChatError);return}
  if(packet.profileAccess){
   const access=packet.profileAccess as ProfileAccess
   if((access.state==='protected'||access.state==='legacy')&&typeof access.mayClaim==='boolean')showProfileAccess(access)
