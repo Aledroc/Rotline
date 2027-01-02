@@ -1,3 +1,4 @@
+import {leaveMemorial,memorialCandidate,usableChalk} from './memorial.ts'
 import {cabinAidGate,sameCabinAid} from './cabin-aid.ts'
 import {caseSpot,dist,visible,type World} from '../sim.ts'
 import {emit} from '../sound/events.ts'
@@ -123,6 +124,8 @@ export function available(w:World,id:string,who=id,zone=1):Option[]{
   add('settle','Вернуть долг соседям · галеты',1200,!base(w,p)?'Подойдите к прачечной':!ration?'Нужна порция галет':undefined,ration)
  }
  const body=w.dead.find(a=>a.root&&movable(a)&&dist(a,p)<=1.4&&visible(w,p,a,false))
+ const chalk=stock.find(usableChalk),memorial=memorialCandidate(w,id,chalk)
+ if(memorial)add('memorial','Оставить памятную отметку · '+memorial.record.call+' · мел −10%',1800,memorial.reason,chalk,memorial.subject)
  if(body)add('drag','Перенести тело · грязь +10',1000,armPain(p)>=70?'Сильная травма руки':p.carry.hands||b.pressure!==undefined?'Освободите обе руки':undefined,undefined,body.root)
  return options
 }
@@ -162,7 +165,7 @@ export function healthView(w:World,id:string,who?:string,index=-1){
  const water=base(w,p)?waterSupply(w):undefined
  const medical=p.role==='medic'||level(p,'medicine')>=3
  const forecast=level(p,'medicine')>=3
- const journal=w.settlement.records.slice(-10).reverse().map(({call,reason,at,last,turn,read})=>({call,reason,at,last,turn,read:!!read}))
+ const journal=w.settlement.records.slice(-10).reverse().map(({call,reason,at,last,turn,read,marked})=>({call,reason,at,last,turn,read:!!read,...(marked?{markAt:marked.at,markBy:marked.by}:{})}))
  return {people,who:target,zone,actions,water,medical,forecast,journal,incoming:incomingAid(w,id)}
 }
 export type HealthView=ReturnType<typeof healthView>
@@ -229,6 +232,7 @@ function complete(w:World,id:string,r:Treatment){
    p.cleanliness=clamp((p.cleanliness??0)+10)
    break
   }
+  case 'memorial':{const error=leaveMemorial(w,id,r.object,v!);if(error)return error;break}
   case 'drop':releaseDrag(w,p);break
   case 'wash':{
    const water=cleanWater(owned(s,id).filter(x=>!line(s,x).some(t=>'sealed' in t&&t.sealed)))

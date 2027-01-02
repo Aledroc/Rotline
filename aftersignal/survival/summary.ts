@@ -96,6 +96,7 @@ export function memories(view:HealthView){
   const pos='Последняя точка '+Math.round(last.x)+' / '+Math.round(last.y)+' · этаж '+((last.level??0)+1)
   entry.append(tag('strong',call+' · день '+(1+Math.floor(at/day))),tag('div',reason+' · '+pos,'sub'),
    tag('div',record.read?'Дневник прочитан':'Найдите дневник для обучения двум навыкам до уровня 3.','sub'))
+  if(record.markAt!==undefined)entry.append(tag('div','Памятная отметка · '+record.markBy+' · день '+(1+Math.floor(record.markAt/day)),'sub'))
   section.append(entry)
  }
  return section
