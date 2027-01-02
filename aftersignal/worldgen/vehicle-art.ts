@@ -725,7 +725,9 @@ function civilGeometry(kind:Exclude<RoadVehicleKind,'sedan'>,powered:boolean,dam
     edge(fold,d.roof,.027,sideWidth+.020,5)
    }
   }
-  muddyMetal(M,sign,sideWidth+.012,a+R+.09,b-R-.09,low+.05,Math.min(Z-.18,low+.35),d.body,mud)
+  // Paint on the actual skin plane, including when its aperture is cut
+  // and swung: an outward offset can add a pixel to the moving leaf.
+  muddyMetal(M,sign,sideWidth,a+R+.11,b-R-.11,low+.07,Math.min(Z-.18,low+.35),d.body,mud)
   openNativeSideDoors(M,sideStart,kind,sign,openDoors)
  }
  // Distinct enclosed back hatch / sloped fastback deck / truly open bed.
