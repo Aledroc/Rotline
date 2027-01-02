@@ -1,3 +1,4 @@
+import {actorMarketHold,marketKey,removeMarketHold} from '../inventory/market-hold-state.ts'
 import {leaveBicycle} from '../worldgen/bicycle-control.ts'
 import {expireStretcher,revokeStretcherPermission} from './stretcher.ts'
 import {roadStretcher} from '../worldgen/road-vehicle-state.ts'
@@ -133,6 +134,8 @@ export function expire(w:World,id:string,turn=false){
  if(state.deceased)return
  collapse(w,id);revokeStretcherPermission(w,id)
  const s=w.store!,b=w.dead.find(v=>v.down===id)!,root=s.roots[b.root!]
+ const held=actorMarketHold(s,id)
+ if(held&&held[1].life===state.life&&removeMarketHold(s,held[0]))touch(s,s.roots[marketKey])
  const kit=state.down!.loadout
  if(kit.gunId&&s.items[kit.gunId]){
   const parts=kit.places.filter(([,source])=>source==='p/'+id+'/loaded').map(([key])=>s.items[key]).filter(Boolean)

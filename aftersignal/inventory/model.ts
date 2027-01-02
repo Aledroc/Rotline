@@ -3,6 +3,7 @@ import type {CampPlan} from './camp-claim-shape.ts'
 import type {Bounds} from '../worldgen/spatial.ts'
 import type {BaseClaim,BaseClaimsView} from './base-claim-state.ts'
 import type {MarketQuote} from './market-price.ts'
+import type {MarketHold} from './market-hold-state.ts'
 import type {CargoRepairView} from './cargo-damage-service.ts'
 import type {TowLink} from '../worldgen/tow-state.ts'
 import type {HardwareView} from './wheel-hardware-service.ts'
@@ -62,14 +63,14 @@ export type Root=Bin & {
 export type Ledger={
  version:number,vehicleClassVersion?:1,serial:number,rev:number,seed:string,roots:Record<string,Root>,items:Record<string,Thing>,
  searched:Record<string,string[]>,receipts:Record<string,Receipt[]>,equipment:Record<string,string>,
- history:Record<string,string>,market?:{arrival:number,cash:number,trades:number,relation:number},van:{bodyMud?:number,hardware?:WheelHardware,shocks?:ShockMount,exhaustGeneration?:number,fuelLine?:number,airGeneration?:number,crankGeneration?:number,feedGeneration?:number,feedLocked?:true,headlights?:RoadHeadlightMounted,locked?:boolean,lockGeneration?:number,hoodOpen?:boolean,hoodGeneration?:number,tyre:'S'|'M'|'L',wheels?:Record<WheelSlot,string>,wheelGeneration?:Record<WheelSlot,number>,wheelMin?:number,wheelWear?:number,wheelPressureMin?:number,brakeGeneration?:number,brakeWear?:number,rearBrake?:BrakeMount,fuel:number,fuelRemainder?:number,diesel:number,oil:number,oilRemainder?:number,engineCondition?:number,frontBody?:number,windows?:Record<VanWindowSide,string>,windowOpen?:Record<VanWindowSide,boolean>,windowGeneration?:Record<VanWindowSide,number>,oilLocked?:boolean,coolant:number,engineTemp?:number,heatLocked?:boolean,electricalLocked?:boolean,service:number,tow:boolean},
+ history:Record<string,string>,market?:{arrival:number,cash:number,trades:number,relation:number,holds?:Record<string,MarketHold>},van:{bodyMud?:number,hardware?:WheelHardware,shocks?:ShockMount,exhaustGeneration?:number,fuelLine?:number,airGeneration?:number,crankGeneration?:number,feedGeneration?:number,feedLocked?:true,headlights?:RoadHeadlightMounted,locked?:boolean,lockGeneration?:number,hoodOpen?:boolean,hoodGeneration?:number,tyre:'S'|'M'|'L',wheels?:Record<WheelSlot,string>,wheelGeneration?:Record<WheelSlot,number>,wheelMin?:number,wheelWear?:number,wheelPressureMin?:number,brakeGeneration?:number,brakeWear?:number,rearBrake?:BrakeMount,fuel:number,fuelRemainder?:number,diesel:number,oil:number,oilRemainder?:number,engineCondition?:number,frontBody?:number,windows?:Record<VanWindowSide,string>,windowOpen?:Record<VanWindowSide,boolean>,windowGeneration?:Record<VanWindowSide,number>,oilLocked?:boolean,coolant:number,engineTemp?:number,heatLocked?:boolean,electricalLocked?:boolean,service:number,tow:boolean},
  tows?:Record<string,TowLink>,roadHardware?:Record<string,WheelHardware>,roadShocks?:Record<string,ShockMount>,roadMufflers?:Record<string,MufflerMounted>,roadHeadlights?:Record<string,RoadHeadlightMounted>,roadRearGlass?:Record<string,RoadRearGlassInstalled>,roadFrontGlass?:Record<string,RoadFrontGlassInstalled>,roadLocks?:Record<string,string>,roadElectrical?:Record<string,RoadElectricalInstalled>,roadWheels?:Record<string,RoadWheelInstalled>,roadBrakes?:Record<string,RoadBrakeMounted>,roadCooling?:Record<string,RoadCoolingMounted>,roadOil?:Record<string,RoadOilMounted>,roadWindows?:Record<string,RoadWindowInstalled>,refrigerators?:Record<string,ColdMount>,plots?:Plot[],
  spots?:Array<Position & {kind:string,until:number}>,baseClaims?:Record<string,BaseClaim>,
  base:{comfort:number,heat:number,wire:number,defence:number,crops:number,tended:number,water:number,log:string[]}
 }
 export type Revision={id:string,rev:number}
 export type Operation='MoveItem'|'Split'|'Combine'|'Pour'|'UseItem'|'Drop'|'TakeAll'|'Search'|'Dismantle'|'OpenStorage'|
- 'Pin'|'Load'|'Unseal'|'Refill'|'Salvage'|'Retrieve'|'Trade'|'TradeBasket'|'Craft'
+ 'Pin'|'Load'|'Unseal'|'Refill'|'Salvage'|'Retrieve'|'Trade'|'TradeBasket'|'MarketHold'|'Craft'
 export type TradeBasketRow={from:Revision,itemId:string,itemRev:number,count:number}
 export type Request={
  v:1,type:Operation,commandId:string,inputSeq:number,from:Revision,to?:Revision,

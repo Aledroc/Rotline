@@ -109,7 +109,13 @@ function ensureVanPart(s:Ledger,def:string){
  s.equipment[def]=part.id
 }
 export function restoreInventory(w:World,legacySedans?:ReadonlySet<string>){
- if(w.store)verify(w.store,legacySedans)
+ if(w.store){
+  verify(w.store,legacySedans)
+  for(const hold of Object.values(w.store.market?.holds??{})){
+   const p=Object.hasOwn(w.players,hold.actor)?w.players[hold.actor]:undefined
+   if(!p||p.vital.deceased||p.vital.life!==hold.life||level(p,'trade')<7)throw Error('Владелец брони лота не найден')
+  }
+ }
  const s=initialize(w,undefined,true)
  if(!usesGddVehicleClasses(w)&&s.vehicleClassVersion!==undefined)throw Error('Классы разных районов')
  initializeRoadCargo(w,true);migrateVanClassCargo(w);if(usesGddVehicleClasses(w))s.vehicleClassVersion=1;initializeRoadElectrical(w);initializeRoadWheels(w);initializeRoadBrakes(w);initializeRoadCooling(w);initializeRoadOil(w);initializeRoadWindows(w,legacySedans);initializeRoadLocks(w);initializeRoadFrontGlass(w);initializeRoadRearGlass(w);initializeRoadHeadlights(w);initializeVanHeadlights(w);initializeRoadFeed(w);initializeVanFeed(w);initializeRoadFans(w);initializeRoadIntake(w);initializeVanAir(w);initializeRoadMufflers(w);initializeVanMuffler(w);initializeRoadShocks(w);initializeVanShocks(w);initializeRoadHardware(w);initializeVanHardware(w)

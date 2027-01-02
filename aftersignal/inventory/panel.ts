@@ -768,7 +768,13 @@ export function inventoryPanel(send:(packet:object)=>void,toggleCode=()=> 'KeyI'
    }
    function select(){selection.value=count.value;confirm='';paintOffer()}
    count.oninput=select;count.onchange=select
-   section.append(caption,row,summary,offer,add,basketHint);detail.append(section);paintOffer()
+   section.append(caption,row,summary,offer,add,basketHint)
+   if(basis.buy&&(basis.holdUntil!==undefined||basis.reserveUntil!==undefined||basis.reserveReason)){
+    const held=basis.holdUntil!==undefined,why=basis.reserveReason?reason(basis.reserveReason):''
+    const hold=button(held?'Снять бронь лота':'Бронь лота · '+rowItem.count+' шт.',()=>{act('MarketHold',{option:held?'cancel':'reserve'})},'full secondary');hold.id='kitMarketHold';hold.disabled=!!why||!!queue||!!state.work
+    section.append(hold,node('small',why||(held?'Ваша бронь до следующего рейса':'До следующего рейса · без списания очков')+'. Цена при покупке текущая.','hint'))
+   }
+   detail.append(section);paintOffer()
   }
   if(trade?.buy){exchange('Купить');detail.scrollTop=y;return}
   const submitUse=()=>{
@@ -1015,7 +1021,7 @@ export function inventoryPanel(send:(packet:object)=>void,toggleCode=()=> 'KeyI'
   if(stamp===fingerprint&&!quoteChanged&&!insightChanged){refreshContext();return}
   fingerprint=stamp
   if(dragged){deferPaint=true;return}
-  const active=document.activeElement as HTMLElement|undefined,quickFocus=active?.dataset.store,focusPrimary=active?.id==='kitUse',tradeFocus=['kitTradeCount','kitTradeAll','kitTrade','kitBasketAdd','kitBasketCommit','kitBasketClear'].includes(active?.id??'')?active?.id:undefined
+  const active=document.activeElement as HTMLElement|undefined,quickFocus=active?.dataset.store,focusPrimary=active?.id==='kitUse',tradeFocus=['kitTradeCount','kitTradeAll','kitTrade','kitBasketAdd','kitBasketCommit','kitBasketClear','kitMarketHold'].includes(active?.id??'')?active?.id:undefined
   paint()
   refreshContext()
   if(tradeFocus&&!popup.shown())detail.querySelector<HTMLElement>('#'+tradeFocus+':enabled')?.focus({preventScroll:true})
