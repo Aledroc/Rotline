@@ -3,7 +3,7 @@ import {visible} from '../sim.ts'
 import {localVehiclePoint,roadBounds,roadPrototype,roadVehicleLabel,sameDeck,type RoadVehicle} from '../worldgen/road-vehicle-state.ts'
 import {inAnyVehicle} from '../worldgen/van-seats.ts'
 import type {Position} from '../worldgen/scene.ts'
-import {addRoot,children,limits,touch,used} from './ledger.ts'
+import {addRoot,children,limits,touch,used,legacyCargoStillNeeded} from './ledger.ts'
 import {definition} from './catalog.ts'
 import {cargoUsableVolume,exactCargoDimensions,legacyCargoEnvelope} from './cargo-volume.ts'
 import {roadCargoDimensions,roadClassCargoDimensions,usesGddVehicleClasses,vanClassSpec,vanHistoricalCargo} from '../worldgen/road-prototypes.ts'
@@ -43,7 +43,7 @@ export function initializeRoadCargo(w:World,legacy=false){
     Object.assign(old,dimensions)
     if(limits(s,old)){const envelope=legacyCargoEnvelope(old);if(!envelope||limits(s,{...old,...envelope}))throw Error('Невозможно сохранить прежний груз '+key);old.legacyCargo=true}
     touch(s,old)
-   }else if(old.legacyCargo&&!limits(s,old))touch(s,old)
+   }else if(old.legacyCargo&&!legacyCargoStillNeeded(s,old))touch(s,old)
    continue
   }
   if(v.cargoOpen||v.rearFolded)throw Error('Потерян изменённый грузовой отсек '+key)

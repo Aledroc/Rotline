@@ -34,3 +34,7 @@ export function legacyCargoEnvelope(root:Root):CargoDimensions|undefined{
  if(!exactCargoDimensions(root,now)||old.capacityMl<=now.capacityMl&&old.maxLoadG<=now.maxLoadG&&old.lengthMm<=now.lengthMm)return
  return old
 }
+
+/** Exact current mapped pickup bed, not a generic string prefix or a new
+ * capacity. Private UI and durable validation share the same identity/size. */
+export const mappedPickupCargo=(root:Root)=>root.kind==='vehicle'&&!root.owner&&!root.where&&/^road\/pickup\/[1-9][0-9]?\/cargo$/.test(root.id)&&exactCargoDimensions(root,roadCargoDimensions('pickup'))

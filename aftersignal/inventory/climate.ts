@@ -1,3 +1,4 @@
+import {advancePickupCargoWeather} from './pickup-weather.ts'
 import {leakTyrePressure} from '../worldgen/tyre-pressure.ts'
 import {definition,shelfLife,tickHour} from './catalog.ts'
 import {children,isItem,line,rootOf,touch} from './ledger.ts'
@@ -88,6 +89,7 @@ export function decay(w:World){
  const s=w.store
  if(!s)return
  if(s.spots?.some(q=>q.until<=w.t))s.spots=s.spots.filter(q=>q.until>w.t)
+ advancePickupCargoWeather(w)
  const handled=advanceLocalFridges(w)
  for(const b of Object.values(s.roots))if(b.contents.length||b.cold!==undefined){if(!handled.has(b.id))ageStock(w,b);if(b.rain)collectRain(w,b);if(b.solar)advanceSolar(w,b)}
  for(const box of Object.values(s.items)){
