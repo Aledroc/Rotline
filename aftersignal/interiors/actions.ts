@@ -18,7 +18,7 @@ import {answerSeatSwap,offerSeatSwap,seatSwapFeedback,seatSwapFor,seatSwapReason
 import {nearRoadVehicle,switchRoadSeat,switchRoadSeatReason} from '../worldgen/road-control.ts'
 import {reachableRoadWindow} from '../inventory/road-window-service.ts'
 import {roadWindowRead,roadWindowPoint,roadWindowLabel,damageRoadWindow,toggleRoadWindow} from '../worldgen/road-windows.ts'
-import {roadCargoKey,roadCargoPoint,closeRoadCargo} from '../inventory/road-cargo.ts'
+import {roadCargoKey,roadCargoPoint,closeRoadCargo,wagonFoldRead,wagonFoldReason,setWagonRearFold} from '../inventory/road-cargo.ts'
 import {nearRoadHull,roadSeat,roadSeatOccupant,roadVehicleLabel,roadPrototype} from '../worldgen/road-vehicle-state.ts'
 import {roadPumpReason,refuelParkedRoad} from '../inventory/fuel-station.ts'
 import {inVan,vanSeat,seatOccupant,seatRevision,vanSeatLabel,type VanSeat} from '../worldgen/van-seats.ts'
@@ -368,6 +368,10 @@ export function roadCargoOptions(w:World,id:string){
   const spec=roadPrototype(v.kind).cargo,key=roadCargoKey(v)
   const pick=choice(w,p,{id:'workshop/road-cargo/'+v.id+'/'+v.revision},roadVehicleLabel(v)+' · '+spec.label,q)
   list.push(pick('road-cargo-close:'+v.id,spec.bedEnd===undefined?'Закрыть грузовой отсек':'Завершить доступ к кузову',.5,()=>{if(canReachVehicleBay(w,id,key))closeRoadCargo(w,v)},{manual:true}))
+  const fold=wagonFoldRead(w,v)
+  if(fold){const revision=v.revision,back=!!v.rearFolded,select=choice(w,p,{id:'workshop/wagon-fold/'+v.id+'/'+revision+'/'+fold.revision},'Задний ряд · '+roadVehicleLabel(v),q)
+   list.push(select('wagon-rear-fold',back?'Разложить задний ряд':'Сложить задний ряд',1,()=>{const reason=setWagonRearFold(w,id,v,revision,fold.revision,!back);if(reason)note(w,p,reason)},{manual:true,hands:2,tool:back?'4 места · 620 л · длина 1,55 м':'2 места · 1000 л · длина 2,20 м',reason:wagonFoldReason(w,id,v)||undefined}))
+  }
  }
  return list
 }
@@ -477,7 +481,7 @@ export function roomOptions(w:World,id:string){
  if(road){
   const v=road.vehicle,from=road.seat,revision=v.revision,pick=choice(w,p,{id:'vehicle/road-seats/'+v.id+'/'+revision},'Места · '+roadVehicleLabel(v),v)
   return [...swapOptions(w,id,v.id,v,roadVehicleLabel(v)),...roadPrototype(v.kind).seats.map((spec,seat)=>{
-   const occupant=roadSeatOccupant(v,seat),title=seat===0?'Водительское':spec.row===0?'Переднее правое':('Ряд '+(spec.row+1)+' · '+(spec.windowSide===1?'слева':'справа')),name=occupant?w.players[occupant]?.profile.call??'Занято':'Свободно'
+   const occupant=roadSeatOccupant(v,seat),title=seat===0?'Водительское':spec.row===0?'Переднее правое':('Ряд '+(spec.row+1)+' · '+(spec.windowSide===1?'слева':'справа')),name=occupant?w.players[occupant]?.profile.call??'Занято':v.rearFolded&&seat>=2?'Сложено':'Свободно'
    if(occupant&&occupant!==id)return swapOfferOption(w,id,v.id,from,seat,occupant,revision,title,name,'Места · '+roadVehicleLabel(v),v)
    return pick('road-seat-'+seat,title+' · '+name,0,()=>{if(!switchRoadSeat(w,id,v,from,seat,revision))note(w,p,'Место изменилось · выберите снова')},{hands:0,manual:true,reason:switchRoadSeatReason(w,id,v,from,seat)||undefined})
   }),...roadWindowOptions(w,id),...roadHeadlightOptions(w,id)]

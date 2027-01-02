@@ -12,13 +12,15 @@ import type {Position} from './scene.ts'
 export const roadVehicleLimit=12
 import {roadPrototype,type RoadVehicleKind} from './road-prototypes.ts'
 export {sedanBounds,sedanPhysics,sedanTank,sedanMaxSpeed,roadPrototype,roadKinds,validRoadKind,type RoadVehicleKind} from './road-prototypes.ts'
-export type RoadVehicle=Position&{id:string,kind:RoadVehicleKind,yaw:number,speed:number,driver:string,passenger:string,rearPassengers?:string[],cargoOpen?:true,openDoors?:number[],gloveOpen?:true,locked?:true,serviceOpen?:true,feedLocked?:true,electricalLocked?:true,electrical?:RoadElectricalRead,wheelLooks?:VanWheelLooks,tyrePressureLow?:true,brakeWeak?:true,heatLocked?:true,cooling?:RoadCoolingRead,oilLocked?:true,oil?:RoadOilRead,windows?:RoadWindowsRead,frontGlass?:RoadFrontGlassRead,rearGlass?:RoadRearGlassRead,headlights?:RoadHeadlightRead,revision:number,payloadPct?:number,shockWeak?:true,exhaustNoise?:number,fuelLine?:number,fuelLeak?:true,fuelMl:number,fuelRemainder?:number,condition:number,cargoBlocked?:number}
+export type RoadVehicle=Position&{id:string,kind:RoadVehicleKind,yaw:number,speed:number,driver:string,passenger:string,rearPassengers?:string[],rearFolded?:true,cargoRevision?:number,rearFoldBlock?:'long'|'volume',cargoOpen?:true,openDoors?:number[],gloveOpen?:true,locked?:true,serviceOpen?:true,feedLocked?:true,electricalLocked?:true,electrical?:RoadElectricalRead,wheelLooks?:VanWheelLooks,tyrePressureLow?:true,brakeWeak?:true,heatLocked?:true,cooling?:RoadCoolingRead,oilLocked?:true,oil?:RoadOilRead,windows?:RoadWindowsRead,frontGlass?:RoadFrontGlassRead,rearGlass?:RoadRearGlassRead,headlights?:RoadHeadlightRead,revision:number,payloadPct?:number,shockWeak?:true,exhaustNoise?:number,fuelLine?:number,fuelLeak?:true,fuelMl:number,fuelRemainder?:number,condition:number,cargoBlocked?:number}
 export type RoadVehicleWorld={roadVehicles?:readonly RoadVehicle[]}
 export const roadBounds=(v:RoadVehicle)=>roadPrototype(v.kind).bounds
 export const roadSeatCount=(v:RoadVehicle)=>roadPrototype(v.kind).seats.length
+export const roadAvailableSeatCount=(v:RoadVehicle)=>v.rearFolded?2:roadSeatCount(v)
 export const roadSeats=(v:RoadVehicle)=>[v.driver,v.passenger,...(v.rearPassengers??[])]
 export const roadSeatOccupant=(v:RoadVehicle,seat:number)=>seat===0?v.driver:seat===1?v.passenger:v.rearPassengers?.[seat-2]??''
 export function setRoadSeat(v:RoadVehicle,seat:number,id:string){
+ if(v.rearFolded&&seat>=2&&id)throw Error('Задний ряд сложен')
  if(seat===0)v.driver=id;else if(seat===1)v.passenger=id;else if(v.rearPassengers&&seat>=2&&seat<roadSeatCount(v))v.rearPassengers[seat-2]=id
  else throw Error('Несуществующее место автомобиля')
 }
