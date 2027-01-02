@@ -18,7 +18,7 @@ const missingBench='Нужен доступный верстак',missingBlock='
 function blockAt(w:World,v:Thing|undefined,r:Root){
  return !!v&&v.definitionId==='power_05'&&v.parent===r.id&&r.contents.includes(v.id)&&v.count===1&&v.durability>0&&
   Number.isFinite(v.charge)&&v.charge>=0&&v.charge<=solarCapacityWh&&!v.active&&!v.bound&&!v.keyOwner&&!v.sealed&&!v.contents.length&&
-  r.kind==='ground'&&!r.owner&&!r.unavailable&&!r.solar&&!r.rain&&r.bedYaw===undefined&&r.tentYaw===undefined&&!!r.where&&!r.where.track&&
+  r.kind==='ground'&&!r.owner&&!r.unavailable&&!r.object&&!r.solar&&!r.rain&&r.bedYaw===undefined&&r.tentYaw===undefined&&!!r.where&&!r.where.track&&
   w.store?.equipment.power_05!==v.id
 }
 function reserved(w:World,id:string,bench:Fixture,source:Thing){
@@ -70,6 +70,15 @@ function current(w:World,a:PowerPlan){
  const {source,root}=a.connection,s=w.store!
  return s.items[source.id]===source&&s.roots[root.id]===root&&blockAt(w,source,root)&&source.rev===a.itemRev&&root.rev===a.rootRev&&
   source.charge===a.expected&&root.where!.x===a.where.x&&root.where!.y===a.where.y&&root.where!.level===a.where.level
+}
+/** An actual legal removal request may unplug only its same currently
+ * connected physical source. The caller first validates all refs, access
+ * and capacity; no polling or stale refresh for arbitrary requests. */
+export function activeWorkshopOwner(w:World,source:Thing,root:Root){
+ for(const [id,p] of Object.entries(w.players)){
+  const a=p.packing?.craft&&jobs.get(p.packing.craft)
+  if(a&&a.connection.source===source&&a.connection.root===root&&current(w,a))return id
+ }
 }
 function flush(w:World,a:PowerPlan){
  if(a.dirty&&current(w,a)){

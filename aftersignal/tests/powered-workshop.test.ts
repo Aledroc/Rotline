@@ -1,8 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {poweredWorkshopFixture} from './powered-workshop-fixture.ts'
-import {beginInventory,advanceInventory,stopInventory,ref,validRequest} from '../inventory/commands.ts'
-import {bin,move,rootOf,touch,verify} from '../inventory/ledger.ts'
+import {beginInventory,advanceInventory,stopInventory,ref,validRequest,byCommand} from '../inventory/commands.ts'
+import {bin,move,rootOf,touch,verify,issue,consume} from '../inventory/ledger.ts'
 import {ground,personal,refresh,rollDrops} from '../inventory/actors.ts'
 import {view,reachables} from '../inventory/access.ts'
 import {workshopPowerView} from '../inventory/workshop-power.ts'
@@ -27,9 +27,16 @@ test('actual Vaduz workbench: finite elapsed charge, cancellation and move, excl
  assert.ok(validRequest(request(owner,cart)));assert.equal(beginInventory(w,owner,request(owner,cart)),undefined);assert.equal(a.packing!.until-a.packing!.start,enabledTicks)
  assert.match(view(w,peer).craftPower!.reason!,/занят/);assert.match(beginInventory(w,peer,request(peer,peerCart))!.message,/занят/);assert.equal(b.packing,undefined)
  steps(31);close(block.charge,initial-31*workshopWhPerTick);const cancelled=stopInventory(w,owner)!;assert.equal(cancelled.code,'INTERRUPTED');const partial=block.charge;preserved();assert.equal(tool.durability,initialTool)
- assert.equal(beginInventory(w,owner,request(owner,cart)),undefined);steps(13)
- const beforeMove=block.charge;assert.equal(move(s,block,personal(s,peer,'hands')).code,'');rollDrops(w);refresh(w,peer)
- const moved=steps(1)!;assert.match(moved.message,/Питание верстака прервано/);close(block.charge,beforeMove);assert.equal(rootOf(s,block).owner,peer);preserved()
+ const second=request(owner,cart);assert.equal(beginInventory(w,owner,second),undefined);steps(13)
+ const beforeMove=block.charge
+ const take=():Request=>({v:1,type:'Retrieve',commandId:'bench-'+(++n),inputSeq:n,from:ref(rootOf(s,block)),itemId:block.id,itemRev:block.rev,count:1})
+ const outdated=take();outdated.from.rev--;assert.equal(beginInventory(w,peer,outdated)!.code,'STALE_CONTAINER');assert.ok(a.packing);close(block.charge,beforeMove)
+ // Physical capacity denial never disconnects the other worker.
+ const hands=personal(s,peer,'hands'),obstacle=issue(s,hands,'power_05');refresh(w,peer);assert.equal(b.carry.hands,2);const overloaded=take();const denial=beginInventory(w,peer,overloaded)!;assert.ok(denial.code!=='OK');assert.ok(a.packing);close(block.charge,beforeMove);assert.ok(consume(s,obstacle));refresh(w,peer)
+ const accepted=take();assert.equal(beginInventory(w,peer,accepted),undefined);assert.equal(a.packing,undefined)
+ assert.match(byCommand(s,owner,second.commandId)!.message,/Питание верстака прервано/)
+ assert.equal(rootOf(s,block).owner,undefined,'unplug does not teleport the block before actual timed pickup')
+ assert.ok(b.packing);const moved=steps(b.packing!.until-b.packing!.start,peer)!;assert.equal(moved.code,'OK');close(block.charge,beforeMove);assert.equal(rootOf(s,block).owner,peer);preserved()
  assert.ok(!power(owner)?.source);assert.equal(move(s,block,ground(s,f.peerAt,'Резервный блок после переноса')).code,'');rollDrops(w);refresh(w,peer)
  block.charge=1;touch(s,block);assert.match(power(owner)!.reason!,/Недостаточно/);assert.match(beginInventory(w,owner,request(owner,cart))!.message,/Недостаточно/);close(block.charge,1);preserved()
  // Isolated fixture reset of the same block for the successful branch,

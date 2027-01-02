@@ -30,7 +30,17 @@ await playtest({world,production:true,port:5504,viewport:{width:1280,height:720}
  await select(a,poweredCartRecipe,cart);await a.page.locator('#kitUse:enabled').waitFor()
  const second=await start(a,label);await a.wait((p,w)=>w.t>=second.q.start+14,'second job has actual elapsed charge')
  await select(b,poweredCartRecipe,peerCart);await b.wait(()=>b.inventory?.craftPower?.reason?.includes('занят'),'actual peer sees exclusive source');assert.ok(await b.page.locator('#kitUse').isDisabled())
- await show(b,1);const row=b.page.locator('#kitNearbyList [data-id="'+block.id+'"]');await row.waitFor();await row.click();let n=b.receipts.length;await b.page.locator('#kitUse:enabled').click();assert.equal((await waitReceipt(b,n,'peer physically retrieves active source')).code,'OK')
+ await show(b,1);const row=b.page.locator('#kitNearbyList [data-id="'+block.id+'"]');await row.waitFor();await row.click();let n=b.receipts.length
+ await b.page.locator('#kitUse:enabled').click();let picked=await waitReceipt(b,n,'peer physically retrieves active source')
+ // A request from a genuinely old UI revision still denies at START:
+ // no automatic stale refresh, no disconnected worker. A user can retry
+ // once with the actual updated inventory, then normal timed pickup.
+ if(picked.code==='STALE_CONTAINER'){
+  assert.equal(a.inventory.work?.label,label);const receiptRev=picked.from?.rev??0
+  await b.wait(()=>b.inventory?.roots.some(r=>r.id===picked.from?.id&&r.rev>=receiptRev),'fresh actual source revision')
+  await row.click();n=b.receipts.length;await b.page.locator('#kitUse:enabled').click();picked=await waitReceipt(b,n,'actual fresh source retrieve')
+ }
+ assert.equal(picked.code,'OK',picked.message)
  const interrupted=await waitReceipt(a,second.n,'owner actual source removal cancellation');assert.match(interrupted.message,/Питание верстака прервано/)
  state=read().store;const afterPickup=state.items[block.id].charge;assert.ok(afterPickup<afterCancel&&afterPickup>afterCancel-before.wh);assert.equal(rootOf(state,state.items[block.id]).owner,peer);assert.equal(state.items[cart.id].durability,30);assert.ok(state.items[wheel.id]);assert.equal(state.items[fasteners.id].count,2)
  await a.page.bringToFront();await a.shot('actual-workshop-source-interrupted')

@@ -28,7 +28,7 @@ import {reason} from './reasons.ts'
 import {recipeId,recipes,stewBatchId,reheatMealId} from './recipes.ts'
 import {prepareCraft,finishCraft} from './craft.ts'
 import {poweredCartRecipe} from './workshop-power-state.ts'
-import {advanceWorkshopPower,releaseWorkshopPower} from './workshop-power.ts'
+import {advanceWorkshopPower,releaseWorkshopPower,activeWorkshopOwner} from './workshop-power.ts'
 import {cookingHeat} from './care.ts'
 import {collectRain} from './rain-collector.ts'
 import {bedFoldMs,bedAddMs,bedDetachMs} from './bedding.ts'
@@ -181,6 +181,23 @@ export function beginInventory(w:World,id:string,c:Request):Receipt|undefined{
  if(p.packing)return record(w,id,c,'BUSY')
  const ctx=reachables(w,id),code=check(w,id,c,ctx)
  if(code)return record(w,id,c,code)
+ // The block's integer-Wh revision can change during an ordinary timed
+ // retrieval. Disconnect at the start of an EXACT authorized removal,
+ // never for a stale/failed request. Preview normal physical capacity,
+ // release the existing job (including committed fraction), then refresh
+ // only the refs changed by this synchronous unplug of the same block.
+ if((c.type==='Retrieve'||c.type==='MoveItem')&&!c.other&&Number.isSafeInteger(c.itemRev)){
+  const block=item(s,c.itemId??''),root=block&&s.roots[block.parent]
+  const worker=block?.definitionId==='power_05'&&root?.id===c.from.id?activeWorkshopOwner(w,block,root):undefined
+  if(worker&&block&&root){
+   const dest=c.to&&bin(s,c.to.id),count=c.count??block.count
+   const preview=c.type==='Retrieve'?stow(s,id,block,count,limit(p),true,p):
+    dest&&!(isItem(dest)&&definition(dest.definitionId).accepts&&dest.definitionId!=='clinic_05')?move(s,block,dest,count,{limit:limit(p),preview:true}):{code:'Выберите «Установить питание»'}
+   if(preview.code)return record(w,id,c,preview.code)
+   stopInventory(w,worker,'Питание верстака прервано')
+   c={...c,from:ref(root),itemRev:block.rev}
+  }
+ }
  const craft=c.type==='Craft'?prepareCraft(w,id,c,ctx.roots,ctx.allowed):undefined
  if(craft&&!craft.plan)return record(w,id,c,craft.code)
  const camp=c.type==='UseItem'&&item(s,c.itemId??'')?.definitionId===campKit&&(c.option==='base-main'||c.option==='base-post')?prepareCamp(w,id):undefined
