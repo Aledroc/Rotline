@@ -23,7 +23,11 @@ await playtest({world,port:5494,production:true},async({open,read})=>{
   // Genuine existing physical curtain item, existing native inventory
   // primary operation only. No injected door/visibility state.
   await kb.press('i');await page.locator('#kitList .line').first().waitFor();await page.locator('[data-rail="0"]').click();const row=page.locator('#kitList [data-id="'+route.curtain+'"]');await row.click({button:'right'});const primary=page.locator('#itemContext [data-item-action="primary"]');await primary.waitFor();assert.equal(await primary.getAttribute('aria-disabled'),'false');assert.match(await primary.textContent(),/штор/i)
-  const n=a.receipts.length;await primary.click();await a.wait((_,w)=>a.receipts.length>n&&w.geo.changes[route.pane.id]?.curtain,'actual curtain installed');assert.equal(a.receipts.at(-1).code,'OK');assert(!read().store.items[route.curtain]);await b.wait((_,w)=>w.geo.changes[route.pane.id]?.curtain,'actual peer observes same physical curtain')
+  const n=a.receipts.length;await primary.click()
+  // Existing context policy opens the inspector for this complex use;
+  // explicitly confirm the real timed action, do not bypass it.
+  const confirm=page.locator('#kitInspector #kitUse:enabled');await confirm.waitFor();assert.match(await confirm.textContent(),/штор/i);await a.shot('actual-q13-window-curtain-confirm');await confirm.click()
+  await a.wait((_,w)=>a.receipts.length>n&&w.geo.changes[route.pane.id]?.curtain,'actual curtain installed');assert.equal(a.receipts.at(-1).code,'OK');assert(!read().store.items[route.curtain]);await b.wait((_,w)=>w.geo.changes[route.pane.id]?.curtain,'actual peer observes same physical curtain')
   await kb.press('Escape');if(await page.locator('#kit').isVisible())await kb.press('Escape');await page.locator('#kit').waitFor({state:'hidden'})
   covered=await sample('curtain',false);assert(distance(a.me,start)<.015)
  }

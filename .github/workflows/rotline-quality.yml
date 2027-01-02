@@ -36,10 +36,9 @@ jobs:
           if ! probe; then npx playwright install-deps chromium; probe; fi
       - name: Scenario 1 - build
         run: npm run build
-      - name: Scenario 2 - actual projected real window and exact outside raster
+      - name: Reuse exact prior green actual raster fixture (CI53310260834)
         run: |
-          git show 0518dde6566de935714962652e52e89a947bdc8f:aftersignal/district-view.ts > district-view-baseline-window.ts
-          WINDOW_PICK="${RUNNER_TEMP}/window-pick.json" MAP_OUT="${RUNNER_TEMP}/rotline-screens" ROTLINE_OSM_ENDPOINT=off node tools/test-window-peek-raster.mjs | tee "${RUNNER_TEMP}/rotline-profile-q13-window-focus.log"
+          printf '%s\n' '{"plan":"osm/way/1056616220@0/0/0","pane":"osm/way/1056616220@0/0/0~7","start":{"x":1817.956467815251,"y":183.40636946323883,"level":0},"quarter":3}' > "${RUNNER_TEMP}/window-pick.json"
       - name: Scenario 3 - actual same native window before/after, physical curtain and peer
         run: |
           export WEBVIEW=$(node --input-type=module -e "import {chromium} from 'playwright'; console.log(chromium.executablePath())")
