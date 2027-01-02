@@ -1,8 +1,9 @@
 import {paintRooms} from './interiors/render.ts'
 import {wallFinish} from "./interiors/finishes.ts"
-import {wallCutHeight,wallRenderStrips,projectionBounds,occupiedSilhouetteOverlap,frontDepthPoint,exteriorWallFacing,revealOverlaps,removeOccupiedVehicleGhost,type VehicleGhostReveal} from './district-cut.ts'
+import {wallCutHeight,wallRenderStrips,projectionBounds,occupiedSilhouetteOverlap,frontDepthPoint,exteriorWallFacing,revealOverlaps,removeOccupiedVehicleGhost,type VehicleGhostReveal,type GhostReveal} from './district-cut.ts'
 import {floorOf,layoutMap} from './interiors/layout.ts'
 import {partyRuns,partySlabs} from './district-party.ts'
+import {footSection,footReveal,sectionOccluder,type SectionLayer} from './district-foot-section.ts'
 import {exteriorFamilies,exteriorHeight,exteriorLayer,stackQuery,storeyHeight,type ExteriorLayer} from './district-stack.ts'
 import {ready,type World} from './sim.ts'
 import {around,byId,distance,type XY,type Bounds} from './worldgen/spatial.ts'
@@ -22,7 +23,7 @@ export type CotSleeper={key:string,look:Look,gear:Clothing,call?:string,mask?:(q
 export type DistrictTools={
  cotSleepers?:ReadonlyMap<string,CotSleeper>,queuedCots?:Set<string>,
  groundTreads?:(c:CanvasRenderingContext2D,matrix:readonly [number,number,number,number,number,number],area:Bounds)=>void,
- profile?:boolean,occupiedVehicleReveal?:()=>VehicleGhostReveal,highlight?:boolean,mountedShelves?:ReadonlyMap<string,GroundItem[]>,vehicleOccluders?:ExteriorLayer[],
+ profile?:boolean,footObserver?:XY,occupiedVehicleReveal?:()=>VehicleGhostReveal,highlight?:boolean,mountedShelves?:ReadonlyMap<string,GroundItem[]>,vehicleOccluders?:ExteriorLayer[],
  c:CanvasRenderingContext2D,k:number,rad:number,
  xy:(x:number,y:number,h?:number)=>number[],queue:(pos:XY,paint:()=>void)=>void,
  box:(x:number,y:number,w:number,d:number,h:number,top:string,l:string,r:string)=>void,
@@ -105,14 +106,14 @@ export function drawDistrict(w:World,scene:Scene,id:string,tools:DistrictTools){
  // Multistorey ghosting must apply opacity to one completed silhouette,
  // not to hundreds of overlapping window/wall/roof primitives. Reuse one
  // bounded canvas per real main context; no per-stack allocations.
- function compositeStack(alpha:number,paint:()=>void,reveal?:VehicleGhostReveal,stack?:ExteriorLayer['screen']){
+ function compositeStack(alpha:number,paint:()=>void,reveal?:GhostReveal,stack?:ExteriorLayer['screen'],metric='rotline.occupiedVehicleGhost'){
   const target=c
   let image=fadeScratch.get(target);if(!image){image=document.createElement('canvas');fadeScratch.set(target,image)}
   if(image.width!==W||image.height!==H){image.width=W;image.height=H}
   const ctx=image.getContext('2d')
   if(!ctx){target.save();target.globalAlpha*=alpha;paint();target.restore();return}
   ctx.save();ctx.resetTransform();ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over';ctx.clearRect(0,0,W,H);ctx.lineCap=target.lineCap;ctx.lineJoin=target.lineJoin
-  c=ctx;try{paint();if(reveal&&stack){const start=tools.profile?performance.now():0,section=removeOccupiedVehicleGhost(ctx,reveal,stack);if(tools.profile&&section)performance.measure('rotline.occupiedVehicleGhost',{start,end:performance.now(),detail:{width:Math.ceil(section.right-section.left),height:Math.ceil(section.bottom-section.top)}})}}finally{c=target;ctx.restore()}
+  c=ctx;try{paint();if(reveal&&stack){const start=tools.profile?performance.now():0,section=removeOccupiedVehicleGhost(ctx,reveal,stack);if(tools.profile&&section)performance.measure(metric,{start,end:performance.now(),detail:{width:Math.ceil(section.right-section.left),height:Math.ceil(section.bottom-section.top)}})}}finally{c=target;ctx.restore()}
   target.save();target.globalAlpha*=alpha;target.drawImage(image,0,0);target.restore()
  }
 
@@ -424,20 +425,26 @@ export function drawDistrict(w:World,scene:Scene,id:string,tools:DistrictTools){
  const prepared=visibleStacks.map(stack=>{
   const {family,visible}=stack
   const cutLayers=visible.filter(({plan:p})=>p===home||!w.geo?.interiors&&active.has(p.id)&&p.walls.some(e=>distance2(player,e.a,e.b)<1.9**2))
-  const cutSet=new Set(cutLayers.map(v=>v.plan.id)),outside=visible.filter(layer=>!cutSet.has(layer.plan.id))
-  // Original visibility/ghost policy stays exact. A cut/ghost is never
-  // moved into an opaque exterior group or painted through as a normal roof.
-  const obscures=outside.some(({plan:p,base,top})=>{
-   const covers=(h:number)=>inShape({x:player.x+signs.x*h,y:player.y+signs.y*h},p.shape)
+  const cutSet=new Set(cutLayers.map(v=>v.plan.id)),original=visible.filter(layer=>!cutSet.has(layer.plan.id))
+  // Keep the accepted occupied home/cabin/deck path; the outdoor ground
+  // foot observer is the same actually presented point as the camera.
+  const footPoint=!home&&!tools.occupiedVehicleReveal&&!player.track&&level===0&&!cutLayers.length?tools.footObserver:undefined
+  const observer=footPoint??player
+  const obscures=original.some(({plan:p,base,top})=>{
+   const covers=(h:number)=>inShape({x:observer.x+signs.x*h,y:observer.y+signs.y*h},p.shape)
    return covers(top)||(family.plans.length>1&&(covers(base)||covers((top+base)/2)))
   })
-  return {...stack,cutLayers,outside,obscures}
+  // Former whole-stack ghost only. Verify a real near-camera obstruction
+  // before making any view-only section. Uncut normal exteriors are exact.
+  const section=obscures&&footPoint?footSection(original,footPoint,level,signs):undefined
+  if(section&&tools.profile){if(performance.getEntriesByName('rotline.footExteriorSection').length>3000)performance.clearMeasures('rotline.footExteriorSection');performance.measure('rotline.footExteriorSection',{start:performance.now(),end:performance.now(),detail:{family:family.id,storeys:family.frontier-family.minimum+1,before:original.length,after:section.layers.length,firstBlocked:section.firstBlocked,cutAt:section.cutAt,local:section.local,omitted:section.omitted,caps:section.layers.reduce((n,l)=>n+(l.section?.length??0),0)}})}
+  return {...stack,cutLayers,outside:section?.layers??original,obscures,section,footPoint}
  })
  const runs=partyRuns(scene,prepared.map(s=>({id:s.family.id,layers:s.outside,opaque:!s.cutLayers.length&&!s.obscures&&!occluding.has(s.family.id)&&!!s.outside.length})))
  const joined=new Map<number,{first:number,last:number,members:{layer:ExteriorLayer,walls:readonly Piece[]}[]}>()
  for(const run of runs){const group={...run,members:[]};for(let i=run.first;i<=run.last;i++)joined.set(i,group)}
  for(const [stackIndex,stack] of prepared.entries()){
-  const {family,visible,cutLayers,outside,obscures}=stack
+  const {family,visible,cutLayers,outside,obscures,section,footPoint}=stack
   const primary=visible.find(v=>v.plan.level===level)?.plan??visible[0].plan
   const group=joined.get(stackIndex)
   for(const {plan:p} of cutLayers){
@@ -467,6 +474,7 @@ export function drawDistrict(w:World,scene:Scene,id:string,tools:DistrictTools){
     for(const {layer,faces:parts} of faces){
      const {plan:p,base,top,roofs}=layer
      for(const s of closed?parts.front:parts.all)wall(p,s,false,true,base)
+     for(const shape of (layer as SectionLayer).section??[])polygon(shape,top,snow?'#aab0a6':'#747e73','#2f423b',k*.14)
      for(const shape of roofs)paving(p,top,true,shape)
     }
    }
@@ -482,6 +490,17 @@ export function drawDistrict(w:World,scene:Scene,id:string,tools:DistrictTools){
     }
    }else if(occluding.has(family.id))fadedExteriors.push(()=>multistorey?compositeStack(.28,paint):fadeOccupied(primary,paint))
    else{
+    if(section&&footPoint){
+     // Solid retained mass, never a global glass ghost; register the very
+     // same visible top sections with the established world/object masks.
+     // A local own-foot cut doesn't give hidden vehicles/actors new access.
+     tools.vehicleOccluders?.push(...section.layers.map(sectionOccluder))
+     if(section.local){
+      const reveal=footReveal(footPoint,xy,k),screen=outside.reduce((a,l)=>{const b=l.screen!;return {left:Math.min(a.left,b.left),right:Math.max(a.right,b.right),top:Math.min(a.top,b.top),bottom:Math.max(a.bottom,b.bottom)}},{left:Infinity,right:-Infinity,top:Infinity,bottom:-Infinity})
+      if(revealOverlaps(reveal,screen))compositeStack(1,paint,reveal,screen,'rotline.footExteriorReveal');else paint()
+     }else paint()
+     continue
+    }
     if(!obscures)tools.vehicleOccluders?.push(...outside)
     const local=obscures&&tools.occupiedVehicleReveal?(occupiedReveal??=tools.occupiedVehicleReveal()):undefined
     const reveal=local&&outside.some(layer=>layer.screen&&revealOverlaps(local,layer.screen))?local:undefined

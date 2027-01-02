@@ -145,25 +145,26 @@ export function clipVehicleBehindExteriors(c:CanvasRenderingContext2D,plans:read
 /** Exterior ghost reveal for a genuinely occupied vehicle only. A compact
  * convex projection of its padded physical hull from ground to roof; never
  * an arbitrary screen circle, never changes collision or house contours. */
-export type VehicleGhostReveal={ring:Pair[],screen:ScreenBounds,k:number}
+export type GhostReveal={screen:ScreenBounds,k:number}
+export type VehicleGhostReveal=GhostReveal&{ring:Pair[]}
 export function occupiedVehicleReveal(p:XY,yaw:number,halfLength:number,halfWidth:number,height:number,project:Project,k:number):VehicleGhostReveal{
  const padded=orientedBox(p,{x:Math.cos(yaw),y:Math.sin(yaw)},halfLength+.72,halfWidth+.72)[0],points=padded.flatMap(([x,y])=>[project(x,y,-.20) as Pair,project(x,y,height+.35) as Pair]).sort((a,b)=>a[0]-b[0]||a[1]-b[1])
  const cross=(a:Pair,b:Pair,c:Pair)=>(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]),chain=(source:Pair[])=>{const out:Pair[]=[];for(const q of source){while(out.length>=2&&cross(out.at(-2)!,out.at(-1)!,q)<=1e-7)out.pop();out.push(q)}return out.slice(0,-1)}
  const ring=[...chain(points),...chain(points.slice().reverse())],margin=k*1.10,screen={left:Math.min(...ring.map(v=>v[0]))-margin,right:Math.max(...ring.map(v=>v[0]))+margin,top:Math.min(...ring.map(v=>v[1]))-margin,bottom:Math.max(...ring.map(v=>v[1]))+margin}
  return {ring,screen,k}
 }
-export function revealOverlaps(reveal:VehicleGhostReveal,screen:ScreenBounds){const a=reveal.screen;return a.left<screen.right&&a.right>screen.left&&a.top<screen.bottom&&a.bottom>screen.top}
+export function revealOverlaps(reveal:GhostReveal,screen:ScreenBounds){const a=reveal.screen;return a.left<screen.right&&a.right>screen.left&&a.top<screen.bottom&&a.bottom>screen.top}
 /** Local vertical camera cutaway through only the already-faded actual
  * foreground family. The width is the physical padded hull projection; the
  * opening runs to BOTH real stack edges, never an isolated opaque car pasted
  * into a closed hole halfway up a facade. One continuous alpha gradient,
  * no coloured border, stepped strokes, extra bitmap or world erasure. */
-export function occupiedGhostSection(reveal:VehicleGhostReveal,stack:ScreenBounds,width:number,height:number):ScreenBounds|undefined{
+export function occupiedGhostSection(reveal:GhostReveal,stack:ScreenBounds,width:number,height:number):ScreenBounds|undefined{
  const left=Math.max(0,reveal.screen.left),right=Math.min(width,reveal.screen.right),top=Math.max(0,stack.top-2),bottom=Math.min(height,stack.bottom+2)
  if(left>=right||top>=bottom)return
  return {left,right,top,bottom}
 }
-export function removeOccupiedVehicleGhost(c:CanvasRenderingContext2D,reveal:VehicleGhostReveal,stack:ScreenBounds){
+export function removeOccupiedVehicleGhost(c:CanvasRenderingContext2D,reveal:GhostReveal,stack:ScreenBounds){
  const section=occupiedGhostSection(reveal,stack,c.canvas.width,c.canvas.height);if(!section)return
  const {left,right,top,bottom}=section,a=reveal.screen,feather=Math.min(reveal.k*1.10,(a.right-a.left)/2),f=feather/(a.right-a.left)
  c.save();c.globalCompositeOperation='destination-out';c.globalAlpha=1
