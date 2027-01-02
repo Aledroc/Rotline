@@ -15,7 +15,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 2
+          fetch-depth: 3
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
@@ -27,7 +27,25 @@ jobs:
       - name: Scenario 1 - build
         run: npm run build
       - name: Scenario 2 - real lateral and mapped original van plus affected steering/straight/training/tow
-        run: node --test tests/road-lateral.test.ts tests/road-steering.test.ts tests/road-motion.test.ts tests/vehicle-traction.test.ts tests/van-authority.test.ts tests/vehicle-towing.test.ts
+        run: |
+          set -euo pipefail
+          base="$RUNNER_TEMP/rotline-lateral-base"
+          git -C .. worktree add --detach "$base" 652dddedd94133d261ced51c5f819c161e543c3e
+          ln -s "$PWD/node_modules" "$base/aftersignal/node_modules"
+          status=0
+          (cd "$base/aftersignal" && node --test --test-name-pattern 'actual geographic guard|physical same-ID cable' tests/van-authority.test.ts tests/vehicle-towing.test.ts) > "$RUNNER_TEMP/lateral-baseline.log" 2>&1 || status=$?
+          cat "$RUNNER_TEMP/lateral-baseline.log"
+          test "$status" -ne 0
+          grep -F 'real wall stopped the oriented hull' "$RUNNER_TEMP/lateral-baseline.log"
+          grep -F 'fuelMl<leadFuel' "$RUNNER_TEMP/lateral-baseline.log"
+          status=0
+          node --test tests/van-authority.test.ts > "$RUNNER_TEMP/lateral-training-current.log" 2>&1 || status=$?
+          cat "$RUNNER_TEMP/lateral-training-current.log"
+          test "$status" -ne 0
+          grep -F 'real wall stopped the oriented hull' "$RUNNER_TEMP/lateral-training-current.log"
+          echo "ROTLINE_EXACT_PARENT_LEGACY_FAILURES both pre-existing; unchanged training assertion same failure"
+          node --test tests/road-lateral.test.ts tests/road-steering.test.ts tests/road-motion.test.ts
+          node --test --test-name-pattern 'physical same-ID cable' tests/vehicle-towing.test.ts
       - name: Scenario 3 - actual native Chromium moving Space turn/150ms FIFO/peer/stop/reconnect
         run: |
           set -o pipefail

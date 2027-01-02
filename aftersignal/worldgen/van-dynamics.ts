@@ -106,7 +106,7 @@ export function advanceVan(state:Position&VanMotion,input:XY,guard:VanGuard,maxS
    // Transform the actual velocity into the new body axes, then damp
    // its lateral component over this fixed dt. Keep longitudinal drive
    // and pad/fuel laws unchanged. No sideways acceleration from rest.
-   const k=gddLateralDamping(traction.terrain)*(explicitBrake&&Math.abs(current.wheelAngle)>.035&&Math.abs(metres)>1e-8?gddRearGrip:1)
+   const k=gddLateralDamping(traction.terrain)*(explicitBrake&&steer&&direction&&Math.abs(current.wheelAngle)>.035&&Math.abs(metres)>1e-8?gddRearGrip:1)
    const bound=gddSideLimit(speed),side=clamp((oldSide*Math.cos(delta)-(current.speed+speed)*.5*Math.sin(delta))*Math.exp(-k*dt),-bound,bound)
    current.sideSpeed=speed===0||Math.abs(side)<1e-10?0:side
    sideMetres=(oldSide+current.sideSpeed)*dt*.5
