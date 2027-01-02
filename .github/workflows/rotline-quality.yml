@@ -42,6 +42,15 @@ jobs:
           test -x "$WEBVIEW"
           git -C .. show fbe3683fe224bb7138a40b8d96851d2e2e51785e:aftersignal/infected/art.ts > infected/art-baseline-q11.ts
           trap 'rm -f infected/art-baseline-q11.ts' EXIT
+          cat >> infected/art-baseline-q11.ts <<'BASELINE_PROOF'
+          const baselineExpandedWidth=(cell+32)*density
+          const baselineExpanded=new OffscreenCanvas(baselineExpandedWidth,baselineExpandedWidth).getContext('2d',{willReadFrequently:true})!
+          export function previousUncroppedLimb(p:Pose){
+           baselineExpanded.reset();baselineExpanded.scale(density,density);baselineExpanded.translate(pivotX+16,pivotY+16);baselineExpanded.lineJoin='round';baselineExpanded.lineCap='round'
+           inkBody(baselineExpanded,p,joints(p))
+           return baselineExpanded.getImageData(0,0,baselineExpandedWidth,baselineExpandedWidth).data
+          }
+          BASELINE_PROOF
           ROTLINE_OSM_ENDPOINT=off node tools/test-wounded-limb-art.mjs | tee "${RUNNER_TEMP}/rotline-profile-wounded-limb-pixels.log"
       - name: Scenario 3 - actual native wounded arm, fall/crawl and real working-arm grasp
         run: |

@@ -10,8 +10,8 @@ await playtest({world,port:5487},async({open})=>{
  const view=await open('limb-pixel-proof',id,{enter:false})
  const result=await view.page.evaluate(async()=>{
   const {infectedRenderer,proveNativeLimbPose,activeSpriteEnvelope,proveActiveSpriteEnvelope}=await import('/infected/art.ts')
-  const {infectedRenderer:previousRenderer}=await import('/infected/art-baseline-q11.ts')
-  const proof=proveNativeLimbPose(),envelope=proveActiveSpriteEnvelope()
+  const {infectedRenderer:previousRenderer,previousUncroppedLimb}=await import('/infected/art-baseline-q11.ts')
+  const proof=proveNativeLimbPose(previousUncroppedLimb),envelope=proveActiveSpriteEnvelope()
   if(envelope.left<activeSpriteEnvelope.left||envelope.right>activeSpriteEnvelope.right||envelope.top<activeSpriteEnvelope.top||envelope.bottom>activeSpriteEnvelope.bottom)throw Error('existing actual viewport envelope invalid')
   const before=previousRenderer(true,true,true),after=infectedRenderer(true,true,true)
   const forms=['ordinary','fresh','limping','heavy','crawling','caller'],origins=['resident','shopper','medical','patient','technician','officer','visitor']
@@ -51,7 +51,7 @@ await playtest({world,port:5487},async({open})=>{
   return {proof,healthyPixels:healthy.n,healthyParts,corpsePixels:corpse.n,oldActive:before.activeStats(),newActive:after.activeStats(),oldCorpse:before.corpseStats(),newCorpse:after.corpseStats(),envelope}
  })
  console.log('ROTLINE_LIMB_NATIVE_PIXELS '+JSON.stringify(result))
- assert.equal(result.proof.arms,288);assert.equal(result.proof.legs,288);assert.equal(result.proof.phasePairs,3024);assert(result.proof.tileEdgeClear)
+ assert.equal(result.proof.arms,288);assert.equal(result.proof.legs,288);assert.equal(result.proof.phasePairs,3024);assert(result.proof.noNewOutsideInk)
  assert.equal(result.healthyParts,480);assert(result.healthyPixels>1e6&&result.corpsePixels>1e6)
  assert(result.newActive.cached<=256&&result.newActive.created<=256&&result.newCorpse.cached<=128)
 })

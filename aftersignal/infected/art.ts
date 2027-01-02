@@ -432,19 +432,39 @@ export function proveActiveSpriteEnvelope(){
 /** Bounded focused native proof for the new damaged-joint branches. Healthy
  * pixels and settled corpse parity against the previous source are checked
  * in the actual Chromium tool; this proves injured joint/cached phase rules. */
-export function proveNativeLimbPose(){
+export function proveNativeLimbPose(previousUncropped:(p:Pose)=>Uint8ClampedArray){
  const forms=Object.keys(style) as Form[],outfits:Mob['origin'][]=['resident','shopper','medical','patient','technician','officer','visitor']
  const rasters=[new OffscreenCanvas(cell*density,cell*density),new OffscreenCanvas(cell*density,cell*density)].map(c=>c.getContext('2d',{willReadFrequently:true})!)
+ const margin=16,expandedWidth=(cell+2*margin)*density
+ const expanded=new OffscreenCanvas(expandedWidth,expandedWidth).getContext('2d',{willReadFrequently:true})!
  const same=(a:Pair,b:Pair)=>Math.abs(a[0]-b[0])<1e-8&&Math.abs(a[1]-b[1])<1e-8
  const relative=(a:Pair,b:Pair):Pair=>[a[0]-b[0],a[1]-b[1]]
  const check=(ok:boolean,label:string)=>{if(!ok)throw Error('Native limb pose '+label)}
- let arms=0,legs=0,phasePairs=0,pixels=0,variant=0
+ let arms=0,legs=0,phasePairs=0,pixels=0,variant=0,inheritedEdges=0,outsidePixels=0
+ function uncropped(p:Pose){
+  expanded.reset();expanded.scale(density,density);expanded.translate(pivotX+margin,pivotY+margin);expanded.lineJoin='round';expanded.lineCap='round'
+  inkBody(expanded,p,joints(p))
+  return expanded.getImageData(0,0,expandedWidth,expandedWidth).data
+ }
  function raster(p:Pose,index:number){
   const g=rasters[index] as OffscreenCanvasRenderingContext2D&{reset:()=>void};g.reset();g.scale(density,density);g.translate(pivotX,pivotY);g.lineJoin='round';g.lineCap='round';inkBody(g,p,joints(p))
   const width=cell*density,data=g.getImageData(0,0,width,width).data
-  // The actual new art must remain within its existing tile; the unchanged
-  // head/call ring and shadow are already covered by the viewport envelope.
-  for(let n=0;n<width;n++)check(!data[n*4+3]&&!data[((width-1)*width+n)*4+3]&&!data[(n*width)*4+3]&&!data[(n*width+width-1)*4+3],'unexpected body tile edge')
+  // The original fixed bitmap can already touch its border during extreme
+  // healthy lunges. If a changed pose does, render an expanded native
+  // canvas and compare all pixels outside the old tile against the exact
+  // previous joint geometry. No new clipped alpha is allowed.
+  let edge=false
+  for(let n=0;n<width;n++)if(data[n*4+3]||data[((width-1)*width+n)*4+3]||data[(n*width)*4+3]||data[(n*width+width-1)*4+3]){edge=true;break}
+  if(edge){
+   inheritedEdges++
+   const original=previousUncropped(p),changed=uncropped(p),lo=margin*density,hi=lo+width
+   check(original.length===changed.length,'previous uncropped raster size')
+   for(let y=0;y<expandedWidth;y++)for(let x=0;x<expandedWidth;x++)if(x<lo||x>=hi||y<lo||y>=hi){
+    const i=(y*expandedWidth+x)*4+3
+    if(changed[i]>original[i])throw Error('New clipped limb alpha '+JSON.stringify({form:p.shape.form,dir:p.dir,ground:p.ground,wound:p.wound,phase:p.phase,reach:p.reach,call:p.call,x,y,old:original[i],now:changed[i]}))
+    outsidePixels++
+   }
+  }
   return new Uint32Array(data.buffer,data.byteOffset,data.byteLength/4)
  }
  for(const form of forms)for(let dir=0;dir<8;dir++)for(const ground of [0,2,4]){
@@ -468,5 +488,5 @@ export function proveNativeLimbPose(){
   }
   variant++
  }
- return {arms,legs,phasePairs,pixels,tileEdgeClear:true,healthyOpposite:true}
+ return {arms,legs,phasePairs,pixels,inheritedEdges,outsidePixels,noNewOutsideInk:true,healthyOpposite:true}
 }
