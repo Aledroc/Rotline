@@ -1,3 +1,4 @@
+import {crateDrop,crateGripReason,crateSide,gripCrate,nearCrateDrops,releaseCrateGrip} from '../inventory/crate-carry.ts'
 import {roadDiagnosticGroups,roadDiagnosticTitle,roadDiagnosticInspect,roadDiagnosticMeasure,roadDiagnosticSubject,roadDiagnosticTarget,roadDiagnosticOp,reserveRoadDiagnostic,bindRoadDiagnostic,finishRoadDiagnostic} from '../inventory/road-diagnostics.ts'
 import {roadElectricalPoint} from '../inventory/road-electrical-service.ts'
 import {towNear,towDetachReason} from '../worldgen/towing.ts'
@@ -474,9 +475,21 @@ function swapOfferOption(w:World,id:string,vehicle:string,from:number,seat:numbe
  const p=w.players[id],r=seatSwapFor(w,id),pick=choice(w,p,{id:'vehicle/seat-swap-offer/'+vehicle+'/'+revision+'/'+from+'/'+seat+'/'+occupant},label,q)
  return pick('seat-swap-offer-'+seat,'Предложить обмен · '+name+' · '+title,0,()=>offerSeatSwap(w,vehicle,id,from,occupant,seat,revision),{hands:0,manual:true,tool:from===0||seat===0?'Согласие 15 с · при обмене пуск −4% АКБ':'Согласие второго игрока · 15 с',reason:r?.kind==='offer'?'Сначала завершите запрос':seatSwapReason(w,vehicle,id,from,occupant,seat)||undefined})
 }
+function crateOptions(w:World,id:string){
+ const p=w.players[id],g=p.vital.crateGrip,list:Option[]=[]
+ if(g){const drop=crateDrop(w,g.root),pick=choice(w,p,{id:'workshop/crate-release/'+g.root+'/'+g.side},'Общий ящик · 65 л',drop??p)
+  return [pick('crate-release','Отпустить ящик',0,()=>releaseCrateGrip(w,id),{hands:0})]
+ }
+ for(const drop of nearCrateDrops(w,p)){const look=drop.crate;if(!look)continue
+  const side=crateSide(p,drop),rev=look.revision,pick=choice(w,p,{id:'workshop/crate/'+drop.id+'/'+rev+'/'+side},'Общий ящик · 65 л',drop)
+  list.push(pick('crate-grip','Взяться за торец ящика',0,()=>{const reason=gripCrate(w,id,drop.id,rev,side);if(reason)note(w,p,reason)},{hands:2,manual:true,tool:(look.massG/1000).toFixed(1)+' кг · на двоих · по '+(Math.ceil(look.massG/2)/1000).toFixed(1)+' кг',reason:crateGripReason(w,id,drop,side)||undefined}))
+ }
+ return list
+}
 export function roomOptions(w:World,id:string){
  const p=w.players[id]
  if(!p||!w.geo?.interiors||!p.online)return []
+ if(p.vital.crateGrip)return crateOptions(w,id)
  const road=roadSeat(w,id)
  if(road){
   const v=road.vehicle,from=road.seat,revision=v.revision,pick=choice(w,p,{id:'vehicle/road-seats/'+v.id+'/'+revision},'Места · '+roadVehicleLabel(v),v)
@@ -496,7 +509,7 @@ export function roomOptions(w:World,id:string){
  if(p.track)return [...roadDiagnosticOptions(w,id),...roadCargoOptions(w,id),...roadWindowOptions(w,id),...roadFrontGlassOptions(w,id),...roadRearGlassOptions(w,id),...roadHeadlightOptions(w,id),...vanHeadlightOptions(w,id),...vanLegacySpareOptions(w,id),...towRoomOptions(w,id),...roadLockOptions(w,id),...roadDoorOptions(w,id)]
  const f=floorAt(w,p)
  const list=f?nearbyFixtures(w,p).flatMap(v=>fixtureOptions(w,id,f,v)):[]
- list.push(...clinicOptions(w,id),...roadDiagnosticOptions(w,id),...roadCargoOptions(w,id),...roadWindowOptions(w,id),...roadFrontGlassOptions(w,id),...roadRearGlassOptions(w,id),...roadHeadlightOptions(w,id),...vanHeadlightOptions(w,id),...vanLegacySpareOptions(w,id),...towRoomOptions(w,id),...roadLockOptions(w,id),...roadDoorOptions(w,id))
+ list.push(...crateOptions(w,id),...clinicOptions(w,id),...roadDiagnosticOptions(w,id),...roadCargoOptions(w,id),...roadWindowOptions(w,id),...roadFrontGlassOptions(w,id),...roadRearGlassOptions(w,id),...roadHeadlightOptions(w,id),...vanHeadlightOptions(w,id),...vanLegacySpareOptions(w,id),...towRoomOptions(w,id),...roadLockOptions(w,id),...roadDoorOptions(w,id))
  const van=w.sites[1],pane=reachableVanWindow(w,id),locked=vanLocked(w),reach=vanLockReach(w,id)
  if(reach){
   const generation=lockGeneration(w),pick=choice(w,p,{id:'workshop/van-lock/'+generation},'Замки фургона',pane?vanWindowPoint(w,pane):van)
@@ -559,7 +572,7 @@ export function cancelRoomJob(w:World,p:Character,reason='Действие пр�
 }
 export function useRoom(w:World,id:string,intent:Intent){
  const p=w.players[id]
- if(!p?.online||p.job||p.push||p.swing||p.vital.job||p.vital.drag||p.packing||p.reloading||p.clearJam||p.wake||p.hp<=0)return false
+ if(!p?.online||p.job||p.push||p.swing||p.vital.job||p.vital.drag||p.vital.crateGrip&&intent.op!=='crate-release'||p.packing||p.reloading||p.clearJam||p.wake||p.hp<=0)return false
  readyActor(w,id)
  const option=match(w,id,intent)
  if(!option)return false

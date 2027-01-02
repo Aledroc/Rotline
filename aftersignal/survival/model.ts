@@ -1,3 +1,4 @@
+import type {CrateGrip} from '../inventory/crate-carry.ts'
 import type {Position} from '../worldgen/scene.ts'
 import type {PatientPose} from './care-session.ts'
 import type {CabinAidContext} from './cabin-aid.ts'
@@ -40,7 +41,7 @@ export type Syndrome={at:number,symptoms:number,end:number,strict:boolean,zone:n
 export type Vital={
  life:number,revision:number,wet:number,cold:number,heat?:number,falls:number,selfUsed:boolean,saved:boolean,neighbour:boolean,
  restAt?:number,away?:boolean,meal?:number,mealDay?:number,fastUntil?:number,
- pressure?:number,drag?:string,exposures:Episode[],syndrome?:Syndrome,
+ pressure?:number,drag?:string,crateGrip?:CrateGrip,exposures:Episode[],syndrome?:Syndrome,
  jumps:Record<string,number>,unsafeUntil:number,drain:number[],waterCost:number,lastSample:number,waterSampleTicks?:number,
  down?:Down,deceased?:string,job?:Treatment,deathReason?:string,lastHit?:number
 }
@@ -71,7 +72,7 @@ export function armPain(p:{body:Zone[]}){
  return Math.max(p.body[2].trauma,p.body[3].trauma,p.body[4].trauma,p.body[5].trauma)
 }
 export function freeHands(p:{body:Zone[],vital:Vital,carry:{hands:number}}){
- return Math.max(0,(p.vital.drag?0:p.vital.pressure!==undefined||armPain(p)>=70?1:2)-p.carry.hands)
+ return Math.max(0,(p.vital.drag||p.vital.crateGrip?0:p.vital.pressure!==undefined||armPain(p)>=70?1:2)-p.carry.hands)
 }
 export const awake=(p:{hp:number,wake:number,vital:Vital})=>p.hp>0&&!p.wake&&!p.vital.down&&!p.vital.deceased
 export const clamp=(n:number)=>Math.max(0,Math.min(100,n))

@@ -1,3 +1,4 @@
+import {crateDrop,crateRaised} from './inventory/crate-carry.ts'
 import {belted,beltedAt} from './worldgen/vehicle-belts.ts'
 import {towFor,towBody,towHitch} from './worldgen/tow-state.ts'
 import {liftedVehicle} from './worldgen/wheel-hardware-state.ts'
@@ -825,7 +826,7 @@ onkeydown=e=>{
  if(code==='KeyP'&&!bag)return
  if(code==='Escape'){
   if(aiming){aiming=false;send()}
-  if(w.players[id].job||w.players[id].packing||w.players[id].vehicleBeltWork||w.players[id].vital.job||w.players[id].vital.drag||w.players[id].weaponLoad||w.players[id].weaponCycle==='cycling'||w.players[id].weaponFault==='clearing')send('Escape')
+  if(w.players[id].job||w.players[id].packing||w.players[id].vehicleBeltWork||w.players[id].vital.job||w.players[id].vital.drag||w.players[id].vital.crateGrip||w.players[id].weaponLoad||w.players[id].weaponCycle==='cycling'||w.players[id].weaponFault==='clearing')send('Escape')
   actions.close();bag=false;showMap=showFloor=false
  }
  if(code==='KeyM'){
@@ -1279,7 +1280,7 @@ function drawFrame(updateHud:boolean){
   const near=roofDepth.mightOverlap({left:x-3*k,right:x+3*k,top:y-3*k,bottom:y+2*k})
   const projected=!near?undefined:drop.bedding&&bedding?boxRoofProjection(drop,drop.bedding.yaw,bedding.l+.08,bedding.b+.07,bedding.h+.10,xy):
    drop.tentYaw!==undefined?boxRoofProjection(drop,drop.tentYaw,tentL+.10,tentB+.08,tentHeight,xy):
-   drop.storage?.kind==='crate'?boxRoofProjection(drop,drop.storage.yaw,.41,.275,.415,xy):
+   drop.storage?.kind==='crate'?boxRoofProjection(drop,drop.storage.yaw,.41,.275,.415+crateRaised(drop),xy):
    drop.solar?boxRoofProjection(drop,drop.solar.yaw,solarArtBounds.halfLength,solarArtBounds.halfWidth,solarArtBounds.height,xy):
    drop.rainYaw!==undefined?boxRoofProjection(drop,drop.rainYaw,rain.halfLength,rain.halfWidth,rain.height,xy):
    drop.rain!==undefined?boxRoofProjection(drop,0,.18,.18,.255,xy):spriteRoofProjection(x,y,drop.cart?k*2:k*1.35)
@@ -1343,16 +1344,16 @@ function drawFrame(updateHud:boolean){
   if(resting){queue(resting,()=>{const paint=()=>paintBedSleeper(c,resting,xy,actor.profile.look,actor.clothing,w.t*.05);let hidden=false
    if(self)paint();else{const b=bedSpecs[resting.bedding.kind];hidden=roofDepth.draw(c,boxRoofProjection(resting,resting.bedding.yaw,b.l,b.b,b.h+.18,xy),paint)}
    if(!hidden&&(!self||keys.has('AltLeft')))label(x,y-k*.9,actor.profile.call+' · сон','#d3cba8')});return}
-  const turn=cameraTurn(m.yaw,angle,turns.get(key))
+  const carried=actor.vital.crateGrip&&crateDrop(w,actor.vital.crateGrip.root),face=carried?Math.atan2(carried.y-actor.y,carried.x-actor.x):m.yaw,turn=cameraTurn(face,angle,turns.get(key))
   turns.set(key,turn)
   const shove=actor.push,elapsed=shove?w.t-shove.start:0
   const thrust=shove?Math.max(0,elapsed<=4?elapsed/4:1-(elapsed-4)/(shove.duration-4)):0
   const swing=actor.swing,phase=swing?Math.max(0,w.t-swing.start):0
   const swingPose=swing?Math.max(0,Math.min(1,phase/swing.windup,(swing.duration-phase)/Math.max(1,swing.duration-swing.windup))):0
-  const hold=thrust?undefined:swing?.weaponDef??(actor.ammo?actor.carry.held?.startsWith('ranged_')?actor.carry.held:'ranged_01':actor.carry.held)
+  const hold=thrust||carried?undefined:swing?.weaponDef??(actor.ammo?actor.carry.held?.startsWith('ranged_')?actor.carry.held:'ranged_01':actor.carry.held)
   const body=(g:CanvasRenderingContext2D)=>paintPerson(g,x,y,k*1.225*1.75,actor.profile.look,actor.clothing,{
    turn,time:w.t*.05,step:m.step,walk:Math.min(1,m.pace/1.65),crouch:m.crouch,hold,
-   down:!!actor.vital.down,push:thrust,swing:swingPose,action:actor.job||actor.packing||actor.vital.job?1:0,hurt:health.privacy()?[]:actor.body.flatMap((b,i)=>b.loss>0?[i]:[])
+   down:!!actor.vital.down,push:thrust,swing:swingPose,action:actor.job||actor.packing||actor.vital.job||carried?1:0,hurt:health.privacy()?[]:actor.body.flatMap((b,i)=>b.loss>0?[i]:[])
   })
   addVehicleActorMask(vehicleActorLayers,actor,x,y,k*1.05,body)
   queue(actor,()=>{
@@ -1593,6 +1594,7 @@ function drawFrame(updateHud:boolean){
  if(p.carry?.held)status.push('В руках · '+title(p.carry.held)+' · '+p.carry.hands+'/2')
  if(p.carry?.support)status.push('Поддерживающая рука · '+title(p.carry.support))
  if(p.carry?.cart)status.push('Тележка · проход от 0,9 м')
+ if(p.vital.crateGrip)status.push(p.vital.crateGrip.paired?'Ящик вдвоём · '+(p.vital.crateGrip.shareG/1000).toFixed(1)+' кг на вас · E отпустить':'Держите торец · ждём второго игрока · E отпустить')
  if(p.notice&&p.notice.until>w.t)status.push(p.notice.text)
  if(status.length)$('taskInfo').append((f?'':'\n')+bindings.hints(status.join('\n')))
  const near=nearContext??readContext(),busy=p.job??p.packing??p.vital.job??p.vehicleBeltWork
