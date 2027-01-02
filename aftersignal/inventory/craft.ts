@@ -1,12 +1,13 @@
 import type {World} from '../sim.ts'
 import {repaired} from '../characters/work.ts'
-import {practice,workTime} from '../characters/growth.ts'
+import {level,practice,workTime} from '../characters/growth.ts'
 import {bin,consume,inside,item,move,rootOf,touch} from './ledger.ts'
 import {grant,rollDrops,wear} from './actors.ts'
 import {cookingHeat,drain,nourishment} from './care.ts'
 import {freshness} from './climate.ts'
+import {definition} from './catalog.ts'
 import type {Request,Root} from './model.ts'
-import {cartRecipe,recipeId,recipePreview,recipes,recipeStock,type CraftPart,type CraftPlan} from './recipes.ts'
+import {cartRecipe,recipeId,recipePreview,recipes,recipeStock,stewBatchId,stewBatchVegetableMl,type CraftPart,type CraftPlan} from './recipes.ts'
 import {sharedConstructionRecipe,sharedGroundMaterial} from './recipes.ts'
 import {freeRainTank,largeRainPlacement,validLargeRainPlacement,mountLargeRain} from './rain-collector.ts'
 import {buildStorage,findStoragePlacement,validStoragePlacement,storageReason} from './storage.ts'
@@ -30,7 +31,7 @@ export function prepareCraft(w:World,id:string,c:Request,roots:Root[],allowed:Se
  // revision/ownership check also rejects concurrent pickup or window work.
  const reserved=new Set(Object.entries(w.players).filter(([key])=>key!==id).flatMap(([,a])=>{const craft=a.packing?.craft;return craft&&sharedConstructionRecipe(craft.recipe)?[...craft.materials.map(x=>x.id),...(craft.recipe==='rainFrame'&&craft.target?[craft.target.id]:[])]:craft&&cartRecipe(craft.recipe)&&craft.target?[craft.target.id]:[]}))
  const stock=recipeStock(sources,sources.flatMap(b=>inside(s,b).filter(v=>allowed.has(v.id)&&!reserved.has(v.id))),own.map(b=>b.id))
- const preview=recipePreview(stock,r,p.carry.hands,recipes[r].target?selected.id:undefined,cookingHeat(w,id))
+ const preview=recipePreview(stock,r,p.carry.hands,recipes[r].target?selected.id:undefined,cookingHeat(w,id),level(p,recipes[r].skill))
  if(!preview.plan)return {code:preview.code}
  if(!recipes[r].target&&selected.id!==preview.plan.tool.id)return {code:'STALE_CONTAINER'}
  if(recipes[r].placement){
@@ -52,6 +53,7 @@ function proof(w:World,id:string,part:CraftPart,allowed:Set<string>,liquid=false
 }
 export function finishCraft(w:World,id:string,plan:CraftPlan,allowed:Set<string>){
  const s=w.store!,p=w.players[id],recipe=recipes[plan.recipe]
+ if(recipe.minSkill&&level(p,recipe.skill)<recipe.minSkill)return {code:'Нужна кулинария '+recipe.minSkill+' · у вас '+level(p,recipe.skill)}
  if(p.carry.hands>=2||(sharedConstructionRecipe(plan.recipe)||cartRecipe(plan.recipe))&&freeHands(p)<2)return {code:'NEED_HANDS'}
  if(recipe.placement&&(!plan.placement||plan.placement.kind!==recipe.placement||!validStoragePlacement(w,id,plan.placement)))return {code:storageReason(recipe.placement)}
  if(recipe.heat&&!cookingHeat(w,id))return {code:'Нужен очаг или питание базы'}
@@ -59,7 +61,14 @@ export function finishCraft(w:World,id:string,plan:CraftPlan,allowed:Set<string>
  const materials=plan.materials.map(part=>({part,v:proof(w,id,part,allowed,false,sharedGroundMaterial(plan.recipe,part.definitionId))})),water=(plan.liquids??[]).map(lot=>({lot,v:proof(w,id,lot.part,allowed,true)}))
  if(!tool||tool.durability<=0||materials.some(({v})=>!v||v.durability<=0)||plan.target&&!target)return {code:'STALE_CONTAINER'}
  if(water.some(({lot,v})=>!v?.fluid||v.fluid.ml<lot.ml||v.fluid.type!==lot.type||v.fluid.quality!==lot.quality||v.fluid.quality<80))return {code:'STALE_CONTAINER'}
- if(plan.recipe==='stew'&&materials.some(({v})=>v!.cooked||v!.meal||freshness(v!)==='spoiled'))return {code:'WARM'}
+ if((plan.recipe==='stew'||plan.recipe===stewBatchId)&&materials.some(({v})=>v!.cooked||v!.meal||freshness(v!)==='spoiled'))return {code:'WARM'}
+ if(plan.recipe===stewBatchId){
+  // The actual six detached portions and the 2L in the plan must fit the
+  // existing pot; no changed item/capacity or ingredient shortcut.
+  if(materials.some(({v})=>v!.preserved)||materials.reduce((n,x)=>n+x.part.count,0)!==6||
+    water.reduce((n,x)=>n+x.lot.ml,0)!==recipes.stewBatch.waterMl||
+    materials.reduce((n,x)=>n+definition(x.v!.definitionId).volumeMl*x.part.count,0)>stewBatchVegetableMl)return {code:'Овощи не помещаются · нужно до '+stewBatchVegetableMl+' мл'}
+ }
  if(plan.recipe==='jacket'&&(!target||target.durability>=(target.maxDurability??100)||s.roots[target.parent]?.kind==='body'))return {code:'NO_NEED'}
  if(plan.recipe==='receiver'&&(!target||target.durability>=(target.maxDurability??100)))return {code:'NO_NEED'}
  if(plan.recipe==='dryProduce'){
@@ -134,13 +143,13 @@ export function finishCraft(w:World,id:string,plan:CraftPlan,allowed:Set<string>
   practice(w,id,{skill:'cooking',op:'pack-ration',object:tool.id,source:'Походный набор'})
   return {code:'',id:tool.id,message:'Походный набор · 2 порции · та же банка'}
  }
- if(plan.recipe==='stew'){
-  // Existing food-size definition carries a distinct cooked dish variant.
-  // Every portion is a genuine physical stack entry using native eating,
-  // sharing, expiry, ownership, capacity and ledger consumption.
-  const output=grant(w,id,'fresh_01',4);output.cooked=true;output.meal='stew';output.tempC=65;output.warm=0;touch(s,output);wear(s,tool,.5);rollDrops(w)
-  practice(w,id,{skill:'cooking',op:'cook',object:output.id,source:'Овощная похлёбка'})
-  return {code:'',id:output.id,message:'Овощная похлёбка · 4 порции '+(rootOf(s,output).owner===id?'в личных вещах':'на земле у ног')}
+ if(plan.recipe==='stew'||plan.recipe===stewBatchId){
+  // Native exact same food per serving; the expert saves only elapsed heat
+  // time, not ingredients, utensil wear or fictional calories.
+  const servings=plan.recipe===stewBatchId?8:4
+  const output=grant(w,id,'fresh_01',servings);output.cooked=true;output.meal='stew';output.tempC=65;output.warm=0;touch(s,output);wear(s,tool,servings/8);rollDrops(w)
+  practice(w,id,{skill:'cooking',op:'cook',object:output.id,source:servings===8?'Большая похлёбка':'Овощная похлёбка'})
+  return {code:'',id:output.id,message:'Овощная похлёбка · '+servings+(servings===8?' порций ':' порции ')+(rootOf(s,output).owner===id?'в личных вещах':'на земле у ног')}
  }
  const output=grant(w,id,'home_03')
  practice(w,id,{skill:'repair',op:'sew',object:output.id,source:'Сшита штора'})
