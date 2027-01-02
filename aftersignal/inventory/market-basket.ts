@@ -1,3 +1,4 @@
+import {removeMarketHold} from './market-hold-state.ts'
 import type {World} from '../sim.ts'
 import type {Ledger,Request,Root,Thing} from './model.ts'
 import {market,marketPreview,marketStock} from './market.ts'
@@ -95,6 +96,9 @@ export function finishBasket(w:World,id:string,plan:BasketPlan){
   else if(old!==v&&old.rev!==v.rev)Object.assign(old,v)
  }
  s.rev=shadow.rev;s.serial=shadow.serial
+ // A full purchased leaf keeps its original ID, now in actual owned
+ // storage. Clear the durable hold only after the entire live commit.
+ for(const row of plan.rows)if(row.buy&&s.items[row.v.id]?.parent!==market)removeMarketHold(s,row.v.id)
  p.marketCredit=(p.marketCredit??0)-plan.net;m.cash+=plan.net;m.trades++
  practice(w,id,{skill:'trade',op:'caravan',object:String(m.arrival),source:plan.mixed?'Обмен с караваном':plan.buy?'Покупка у каравана':'Поставка каравану'})
  return {code:'',message:(plan.mixed?'Обменяно':plan.buy?'Куплено':'Продано')+' · позиций: '+plan.rows.length+' · '+(plan.mixed?(plan.net>0?'Доплата '+plan.value+' очк.':plan.net<0?'Получено '+plan.value+' очк.':'Без доплаты'):plan.value+' очк.')}

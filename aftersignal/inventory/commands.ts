@@ -35,11 +35,12 @@ import {cookingHeat} from './care.ts'
 import {collectRain} from './rain-collector.ts'
 import {bedFoldMs,bedAddMs,bedDetachMs} from './bedding.ts'
 import {tentFoldMs} from './tent.ts'
+import {marketHoldCheck,finishMarketHold} from './market.ts'
 import {prepareBasket,finishBasket} from './market-basket.ts'
 import {basketLimit,mixedOption} from './market-price.ts'
 
 const operations=new Set(['MoveItem','Split','Combine','Pour','UseItem','Drop','TakeAll','Search','Dismantle',
- 'Pin','Load','Unseal','Refill','Salvage','Retrieve','Trade','TradeBasket','Craft'])
+ 'Pin','Load','Unseal','Refill','Salvage','Retrieve','Trade','TradeBasket','MarketHold','Craft'])
 const stringId=(v:unknown)=>typeof v==='string'&&v.length>0&&v.length<=200
 const positive=(n:number)=>Number.isSafeInteger(n)&&n>=1
 const reference=(b:Revision)=>!!b&&stringId(b.id)&&Number.isSafeInteger(b.rev)&&b.rev>=0
@@ -55,6 +56,7 @@ export function validRequest(c:Request){
   return Array.isArray(rows)&&rows.length>=1&&rows.length<=basketLimit&&new Set(rows.map(r=>r?.itemId)).size===rows.length&&rows.every(r=>!!r&&reference(r.from)&&stringId(r.itemId)&&Number.isSafeInteger(r.itemRev)&&r.itemRev>=0&&positive(r.count)&&r.count<=100000)&&!c.to&&!c.other&&!c.count&&!c.itemId&&c.itemRev===undefined&&!c.point&&typeof c.option==='string'&&(mixedOption(c.option)||Number.isSafeInteger(Number(c.option))&&Number(c.option)>0)
  }
  if(c.basket!==undefined)return false
+ if(c.type==='MarketHold')return stringId(c.itemId)&&Number.isSafeInteger(c.itemRev)&&(c.option==='reserve'||c.option==='cancel')&&c.to===undefined&&c.other===undefined&&c.count===undefined&&c.point===undefined
  if(['Search','Dismantle','TakeAll'].includes(c.type))return true
  if(c.type==='Craft')return recipeId(c.option)&&stringId(c.itemId)&&Number.isSafeInteger(c.itemRev)&&!c.count&&!c.point&&(c.option===poweredCartRecipe?!!c.to&&!!c.other:!c.to&&!c.other)
  if(!c.itemId||c.type==='MoveItem'&&(!c.count||!c.to))return false
@@ -92,6 +94,7 @@ function check(w:World,id:string,c:Request,ctx:Context,basketCode?:string){
  const p=w.players[id],s=w.store!
  if(!p.online||p.wake||p.job||p.push||p.swing||p.vital.job||p.vital.drag||p.vital.crateGrip||p.reloading||p.clearJam||p.cycleWeapon||p.singleLoad||p.longReload||p.magPrep||p.hp<=0||inAnyVehicle(w,id)||ridingBicycle(w,id))return 'BUSY'
  if(c.type==='TradeBasket')return basketCode??prepareBasket(w,id,c,ctx.allowed).code
+ if(c.type==='MarketHold')return marketHoldCheck(w,id,c,ctx.allowed)
  if(c.type==='Craft')return '' // exact private materials and target are verified by the craft plan
  if(c.type==='Search'||c.type==='Dismantle'){
   if((w.geo?.changes[c.from.id]?.rev??s.roots[c.from.id]?.rev??0)!==c.from.rev)return 'STALE_CONTAINER'
@@ -161,6 +164,7 @@ function info(w:World,id:string,c:Request,ctx:Context){
   case 'Pour':return {ms:ms+Math.max(500,(c.count??1)*1.5),label:'Переливание'}
   case 'TakeAll':return {ms:400,label:'Забрать по очереди'}
   case 'TradeBasket':return {ms:400,label:'Подтверждённый обмен'}
+  case 'MarketHold':return {ms:400,label:c.option==='cancel'?'Снять бронь лота':'Забронировать лот'}
   case 'Salvage':return {ms:ms+2700,label:'Разобрать вещь'}
   case 'Split':return {ms:250,label:'Разделить'}
   case 'Combine':return {ms:250,label:'Соединить'}
@@ -269,6 +273,8 @@ export function advanceInventory(w:World,id:string,moving:boolean):Receipt|undef
  let result:{code:string,id?:string,message?:string}
  if(c.type==='TradeBasket'){
   result=basket?.plan?finishBasket(w,id,basket.plan):{code:'BAD_COMMAND'}
+ }else if(c.type==='MarketHold'){
+  result=finishMarketHold(w,id,c,ctx.allowed)
  }else if(c.type==='Craft'){
   result=q.craft?finishCraft(w,id,q.craft,ctx.allowed):{code:'BAD_COMMAND'}
  }else if(c.type==='Search'||c.type==='Dismantle'){
@@ -300,7 +306,7 @@ export function advanceInventory(w:World,id:string,moving:boolean):Receipt|undef
  }else result=perform(w,id,c,bin(s,c.from.id)!,item(s,c.itemId!)!)
  if(result.code)return stopInventory(w,id,result.code)
  updateCarry(w);refreshStorage(w)
- emit(w,{...onFoot(p),type:'use',action:q.craft?({boil:'boil',stew:'cook',stewBatch:'cook',reheatMeal:'cook',receiver:'repair',curtain:'sew',jacket:'sew',crate:'construct-crate',shelf:'construct-shelf',baseBoard:'construct-shelf',campStakes:'construct-shelf',rainTank:'construct-crate',rainFrame:'construct-crate',ration:'pack-ration',cartDonor:'dismantle',cartRepair:'repair',cartRepairPowered:'repair',dryProduce:'cook'}[q.craft.recipe]):sound,t:w.t,...(q.craft?{radius:recipes[q.craft.recipe].noise}:{})})
+ emit(w,{...onFoot(p),type:'use',action:q.craft?({boil:'boil',stew:'cook',stewBatch:'cook',reheatMeal:'cook',receiver:'repair',curtain:'sew',jacket:'sew',crate:'construct-crate',shelf:'construct-shelf',baseBoard:'construct-shelf',campStakes:'construct-shelf',rainTank:'construct-crate',rainFrame:'construct-crate',ration:'pack-ration',cartDonor:'dismantle',cartRepair:'repair',cartRepairPowered:'repair',dryProduce:'cook'}[q.craft.recipe]):c.type==='MarketHold'?'Trade':sound,t:w.t,...(q.craft?{radius:recipes[q.craft.recipe].noise}:{})})
  if(q.queue?.length){
   q.start=w.t;q.until=w.t+8;return
  }

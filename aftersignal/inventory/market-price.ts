@@ -8,7 +8,7 @@ export function cost(list:Valuation[],buyback=false){
  return buyback?Math.floor(total*.65):Math.round(total)
 }
 export type QuoteBasis={baseValue:number,stock:number,condition:number,relation:number,buy:boolean}
-export type MarketQuote=QuoteBasis & {value:number,blocked?:string}
+export type MarketQuote=QuoteBasis & {value:number,blocked?:string,holdUntil?:number,reserveUntil?:number,reserveReason?:string}
 /** Shared server/client display calculation, not authority. A sale changes
  * incoming stock by the chosen count; never multiply a rounded unit quote. */
 export function quoteAmount(basis:QuoteBasis,count:number){

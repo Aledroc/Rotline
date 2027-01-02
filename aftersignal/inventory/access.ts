@@ -98,7 +98,8 @@ export function view(w:World,id:string):InventoryView{
  })
  const trader=allowed.has(market)
  const stock=trader?marketStock(s):undefined
- const quotes=stock?Object.fromEntries(items.flatMap(v=>{const offer=marketPreview(s,id,s.items[v.id],stock);return offer?[[v.id,offer] as const]:[]})):undefined
+ const expert=level(p,'trade')>=7?{life:p.vital.life,credit:p.marketCredit??0}:undefined
+ const quotes=stock?Object.fromEntries(items.flatMap(v=>{const offer=marketPreview(s,id,s.items[v.id],stock,expert);return offer?[[v.id,offer] as const]:[]})):undefined
  const {packing:q}=p,roadService=roadElectricalServiceView(w,id)
  const sizes=Object.fromEntries([...roots,...items].map(row=>{
   const target=bin(s,row.id)!
