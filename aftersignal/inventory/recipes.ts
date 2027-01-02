@@ -8,10 +8,10 @@ import {cartId,cartWheel,cartFloor,cartDonor,cartRepairable,cartWheelImproves} f
 import {dryable,driedHours} from './preservation.ts'
 
 type Ingredient={id:string,count:number,alternatives?:readonly string[],label?:string,fresh?:boolean}
-type Recipe={name:string,purpose:string,description:string,material:readonly Ingredient[],tool:string,result:string,ms:number,noise:number,skill:'repair'|'cooking'|'electrical'|'building'|'mechanics',placement?:StorageKind,heat?:boolean,waterMl?:number,target?:'jacket'|'receiver'|'dirtyWater'|'cartDonor'|'cartRepair'|'dryProduce'|'rainFrame'}
+type Recipe={name:string,purpose:string,description:string,material:readonly Ingredient[],tool:string,result:string,ms:number,noise:number,skill:'repair'|'cooking'|'electrical'|'building'|'mechanics',placement?:StorageKind,heat?:boolean,waterMl?:number,minSkill?:number,target?:'jacket'|'receiver'|'dirtyWater'|'cartDonor'|'cartRepair'|'dryProduce'|'rainFrame'}
 /** Original GDD recipes (and the already existing water treatment), using
  * native Rotline stock, cooking and physical ledger. Fictional game values. */
-export const recipes:{curtain:Recipe,jacket:Recipe,boil:Recipe,stew:Recipe,receiver:Recipe,crate:Recipe,shelf:Recipe,ration:Recipe,cartDonor:Recipe,cartRepair:Recipe,dryProduce:Recipe,baseBoard:Recipe,rainTank:Recipe,rainFrame:Recipe}={
+export const recipes:{curtain:Recipe,jacket:Recipe,boil:Recipe,stew:Recipe,receiver:Recipe,crate:Recipe,shelf:Recipe,ration:Recipe,cartDonor:Recipe,cartRepair:Recipe,dryProduce:Recipe,baseBoard:Recipe,rainTank:Recipe,rainFrame:Recipe,stewBatch:Recipe}={
  curtain:{name:'Сшить штору',purpose:'Закрыть окно от света и обзора',description:'Получится настоящая штора. У окна выберите её в инвентаре и повесьте.',material:[{id:'salvage_01',count:3},{id:'salvage_02',count:1}],tool:'salvage_03',result:'home_03',ms:8000,noise:2,skill:'repair'},
  jacket:{name:'Починить куртку',purpose:'Сохранить одежду',description:'До +18% прочности, не выше предела ремонта. Выберите свою снятую куртку.',material:[{id:'salvage_01',count:1},{id:'salvage_02',count:1}],tool:'salvage_03',result:'wear_09',ms:7000,noise:2,skill:'repair',target:'jacket'},
  boil:{name:'Вскипятить воду',purpose:'Получить чистую воду',description:'Выберите свою ёмкость с технической водой. Игровое кипячение у очага меняет её качество, а не количество.',material:[],tool:'kitchen_11',result:'drink_01',ms:4000,noise:2,skill:'cooking',heat:true,target:'dirtyWater'},
@@ -25,9 +25,12 @@ export const recipes:{curtain:Recipe,jacket:Recipe,boil:Recipe,stew:Recipe,recei
  baseBoard:{name:'Собрать доску объявлений',purpose:'Постоянное убежище',description:'Одна обычная доска (можно рядом на полу), два гвоздя и молоток. Получится настоящая переносная доска объявлений; закрепите её в подходящем доме.',material:[{id:'build_01',count:1},{id:'build_06',count:2}],tool:'tools_01',result:'home_11',ms:7000,noise:8,skill:'building'},
  rainTank:{name:'Собрать бак 80 л',purpose:'Физический запас технической воды',description:'Два листа металла, трубка, прокладка, молоток. Получится пустой бак; оставьте его на земле для сборки дождесборника.',material:[{id:'build_04',count:2},{id:'salvage_13',count:1},{id:'salvage_14',count:1}],tool:'tools_01',result:'camp_15',ms:13000,noise:10,skill:'building'},
  rainFrame:{name:'Собрать дождесборник 2 м²',purpose:'Бак 80 л · обычный дождь',description:'Пустой бак 80 л на земле, две доски, брезент, сетка, четыре гвоздя и молоток. Поставится на свободной открытой площадке. Каркас навсегда остаётся с этим баком; можно сложить и перенести.',material:[{id:'build_01',count:2},{id:'build_13',count:1},{id:'build_05',count:1},{id:'build_06',count:4}],tool:'tools_01',result:'camp_15',ms:12000,noise:9,skill:'building',target:'rainFrame'},
- dryProduce:{name:'Высушить порцию',purpose:'Сухой запас · срок до '+driedHours+' ч',description:'Одна порция сырой моркови, томата, яблока или груши, исправная сковорода и действующее тепло. Игровой срок хранения возрастает с 96 до '+driedHours+' ч при обычной температуре; доля старения, масса, объём и сытость сохраняются.',material:[],tool:'kitchen_02',result:'fresh_07',ms:12000,noise:3,skill:'cooking',heat:true,target:'dryProduce'}
+ dryProduce:{name:'Высушить порцию',purpose:'Сухой запас · срок до '+driedHours+' ч',description:'Одна порция сырой моркови, томата, яблока или груши, исправная сковорода и действующее тепло. Игровой срок хранения возрастает с 96 до '+driedHours+' ч при обычной температуре; доля старения, масса, объём и сытость сохраняются.',material:[],tool:'kitchen_02',result:'fresh_07',ms:12000,noise:3,skill:'cooking',heat:true,target:'dryProduce'},
+ stewBatch:{name:'Большая похлёбка',purpose:'Кулинария 7 · 8 порций',description:'6 свежих овощей до 1,2 л, 2 л чистой воды и пустая кастрюля 3,2 л. Одна варка вместо двух — меньше времени у огня.',material:[{id:'fresh_01',alternatives:['fresh_02','fresh_03','fresh_04','fresh_05','fresh_06'],label:'Свежие овощи (компактные)',count:6,fresh:true}],tool:'kitchen_01',result:'fresh_01',ms:12000,noise:4,skill:'cooking',heat:true,waterMl:2000,minSkill:7}
 }
 export type RecipeId=keyof typeof recipes
+export const stewBatchId='stewBatch' as const
+export const stewBatchVegetableMl=definition(recipes.stewBatch.tool).liquidMl-recipes.stewBatch.waterMl!
 export const recipeId=(id:unknown):id is RecipeId=>typeof id==='string'&&Object.hasOwn(recipes,id)
 export type RecipeStock={item:Thing,root:Root,personal:boolean}
 export function recipeStock(roots:readonly Root[],items:readonly Thing[],personal:readonly string[]):RecipeStock[]{
@@ -56,7 +59,7 @@ export type CraftLiquid={part:CraftPart,ml:number,type:string,quality:number}
 export type CraftPlan={recipe:RecipeId,materials:CraftPart[],tool:CraftPart,target?:CraftPart,liquids?:CraftLiquid[],placement?:StoragePlacement,rain?:LargeRainPlacement}
 const part=(v:Thing,count=1):CraftPart=>({id:v.id,parent:v.parent,revision:v.rev,count,definitionId:v.definitionId})
 export const targetNames={rainFrame:'пустой бак 80 л на земле',jacket:'свою снятую изношенную куртку',receiver:'свой повреждённый приёмник',dirtyWater:'свою ёмкость с технической водой',cartDonor:'пустую донорскую тележку на земле (от 25%)',cartRepair:'изношенную тележку на земле',dryProduce:'свою пригодную сырую порцию (морковь, томат, яблоко, груша)'}
-export function recipePreview(stock:readonly RecipeStock[],id:RecipeId,hands:number,targetId?:string,heat=false){
+export function recipePreview(stock:readonly RecipeStock[],id:RecipeId,hands:number,targetId?:string,heat=false,skill=0){
  const r=recipes[id],tools=stock.filter(s=>s.item.definitionId===r.tool&&usable(s.item)&&!s.item.fluid),tool=tools.find(s=>s.personal)?.item
  const targets=r.target?stock.filter(s=>targetFor(s,r.target)&&s.item.id!==tool?.id).map(s=>s.item):[],target=targets.find(s=>s.id===targetId)
  const suitable=(v:Thing,need:Ingredient)=>material(v,need)&&(!(id==='cartRepair'&&need.id===cartWheel)||v.durability>=25&&(!target||cartWheelImproves(target,v)))
@@ -65,13 +68,21 @@ export function recipePreview(stock:readonly RecipeStock[],id:RecipeId,hands:num
   return {...need,personal:available.filter(v=>v.personal).reduce((n,v)=>n+v.item.count,0),nearby:available.filter(v=>!v.personal).reduce((n,v)=>n+v.item.count,0),ground:available.filter(v=>shared(v,need)).reduce((n,v)=>n+v.item.count,0)}
  })
  const missing=requirements.find(n=>n.personal+n.ground<n.count),water={personal:stock.filter(x=>x.personal).reduce((n,x)=>n+cleanWater(x.item),0),nearby:stock.filter(x=>!x.personal).reduce((n,x)=>n+cleanWater(x.item),0)}
+ // Reserve the smallest actual eligible servings first, in stable existing
+ // stock order on a tie. If these six do not fit, no other six can fit.
+ const batch=id===stewBatchId?stock.filter(x=>x.personal&&material(x.item,r.material[0])).sort((a,b)=>definition(a.item.definitionId).volumeMl-definition(b.item.definitionId).volumeMl):undefined
+ let batchVolume:number|undefined
+ if(batch){let left=r.material[0].count,total=0
+  for(const entry of batch){const count=Math.min(left,entry.item.count);total+=definition(entry.item.definitionId).volumeMl*count;left-=count;if(!left)break}
+  if(!left)batchVolume=total
+ }
  const code=(sharedConstructionRecipe(id)||cartRecipe(id))&&hands>0?'NEED_HANDS':undefined
- const error=code|| (hands>=2?'NEED_HANDS':r.target&&!target?'Выберите '+targetNames[r.target]:missing?'Не хватает: '+(missing.label??definition(missing.id).name)+(missing.nearby?' · возьмите из соседнего отделения':''):!tool?'Нужен инструмент: '+definition(r.tool).name+(id==='stew'||id==='boil'?' (пустой)':''):r.waterMl&&water.personal<r.waterMl?'Нужно '+r.waterMl+' мл чистой воды в личных ёмкостях':r.heat&&!heat?'Нужен очаг или питание базы':'')
+ const error=r.minSkill&&skill<r.minSkill?'Нужна кулинария '+r.minSkill+' · у вас '+skill:code|| (hands>=2?'NEED_HANDS':r.target&&!target?'Выберите '+targetNames[r.target]:missing?'Не хватает: '+(missing.label??definition(missing.id).name)+(missing.nearby?' · возьмите из соседнего отделения':''):!tool?'Нужен инструмент: '+definition(r.tool).name+(id==='stew'||id===stewBatchId||id==='boil'?' (пустой)':''):batchVolume!==undefined&&batchVolume>stewBatchVegetableMl?'Овощи не помещаются · нужно до '+stewBatchVegetableMl+' мл':r.waterMl&&water.personal<r.waterMl?'Нужно '+r.waterMl+' мл чистой воды в личных ёмкостях':r.heat&&!heat?'Нужен очаг или питание базы':'')
  let plan:CraftPlan|undefined
  if(!error&&tool){
   const materials:CraftPart[]=[]
   for(const need of requirements){let left:number=need.count
-   for(const s of stock)if(left&&(s.personal||shared(s,need))&&suitable(s.item,need)){
+   for(const s of batch??stock)if(left&&(s.personal||shared(s,need))&&suitable(s.item,need)){
     const n=Math.min(left,s.item.count);materials.push(part(s.item,n));left-=n
    }
   }
@@ -81,5 +92,5 @@ export function recipePreview(stock:readonly RecipeStock[],id:RecipeId,hands:num
   }
   plan={recipe:id,materials,tool:part(tool),...(target?{target:part(target)}:{}),...(liquids.length?{liquids}:{})}
  }
- return {id,requirements,tool,nearTool:tools.some(s=>!s.personal),targets,target,code:error,plan,water}
+ return {id,requirements,tool,nearTool:tools.some(s=>!s.personal),targets,target,code:error,plan,water,...(id===stewBatchId?{batchVolume}: {})}
 }
