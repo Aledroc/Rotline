@@ -11,12 +11,28 @@ import {footMotionSpeed,footSprintGate} from '../characters/foot-speed.ts'
 import type {MotionPoint} from './local-prediction.ts'
 import {continuousLead,type FootControl} from './continuous-prediction.ts'
 
+/** Only an already confirmed, uniquely linked physical dead remain may
+ * follow the local carrier presentation. The server attaches that same
+ * root to the actor coordinates each step. An unknown/foreign/transition
+ * record, a patient, a cart or a track must remain authority-only. */
+export function publicDragRemains(w:World,id:string){
+ const p=w.players[id],root=p?.vital.drag
+ if(!w.geo||!p||typeof root!=='string'||!root||p.track||p.carry.cart||inAnyVehicle(w,id)||!Array.isArray(w.dead))return
+ let found:World['dead'][number]|undefined
+ for(const body of w.dead)if(body.root===root||body.carrier===id){
+  if(found||body.root!==root||body.carrier!==id||body.down||body.converted||body.track||
+   typeof body.record!=='string'||!body.record||!Number.isFinite(body.x)||!Number.isFinite(body.y)||
+   body.x!==p.x||body.y!==p.y||(body.level??0)!==(p.level??0))return
+  found=body
+ }
+ return found
+}
 /** Eligibility uses only the actual published local actor and real loaded
  * collision geometry. No per-tick server grant or guessed inventory state. */
 export function publicFootEligible(w:World,id:string){
  const p=w.players[id],leg=p?Math.max(...p.body.slice(6).map(z=>z.trauma)):Infinity
  return !!(p&&p.online&&p.hp>1&&!p.vital.deceased&&!p.vital.down&&!p.wake&&!p.track&&!inAnyVehicle(w,id)&&
- !p.vital.drag&&p.vital.pressure===undefined&&!p.vital.syndrome&&!p.job&&!p.packing&&!p.vital.job&&!p.vehicleBeltWork&&
+ (!p.vital.drag||!!publicDragRemains(w,id))&&p.vital.pressure===undefined&&!p.vital.syndrome&&!p.job&&!p.packing&&!p.vital.job&&!p.vehicleBeltWork&&
  !p.reloading&&!p.weaponLoad&&p.weaponFault!=='clearing'&&p.weaponCycle!=='cycling'&&!p.push&&!p.swing&&
  (!p.carry.cart||!!w.geo&&(p.level??0)===0&&typeof p.carry.cartCondition==='number'&&Number.isFinite(p.carry.cartCondition)&&p.carry.cartCondition>=0&&p.carry.cartCondition<=100)&&p.water>0&&p.carry.comfortG>0&&Number.isFinite(p.food)&&Number.isFinite(leg)&&
  Number.isFinite(p.carry.massG)&&Number.isFinite(p.carry.comfortG)&&p.carry.massG>=0&&armPain(p)<70&&

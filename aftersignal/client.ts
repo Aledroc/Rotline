@@ -82,7 +82,7 @@ import {fieldCameraZoom} from './hud/field-camera-zoom.ts'
 import {localPrediction,type MotionGrant} from './network/local-prediction.ts'
 import {previewWalk} from './network/preview-walk.ts'
 import {continuousPrediction} from './network/continuous-prediction.ts'
-import {previewFoot,footCorrectionSafe,publicFootEligible,localFootKinematics,previewProceduralFoot,proceduralCorrectionSafe} from './network/preview-foot.ts'
+import {previewFoot,footCorrectionSafe,publicFootEligible,publicDragRemains,localFootKinematics,previewProceduralFoot,proceduralCorrectionSafe} from './network/preview-foot.ts'
 import {planMap,guideTo} from './interiors/map.ts'
 import {localNames} from './worldgen/scenario.ts'
 import {reloadLabel} from './reload.ts'
@@ -171,7 +171,7 @@ const columnsEnabled=presentationProfile.get('columns')==='1'&&!poseEnabled&&!fl
 const predictor=localPrediction(),immediate=continuousPrediction()
 const localPredictor=grantPrediction?predictor:immediate
 const steerArt=vehicleSteering(),treadArt=vehicleTreads()
-let motionSerial=0,localCartMode:string|undefined
+let motionSerial=0,localFootMode:string|undefined,localDragBody:World['dead'][number]|undefined
 let pictureAt=0,visualFrame=0,lastPaintAt=-Infinity,lastPaintCost=0,hudDirty=false,forcePaint=false,localVisualMotion:VisualMotion|undefined
 let shownOrigin:Point|undefined
 const clinicLook={...defaultLook,build:0,face:1,hair:3,beard:0,skin:3,hairColor:5,topColor:5,pantsColor:4}
@@ -211,12 +211,12 @@ function renderPoint(q:VisualPoint){
 function resetPresentation(){
  if(visualFrame)cancelAnimationFrame(visualFrame)
  fieldZoom.cancel()
- pendingHood=undefined;localCartMode=undefined;visualFrame=0;hudDirty=forcePaint=false;localVisualMotion=undefined;visuals.reset();infectedArt.reset();steerArt.reset();treadArt.reset();localPredictor.invalidate();routeFrame=undefined;shownOrigin=undefined;lastPaintAt=-Infinity
+ pendingHood=undefined;localFootMode=undefined;localDragBody=undefined;visualFrame=0;hudDirty=forcePaint=false;localVisualMotion=undefined;visuals.reset();infectedArt.reset();steerArt.reset();treadArt.reset();localPredictor.invalidate();routeFrame=undefined;shownOrigin=undefined;lastPaintAt=-Infinity
  visibleCache=new WeakMap()
 }
 function captureVisual(){
  const p=w.players[id],rad=Math.ceil((innerWidth+innerHeight*2)/zoom/4)+12
- const items:VisualEntity[]=[];visibleCache=new WeakMap()
+ const items:VisualEntity[]=[];localDragBody=undefined;visibleCache=new WeakMap()
  infectedArt.observeCorpses(corpseVisuals,w.t)
  infectedArt.observe(w.mobs,w.t)
  if(document.hidden||showMap){visuals.reset();steerArt.reset();treadArt.suspend(w.t);localPredictor.invalidate();return}
@@ -255,13 +255,14 @@ function captureVisual(){
   const authority={point:p,tick:w.t,ack:w.inputAck,serial:motionSerial,life:p.vital.life,topology}
   if(grantPrediction)predictor.accept(authority,w.motionGrant,capturedAt)
   else {
-   // Attach/drop, condition changes are new local mode
-   // boundaries. Do not replay old plain-foot/cart input through the new
-   // physical capsule or cart condition. Current load/speed remain authoritative.
-   const mode=p.carry.cart?'|cart:'+p.carry.cartCondition:''
-   if(localCartMode!==undefined&&localCartMode!==mode)immediate.suspend(capturedAt)
-   localCartMode=mode
-   immediate.accept({...authority,topology:topology+mode,eligible:(!w.geo||!!scene?.warm)&&publicFootEligible(w,id),motion:p.motion},capturedAt)
+   // Attach/drop and identity/condition changes fence old held input.
+   // The confirmed physical root, not a local guess, selects drag mode.
+   const mode=(p.carry.cart?'|cart:'+p.carry.cartCondition:'')+(p.vital.drag?'|drag:'+p.vital.drag:'')
+   if(localFootMode!==undefined&&localFootMode!==mode)immediate.suspend(capturedAt)
+   localFootMode=mode
+   const eligible=(!w.geo||!!scene?.warm)&&publicFootEligible(w,id)
+   if(eligible&&p.vital.drag)localDragBody=publicDragRemains(w,id)
+   immediate.accept({...authority,topology:topology+mode,eligible,motion:p.motion},capturedAt)
   }
  }
 }
@@ -1308,7 +1309,15 @@ function drawFrame(updateHud:boolean){
   const [x,y]=xy(p.mark.x,p.mark.y)
   glow(x,y,28,'#64e0c274');label(x,y-25,p.mark.label,'#99e4c4')
  }
- for(const b of [...w.dead,...Object.values(w.players).filter(a=>!a.online&&Object.values(a.bag).some(Boolean))])if(visible(w,p,b))roofDepth.draw(c,boxRoofProjection(b,0,.4,.36,.6,xy),()=>box(b.x,b.y,.4,.36,.6,'#c1a577','#765637','#927345'))
+ for(const b of [...w.dead,...Object.values(w.players).filter(a=>!a.online&&Object.values(a.bag).some(Boolean))])if(visible(w,p,b)){
+  // Existing remains art only, attached to this frame's own legal local
+  // carrier presentation. Actual body/root/visibility and all peer poses
+  // remain the confirmed world; no detached body can follow the client.
+  const carried=!!localVisualMotion&&b===localDragBody
+  const pose=carried?{...b,x:camera.x,y:camera.y}:b
+  const hidden=roofDepth.draw(c,boxRoofProjection(pose,0,.4,.36,.6,xy),()=>box(pose.x,pose.y,.4,.36,.6,'#c1a577','#765637','#927345'))
+  if(profile&&carried){performance.mark('rotline.localDragPose',{detail:{root:localDragBody!.root,x:pose.x,y:pose.y,authoritativeX:b.x,authoritativeY:b.y,tick:w.t,hidden}});if(performance.getEntriesByName('rotline.localDragPose').length>3000)performance.clearMarks('rotline.localDragPose')}
+ }
  // The remains are ground props, below every queued live actor/furniture.
  // They never enter Mob targeting, visual interpolation or collision data.
  for(const body of corpseVisuals)if(dist(p,body)<rad+2&&visualVisible(body)){
