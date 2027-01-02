@@ -276,7 +276,7 @@ function captureVisual(){
    const mode=(p.carry.cart?'|cart:'+p.carry.cartCondition:'')+(p.vital.drag?'|drag:'+p.vital.drag:'')
    if(localFootMode!==undefined&&localFootMode!==mode)immediate.suspend(capturedAt)
    localFootMode=mode
-   const eligible=(!w.geo||!!scene?.warm)&&publicFootEligible(w,id)
+   const eligible=(!w.geo||!!scene?.warm)&&publicFootEligible(w,id,scene)
    if(eligible&&p.vital.drag)localDragBody=publicDragRemains(w,id)
    immediate.accept({...authority,topology:topology+mode,eligible,motion:p.motion},capturedAt)
   }
@@ -1028,7 +1028,7 @@ function paintPresentation(updateHud:boolean){
    if(performance.getEntriesByName('rotline.predicted').length>3000)performance.clearMarks('rotline.predicted')
   }
   if(!grantPrediction&&predictionEnabled&&shownOrigin&&localVisualMotion){
-   performance.mark('rotline.localPose',{detail:{x:shownOrigin.x,y:shownOrigin.y,authoritativeX:p.x,authoritativeY:p.y,tick:w.t,ack:w.inputAck,seq:controlSeq,motion:localVisualMotion}})
+   performance.mark('rotline.localPose',{detail:{x:shownOrigin.x,y:shownOrigin.y,authoritativeX:p.x,authoritativeY:p.y,tick:w.t,ack:w.inputAck,seq:controlSeq,motion:localVisualMotion,track:p.track}})
    if(performance.getEntriesByName('rotline.localPose').length>3000)performance.clearMarks('rotline.localPose')
   }
   for(const name of ['rotline.draw',tag,'rotline.vehicleActorMask','rotline.occupiedVehicleGhost','rotline.districtPaint','rotline.dynamicPaint','rotline.environmentPaint'])if(performance.getEntriesByName(name).length>3000)performance.clearMeasures(name)

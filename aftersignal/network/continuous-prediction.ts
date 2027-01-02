@@ -16,7 +16,21 @@ const neutral:FootControl={x:0,y:0,run:false,slow:false,quiet:false}
 const moving=(d?:FootControl)=>!!(d&&(d.x||d.y))
 const same=(a?:FootControl,b?:FootControl)=>a===b||!!(a&&b&&a.x===b.x&&a.y===b.y&&a.run===b.run&&a.slow===b.slow&&a.quiet===b.quiet&&!!a.aiming===!!b.aiming)
 const distance=(a:MotionPoint,b:MotionPoint)=>Math.hypot(a.x-b.x,a.y-b.y)
-const pointCopy=(p:MotionPoint):MotionPoint=>({x:p.x,y:p.y,level:p.level,track:p.track})
+/** The continuous clock may follow a confirmed physical track, never infer
+ * one. The native preview additionally validates the actual lane geometry. */
+export function motionTrack(value:unknown):{lane:string,deck:number}|undefined{
+ if(!value||typeof value!=='object')return
+ const q=value as {lane?:unknown,deck?:unknown}
+ return typeof q.lane==='string'&&q.lane.length>0&&typeof q.deck==='number'&&Number.isSafeInteger(q.deck)&&q.deck!==0?{lane:q.lane,deck:q.deck}:undefined
+}
+const validSurface=(p:MotionPoint)=>!p.track||!!motionTrack(p.track)
+function sameSurface(a:MotionPoint,b:MotionPoint){
+ if((a.level??0)!==(b.level??0))return false
+ if(!a.track&&!b.track)return true
+ const x=motionTrack(a.track),y=motionTrack(b.track)
+ return !!x&&!!y&&x.lane===y.lane&&x.deck===y.deck
+}
+const pointCopy=(p:MotionPoint):MotionPoint=>({x:p.x,y:p.y,level:p.level,track:motionTrack(p.track)})
 const plain=(p:any):FootControl|undefined=>{
  if(!p||!Number.isFinite(p.x)||!Number.isFinite(p.y)||Math.abs(p.x)+Math.abs(p.y)>10000||p.resist||p.key)return
  return {x:p.x,y:p.y,run:!!p.run,slow:!!p.slow,quiet:!!p.quiet,aiming:!!p.aiming}
@@ -51,10 +65,10 @@ export function continuousPrediction(){
   lastAck=meta.ack!
   for(const q of queue)if(q.seq<=lastAck)ackControl=q.control??neutral
   queue=queue.filter(q=>q.seq>lastAck)
-  if(lastAck<fence||now<cooldown||!meta.eligible||meta.point.track||!Number.isSafeInteger(meta.point.level??0)||
+  if(lastAck<fence||now<cooldown||!meta.eligible||!validSurface(meta.point)||!Number.isSafeInteger(meta.point.level??0)||
     !Number.isFinite(meta.point.x)||!Number.isFinite(meta.point.y)||![yaw,step,pace,crouch].every(Number.isFinite)||queue.some(q=>!q.control)){invalidate();return}
   const continuous=!!prior&&meta.tick>prior.tick&&meta.serial===prior.serial&&meta.life===prior.life&&meta.topology===prior.topology&&
-   (meta.point.level??0)===(prior.point.level??0)&&!prior.point.track&&prior.eligible&&
+   sameSurface(meta.point,prior.point)&&prior.eligible&&
    distance(meta.point,prior.point)<=maxSpeed*(meta.tick-prior.tick)/20+.35
   if(!continuous){shown=undefined;shownAt=-Infinity;offset={x:0,y:0}}
   // Only replay unacknowledged control EDGES after the known authoritative
@@ -82,7 +96,7 @@ export function continuousPrediction(){
     const dt=Math.min(quantum,stop-b!.at)
     if(moving(b!.control)){
      const next=advance(b!.point,b!.control,dt)
-     if(!next||next.track||(next.level??0)!==(b!.meta.point.level??0)||distance(b!.meta.point,next)>continuousLead+.0001)return false
+     if(!next||!sameSurface(next,b!.meta.point)||distance(b!.meta.point,next)>continuousLead+.0001)return false
      const segment=distance(b!.point,next)
      if(segment>0)sprinted=next.sprint??segment/dt*1000>4.5
      moved+=segment;b!.point=pointCopy(next)
@@ -115,7 +129,7 @@ export function continuousPrediction(){
     // If the authority is now separated by real geometry, never lerp through
     // it. Prefer one legal local step, otherwise stop or reset to authority.
     const fallback=moving(held)&&elapsed>0?advance(shown,held!,Math.min(quantum,elapsed)):shown
-    if(fallback&&!fallback.track&&distance(b.meta.point,fallback)<=continuousLead&&guard(shown,fallback))next=fallback
+    if(fallback&&sameSurface(fallback,b.meta.point)&&distance(b.meta.point,fallback)<=continuousLead&&guard(shown,fallback))next=fallback
     else if(distance(b.meta.point,shown)<=continuousLead&&guard(shown,shown))next=shown
     else {invalidate();return}
    }

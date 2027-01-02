@@ -1,6 +1,8 @@
 import {clear,move,type World} from '../sim.ts'
 import type {GeoWorld,Scene,Position} from '../worldgen/scene.ts'
-import {traversable} from '../worldgen/scene.ts'
+import {onMap,traversable} from '../worldgen/scene.ts'
+import {nextSurface,trackedLane} from '../worldgen/transport.ts'
+import {distance2,fraction} from '../worldgen/shape.ts'
 import {inAnyVehicle} from '../worldgen/van-seats.ts'
 import {roadHullContains} from '../worldgen/road-vehicle-state.ts'
 import {roadDoorBlocksMove} from '../worldgen/road-door-geometry.ts'
@@ -9,7 +11,7 @@ import {around,cells,distance} from '../worldgen/spatial.ts'
 import {armPain} from '../survival/model.ts'
 import {footMotionSpeed,footSprintGate} from '../characters/foot-speed.ts'
 import type {MotionPoint} from './local-prediction.ts'
-import {continuousLead,type FootControl} from './continuous-prediction.ts'
+import {continuousLead,motionTrack,type FootControl} from './continuous-prediction.ts'
 
 /** Only an already confirmed, uniquely linked physical dead remain may
  * follow the local carrier presentation. The server attaches that same
@@ -29,9 +31,9 @@ export function publicDragRemains(w:World,id:string){
 }
 /** Eligibility uses only the actual published local actor and real loaded
  * collision geometry. No per-tick server grant or guessed inventory state. */
-export function publicFootEligible(w:World,id:string){
+export function publicFootEligible(w:World,id:string,scene?:Scene){
  const p=w.players[id],leg=p?Math.max(...p.body.slice(6).map(z=>z.trauma)):Infinity
- return !!(p&&p.online&&p.hp>1&&!p.vital.deceased&&!p.vital.down&&!p.wake&&!p.track&&!inAnyVehicle(w,id)&&
+ return !!(p&&p.online&&p.hp>1&&!p.vital.deceased&&!p.vital.down&&!p.wake&&(!p.track||!!scene&&!!w.geo&&!p.carry.cart&&!p.vital.drag&&!!bridgeInterior(scene,w,p))&&!inAnyVehicle(w,id)&&
  !p.vital.crateGrip&&(!p.vital.drag||!!publicDragRemains(w,id))&&p.vital.pressure===undefined&&!p.vital.syndrome&&!p.job&&!p.packing&&!p.vital.job&&!p.vehicleBeltWork&&
  !p.reloading&&!p.weaponLoad&&p.weaponFault!=='clearing'&&p.weaponCycle!=='cycling'&&!p.push&&!p.swing&&
  (!p.carry.cart||!!w.geo&&(p.level??0)===0&&typeof p.carry.cartCondition==='number'&&Number.isFinite(p.carry.cartCondition)&&p.carry.cartCondition>=0&&p.carry.cartCondition<=100)&&p.water>0&&p.carry.comfortG>0&&Number.isFinite(p.food)&&Number.isFinite(leg)&&
@@ -50,7 +52,54 @@ export const localFootSpeed=(w:World,id:string,control:FootControl)=>localFootKi
 function ready(scene:Scene,base:MotionPoint,q:MotionPoint,pad=.41){
  return !!scene.warm&&!q.track&&(q.level??0)===(base.level??0)&&distance(base,q)<=continuousLead+.0001&&cells(around(q,pad)).every(c=>scene.warm!.has(c))
 }
+/** A native deck receipt is authoritative. Only the interior of a real
+ * open pedestrian bridge (not a link/connector or tunnel) is predicted;
+ * actual boarding/exiting/switching tracks still belongs to the server.
+ * The native walk capsule is .32m and warm tile envelope .41m. */
+const bridgeEndGuard=.45
+function bridgeInterior(scene:Scene,w:GeoWorld,p:MotionPoint){
+ const track=motionTrack(p.track)
+ if(!track||!scene.warm||(p.level??0)!==0||!Number.isFinite(p.x)||!Number.isFinite(p.y))return
+ const lane=trackedLane(scene,{x:p.x,y:p.y,level:0,track})
+ if(!lane||!lane.bridge||lane.link||lane.tunnel||!lane.foot||lane.width<.64||
+   w.geo?.blocked?.includes(lane.id)||w.geo?.blocked?.includes(lane.way)||!onMap(scene,p,.41))return
+ const f=fraction(p,lane.a,lane.b),along=f*lane.meters
+ if(along<bridgeEndGuard||lane.meters-along<bridgeEndGuard||distance2(p,lane.a,lane.b)>(lane.width/2-.32)**2+1e-8)return
+ return lane
+}
+function bridgeReady(scene:Scene,w:GeoWorld,base:MotionPoint,q:MotionPoint){
+ const a=motionTrack(base.track),b=motionTrack(q.track)
+ return !!a&&!!b&&a.lane===b.lane&&a.deck===b.deck&&distance(base,q)<=continuousLead+.0001&&!!bridgeInterior(scene,w,q)
+}
+function previewBridge(scene:Scene,w:GeoWorld,base:MotionPoint,from:MotionPoint,control:FootControl,dt:number,speed:number){
+ if(!bridgeReady(scene,w,base,from))return
+ const track=motionTrack(from.track)!,next:Position={x:from.x,y:from.y,level:0,track}
+ // Native nextSurface/rail/axis fallback and vehicle/door collisions. The
+ // destination callback checks only the warmed tile envelope and lead;
+ // do not reject a legal native axis fallback just because the desired ray hit a rail.
+ moveInScene(scene,w,next,control,speed*dt*movementHz/1000,false,false,undefined,(q,pad)=>onMap(scene,q,pad)&&distance(base,q)<=continuousLead+.0001,movementHz)
+ // A valid but as-yet unconfirmed connector/exit is a local STOP, not a
+ // speculative track change or a snap back to an older server position.
+ return bridgeReady(scene,w,base,next)?next:{x:from.x,y:from.y,level:0,track}
+}
+function bridgeCorrectionSafe(scene:Scene,w:GeoWorld,base:MotionPoint,from:MotionPoint,to:MotionPoint){
+ if(!bridgeReady(scene,w,base,from)||!bridgeReady(scene,w,base,to))return false
+ const track=motionTrack(from.track)!,n=Math.max(1,Math.ceil(distance(from,to)/.08))
+ let prev:Position={x:from.x,y:from.y,level:0,track}
+ for(let i=1;i<=n;i++){
+  const q:Position={x:from.x+(to.x-from.x)*i/n,y:from.y+(to.y-from.y)*i/n,level:0,track}
+  const actual=nextSurface(scene,w,prev,q,false)
+  if(!actual||actual.lane!==track.lane||actual.deck!==track.deck||!bridgeReady(scene,w,base,q))return false
+  if(w.roadVehicles?.some(v=>roadHullContains(v,q,.32)&&(!roadHullContains(v,prev,.32)||distance(q,v)<=distance(prev,v))||roadDoorBlocksMove(v,prev,q,.32)))return false
+  prev=q
+ }
+ return true
+}
 export function previewFoot(scene:Scene,w:GeoWorld,base:MotionPoint,from:MotionPoint,control:FootControl,dt:number,speed:number,cart=false):MotionPoint|undefined{
+ if(base.track){
+  if(cart||!Number.isFinite(dt)||dt<0||dt>1000/movementHz||!Number.isFinite(speed)||speed<0||speed>runningSpeed)return
+  return previewBridge(scene,w,base,from,control,dt,speed)
+ }
  const warmPad=cart?.56:.41
  if(cart&&(base.level??0)!==0||!ready(scene,base,from,warmPad)||!Number.isFinite(dt)||dt<0||dt>1000/movementHz||!Number.isFinite(speed)||speed<0||speed>runningSpeed)return
  const p:Position={x:from.x,y:from.y,level:from.level??0},next={...p}
@@ -63,6 +112,7 @@ export function previewFoot(scene:Scene,w:GeoWorld,base:MotionPoint,from:MotionP
  return next
 }
 export function footCorrectionSafe(scene:Scene,w:GeoWorld,base:MotionPoint,from:MotionPoint,to:MotionPoint,cart=false){
+ if(base.track)return !cart&&bridgeCorrectionSafe(scene,w,base,from,to)
  if(cart&&(base.level??0)!==0||!ready(scene,base,to,cart?.56:.41)||from.track||(from.level??0)!==(to.level??0))return false
  const a:Position={x:from.x,y:from.y,level:from.level??0},b:Position={x:to.x,y:to.y,level:to.level??0}
  const radius=cart?.55:.32
