@@ -11,6 +11,8 @@ import {hear,loudness,type Arrival,type SoundStep} from '../sound/propagation.ts
 import type {Cue} from '../sound/events.ts'
 import {cancelStair,stairLanding} from './stairs.ts'
 import {nextSoundGoal,soundPortal} from './sound-route.ts'
+import {inAnyVehicle} from '../worldgen/van-seats.ts'
+import {aimViewRange,calmViewRange} from './view-cone.ts'
 
 export type Density='residential'|'commercial'|'transport'|'sparse'
 export type GroupGoal=Position & {until:number,gate?:string,seq?:number,nextLevel?:number,steps?:SoundStep[],finishPortal?:SoundStep}
@@ -84,6 +86,12 @@ export function preparePopulation(w:World){
 }
 
 type Observer={player:World['players'][string],radius:number}
+// Native living infected are never painted beyond their largest current
+// foot range, even at maximum zoom or during an aim/rotation transition.
+// 64m includes a generous margin over 42m + the 2.7m own display lead.
+// This is an activation-only guard; the larger legacy visibility,
+// deactivation, abstract travel and touched-room observation remain exact.
+const nativeFootActivationRadius=Math.max(64,Math.max(aimViewRange,calmViewRange)+16)
 function unseen(w:World,p:Position,observers:Observer[],mobs:Mob[]){
  if(!clear(w,p))return false
  if(mobs.some(m=>(m.level??0)===(p.level??0)&&dist(m,p)<.65))return false
@@ -537,6 +545,15 @@ export function populationStep(w:World,inputs?:Map<string,Input>){
  const groups=rankPopulationGroups(Object.values(population.groups).filter(g=>
   (active.has(g.cell)&&g.pending.length)||Object.values(g.pendingMembers??{}).some(m=>active.has(cellId(m))||nearScreen(m))||
   g.dormant.some(m=>active.has(cellId(m))||nearScreen(m))),players)
+ // Calculate only once per actual activation pass. Unknown/cabin/track
+ // observers retain their whole original conservative screen radius. The
+ // capability is captured from the current socket by the server, never
+ // inferred from a client-provided movement or view-radius number.
+ const activationObservers=groups.length?observers.map((observer,i)=>{
+  const [id,p]=connected[i]
+  return inputs?.get(id)?.nativeLivingView===true&&Number.isFinite(p.x)&&Number.isFinite(p.y)&&Number.isSafeInteger(p.level)&&!p.track&&!p.vital.down&&!p.wake&&!inAnyVehicle(w,id)?
+   {player:p,radius:nativeFootActivationRadius}:observer
+ }):observers
  const start=groups.length?(cursors.get(w)??0)%groups.length:0
  let examined=0
  for(let i=0;i<Math.min(groups.length,8);i++){
@@ -544,7 +561,7 @@ export function populationStep(w:World,inputs?:Map<string,Input>){
   examined++
   if(!allowance)break
    const index=group.dormant.findIndex(m=>
-    (active.has(cellId(m))||nearScreen(m))&&unseen(w,m,observers,w.mobs))
+    (active.has(cellId(m))||nearScreen(m))&&unseen(w,m,activationObservers,w.mobs))
    const dormant=index<0?undefined:group.dormant[index]
    if(dormant){
     applyGroupStimulus(w,group,dormant)
@@ -561,12 +578,12 @@ export function populationStep(w:World,inputs?:Map<string,Input>){
       // A checked room may contain a participant only after an actual entry,
       // and only while no later interaction or observation invalidates it.
       if(stamp&&(!plan||member.entry?.plan!==plan.id||member.entry.stamp!==stamp))continue
-      if(!unseen(w,member,observers,w.mobs))continue
+      if(!unseen(w,member,activationObservers,w.mobs))continue
       index=i;entry={point:{x:member.x,y:member.y,level:member.level??0},place:member.place};ownGoal=member.goal;break
      }
     }else{
      if(!active.has(group.cell)||underRelief(population,cellBounds(group.cell)))continue
-     index=0;entry=birth(w,group,group.pending[0],observers,w.mobs)
+     index=0;entry=birth(w,group,group.pending[0],activationObservers,w.mobs)
     }
     if(!entry||index<0)continue
     const slot=group.pending[index]
