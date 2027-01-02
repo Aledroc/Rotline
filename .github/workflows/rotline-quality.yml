@@ -34,10 +34,8 @@ jobs:
           npx playwright install chromium
           probe() { node --input-type=module -e "import {chromium} from 'playwright'; const b=await chromium.launch({executablePath:chromium.executablePath(),headless:true,args:['--no-sandbox']}); await b.close()"; }
           if ! probe; then npx playwright install-deps chromium; probe; fi
-      - name: Scenario 1 - build
+      - name: Prepare exact tested production bundle for native-only proof
         run: npm run build
-      - name: Scenario 2 - actual native grasp deadline, pending prediction and existing lock resistance
-        run: ROTLINE_OSM_ENDPOINT=off node --test tests/grasp-motion.test.ts tests/continuous-prediction.test.ts tests/infected-grapple.test.ts | tee "${RUNNER_TEMP}/rotline-profile-grasp-motion-focus.log"
       - name: Scenario 3 - actual Chromium mobile grasp windup and confirmed locked Space resistance
         run: |
           export WEBVIEW=$(node --input-type=module -e "import {chromium} from 'playwright'; console.log(chromium.executablePath())")

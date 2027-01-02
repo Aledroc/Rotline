@@ -13,9 +13,21 @@ await playtest({world:first.world,port:5498,production:true},async({open,read})=
   page.on('websocket',socket=>{if(new URL(socket.url()).pathname!=='/play')return;socket.on('framesent',({payload})=>{const p=JSON.parse(payload.toString());if(Number.isSafeInteger(p.inputSeq))wire.push(p)})})
   await page.addInitScript(()=>{
    const Native=WebSocket,send=Native.prototype.send
-   let hold=false,replaying=false,delayOn=false,pending=[],nextDue=0,serial=0
+   let hold=false,replaying=false,delayOn=false,pending=[],nextDue=0,serial=0,armed=true,stalledAt=NaN
    globalThis.graspDelay=on=>{delayOn=on}
-   globalThis.graspStall=()=>{hold=true;pending=[];return performance.now()}
+   globalThis.graspStalledAt=()=>stalledAt
+   // Arm before the actual game entry; a slow initial page wait must not
+   // consume the real .8s native windup. Hold *only* after the first real
+   // eligible Canvas observation, never synthesize an actor or a frame.
+   new PerformanceObserver(list=>{
+    if(!armed)return
+    for(const entry of list.getEntries()){
+     const m=entry.detail
+     if(entry.name==='rotline.ownGraspPose'&&m?.mode==='pending'&&m.predicted&&m.until-m.tick>=8){
+      armed=false;hold=true;delayOn=true;pending=[];stalledAt=performance.now();performance.clearMarks('rotline.ownGraspPose');break
+     }
+    }
+   }).observe({type:'mark'})
    globalThis.graspResume=()=>{hold=false;replaying=true;const ws=globalThis.graspSocket,messages=pending;pending=[];for(const data of messages)ws.dispatchEvent(new MessageEvent('message',{data}));replaying=false;return messages.length}
    window.WebSocket=class extends Native{
     constructor(url,...args){super(url,...args);if(new URL(String(url),location.href).pathname!=='/play')return
@@ -33,10 +45,9 @@ await playtest({world:first.world,port:5498,production:true},async({open,read})=
   })
  }})
  const page=a.page,kb=page.keyboard
- await page.bringToFront();await a.enter()
- await a.wait((_,w)=>{const g=mob(w,uid)?.grab;return g?.target===a.id&&g.locked===false&&g.windupUntil-w.t>=8},'actual fresh public mobile windup with real remaining ticks',700)
- await page.waitForFunction(()=>{const e=performance.getEntriesByName('rotline.ownGraspPose').at(-1)?.detail;return e?.mode==='pending'&&e.predicted&&e.until-e.tick>=8},undefined,{timeout:700})
- const start=await page.evaluate(()=>{globalThis.graspDelay(true);performance.clearMarks('rotline.ownGraspPose');return globalThis.graspStall()})
+ await page.bringToFront()
+ await Promise.all([a.enter(),page.waitForFunction(()=>Number.isFinite(globalThis.graspStalledAt()),undefined,{timeout:5000})])
+ const start=await page.evaluate(()=>globalThis.graspStalledAt())
  await kb.down('d')
  const before={...a.me}
  await page.waitForTimeout(95)
