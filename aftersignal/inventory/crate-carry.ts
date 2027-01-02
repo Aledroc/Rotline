@@ -23,7 +23,9 @@ type Projection={ids:Map<string,GroundItem>,cells:Map<string,Set<GroundItem>>}
 const pairs=new WeakMap<World,Map<string,Pair>>(),projected=new WeakMap<World,Projection>(),weights=new WeakMap<Root,{rev:number,g:number}>()
 const map=(w:World)=>{let m=pairs.get(w);if(!m){m=new Map();pairs.set(w,m)}return m}
 const index=(side:1|-1)=>side===-1?0:1
-export const crateRaised=(v:GroundItem)=>v.crate?.grips.every(Boolean) ? .30 : 0
+// Visual only: .36m box at .55m carry height puts its rim at .91m;
+// ground shadow and physical sweep/anchor are unchanged.
+export const crateRaised=(v:GroundItem)=>v.crate?.grips.every(Boolean) ? .55 : 0
 const onGround=(p:Position)=>!(p.level??0)&&!p.track
 const cell=(q:Position)=>Math.floor(q.x/2)+'/'+Math.floor(q.y/2)
 function insert(index:Projection,v:GroundItem){const k=cell(v),b=index.cells.get(k)??new Set<GroundItem>();b.add(v);index.cells.set(k,b)}
