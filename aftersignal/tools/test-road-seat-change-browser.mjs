@@ -8,7 +8,7 @@ import {distance} from '../tests/road-density-fixture.ts'
 import {playtest} from './playtest.mjs'
 const ids=Array.from({length:4},()=>randomUUID()),f=sedanFourFixture(ids),{world,v,route}=f,car=w=>w.roadVehicles.find(x=>x.id===v.id)
 world.players[ids[3]].online=false;const mounted=structuredClone(world.store.roadWindows[v.id].mounted),batteryId=roadElectricalPart(world.store,v,'battery').id
-const row=(p,seat)=>p.page.locator(`#actions button[data-choice*='"road-seat-${seat}"']`)
+const row=(p,seat)=>p.page.locator(`#actions button[data-choice*='"road-seat-${seat}"'],#actions button[data-choice*='"seat-swap-offer-${seat}"']`)
 async function menu(p,front=true){if(front)await p.page.bringToFront();await p.page.keyboard.press('z');await p.page.locator('#actions .context-list').waitFor()}
 async function close(p){if(await p.page.locator('#actions').isVisible()){await p.page.keyboard.press('Escape');await p.page.locator('#actions').waitFor({state:'hidden'})}}
 async function choose(p,seat){await menu(p);const b=row(p,seat);await b.waitFor();assert.equal(await b.getAttribute('aria-disabled'),'false',await b.textContent());await b.click();await p.wait((_,w)=>roadSeat(w,p.id)?.seat===seat,'actual selected native seat '+seat)}
@@ -18,7 +18,7 @@ await playtest({world,port:5487,production:true,viewport:{width:1280,height:720}
  const actors=[];for(let i=0;i<3;i++)actors.push(await open('road-seat-change-'+i,ids[i]));const [a,b,c]=actors
  for(const [i,p] of actors.entries()){await p.page.bringToFront();await p.page.locator('#use').filter({hasText:i===0?'Сесть за руль':i===1?'Сесть пассажиром':'место 3'}).waitFor();await p.page.keyboard.press('e');await p.wait((_,w)=>roadSeat(w,p.id)?.seat===i,'actual exterior seat '+i)}
  await a.wait((_,w)=>roadSeats(car(w)).slice(0,3).every((id,i)=>id===ids[i])&&roadCount(car(w))===3,'actual three peers and one free rear seat')
- await b.page.setViewportSize({width:800,height:600});await menu(b);for(const n of [0,1,2])assert.equal(await row(b,n).getAttribute('aria-disabled'),'true');assert.equal(await row(b,3).getAttribute('aria-disabled'),'false');assert.match(await row(b,0).textContent(),/Место занято/);assert.match(await row(b,1).textContent(),/Ваше место/);assert.match(await row(b,2).textContent(),/Место занято/);const bounds=await b.page.locator('#actions').boundingBox();assert.ok(bounds.x>=0&&bounds.y>=0&&bounds.x+bounds.width<=800.5&&bounds.y+bounds.height<=600.5);await b.shot('actual-road-seat-change-compact')
+ await b.page.setViewportSize({width:800,height:600});await menu(b);assert.equal(await row(b,1).getAttribute('aria-disabled'),'true');for(const n of [0,2])assert.equal(await row(b,n).getAttribute('aria-disabled'),'false');assert.equal(await row(b,3).getAttribute('aria-disabled'),'false');assert.match(await row(b,0).textContent(),/Предложить обмен/);assert.match(await row(b,1).textContent(),/Ваше место/);assert.match(await row(b,2).textContent(),/Предложить обмен/);const bounds=await b.page.locator('#actions').boundingBox();assert.ok(bounds.x>=0&&bounds.y>=0&&bounds.x+bounds.width<=800.5&&bounds.y+bounds.height<=600.5);await b.shot('actual-road-seat-change-compact')
  // Select the real free row but do not commit. The independent peer takes
  // it first; if OS focus closes the initial menu, explicitly reopen and
  // verify current occupied denial. Focused test separately exercises the
@@ -27,7 +27,7 @@ await playtest({world,port:5487,production:true,viewport:{width:1280,height:720}
  let staleUI='closed-on-blur';if(await b.page.locator('#actions').isVisible()){
   await b.page.locator('#actions .context-feedback').filter({hasText:'Объект изменился'}).waitFor();staleUI='actual-invalidated';await b.page.keyboard.press('Enter');assert.equal(roadSeat(b.world,b.id)?.seat,1);await b.shot('actual-road-seat-change-stale');await close(b)
  }
- await menu(b);assert.equal(await row(b,3).getAttribute('aria-disabled'),'true');assert.match(await row(b,3).textContent(),/Место занято/);assert.equal(await row(b,2).getAttribute('aria-disabled'),'false');await b.shot('actual-road-seat-change-peer-occupied');await close(b)
+ await menu(b);assert.equal(await row(b,3).getAttribute('aria-disabled'),'false');assert.match(await row(b,3).textContent(),/Предложить обмен/);assert.equal(await row(b,2).getAttribute('aria-disabled'),'false');await b.shot('actual-road-seat-change-peer-occupied');await close(b)
  // Same rear actor's actual own window now follows the new seat.
  await wheel(c,'road-glass-toggle');await a.wait((_,w)=>car(w).windows?.['1-right']?.open&&!car(w).windows?.['1-left']?.open,'real new rear right own pane')
  await wheel(b,'vehicle-belt');await b.wait(p=>p.vehicleBelt?.seat===1&&!p.vehicleBeltWork,'real front passenger restraint')

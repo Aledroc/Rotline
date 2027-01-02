@@ -205,7 +205,7 @@ w.lamps??=false
 w.region??=''
 checkLots(w)
 restoreInventory(w,legacySedans)
-delete w.fourthBed
+delete w.fourthBed;delete w.seatSwap
 prepareFourthBed(w)
 validateBaseClaimWorld(w,scene)
 validateWindowStocks(w)

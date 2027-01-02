@@ -27,7 +27,7 @@ await playtest({world,port:5385,production:true},async({open,read,restart})=>{
  await a.page.waitForTimeout(250);await a.shot('01-native-passengers')
  await a.page.keyboard.press('q');await a.page.waitForTimeout(200);await a.shot('02-cabin-front-angle');await a.page.keyboard.press('q');await a.page.waitForTimeout(200);await a.shot('02b-opposite-side')
  await b.page.bringToFront();await b.page.keyboard.press('z');await b.page.locator('#actions button').filter({hasText:'Водительское'}).waitFor()
- assert.ok(await b.page.locator('#actions button').filter({hasText:'Водительское'}).isDisabled());assert.ok(await b.page.locator('#actions button').filter({hasText:'Заднее'}).isDisabled())
+ assert.match(await b.page.locator('#actions button').filter({hasText:'Водительское'}).textContent(),/Предложить обмен/);assert.match(await b.page.locator('#actions button').filter({hasText:'Заднее'}).textContent(),/Предложить обмен/)
  await b.shot('03-seat-occupied');await b.page.keyboard.press('Escape')
  // Move on real terrain, all occupants stay in the hull.
  const start={...a.world.sites[1]}
@@ -47,5 +47,5 @@ await playtest({world,port:5385,production:true},async({open,read,restart})=>{
  await Promise.all([a.page,b.page,c.page].map(page=>page.goto('about:blank')));await restart()
  const d=await open('after-restart',ids[1]);await d.wait((p,w)=>!w.driver&&vanCount(w)===0&&w.sites[1].speed===0,'restart releases exact seats')
  assert.ok(distance(read().sites[1],parked)<.01);assert.ok(seatRevision(read())>=rev)
- console.log('Actual Chromium: physical side/door assignment including before driver, three occupants, native glazed silhouettes, occupied seats denied, actual drive, rear-side exit, Z swaps to empty seats and new driver, restart safely releases all.')
+ console.log('Actual Chromium: physical side/door assignment including before driver, three occupants, native glazed silhouettes, occupied seats require explicit consent, actual drive, rear-side exit, Z swaps to empty seats and new driver, restart safely releases all.')
 })

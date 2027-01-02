@@ -193,18 +193,32 @@ function releaseRoadDriver(w:World,v:RoadVehicle){
 /** A genuine free place inside the same stopped cabin, never a remote
  * seat claim or a swap with an occupied rider. Exact source and target
  * identities and the shared vehicle revision are checked on commit. */
-export function switchRoadSeatReason(w:World,id:string,v:RoadVehicle,from:number,target:number){
+function roadSeatMoveReason(w:World,id:string,v:RoadVehicle,from:number,target:number,occupied=false){
  const p=w.players[id],n=roadSeatCount(v)
  if(!w.geo||!w.roadVehicles?.includes(v)||!Number.isInteger(from)||from<0||from>=n||roadSeatOccupant(v,from)!==id||!p?.online||p.hp<=0||p.vital.down||p.vital.deceased||p.vital.drag||p.vital.job||p.wake||p.job||p.packing||p.reloading||p.clearJam||p.cycleWeapon||p.singleLoad||p.longReload||p.magPrep||p.push||p.swing||p.carry.cart)return 'Смена места недоступна'
  if(!Number.isInteger(target)||target<0||target>=n||target>=2&&(!Array.isArray(v.rearPassengers)||v.rearPassengers.length!==n-2))return 'Несуществующее место'
  if(from===target)return 'Ваше место'
- if(roadSeatOccupant(v,target))return 'Место занято'
+ if(!occupied&&roadSeatOccupant(v,target))return 'Место занято'
  if(!Number.isFinite(v.speed)||Math.abs(v.speed)>.05)return 'Дождитесь полной остановки'
  const belt=beltExitReason(w,id);if(belt)return belt
  if(v.locked)return 'Автомобиль заперт'
  if(towFollower(w,v.id))return 'Машина на буксире · отсоедините трос'
  if(liftedVehicle(w,v))return 'Машина на домкрате · завершите работу'
  return target===0?roadDriverStartReason(w,v):''
+}
+export function switchRoadSeatReason(w:World,id:string,v:RoadVehicle,from:number,target:number){return roadSeatMoveReason(w,id,v,from,target)}
+export function roadSeatSwapReason(w:World,v:RoadVehicle,a:string,from:number,b:string,to:number){
+ if(!a||!b||a===b||roadSeatOccupant(v,from)!==a||roadSeatOccupant(v,to)!==b)return 'Места изменились'
+ return roadSeatMoveReason(w,a,v,from,to,true)||roadSeatMoveReason(w,b,v,to,from,true)
+}
+/** Both actual riders already consented to the same current revision. Never
+ * clear the old driver before the real new driver's successful startup. */
+export function commitRoadSeatSwap(w:World,v:RoadVehicle,a:string,from:number,b:string,to:number,expected:number){
+ if(v.revision!==expected||roadSeatSwapReason(w,v,a,from,b,to))return false
+ if(from===0||to===0){if(!drawRoadStartup(w,v))return false;releaseRoadDriver(w,v);closeRoadCargo(w,v)}
+ parkRoad(v);setRoadSeat(v,from,b);setRoadSeat(v,to,a);v.revision++
+ for(const id of [a,b]){const p=w.players[id];Object.assign(p,position(v));p.aiming=false;p.motion.pace=0;p.motion.quiet=false}
+ return true
 }
 export function switchRoadSeat(w:World,id:string,v:RoadVehicle,from:number,target:number,expected:number){
  if(v.revision!==expected||switchRoadSeatReason(w,id,v,from,target))return false
