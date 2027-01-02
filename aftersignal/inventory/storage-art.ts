@@ -1,3 +1,4 @@
+import {paintNativeCrate} from './crate-art.ts'
 import {crateRaised} from './crate-carry.ts'
 import type {GroundItem} from './model.ts'
 /** World-metre furniture art in the native isometric scene; no floor icon
@@ -16,21 +17,7 @@ export function paintStorage(c:CanvasRenderingContext2D,v:GroundItem,xy:(x:numbe
  }
  c.save()
  if(s.kind==='crate'){
-  const l=.34,b=.205,h=.36
-  // Low shadow, lower body and open inner well. Real stock presence changes
-  // the well silhouette without leaking item identities to distant viewers.
-  poly('#17272470',[ground(-l-.06,-b-.06),ground(l+.07,-b-.03),ground(l+.07,b+.07),ground(-l-.03,b+.07)],'#17272444')
-  prism(0,0,l,b,0,h,['#69513b','#826344','#b09770'])
-  poly('#382e23',[point(-l+.045,-b+.04,h+.003),point(l-.045,-b+.04,h+.003),point(l-.045,b-.04,h+.003),point(-l+.045,b-.04,h+.003)])
-  if(s.filled){
-   prism(-.13,0,.10,.115,h-.06,h+.02,['#535e4e','#6a7860','#8d9675'])
-   prism(.12,.015,.10,.103,h-.055,h+.035,['#816e4e','#97815c','#c7b387'])
-  }
-  for(const y of [-b,b]){
-   prism(0,y,l,.025,h-.015,h+.018,['#705739','#8d6b47','#b99a69'])
-   for(const z of [.105,.23])stroke('#382e2388',point(-l,y,z),point(l,y,z))
-  }
-  for(const x of [-l,l])prism(x,0,.025,b,h-.015,h+.018,['#705739','#8d6b47','#b99a69'])
+  paintNativeCrate(c,point,ground,s.filled)
  }else if(s.kind==='board'){
   // Real wall bulletin board. Offset the existing wall-mount anchor back
   // toward its backing wall, with a slim framed cork face and pinned sheets.

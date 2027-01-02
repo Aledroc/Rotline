@@ -83,7 +83,7 @@ export type ItemWork={
  intent:Request,start:number,until:number,hp:number,origin:Position,label:string,craft?:CraftPlan,camp?:CampPlan,queue?:string[],moved?:number,target?:number
 }
 export type Carry={
- massG:number,comfortG:number,hands:number,cart?:boolean,cartCondition?:number,held?:string,support?:string,armor?:{index:number,value:number}[],
+ massG:number,comfortG:number,hands:number,cart?:boolean,cartCondition?:number,held?:string,heldCrateFilled?:true,support?:string,armor?:{index:number,value:number}[],
  packed?:boolean,vision?:number
 }
 export type Equipment={
