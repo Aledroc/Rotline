@@ -34,7 +34,9 @@ jobs:
           npx playwright install chromium
           probe() { node --input-type=module -e "import {chromium} from 'playwright'; const b=await chromium.launch({executablePath:chromium.executablePath(),headless:true,args:['--no-sandbox']}); await b.close()"; }
           if ! probe; then npx playwright install-deps chromium; probe; fi
-      # Exact build + actual raster green on 89f513f; physical focus green on ab07518, runtime unchanged.
+      # Exact typecheck/build + actual raster green on 89f513f; physical focus green on ab07518, runtime unchanged.
+      - name: Materialize exact production browser bundle (native prerequisite, no new test)
+        run: node assets.mjs && npx vite build && node tools/package-data.mjs
       - name: Scenario 3 - native two peers, physical board and wagon rear fold
         run: |
           export WEBVIEW=$(node --input-type=module -e "import {chromium} from 'playwright'; console.log(chromium.executablePath())")
