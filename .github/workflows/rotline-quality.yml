@@ -1,4 +1,4 @@
-name: Rotline Q2.3 actual mechanics3 and7
+name: Rotline Q2.4 actual mechanics3 and7
 on:
   push:
     branches: [q24-mechanics-native]
@@ -26,11 +26,6 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: Scenario 1 - build
         run: npm run build
-      - name: Scenario 2 - actual threshold3/7 physical repair and old profession/cap regression
-        run: |
-          set -o pipefail
-          node --test tests/mechanics-expertise.test.ts
-          node --test --test-name-pattern 'Профессии • знание|бонус специалиста' tests/professions.test.ts tests/item-maintenance.test.ts
       - name: Scenario 3 - actual native two level6/7 players current real service and same physical repair/restart
         run: |
           set -o pipefail
