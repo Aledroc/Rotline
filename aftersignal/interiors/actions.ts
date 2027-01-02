@@ -22,7 +22,7 @@ import {nearRoadVehicle,switchRoadSeat,switchRoadSeatReason} from '../worldgen/r
 import {reachableRoadWindow} from '../inventory/road-window-service.ts'
 import {roadWindowRead,roadWindowPoint,roadWindowLabel,damageRoadWindow,toggleRoadWindow} from '../worldgen/road-windows.ts'
 import {roadCargoKey,roadCargoPoint,closeRoadCargo,wagonFoldRead,wagonFoldReason,setWagonRearFold} from '../inventory/road-cargo.ts'
-import {nearRoadHull,roadSeat,roadSeatOccupant,roadVehicleLabel,roadPrototype} from '../worldgen/road-vehicle-state.ts'
+import {nearRoadHull,roadSeat,roadSeatOccupant,rescueSeatOccupied,roadVehicleLabel,roadPrototype} from '../worldgen/road-vehicle-state.ts'
 import {roadPumpReason,refuelParkedRoad} from '../inventory/fuel-station.ts'
 import {inVan,vanSeat,seatOccupant,seatRevision,vanSeatLabel,type VanSeat} from '../worldgen/van-seats.ts'
 import {switchVanSeat,switchVanSeatReason} from '../worldgen/van-control.ts'
@@ -48,7 +48,7 @@ import type {Fixture,Interior} from './model.ts'
 import {freeHands as clinicHands} from '../survival/model.ts'
 import {clinicKey,supplyKey,clinicCap,clinicSpeech,nearClinic,donateClinic,openClinic,type Supply} from '../community/clinic.ts'
 import {residentAt,residentKey,nearResident,talkResident} from '../community/resident.ts'
-import {rescueAt,fourthBedKey,nearFourthBed,fourthBedSpeech,followFourthBed,pauseFourthBed,rescueOptions,assignFourthBed,introduceFourthBed,rescueBedReserved,rescueWaterOffer,giveRescueWater} from '../community/fourth-bed.ts'
+import {rescueAt,fourthBedKey,nearFourthBed,fourthBedSpeech,followFourthBed,pauseFourthBed,rescueOptions,assignFourthBed,introduceFourthBed,rescueBedReserved,rescueWaterOffer,giveRescueWater,rescueTransportOffer,useRescueTransport} from '../community/fourth-bed.ts'
 import {bindWindowJob,finishWindowJob,reserveWindow,windowOp,windowReason,windowStrength,boltGain,boardRecovery} from './window-work.ts'
 import {kitchenStove,stoveTicks,stoveReason,stoveStatus,reserveStove,bindStoveJob,finishStove,extinguishStove} from '../inventory/stove.ts'
 import {ordinaryFridge,mountColdPower,switchColdPower,removeColdPower} from '../inventory/refrigerator.ts'
@@ -122,7 +122,7 @@ export function portalOptions(w:World,id:string,e:Piece){
   const open=isOpen(w,e)
   const key=lockFor(w,p,e)
   const resident=residentAt(w),rescue=rescueAt(w)??w.fourthBed
-  const canClose=doorwayFree(e,[...Object.values(w.players),...w.mobs,...(resident?[resident]:[]),...(rescue?[rescue]:[])])&&crateDoorwayFree(w,e)
+  const canClose=doorwayFree(e,[...Object.values(w.players),...w.mobs,...(resident?[resident]:[]),...(rescue&&rescue.phase!=='riding'?[rescue]:[])])&&crateDoorwayFree(w,e)
   const toggle=()=>{
    if(!e.interior&&!open){
     const plan=s.plans.get(e.owner)!
@@ -500,6 +500,7 @@ export function roomOptions(w:World,id:string){
   const v=road.vehicle,from=road.seat,revision=v.revision,pick=choice(w,p,{id:'vehicle/road-seats/'+v.id+'/'+revision},'Места · '+roadVehicleLabel(v),v)
   return [...swapOptions(w,id,v.id,v,roadVehicleLabel(v)),...roadPrototype(v.kind).seats.map((spec,seat)=>{
    const occupant=roadSeatOccupant(v,seat),title=seat===0?'Водительское':spec.center?'Переднее среднее':spec.row===0?'Переднее правое':('Ряд '+(spec.row+1)+' · '+(spec.windowSide===1?'слева':'справа')),name=occupant?w.players[occupant]?.profile.call??'Занято':v.rearFolded&&seat>=2?'Сложено':'Свободно'
+   if(rescueSeatOccupied(v,seat))return pick('road-seat-'+seat,title+' · '+(w.fourthBed?.ride?.vehicle===v.id&&w.fourthBed.ride.seat===seat||rescueAt(w)?.ride?.vehicle===v.id?'Искра':'Занято'),0,()=>{},{hands:0,manual:true,reason:'Место занято выжившим'})
    if(occupant&&occupant!==id)return swapOfferOption(w,id,v.id,from,seat,occupant,revision,title,name,'Места · '+roadVehicleLabel(v),v)
    return pick('road-seat-'+seat,title+' · '+name,0,()=>{if(!switchRoadSeat(w,id,v,from,seat,revision))note(w,p,'Место изменилось · выберите снова')},{hands:0,manual:true,reason:switchRoadSeatReason(w,id,v,from,seat)||undefined})
   }),...roadWindowOptions(w,id),...roadHeadlightOptions(w,id)]
@@ -562,6 +563,8 @@ export function roomOptions(w:World,id:string){
   if(r.phase==='escorting'&&(durableRescue?durableRescue.leader===id:w.fourthBed?.ownEscort)){const options=durableRescue?rescueOptions(w,id)!:{bedWhy:w.fourthBed?.bedWhy,neighbor:w.fourthBed?.neighbor,neighborWhy:w.fourthBed?.neighborWhy};list.push(pick('fourth-bed','Предложить свободную койку',0,()=>say(()=>assignFourthBed(w,id,rev)),{hands:0,manual:true,reason:options.bedWhy||undefined}));list.push(pick('fourth-neighbor','Передать Искру Льву',0,()=>say(()=>introduceFourthBed(w,id,rev)),{hands:0,manual:true,reason:options.neighbor?undefined:options.neighborWhy||'Сопроводите к настоящему Льву в мастерскую'}));list.push(pick('fourth-pause','Попросить подождать',0,()=>say(()=>pauseFourthBed(w,id,rev)),{hands:0,manual:true}))}
   if(r.phase==='to-bed'&&(durableRescue?w.store?.baseClaims?.[durableRescue.target!.board]?.owner===id:w.fourthBed?.canPause))list.push(pick('fourth-pause','Отменить назначение койки',0,()=>say(()=>pauseFourthBed(w,id,rev)),{hands:0,manual:true}))
  }
+ const transfer=durableRescue?rescueTransportOffer(w,id,durableRescue):w.fourthBed?.transport
+ if(transfer){const pick=choice(w,p,{id:transfer.subject},'Искра · микроавтобус',transfer.point),board=transfer.kind==='board';list.push(pick(board?'fourth-ride-board':'fourth-ride-exit',board?'Предложить Искре заднее место':'Помочь Искре выйти',0,()=>note(w,p,useRescueTransport(w,id,transfer.subject),8),{hands:0,manual:true,tool:'Правая раздвижная дверь · '+(transfer.seat>=2?'место '+(transfer.seat+1):'свободное заднее место'),reason:transfer.reason}))}
  const convoy=w.campaign.convoy?convoyRead(w,id):w.convoy
  if(convoy?.driver&&nearConvoyDriver(w,id,convoy.driver)){
   const talk=choice(w,p,{id:'convoy/v17/driver'},'Водитель V17 · Хромая колонна',convoy.driver)

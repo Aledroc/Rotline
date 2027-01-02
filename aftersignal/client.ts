@@ -275,7 +275,7 @@ function captureVisual(){
  const resident=residentAt(w)
  if(resident&&nearby(resident)&&visualVisible(resident))items.push({key:'resident:'+resident.home,entity:resident,
   kind:'walk',maxSpeed:residentSpeed,identity:resident.home,motion:resident.motion,allowExtra:false})
- const rescue=w.fourthBed;if(rescue&&nearby(rescue)&&visualVisible(rescue))items.push({key:'fourth-bed',entity:rescue,kind:'walk',maxSpeed:rescueSpeed,identity:'fourth-bed',motion:rescue.motion,allowExtra:false})
+ const rescue=w.fourthBed;if(rescue&&rescue.phase!=='riding'&&nearby(rescue)&&visualVisible(rescue))items.push({key:'fourth-bed',entity:rescue,kind:'walk',maxSpeed:rescueSpeed,identity:'fourth-bed',motion:rescue.motion,allowExtra:false})
  const van=w.sites[1];if(van&&(inVan(w,id)||nearby(van)))items.push({key:'van',entity:van,kind:'vehicle',local:w.driver===id,maxSpeed:vanClassSpec(w).speed,identity:w.driver,
   motion:{yaw:van.yaw??0,step:0,pace:Math.abs(van.speed??0),crouch:0}})
  for(const v of w.roadVehicles??[])if(roadSeat(w,id)?.vehicle===v||nearby(v))items.push({key:v.id,entity:v,kind:'vehicle',local:v.driver===id,maxSpeed:roadClassPrototype(w,v.kind).speed,identity:v.driver,motion:{yaw:v.yaw,step:0,pace:Math.abs(v.speed),crouch:0}})
@@ -1237,6 +1237,11 @@ function drawFrame(updateHud:boolean){
   const [vx,vy]=xy(x,y);c.save()
   const clipped=clipVehicleBehindExteriors(c,vehicleOccluders,xy,{x:vx,y:vy,frontDepth:xy(front.x,front.y)[1]},k)
   const occupants=Object.fromEntries(roadSeats(v).flatMap((key,seat)=>{const a=w.players[key];return a?.online&&!a.vital.deceased?[[seat,{look:a.profile.look,clothing:a.clothing,...(beltedAt(w,key,v.id,seat)?{belt:roadPrototype(v.kind).seats[seat].windowSide}:{})}]]:[]}))
+  const rescued=w.fourthBed
+  if(v.rescueSeat!==undefined&&rescued?.phase==='riding'&&rescued.ride?.vehicle===v.id&&rescued.ride.seat===v.rescueSeat&&sameDeck(v,rescued)&&visualVisible(rescued)){
+   occupants[v.rescueSeat]={look:rescueLook,clothing:rescueClothes}
+   if(profile){if(performance.getEntriesByName('rotline.rescueRide').length>3000)performance.clearMarks('rotline.rescueRide');performance.mark('rotline.rescueRide',{detail:{vehicle:v.id,seat:v.rescueSeat,tick:w.t}})}
+  }
   const patient=v.stretcherPatient?w.players[v.stretcherPatient]:undefined,stretcher=hasStretcherPatient(v)?{occupied:true as const,...(patient?.vital.down&&!patient.vital.deceased?{patient:{look:patient.profile.look,clothing:patient.clothing}}:{})}:undefined
   if(roadContext?.car===v&&localRoadPose)localRoadPainted=true
   vehicleActorArt.paint(c,localDepth,g=>paintRoadVehicle(g,vx,vy,k,angle,v.kind,{yaw,powered:roadRunning(v),condition:v.condition,bodyMudBand:v.bodyMudBand,cargoBlocked:v.cargoBlocked,rearFolded:!!v.rearFolded,cargoOpen:!!v.cargoOpen,serviceOpen:!!v.serviceOpen,wheelLooks:v.wheelLooks,radiatorFault:!!v.cooling?.radiatorFault,oilFilterFault:!!v.oil?.filterFault,windows:v.windows,frontGlass:v.frontGlass,rearGlass:v.rearGlass,headlights,openDoors:v.openDoors,steer:steerArt.look(v.id),occupants,stretcher}))
@@ -1544,7 +1549,7 @@ function drawFrame(updateHud:boolean){
   })
  }
  const rescue=w.fourthBed
- if(rescue&&dist(p,rescue)<rad&&visualVisible(rescue)){
+ if(rescue&&rescue.phase!=='riding'&&dist(p,rescue)<rad&&visualVisible(rescue)){
   const pose=renderPoint(rescue),m=pose.motion??rescue.motion,[x,y]=xy(pose.x,pose.y),turn=cameraTurn(m.yaw,angle,turns.get('fourth-bed'));turns.set('fourth-bed',turn)
   const body=(g:CanvasRenderingContext2D)=>paintPerson(g,x,y,k*1.225*1.75,rescueLook,rescueClothes,{turn,time:w.t*.05,step:m.step,walk:Math.min(1,m.pace/rescueSpeed),crouch:m.crouch})
   addVehicleActorMask(vehicleActorLayers,rescue,x,y,k*.9,body);queue(rescue,()=>{const hidden=roofDepth.draw(c,actorRoofProjection(x,y,k),()=>{oval(x,y,k*.7,k*.28,'#10191788');body(c)});if(!hidden&&(dist(p,rescue)<3.8||keys.has('AltLeft')))label(x,y-k*2.35,(rescue.found?'Искра':'Выживший')+' · '+rescueActivity(rescue),'#e1d3aa')})

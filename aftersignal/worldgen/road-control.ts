@@ -1,3 +1,4 @@
+import {followRescueTransport,validateRescueTransport} from '../community/fourth-bed.ts'
 import {roadClassPrototype,usesGddVehicleClasses,usesGddRoadFuel,type RoadPrototype} from './road-prototypes.ts'
 import {settleLegacyRoadFuel} from './road-vehicle-state.ts'
 import {followStretcher,stretcherReady,validateStretchers} from '../survival/stretcher.ts'
@@ -47,7 +48,7 @@ import {nextSurface,streetsOf} from './transport.ts'
 import {canAdvance,type RegionStream} from './sync.ts'
 import {advanceVan,normalizeYaw,vanFitsLane,vanPhysics,type VanPose} from './van-dynamics.ts'
 import {inAnyVehicle} from './van-seats.ts'
-import {hullOverlap,localVehiclePoint,nearRoadHull,roadBounds,roadCount,roadHullContains,roadRunning,roadSeat,roadVehicleLabel,roadVehicleNumber,roadVehicleLimit,sameDeck,roadPrototype,roadKinds,validRoadKind,roadSeats,roadSeatOccupant,roadSeatCount,setRoadSeat,type RoadVehicle,type RoadVehicleKind} from './road-vehicle-state.ts'
+import {hullOverlap,localVehiclePoint,nearRoadHull,roadBounds,roadCount,roadHullContains,roadRunning,roadSeat,roadVehicleLabel,roadVehicleNumber,roadVehicleLimit,sameDeck,roadPrototype,roadKinds,validRoadKind,roadSeats,roadSeatOccupant,roadSeatTaken,roadSeatCount,setRoadSeat,type RoadVehicle,type RoadVehicleKind} from './road-vehicle-state.ts'
 const radius=(v:RoadVehicle)=>Math.hypot(roadBounds(v).halfLength,roadBounds(v).halfWidth)+.09
 const position=(p:Position)=>({x:p.x,y:p.y,level:p.level??0,track:p.track?{...p.track}:undefined})
 const at=(q:RoadVehicle,x:number,y:number):Position=>({x:q.x+Math.cos(q.yaw)*x-Math.sin(q.yaw)*y,y:q.y+Math.sin(q.yaw)*x+Math.cos(q.yaw)*y,level:q.level??0,track:q.track})
@@ -71,7 +72,7 @@ export function roadDoorSeat(v:RoadVehicle,p:Position):number|undefined{
  // A centre bench position is reached by moving inside through the actual
  // outer seat (Z), never by climbing through a seated passenger at E.
  const candidates=roadDoorCandidates(v,p).filter(n=>!roadPrototype(v.kind).seats[n].center)
- return candidates.find(n=>!roadSeatOccupant(v,n))??candidates[0]
+ return candidates.find(n=>!roadSeatTaken(v,n))??candidates[0]
 }
 /** Game-density target, not a claim about a real city's vehicle count.
  * Count physical ground footprints rather than levels. Small rural maps
@@ -168,7 +169,7 @@ function boardingReason(w:World,id:string,v:RoadVehicle,seat:number|undefined){
  if(seat===undefined||roadDoorSeat(v,p)!==seat||!visible(w,p,v,false))return 'Подойдите к боковой двери нужного места'
  if(v.rearFolded&&seat>=2)return 'Задний ряд сложен · разложите через багажник'
  if(Math.abs(v.speed)>.05)return 'Дождитесь остановки машины'
- if(roadSeatOccupant(v,seat))return v.kind==='ambulance'&&seat===1&&!roadSeatOccupant(v,2)?'Переднее место занято · пассажир может пересесть на среднее через Z':'Это место занято'
+ if(roadSeatTaken(v,seat))return v.kind==='ambulance'&&seat===1&&!roadSeatOccupant(v,2)?'Переднее место занято · пассажир может пересесть на среднее через Z':'Это место занято'
  return seat===0?roadDriverStartReason(w,v):''
 }
 function roadDriverStartReason(w:World,v:RoadVehicle){
@@ -210,7 +211,7 @@ function roadSeatMoveReason(w:World,id:string,v:RoadVehicle,from:number,target:n
  if(!Number.isInteger(target)||target<0||target>=n||target>=2&&(!Array.isArray(v.rearPassengers)||v.rearPassengers.length!==n-2))return 'Несуществующее место'
  if(from===target)return 'Ваше место'
  if(v.rearFolded&&target>=2)return 'Задний ряд сложен · разложите через багажник'
- if(!occupied&&roadSeatOccupant(v,target))return 'Место занято'
+ if(!occupied&&roadSeatTaken(v,target))return 'Место занято'
  if(!Number.isFinite(v.speed)||Math.abs(v.speed)>.05)return 'Дождитесь полной остановки'
  const belt=beltExitReason(w,id);if(belt)return belt
  if(v.locked)return 'Автомобиль заперт'
@@ -257,12 +258,22 @@ export function roadExitPoint(w:World,id:string,forced=false){
  // exterior placement and never displaces a different occupant.
  const actual=spec.center&&!forced?[seats[1],seats[0]].filter(s=>!roadSeatOccupant(v,seats.indexOf(s))):[spec,...seats.filter(s=>s!==spec).sort((a,b)=>Number(b.side===side)-Number(a.side===side)||Math.abs(a.doorX-spec.doorX)-Math.abs(b.doorX-spec.doorX))],doors=[...new Map(actual.map(s=>[s.doorX+'/'+s.side,s])).values()]
  const candidates=doors.flatMap(s=>[0,.45,.90].map(extra=>[s.doorX,s.side*(d+extra)]))
+ return findRoadExitPoint(w,scene,id,v,candidates)
+}
+function findRoadExitPoint(w:World,scene:Scene,id:string,v:RoadVehicle,candidates:readonly (readonly number[])[]){
  for(const [x,y] of candidates){
   const q=at(v,x,y),track=nextSurface(scene,w,v,q)
   if(track===null||(track?.deck??0)!==(v.track?.deck??0))continue
   q.track=track
   if(onMap(scene,q,.41)&&traversable(scene,w,v,q,'walk')&&outsideClear(w,id,v,q))return q
  }
+}
+/** Same existing native exit capsule and physical rear slider only; no
+ * player is ignored in the clear destination check, no nose/roof fallback. */
+export function rescueRearExitPoint(w:World,v:RoadVehicle,seat:number){
+ const scene=sceneOf(w),spec=roadPrototype(v.kind).seats[seat]
+ if(!scene||v.kind!=='minibus'||v.track||v.level!==0||seat<2||!spec||spec.side!==-1)return
+ return findRoadExitPoint(w,scene,'',v,[0,.45,.90].map(extra=>[spec.doorX,spec.side*(roadBounds(v).halfWidth+.52+extra)]))
 }
 export function parkRoad(v:RoadVehicle){v.speed=0}
 export function leaveRoad(w:World,id:string,forced=false){
@@ -315,7 +326,7 @@ export function driveRoad(w:World,id:string,v:RoadVehicle,d:Point&{resist?:boole
   if(otherCableBlocks(w,v.id,checked,bounds)||tow&&!tow.step(from,checked))return stop()
   return {level:from.level??0,track}
  },tow?Math.min(limit,towSpeedCap):limit,hz,brake,energy=>wearRoadBrakes(w,v,energy),model.physics,handling,traction,!!d.resist,v.kind==='sedan')
- Object.assign(v,next);recordConvoyDrive(w,v,start,!!tow);if(tow)tow.finish(v.speed);Object.assign(p,position(v));if(v.stretcher)followStretcher(w,v)
+ Object.assign(v,next);recordConvoyDrive(w,v,start,!!tow);if(tow)tow.finish(v.speed);Object.assign(p,position(v));if(v.stretcher)followStretcher(w,v);if(v.rescueSeat!==undefined)followRescueTransport(w,v)
  for(let seat=1;seat<model.seats.length;seat++){const rider=roadSeatOccupant(v,seat);if(rider&&w.players[rider]?.online){const q=w.players[rider];Object.assign(q,position(v));q.motion.pace=0;q.aiming=false}}
  if(Math.abs(impact)>=3){impactRoadBody(w,v,impact,frontSolid);impactRoadExhaust(w,v,impact,rearSolid);impactCargoRear(w,v,impact,rearSolid);impactShocks(w,shocks,shockKey(v.id),impact,frontSolid,rearSolid);impactTyreCorners(w,scene,tyreImpact,v)}
  if(occupantLoss>6)impactOccupants(w,v,occupantLoss)
@@ -326,7 +337,7 @@ export function driveRoad(w:World,id:string,v:RoadVehicle,d:Point&{resist?:boole
 /** The save contains plain per-ID data. Legacy worlds have no array and
  * keep the original van only. A restart releases all operators and parks. */
 export function restoreRoadVehicles(w:World,scene?:Scene){
- if(w.roadVehicles===undefined){validateStretchers(w);return}
+ if(w.roadVehicles===undefined){validateStretchers(w);validateRescueTransport(w);return}
  if(!scene||!Array.isArray(w.roadVehicles)||w.roadVehicles.length>roadVehicleLimit)throw Error('Повреждены дорожные машины')
  const ids=new Set<string>(),actors=new Set<string>(),checked:RoadVehicle[]=[],legacySedans=new Set<string>(),legacyAmbulances=new Set<string>(),mappedClasses=usesGddVehicleClasses(w),oldClasses=mappedClasses&&w.store?.vehicleClassVersion===undefined
  for(const v of w.roadVehicles){
@@ -376,7 +387,7 @@ export function restoreRoadVehicles(w:World,scene?:Scene){
  // two-seat car before releasing actors or clearing their saved belt work.
  const folded=new Set(checked.filter(v=>v.rearFolded).map(v=>v.id))
  if(legacySedans.size||legacyAmbulances.size||folded.size)for(const p of Object.values(w.players))for(const b of [p.vehicleBelt,p.vehicleBeltWork])if(b&&(legacySedans.has(b.vehicle)||legacyAmbulances.has(b.vehicle)||folded.has(b.vehicle))&&b.seat!==0&&b.seat!==1)throw Error('Повреждены недоступные места автомобиля '+b.vehicle)
- validateStretchers(w)
+ validateStretchers(w);validateRescueTransport(w)
  for(const id of actors)leaveRoad(w,id,true)
  return legacySedans
 }
