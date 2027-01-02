@@ -1,3 +1,4 @@
+import {validateConvoy} from './community/convoy.ts'
 import {validateBaseClaimWorld} from './inventory/base-claim.ts'
 import {validateWindowStocks} from './interiors/window-stock.ts'
 import {towFollower} from './worldgen/tow-state.ts'
@@ -204,8 +205,9 @@ for(const id of [...passengers])if(id)leaveVan(w,id,true)
 w.lamps??=false
 w.region??=''
 checkLots(w)
+validateConvoy(w)
 restoreInventory(w,legacySedans)
-delete w.fourthBed;delete w.seatSwap
+delete w.fourthBed;delete w.seatSwap;delete w.convoy
 prepareFourthBed(w)
 validateBaseClaimWorld(w,scene)
 validateWindowStocks(w)

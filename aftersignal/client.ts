@@ -184,6 +184,7 @@ const clinicClothes={coat:'clinic_10',shirt:'wear_02',pants:'wear_12',feet:'guar
 const residentLook={...defaultLook,build:2,face:2,hair:0,beard:2,skin:2,hairColor:5,topColor:6,pantsColor:2}
 const residentClothes={coat:'wear_07',shirt:'wear_02',pants:'wear_12',feet:'guard_10'}
 const rescueLook={...defaultLook,build:1,face:1,hair:2,beard:0,skin:3,hairColor:2,topColor:4,pantsColor:4},rescueClothes={coat:'wear_06',shirt:'wear_03',pants:'wear_11',feet:'guard_10'}
+const convoyLook={...defaultLook,build:1,face:2,hair:1,beard:1,skin:2,hairColor:3,topColor:5,pantsColor:3},convoyClothes={coat:'wear_07',shirt:'wear_03',pants:'wear_12',feet:'guard_10'}
 let visibleCache=new WeakMap<object,boolean>()
 let shownInfectedYaw:number|undefined
 let routeFrame:{goal:ReturnType<typeof target>,names:ReturnType<typeof localNames>,f:ReturnType<typeof floorAt>,course:ReturnType<typeof guideTo>|undefined}|undefined
@@ -1452,6 +1453,12 @@ function drawFrame(updateHud:boolean){
   const pose=renderPoint(rescue),m=pose.motion??rescue.motion,[x,y]=xy(pose.x,pose.y),turn=cameraTurn(m.yaw,angle,turns.get('fourth-bed'));turns.set('fourth-bed',turn)
   const body=(g:CanvasRenderingContext2D)=>paintPerson(g,x,y,k*1.225*1.75,rescueLook,rescueClothes,{turn,time:w.t*.05,step:m.step,walk:Math.min(1,m.pace/rescueSpeed),crouch:m.crouch})
   addVehicleActorMask(vehicleActorLayers,rescue,x,y,k*.9,body);queue(rescue,()=>{const hidden=roofDepth.draw(c,actorRoofProjection(x,y,k),()=>{oval(x,y,k*.7,k*.28,'#10191788');body(c)});if(!hidden&&(dist(p,rescue)<3.8||keys.has('AltLeft')))label(x,y-k*2.35,(rescue.found?'Искра':'Выживший')+' · '+rescueActivity(rescue),'#e1d3aa')})
+ }
+ const trader=w.convoy?.driver
+ if(trader&&dist(p,trader)<rad&&visualVisible(trader)){
+  const [x,y]=xy(trader.x,trader.y),turn=cameraTurn(trader.yaw,angle,turns.get('convoy-driver'));turns.set('convoy-driver',turn)
+  const body=(g:CanvasRenderingContext2D)=>paintPerson(g,x,y,k*1.225*1.75,convoyLook,convoyClothes,{turn,time:w.t*.05,step:0,walk:0,crouch:0})
+  addVehicleActorMask(vehicleActorLayers,trader,x,y,k*.9,body);queue(trader,()=>{const hidden=roofDepth.draw(c,actorRoofProjection(x,y,k),()=>{oval(x,y,k*.7,k*.28,'#10191788');body(c)});if(profile&&!hidden){if(performance.getEntriesByName('rotline.convoyDriver').length>3000)performance.clearMarks('rotline.convoyDriver');performance.mark('rotline.convoyDriver',{detail:{x:trader.x,y:trader.y,tick:w.t}})}})
  }
  let activeEligible=0,activeOffscreen=0,drawnInfected=profile?[] as string[]:undefined
  // Scene projection uses actual backing pixels. If a browser/context ever
