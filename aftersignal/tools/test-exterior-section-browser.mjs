@@ -24,7 +24,7 @@ await playtest({world:low.world,port:5487,production:true},async({open})=>{
 // Same real 24-floor native landing, as a prior saved legal outdoor hero.
 // This narrower second scene proves actual entry/fresh frames/camera, not
 // the old failed prolonged highrise held-control ACK or a simulated range.
-const high=highSectionWorld()
+const high=await highSectionWorld()
 await playtest({world:high.world,port:5488,production:true},async({open})=>{
  const a=await open('q13-tower',ids[0],{enter:false}),p=a.page
  const preview=await p.request.get(new URL('/region-preview?region='+encodeURIComponent(high.world.region),p.url()).href,{timeout:65000});assert.equal(preview.status(),200);const data=await preview.json();assert.equal(data.header.kind,'osm');assert(!data.header.testFixture)

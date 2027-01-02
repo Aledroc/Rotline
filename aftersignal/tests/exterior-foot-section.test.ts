@@ -16,7 +16,7 @@ function actualLayers(scene:Scene,p:Position,k:number,quadrant:number){
   return {f,layers,old,xy,signs,cut:old?footSection(layers,p,0,signs):undefined}
  })
 }
-test('actual lower exterior mass for real old ghosts, opaque caps are only actual shared slab, ordinary opposite and parked presence',()=>{
+test('actual lower exterior mass for real old ghosts, opaque caps are only actual shared slab, ordinary opposite and parked presence',async()=>{
  const low=lowSectionWorld(),p=low.world.players[ids[0]],rows=actualLayers(low.scene,p,35,0),cut=rows.filter(v=>v.cut)
  assert(cut.length,'real prior Vaduz parked scene contains an actual old broad ghost');assert(cut.some(v=>v.cut!.local||v.cut!.omitted>0))
  // The actual parked mud location's blocking family is taller than three
@@ -33,7 +33,7 @@ test('actual lower exterior mass for real old ghosts, opaque caps are only actua
   }
  }
  assert(short?.cut&&short.storeys<=3,'actual distinct low OSM house, real legal approach and old ghost matched');assert(short.cut.local||short.cut.omitted>0)
- const high=highSectionWorld(),data=actualLayers(high.scene,high.anchor,21,0),towers=data.filter(v=>v.f.frontier-v.f.minimum+1===24&&v.cut?.omitted),before=JSON.stringify(towers.map(t=>t.f.plans))
+ const high=await highSectionWorld(),data=actualLayers(high.scene,high.anchor,21,0),towers=data.filter(v=>v.f.frontier-v.f.minimum+1===24&&v.cut?.omitted),before=JSON.stringify(towers.map(t=>t.f.plans))
  assert(towers.length,'same current actual 24-floor obstruction');for(const v of [...cut,...towers]){
   const f=v.cut!;assert(f.layers.length>0&&f.omitted===v.layers.length-f.layers.length);assert(f.layers.every(l=>l.plan.level<=f.cutAt));assert(f.layers.every(l=>v.layers.some(o=>o===l||o.plan===l.plan)))
   for(const l of f.layers){const cap=l.section??[],mask=sectionOccluder(l);assert.strictEqual(mask.plan,l.plan);assert.equal(mask.roofs.length,l.roofs.length+cap.length);assert(l.roofs.every((r,i)=>mask.roofs[i]===r));assert(cap.reduce((n,r)=>n+surface(r),0)+l.roofs.reduce((n,r)=>n+surface(r),0)<=surface(l.plan.shape)+1e-5);if(cap.length){assert.equal(l.plan.level,f.cutAt);assert(v.f.plans.some(p=>p.level===l.plan.level+1));assert.strictEqual(sectionSurface(l),sectionSurface(l),'immutable section cache')}}

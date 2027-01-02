@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import {district,spawnHero,move,type World} from '../sim.ts'
-import {buildScene} from '../worldgen/loader.ts'
+import {loadScene} from '../worldgen/loader.ts'
 import {landingAnchor} from '../worldgen/landing.ts'
 import {readyActor} from '../inventory/state.ts'
 import {bodyMudFixture} from './body-mud-fixture.ts'
@@ -11,8 +11,8 @@ export const krasnodar='osm-45.04,38.98~map',landing='osm/relation/13262376@0/0/
 // Same validated prior saved Vaduz parked vehicles/players as the genuine
 // mud scenario; no geometry or physical travel fabricated for the new art.
 export function lowSectionWorld(){return bodyMudFixture(ids)}
-export function highSectionWorld(){
- const scene=buildScene(krasnodar),world=district(krasnodar,scene),anchor=landingAnchor(scene,landing)
+export async function highSectionWorld(){
+ const scene=await loadScene(krasnodar),world=district(krasnodar,scene),anchor=landingAnchor(scene,landing)
  assert(anchor&&scene.map.header.kind==='osm'&&!scene.map.header.testFixture,'actual bundled OSM same earlier native landing')
  world.mobs=[];world.t=18000;delete world.settlement.day
  world.players[ids[0]]=spawnHero(world,'mechanic',0);readyActor(world,ids[0]);Object.assign(world.players[ids[0]],anchor,{track:undefined});assert(!planAt(scene,world.players[ids[0]]))
