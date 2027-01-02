@@ -1,3 +1,5 @@
+import {advanceBodyMud,validBodyMud} from './vehicle-mud.ts'
+import {conditions} from '../survival/conditions.ts'
 import {recordRoadPreview,wantsRoadPreview} from '../network/road-driver-basis.ts'
 import {recordConvoyDrive} from '../community/convoy.ts'
 import {impactCargoRear} from '../inventory/cargo-damage.ts'
@@ -297,7 +299,7 @@ export function driveRoad(w:World,id:string,v:RoadVehicle,d:Point&{resist?:boole
  for(let seat=1;seat<model.seats.length;seat++){const rider=roadSeatOccupant(v,seat);if(rider&&w.players[rider]?.online){const q=w.players[rider];Object.assign(q,position(v));q.motion.pace=0;q.aiming=false}}
  if(Math.abs(impact)>=3){impactRoadBody(w,v,impact,frontSolid);impactRoadExhaust(w,v,impact,rearSolid);impactCargoRear(w,v,impact,rearSolid);impactShocks(w,shocks,shockKey(v.id),impact,frontSolid,rearSolid);impactTyreCorners(w,scene,tyreImpact,v)}
  if(occupantLoss>6)impactOccupants(w,v,occupantLoss)
- const meters=Math.hypot(v.x-start.x,v.y-start.y);accumulateRoadWheelWear(w,v,meters);accumulateShockTravel(w,v,shocks,shockKey(v.id),meters,rough,load,id);stressWornTyres(w,scene,v,meters,v);wearFlatHardware(w,v,meters,v)
+ const meters=Math.hypot(v.x-start.x,v.y-start.y);if(meters>0&&!tow&&start.level===0&&!start.track&&v.level===0&&!v.track)advanceBodyMud(v,meters,traction,conditions(w),true);accumulateRoadWheelWear(w,v,meters);accumulateShockTravel(w,v,shocks,shockKey(v.id),meters,rough,load,id);stressWornTyres(w,scene,v,meters,v);wearFlatHardware(w,v,meters,v)
  const remainder=v.fuelRemainder??0,idle=model.idleMl/hz,travel=meters*model.travelMl*payloadFuel(load),use=air?remainder+(idle+travel)*intakeFuel(air):remainder+idle+travel,amount=Math.floor(use)
  v.fuelRemainder=use-amount;v.fuelMl=Math.max(0,v.fuelMl-amount)
  if(!v.fuelMl||!v.condition){parkRoad(v);if(!v.fuelMl)v.fuelRemainder=0}
@@ -323,6 +325,7 @@ export function restoreRoadVehicles(w:World,scene?:Scene){
   if(typeof v.id!=='string'||!new RegExp('^road/'+v.kind+'/[1-9][0-9]?$').test(v.id)||ids.has(v.id)||![v.x,v.y,v.yaw,v.speed,v.condition,v.fuelMl,v.revision].every(Number.isFinite)||!onMap(scene,v,radius(v))||v.level!==0||!Number.isSafeInteger(v.revision)||v.revision<0||!Number.isInteger(v.condition)||v.condition<0||v.condition>100||!Number.isInteger(v.fuelMl)||v.fuelMl<0||v.fuelMl>model.tank||v.fuelRemainder!==undefined&&(!Number.isFinite(v.fuelRemainder)||v.fuelRemainder<0||v.fuelRemainder>=1)||v.feedLocked!==undefined&&v.feedLocked!==true||v.electricalLocked!==undefined&&v.electricalLocked!==true||v.heatLocked!==undefined&&v.heatLocked!==true||v.oilLocked!==undefined&&v.oilLocked!==true||typeof v.driver!=='string'||typeof v.passenger!=='string'||rear>0&&(!Array.isArray(v.rearPassengers)||v.rearPassengers.length!==rear||!v.rearPassengers.every(id=>typeof id==='string'))||rear===0&&v.rearPassengers!==undefined)throw Error('Повреждён транспорт '+v.id)
   if(v.rearFolded&&v.rearPassengers?.some(Boolean))throw Error('Пассажиры в сложенном ряду '+v.id)
   if(!validFuelLine(v.fuelLine))throw Error('Некорректная топливная линия '+v.id)
+  if(!validBodyMud(v.bodyMud))throw Error('Некорректная грязь кузова '+v.id)
   if(w.store&&liftedVehicle(w,v)&&(roadCount(v)||Math.abs(v.speed)>.05))throw Error('Автомобиль на домкрате не может двигаться '+v.id)
   if(!validRoadDoorState(v))throw Error('Повреждены боковые двери '+v.id)
   if(towFollower(w,v.id)&&roadCount(v))throw Error('Пассажиры в буксируемой машине '+v.id)
@@ -332,7 +335,7 @@ export function restoreRoadVehicles(w:World,scene?:Scene){
   if(v.track){const lane=streetsOf(scene).byLane.get(v.track.lane);if(!lane||!Number.isFinite(v.track.deck)||!vanFitsLane(v,lane,model.physics))throw Error('Повреждён уровень автомобиля')}
   else if(carObstruction(scene,v,{x:Math.cos(v.yaw),y:Math.sin(v.yaw)},roadBounds(v).halfLength,roadBounds(v).halfWidth))throw Error('Автомобиль внутри препятствия')
   if(hullOverlap(v,bounds,w.sites[1],vanPhysics)||checked.some(a=>hullOverlap(v,bounds,a,roadBounds(a))))throw Error('Перекрываются сохранённые автомобили')
-  checked.push(v);ids.add(v.id);if(v.yaw< -Math.PI||v.yaw>Math.PI)v.yaw=normalizeYaw(v.yaw);parkRoad(v);delete v.feedLocked;delete v.electricalLocked;delete v.electrical;delete v.wheelLooks;delete v.brakeWeak;delete v.cooling;delete v.oil;delete v.windows;delete v.frontGlass;delete v.rearGlass;delete v.headlights;delete v.exhaustNoise;delete v.payloadPct;delete v.shockWeak;delete v.tyrePressureLow;delete v.cargoRevision;delete v.rearFoldBlock
+  checked.push(v);ids.add(v.id);if(v.yaw< -Math.PI||v.yaw>Math.PI)v.yaw=normalizeYaw(v.yaw);parkRoad(v);delete v.feedLocked;delete v.electricalLocked;delete v.electrical;delete v.wheelLooks;delete v.brakeWeak;delete v.cooling;delete v.oil;delete v.windows;delete v.frontGlass;delete v.rearGlass;delete v.headlights;delete v.exhaustNoise;delete v.payloadPct;delete v.shockWeak;delete v.tyrePressureLow;delete v.cargoRevision;delete v.rearFoldBlock;delete v.bodyMudBand
   for(const id of roadSeats(v))if(id){if(!Object.hasOwn(w.players,id)||actors.has(id)||w.driver===id||w.vanPassengers?.includes(id))throw Error('Повреждены места автомобиля');actors.add(id)}
  }
  // Only explicitly saved open leaves need validation. Static geometry and

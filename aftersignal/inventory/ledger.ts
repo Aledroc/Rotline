@@ -1,3 +1,4 @@
+import {validBodyMud} from '../worldgen/vehicle-mud.ts'
 import {solarObject,solarPowerRoot,solarPowerPrefix,solarCapacityWh,validSolarMount} from './solar-panel-state.ts'
 import {filterCapacityMl,validFilterResource} from './water-filter-state.ts'
 import {validBaseClaims,baseBoardRoot} from './base-claim-state.ts'
@@ -316,6 +317,7 @@ export function verify(s:Ledger,legacySedans?:ReadonlySet<string>){
  if(!validBrakeState(s))throw Error('Некорректное состояние тормозов')
  if(!validFuelLine(s.van.fuelLine))throw Error('Некорректная топливная линия фургона')
  if(!validFrontBody(s))throw Error('Некорректное состояние кузова')
+ if(!validBodyMud(s.van.bodyMud))throw Error('Некорректная грязь кузова фургона')
  if(!validVanLock(s))throw Error('Некорректное состояние замка фургона')
  if(!validVanHood(s))throw Error('Некорректное состояние капота фургона')
  if(!validRoadFrontGlass(s))throw Error('Некорректные лобовые стёкла дорожных машин')

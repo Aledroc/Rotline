@@ -19,7 +19,7 @@ type V=[number,number,number]
 type S=[number,number]
 type Facet=RoadFacet&{rearOpening?:V[]}
 type Surface=CanvasRenderingContext2D|OffscreenCanvasRenderingContext2D
-export type VehicleVisualState={headlights?:RoadHeadlightRead,cargoBlocked?:number,powered:boolean,yaw?:number,cargoOpen?:boolean,hoodOpen?:boolean,frontBody?:number,windows?:VanWindowsRead,wheelLooks?:VanWheelLooks,steer?:SteerLook,occupants?:VanOccupants}
+export type VehicleVisualState={bodyMudBand?:1|2,headlights?:RoadHeadlightRead,cargoBlocked?:number,powered:boolean,yaw?:number,cargoOpen?:boolean,hoodOpen?:boolean,frontBody?:number,windows?:VanWindowsRead,wheelLooks?:VanWheelLooks,steer?:SteerLook,occupants?:VanOccupants}
 export const vanBounds={halfLength:2.4,halfWidth:1.04,height:2.08} as const
 const ink='#263336',rubber='#242b2b',glass='#334f54'
 const faceA='#8c9a8b',faceB='#697972',roof='#c6c6b3',trim='#4d5e59'
@@ -28,6 +28,28 @@ const facet=(pts:V[],normal:V,color:string,group=1,edge=ink,weight=.045,closed=t
 const add=(list:Facet[],pts:V[],normal:V,color:string,group=1,edge=ink,weight=.045,closed=true)=>list.push(facet(pts,normal,color,group,edge,weight,closed))
 const line=(list:Facet[],pts:V[],normal:V,color=ink,weight=.026,group=3)=>add(list,pts,normal,'',group,color,weight,false)
 const atop:V=[0,0,1],front:V=[1,0,0],back:V=[-1,0,0]
+const mudLook=(v:unknown):0|1|2=>v===1||v===2?v:0
+const mudKey=(v:0|1|2)=>v?':mud'+v:''
+const mudTint=(base:string,soil:string,blend:number)=>'#'+[1,3,5].map(i=>Math.round(parseInt(base.slice(i,i+2),16)*(1-blend)+parseInt(soil.slice(i,i+2),16)*blend).toString(16).padStart(2,'0')).join('')
+/** Restrained native wet-ground splashes on the actual lower outer steel
+ * between the wheel arches. Authored local coordinates, no new silhouette,
+ * tyres, glass, lamps or physical condition. Existing door partition owns
+ * any moving leaf. Only two finite cached cosmetic variants. */
+function muddyMetal(M:Facet[],side:number,width:number,x0:number,x1:number,z0:number,z1:number,base:string,mud:0|1|2){
+ if(!mud||x1-x0<.25||z1-z0<.06)return
+ const n:V=[0,side,0],q=([u,v]:number[]):V=>[x0+(x1-x0)*u,width*side,z0+(z1-z0)*v]
+ const patch=(points:number[][],soil='#594633',blend=.76,group=3)=>add(M,points.map(q),n,mudTint(base,soil,blend),group,'',0)
+ // Different broken smears, not a row of circles or full repaint.
+ patch([[.02,.08],[.16,.11],[.20,.31],[.29,.19],[.34,.27],[.43,.07],[.33,.03]])
+ patch([[.64,.08],[.72,.24],[.79,.16],[.88,.35],[.97,.23],[.98,.06],[.79,.03]])
+ patch([[.14,.36],[.24,.47],[.29,.41],[.20,.28]],'#806548',.72)
+ if(mud===2){
+  patch([[.02,.24],[.11,.45],[.18,.39],[.26,.68],[.34,.48],[.44,.55],[.53,.22],[.67,.43],[.76,.33],[.87,.71],[.97,.46],[.96,.07],[.08,.04]],'#594633',.80)
+  patch([[.07,.19],[.25,.27],[.33,.16],[.49,.21],[.64,.09],[.79,.20],[.95,.11],[.85,.04],[.18,.03]],'#45362b',.76,4)
+  patch([[.13,.53],[.20,.79],[.30,.72],[.23,.51]],'#806548',.73,4)
+  patch([[.71,.48],[.80,.65],[.84,.85],[.91,.74],[.85,.56]],'#806548',.73,4)
+ }
+}
 /** Native crumpled rear sill/rail: bounded two damage bands, on the true
  * back-facing metal only, including when a real cargo lid is raised.
  * Healthy cached geometry and lamps/glazing remain exactly unchanged. */
@@ -86,7 +108,7 @@ function mountedJack(M:Facet[],a:number,side:number,y:number,r:number,full=false
  line(M,[point(-.125,.05),point(.11,h),point(-.11,h),point(.125,.05)],n,'#766a54',.055,0);line(M,[point(-.15,.06),point(.15,.06)],n,'#b1a080',.036,0);line(M,[point(-.105,h),point(.105,h)],n,'#a9a38d',.045,0)
 }
 
-function model(powered:boolean,cargoOpen=false,damage=0,panes:[number,number]=[0,0],wheels:VanWheelLooks=normalWheels,steer:SteerLook=0,hoodOpen=false,headlights?:RoadHeadlightRead,cargoDent:0|1|2=0):Facet[]{
+function model(powered:boolean,cargoOpen=false,damage=0,panes:[number,number]=[0,0],wheels:VanWheelLooks=normalWheels,steer:SteerLook=0,hoodOpen=false,headlights?:RoadHeadlightRead,cargoDent:0|1|2=0,mud:0|1|2=0):Facet[]{
  const M:Facet[]=[],P=(p:V[],n:V,col:string,g=1,e=ink,w=.045)=>add(M,p,n,col,g,e,w)
  // Closed chassis with separate rubber tyres and bumper/valance. Front/rear
  // taper inside the same authoritative collision rectangle.
@@ -174,6 +196,7 @@ function model(powered:boolean,cargoOpen=false,damage=0,panes:[number,number]=[0
   p([[-.69,1.04],[-.38,1.04],[-.36,1.1],[-.67,1.1]],1.019,'#475854',3,ink,.016)
   // Belt trim and dirt on lower panels, deliberately muted in a storm-lit world.
   p([[-.95,.61],[.92,.61],[.90,.72],[-.96,.70]],1.01,'#68796e',2,'',0)
+  muddyMetal(M,side,1.012,-.93,.89,.41,.73,faceA,mud)
   p([[-2.32,1.0],[-2.16,1.04],[-2.16,.83],[-2.30,.78]],1.014,'#744941',4,'#463c39',.022)
   p([[2.04,.85],[2.19,.85],[2.19,.92],[2.04,.92]],1.014,'#c89e61',3,'#4d524a',.02)
   // Door mirrors stay within physical width; the darker underside provides depth.
@@ -343,10 +366,10 @@ function renderView(g:Surface,facets:Facet[],view:number){
   if(f.rearOpening)g.restore()
  }
 }
-function sprite(view:number,powered:boolean,cargoOpen:boolean,damage:number,panes:[number,number],wheels:VanWheelLooks,steer:SteerLook,hoodOpen=false,headlights?:RoadHeadlightRead,cargoDent:0|1|2=0){
+function sprite(view:number,powered:boolean,cargoOpen:boolean,damage:number,panes:[number,number],wheels:VanWheelLooks,steer:SteerLook,hoodOpen=false,headlights?:RoadHeadlightRead,cargoDent:0|1|2=0,mud:0|1|2=0){
  const left=roadHeadlightLook(headlights,'left',powered),right=roadHeadlightLook(headlights,'right',powered)
  if(left===right&&(left===0||left===2)){powered=left===2;headlights=undefined}
- const lampKey=roadHeadlightArtKey(headlights),wheelKey=wheels.join(''),steerKey=(steer?':steer'+steer:'')+(hoodOpen?':hood':'')+lampKey+(cargoDent?':cargoDent'+cargoDent:'')
+ const lampKey=roadHeadlightArtKey(headlights),wheelKey=wheels.join(''),steerKey=(steer?':steer'+steer:'')+(hoodOpen?':hood':'')+lampKey+(cargoDent?':cargoDent'+cargoDent:'')+mudKey(mud)
  const key=view+':'+Number(powered)+':'+Number(cargoOpen)+':'+damage+':'+panes.join('')+':'+wheelKey+steerKey,stored=sprites.get(key)
  if(stored){sprites.delete(key);sprites.set(key,stored);return stored}
  const w=cargoOpen?openWidth:width
@@ -355,8 +378,8 @@ function sprite(view:number,powered:boolean,cargoOpen:boolean,damage:number,pane
  if(!g)return
  g.translate(w/2,oy);g.scale(density,density)
  const index=(cargoOpen?2:0)+Number(powered),variant=index+':'+damage+':'+panes.join('')+':'+wheelKey+steerKey
- let geometry=damage||panes[0]||panes[1]||wheelKey!=='0000'||steer||hoodOpen||headlights||cargoDent?damagedModels.get(variant):models[index]
- if(!geometry){geometry=model(powered,cargoOpen,damage,panes,wheels,steer,hoodOpen,headlights,cargoDent);if(damagedModels.size>=16)damagedModels.delete(damagedModels.keys().next().value!);damagedModels.set(variant,geometry)}
+ let geometry=damage||panes[0]||panes[1]||wheelKey!=='0000'||steer||hoodOpen||headlights||cargoDent||mud?damagedModels.get(variant):models[index]
+ if(!geometry){geometry=model(powered,cargoOpen,damage,panes,wheels,steer,hoodOpen,headlights,cargoDent,mud);if(damagedModels.size>=16)damagedModels.delete(damagedModels.keys().next().value!);damagedModels.set(variant,geometry)}
  renderView(g,geometry,view)
  if(sprites.size>=cacheMax)sprites.delete(sprites.keys().next().value!)
  sprites.set(key,b)
@@ -368,7 +391,7 @@ export function paintVehicle(c:CanvasRenderingContext2D,x:number,y:number,zoom:n
  const view=turnIndex(visual.yaw??0,camera)
  const condition=visual.frontBody??100,damage=condition<80?2:condition<95?1:0
  const wheels=visual.wheelLooks?.length===4&&visual.wheelLooks.every(n=>Number.isInteger(n)&&n>=0&&n<=7)?visual.wheelLooks:normalWheels
- const b=sprite(view,visual.powered,!!visual.cargoOpen,damage,[vanWindowLook(visual.windows?.left),vanWindowLook(visual.windows?.right)],wheels,steerBand(visual.steer),!!visual.hoodOpen,visual.headlights,cargoDentBand(visual.cargoBlocked))
+ const b=sprite(view,visual.powered,!!visual.cargoOpen,damage,[vanWindowLook(visual.windows?.left),vanWindowLook(visual.windows?.right)],wheels,steerBand(visual.steer),!!visual.hoodOpen,visual.headlights,cargoDentBand(visual.cargoBlocked),mudLook(visual.bodyMudBand))
  if(!b)return
  const off=zoom/density,a=view*tau/viewCount,s=Math.sin(a),v=Math.cos(a)
  const ground=(x:number,y:number):S=>[zoom*((v+s)*x+(v-s)*y),zoom*((v-s)*x-(v+s)*y)*.5]
@@ -475,7 +498,7 @@ function roadPaneDetail(M:Facet[],poly:V[],normal:V,look:RoadWindowLook){
 /** Original three-box civilian sedan. The short bonnet, stepped boot,
  * low roof, distinct glass slopes and round wheels are a different native
  * physical model, not the van with a colour filter. All extents in metres. */
-function sedanModel(powered:boolean,damage:number,cargoOpen=false,steer:SteerLook=0,serviceOpen=false,wheels:VanWheelLooks=normalWheels,radiatorFault=false,oilFilterFault=false,windows?:RoadWindowsRead,openDoors?:readonly number[],frontGlassState?:RoadFrontGlassRead,rearGlassState?:RoadRearGlassRead,headlightState?:RoadHeadlightRead,cargoDent:0|1|2=0):Facet[]{
+function sedanModel(powered:boolean,damage:number,cargoOpen=false,steer:SteerLook=0,serviceOpen=false,wheels:VanWheelLooks=normalWheels,radiatorFault=false,oilFilterFault=false,windows?:RoadWindowsRead,openDoors?:readonly number[],frontGlassState?:RoadFrontGlassRead,rearGlassState?:RoadRearGlassRead,headlightState?:RoadHeadlightRead,cargoDent:0|1|2=0,mud:0|1|2=0):Facet[]{
  const M:Facet[]=[],P=(p:V[],n:V,col:string,g=1,e=ink,w=.038)=>add(M,p,n,col,g,e,w)
  const body='#987562',upper='#b29a82',shade='#755d50',belt='#554c45',metal='#8b8b7b',win='#456367'
  for(const side of [-1,1]){
@@ -519,6 +542,7 @@ function sedanModel(powered:boolean,damage:number,cargoOpen=false,steer:SteerLoo
   l([[-2.04,.64],[-1.77,.63]],.91,'#b67c61',.033);l([[1.77,.68],[2.04,.65]],.91,'#d1ae77',.033)
   for(const a of roadWheelAxles('sedan'))l(arch(a),.90,'#ba9c83',.035)
   p([[.91,1.05],[1.10,1.03],[1.11,1.13],[.94,1.14]],.92,'#354644',4,ink,.022)
+  muddyMetal(M,side,.897,-.91,.90,.33,.62,body,mud)
   openNativeSideDoors(M,sideStart,'sedan',side,openDoors)
   if(damage){p([[1.67,.67],[1.98,.60],[2.11,.48],[1.90,.52],[1.73,.46]],.906,shade,3,ink,.021);l([[1.67,.69],[1.89,.59],[2.08,.53]],.91,'#c9ab91',.03);if(damage===2)l([[1.69,.55],[1.82,.47],[2.05,.47]],.911,'#d0b095',.032)}
  }
@@ -565,12 +589,12 @@ function sedanModel(powered:boolean,damage:number,cargoOpen=false,steer:SteerLoo
  return M
 }
 const sedanSprites=new Map<string,{canvas:OffscreenCanvas|HTMLCanvasElement,anchor:number}>(),sedanModels=new Map<string,Facet[]>()
-export function paintSedan(c:CanvasRenderingContext2D,x:number,y:number,zoom:number,camera:number,visual:{yaw:number,powered:boolean,condition:number,cargoBlocked?:number,cargoOpen?:boolean,serviceOpen?:boolean,wheelLooks?:VanWheelLooks,radiatorFault?:boolean,oilFilterFault?:boolean,windows?:RoadWindowsRead,frontGlass?:RoadFrontGlassRead,rearGlass?:RoadRearGlassRead,headlights?:RoadHeadlightRead,openDoors?:readonly number[],steer?:SteerLook,occupants?:Partial<Record<number,OccupantArt>>}){
- const view=turnIndex(visual.yaw,camera),damage=visual.condition<45?2:visual.condition<75?1:0,cargoDent=cargoDentBand(visual.cargoBlocked),steer=steerBand(visual.steer),wheels=visual.wheelLooks??normalWheels,wheelKey=wheels.some(Boolean)?':wheels'+wheels.join(''):'',modelKey=Number(visual.powered)+':'+damage+(visual.cargoOpen?':open':'')+(steer?':steer'+steer:'')+(visual.serviceOpen?':service':'')+wheelKey+(visual.serviceOpen&&visual.radiatorFault?':radiatorFault':'')+(visual.serviceOpen&&visual.oilFilterFault?':oilFilterFault':'')+roadWindowArtKey('sedan',visual.windows)+roadDoorArtKey(visual.openDoors)+roadFrontGlassArtKey(visual.frontGlass)+roadRearGlassArtKey('sedan',visual.rearGlass)+roadHeadlightArtKey(visual.headlights)+(cargoDent?':cargoDent'+cargoDent:''),key=view+':'+modelKey
+export function paintSedan(c:CanvasRenderingContext2D,x:number,y:number,zoom:number,camera:number,visual:{yaw:number,powered:boolean,condition:number,bodyMudBand?:1|2,cargoBlocked?:number,cargoOpen?:boolean,serviceOpen?:boolean,wheelLooks?:VanWheelLooks,radiatorFault?:boolean,oilFilterFault?:boolean,windows?:RoadWindowsRead,frontGlass?:RoadFrontGlassRead,rearGlass?:RoadRearGlassRead,headlights?:RoadHeadlightRead,openDoors?:readonly number[],steer?:SteerLook,occupants?:Partial<Record<number,OccupantArt>>}){
+ const view=turnIndex(visual.yaw,camera),damage=visual.condition<45?2:visual.condition<75?1:0,mud=mudLook(visual.bodyMudBand),cargoDent=cargoDentBand(visual.cargoBlocked),steer=steerBand(visual.steer),wheels=visual.wheelLooks??normalWheels,wheelKey=wheels.some(Boolean)?':wheels'+wheels.join(''):'',modelKey=Number(visual.powered)+':'+damage+(visual.cargoOpen?':open':'')+(steer?':steer'+steer:'')+(visual.serviceOpen?':service':'')+wheelKey+(visual.serviceOpen&&visual.radiatorFault?':radiatorFault':'')+(visual.serviceOpen&&visual.oilFilterFault?':oilFilterFault':'')+roadWindowArtKey('sedan',visual.windows)+roadDoorArtKey(visual.openDoors)+roadFrontGlassArtKey(visual.frontGlass)+roadRearGlassArtKey('sedan',visual.rearGlass)+roadHeadlightArtKey(visual.headlights)+(cargoDent?':cargoDent'+cargoDent:'')+mudKey(mud),key=view+':'+modelKey
  let b=sedanSprites.get(key)
  if(b){sedanSprites.delete(key);sedanSprites.set(key,b)}
  else {
-  let model=sedanModels.get(modelKey);if(!model){model=sedanModel(visual.powered,damage,visual.cargoOpen,steer,visual.serviceOpen,wheels,visual.radiatorFault,visual.oilFilterFault,visual.windows,visual.openDoors,visual.frontGlass,visual.rearGlass,visual.headlights,cargoDent);if(sedanModels.size>=24)sedanModels.delete(sedanModels.keys().next().value!);sedanModels.set(modelKey,model)}
+  let model=sedanModels.get(modelKey);if(!model){model=sedanModel(visual.powered,damage,visual.cargoOpen,steer,visual.serviceOpen,wheels,visual.radiatorFault,visual.oilFilterFault,visual.windows,visual.openDoors,visual.frontGlass,visual.rearGlass,visual.headlights,cargoDent,mud);if(sedanModels.size>=24)sedanModels.delete(sedanModels.keys().next().value!);sedanModels.set(modelKey,model)}
   const ext=visual.openDoors?.length?nativeDoorExtent(model,(width/density-.28)/2,roadPrototype('sedan').bounds.height):undefined,bw=ext?Math.ceil((ext.radius*2+.28)*density):width,anchor=ext?Math.ceil((ext.radius*.5+ext.visualH+.15)*density):oy,bh=ext?anchor+Math.ceil((ext.radius*.5+.15)*density):height
   const bitmap=typeof OffscreenCanvas!=='undefined'?new OffscreenCanvas(bw,bh):Object.assign(document.createElement('canvas'),{width:bw,height:bh}),g=bitmap.getContext('2d') as Surface|null;if(!g)return
   g.translate(bw/2,anchor);g.scale(density,density);renderView(g,model,view)
@@ -627,7 +651,7 @@ export function vehicleTyreContact(kind:'van'|RoadVehicleKind){
  if(kind==='van')return vanContact;if(kind==='sedan')return sedanContact
  let v=civilContacts.get(kind);if(!v){const W=roadPrototype(kind).bounds.halfWidth;v={axle:civilBodies[kind].axle[0],side:W*.895,width:W*.21};civilContacts.set(kind,v)}return v
 }
-function civilGeometry(kind:Exclude<RoadVehicleKind,'sedan'>,powered:boolean,damage:number,cargoOpen=false,steer:SteerLook=0,serviceOpen=false,wheels:VanWheelLooks=normalWheels,radiatorFault=false,oilFilterFault=false,windows?:RoadWindowsRead,openDoors?:readonly number[],frontGlassState?:RoadFrontGlassRead,rearGlassState?:RoadRearGlassRead,headlightState?:RoadHeadlightRead,cargoDent:0|1|2=0,rearFolded=false){
+function civilGeometry(kind:Exclude<RoadVehicleKind,'sedan'>,powered:boolean,damage:number,cargoOpen=false,steer:SteerLook=0,serviceOpen=false,wheels:VanWheelLooks=normalWheels,radiatorFault=false,oilFilterFault=false,windows?:RoadWindowsRead,openDoors?:readonly number[],frontGlassState?:RoadFrontGlassRead,rearGlassState?:RoadRearGlassRead,headlightState?:RoadHeadlightRead,cargoDent:0|1|2=0,rearFolded=false,mud:0|1|2=0){
  const d=civilBodies[kind],{halfLength:L,halfWidth:W,height:fullHeight}=roadPrototype(kind).bounds,H=d.cabHeight??fullHeight,Z=d.bodyZ,R=d.tyre,low=R*.78,nose=L-.025,rear=-nose,topWidth=W*.91,sideWidth=W*.965
  const [cr,rr,rf,cf]=d.cab,M:Facet[]=[],P=(p:V[],n:V,col:string,g=1,e=ink,w=.039)=>add(M,p,n,col,g,e,w)
  const rearFacet=(poly:V[],normal:V,slot:RoadRearGlassSlot,layer:number,stroke:number)=>{const look=roadFrontGlassLook(rearGlassState?.[slot]);P(poly,normal,look>=3?'#263632':glass,layer,ink,stroke);if(look)roadPaneDetail(M,poly,normal,look===4?2:look)}
@@ -701,6 +725,9 @@ function civilGeometry(kind:Exclude<RoadVehicleKind,'sedan'>,powered:boolean,dam
     edge(fold,d.roof,.027,sideWidth+.020,5)
    }
   }
+  // Paint on the actual skin plane, including when its aperture is cut
+  // and swung: an outward offset can add a pixel to the moving leaf.
+  muddyMetal(M,sign,sideWidth,a+R+.11,b-R-.11,low+.07,Math.min(Z-.18,low+.35),d.body,mud)
   openNativeSideDoors(M,sideStart,kind,sign,openDoors)
  }
  // Distinct enclosed back hatch / sloped fastback deck / truly open bed.
@@ -883,10 +910,10 @@ function paintCivilOccupants(c:CanvasRenderingContext2D,zoom:number,a:number,yaw
   }
  }
 }
-export function paintRoadVehicle(c:CanvasRenderingContext2D,x:number,y:number,zoom:number,camera:number,kind:RoadVehicleKind,visual:{yaw:number,powered:boolean,condition:number,cargoBlocked?:number,rearFolded?:boolean,cargoOpen?:boolean,serviceOpen?:boolean,wheelLooks?:VanWheelLooks,radiatorFault?:boolean,oilFilterFault?:boolean,windows?:RoadWindowsRead,frontGlass?:RoadFrontGlassRead,rearGlass?:RoadRearGlassRead,headlights?:RoadHeadlightRead,openDoors?:readonly number[],steer?:SteerLook,occupants?:Partial<Record<number,OccupantArt>>}){
+export function paintRoadVehicle(c:CanvasRenderingContext2D,x:number,y:number,zoom:number,camera:number,kind:RoadVehicleKind,visual:{yaw:number,powered:boolean,condition:number,bodyMudBand?:1|2,cargoBlocked?:number,rearFolded?:boolean,cargoOpen?:boolean,serviceOpen?:boolean,wheelLooks?:VanWheelLooks,radiatorFault?:boolean,oilFilterFault?:boolean,windows?:RoadWindowsRead,frontGlass?:RoadFrontGlassRead,rearGlass?:RoadRearGlassRead,headlights?:RoadHeadlightRead,openDoors?:readonly number[],steer?:SteerLook,occupants?:Partial<Record<number,OccupantArt>>}){
  if(kind==='sedan'){paintSedan(c,x,y,zoom,camera,visual);return}
- const open=!!visual.cargoOpen&&!civilBodies[kind].bed,view=turnIndex(visual.yaw,camera),damage=visual.condition<45?2:visual.condition<75?1:0,cargoDent=cargoDentBand(visual.cargoBlocked),steer=steerBand(visual.steer),wheels=visual.wheelLooks??normalWheels,wheelKey=wheels.some(Boolean)?':wheels'+wheels.join(''):'',modelKey=kind+':'+Number(visual.powered)+':'+damage+(open?':open':'')+(open&&kind==='wagon'&&visual.rearFolded?':rearFolded':'')+(steer?':steer'+steer:'')+(visual.serviceOpen?':service':'')+wheelKey+(visual.serviceOpen&&visual.radiatorFault&&roadServiceAccess(kind)==='nose'?':radiatorFault':'')+(visual.serviceOpen&&visual.oilFilterFault&&roadServiceAccess(kind)==='nose'?':oilFilterFault':'')+roadWindowArtKey(kind,visual.windows)+roadDoorArtKey(visual.openDoors)+roadFrontGlassArtKey(visual.frontGlass)+roadRearGlassArtKey(kind,visual.rearGlass)+roadHeadlightArtKey(visual.headlights)+(cargoDent?':cargoDent'+cargoDent:''),key=view+':'+modelKey,model=roadPrototype(kind),{halfLength:L,halfWidth:W,height:H}=model.bounds
- let geometry=civilModels.get(modelKey);if(!geometry){geometry=civilGeometry(kind,visual.powered,damage,open,steer,visual.serviceOpen,wheels,visual.radiatorFault,visual.oilFilterFault,visual.windows,visual.openDoors,visual.frontGlass,visual.rearGlass,visual.headlights,cargoDent,open&&kind==='wagon'&&!!visual.rearFolded);if(civilModels.size>=24)civilModels.delete(civilModels.keys().next().value!);civilModels.set(modelKey,geometry)}
+ const open=!!visual.cargoOpen&&!civilBodies[kind].bed,view=turnIndex(visual.yaw,camera),damage=visual.condition<45?2:visual.condition<75?1:0,mud=mudLook(visual.bodyMudBand),cargoDent=cargoDentBand(visual.cargoBlocked),steer=steerBand(visual.steer),wheels=visual.wheelLooks??normalWheels,wheelKey=wheels.some(Boolean)?':wheels'+wheels.join(''):'',modelKey=kind+':'+Number(visual.powered)+':'+damage+(open?':open':'')+(open&&kind==='wagon'&&visual.rearFolded?':rearFolded':'')+(steer?':steer'+steer:'')+(visual.serviceOpen?':service':'')+wheelKey+(visual.serviceOpen&&visual.radiatorFault&&roadServiceAccess(kind)==='nose'?':radiatorFault':'')+(visual.serviceOpen&&visual.oilFilterFault&&roadServiceAccess(kind)==='nose'?':oilFilterFault':'')+roadWindowArtKey(kind,visual.windows)+roadDoorArtKey(visual.openDoors)+roadFrontGlassArtKey(visual.frontGlass)+roadRearGlassArtKey(kind,visual.rearGlass)+roadHeadlightArtKey(visual.headlights)+(cargoDent?':cargoDent'+cargoDent:'')+mudKey(mud),key=view+':'+modelKey,model=roadPrototype(kind),{halfLength:L,halfWidth:W,height:H}=model.bounds
+ let geometry=civilModels.get(modelKey);if(!geometry){geometry=civilGeometry(kind,visual.powered,damage,open,steer,visual.serviceOpen,wheels,visual.radiatorFault,visual.oilFilterFault,visual.windows,visual.openDoors,visual.frontGlass,visual.rearGlass,visual.headlights,cargoDent,open&&kind==='wagon'&&!!visual.rearFolded,mud);if(civilModels.size>=24)civilModels.delete(civilModels.keys().next().value!);civilModels.set(modelKey,geometry)}
  let stored=civilSprites.get(key)
  if(stored){civilSprites.delete(key);civilSprites.set(key,stored)}else{
   const priorR=Math.SQRT2*Math.hypot(L+(open?1.05:0),W),extent=visual.openDoors?.length?nativeDoorExtent(geometry.facets,priorR,H):undefined,radius=extent?.radius??priorR,w=Math.ceil((radius*2+.28)*density),visualH=extent?.visualH??(visual.serviceOpen?geometry.facets.reduce((h,f)=>f.pts.reduce((z,p)=>Math.max(z,p[2]),h),H):H),anchor=Math.ceil((radius*.5+visualH+.15+(open?.55:0))*density),h=anchor+Math.ceil((radius*.5+.15)*density)
