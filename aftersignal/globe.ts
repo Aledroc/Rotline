@@ -219,10 +219,7 @@ export function globe(){
   let alternate=false
   try{
    for(;;){
-    const readUrl=downloading?url.replace('&area=check&','&area=download&'):url
-    const res=await fetch(readUrl,{signal:work.signal,headers:{Accept:'application/json',...(downloading?{'X-Rotline-Area':'download'}:{})},...(dynamic?{cache:'no-store'}:{})})
-    if(res.status===405&&!alternate){alternate=true;url='/api'+url;continue}
-    if(res.status===405)throw Error('Оба адреса карты отклонили GET (405). Проверьте версию игрового сервера и маршруты прокси.')
+    const res=await fetch(url,{signal:work.signal,headers:{Accept:'application/json',...(downloading?{'X-Rotline-Area':'download'}:{})},...(downloading?{method:'POST'}:{}),...(dynamic?{cache:'no-store'}:{})})
     if(!res.ok){const body=await res.json().catch(()=>({}));throw Error(typeof body.error==='string'?body.error:'Предпросмотр недоступен · HTTP '+res.status) }
     const body=await res.json().catch(()=>{
      if(work.signal.aborted)throw work.signal.reason

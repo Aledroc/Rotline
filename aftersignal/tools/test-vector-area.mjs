@@ -27,7 +27,7 @@ if(process.env.ROTLINE_REPLAY_CHILD==='1'){
    if(i){await p.setViewportSize({width:800,height:600});await p.keyboard.press('F2')}
    await p.locator('#choose').click()
    await p.locator('#search').fill('48.655,44.438')
-   const response=p.waitForResponse(r=>r.url().includes('region-preview?region=osm-48.655')&&r.status()===200&&r.request().method()==='GET'&&(i||r.url().includes('area=download')),{timeout:45000})
+   const response=p.waitForResponse(r=>r.url().includes('region-preview?region=osm-48.655')&&r.status()===200&&r.request().method()===(i?'GET':'POST'),{timeout:45000})
    const searchTime=performance.now()
    await p.locator('#search').press('Enter')
    if(!i)await p.locator('#fastSpawn').filter({hasText:'Скачать'}).waitFor()
