@@ -110,7 +110,7 @@ export function vanWorkshopPanel(send:(packet:object)=>void,quick:Quick,diagnose
  popup.append(header,shell,footer)
  popup.addEventListener('contextmenu',event=>event.preventDefault())
  popup.addEventListener('keydown',event=>{if(event.key!=='Tab')return;const focusable=Array.from(popup.querySelectorAll<HTMLElement>('button:not(:disabled), [tabindex="0"]')).filter(node=>node.getClientRects().length);const first=focusable[0],last=focusable.at(-1);if(event.shiftKey&&document.activeElement===first&&last){event.preventDefault();last.focus()}else if(!event.shiftKey&&document.activeElement===last&&first){event.preventDefault();first.focus()}})
- let view:InventoryView|undefined,key='auto_01',pending='',busy=false,stamp='',hint='',wasHealth=0,awaitStart=0,openedAt=0
+ let mappedFuel=false,view:InventoryView|undefined,key='auto_01',pending='',busy=false,stamp='',hint='',wasHealth=0,awaitStart=0,openedAt=0
  const shown=()=>!popup.hidden
  function close(cancel=false){
   if(!shown())return
@@ -118,9 +118,9 @@ export function vanWorkshopPanel(send:(packet:object)=>void,quick:Quick,diagnose
   popup.hidden=true;send({type:'Inventory',open:false});view=undefined;pending='';stamp='';busy=false;hint='';awaitStart=0
  }
  closeButton.onclick=()=>close(true)
- function open(hp:number){
+ function open(hp:number,gddFuel=false){
   if(shown())return
-  view=undefined;pending='';busy=false;stamp='';wasHealth=hp;awaitStart=0;openedAt=performance.now();hint='Читаем установленные узлы…';popup.hidden=false;list.replaceChildren();info.replaceChildren();commands.replaceChildren();pinLayer.replaceChildren();engine.textContent='';feedback.textContent=hint
+  mappedFuel=gddFuel;view=undefined;pending='';busy=false;stamp='';wasHealth=hp;awaitStart=0;openedAt=performance.now();hint='Читаем установленные узлы…';popup.hidden=false;list.replaceChildren();info.replaceChildren();commands.replaceChildren();pinLayer.replaceChildren();engine.textContent='';feedback.textContent=hint
   send({type:'Inventory',open:true});closeButton.focus({preventScroll:true})
  }
  function update(w:World,id:string,attacked:boolean){
@@ -210,7 +210,7 @@ export function vanWorkshopPanel(send:(packet:object)=>void,quick:Quick,diagnose
   const s=view,row=s?.workshop?.rows.find(r=>r.key===key);if(!s||!row)return
   const heading=el('div','','node-heading'),title=el('strong',row.label+' · '+value(row),'node-title'),status=el('span',stateLabel(row),'node-state');status.dataset.state=level(row);heading.append(title,status);info.replaceChildren(heading)
   if(row.charge)info.append(el('span','Заряд АКБ: '+row.charge+' • точный замер мультиметром','node-sub'))
-  if(row.payloadPct!==undefined)info.append(el('span','Груз '+row.payloadPct+'% · до +25% дорожного расхода при полной загрузке','node-sub'))
+  if(row.payloadPct!==undefined){info.append(el('span','Груз '+row.payloadPct+'% · до +25% дорожного расхода при полной загрузке','node-sub'));if(mappedFuel)info.append(el('span','Норма 14 л/100 км; покрытие влияет на расход. Работающий мотор на стоянке: 0,7 л за игровой час.','node-sub'))}
   if(row.symptom)info.append(el('span',row.symptom,'node-sub'))
   if(row.kind==='wheel')info.append(el('span','Давление: '+(row.pressureBand??'неизвестно')+(row.punctured?' · прокол, утечка':'')+'. Подойдите к этому колесу · V: шина, манометр, насос.','node-sub'))
   if(row.kind==='hardware')info.append(el('span','Подойдите к этому колесу · V: Ступица и диск. Работайте через реальные этапы домкрата, открытой ступицы и сборки.','node-sub'))

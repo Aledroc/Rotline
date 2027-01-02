@@ -1,4 +1,4 @@
-import {roadClassPrototype,usesGddVehicleClasses} from './road-prototypes.ts'
+import {roadClassPrototype,usesGddVehicleClasses,usesGddRoadFuel,type RoadPrototype} from './road-prototypes.ts'
 import {settleLegacyRoadFuel} from './road-vehicle-state.ts'
 import {followStretcher,stretcherReady,validateStretchers} from '../survival/stretcher.ts'
 import {advanceBodyMud,validBodyMud} from './vehicle-mud.ts'
@@ -8,7 +8,8 @@ import {recordConvoyDrive} from '../community/convoy.ts'
 import {impactCargoRear} from '../inventory/cargo-damage.ts'
 import {clearVehicleBelt,beltExitReason} from './vehicle-belts.ts'
 import {solidOccupantLoss,vehicleOccupantLoss,impactOccupants} from './vehicle-occupant-impact.ts'
-import {vehicleTraction} from './vehicle-traction.ts'
+import {vehicleTraction,type GripTerrain} from './vehicle-traction.ts'
+import {gddFuelUse,wholeGddFuel} from './vehicle-fuel.ts'
 import {towFollower,towLeader,towSpeedCap} from './tow-state.ts'
 import {beginTowMotion,towInput,otherCableBlocks} from './towing.ts'
 import {initializeRoadHardware,wearFlatHardware} from './wheel-hardware.ts'
@@ -280,12 +281,23 @@ export function roadInteraction(w:World,id:string):(PrimaryTicket&{run:()=>unkno
  return {context:contextId('road-board',v.id,rev,target,reason),label:reason||((target===0?'Сесть за руль · ':'Сесть пассажиром · ')+roadVehicleLabel(v).toLocaleLowerCase('ru')+(target!==undefined&&target>1?' · место '+(target+1):'')),reason:reason||undefined,run:()=>target!==undefined&&boardRoad(w,id,v,target,rev)}
 }
 export function roadBlocksVan(w:World,pose:VanPose,exclude?:string){return !!w.roadVehicles?.some(v=>v.id!==exclude&&(hullOverlap(pose,vanPhysics,v,roadBounds(v))||roadDoorBlocksHull(v,pose,vanPhysics)))}
+/** Exactly one actual engine-tick fuel debit after native movement. Keep
+ * the old extra/training arithmetic byte-for-byte, including idle plus
+ * travel and fractional rounding. Nothing new is stored or broadcast. */
+function burnRoadFuel(w:World,v:RoadVehicle,model:RoadPrototype,meters:number,load:number,air:number,terrain:GripTerrain|undefined,hz:number){
+ const remainder=v.fuelRemainder??0,idle=model.idleMl/hz,travel=meters*model.travelMl*payloadFuel(load),gdd=usesGddRoadFuel(w,v.kind)
+ const mapped=gdd?gddFuelUse(meters,model.travelMl,load,terrain,hz):0,use=gdd?remainder+(air?mapped*intakeFuel(air):mapped):air?remainder+(idle+travel)*intakeFuel(air):remainder+idle+travel
+ const amount=gdd?wholeGddFuel(use):Math.floor(use)
+ v.fuelRemainder=gdd?Math.max(0,use-amount):use-amount;v.fuelMl=Math.max(0,v.fuelMl-amount);settleLegacyRoadFuel(v)
+ if(!v.fuelMl||!v.condition){parkRoad(v);if(!v.fuelMl)v.fuelRemainder=0}
+}
+function parkedTowFuel(w:World,v:RoadVehicle,hz:number){if(usesGddRoadFuel(w,v.kind)&&roadRunning(v))burnRoadFuel(w,v,roadClassPrototype(w,v.kind),0,0,roadIntakeDeficit(w,v),undefined,hz)}
 /** Reuse the fixed swept directional integrator; independent geometry,
  * finite tank, condition and seat ownership. No campaign ledger mutation. */
 export function driveRoad(w:World,id:string,v:RoadVehicle,d:Point&{resist?:boolean},tiles:RegionStream|undefined,hz:number){
  const scene=sceneOf(w),p=w.players[id];if(!scene||!p||v.driver!==id)return
  if(!roadRunning(v)||liftedVehicle(w,v)||towFollower(w,v.id)||!stretcherReady(w,v)){parkRoad(v);return}
- const tow=beginTowMotion(w,v.id,id,tiles,hz);if(towLeader(w,v.id)&&!tow){parkRoad(v);notify(w,id,'Буксируемая машина недоступна · остановка');return}if(tow&&!tow.ready){parkRoad(v);tow.finish(0);return}
+ const tow=beginTowMotion(w,v.id,id,tiles,hz);if(towLeader(w,v.id)&&!tow){parkRoad(v);parkedTowFuel(w,v,hz);notify(w,id,'Буксируемая машина недоступна · остановка');return}if(tow&&!tow.ready){parkRoad(v);tow.finish(0);parkedTowFuel(w,v,hz);return}
  const model=roadClassPrototype(w,v.kind),bounds=model.bounds,reach=radius(v),start=position(v),air=roadIntakeDeficit(w,v),load=roadPayload(w,v),shocks=w.store?.roadShocks?.[v.id],rough=roughVehicleSurface(scene,v),traction=vehicleTraction(w,scene,v,v.kind),handling=suspensionHandling(load,shocks?.min??100,rough);let impact=0,occupantLoss=0,frontSolid=false,rearSolid=false,tyreImpact:VanPose|undefined
  const limit=model.speed*Math.max(.28,v.condition/100)*roadWheelFactor(w,v)*hardwareSpeedFactor(w,v)*roadCoolingFactor(w,v)*roadOilFactor(w,v)*roadFeedFactor(w,v)*intakeTraction(air)*traction.speed
  // The existing exact coefficients are reused for a short own-driver
@@ -308,9 +320,7 @@ export function driveRoad(w:World,id:string,v:RoadVehicle,d:Point&{resist?:boole
  if(Math.abs(impact)>=3){impactRoadBody(w,v,impact,frontSolid);impactRoadExhaust(w,v,impact,rearSolid);impactCargoRear(w,v,impact,rearSolid);impactShocks(w,shocks,shockKey(v.id),impact,frontSolid,rearSolid);impactTyreCorners(w,scene,tyreImpact,v)}
  if(occupantLoss>6)impactOccupants(w,v,occupantLoss)
  const meters=Math.hypot(v.x-start.x,v.y-start.y);if(meters>0&&!tow&&start.level===0&&!start.track&&v.level===0&&!v.track)advanceBodyMud(v,meters,traction,conditions(w),true);accumulateRoadWheelWear(w,v,meters);accumulateShockTravel(w,v,shocks,shockKey(v.id),meters,rough,load,id);stressWornTyres(w,scene,v,meters,v);wearFlatHardware(w,v,meters,v)
- const remainder=v.fuelRemainder??0,idle=model.idleMl/hz,travel=meters*model.travelMl*payloadFuel(load),use=air?remainder+(idle+travel)*intakeFuel(air):remainder+idle+travel,amount=Math.floor(use)
- v.fuelRemainder=use-amount;v.fuelMl=Math.max(0,v.fuelMl-amount);settleLegacyRoadFuel(v)
- if(!v.fuelMl||!v.condition){parkRoad(v);if(!v.fuelMl)v.fuelRemainder=0}
+ burnRoadFuel(w,v,model,meters,load,air,traction.terrain,hz)
  if(preview&&!blocked&&!tracked&&!v.track&&roadRunning(v))recordRoadPreview(w,id,v,limit,brake,handling,traction,surface)
 }
 /** The save contains plain per-ID data. Legacy worlds have no array and

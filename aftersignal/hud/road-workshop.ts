@@ -1,4 +1,4 @@
-import {usesGddVehicleClasses} from '../worldgen/road-prototypes.ts'
+import {usesGddVehicleClasses,gddRoadFuelKind} from '../worldgen/road-prototypes.ts'
 import {roadDiagnosticOptions,exactIntentOf,type Option} from '../interiors/actions.ts'
 import {roadDiagnosticInspect,roadDiagnosticMeasure,roadDiagnosticObservation,roadDiagnosticOp,type RoadDiagnosticGroup} from '../inventory/road-diagnostics.ts'
 import {roomPhase} from '../interiors/context.ts'
@@ -42,7 +42,7 @@ export function roadWorkshopRows(v:RoadVehicle,s:RoadElectricalServiceView,histo
  if(s.workshop.headlights)for(const side of ['left','right'] as const){const h=s.workshop.headlights,n=h[side];rows.push({key:'lamp-'+side,label:side==='left'?'Левая фара':'Правая фара',group:b,value:n,detail:'Подойдите к этой фаре спереди · V. Перед заменой выключите фары.',symptom:n<15?'Лампа разрушена':h.on?(h.lit&(side==='left'?1:2))?'Горит':'Нет питания':undefined})}
  for(const g of s.workshop.rearGlass??[])rows.push({key:'rear-glass-'+g.slot,label:g.label,group:b,value:g.condition,detail:'Закройте багажник и сервисную панель; подойдите к этому заднему стеклу · V.',symptom:g.missing?'Снято':g.condition===0?'Разбито':g.condition<65?'Трещины':undefined})
  for(const glass of s.workshop.glass??[])rows.push({key:'glass-'+glass.slot,label:glass.label,group:b,value:glass.condition,detail:'Закройте сервисную панель и подойдите к этому стеклу; V · открытие или физическая замена.',symptom:glass.condition===0?'Разбито':glass.open?'Открыто · непогода':glass.condition<65?'Трещины':undefined})
- rows.push({key:'fuel',label:'Бензин',group:f,value:v.fuelMl,maximum:roadPrototype(v.kind,historical).tank,detail:'Топливо · груз '+(s.workshop.payloadPct??0)+'% · до +25% дорожного расхода при полной загрузке.'+(v.fuelMl>roadPrototype(v.kind,historical).tank?' Старый остаток сохранён; заправка после расхода.':'')})
+ rows.push({key:'fuel',label:'Бензин',group:f,value:v.fuelMl,maximum:roadPrototype(v.kind,historical).tank,detail:'Топливо · груз '+(s.workshop.payloadPct??0)+'% · до +25% дорожного расхода при полной загрузке.'+(!historical&&gddRoadFuelKind(v.kind)?' Норма '+Math.round(roadPrototype(v.kind).travelMl*100)+' л/100 км; покрытие влияет на расход. Работающий мотор на стоянке: 0,7 л за игровой час.':'')+(v.fuelMl>roadPrototype(v.kind,historical).tank?' Старый остаток сохранён; заправка после расхода.':'')})
  if(s.oil)rows.push({key:'oil',label:'Моторное масло',group:f,value:s.oil.oilMl,maximum:s.oil.capacityMl,detail:'Фактическое давление '+s.oil.pressure+'%',symptom:s.oil.pressure<60?'Низкое давление':undefined,actions:['road-oil-pour'],section:'oil'})
  if(s.cooling)rows.push({key:'coolant',label:'Охлаждающая жидкость',group:f,value:s.cooling.coolantMl,maximum:s.cooling.capacityMl,detail:'Мотор '+s.cooling.tempC+' °C',symptom:s.cooling.hot?'Горячий мотор':s.cooling.coolantMl<s.cooling.capacityMl/12?'Мало ОЖ':undefined,actions:['road-coolant-pour'],section:'cooling'})
  return rows

@@ -1,4 +1,4 @@
-import {roadClassPrototype,vanClassSpec} from './worldgen/road-prototypes.ts'
+import {roadClassPrototype,vanClassSpec,usesGddVehicleClasses} from './worldgen/road-prototypes.ts'
 import {crateDrop,crateRaised} from './inventory/crate-carry.ts'
 import {belted,beltedAt} from './worldgen/vehicle-belts.ts'
 import {towFor,towBody,towHitch} from './worldgen/tow-state.ts'
@@ -350,7 +350,7 @@ function openVanWorkshop(ticket?:PrimaryTicket){
  if(pack.shown())pack.close()
  if(health.shown()||career.shown())return
  if(!vanHoodOpen(w)){const request=ticket??vanHoodPrompt(w,id,true);if(!request||pendingHood)return;pendingHood={generation:vanHoodGeneration(w)+1,until:w.t+80};send('KeyE',request);return}
- pendingHood=undefined;vanWorkshop.open(w.players[id].hp);uiPlay('open',true);draw()
+ pendingHood=undefined;vanWorkshop.open(w.players[id].hp,usesGddVehicleClasses(w));uiPlay('open',true);draw()
 }
 let roadQuickPage:QuickPage|undefined
 const quickWheel=vehicleWheel(snapshot=>{

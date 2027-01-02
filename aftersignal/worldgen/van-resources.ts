@@ -1,10 +1,12 @@
-import {vanClassSpec} from './road-prototypes.ts'
+import {gddFuelUse,wholeGddFuel} from './vehicle-fuel.ts'
+import type {GripTerrain} from './vehicle-traction.ts'
+import {vanClassSpec,usesGddVehicleClasses} from './road-prototypes.ts'
 import {bodyMudBand} from './vehicle-mud.ts'
 import {legacyTowCable} from './tow-state.ts'
 import {hardwareSpeedFactor,storedVanSpare} from './wheel-hardware-state.ts'
 import {pressureFactor} from './tyre-pressure-state.ts'
 import {vanPayload,payloadFuel,vanShockWeak} from './vehicle-suspension.ts'
-import {vanExhaustFactor} from './vehicle-exhaust.ts'
+import {vanExhaustFactor,originalRunning} from './vehicle-exhaust.ts'
 import {fuelLineLeakRate} from './fuel-line.ts'
 import {vanIntakeDeficit} from './engine-air.ts'
 import {intakeTraction,intakeFuel} from './engine-air-spec.ts'
@@ -79,13 +81,13 @@ export function vanSpeedLimit(w:World,base:number){
 }
 /** Fictional gameplay quantities, in integer ml. Fractional remainder is
  * persisted to prevent losing fuel by stepping or reconnecting at low speed. */
-export function burnVanFuel(w:World,meters:number,hz:number){
+export function burnVanFuel(w:World,meters:number,hz:number,terrain?:GripTerrain){
  const s=w.store;if(!w.geo||!s||!w.driver)return true
- const van=s.van,old=van.fuel
- if(old<=0||vanHeatLocked(w)||electricalStalled(w)||oilStalled(w)||vanFeedStalled(w))return false
+ const van=s.van,old=van.fuel,gdd=usesGddVehicleClasses(w)
+ if(old<=0||vanHeatLocked(w)||electricalStalled(w)||oilStalled(w)||vanFeedStalled(w)||gdd&&!originalRunning(w))return false
  const remainder=Number.isFinite(van.fuelRemainder)?Math.max(0,van.fuelRemainder!):0
- const air=vanIntakeDeficit(w),idle=.20/hz,travel=Math.max(0,meters)*vanClassSpec(w).travelMl*payloadFuel(vanPayload(w)),use=air?remainder+(idle+travel)*intakeFuel(air):remainder+idle+travel
- const amount=Math.floor(use);van.fuelRemainder=use-amount
+ const air=vanIntakeDeficit(w),idle=.20/hz,rate=vanClassSpec(w).travelMl,load=vanPayload(w),travel=Math.max(0,meters)*rate*payloadFuel(load),mapped=gdd?gddFuelUse(meters,rate,load,terrain,hz):0,use=gdd?remainder+(air?mapped*intakeFuel(air):mapped):air?remainder+(idle+travel)*intakeFuel(air):remainder+idle+travel
+ const amount=gdd?wholeGddFuel(use):Math.floor(use);van.fuelRemainder=gdd?Math.max(0,use-amount):use-amount
  if(amount)van.fuel=Math.max(0,old-amount)
  if(van.fuel===0){van.fuelRemainder=0;const root=s.roots['van/installed'];if(root)touch(s,root);return false}
  return true

@@ -9,7 +9,6 @@ import {mass,move,issue,verify,rootOf} from '../inventory/ledger.ts'
 import {restore} from '../persistence.ts'
 import {wheelSlots} from '../worldgen/van-wheels.ts'
 import {roadDoorPoint,boardRoad,driveRoad,parkRoad,leaveRoad} from '../worldgen/road-control.ts'
-import {roadPrototype} from '../worldgen/road-vehicle-state.ts'
 import {clear,type World} from '../sim.ts'
 import {burnVanFuel} from '../worldgen/van-resources.ts'
 import {boardVan,leaveVan} from '../worldgen/van-control.ts'
@@ -18,6 +17,8 @@ import {view} from '../inventory/access.ts'
 import {quickOptions} from '../hud/quick-actions.ts'
 import {commonFrame} from '../inventory/public.ts'
 import {distance} from './road-density-fixture.ts'
+import {vehicleTraction} from '../worldgen/vehicle-traction.ts'
+import {roadClassPrototype,usesGddRoadFuel} from '../worldgen/road-prototypes.ts'
 
 function donor(w:World,id:string,condition:number){const s=w.store!;if(!owned(s,id,'garage_01').length)grant(w,id,'garage_01');if(!owned(s,id,'tools_04').length)grant(w,id,'tools_04');const v=issue(s,personal(s,id,'hands'),'auto_12');v.durability=condition;refresh(w,id);return v}
 import {loadCargo,roughShockRoute} from './vehicle-suspension-fixture.ts'
@@ -35,8 +36,8 @@ test('48 genuinely installed independent corner shocks; preserve exact old auto1
 test('real cargo revision, physical same-model swept acceleration/fuel, healthy exact kernel, rough handling and bounded movement-only clunk',()=>{
  const {world:w,scene,first:f,second:g}=roadWheelFixture(['p','q']),s=w.store!,a=f.v,other=g.v,root=s.roots[a.id+'/cargo'],floor=ground(s,w.players.p);for(const k of root.contents.slice())assert.equal(move(s,s.items[k],floor).code,'');assert.equal(roadPayload(w,a),0)
  assert.equal(suspensionHandling(0,100,true),undefined);assert.equal(payloadFuel(1),1.25)
- const pose={...a},model=roadPrototype(a.kind);assert.deepEqual(advanceVan(pose,f.input,()=>({level:0}),model.speed,20,1,undefined,model.physics,suspensionHandling(0,100,true)),advanceVan(pose,f.input,()=>({level:0}),model.speed,20,1,undefined,model.physics))
- Object.assign(w.players.p,f.door);assert.ok(boardRoad(w,'p',a,0,a.revision));const start={...a},roll=(load:number)=>{let travel=0;const energy=a.fuelMl-(a.fuelRemainder??0);for(let n=0;n<12;n++){const q={...a};driveRoad(w,'p',a,f.input,undefined,20);travel+=distance(q,a)}const consumption=energy-(a.fuelMl-(a.fuelRemainder??0));assert.ok(travel>.15);assert.ok(Math.abs((consumption-model.idleMl*12/20)/(travel*model.travelMl)-payloadFuel(load))<1e-6);return {speed:Math.abs(a.speed),travel,consumption}}
+ const pose={...a},model=roadClassPrototype(w,a.kind);assert.deepEqual(advanceVan(pose,f.input,()=>({level:0}),model.speed,20,1,undefined,model.physics,suspensionHandling(0,100,true)),advanceVan(pose,f.input,()=>({level:0}),model.speed,20,1,undefined,model.physics))
+ Object.assign(w.players.p,f.door);assert.ok(boardRoad(w,'p',a,0,a.revision));const start={...a},roll=(load:number)=>{let travel=0,cost=0;const energy=a.fuelMl-(a.fuelRemainder??0),factor={paved:1,gravel:1.10,earth:1.20,ice:1.12};for(let n=0;n<12;n++){const q={...a},terrain=vehicleTraction(w,scene,a,a.kind).terrain;driveRoad(w,'p',a,f.input,undefined,20);const m=distance(q,a);travel+=m;cost+=usesGddRoadFuel(w,a.kind)?(m?m*model.travelMl*payloadFuel(load)*factor[terrain]:700/3000):model.idleMl/20+m*model.travelMl*payloadFuel(load)}const consumption=energy-(a.fuelMl-(a.fuelRemainder??0));assert.ok(travel>.15);assert.ok(Math.abs(consumption-cost)<1e-6);return {speed:Math.abs(a.speed),travel,consumption}}
  const unloaded=roll(0);Object.assign(a,start);const oldOther=structuredClone(s.roadShocks![other.id]),load=loadCargo(w,root.id,'p'),ratio=roadPayload(w,a);assert.equal(ratio,mass(s,root)/root.maxLoadG);assert.ok(ratio>.74&&ratio<=.76)
  const loaded=roll(ratio);assert.ok(loaded.speed<unloaded.speed&&loaded.travel<unloaded.travel);const sample=s.items[load.sample];assert.equal(move(s,sample,load.floor).code,'');assert.ok(roadPayload(w,a)<ratio);assert.equal(move(s,sample,root).code,'');assert.equal(roadPayload(w,a),ratio);assert.deepEqual(s.roadShocks![other.id],oldOther)
  parkRoad(a);assert.ok(leaveRoad(w,'p'));const r=s.roadShocks![a.id],old=roadShock(s,a,'fl')!;old.durability=10;syncShockMin(s,r,shockKey(a.id));const good=suspensionHandling(ratio,100,true)!,smooth=suspensionHandling(ratio,10,false)!,rough=suspensionHandling(ratio,10,true)!;assert.ok(rough.accel<smooth.accel&&rough.steer<smooth.steer&&rough.targetSpeed<smooth.targetSpeed&&rough.brake<good.brake)
