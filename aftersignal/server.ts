@@ -1,3 +1,4 @@
+import {roadPreviewRequested} from './network/road-driver-basis.ts'
 import {bundledOsmCentre,localOsmCentre,defaultOsmEndpoint} from './worldgen/osm-cache-path.ts'
 import {roadDriver,roadSeat} from './worldgen/road-vehicle-state.ts'
 import {parkRoad} from './worldgen/road-control.ts'
@@ -274,6 +275,7 @@ function join(ws:import('ws').WebSocket,req:import('node:http').IncomingMessage,
  const predicts=heartbeat&&url.searchParams.get('motion')==='1'&&process.env.ROTLINE_LOCAL_PREDICTION!=='0'
  if(heartbeat)heartbeatAt.set(ws,performance.now())
  if(predicts){motionClients.add(ws);motionClientCount++}
+ if(heartbeat&&url.searchParams.get('roadMotion')==='1'&&process.env.ROTLINE_LOCAL_PREDICTION!=='0')roadPreviewRequested(w,id,true)
  let last=-1,lastRoute=-5
  ws.on('message',raw=>{
  if(clients.get(ws)!==id)return
@@ -431,7 +433,7 @@ function join(ws:import('ws').WebSocket,req:import('node:http').IncomingMessage,
   return
  }
  })
- ws.once('close',()=>{if(clients.get(ws)!==id)return;parties.disconnect(ws);flowClients.delete(ws);poseClients.delete(ws);columnClients.delete(ws);interestClients.delete(ws);interestSent.delete(ws);if(interestClients.size<2)interests.reset();if(motionClients.delete(ws))motionClientCount--;stopInventory(w,id);disconnect(w,id);clients.delete(ws);inputs.delete(id);p.online=false;p.aiming=false;p.wake=0;delete p.job;delete p.push;w.offers=w.offers.filter(o=>o.from!==id&&o.to!==id);dropCargo(w,id);if(w.driver===id)w.driver='';save();if(!clients.size)rooms.delete(key)})
+ ws.once('close',()=>{if(clients.get(ws)!==id)return;parties.disconnect(ws);roadPreviewRequested(w,id,false);flowClients.delete(ws);poseClients.delete(ws);columnClients.delete(ws);interestClients.delete(ws);interestSent.delete(ws);if(interestClients.size<2)interests.reset();if(motionClients.delete(ws))motionClientCount--;stopInventory(w,id);disconnect(w,id);clients.delete(ws);inputs.delete(id);p.online=false;p.aiming=false;p.wake=0;delete p.job;delete p.push;w.offers=w.offers.filter(o=>o.from!==id&&o.to!==id);dropCargo(w,id);if(w.driver===id)w.driver='';save();if(!clients.size)rooms.delete(key)})
 }
 function step(){
  if(!inputs.size)return
