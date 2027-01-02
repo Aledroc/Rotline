@@ -10,7 +10,8 @@ import {ownRoadBasis,previewRoad,roadCorrectionSafe} from '../network/preview-ro
 import {worldFrame} from '../inventory/public.ts'
 import {around,cells,distance} from '../worldgen/spatial.ts'
 import {wheelSteerLook} from '../worldgen/vehicle-steering-art.ts'
-import {restore,type World} from '../sim.ts'
+import type {World} from '../sim.ts'
+import {restore} from '../persistence.ts'
 import {verify} from '../inventory/ledger.ts'
 const degree=180/Math.PI,neutral={x:0,y:0,resist:false},clear=()=>({level:0})
 const sameOld=(a:VanPose,b:VanPose)=>{const {wheelAngle,...old}=b;assert.deepEqual(a,old);assert.equal(wheelAngle,0)}
