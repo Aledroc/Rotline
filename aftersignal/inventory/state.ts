@@ -107,10 +107,10 @@ function ensureVanPart(s:Ledger,def:string){
  const part=children(s,root).find(x=>x.definitionId===def)??issue(s,root,def)
  s.equipment[def]=part.id
 }
-export function restoreInventory(w:World){
- if(w.store)verify(w.store)
+export function restoreInventory(w:World,legacySedans?:ReadonlySet<string>){
+ if(w.store)verify(w.store,legacySedans)
  const s=initialize(w,undefined,true)
- initializeRoadCargo(w,true);initializeRoadElectrical(w);initializeRoadWheels(w);initializeRoadBrakes(w);initializeRoadCooling(w);initializeRoadOil(w);initializeRoadWindows(w);initializeRoadLocks(w);initializeRoadFrontGlass(w);initializeRoadRearGlass(w);initializeRoadHeadlights(w);initializeVanHeadlights(w);initializeRoadFeed(w);initializeVanFeed(w);initializeRoadFans(w);initializeRoadIntake(w);initializeVanAir(w);initializeRoadMufflers(w);initializeVanMuffler(w);initializeRoadShocks(w);initializeVanShocks(w);initializeRoadHardware(w);initializeVanHardware(w)
+ initializeRoadCargo(w,true);initializeRoadElectrical(w);initializeRoadWheels(w);initializeRoadBrakes(w);initializeRoadCooling(w);initializeRoadOil(w);initializeRoadWindows(w,legacySedans);initializeRoadLocks(w);initializeRoadFrontGlass(w);initializeRoadRearGlass(w);initializeRoadHeadlights(w);initializeVanHeadlights(w);initializeRoadFeed(w);initializeVanFeed(w);initializeRoadFans(w);initializeRoadIntake(w);initializeVanAir(w);initializeRoadMufflers(w);initializeVanMuffler(w);initializeRoadShocks(w);initializeVanShocks(w);initializeRoadHardware(w);initializeVanHardware(w)
  if(w.geo&&!w.driver){delete s.van.electricalLocked;delete s.van.oilLocked;delete s.van.feedLocked}
  if(w.geo){ensureVanPart(s,'auto_03');ensureVanPart(s,'auto_04');ensureVanPart(s,'auto_05');ensureVanPart(s,'auto_08');ensureVanPart(s,'auto_11');initializeVanBrakes(w);s.van.engineCondition??=100;s.van.frontBody??=100;initializeWheels(s);initializeVanWindows(s)}
  // Repair old first-section-only empty flags using already saved roots.

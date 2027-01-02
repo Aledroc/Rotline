@@ -8,7 +8,7 @@ export type RoadDoor={slot:number,seatIndices:number[],side:-1|1,doorX:number,ro
 // Actual native door cuts/rockers/cabin belt, not a rescaled generic car.
 // Front then rear if present; remaining fixed trim and glass are not doors.
 const lower:Record<RoadVehicleKind,{front:[number,number],rear?:[number,number],sill:number,belt:number,roof?:number}>={
- sedan:{front:[-.12,1.18],sill:.43,belt:.86},hatchback:{front:[-.40,1.05],rear:[-1.42,-.40],sill:.43,belt:.91},coupe:{front:[-.98,.78],sill:.45,belt:.77},pickup:{front:[-.43,1.44],sill:.53,belt:1.04},wagon:{front:[-.37,1.20],rear:[-1.27,-.37],sill:.45,belt:.91},suv:{front:[-.36,1.30],rear:[-1.31,-.36],sill:.54,belt:1.13},minivan:{front:[-.14,1.72],rear:[-1.46,-.14],sill:.50,belt:1.04},minibus:{front:[.48,2.20],rear:[-1.28,.48],sill:.55,belt:1.28},ambulance:{front:[.0,2.16],sill:.51,belt:1.14,roof:2.06},boxtruck:{front:[.74,2.68],sill:.56,belt:1.20,roof:2.27},flatbed:{front:[.88,2.80],sill:.56,belt:1.21,roof:2.35}
+ sedan:{front:[-.12,1.18],rear:[-1.28,-.12],sill:.43,belt:.86},hatchback:{front:[-.40,1.05],rear:[-1.42,-.40],sill:.43,belt:.91},coupe:{front:[-.98,.78],sill:.45,belt:.77},pickup:{front:[-.43,1.44],sill:.53,belt:1.04},wagon:{front:[-.37,1.20],rear:[-1.27,-.37],sill:.45,belt:.91},suv:{front:[-.36,1.30],rear:[-1.31,-.36],sill:.54,belt:1.13},minivan:{front:[-.14,1.72],rear:[-1.46,-.14],sill:.50,belt:1.04},minibus:{front:[.48,2.20],rear:[-1.28,.48],sill:.55,belt:1.28},ambulance:{front:[.0,2.16],sill:.51,belt:1.14,roof:2.06},boxtruck:{front:[.74,2.68],sill:.56,belt:1.20,roof:2.27},flatbed:{front:[.88,2.80],sill:.56,belt:1.21,roof:2.35}
 }
 const cache=new Map<RoadVehicleKind,readonly RoadDoor[]>()
 export function roadDoors(kind:RoadVehicleKind){
@@ -43,9 +43,11 @@ export function roadDoorPanel(v:RoadVehicle,d:RoadDoor,t=1){const y=doorSideY(v.
 export const roadDoorGap=(kind:RoadVehicleKind,d:RoadDoor)=>{
  // A lower skin rectangle and one actual pane-shaped upper region. Do not
  // pull the fixed rear quarter/cargo glass with a seat's physical door.
- const z=d.belt,H=d.roof,lower=[[d.back,d.bottom],[d.front,d.bottom],[d.front,z],[d.back,z]] as [number,number][]
+ const z=d.belt,H=d.roof,lower=(kind==='sedan'&&d.row===1?[[-1.00,d.bottom],[d.front,d.bottom],[d.front,z],[d.back,z],[-1.10,.57]]:[[d.back,d.bottom],[d.front,d.bottom],[d.front,z],[d.back,z]]) as [number,number][]
+ // The rear rocker is bevelled around the actual arch. The swept panel
+ // uses the longer window/upper extent so the visible leaf stays covered.
  let rearLow:number,rearHigh:number,frontHigh:number,frontLow:number
- if(kind==='sedan'){rearLow=-.115;rearHigh=-.145;frontHigh=.77;frontLow=1.19}
+ if(kind==='sedan'){if(d.row===0){rearLow=-.115;rearHigh=-.145;frontHigh=.77;frontLow=1.19}else{rearLow=-1.28;rearHigh=-.78;frontHigh=-.15;frontLow=-.13}}
  else {const i=roadWindowPaneIndex(kind,d.row)!,p=roadCivilWindows[kind][i],span=H-z-.16;const [a,b,c,e]=p;rearLow=a+(a-b)*.065/span-.025;rearHigh=b+(b-a)*.05/span-.025;frontHigh=c+(c-e)*.05/span+.025;frontLow=e+(e-c)*.065/span+.025}
  const upper=[[rearLow,z],[frontLow,z],[frontHigh,H-.045],[rearHigh,H-.045]] as [number,number][]
  return {lower,upper}

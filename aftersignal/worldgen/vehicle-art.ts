@@ -500,13 +500,15 @@ function sedanModel(powered:boolean,damage:number,cargoOpen=false,steer:SteerLoo
   // B-pillars, separate side windows, bright lip and horizontal door seams.
   const cabin=(xz:number[][],col:string,g=1,e=ink,w=.038)=>P(xz.map(([x,z])=>[x,side*(.884-(z-.86)*.245),z] as V),[0,side,.245],col,g,e,w)
   cabin([[-1.39,.86],[-.92,1.38],[-.70,1.46],[.55,1.46],[.82,1.37],[1.30,.86]],upper)
-  cabin([[-1.23,.90],[-.82,1.35],[-.68,1.39],[-.16,1.39],[-.14,.90]],win,2)
+  const rearLook=roadWindowLook(windows,roadWindowSlot(1,side)),rearPoly=[[-1.23,.90],[-.82,1.35],[-.68,1.39],[-.16,1.39],[-.14,.90]]
+  cabin(rearPoly,rearLook>=2?'#263632':win,2)
   const paneLook=roadWindowLook(windows,roadWindowSlot(0,side)),frontPoly=[[-.07,.90],[-.10,1.39],[.53,1.39],[.72,1.33],[1.15,.90]]
   cabin(frontPoly,paneLook>=2?'#263632':win,2)
-  cabin([[-1.12,.94],[-.77,1.32],[-.65,1.35],[-.21,1.35],[-.20,.94]],'#597779',3,'',0)
+  if(rearLook<2)cabin([[-1.12,.94],[-.77,1.32],[-.65,1.35],[-.21,1.35],[-.20,.94]],'#597779',3,'',0)
   if(paneLook<2)cabin([[.00,.94],[-.02,1.35],[.50,1.35],[.65,1.29],[1.00,.94]],'#597779',3,'',0)
   if(paneLook<2)cabin([[.10,1.30],[.42,1.31],[.59,1.25],[.69,1.15],[.44,1.21]],'#8da4a0',4,'',0)
-  cabin([[-.99,1.08],[-.77,1.31],[-.66,1.33],[-.35,1.33],[-.59,1.23]],'#78918c',4,'',0)
+  if(rearLook<2)cabin([[-.99,1.08],[-.77,1.31],[-.66,1.33],[-.35,1.33],[-.59,1.23]],'#78918c',4,'',0)
+  if(rearLook)roadPaneDetail(M,rearPoly.map(([x,z])=>[x,side*(.884-(z-.86)*.245),z] as V),[0,side,.245],rearLook)
   if(paneLook)roadPaneDetail(M,frontPoly.map(([x,z])=>[x,side*(.884-(z-.86)*.245),z] as V),[0,side,.245],paneLook)
   l([[-.12,.85],[-.12,.43],[-1.00,.43],[-1.09,.57]],.90,belt,.029)
   l([[1.18,.85],[.95,.43],[-.10,.43]],.90,belt,.029)
@@ -561,7 +563,7 @@ function sedanModel(powered:boolean,damage:number,cargoOpen=false,steer:SteerLoo
  return M
 }
 const sedanSprites=new Map<string,{canvas:OffscreenCanvas|HTMLCanvasElement,anchor:number}>(),sedanModels=new Map<string,Facet[]>()
-export function paintSedan(c:CanvasRenderingContext2D,x:number,y:number,zoom:number,camera:number,visual:{yaw:number,powered:boolean,condition:number,cargoBlocked?:number,cargoOpen?:boolean,serviceOpen?:boolean,wheelLooks?:VanWheelLooks,radiatorFault?:boolean,oilFilterFault?:boolean,windows?:RoadWindowsRead,frontGlass?:RoadFrontGlassRead,rearGlass?:RoadRearGlassRead,headlights?:RoadHeadlightRead,openDoors?:readonly number[],steer?:SteerLook,occupants?:VanOccupants}){
+export function paintSedan(c:CanvasRenderingContext2D,x:number,y:number,zoom:number,camera:number,visual:{yaw:number,powered:boolean,condition:number,cargoBlocked?:number,cargoOpen?:boolean,serviceOpen?:boolean,wheelLooks?:VanWheelLooks,radiatorFault?:boolean,oilFilterFault?:boolean,windows?:RoadWindowsRead,frontGlass?:RoadFrontGlassRead,rearGlass?:RoadRearGlassRead,headlights?:RoadHeadlightRead,openDoors?:readonly number[],steer?:SteerLook,occupants?:Partial<Record<number,OccupantArt>>}){
  const view=turnIndex(visual.yaw,camera),damage=visual.condition<45?2:visual.condition<75?1:0,cargoDent=cargoDentBand(visual.cargoBlocked),steer=steerBand(visual.steer),wheels=visual.wheelLooks??normalWheels,wheelKey=wheels.some(Boolean)?':wheels'+wheels.join(''):'',modelKey=Number(visual.powered)+':'+damage+(visual.cargoOpen?':open':'')+(steer?':steer'+steer:'')+(visual.serviceOpen?':service':'')+wheelKey+(visual.serviceOpen&&visual.radiatorFault?':radiatorFault':'')+(visual.serviceOpen&&visual.oilFilterFault?':oilFilterFault':'')+roadWindowArtKey('sedan',visual.windows)+roadDoorArtKey(visual.openDoors)+roadFrontGlassArtKey(visual.frontGlass)+roadRearGlassArtKey('sedan',visual.rearGlass)+roadHeadlightArtKey(visual.headlights)+(cargoDent?':cargoDent'+cargoDent:''),key=view+':'+modelKey
  let b=sedanSprites.get(key)
  if(b){sedanSprites.delete(key);sedanSprites.set(key,b)}
@@ -577,7 +579,7 @@ export function paintSedan(c:CanvasRenderingContext2D,x:number,y:number,zoom:num
  c.save();c.translate(x,y);c.fillStyle='#19272570';c.beginPath()
  for(const [i,p] of ([[-2.15,-.90],[2.15,-.90],[2.15,.90],[-2.15,.90]] as S[]).entries()){const [x,y]=ground(p[0],p[1]);if(i)c.lineTo(x,y);else c.moveTo(x,y)}
  c.closePath();c.fill();c.drawImage(b.canvas,-b.canvas.width/2*off,-b.anchor*off,b.canvas.width*off,b.canvas.height*off)
- if(visual.occupants)paintSedanOccupants(c,zoom,a,visual.yaw,camera,visual.occupants,steerBand(visual.steer),visual.windows,visual.frontGlass)
+ if(visual.occupants)paintSedanOccupants(c,zoom,a,visual.yaw,camera,visual.occupants,steerBand(visual.steer),visual.windows,visual.frontGlass,visual.rearGlass)
  c.restore()
 }
 

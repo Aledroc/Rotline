@@ -18,13 +18,13 @@ import {carObstruction} from '../worldgen/scene.ts'
 const fake=(kind:RoadVehicle['kind']):RoadVehicle=>({id:'road/'+kind+'/1',kind,x:0,y:0,yaw:0,level:0,speed:0,driver:'',passenger:'',revision:0,condition:83,fuelMl:12000})
 const eq=(a:number,b:number)=>Math.abs(a-b)<1e-8
 
-test('31 actual unique native entrances across 11 models, one shared right minibus slide, 2 shared minivan sliders; exact panel transfer and no fixed/rear ghost door',()=>{
+test('33 actual unique native entrances across 11 models, one shared right minibus slide, 2 shared minivan sliders; exact panel transfer and no fixed/rear ghost door',()=>{
  let count=0
  for(const kind of roadKinds){const doors=roadDoors(kind),seats=roadPrototype(kind).seats;count+=doors.length;assert.equal(new Set(doors.map(d=>d.doorX+'/'+d.side)).size,doors.length);assert.deepEqual(doors.flatMap(d=>d.seatIndices).sort((a,b)=>a-b),seats.map((_,i)=>i));for(const d of doors){
-  const y=doorSideY(kind)*d.side,a=[d.front,y,d.belt] as const,b=[d.back,y,d.belt] as const,aa=roadDoorTransform(kind,d,a),bb=roadDoorTransform(kind,d,b);assert.ok(eq(Math.hypot(a[0]-b[0],a[1]-b[1]),Math.hypot(aa[0]-bb[0],aa[1]-bb[1])));assert.ok(d.side*bb[1]>d.side*b[1]);assert.ok(roadDoorGap(kind,d).lower.length===4)
+  const y=doorSideY(kind)*d.side,a=[d.front,y,d.belt] as const,b=[d.back,y,d.belt] as const,aa=roadDoorTransform(kind,d,a),bb=roadDoorTransform(kind,d,b);assert.ok(eq(Math.hypot(a[0]-b[0],a[1]-b[1]),Math.hypot(aa[0]-bb[0],aa[1]-bb[1])));assert.ok(d.side*bb[1]>d.side*b[1]);assert.ok(roadDoorGap(kind,d).lower.length===(kind==='sedan'&&d.row===1?5:4))
   if(d.mode==='hinge')assert.deepEqual(aa,a);else {assert.ok(aa[0]<a[0]&&bb[0]<b[0]);assert.ok(eq(aa[1],bb[1]))}
   const v=fake(kind);assert.ok(validRoadDoorState(v));v.openDoors=[d.slot];assert.ok(validRoadDoorState(v));assert.ok(movedRoadPane(v,`${d.row}-${d.side===1?'left':'right'}`));assert.ok(!movedRoadPane(v,`${d.row}-${d.side===1?'right':'left'}`));v.locked=true;assert.ok(!validRoadDoorState(v))
- }}assert.equal(count,31);assert.equal(roadDoors('minibus').length,3);assert.equal(roadDoor('minibus',2)!.mode,'slide');assert.equal(roadDoor('minibus',2)!.seatIndices.length,6);assert.equal(roadDoors('minivan').filter(x=>x.mode==='slide').length,2);assert.equal(roadDoors('sedan').length,2);console.log('31 genuine native distinct body doors, exact shared seat-to-door mapping and rigid hinge/slider transforms.')
+ }}assert.equal(count,33);assert.equal(roadDoors('minibus').length,3);assert.equal(roadDoor('minibus',2)!.mode,'slide');assert.equal(roadDoor('minibus',2)!.seatIndices.length,6);assert.equal(roadDoors('minivan').filter(x=>x.mode==='slide').length,2);assert.equal(roadDoors('sedan').length,4);console.log('33 genuine native distinct body doors, exact shared seat-to-door mapping and rigid hinge/slider transforms.')
 })
 
 test('actual leaf collision only on opened segment, no giant hull: same-deck pedestrian/cart and oriented car clearance, escape from already-touching point',()=>{

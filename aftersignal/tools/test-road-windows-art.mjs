@@ -11,7 +11,7 @@ globalThis.Path2D=Path2D
 globalThis.OffscreenCanvas=class{constructor(w,h){return createCanvas(w,h)}}
 const base=process.env.ROTLINE_ROAD_WINDOWS_BASELINE;assert.ok(base,'exact accepted source required');const original=await import(pathToFileURL(join(base,'worldgen/vehicle-art.ts')).href)
 const W=490,H=350,actor={look:defaultLook,clothing:{coat:'wear_02',shirt:'wear_01',feet:'guard_12'}}
-function draw(art,kind,yaw,windows,occupied=false){const c=createCanvas(W,H).getContext('2d');const occupants=occupied?Object.fromEntries(roadPrototype(kind).seats.map((_,i)=>[i,actor])):undefined;art(c,W/2,H*.70,35,0,kind,{yaw,powered:false,condition:83,windows,occupants});return c.getImageData(0,0,W,H).data}
+function draw(art,kind,yaw,windows,occupied=false){const c=createCanvas(W,H).getContext('2d');const occupants=occupied?Object.fromEntries(roadPrototype(kind).seats.slice(0,kind==='sedan'?2:undefined).map((_,i)=>[i,actor])):undefined;art(c,W/2,H*.70,35,0,kind,{yaw,powered:false,condition:83,windows,occupants});return c.getImageData(0,0,W,H).data}
 function pixels(a,b){let n=0;for(let i=0;i<a.length;i+=4)if(a[i]!==b[i]||a[i+1]!==b[i+1]||a[i+2]!==b[i+2]||a[i+3]!==b[i+3])n++;return n}
 const CW=244,CH=180,sheet=createCanvas(8*CW,35+roadKinds.length*CH),g=sheet.getContext('2d');g.fillStyle='#283638';g.fillRect(0,0,sheet.width,sheet.height);g.fillStyle='#e7d8b8';g.font='bold 15px sans-serif';g.fillText('ROTLINE / NATIVE ACTUAL PASSENGER GLASS / renderer study, not gameplay',16,22)
 let exact=0,all=0
@@ -23,4 +23,4 @@ for(const [row,kind] of roadKinds.entries()){
   const x=i*CW,y=33+row*CH;g.fillStyle='#414f48';g.fillRect(x+2,y+2,CW-4,CH-4);g.fillStyle='#e7d8b8';g.font='13px sans-serif';g.fillText(`${kind} / ${slot}`,x+8,y+18);paintRoadVehicle(g,x+CW/2,y+CH*.76,Math.min(31,83/roadPrototype(kind).bounds.halfLength),0,kind,{yaw,powered:false,condition:83,windows:broken})
  }
 }
-assert.equal(exact,176);assert.equal(all,38);if(process.env.MAP_OUT){mkdirSync(process.env.MAP_OUT,{recursive:true});writeFileSync(join(process.env.MAP_OUT,'native-road-glass-atlas.png'),sheet.toBuffer('image/png'))};console.log('176/176 original intact/occupied road rasters exact, 38 actual passenger panes independently visible in correct side views with distinct closed/cracked/open/broken native art.')
+assert.equal(exact,176);assert.equal(all,40);if(process.env.MAP_OUT){mkdirSync(process.env.MAP_OUT,{recursive:true});writeFileSync(join(process.env.MAP_OUT,'native-road-glass-atlas.png'),sheet.toBuffer('image/png'))};console.log('176/176 original intact/occupied road rasters exact, 40 actual passenger panes independently visible in correct side views with distinct closed/cracked/open/broken native art.')

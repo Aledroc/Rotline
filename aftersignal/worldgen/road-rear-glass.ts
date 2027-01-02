@@ -51,7 +51,7 @@ export function damageRoadRearGlass(w:World,v:RoadVehicle,slot:RoadRearGlassSlot
  part.durability=Math.max(0,part.durability-amount);r.generation[slot]=(r.generation[slot]??0)+1;touch(s,part);emit(w,{...roadRearGlassPoint(v,slot),t:w.t,type:part.durability===0?'glass':'hit',radius:part.durability===0?26:9});return true
 }
 /** Rear cabin aperture affects the nearest occupied row, not cargo-only
- * ambulance glazing. Original two-seat sedan/coupe remain partly sheltered. */
+ * ambulance glazing. Preserve the former sedan front-row shelter factor. */
 export function roadRearGlassLeak(w:World,v:RoadVehicle,seat:number){
- if(!center[v.kind]||roadRearGlassRead(w,v,'center').condition>0)return 0;const seats=roadPrototype(v.kind).seats,row=seats[seat].row,last=seats.at(-1)!.row;return last===0?.24:last===row?.58:.22/(last-row)
+ if(!center[v.kind]||roadRearGlassRead(w,v,'center').condition>0)return 0;const seats=roadPrototype(v.kind).seats,row=seats[seat].row,last=seats.at(-1)!.row;return last===0||v.kind==='sedan'&&row===0?.24:last===row?.58:.22/(last-row)
 }
