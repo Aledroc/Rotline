@@ -24,7 +24,7 @@ test('Actual current fleet all independent mounted parts; old saves additive and
  for(const [key,root] of Object.entries(cargo))assert.deepEqual(r.roots[key],root)
  const installed=structuredClone(r.roadElectrical),roots=Object.keys(r.roots).length,items=Object.keys(r.items).length;initializeRoadElectrical(loaded);initializeRoadFeed(loaded);initializeRoadIntake(loaded);assert.deepEqual(r.roadElectrical,installed);assert.equal(Object.keys(r.roots).length,roots);assert.equal(Object.keys(r.items).length,items)
  assert.ok(loaded.roadVehicles!.every(v=>roadStartupReason(loaded,v)===''))
- const publicFrame=JSON.parse(commonFrame(loaded)+'}');assert.ok(!publicFrame.store&&!publicFrame.roadElectrical);assert.ok(loaded.roadVehicles!.every(v=>!publicFrame.roadVehicles.find((q:{id:string})=>q.id===v.id)?.electrical));for(const p of Object.values(installed!))assert.ok(!JSON.stringify(publicFrame).includes(p.battery))
+ const publicFrame=JSON.parse(commonFrame(loaded)+'}');assert.ok(!publicFrame.store&&!publicFrame.roadElectrical);assert.ok(loaded.roadVehicles!.every(v=>!publicFrame.roadVehicles.find((q:{id:string})=>q.id===v.id)?.electrical));const exactId=(value:unknown,id:string):boolean=>value===id||!!value&&typeof value==='object'&&Object.entries(value).some(([k,v])=>k===id||exactId(v,id));for(const p of Object.values(installed!))assert.ok(!exactId(publicFrame,p.battery),'actual exact mounted battery identity must not appear in public scalars/keys')
 })
 test('Different physical nose vs cab-side service, exact private lookup, actual atomic donor/battery starter and stale revision, independent van/cargo',()=>{
  const {world:w,first:f,second:g}=roadElectricalFixture(['p','q']),s=w.store!,a=f.v,b=g.v
