@@ -1,4 +1,4 @@
-import {convoyRead,convoySpeech,deliverConvoy,nearConvoyDriver} from '../community/convoy.ts'
+import {certifyConvoyArrival,convoyRead,convoySpeech,deliverConvoy,nearConvoyDriver} from '../community/convoy.ts'
 import {crateDoorwayFree,crateDrop,crateGripReason,crateSide,gripCrate,nearCrateDrops,releaseCrateGrip} from '../inventory/crate-carry.ts'
 import {roadDiagnosticGroups,roadDiagnosticTitle,roadDiagnosticInspect,roadDiagnosticMeasure,roadDiagnosticSubject,roadDiagnosticTarget,roadDiagnosticOp,reserveRoadDiagnostic,bindRoadDiagnostic,finishRoadDiagnostic} from '../inventory/road-diagnostics.ts'
 import {roadElectricalPoint} from '../inventory/road-electrical-service.ts'
@@ -562,6 +562,9 @@ export function roomOptions(w:World,id:string){
  if(convoy?.driver&&nearConvoyDriver(w,id,convoy.driver)){
   const talk=choice(w,p,{id:'convoy/v17/driver'},'Водитель V17 · Хромая колонна',convoy.driver)
   list.push(talk('convoy-talk','Поговорить с водителем V17',0,()=>note(w,p,convoySpeech(w,id),8),{hands:0,manual:true}))
+ }
+ if(convoy?.arrival){const {point,offer}=convoy.arrival,arrive=choice(w,p,{id:offer.subject},'V17 · груз у мастерской',point)
+  list.push(arrive('convoy-arrival',offer.label,1.5,()=>note(w,p,certifyConvoyArrival(w,id,offer.subject),8),{hands:0,manual:true,reason:offer.reason,tool:'Четыре исходные целые коробки · затем сдать лично'}))
  }
  if(convoy?.offer&&convoy.receiver){const offer=convoy.offer,deliver=choice(w,p,{id:offer.subject},'Мастерская · партия G4',convoy.receiver)
   list.push(deliver('convoy-deliver',offer.label,1.5,()=>note(w,p,deliverConvoy(w,id,offer.subject),8),{hands:0,manual:true,reason:offer.reason,tool:'Целая исходная коробка · в руках или на тележке'}))
