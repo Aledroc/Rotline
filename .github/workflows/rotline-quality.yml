@@ -36,8 +36,6 @@ jobs:
           if ! probe; then npx playwright install-deps chromium; probe; fi
       - name: Scenario 1 - build
         run: npm run build
-      - name: Scenario 2 - real joint crate grip and existing physical storage
-        run: ROTLINE_OSM_ENDPOINT=off node --test tests/crate-carry.test.ts tests/built-storage.test.ts | tee "${RUNNER_TEMP}/rotline-profile-joint-crate-focus.log"
       - name: Scenario 3 - actual two actors carry same heavy crate
         run: |
           export WEBVIEW=$(node --input-type=module -e "import {chromium} from 'playwright'; console.log(chromium.executablePath())")

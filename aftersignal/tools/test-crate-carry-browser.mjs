@@ -3,8 +3,11 @@ import {randomUUID} from 'node:crypto'
 import {crateCarryFixture} from '../tests/crate-carry-fixture.ts'
 import {playtest} from './playtest.mjs'
 import {distance} from '../worldgen/spatial.ts'
+import {distance2,segmentDistance2} from '../worldgen/shape.ts'
+import {localWalls,traversable} from '../worldgen/scene.ts'
 import {verify} from '../inventory/ledger.ts'
-const ids=[randomUUID(),randomUUID()],{world,root,crate,stock,grams,route,initial,wall,wallPoint}=crateCarryFixture(ids),ownMass=ids.map(id=>world.players[id].carry.massG)
+const ids=[randomUUID(),randomUUID()],{world,scene,root,crate,stock,grams,route,initial,wall,wallPoint}=crateCarryFixture(ids),ownMass=ids.map(id=>world.players[id].carry.massG)
+const barrier=localWalls(world,wallPoint,2).find(e=>e.id===wall);assert.ok(barrier,"exact selected mapped segment")
 const state=w=>w.drops.find(v=>v.id===root.id),held=(w,id)=>w.players[id]?.vital.crateGrip
 async function grip(x){await x.page.bringToFront();const buttons=await x.hold(),button=buttons.filter({hasText:'Взяться за торец ящика'});await button.waitFor();await button.click();await x.wait((_,w)=>held(w,x.id)?.root===root.id,'actual own independently selected grip')}
 async function keys(x,down,ks){for(const k of ks)await x.page.keyboard[down?'down':'up'](k)}
@@ -23,7 +26,14 @@ await playtest({world,production:true,port:5480,viewport:{width:1280,height:720}
   await a.wait((_,w)=>{if(w.t===lastTick)return false;lastTick=w.t;const at=state(w),motion=distance(previous,at);stable=motion<1e-6?stable+1:0;previous={...at};return stable>=10},'actual same geometry wall stops both paths',15000);stopped={...state(a.world)}
   await b.wait((_,w)=>distance(state(w),stopped)<.001,'peer sees same physical stop');await a.shot('actual-crate-wall')
  }finally{await Promise.all([keys(a,false,route.keys),keys(b,false,route.keys)])}
- assert.ok(stopped&&distance(stopped,start)>3);assert.ok(distance(stopped,wallPoint)<1.3,'actual stopped beside the selected mapped wall');assert.ok(distance(a.me,startA)>2.7&&distance(b.me,startB)>2.7);assert.ok(held(a.world,a.id)&&held(a.world,b.id))
+ assert.ok(stopped&&distance(stopped,start)>3)
+ const bodyProbes=[{point:stopped,kind:'cart',radius:.45},{point:a.world.players[a.id],kind:'walk',radius:.32},{point:a.world.players[b.id],kind:'walk',radius:.32}].map(({point,kind,radius})=>{
+  const forward={x:point.x+route.x*.8,y:point.y+route.y*.8,level:0}
+  return {kind,x:point.x,y:point.y,segmentDistance:Math.sqrt(distance2(point,barrier.a,barrier.b)),sweptDistance:Math.sqrt(segmentDistance2(point,forward,barrier.a,barrier.b)),blocked:!traversable(scene,a.world,point,forward,kind),radius}
+ })
+ console.log('ROTLINE_ACTUAL_CRATE_STOP '+JSON.stringify({wall,initial,stopped,wallPoint,bodyProbes,travel:distance(stopped,start),stable:10,movedA:distance(a.me,startA),movedB:distance(b.me,startB)}))
+ assert.ok(bodyProbes.some(q=>q.blocked&&q.sweptDistance<q.radius+.09),'actual selected solid wall blocks at least one swept physical body')
+ assert.ok(distance(a.me,startA)>2.7&&distance(b.me,startB)>2.7);assert.ok(held(a.world,a.id)&&held(a.world,b.id))
  await b.page.bringToFront();await b.page.setViewportSize({width:800,height:600});await b.shot('actual-crate-peer-compact');await b.page.locator('#use').filter({hasText:'Отпустить ящик'}).waitFor();await b.page.keyboard.press('e');await b.wait((_,w)=>!held(w,a.id)&&!held(w,b.id)&&state(w).crate.grips.every(x=>!x),'real short E releases both')
  await a.wait((_,w)=>!held(w,a.id)&&!held(w,b.id),'peer release arrives');assert.equal(b.me.carry.hands,0);assert.equal(a.me.carry.hands,0)
  const saved=read();assert.ok(distance(saved.store.roots[root.id].where,stopped)<.02);assert.deepEqual(saved.store.items[crate.id].contents,stock);assert.equal(saved.store.items[crate.id].parent,root.id);assert.ok(verify(saved.store))
