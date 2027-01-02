@@ -20,6 +20,7 @@ import {tentAt} from './inventory/tent-shape.ts'
 import {vanDoorSeat} from './worldgen/van-seat-door.ts'
 import {inAnyVehicle,inMobVehicle,initialMobVehicleOccupants,inVan,passengerSeat,vanSeatLabel,seatRevision,vanCount,type VanPassengers} from './worldgen/van-seats.ts'
 import {advanceAid} from './survival/aid.ts'
+import {revokeStretcherPermission} from './survival/stretcher.ts'
 import {attach,collapse,endOfLife,followTurned,movable,releaseDrag} from './survival/lifecycle.ts'
 import {canSprint,grip,metabolism,conditions,sheltered} from './survival/conditions.ts'
 import {startRestSanitation} from './survival/rest-sanitation.ts'
@@ -736,7 +737,7 @@ export function tick(w:World,inputs:Map<string,Input>,detail?:SimDetail){
  if(p.hp<=0){
   if(!p.vital.down)collapse(w,id)
   const {x,y}=p
-  if(!roadStretcher(w,id)){move(w,p,d,.25,false,d.tiles);trackProgress(w,id,x,y,false,false,true)}else {p.motion.pace=0;p.aiming=false}
+  if(!roadStretcher(w,id)){move(w,p,d,.25,false,d.tiles);trackProgress(w,id,x,y,false,false,true);if(x!==p.x||y!==p.y)revokeStretcherPermission(w,id)}else {p.motion.pace=0;p.aiming=false}
   if(p.vital.job)advanceAid(w,id,!!(d.x||d.y))
   continue
  }

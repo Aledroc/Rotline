@@ -69,8 +69,9 @@ export function setStretcherPermission(w:World,id:string,subject:string){
 /** Revoke only the actual patient's permission and current corresponding
  * job; not a public request or a different actor's action. */
 export function revokeStretcherPermission(w:World,id:string,cancel=true){
- const state=permissions.get(w);for(const [v,c] of state?.active??[])if(c.actor===id)state!.active.delete(v)
- if(cancel)for(const [helper,p] of Object.entries(w.players))if(p.vital.job?.op==='stretcher-load'&&p.vital.job.who===id){delete p.vital.job;p.vital.revision++;w.settlement.changes++;notify(w,helper,'Помощь прервана')}
+ const state=permissions.get(w);let revoked=false
+ for(const [v,c] of state?.active??[])if(c.actor===id){state!.active.delete(v);revoked=true}
+ if(cancel&&revoked)for(const [helper,p] of Object.entries(w.players))if(p.vital.job?.op==='stretcher-load'&&p.vital.job.who===id){delete p.vital.job;p.vital.revision++;w.settlement.changes++;notify(w,helper,'Помощь прервана')}
 }
 const loadSubject=(v:RoadVehicle,cargo:Root,patient:string,downAt:number,rootRev:number,serial:number)=>JSON.stringify(['stretcher-load',v.id,v.revision,cargo.rev,patient,downAt,rootRev,serial])
 /** During the actual timed operation, check only the current bounded

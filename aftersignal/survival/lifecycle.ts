@@ -1,4 +1,4 @@
-import {expireStretcher} from './stretcher.ts'
+import {expireStretcher,revokeStretcherPermission} from './stretcher.ts'
 import {roadStretcher} from '../worldgen/road-vehicle-state.ts'
 import {validMemorialMark} from './memorial.ts'
 import {releaseCrateGrip} from '../inventory/crate-carry.ts'
@@ -42,7 +42,7 @@ export function releaseDrag(w:World,p:Hero){
  delete p.vital.drag
 }
 export function disconnect(w:World,id:string){
- const p=w.players[id];releaseCrateGrip(w,id)
+ const p=w.players[id];releaseCrateGrip(w,id);revokeStretcherPermission(w,id)
  if(inVan(w,id))leaveVan(w,id,true)
  leaveRoad(w,id,true)
  clearVehicleBelt(w,id)
@@ -130,7 +130,7 @@ export function followTurned(w:World){
 export function expire(w:World,id:string,turn=false){
  const p=w.players[id],state=p.vital
  if(state.deceased)return
- collapse(w,id)
+ collapse(w,id);revokeStretcherPermission(w,id)
  const s=w.store!,b=w.dead.find(v=>v.down===id)!,root=s.roots[b.root!]
  const kit=state.down!.loadout
  if(kit.gunId&&s.items[kit.gunId]){
