@@ -7,6 +7,7 @@ import {localHit,protection,wound} from '../survival/trauma.ts'
 import {dist,visible,type Input,type Mob,type World} from '../sim.ts'
 import {stream} from '../worldgen/spatial.ts'
 
+export const graspWindupTicks=16
 export type Grasp={target:string,life:number,start:number,arm?:0|1,lockedAt?:number,progress:number}
 export const held=(w:World,id:string)=>w.mobs.some(m=>m.grasp?.target===id&&m.grasp.lockedAt!==undefined)
 
@@ -33,7 +34,7 @@ export function advanceGrasp(w:World,m:Mob,inputs:Map<string,Input>){
   clearGrasp(w,m);return false
  }
  if(g.lockedAt===undefined){
-  if(w.t-g.start<16)return true
+  if(w.t-g.start<graspWindupTicks)return true
   g.lockedAt=w.t
   emit(w,{x:p.x,y:p.y,level:p.level,t:w.t,type:'grasp',emitter:identifyMob(w,m)})
   w.settlement.changes++

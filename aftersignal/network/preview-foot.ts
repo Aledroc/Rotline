@@ -29,9 +29,29 @@ export function publicDragRemains(w:World,id:string){
  }
  return found
 }
+/** The server immobilizes only an actually locked grasp. Pending public
+ * windup is still ordinary physical walking; unknown/private-only/locked
+ * state never grants local movement or assumes a successful escape. */
+export type FootGraspMode={mode:'none'|'pending'|'blocked',key?:string,until?:number}
+/** Reserve at least six actual simulation ticks (300ms) before the known
+ * lock deadline: 150ms nominal remote delay, 100ms display lead and one
+ * 50ms native tick. Unknown/late/multiple public observations stay exact.
+ * The short display window is never treated as another .8s windup. */
+export function publicFootGrasp(w:World,id:string):FootGraspMode{
+ let pending:FootGraspMode|undefined
+ for(const m of w.mobs){
+  if(m.grasp?.target===id)return {mode:'blocked'} // raw, not a confirmed public presentation
+  if(m.grab?.target!==id)continue
+  const until=m.grab.windupUntil
+  if(pending||m.grab.locked!==false||!Number.isFinite(m.hp)||m.hp<=0||typeof m.uid!=='string'||!m.uid||
+    !Number.isSafeInteger(w.t)||typeof until!=='number'||!Number.isSafeInteger(until)||until-w.t<6||until-w.t>16)return {mode:'blocked'}
+  pending={mode:'pending',key:m.uid+'/'+until,until}
+ }
+ return pending??{mode:'none'}
+}
 /** Eligibility uses only the actual published local actor and real loaded
  * collision geometry. No per-tick server grant or guessed inventory state. */
-export function publicFootEligible(w:World,id:string,scene?:Scene){
+export function publicFootEligible(w:World,id:string,scene?:Scene,grasp=publicFootGrasp(w,id)){
  const p=w.players[id],leg=p?Math.max(...p.body.slice(6).map(z=>z.trauma)):Infinity
  return !!(p&&p.online&&p.hp>1&&!p.vital.deceased&&!p.vital.down&&!p.wake&&(!p.track||!!scene&&!!w.geo&&!p.carry.cart&&!p.vital.drag&&!!bridgeInterior(scene,w,p))&&!inAnyVehicle(w,id)&&
  !p.vital.crateGrip&&(!p.vital.drag||!!publicDragRemains(w,id))&&p.vital.pressure===undefined&&!p.vital.syndrome&&!p.job&&!p.packing&&!p.vital.job&&!p.vehicleBeltWork&&
@@ -39,7 +59,7 @@ export function publicFootEligible(w:World,id:string,scene?:Scene){
  (!p.carry.cart||!!w.geo&&(p.level??0)===0&&typeof p.carry.cartCondition==='number'&&Number.isFinite(p.carry.cartCondition)&&p.carry.cartCondition>=0&&p.carry.cartCondition<=100)&&p.water>0&&p.carry.comfortG>0&&Number.isFinite(p.food)&&Number.isFinite(leg)&&
  Number.isFinite(p.carry.massG)&&Number.isFinite(p.carry.comfortG)&&p.carry.massG>=0&&armPain(p)<70&&
  p.body.every(z=>Number.isFinite(z.loss)&&Number.isFinite(z.trauma))&&!(leg>=45&&(p.support??0)>w.t)&&
- !w.mobs.some(z=>z.grab?.target===id||z.grasp?.target===id))
+ (grasp.mode==='none'||grasp.mode==='pending'&&!!w.geo&&!!scene?.warm&&(p.level??0)===0&&!p.track&&!p.carry.cart&&!p.vital.drag&&leg<45&&p.carry.massG<=p.carry.comfortG))
 }
 export function localFootKinematics(w:World,id:string,control:FootControl){
  const p=w.players[id],ratio=p.carry.massG/p.carry.comfortG,leg=Math.max(...p.body.slice(6).map(z=>z.trauma))

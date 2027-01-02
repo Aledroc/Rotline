@@ -89,7 +89,7 @@ import {roadPrediction} from './network/road-prediction.ts'
 import {ownRoadBasis,previewRoad,roadCorrectionSafe} from './network/preview-road.ts'
 import type {RoadMotionBasis} from './network/road-driver-basis.ts'
 import type {VanPose} from './worldgen/van-dynamics.ts'
-import {previewFoot,footCorrectionSafe,publicFootEligible,publicDragRemains,localFootKinematics,previewProceduralFoot,proceduralCorrectionSafe} from './network/preview-foot.ts'
+import {previewFoot,footCorrectionSafe,publicFootEligible,publicFootGrasp,type FootGraspMode,publicDragRemains,localFootKinematics,previewProceduralFoot,proceduralCorrectionSafe} from './network/preview-foot.ts'
 import {planMap,guideTo} from './interiors/map.ts'
 import {localNames} from './worldgen/scenario.ts'
 import {reloadLabel} from './reload.ts'
@@ -184,6 +184,7 @@ const shownRoadProof=()=>localRoadPainted?localRoadPose:undefined
 const localPredictor=grantPrediction?predictor:immediate
 const steerArt=vehicleSteering(),treadArt=vehicleTreads()
 let motionSerial=0,localFootMode:string|undefined,localDragBody:World['dead'][number]|undefined
+let localGraspMode:FootGraspMode={mode:'none'}
 let pictureAt=0,visualFrame=0,lastPaintAt=-Infinity,lastPaintCost=0,hudDirty=false,forcePaint=false,localVisualMotion:VisualMotion|undefined
 let shownOrigin:Point|undefined
 const clinicLook={...defaultLook,build:0,face:1,hair:3,beard:0,skin:3,hairColor:5,topColor:5,pantsColor:4}
@@ -222,6 +223,8 @@ function renderPoint(q:VisualPoint){
  }
  if(q!==w.players[id]||!predictionEnabled)return view
  const confirmed=visuals.pose(q,pictureAt,true)
+ // A real locked grasp is an authority stop, not a buffered/predicted escape.
+ if(!grantPrediction&&localGraspMode.mode==='blocked')return confirmed
  if(!canPredictLocal())return view
  if(grantPrediction){
   const position=predictor.pose(pictureAt,(from,control,ms)=>previewWalk(scene!,w,q,from,control,ms))
@@ -237,7 +240,7 @@ function renderPoint(q:VisualPoint){
  return view
 }
 function resetPresentation(){
- shownInfectedYaw=undefined
+ shownInfectedYaw=undefined;localGraspMode={mode:'none'}
  if(visualFrame)cancelAnimationFrame(visualFrame)
  fieldZoom.cancel()
  pendingHood=undefined;localFootMode=undefined;localDragBody=undefined;visualFrame=0;hudDirty=forcePaint=false;localVisualMotion=undefined;visuals.reset();infectedArt.reset();steerArt.reset();treadArt.reset();localPredictor.invalidate();roadPredictor.invalidate();roadContext=undefined;localRoadPose=undefined;routeFrame=undefined;shownOrigin=undefined;lastPaintAt=-Infinity
@@ -245,7 +248,7 @@ function resetPresentation(){
 }
 function captureVisual(){
  const p=w.players[id],rad=Math.ceil((innerWidth+innerHeight*2)/zoom/4)+12
- const items:VisualEntity[]=[];localDragBody=undefined;roadContext=undefined;visibleCache=new WeakMap()
+ const items:VisualEntity[]=[];localDragBody=undefined;roadContext=undefined;localGraspMode=publicFootGrasp(w,id);visibleCache=new WeakMap()
  infectedArt.observeCorpses(corpseVisuals,w.t)
  infectedArt.observe(w.mobs,w.t)
  if(document.hidden||showMap){visuals.reset();steerArt.reset();treadArt.suspend(w.t);localPredictor.invalidate();roadPredictor.invalidate();return}
@@ -295,9 +298,9 @@ function captureVisual(){
    const mode=(p.carry.cart?'|cart:'+p.carry.cartCondition:'')+(p.vital.drag?'|drag:'+p.vital.drag:'')
    if(localFootMode!==undefined&&localFootMode!==mode)immediate.suspend(capturedAt)
    localFootMode=mode
-   const eligible=(!w.geo||!!scene?.warm)&&publicFootEligible(w,id,scene)
+   const eligible=(!w.geo||!!scene?.warm)&&publicFootEligible(w,id,scene,localGraspMode)
    if(eligible&&p.vital.drag)localDragBody=publicDragRemains(w,id)
-   immediate.accept({...authority,topology:topology+mode,eligible,motion:p.motion},capturedAt)
+   immediate.accept({...authority,topology:topology+mode,eligible,pendingGrasp:localGraspMode.key,motion:p.motion},capturedAt)
   }
  }
 }
@@ -1059,6 +1062,10 @@ function paintPresentation(updateHud:boolean){
    const b=roadContext.basis,q=paintedRoad
    performance.mark('rotline.localRoadPose',{detail:{vehicle:b.vehicle,tick:w.t,ack:w.inputAck,seq:controlSeq,x:q.x,y:q.y,yaw:q.yaw,speed:q.speed,cameraX:shownOrigin.x,cameraY:shownOrigin.y,authoritativeX:b.pose.x,authoritativeY:b.pose.y,authoritativeYaw:b.pose.yaw,authoritativeSpeed:b.pose.speed}})
    if(performance.getEntriesByName('rotline.localRoadPose').length>3000)performance.clearMarks('rotline.localRoadPose')
+  }
+  if(!grantPrediction&&predictionEnabled&&shownOrigin&&localGraspMode.mode!=='none'){
+   performance.mark('rotline.ownGraspPose',{detail:{mode:localGraspMode.mode,until:localGraspMode.until,tick:w.t,ack:w.inputAck,seq:controlSeq,x:shownOrigin.x,y:shownOrigin.y,authoritativeX:p.x,authoritativeY:p.y,predicted:!!localVisualMotion,motion:localVisualMotion??p.motion}})
+   if(performance.getEntriesByName('rotline.ownGraspPose').length>3000)performance.clearMarks('rotline.ownGraspPose')
   }
   if(!grantPrediction&&predictionEnabled&&shownOrigin&&localVisualMotion){
    performance.mark('rotline.localPose',{detail:{x:shownOrigin.x,y:shownOrigin.y,authoritativeX:p.x,authoritativeY:p.y,tick:w.t,ack:w.inputAck,seq:controlSeq,motion:localVisualMotion,track:p.track}})
