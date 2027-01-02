@@ -68,6 +68,7 @@ import {roadSteamAmount,vanSteamAmount,paintVehicleSteam} from './worldgen/vehic
 import {frontDepthPoint,clipVehicleBehindExteriors,occupiedVehicleReveal} from './district-cut.ts'
 import {worldRoofDepth,actorRoofProjection,spriteRoofProjection,boxRoofProjection,maskAt} from './district-roof-depth.ts'
 import {wallCutEase} from './district-wall-ease.ts'
+import {knownRoomMemory} from './interiors/room-memory.ts'
 import {vehicleSteering} from './worldgen/vehicle-steering-art.ts'
 import {vehicleTreads,type TreadPose} from './worldgen/vehicle-treads.ts'
 import {groundTreadSurface} from './worldgen/vehicle-tread-surface.ts'
@@ -163,6 +164,7 @@ let conflictText=''
 let showMap=false,showFloor=false
 const visuals=visualHistory()
 const presentationProfile=new URLSearchParams(location.search)
+const roomMemory=knownRoomMemory(localStorage)
 const frontWallEase=wallCutEase(),wallMotionWitness=presentationProfile.get('wallCutMotion')==='1'
 const legacyPhaseCache=presentationProfile.has('profile')&&presentationProfile.get('phaseCache')==='legacy'
 const legacyActiveViewport=presentationProfile.has('profile')&&presentationProfile.get('viewportCull')==='legacy'
@@ -1178,7 +1180,7 @@ function drawFrame(updateHud:boolean){
   cotSleepers??=new Map();queuedCots??=new Set();cotSleepers.set(actor.sleepCot,{key,look:actor.profile.look,gear:actor.clothing,call:key!==id||keys.has('AltLeft')?actor.profile.call:undefined,mask:key===id?undefined:(q,yaw,l,b,h,paint)=>roofDepth.draw(c,boxRoofProjection(q,yaw,l,b,h,xy),paint)})
  }
  const districtStart=profile?performance.now():0
- if(scene)drawDistrict(w,scene,id,{c,xy,k,rad,queue,box,label,glow,profile,wallTransition:{state:frontWallEase,quarter:angle,now:pictureAt,witness:wallMotionWitness},footObserver:!ownVehicle&&!p.track&&!p.vital.down&&!p.vital.deceased&&p.hp>0?camera:undefined,occupiedVehicleReveal:reveal,highlight:keys.has('AltLeft'),mountedShelves,vehicleOccluders,groundTreads:treadArt.paint,cotSleepers,queuedCots})
+ if(scene)drawDistrict(w,scene,id,{c,xy,k,rad,queue,box,label,glow,profile,roomMemory,wallTransition:{state:frontWallEase,quarter:angle,now:pictureAt,witness:wallMotionWitness},footObserver:!ownVehicle&&!p.track&&!p.vital.down&&!p.vital.deceased&&p.hp>0?camera:undefined,occupiedVehicleReveal:reveal,highlight:keys.has('AltLeft'),mountedShelves,vehicleOccluders,groundTreads:treadArt.paint,cotSleepers,queuedCots})
  else for(let x=Math.floor(p.x)-rad;x<p.x+rad;x++)for(let y=Math.floor(p.y)-rad;y<p.y+rad;y++){
  const [u,v]=xy(x,y)
  if(u< -100||u>W+100||v< -80||v>H+170)continue
