@@ -15,7 +15,7 @@ import {recipes,recipeId,recipeStock,recipePreview,targetNames,cartRecipe,shared
 import {cartId,cartWheel,cartFloor,cartDonor,cartRepairable,cartRestored,cartSpeedFactor} from './cart-service.ts'
 import {driedName,driedHours,projectedDryHours} from './preservation.ts'
 import {reason} from './reasons.ts'
-import {quoteAmount,quoteBasket,basketLimit,type BasketValuation} from './market-price.ts'
+import {quoteAmount,quoteDeal,basketLimit,type BasketValuation} from './market-price.ts'
 import {itemContextMenu,itemContextToken,sameItemContext,itemUsePolicy,contextChoiceIdentity,type ItemContextToken,type ContextChoice} from './item-context.ts'
 import type {Request,Receipt,InventoryView,Thing,Root,Operation,Revision,TradeBasketRow} from './model.ts'
 
@@ -86,8 +86,8 @@ export function inventoryPanel(send:(packet:object)=>void,toggleCode=()=> 'KeyI'
   const market=current?.roots.some(r=>r.kind==='market')
   basketButton.hidden=!market
   if(!market){basket.clear();basketMode=false;if(confirm.startsWith('basket/'))confirm='';return}
-  const direction=basket.values().next().value?.buy
-  basketButton.textContent=(basket.size?(direction?'Покупка':'Продажа'):'Сделка')+' · '+basket.size+'/'+basketLimit+' поз.'
+  const directions=new Set([...basket.values()].map(row=>row.buy)),direction=basket.values().next().value?.buy
+  basketButton.textContent=(basket.size?(directions.size>1?'Обмен':direction?'Покупка':'Продажа'):'Сделка')+' · '+basket.size+'/'+basketLimit+' поз.'
   basketButton.setAttribute('aria-pressed',String(basketMode))
  }
  basketButton.onclick=()=>{if(!current?.roots.some(r=>r.kind==='market'))return;basketMode=true;confirm='';if(!queue&&!current?.work)message('');inspector.hidden=false;detail.scrollTop=0;basketShortcut();details();detail.querySelector<HTMLButtonElement>('#kitBasketCommit')?.focus({preventScroll:true})}
@@ -564,39 +564,40 @@ export function inventoryPanel(send:(packet:object)=>void,toggleCode=()=> 'KeyI'
   });act.id='kitUse';act.disabled=!preview.plan||!!current?.work||!!queue;detail.append(act)
  }
  function basketPreview(){
-  const state=current!,counter=state.roots.find(r=>r.kind==='market'),rows:TradeBasketRow[]=[],values:BasketValuation[]=[],entries:{id:string,count:number,label:string,v?:Thing,why:string}[]=[]
+  const state=current!,counter=state.roots.find(r=>r.kind==='market'),rows:TradeBasketRow[]=[],values:BasketValuation[]=[],entries:{id:string,count:number,label:string,buy:boolean,v?:Thing,why:string}[]=[]
   for(const [id,line] of basket){
    const v=items.get(id),basis=state.quotes?.[id],from=v&&(roots.get(v.parent)??items.get(v.parent))
    const why=!v||!basis||!from?'Предмет больше недоступен':basis.blocked?reason(basis.blocked):basis.buy!==line.buy?'Направление обмена изменилось':line.count>v.count?'Доступно только '+v.count+' шт.':''
-   entries.push({id,count:line.count,label:line.label,v,why})
+   entries.push({id,count:line.count,label:line.label,buy:line.buy,v,why})
    if(v&&basis&&from&&!why){rows.push({from:ref(from),itemId:v.id,itemRev:v.rev,count:line.count});values.push({definitionId:v.definitionId,basis,count:line.count})}
   }
-  const total=rows.length===basket.size?quoteBasket(values):undefined,cash=total?.buy?state.money:state.trader??0
-  const why=!counter?'Подойдите к каравану':!basket.size?'Выберите предметы и количество':entries.some(v=>v.why)?'Уберите изменившиеся строки':!total?'Один тип сделки: покупка или продажа':total.value<=0?'Цена всей сделки равна нулю':cash<total.value?total.buy?'Не хватает ваших очков':'У каравана не хватает очков':''
+  const total=rows.length===basket.size?quoteDeal(values):undefined,cash=total?.buy?state.money:state.trader??0
+  const why=!counter?'Подойдите к каравану':!basket.size?'Выберите предметы и количество':entries.some(v=>v.why)?'Уберите изменившиеся строки':!total?'Не удалось рассчитать сделку':!total.mixed&&total.value<=0?'Цена всей сделки равна нулю':cash<total.value?total.buy?'Не хватает ваших очков':'У каравана не хватает очков':''
   const token='basket/'+JSON.stringify([counter?.id,counter?.rev,rows,total,state.money,state.trader])
   return {state,counter,rows,entries,total,why,token}
  }
  function basketDetails(){
   const q=basketPreview(),isConfirmed=confirm===q.token
   if(confirm.startsWith('basket/')&&!isConfirmed)confirm=''
-  const heading=q.total?q.total.buy?'Корзина покупок':'Корзина продаж':'Сделка у каравана'
+  const heading=q.total?q.total.mixed?'Взаимный обмен':q.total.buy?'Корзина покупок':'Корзина продаж':'Сделка у каравана'
   detail.append(node('h3',heading),node('p','Одна сделка · до '+basketLimit+' позиций. Предметы и очки переходят только вместе после подтверждения.','hint'))
   for(const row of q.entries){
-   const v=node('div','','basketLine'),label=node('div',row.label+' × '+row.count,'basketLabel');if(row.why)label.append(node('small',row.why,'trouble'))
+   const v=node('div','','basketLine'),label=node('div',(q.total?.mixed?(row.buy?'Получаю · ':'Отдаю · '):'')+row.label+' × '+row.count,'basketLabel');if(row.why)label.append(node('small',row.why,'trouble'))
    const remove=button('×',()=>{basket.delete(row.id);confirm='';basketShortcut();details()},'');remove.id='kitBasketRemove-'+row.id;remove.setAttribute('aria-label','Убрать '+row.label);remove.disabled=!!queue||!!q.state.work
    if(row.v)v.append(sprite(row.v));v.append(label,remove);detail.append(v)
   }
   if(!basket.size)detail.append(node('div','Щёлкните вещь в инвентаре или у каравана и нажмите «В сделку».','hint'))
   const total=node('div','','basketTotal');total.id='kitBasketTotal';total.setAttribute('aria-live','polite')
-  total.textContent=q.total?(isConfirmed?'Подтвердите ещё раз · ':'Всего: ')+q.total.value+' очк. · Ваш баланс '+q.state.money+(q.why?'':' → '+(q.state.money+(q.total.buy?-q.total.value:q.total.value)))+' · у каравана '+(q.state.trader??0)+(q.why?'':' → '+((q.state.trader??0)+(q.total.buy?q.total.value:-q.total.value))):'Сумма пока не рассчитана'
+  const verdict=q.total?.mixed?(q.total.net>0?'Доплата: '+q.total.value+' очк.':q.total.net<0?'Получите: '+q.total.value+' очк.':'Без доплаты'):q.total?'Всего: '+q.total.value+' очк.':''
+  total.textContent=q.total?(isConfirmed?'Подтвердите ещё раз · ':'')+(isConfirmed&&!q.total.mixed?q.total.value+' очк.':verdict)+' · Ваш баланс '+q.state.money+(q.why?'':' → '+(q.state.money-q.total.net))+' · у каравана '+(q.state.trader??0)+(q.why?'':' → '+((q.state.trader??0)+q.total.net)):'Сумма пока не рассчитана'
   total.classList.toggle('trouble',!!q.why);detail.append(total)
   if(q.why)detail.append(node('div',q.why,'hint trouble'))
-  const commit=button((isConfirmed?'Подтвердить · ':'')+(q.total?.buy?'Купить':q.total?'Продать':'Обмен')+' · позиций: '+basket.size+(q.total?' · '+q.total.value+' очк.':''),()=>{
+  const commit=button((isConfirmed?'Подтвердить · ':'')+(q.total?.mixed?'Обменять':q.total?.buy?'Купить':q.total?'Продать':'Обмен')+' · позиций: '+basket.size+(q.total?' · '+(q.total.mixed?verdict:q.total.value+' очк.'):'') ,()=>{
    const latest=basketPreview()
    if(latest.token!==q.token){confirm='';details();return}
    if(latest.why||!latest.total||!latest.counter||queue||current?.work)return
    if(confirm!==latest.token){confirm=latest.token;details();detail.querySelector<HTMLButtonElement>('#kitBasketCommit')?.focus({preventScroll:true});return}
-   const sent=submit('TradeBasket',latest.counter,{basket:latest.rows,option:String(latest.total.value)})
+   const sent=submit('TradeBasket',latest.counter,{basket:latest.rows,option:latest.total.option})
    if(sent){basketPending=sent;details()}
   },'full '+(q.total?.buy?'primary':'secondary'));commit.id='kitBasketCommit';commit.disabled=!!q.why||!!queue||!!q.state.work;detail.append(commit)
   const clear=button('Очистить сделку',()=>{basket.clear();confirm='';basketShortcut();details()},'full secondary');clear.id='kitBasketClear';clear.disabled=!basket.size||!!queue||!!q.state.work;detail.append(clear)
@@ -709,7 +710,7 @@ export function inventoryPanel(send:(packet:object)=>void,toggleCode=()=> 'KeyI'
     act('Trade',{count:choice.amount,to:ref(marketEntry),option:String(choice.total)})
     tradeSelection=undefined;offer.disabled=true;offer.textContent='Обмен…'
    },'full '+(basis.buy?'primary':'secondary'));offer.id='kitTrade'
-   const add=button('',()=>{const q=preview(),direction=basket.values().next().value?.buy;if(!q.valid||basis.blocked||queue||current?.work||direction!==undefined&&direction!==basis.buy||basket.size>=basketLimit&&!basket.has(rowItem.id))return
+   const add=button('',()=>{const q=preview();if(!q.valid||basis.blocked||queue||current?.work||basket.size>=basketLimit&&!basket.has(rowItem.id))return
     basket.set(rowItem.id,{count:q.amount,buy:basis.buy,label:name(rowItem)});confirm='';basketShortcut();paintOffer()
    },'full secondary');add.id='kitBasketAdd'
    const basketHint=node('small','','hint');basketHint.hidden=true
@@ -730,10 +731,10 @@ export function inventoryPanel(send:(packet:object)=>void,toggleCode=()=> 'KeyI'
     summary.classList.toggle('trouble',!!q.why)
     contextControl(offer,'trade',true,count.disabled?'#kitTrade':'#kitTradeCount',q.why,q.token,label)
     if(!q.why)delete offer.dataset.contextReason
-    const direction=basket.values().next().value?.buy,different=direction!==undefined&&direction!==basis.buy,full=basket.size>=basketLimit&&!basket.has(rowItem.id)
+    const full=basket.size>=basketLimit&&!basket.has(rowItem.id)
     add.textContent=(basket.has(rowItem.id)?'Изменить строку':'В сделку')+(q.valid?' · '+q.amount+' шт.':'')
-    add.disabled=!q.valid||!!basis.blocked||different||full||!!queue||!!state.work
-    add.title=different?'Завершите или очистите '+(direction?'покупку':'продажу'):full?'До '+basketLimit+' позиций':''
+    add.disabled=!q.valid||!!basis.blocked||full||!!queue||!!state.work
+    add.title=full?'До '+basketLimit+' позиций':''
     basketHint.textContent=add.title;basketHint.hidden=!add.title
    }
    function select(){selection.value=count.value;confirm='';paintOffer()}

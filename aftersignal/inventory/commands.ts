@@ -29,7 +29,7 @@ import {collectRain} from './rain-collector.ts'
 import {bedFoldMs,bedAddMs,bedDetachMs} from './bedding.ts'
 import {tentFoldMs} from './tent.ts'
 import {prepareBasket,finishBasket} from './market-basket.ts'
-import {basketLimit} from './market-price.ts'
+import {basketLimit,mixedOption} from './market-price.ts'
 
 const operations=new Set(['MoveItem','Split','Combine','Pour','UseItem','Drop','TakeAll','Search','Dismantle',
  'Pin','Load','Unseal','Refill','Salvage','Retrieve','Trade','TradeBasket','Craft'])
@@ -45,7 +45,7 @@ export function validRequest(c:Request){
  if(c.point&&(!Number.isFinite(c.point.x)||!Number.isFinite(c.point.y)))return false
  if(c.type==='TradeBasket'){
   const rows=c.basket
-  return Array.isArray(rows)&&rows.length>=1&&rows.length<=basketLimit&&new Set(rows.map(r=>r?.itemId)).size===rows.length&&rows.every(r=>!!r&&reference(r.from)&&stringId(r.itemId)&&Number.isSafeInteger(r.itemRev)&&r.itemRev>=0&&positive(r.count)&&r.count<=100000)&&!c.to&&!c.other&&!c.count&&!c.itemId&&c.itemRev===undefined&&!c.point&&typeof c.option==='string'&&Number.isSafeInteger(Number(c.option))&&Number(c.option)>0
+  return Array.isArray(rows)&&rows.length>=1&&rows.length<=basketLimit&&new Set(rows.map(r=>r?.itemId)).size===rows.length&&rows.every(r=>!!r&&reference(r.from)&&stringId(r.itemId)&&Number.isSafeInteger(r.itemRev)&&r.itemRev>=0&&positive(r.count)&&r.count<=100000)&&!c.to&&!c.other&&!c.count&&!c.itemId&&c.itemRev===undefined&&!c.point&&typeof c.option==='string'&&(mixedOption(c.option)||Number.isSafeInteger(Number(c.option))&&Number(c.option)>0)
  }
  if(c.basket!==undefined)return false
  if(['Search','Dismantle','TakeAll'].includes(c.type))return true
