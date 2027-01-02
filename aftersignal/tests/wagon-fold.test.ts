@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {wagonFoldFixture} from './wagon-fold-fixture.ts'
 import {roadCargoDimensions} from '../worldgen/road-prototypes.ts'
-import {roadAvailableSeatCount,roadSeatCount,roadSeat} from '../worldgen/road-vehicle-state.ts'
+import {roadAvailableSeatCount,roadSeatCount,roadSeat,type RoadVehicle} from '../worldgen/road-vehicle-state.ts'
 import {boardRoad,leaveRoad,roadDoorPoint,switchRoadSeat,roadInteraction} from '../worldgen/road-control.ts'
 import {roadCargoRear,roadCargoKey,wagonFoldRead,wagonFoldReason,setWagonRearFold,closeRoadCargo} from '../inventory/road-cargo.ts'
 import {roomOptions,useRoom,workRoom,exactIntentOf} from '../interiors/actions.ts'
@@ -40,10 +40,10 @@ test('actual wagon rear configuration and exact existing cargo, timed stale prot
  const publicCar=commonState(w).roadVehicles!.find(x=>x.id===v.id)!;assert.equal(publicCar.cargoRevision,root.rev);assert.equal(publicCar.rearFoldBlock,'long');assert.ok(!Object.hasOwn(publicCar,'contents'))
  const saved=JSON.parse(JSON.stringify(w)),restored=restore(saved,w.region,scene),r=restored.roadVehicles!.find(x=>x.id===v.id)!,rr=restored.store!.roots[key];assert.equal(r.rearFolded,true);assert.equal(rr.capacityMl,1000000);assert.equal(rr.lengthMm,2200);assert.equal(rr.maxLoadG,250000);assert.equal(restored.store!.items[board.id].parent,key);assert.deepEqual(rr.contents,root.contents);assert.ok(verify(restored.store!))
  for(const mut of [
-  (x:typeof saved)=>{delete x.roadVehicles.find(a=>a.id===v.id).rearFolded},
-  (x:typeof saved)=>{x.roadVehicles.find(a=>a.id===v.id).rearPassengers[0]='q'},
+  (x:typeof saved)=>{delete x.roadVehicles.find((a:RoadVehicle)=>a.id===v.id).rearFolded},
+  (x:typeof saved)=>{x.roadVehicles.find((a:RoadVehicle)=>a.id===v.id).rearPassengers[0]='q'},
   (x:typeof saved)=>{x.players.q.vehicleBelt={vehicle:v.id,seat:2}},
-  (x:typeof saved)=>{x.roadVehicles.find(a=>a.kind==='sedan').rearFolded=true}
+  (x:typeof saved)=>{x.roadVehicles.find((a:RoadVehicle)=>a.kind==='sedan').rearFolded=true}
  ]){const bad=JSON.parse(JSON.stringify(w));mut(bad);assert.throws(()=>restore(bad,w.region,scene))}
  assert.equal(transfer(board,root,floor),'OK');assert.equal(board.parent,floor.id);assert.equal(wagonFoldRead(w,v)?.blocked,undefined)
  // Reuse the established rear damage effect in focused isolated state
