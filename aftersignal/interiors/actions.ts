@@ -313,7 +313,7 @@ function fixtureOptions(w:World,id:string,f:Interior,v:Fixture){
   list.push(pick('screen',state.open?'Раздвинуть ширму':'Сложить ширму',.5,
    ()=>change(w,v.id,{open:!state.open}),{noise:2,reason:state.open&&!clear?'Место занято':undefined}))
  }
- if(def.action==='sleep')list.push(pick('sleep','Спать до 4 часов',0,()=>{if(!rescueBedReserved(w,v.id))beginSleep(w,id)},{hands:0,reason:rescueBedReserved(w,v.id)?'Койка закреплена за Искрой':canSleep(w,p)?undefined:'Сон недоступен · проверьте угрозы, раны, груз и припасы'}))
+ if(def.action==='sleep')list.push(pick('sleep','Спать до 4 часов',0,()=>{if(!rescueBedReserved(w,v.id))beginSleep(w,id,v.id)},{hands:0,reason:rescueBedReserved(w,v.id)?'Койка закреплена за Искрой':canSleep(w,p)?undefined:'Сон недоступен · проверьте угрозы, раны, груз и припасы'}))
  if(def.action==='rest'||def.action==='sleep'){
   list.push(pick('rest','Передохнуть',2,()=>{
    p.energy=Math.min(100,p.energy+15);note(w,p,'Силы восстановлены · '+Math.ceil(p.energy))

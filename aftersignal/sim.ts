@@ -72,7 +72,8 @@ import {advanceGenerator} from './inventory/generator.ts'
 import {readyActor,initialize,balanceWeapon,spendRound,putCase,takeSite,installSource,recover,recoverOffline} from './inventory/state.ts'
 import {carrying,grant,handover,personal,remove,notify} from './inventory/actors.ts'
 import type {Equipment,Ledger,GroundItem} from './inventory/model.ts'
-import {defaultRoomOption,roomPrompt,portalOptions,cancelRoomJob,workRoom,usableBed,pumpOptions,type Option} from './interiors/actions.ts'
+import {defaultRoomOption,roomPrompt,portalOptions,cancelRoomJob,workRoom,usableBed,nearbyFixtures,pumpOptions,type Option} from './interiors/actions.ts'
+import {rememberAuthoredRest} from './interiors/rest-pose.ts'
 import {contextId,type PrimaryTicket} from './interiors/context.ts'
 import {type IndoorHero} from './interiors/model.ts'
 import {weapon,beginReload,interrupt,advanceReload,stripWeapon} from './reload.ts'
@@ -450,7 +451,15 @@ export function canSleep(w:World,p:Hero){
  return p.hp>0&&!p.vital.drag&&!p.vital.crateGrip&&site&&!p.body.some(b=>b.loss)&&p.food>5&&p.water>5&&
  !w.mobs.some(z=>dist(z,p)<10&&visible(w,z,p))&&!w.campaign.carrier
 }
-export function beginSleep(w:World,id:string){const p=w.players[id];if(!p||!canSleep(w,p))return false;p.wake=w.t+4*hour;startRestSanitation(w,p);return true}
+export function beginSleep(w:World,id:string,subject?:string|false){
+ const p=w.players[id];if(!p||!canSleep(w,p))return false
+ // Positive native cot receipt only: preserve the old sleep eligibility and
+ // portable precedence. Explicit portable/tent actions never acquire a cot.
+ const eligible=subject!==false&&!bedAt(w,p)?nearbyFixtures(w,p).filter(v=>v.kind==='cot'&&
+  (!v.binding||v.binding==='bed'&&withinReach(w,p,bed(w),2.4))&&!rescueBedReserved(w,v.id)):undefined
+ const cot=typeof subject==='string'?eligible?.find(v=>v.id===subject):eligible?.[0]
+ p.wake=w.t+4*hour;rememberAuthoredRest(p,cot);startRestSanitation(w,p);return true
+}
 export function action(w:World,id:string,key:string,aim:Point,head=false,zone?:HitZone,random=Math.random,reloadChoice?:unknown,expectedContext?:unknown){
  const p=readyActor(w,id)
  if(key==='Escape'&&cancelBeltWork(w,id))return

@@ -58,5 +58,5 @@ export function foldTent(w:World,id:string,v:Thing){
 export function sleepTent(w:World,id:string,v:Thing){
  const tent=deployed(w,id,v),p=w.players[id]
  if(!tent||!underTent(tent.pose,p)||!tentAt(w,p))return 'Войдите под тент'
- return beginSleep(w,id)?'':'Сон недоступен · проверьте угрозы, раны и припасы'
+ return beginSleep(w,id,false)?'':'Сон недоступен · проверьте угрозы, раны и припасы'
 }

@@ -95,7 +95,7 @@ import {identify,known,OSM,TRAINING} from './worldgen/catalog.ts'
 import {bindScene,type Scene,type Plan} from './worldgen/scene.ts'
 import {decodeTiles,receiveTiles} from './worldgen/sync.ts'
 import {gameMap,mapView,mapProjection,mapHitAt,zoomMapAt,panMapBy} from './cartography.ts'
-import {drawDistrict} from './district-view.ts'
+import {drawDistrict,type CotSleeper} from './district-view.ts'
 import {objectiveDefault} from './hud/objective.ts'
 import {weatherSampler} from './survival/weather.ts'
 import {makePrecipitation,underRoofDrop} from './worldgen/weather-render.ts'
@@ -1112,8 +1112,16 @@ function drawFrame(updateHud:boolean){
  // ground hull, never create a cutout around a merely nearby parked car.
  const ownRoad=roadSeat(w,id)?.vehicle,ownVehicle=ownRoad??(inVan(w,id)?w.sites[1]:undefined),ownBounds=ownRoad?roadBounds(ownRoad):vanBounds
  const reveal=scene&&ownVehicle?()=>{const q=renderPoint(ownVehicle),yaw=q.motion?.yaw??ownVehicle.yaw??0;return occupiedVehicleReveal(q,yaw,ownBounds.halfLength,ownBounds.halfWidth,ownBounds.height,xy,k)}:undefined
+ // Only actual awake/standing art is replaced when the exact authorized
+ // cot is queued by its own visible room. Preserve the old fallback if
+ // another legacy sleeper shares that cot, or the real cot is not drawn.
+ let cotSleepers:Map<string,CotSleeper>|undefined,queuedCots:Set<string>|undefined
+ if(scene&&w.geo?.interiors)for(const [key,actor] of Object.entries(w.players)){
+  if(!actor.sleepCot||!actor.wake||actor.vital.down||actor.vital.deceased||!actor.online||inAnyVehicle(w,key)||bedAt(w,actor)||cotSleepers?.has(actor.sleepCot)||!(key===id||visualVisible(actor)))continue
+  cotSleepers??=new Map();queuedCots??=new Set();cotSleepers.set(actor.sleepCot,{key,look:actor.profile.look,gear:actor.clothing,call:key!==id||keys.has('AltLeft')?actor.profile.call:undefined,mask:key===id?undefined:(q,yaw,l,b,h,paint)=>roofDepth.draw(c,boxRoofProjection(q,yaw,l,b,h,xy),paint)})
+ }
  const districtStart=profile?performance.now():0
- if(scene)drawDistrict(w,scene,id,{c,xy,k,rad,queue,box,label,glow,profile,occupiedVehicleReveal:reveal,highlight:keys.has('AltLeft'),mountedShelves,vehicleOccluders,groundTreads:treadArt.paint})
+ if(scene)drawDistrict(w,scene,id,{c,xy,k,rad,queue,box,label,glow,profile,occupiedVehicleReveal:reveal,highlight:keys.has('AltLeft'),mountedShelves,vehicleOccluders,groundTreads:treadArt.paint,cotSleepers,queuedCots})
  else for(let x=Math.floor(p.x)-rad;x<p.x+rad;x++)for(let y=Math.floor(p.y)-rad;y<p.y+rad;y++){
  const [u,v]=xy(x,y)
  if(u< -100||u>W+100||v< -80||v>H+170)continue
@@ -1368,7 +1376,7 @@ function drawFrame(updateHud:boolean){
  }
  function survivor(key:string){
   const actor=w.players[key],self=key===id,pose=renderPoint(actor),m=pose.motion??actor.motion
-  if(actor.vital.deceased)return
+  if(actor.vital.deceased||queuedCots?.has(key))return
   const [x,y]=xy(pose.x,pose.y)
   const resting=actor.wake&&!actor.vital.down?bedAt(w,actor):undefined
   if(resting){queue(resting,()=>{const paint=()=>paintBedSleeper(c,resting,xy,actor.profile.look,actor.clothing,w.t*.05);let hidden=false

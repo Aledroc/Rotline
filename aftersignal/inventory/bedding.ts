@@ -79,5 +79,5 @@ export function foldBed(w:World,id:string,v:Thing){
 export function sleepBed(w:World,id:string,v:Thing){
  const b=current(w,id,v),p=w.players[id]
  if(!b||!isBedBase(v.definitionId)||bedAt(w,p)?.id!==b.b.id||distance(p,b.pose)>.4)return 'Встаньте в центре постели'
- return beginSleep(w,id)?'':'Сон недоступен · проверьте осадки, угрозы, раны и припасы'
+ return beginSleep(w,id,false)?'':'Сон недоступен · проверьте осадки, угрозы, раны и припасы'
 }
