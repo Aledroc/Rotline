@@ -54,6 +54,12 @@ test('actual mobile pending same native capsule, short 100ms/.45m clock stop, ex
  for(let t=16;t<=pendingGraspHorizonMs;t+=16)rig.pose(t,advance,guard)
  const capped=rig.pose(101,advance,guard)!;assert(distance(capped,base)>.2&&distance(capped,base)<=pendingGraspLead+.0001)
  const stopped=rig.pose(160,advance,guard)!;assert(distance(capped,stopped)<1e-8&&stopped.motion.pace===0)
+ // A geometry correction failure after the short horizon must never
+ // run a fresh speculative fallback step from the displayed point.
+ const fenced=continuousPrediction();fenced.record(1,zero,0);fenced.accept(meta(w.t,1),0)
+ fenced.pose(0,advance,guard);fenced.record(2,control,0);fenced.pose(100,advance,guard)
+ let lateAdvances=0;fenced.pose(120,(p,c,ms)=>{lateAdvances++;return advance(p,c,ms)},()=>false)
+ assert.equal(lateAdvances,0,'no new fallback movement after pending horizon')
  assert.equal(p.x,base.x);assert.equal(p.hp,100);assert(z.grasp)
  // Authority actually locks: the visual predictor cannot continue stale
  // pending inputs. An actual clear starts from the new confirmed anchor.

@@ -135,7 +135,7 @@ export function continuousPrediction(){
    if(!guard(shown,next)){
     // If the authority is now separated by real geometry, never lerp through
     // it. Prefer one legal local step, otherwise stop or reset to authority.
-    const fallback=moving(held)&&elapsed>0?advance(shown,held!,Math.min(quantum,elapsed)):shown
+    const fallback=moving(held)&&elapsed>0&&(!b.meta.pendingGrasp||now<=b.received+horizon(b.meta))?advance(shown,held!,Math.min(quantum,elapsed)):shown
     if(fallback&&sameSurface(fallback,b.meta.point)&&distance(b.meta.point,fallback)<=lead&&guard(shown,fallback))next=fallback
     else if(distance(b.meta.point,shown)<=lead&&guard(shown,shown))next=shown
     else {invalidate();return}
