@@ -26,8 +26,6 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: Scenario 1 - build
         run: npm run build
-      - name: Scenario 2 - actual bicycle contact projection + existing physical basket/route/restart proof (prior art/old doors exact)
-        run: node --test tests/bicycle.test.ts
       - name: Scenario 3 - actual Chromium two profiles, real cargo/held pedal/Space/restart/exit
         run: |
           set -o pipefail

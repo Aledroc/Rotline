@@ -77,7 +77,7 @@ export function bicycleInteraction(w:World,id:string):(PrimaryTicket&{run:()=>un
  }
  if(!bicycleApproach(w,id,b))return
  const reason=boardReason(w,id,b)||undefined,rev=b.revision
- return {context:contextId('bike-board',b.id,rev,reason),label:'Сесть на велосипед',reason,detail:'1 место · корзина 30 л / 25 кг',run:()=>{
+ return {context:contextId('bike-board',b.id,rev,reason),label:'Сесть на велосипед',reason,detail:'Сесть на велосипед · 1 место · корзина 30 л / 25 кг',run:()=>{
   if(w.bicycle!==b||b.revision!==rev||boardReason(w,id,b))return false
   const cargo=w.store?.roots[bicycleCargo];if(!cargo)return false
   setLid(w,cargo,false);b.rider=id;b.revision++;Object.assign(p,position(b));p.aiming=false;p.motion.yaw=b.yaw;p.motion.pace=0;p.motion.crouch=0;p.motion.quiet=false;return true
