@@ -23,7 +23,7 @@ import {fillMagazine,looseRounds} from './magazine.ts'
 import {duration} from '../characters/work.ts'
 import {actionName,applyItem,extraItem} from './use.ts'
 import {reason} from './reasons.ts'
-import {recipeId,recipes,stewBatchId} from './recipes.ts'
+import {recipeId,recipes,stewBatchId,reheatMealId} from './recipes.ts'
 import {prepareCraft,finishCraft} from './craft.ts'
 import {cookingHeat} from './care.ts'
 import {collectRain} from './rain-collector.ts'
@@ -221,8 +221,8 @@ export function advanceInventory(w:World,id:string,moving:boolean):Receipt|undef
  const c=q.intent
  if(moving||!p.online||p.hp<q.hp-.01||p.hp<=0||p.level!==q.origin.level||distance(p,q.origin)>.12)
   return stopInventory(w,id)
- // Only the new expert batch requires uninterrupted actual working heat.
- if(q.craft?.recipe===stewBatchId&&!cookingHeat(w,id))return stopInventory(w,id,'Нужен очаг или питание базы')
+ // Expert batch and reheating require uninterrupted actual working heat.
+ if((q.craft?.recipe===stewBatchId||q.craft?.recipe===reheatMealId)&&!cookingHeat(w,id))return stopInventory(w,id,'Нужен очаг или питание базы')
  if(w.t<q.until)return
  decay(w)
  const ctx=reachables(w,id),basket=c.type==='TradeBasket'?prepareBasket(w,id,c,ctx.allowed):undefined,code=check(w,id,c,ctx,basket?.code)
@@ -269,7 +269,7 @@ export function advanceInventory(w:World,id:string,moving:boolean):Receipt|undef
  }else result=perform(w,id,c,bin(s,c.from.id)!,item(s,c.itemId!)!)
  if(result.code)return stopInventory(w,id,result.code)
  updateCarry(w);refreshStorage(w)
- emit(w,{...onFoot(p),type:'use',action:q.craft?({boil:'boil',stew:'cook',stewBatch:'cook',receiver:'repair',curtain:'sew',jacket:'sew',crate:'construct-crate',shelf:'construct-shelf',baseBoard:'construct-shelf',rainTank:'construct-crate',rainFrame:'construct-crate',ration:'pack-ration',cartDonor:'dismantle',cartRepair:'repair',dryProduce:'cook'}[q.craft.recipe]):sound,t:w.t,...(q.craft?{radius:recipes[q.craft.recipe].noise}:{})})
+ emit(w,{...onFoot(p),type:'use',action:q.craft?({boil:'boil',stew:'cook',stewBatch:'cook',reheatMeal:'cook',receiver:'repair',curtain:'sew',jacket:'sew',crate:'construct-crate',shelf:'construct-shelf',baseBoard:'construct-shelf',rainTank:'construct-crate',rainFrame:'construct-crate',ration:'pack-ration',cartDonor:'dismantle',cartRepair:'repair',dryProduce:'cook'}[q.craft.recipe]):sound,t:w.t,...(q.craft?{radius:recipes[q.craft.recipe].noise}:{})})
  if(q.queue?.length){
   q.start=w.t;q.until=w.t+8;return
  }

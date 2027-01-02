@@ -7,7 +7,7 @@ import {cookingHeat,drain,nourishment} from './care.ts'
 import {freshness} from './climate.ts'
 import {definition} from './catalog.ts'
 import type {Request,Root} from './model.ts'
-import {cartRecipe,recipeId,recipePreview,recipes,recipeStock,stewBatchId,stewBatchVegetableMl,type CraftPart,type CraftPlan} from './recipes.ts'
+import {cartRecipe,recipeId,recipePreview,recipes,recipeStock,stewBatchId,stewBatchVegetableMl,reheatMealId,reheatable,type CraftPart,type CraftPlan} from './recipes.ts'
 import {sharedConstructionRecipe,sharedGroundMaterial} from './recipes.ts'
 import {freeRainTank,largeRainPlacement,validLargeRainPlacement,mountLargeRain} from './rain-collector.ts'
 import {buildStorage,findStoragePlacement,validStoragePlacement,storageReason} from './storage.ts'
@@ -71,6 +71,15 @@ export function finishCraft(w:World,id:string,plan:CraftPlan,allowed:Set<string>
  }
  if(plan.recipe==='jacket'&&(!target||target.durability>=(target.maxDurability??100)||s.roots[target.parent]?.kind==='body'))return {code:'NO_NEED'}
  if(plan.recipe==='receiver'&&(!target||target.durability>=(target.maxDurability??100)))return {code:'NO_NEED'}
+ if(plan.recipe===reheatMealId){
+  if(!target||!reheatable(target))return {code:'Нужна остывшая свежая готовая порция'}
+  // Reheat one existing serving. A physical split is the only possible new
+  // ID; the remainder retains its cold temperature and all actual food age.
+  let output=target
+  if(target.count>1){const split=move(s,target,bin(s,target.parent)!,1);if(split.code||!split.id)return {code:split.code||'STALE_CONTAINER'};output=item(s,split.id)!}
+  output.tempC=65;touch(s,output);wear(s,tool,.25)
+  return {code:'',id:output.id,message:'Порция подогрета · срок и сытость прежние'}
+ }
  if(plan.recipe==='dryProduce'){
   if(!target||!dryable(target))return {code:'Нужна пригодная сырая порция'}
   // A stack is not a single serving. Split exactly once using the native
