@@ -90,6 +90,25 @@ function joints(p:Pose):Joint{
   const armReach=2.3+p.reach*2.7+(p.gait===2?2:0)+(fresh?1.7:caller?.8:0),back=p.reach?0:swing*h
   const el:Pair=[sh[0]+sd*1.8+s*(armReach*.48-back*.45),sh[1]+6.2-Math.abs(back)*.3-ground*.9+d*armReach*.18]
   const ha:Pair=[el[0]+s*(armReach-back)+sd*.45,el[1]+4.3-p.reach*1.7-(p.call?3:0)+d*armReach*.20+ground*1.2]
+  // A severe limb is disabled by the already-authoritative damage model
+  // (45), not severed. Preserve the opposite joint and healthy ink exactly.
+  // The disabled leg trails low through the actual fall and prone crawl;
+  // it never takes the healthy stride or contributes a fictitious foot lift.
+  if(p.wound&&Math.floor(p.wound/(i?27:9))%3===2){
+   kt[0]=hip[0]+d*hipSide-s*ground*6.1
+   kt[1]=hip[1]+8.2-s*hipSide*.31-d*ground*3.3-ground*5.5
+   ft[0]=hip[0]+d*hipSide-s*ground*11
+   ft[1]=-1-s*hipSide*.31-d*ground*3.1
+  }
+  // Existing real grasp chooses a working arm. Do not animate this
+  // incapacitated arm reaching, calling or striking; it stays slack near
+  // the body, folding closer to the floor as the torso falls.
+  if(p.wound&&Math.floor(p.wound/(i?3:1))%3===2){
+   el[0]=sh[0]+sd*1.5-s*(1.9+ground*1.4)
+   el[1]=sh[1]+(1-ground)*5.8+ground*1.8-d*ground*.4
+   ha[0]=el[0]+sd*.6-s*(1.6+ground*1.1)
+   ha[1]=el[1]+(1-ground)*4+ground*.4
+  }
   shoulder.push(sh);elbow.push(el);hand.push(ha);knee.push(kt);foot.push(ft)
  }
  return {hip,chest,head,shoulder,elbow,hand,knee,foot,side:s<0?-1:1,sideScale:s,depth:Math.abs(d),forward:d}
@@ -127,7 +146,7 @@ function inkBody(c:Surface,p:Pose,j:Joint){
   limb(c,el,ha,1.6,1.06,injury&&!p.private?'#965346':i===far?shadowSkin:skin)
   if(detail!==1&&detail!==4&&outfit!=='patient')limb(c,el,sleeve,1.78,1.55,coat)
   if(outfit==='patient'&&i===near)limb(c,[ha[0]-(ha[0]-el[0])*.28,ha[1]-(ha[1]-el[1])*.28],ha,1.35,1.25,'#d6c6ab')
-  if(p.attack&&i===near)limb(c,sh,[sh[0]*.5+el[0]*.5,sh[1]*.5+el[1]*.5],1.2,.92,'#c38c52')
+  if(p.attack&&injury!==2&&(i===near||Math.floor(p.wound/(near?3:1))%3===2))limb(c,sh,[sh[0]*.5+el[0]*.5,sh[1]*.5+el[1]*.5],1.2,.92,'#c38c52')
   if(injury&&p.private)limb(c,el,sleeve,1.75,1.45,'#c6ba9b')
   const x=ha[0],y=ha[1]
   poly(c,i===far?shadowSkin:skin,[x-1.6,y-.9,x+1.2,y-1.3,x+2.2+s,y+.8,x+1.8+s,y+2.1,x+.3,y+1.2,x-.7,y+2,x-1.6,y+1.4],.65)
@@ -324,7 +343,9 @@ export function infectedRenderer(reuseActiveTiles=true,diagnose=false,canonicalP
   const cached=remainsFrames.get(key);if(cached)return cached
   const image=typeof OffscreenCanvas!=='undefined'?new OffscreenCanvas(cell*density,cell*density):Object.assign(document.createElement('canvas'),{width:cell*density,height:cell*density}),g=image.getContext('2d') as Surface|null
   if(!g)return
-  const asleep={...p,dir:sh.scar?4:0,ground:0,gait:0,phase:0,reach:0,call:false,attack:false},j=joints(asleep)
+  const asleep={...p,dir:sh.scar?4:0,ground:0,gait:0,phase:0,reach:0,call:false,attack:false},j=joints({...asleep,wound:0})
+  // Settled corpse joints were already relaxed, not an active damaged gait.
+  // Keep their original raster exactly, including actual wound ink below.
   // Relax and slightly bend the original articulated limbs; clothes and wounds
   // use the same inkBody code, never a generic corpse texture or hero sprite.
   j.knee[0][0]-=2.2;j.foot[0][0]-=1.6;j.knee[1][0]+=1.3;j.foot[1][1]-=1.9
@@ -366,7 +387,7 @@ export function infectedRenderer(reuseActiveTiles=true,diagnose=false,canonicalP
 /** Focused native RGBA proof for the complete discrete joint state grid
  * affected by the visual phase alias. Real Canvas, isolated test poses.
  * All outfit/wound/scar/privacy/attack states are exercised in rotation;
- * those vary ink only, never the underlying sine dependency. */
+ * wounds can alter disabled joints, but none alter the underlying sine dependency. */
 export function proveNativePhasePixels(){
  const images=[new OffscreenCanvas(cell*density,cell*density),new OffscreenCanvas(cell*density,cell*density)]
  const contexts=images.map(v=>v.getContext('2d',{willReadFrequently:true})!)
@@ -405,4 +426,67 @@ export function proveActiveSpriteEnvelope(){
    }
  }
  return {left,right,top,bottom,poses}
+}
+
+
+/** Bounded focused native proof for the new damaged-joint branches. Healthy
+ * pixels and settled corpse parity against the previous source are checked
+ * in the actual Chromium tool; this proves injured joint/cached phase rules. */
+export function proveNativeLimbPose(previousUncropped:(p:Pose)=>Uint8ClampedArray){
+ const forms=Object.keys(style) as Form[],outfits:Mob['origin'][]=['resident','shopper','medical','patient','technician','officer','visitor']
+ const rasters=[new OffscreenCanvas(cell*density,cell*density),new OffscreenCanvas(cell*density,cell*density)].map(c=>c.getContext('2d',{willReadFrequently:true})!)
+ const margin=16,expandedWidth=(cell+2*margin)*density
+ const expanded=new OffscreenCanvas(expandedWidth,expandedWidth).getContext('2d',{willReadFrequently:true})!
+ const same=(a:Pair,b:Pair)=>Math.abs(a[0]-b[0])<1e-8&&Math.abs(a[1]-b[1])<1e-8
+ const relative=(a:Pair,b:Pair):Pair=>[a[0]-b[0],a[1]-b[1]]
+ const check=(ok:boolean,label:string)=>{if(!ok)throw Error('Native limb pose '+label)}
+ let arms=0,legs=0,phasePairs=0,pixels=0,variant=0,inheritedEdges=0,outsidePixels=0
+ function uncropped(p:Pose){
+  expanded.reset();expanded.scale(density,density);expanded.translate(pivotX+margin,pivotY+margin);expanded.lineJoin='round';expanded.lineCap='round'
+  inkBody(expanded,p,joints(p))
+  return expanded.getImageData(0,0,expandedWidth,expandedWidth).data
+ }
+ function raster(p:Pose,index:number){
+  const g=rasters[index] as OffscreenCanvasRenderingContext2D&{reset:()=>void};g.reset();g.scale(density,density);g.translate(pivotX,pivotY);g.lineJoin='round';g.lineCap='round';inkBody(g,p,joints(p))
+  const width=cell*density,data=g.getImageData(0,0,width,width).data
+  // The original fixed bitmap can already touch its border during extreme
+  // healthy lunges. If a changed pose does, render an expanded native
+  // canvas and compare all pixels outside the old tile against the exact
+  // previous joint geometry. No new clipped alpha is allowed.
+  let edge=false
+  for(let n=0;n<width;n++)if(data[n*4+3]||data[((width-1)*width+n)*4+3]||data[(n*width)*4+3]||data[(n*width+width-1)*4+3]){edge=true;break}
+  if(edge){
+   inheritedEdges++
+   const original=previousUncropped(p),changed=uncropped(p),lo=margin*density,hi=lo+width
+   check(original.length===changed.length,'previous uncropped raster size')
+   for(let y=0;y<expandedWidth;y++)for(let x=0;x<expandedWidth;x++)if(x<lo||x>=hi||y<lo||y>=hi){
+    const i=(y*expandedWidth+x)*4+3
+    if(changed[i]>original[i])throw Error('New clipped limb alpha '+JSON.stringify({form:p.shape.form,dir:p.dir,ground:p.ground,wound:p.wound,phase:p.phase,reach:p.reach,call:p.call,x,y,old:original[i],now:changed[i]}))
+    outsidePixels++
+   }
+  }
+  return new Uint32Array(data.buffer,data.byteOffset,data.byteLength/4)
+ }
+ for(const form of forms)for(let dir=0;dir<8;dir++)for(const ground of [0,2,4]){
+  const shape=kit({form,appearanceForm:form,origin:outfits[variant%7],x:0,y:0,hp:100,cool:0},variant%2)
+  const base:Pose={shape,dir,ground,phase:2,gait:1+variant%2,reach:3,call:!!(variant%2),attack:true,wound:0,private:!!(variant%3)}
+  const healthy=joints(base)
+  for(const i of [0,1]){
+   const other=1-i,wound=i?6:2,arm=joints({...base,wound}),idle=joints({...base,wound,reach:0,call:false})
+   check(same(arm.elbow[other],healthy.elbow[other])&&same(arm.hand[other],healthy.hand[other]),'working arm changed')
+   check(same(relative(arm.elbow[i],arm.shoulder[i]),relative(idle.elbow[i],idle.shoulder[i]))&&same(relative(arm.hand[i],arm.shoulder[i]),relative(idle.hand[i],idle.shoulder[i])),'disabled arm reaches or raises')
+   check(!same(arm.hand[i],healthy.hand[i]),'disabled arm indistinguishable from reaching healthy arm');arms++
+   const legWound=i?54:18,leg=joints({...base,wound:legWound}),opposite=joints({...base,wound:legWound,phase:6})
+   check(same(leg.knee[other],healthy.knee[other])&&same(leg.foot[other],healthy.foot[other]),'working leg changed')
+   check(same(relative(leg.knee[i],leg.hip),relative(opposite.knee[i],opposite.hip))&&Math.abs(leg.foot[i][0]-leg.hip[0]-(opposite.foot[i][0]-opposite.hip[0]))<1e-8&&leg.foot[i][1]===opposite.foot[i][1],'disabled leg still strides/lifts');legs++
+  }
+  for(const wound of [2,6,8,18,54,72,80])for(const [a,b] of [[0,4],[1,3],[5,7]]){
+   const p={...base,wound,reach:variant%4,call:!!(variant%2),private:!!(variant%3),attack:!!(variant%5)}
+   const x=raster({...p,phase:a},0),y=raster({...p,phase:b},1)
+   for(let i=0;i<x.length;i++){if(x[i]!==y[i])throw Error('Native damaged phase alias differs at '+i);pixels++}
+   phasePairs++
+  }
+  variant++
+ }
+ return {arms,legs,phasePairs,pixels,inheritedEdges,outsidePixels,noNewOutsideInk:true,healthyOpposite:true}
 }
