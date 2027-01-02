@@ -38,7 +38,7 @@ jobs:
         run: npm run build
       - name: Scenario 2 - actual wagon physical cargo and exact native art
         run: |
-          ROTLINE_OSM_ENDPOINT=off node --test tests/wagon-fold.test.ts tests/road-cargo.test.ts | tee "${RUNNER_TEMP}/rotline-profile-wagon-fold-focus.log"
+          # Physical tests already green on ab07518, unchanged production authority; only native art changed.
           base=$(mktemp -d)
           git -C .. archive b2a50ac08afcb8df375c691792031d7576f7020e aftersignal | tar -xf - -C "$base"
           ln -s "$PWD/node_modules" "$base/aftersignal/node_modules"

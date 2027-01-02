@@ -724,16 +724,16 @@ function civilGeometry(kind:Exclude<RoadVehicleKind,'sedan'>,powered:boolean,dam
     // lifted hatch's real aperture. Hatch/struts still occlude it.
     const aperture:V[]=[[rr,-roofW+.055,H-.10],[cr,-topWidth+.055,Z+.01],[cr,topWidth-.055,Z+.01],[rr,roofW-.055,H-.10]]
     const inside=(poly:V[],normal:V,color:string,edge='#303e3c',weight=.025)=>{const f=facet(poly,normal,color,2.5,edge,weight);f.rearOpening=aperture;M.push(f)}
-    const width=topWidth*.80,bx=-1.13,base=Z+.028
+    const width=topWidth*.80,bx=-1.13,base=Z-.23,foldedTop=base+.045
     for(const side of [-1,1]){
      const lo=side===1?.018:-width,hi=side===1?width:-.018
      if(rearFolded){
-      inside([[bx,lo,base],[bx+.69,lo,base+.008],[bx+.69,hi,base+.008],[bx,hi,base]],atop,'#69746c')
-      inside([[bx,lo,base-.055],[bx,hi,base-.055],[bx,hi,base],[bx,lo,base]],back,'#4e5e56')
+      inside([[bx,lo,foldedTop],[bx+.69,lo,foldedTop+.008],[bx+.69,hi,foldedTop+.008],[bx,hi,foldedTop]],atop,'#69746c')
+      inside([[bx,lo,foldedTop-.055],[bx,hi,foldedTop-.055],[bx,hi,foldedTop],[bx,lo,foldedTop]],back,'#4e5e56')
      }else{
-      inside([[bx,lo,base],[bx+.12,lo,base+.34],[bx+.12,hi,base+.34],[bx,hi,base]],[-1,0,.26],'#67746e')
+      inside([[bx,lo,base],[bx+.12,lo,base+.43],[bx+.12,hi,base+.34],[bx,hi,base]],[-1,0,.26],'#67746e')
       const c=(lo+hi)/2
-      inside([[bx+.115,c-.14,base+.34],[bx+.13,c-.14,base+.47],[bx+.13,c+.14,base+.47],[bx+.115,c+.14,base+.34]],back,'#596862')
+      inside([[bx+.115,c-.14,base+.34],[bx+.13,c-.14,base+.55],[bx+.13,c+.14,base+.47],[bx+.115,c+.14,base+.34]],back,'#596862')
      }
     }
    }
