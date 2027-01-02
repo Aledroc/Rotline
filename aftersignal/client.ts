@@ -1077,7 +1077,7 @@ function paintPresentation(updateHud:boolean){
    performance.mark('rotline.localPose',{detail:{x:shownOrigin.x,y:shownOrigin.y,authoritativeX:p.x,authoritativeY:p.y,tick:w.t,ack:w.inputAck,seq:controlSeq,motion:localVisualMotion,track:p.track}})
    if(performance.getEntriesByName('rotline.localPose').length>3000)performance.clearMarks('rotline.localPose')
   }
-  for(const name of ['rotline.draw',tag,'rotline.vehicleActorMask','rotline.occupiedVehicleGhost','rotline.districtPaint','rotline.dynamicPaint','rotline.environmentPaint'])if(performance.getEntriesByName(name).length>3000)performance.clearMeasures(name)
+  for(const name of ['rotline.draw',tag,'rotline.vehicleActorMask','rotline.occupiedVehicleGhost','rotline.districtPaint','rotline.dynamicPaint','rotline.environmentPaint','rotline.hudPrepare','rotline.hudPaint'])if(performance.getEntriesByName(name).length>3000)performance.clearMeasures(name)
  }
 }
 // Free survival keeps the optional story available without a permanent
@@ -1103,12 +1103,14 @@ function drawFrame(updateHud:boolean){
  let muzzleBlocked=false,nearContext:ReturnType<typeof readContext>|undefined
  if(canvas.width!==W||canvas.height!==H){canvas.width=W;canvas.height=H}
  if(updateHud||!routeFrame){
+  const hudStart=profile&&presentationProfile.has('renderBudget')?performance.now():undefined
   $('hud').classList.toggle('mapOpen',showMap)
   $('osmCredit').hidden=!(showMap&&(scene?.map.header.kind==='osm'||regions[w.region]))
   nearContext=readContext()
   actions.update(w,id,nearContext.options,nearContext.allowed)
   const goal=target(w,id),names=localNames(w),f=floorAt(w,p),course=f&&trackObjective()?guideTo(w,id,f,goal.p):undefined
   routeFrame={goal,names,f,course}
+  if(hudStart!==undefined)performance.measure('rotline.hudPrepare',{start:hudStart})
  }
  const {goal,names,f,course}=routeFrame!
  tags.length=0
@@ -1637,6 +1639,7 @@ function drawFrame(updateHud:boolean){
  polygon('#ffc065',[len,0],[len-19,-9],[len-14,0],[len-19,9]);c.restore()
  }
  if(updateHud){
+ const hudStart=profile&&presentationProfile.has('renderBudget')?performance.now():undefined
  const minutes=(1100+Math.floor(w.t/50))%1440
  const count=Object.values(w.players).filter(a=>a.online).length
  $('clockText').textContent=[Math.floor(minutes/60),minutes%60].map(n=>String(n).padStart(2,'0')).join(':')+(solar?' · '+solar.date+(solar.state==='polar-day'?' · Полярный день':solar.state==='polar-night'?' · Полярная ночь':''):'')+'   •   '+(w.roomCapacity?count+'/'+w.roomCapacity:'Игроков: '+count)
@@ -1751,6 +1754,7 @@ function drawFrame(updateHud:boolean){
  const gun=p.weaponDef?title(p.weaponDef)+'  '+p.ammo+' / '+(p.weaponReserve??p.bag[p.weaponAmmo??'']??0)+' · '+readyLabel:''
  $('bag').classList.toggle('expanded',bag)
  $('bag').textContent=bag? (jobs[p.profile.role].name+' · '+p.profile.call)+'  /  '+p.ammo+' в оружии\n'+stats+'\n'+bindings.hints(warnings.join('\n'))+'\n'+injuries.join('\n')+bindings.hints(w.geo?'\nV  Глоток 100 мл   ·   B  Галеты\n\n':'\nV  Вода +20   ·   B  Галеты +15\n\n')+'↑ ↓ выбор · P передать рядом\n'+inventory().map((key,i)=>(choice===i?'▶ ':'')+title(key)+' × '+p.bag[key]).join('\n'):[gun].filter(Boolean).join('\n')
+ if(hudStart!==undefined)performance.measure('rotline.hudPaint',{start:hudStart})
  }
  if(showMap){
  c.textAlign='center';c.fillStyle='#f9ecba';c.font='bold 17px Arial';c.fillText(bindings.label('KeyM')+' · Закрыть карту'+(osm?'     © OpenStreetMap contributors · ODbL':''),W/2,H-20)
