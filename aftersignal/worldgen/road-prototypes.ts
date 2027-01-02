@@ -18,7 +18,7 @@ function prototype(label:string,bounds:Bounds,params:Omit<RoadPrototype,'label'|
  return {label,bounds,...rest,physics:{...physics,halfLength:bounds.halfLength,halfWidth:bounds.halfWidth,sweep:.12}}
 }
 export const roadPrototypes={
- sedan:{label:'Седан',bounds:sedanBounds,physics:sedanPhysics,tank:sedanTank,speed:sedanMaxSpeed,idleMl:.20,travelMl:.65,impact:.24,seats:front(.38),cargoLitres:430,cargo:cargo(1100,150000,'trunk'),minRoadWidth:5},
+ sedan:{label:'Седан',bounds:sedanBounds,physics:sedanPhysics,tank:sedanTank,speed:sedanMaxSpeed,idleMl:.20,travelMl:.65,impact:.24,seats:[...front(.38),...row(-.65,1)],cargoLitres:430,cargo:cargo(1100,150000,'trunk'),minRoadWidth:5},
  hatchback:prototype('Хэтчбек',{halfLength:1.93,halfWidth:.85,height:1.59},{tank:38000,speed:11.2,idleMl:.16,travelMl:.49,impact:.27,seats:[...front(.40),...row(-.70,1)],cargoLitres:300,cargo:cargo(900,120000,'trunk'),minRoadWidth:4.8,physics:{maxReverse:4.4,accel:9.1,brake:22,idleBrake:25,minTurnRadius:2.25,maxYawRate:2.3}}),
  coupe:prototype('Купе',{halfLength:2.22,halfWidth:.91,height:1.30},{tank:48000,speed:14.4,idleMl:.22,travelMl:.76,impact:.26,seats:front(.12),cargoLitres:250,cargo:cargo(800,100000,'luggage'),minRoadWidth:5,physics:{maxReverse:5.0,accel:11.0,brake:23,idleBrake:24,minTurnRadius:2.45,maxYawRate:2.35}}),
  pickup:prototype('Пикап',{halfLength:2.57,halfWidth:1.01,height:1.88},{tank:65000,speed:10.3,idleMl:.27,travelMl:.93,impact:.19,seats:front(.62),cargoLitres:960,cargo:cargo(1850,700000,'technical','Открытый кузов',-.70,2000),minRoadWidth:5.4,physics:{maxReverse:4.3,accel:7.0,brake:18,idleBrake:21,minTurnRadius:3.0,maxYawRate:1.9}}),
@@ -55,11 +55,11 @@ export const roadCivilWindows:Record<Exclude<RoadVehicleKind,'sedan'>,[number,nu
 }
 const actualRowPanes:Partial<Record<RoadVehicleKind,readonly number[]>>={wagon:[2,1],suv:[2,1],minivan:[2,1,0],minibus:[3,2,1,0]}
 export function roadWindowPaneIndex(kind:RoadVehicleKind,row:number){
- if(kind==='sedan')return row===0?1:undefined
+ if(kind==='sedan')return row===0?1:row===1?0:undefined
  const bands=roadCivilWindows[kind],mapping=actualRowPanes[kind]??(roadPrototype(kind).seats.length>2?[bands.length-1,0]:[bands.length-1]);return mapping[row]
 }
 export function roadWindowCenterX(kind:RoadVehicleKind,row:number){
  const index=roadWindowPaneIndex(kind,row);if(index===undefined)return
- if(kind==='sedan')return (.07*-1+1.15)/2
+ if(kind==='sedan')return row===0?(.07*-1+1.15)/2:(-1.23-.14)/2
  const b=roadCivilWindows[kind][index];return (b[0]+b[3])/2
 }

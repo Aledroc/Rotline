@@ -1,7 +1,7 @@
 name: Rotline quality gate
 on:
   push:
-    branches: [gdd/worldgen]
+    branches: [q22-sedan-four-native]
     paths:
       - 'aftersignal/**'
       - '.github/workflows/rotline-quality.yml'
@@ -9,7 +9,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: rotline-quality-gdd-worldgen
+  group: rotline-quality-q22-sedan-four-native
   cancel-in-progress: true
 jobs:
   quality:
@@ -36,15 +36,19 @@ jobs:
           if ! probe; then npx playwright install-deps chromium; probe; fi
       - name: Scenario 1 - build
         run: npm run build
-      - name: Scenario 2 - exact UTF-8 native text bytes (paired fleet already measured in CI53207746723)
+      - name: Scenario 2 - exact legacy sedan migration, physical four seats and native raster
         run: |
-          ROTLINE_OSM_ENDPOINT=off node --test tests/shared-utf8-frames.test.ts
-      - name: Scenario 3 - actual native UTF-8 text mixed transports, refresh and peer control
+          git -C .. show 86144c174a65fbe3d0ba4f75c6cce6563cdbd0e0:aftersignal/worldgen/vehicle-art.ts | sed "s@'./van-occupants-art.ts'@'./van-occupants-sedan-four-baseline.ts'@" > worldgen/vehicle-sedan-four-baseline.ts
+          git -C .. show 86144c174a65fbe3d0ba4f75c6cce6563cdbd0e0:aftersignal/worldgen/van-occupants-art.ts > worldgen/van-occupants-sedan-four-baseline.ts
+          trap 'rm -f worldgen/vehicle-sedan-four-baseline.ts worldgen/van-occupants-sedan-four-baseline.ts' EXIT
+          ROTLINE_OSM_ENDPOINT=off node --test tests/sedan-four.test.ts | tee "${RUNNER_TEMP}/rotline-profile-sedan-four-focus.log"
+          node tools/test-sedan-four-art.mjs | tee "${RUNNER_TEMP}/rotline-profile-sedan-four-art.log"
+      - name: Scenario 3 - actual four Chromium seats, rear door glass and belt, drive and restart
         run: |
           export WEBVIEW=$(node --input-type=module -e "import {chromium} from 'playwright'; console.log(chromium.executablePath())")
           test -x "$WEBVIEW"
           mkdir -p "${RUNNER_TEMP}/rotline-screens"
-          NODE_ENV=production ROTLINE_OSM_ENDPOINT=off ROTLINE_UTF8_FRAME=1 ROTLINE_COLUMN_VECTOR=1 ROTLINE_POSE_VECTOR=1 ROTLINE_PLAYTEST_LATENCY=150 MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-sparse-columns-browser.mjs | tee "${RUNNER_TEMP}/rotline-profile-utf8-browser.log"
+          NODE_ENV=production ROTLINE_OSM_ENDPOINT=off MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-sedan-four-browser.mjs | tee "${RUNNER_TEMP}/rotline-profile-sedan-four-native.log"
       - name: Preserve tracked development source for recovery
         run: git -C .. archive --format=zip --output="${RUNNER_TEMP}/rotline-source.zip" HEAD aftersignal AGENTS.md .agents/skills
       - uses: actions/upload-artifact@v4

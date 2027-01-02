@@ -255,7 +255,7 @@ export function pour(s:Ledger,a:Thing,b:Thing,ml:number,limit=gramLimit){
 }
 
 /** Reject a damaged graph before any recursion, including disconnected cycles. */
-export function verify(s:Ledger){
+export function verify(s:Ledger,legacySedans?:ReadonlySet<string>){
  const valid=(n:number)=>Number.isFinite(n)&&n>=0
  const integer=(n:number)=>valid(n)&&Number.isSafeInteger(n)
  if(!s.seed||s.version!==balanceVersion||!integer(s.rev)||!integer(s.serial))throw Error('Несовместимый склад')
@@ -332,7 +332,7 @@ export function verify(s:Ledger){
  if(!validRoadBrakes(s))throw Error('Некорректные тормоза дорожных машин')
  if(!validRoadCooling(s))throw Error('Некорректное охлаждение дорожных машин')
  if(!validRoadOil(s))throw Error('Некорректная смазка дорожных машин')
- if(!validRoadWindows(s))throw Error('Некорректные пассажирские стёкла дорожных машин')
+ if(!validRoadWindows(s,legacySedans))throw Error('Некорректные пассажирские стёкла дорожных машин')
  if(!validVanWindows(s))throw Error('Некорректное состояние стёкол')
  for(const [id,mount] of Object.entries(s.refrigerators??{})){
   const root=mount&&s.roots[mount.root],block=root&&s.items[root.contents[0]]

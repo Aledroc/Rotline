@@ -1,4 +1,5 @@
-import {roadFrontGlassAlpha,type RoadFrontGlassRead} from './road-front-glass.ts'
+import {roadFrontGlassAlpha,roadFrontGlassLook,type RoadFrontGlassRead} from './road-front-glass.ts'
+import type {RoadRearGlassRead} from './road-rear-glass.ts'
 import {roadWindowLook,roadWindowSlot,type RoadWindowsRead} from './road-windows.ts'
 import {paintPerson,cameraTurn} from '../characters/rig.ts'
 import type {Look,Clothing} from '../characters/catalog.ts'
@@ -49,13 +50,15 @@ export function paintVanOccupants(c:CanvasRenderingContext2D,zoom:number,viewAng
 
 /** Separate lower sedan glazing; reuse the native rig and clip to the
  * actual, sloped windshield/side glass. No standing avatar on a car roof. */
-export function paintSedanOccupants(c:CanvasRenderingContext2D,zoom:number,viewAngle:number,yaw:number,camera:number,occupants:VanOccupants,steer:SteerLook=0,windows?:RoadWindowsRead,frontGlass?:RoadFrontGlassRead){
+export function paintSedanOccupants(c:CanvasRenderingContext2D,zoom:number,viewAngle:number,yaw:number,camera:number,occupants:Partial<Record<number,OccupantArt>>,steer:SteerLook=0,windows?:RoadWindowsRead,frontGlass?:RoadFrontGlassRead,rearGlass?:RoadRearGlassRead){
  const s=Math.sin(viewAngle),v=Math.cos(viewAngle),vx=v-s,vy=-(v+s),side=vy>0?1:-1
  const project=([x,y,z]:V):S=>[zoom*((v+s)*x+(v-s)*y),zoom*((vx*x+vy*y)*.5-z)]
  const turn=cameraTurn(yaw,camera)
  const sideGlass=(sign:number)=>[[.03,.96],[.01,1.34],[.49,1.34],[.64,1.29],[.98,.96]].map(([x,z])=>[x,sign*(.884-(z-.86)*.245),z] as V)
  const windshield=(sign:number)=>[[.90,.12*sign,1.29],[.90,.58*sign,1.29],[1.17,.66*sign,.98],[1.17,.12*sign,.98]] as V[]
- function bust(seat:0|1,poly:V[],alpha=.88){
+ const sideRear=(sign:number)=>[[-1.12,.95],[-.77,1.32],[-.65,1.35],[-.22,1.35],[-.21,.95]].map(([x,z])=>[x,sign*(.884-(z-.86)*.245),z] as V)
+ const rear=(sign:number)=>[[-1.01,sign*.08,1.286],[-1.01,sign*.59,1.286],[-1.25,sign*.68,1.01],[-1.25,sign*.08,1.01]] as V[]
+ function bust(seat:0|1|2|3,poly:V[],alpha=.88){
   const actor=occupants[seat];if(!actor)return
   const pts=poly.map(project),cent=pts.reduce((p,q)=>[p[0]+q[0]/pts.length,p[1]+q[1]/pts.length] as S,[0,0] as S),h=zoom*1.35
   c.save();c.beginPath();pts.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.closePath();c.clip();c.globalAlpha=alpha
@@ -64,4 +67,9 @@ export function paintSedanOccupants(c:CanvasRenderingContext2D,zoom:number,viewA
  }
  if(vx>.27){const alpha=roadFrontGlassAlpha(frontGlass)??.88;bust(0,windshield(1),alpha);bust(1,windshield(-1),alpha)}
  else if(Math.abs(vy)>.18)bust(side===1?0:1,sideGlass(side),roadWindowLook(windows,roadWindowSlot(0,side))>=2?.98:.88)
+ // Rear occupants are clipped to their actual own side pane; the far row
+ // is never painted over opaque body/roof. A real missing/broken back
+ // window permits a rearward view of both physical seats.
+ if(vx<-.27&&-vx>=Math.abs(vy)*.8&&roadFrontGlassLook(rearGlass?.center)>=3){bust(2,rear(1),.98);bust(3,rear(-1),.98)}
+ else if(Math.abs(vy)>.18)bust(side===1?2:3,sideRear(side),roadWindowLook(windows,roadWindowSlot(1,side))>=2?.98:.88)
 }

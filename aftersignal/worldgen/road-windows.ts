@@ -22,23 +22,29 @@ export function roadWindowPart(s:Ledger,v:Pick<RoadVehicle,'id'>,slot:RoadWindow
  const key=s.roadWindows?.[v.id]?.mounted[slot],p=key?s.items[key]:undefined
  return p?.definitionId==='auto_20'&&p.parent===roadWindowKey(v.id)?p:undefined
 }
-export function validRoadWindows(s:Ledger){
+export function validRoadWindows(s:Ledger,legacySedans?:ReadonlySet<string>){
  if(s.roadWindows!==undefined&&(!s.roadWindows||typeof s.roadWindows!=='object'||Array.isArray(s.roadWindows)))return false
  const shared=new Set(Object.values(s.equipment))
  for(const [id,r] of Object.entries(s.roadWindows??{})){
   const [prefix,kind,num,...extra]=id.split('/'),root=s.roots[roadWindowKey(id)]
   if(prefix!=='road'||!validRoadKind(kind)||!num||!(/^[1-9][0-9]?$/).test(num)||extra.length||!r||!r.mounted||!r.open||!r.generation)return false
-  const actual=roadWindowSlots(kind);if(root?.kind!=='installed'||root.owner||root.where||root.contents.length!==actual.length||Object.keys(r.mounted).length!==actual.length||Object.keys(r.open).length!==actual.length||Object.keys(r.generation).length!==actual.length)return false
+  const actual=kind==='sedan'&&legacySedans?.has(id)&&root?.contents.length===2?roadWindowSlots(kind).slice(0,2):roadWindowSlots(kind);if(root?.kind!=='installed'||root.owner||root.where||root.contents.length!==actual.length||Object.keys(r.mounted).length!==actual.length||Object.keys(r.open).length!==actual.length||Object.keys(r.generation).length!==actual.length)return false
   const parts=actual.map(k=>roadWindowPart(s,{id},k));if(parts.some((p,i)=>!p||p.count!==1||!root.contents.includes(p.id)||shared.has(p.id)||typeof r.open[actual[i]]!=='boolean'||!Number.isSafeInteger(r.generation[actual[i]])||r.generation[actual[i]]<0)||new Set(parts.map(p=>p?.id)).size!==actual.length)return false
  }
  for(const b of Object.values(s.roots))if(b.id.endsWith('/glass-installed')&&!Object.hasOwn(s.roadWindows??{},b.id.slice(0,-'/glass-installed'.length)))return false
  return true
 }
-export function initializeRoadWindows(w:World){
+export function initializeRoadWindows(w:World,legacySedans?:ReadonlySet<string>){
  const s=w.store;if(!s||!w.roadVehicles?.length)return
  const records=s.roadWindows??={}
  for(const v of w.roadVehicles){const key=roadWindowKey(v.id)
-  if(records[v.id]){if(!s.roots[key])throw Error('Потеряны стёкла '+v.id);continue}
+  if(records[v.id]){
+   const root=s.roots[key],r=records[v.id];if(!root)throw Error('Потеряны стёкла '+v.id)
+   // The loader has already verified the exact old two-glass ledger and
+   // the former absent rear-seat array. Append only two mounted identities.
+   if(v.kind==='sedan'&&legacySedans?.has(v.id)&&root.contents.length===2)for(const slot of roadWindowSlots(v.kind).slice(2)){r.mounted[slot]=issue(s,root,'auto_20').id;r.open[slot]=false;r.generation[slot]=0}
+   continue
+  }
   if(s.roots[key])throw Error('Потеряно остекление '+v.id)
   const root=addRoot(s,key,'installed',roadVehicleLabel(v)+' · установленные пассажирские стёкла'),mounted={} as Record<RoadWindowSlot,string>,open={} as Record<RoadWindowSlot,boolean>,generation={} as Record<RoadWindowSlot,number>
   for(const slot of roadWindowSlots(v.kind)){mounted[slot]=issue(s,root,'auto_20').id;open[slot]=false;generation[slot]=0}
