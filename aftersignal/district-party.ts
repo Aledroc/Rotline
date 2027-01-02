@@ -121,7 +121,7 @@ function orderWalls(walls:WallDraw[],signs:XY):WallDraw[]{
  * level opaque neighbor may suppress its internal supporting wall. */
 export function partySlabs(scene:Scene,members:readonly Member[],signs:XY):readonly Slab[]{
  let cache=bandCache.get(scene);if(!cache){cache=new Map();bandCache.set(scene,cache)}
- const key=[signs.x,signs.y,...members.map(m=>m.layer.plan.id+':'+m.layer.base+':'+arrayID(m.walls))].join('|')
+ const key=[signs.x,signs.y,...members.map(m=>m.layer.plan.id+':'+m.layer.base+':'+Number(!!m.layer.cutCap)+':'+arrayID(m.walls))].join('|')
  const old=cache.get(key);if(old)return old
  const visible=new Set(members.map(m=>m.layer.plan)),byBase=new Map<number,{walls:WallDraw[],roofs:ExteriorLayer[]}>()
  for(const {layer,walls} of members){
@@ -131,7 +131,7 @@ export function partySlabs(scene:Scene,members:readonly Member[],signs:XY):reado
    if(wall.shared&&wall.kind==='wall'&&internal.some(p=>p.wall===wall||p.wall.id===wall.id||onBoundary(wall,[p.wall])))continue
    band.walls.push({layer,wall})
   }
-  if(layer.roofs.length)band.roofs.push(layer)
+  if(layer.roofs.length||layer.cutCap)band.roofs.push(layer)
  }
  const result=[...byBase.entries()].sort((a,b)=>a[0]-b[0]).map(([base,band])=>({base,walls:orderWalls(band.walls,signs),roofs:band.roofs}))
  cache.set(key,result);if(cache.size>24)cache.delete(cache.keys().next().value!)

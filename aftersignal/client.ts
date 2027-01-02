@@ -1013,7 +1013,7 @@ function paintPresentation(updateHud:boolean){
    performance.mark('rotline.localPose',{detail:{x:shownOrigin.x,y:shownOrigin.y,authoritativeX:p.x,authoritativeY:p.y,tick:w.t,ack:w.inputAck,seq:controlSeq,motion:localVisualMotion}})
    if(performance.getEntriesByName('rotline.localPose').length>3000)performance.clearMarks('rotline.localPose')
   }
-  for(const name of ['rotline.draw',tag,'rotline.vehicleActorMask','rotline.occupiedVehicleGhost','rotline.districtPaint','rotline.dynamicPaint','rotline.environmentPaint'])if(performance.getEntriesByName(name).length>3000)performance.clearMeasures(name)
+  for(const name of ['rotline.draw',tag,'rotline.vehicleActorMask','rotline.occupiedVehicleGhost','rotline.footHighriseCut','rotline.footHighriseReveal','rotline.districtPaint','rotline.dynamicPaint','rotline.environmentPaint'])if(performance.getEntriesByName(name).length>3000)performance.clearMeasures(name)
  }
 }
 // Free survival keeps the optional story available without a permanent
@@ -1096,7 +1096,7 @@ function drawFrame(updateHud:boolean){
  const ownRoad=roadSeat(w,id)?.vehicle,ownVehicle=ownRoad??(inVan(w,id)?w.sites[1]:undefined),ownBounds=ownRoad?roadBounds(ownRoad):vanBounds
  const reveal=scene&&ownVehicle?()=>{const q=renderPoint(ownVehicle),yaw=q.motion?.yaw??ownVehicle.yaw??0;return occupiedVehicleReveal(q,yaw,ownBounds.halfLength,ownBounds.halfWidth,ownBounds.height,xy,k)}:undefined
  const districtStart=profile?performance.now():0
- if(scene)drawDistrict(w,scene,id,{c,xy,k,rad,queue,box,label,glow,profile,occupiedVehicleReveal:reveal,highlight:keys.has('AltLeft'),mountedShelves,vehicleOccluders,groundTreads:treadArt.paint})
+ if(scene)drawDistrict(w,scene,id,{c,xy,k,rad,queue,box,label,glow,profile,footView:camera,occupiedVehicleReveal:reveal,highlight:keys.has('AltLeft'),mountedShelves,vehicleOccluders,groundTreads:treadArt.paint})
  else for(let x=Math.floor(p.x)-rad;x<p.x+rad;x++)for(let y=Math.floor(p.y)-rad;y<p.y+rad;y++){
  const [u,v]=xy(x,y)
  if(u< -100||u>W+100||v< -80||v>H+170)continue

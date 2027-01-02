@@ -5,7 +5,7 @@ import {byId,type Bounds,type XY} from './worldgen/spatial.ts'
 import {surface,type Shape} from './worldgen/shape.ts'
 import type {Plan,Scene} from './worldgen/scene.ts'
 export const storeyHeight=3.1
-export type ExteriorLayer={plan:Plan,base:number,top:number,roofs:readonly Shape[],screen?:{left:number,right:number,top:number,bottom:number}}
+export type ExteriorLayer={plan:Plan,base:number,top:number,roofs:readonly Shape[],cutCap?:boolean,screen?:{left:number,right:number,top:number,bottom:number}}
 export type ExteriorFamily={id:string,plans:readonly Plan[],frontier:number,minimum:number}
 type Cache={families:Map<string,ExteriorFamily>,highest:number,roofs:Map<Plan,readonly Shape[]>}
 const cache=new WeakMap<Scene,Cache>()
