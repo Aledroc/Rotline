@@ -1,7 +1,7 @@
 name: Rotline quality gate
 on:
   push:
-    branches: [gdd/worldgen]
+    branches: [q25-reheat-native]
     paths:
       - 'aftersignal/**'
       - '.github/workflows/rotline-quality.yml'
@@ -9,7 +9,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: rotline-quality-gdd-worldgen
+  group: rotline-quality-q25-reheat-native
   cancel-in-progress: true
 jobs:
   quality:
@@ -36,15 +36,14 @@ jobs:
           if ! probe; then npx playwright install-deps chromium; probe; fi
       - name: Scenario 1 - build
         run: npm run build
-      - name: Scenario 2 - exact UTF-8 native text bytes (paired fleet already measured in CI53207746723)
-        run: |
-          ROTLINE_OSM_ENDPOINT=off node --test tests/shared-utf8-frames.test.ts
-      - name: Scenario 3 - actual native UTF-8 text mixed transports, refresh and peer control
+      - name: Scenario 2 - actual finite reheat and old ordinary cooking
+        run: ROTLINE_OSM_ENDPOINT=off node --test tests/reheat-meal.test.ts tests/cooking-recipes.test.ts | tee "${RUNNER_TEMP}/rotline-profile-reheat-focus.log"
+      - name: Scenario 3 - real native co-op cold portion reheating
         run: |
           export WEBVIEW=$(node --input-type=module -e "import {chromium} from 'playwright'; console.log(chromium.executablePath())")
           test -x "$WEBVIEW"
           mkdir -p "${RUNNER_TEMP}/rotline-screens"
-          NODE_ENV=production ROTLINE_OSM_ENDPOINT=off ROTLINE_UTF8_FRAME=1 ROTLINE_COLUMN_VECTOR=1 ROTLINE_POSE_VECTOR=1 ROTLINE_PLAYTEST_LATENCY=150 MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-sparse-columns-browser.mjs | tee "${RUNNER_TEMP}/rotline-profile-utf8-browser.log"
+          NODE_ENV=production ROTLINE_OSM_ENDPOINT=off MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-reheat-meal-browser.mjs | tee "${RUNNER_TEMP}/rotline-profile-reheat-native.log"
       - name: Preserve tracked development source for recovery
         run: git -C .. archive --format=zip --output="${RUNNER_TEMP}/rotline-source.zip" HEAD aftersignal AGENTS.md .agents/skills
       - uses: actions/upload-artifact@v4
