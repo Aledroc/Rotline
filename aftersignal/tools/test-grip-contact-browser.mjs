@@ -23,9 +23,12 @@ await playtest({world,port:5487,production:true},async({open,read})=>{
  await a.shot('actual-q11-grip-before')
  await a.wait(()=>mob(a)?.grab?.locked===true&&mob(a)?.grab?.arm===1,'actual AI locks with authoritative working arm',22000)
  const locked=mob(a),target=locked.grab.target,view=views.find(v=>v.id===target),observer=views.find(v=>v!==view);assert(view&&observer)
- const lockTick=view.world.t
+ const lockTick=view.world.t,lockSave=read(),actualLock=lockSave.mobs.find(z=>z.uid===uid)?.grasp,pre=lockSave.players[target]
+ assert(actualLock?.arm===1&&Number.isSafeInteger(actualLock.lockedAt),'actual saved locked grasp before resistance')
+ const preHp=view.me.hp,preEnergy=view.me.energy,episodes=actor=>actor.body.map(z=>z.episode),bites=actor=>actor.vital.exposures.filter(z=>z.kind==='bite').length
+ const preEpisodes=episodes(pre),preBites=bites(pre)
  await view.page.bringToFront();await view.page.keyboard.down('Space')
- let own,other,rotated
+ let own,other,rotated,actualRelease
  try{
   await view.page.waitForFunction(uid=>performance.getEntriesByName('rotline.gripContact').some(e=>e.detail.uid===uid&&e.detail.arm===1),uid,{timeout:1500})
   own=(await marks(view)).at(-1);assert(own&&own.arm===1&&own.target===target&&own.afterGap<=own.beforeGap&&own.upper<=own.maxUpper+1e-8&&own.lower<=own.maxLower+1e-8&&own.planted)
@@ -38,13 +41,24 @@ await playtest({world,port:5487,production:true},async({open,read})=>{
   rotated=(await marks(view)).at(-1);assert(rotated&&rotated.camera!==own.camera&&rotated.afterGap<=rotated.beforeGap+.001)
   await view.shot('actual-q11-grip-rotated')
   await view.wait(()=>!mob(view)?.grab,'actual Space release',4500)
+  actualRelease=read()
+  const after=actualRelease.players[target],releaseBody=actualRelease.mobs.find(z=>z.uid===uid)
+  // The actual AI strike can injure BEFORE beginGrasp. Retain the real
+  // pre-Space health/episodes; only ongoing bleed may lower HP. A release
+  // before the authoritative 40-tick bite deadline, with real resist
+  // energy spent and no new episodes, distinguishes Space from timeout.
+  console.log('ROTLINE_ACTUAL_Q11_GRIP_RELEASE '+JSON.stringify({lockedAt:actualLock.lockedAt,receivedLock:lockTick,savedReleaseTick:actualRelease.t,receivedRelease:view.world.t,preHp,afterHp:after.hp,preEnergy,afterEnergy:after.energy,preEpisodes,afterEpisodes:episodes(after),preBites,afterBites:bites(after),stillHeld:!!releaseBody?.grasp}))
+  assert(releaseBody&&!releaseBody.grasp&&actualRelease.t-actualLock.lockedAt<40,'actual release strictly before bite deadline')
+  assert(preEnergy-after.energy>=3,'actual finite resistance energy debit')
+  assert.deepEqual(episodes(after),preEpisodes,'no new wound episode during actual hold')
+  assert.equal(bites(after),preBites,'no new bite exposure during actual hold')
+  assert(after.hp<=preHp+.001&&after.hp>0,'only real HP loss, never fabricated healing')
  }finally{await view.page.keyboard.up('Space')}
  await observer.wait(()=>!mob(observer)?.grab,'peer sees real released grip')
  const releaseTick=view.world.t
  await view.wait((_,w)=>w.t>=releaseTick+2,'fresh actual release snapshot')
  assert(!(await marks(view)).some(e=>e.tick>=releaseTick+1),'no stale dynamic reach after release')
- assert(view.me.hp===100,'actual resistance prevents new hurt; no fabricated healing')
  const saved=read(),actual=saved.mobs.find(z=>z.uid===uid);assert(actual&&actual.appearanceForm==='ordinary'&&actual.lootRoot===root&&actual.arms[0]===45&&actual.legs[0]===45);assert.deepEqual(saved.store.roots[root].contents,contents)
  await view.shot('actual-q11-grip-released')
- console.log('ROTLINE_ACTUAL_Q11_GRIP '+JSON.stringify({uid,arm:1,target:target===id?'first':'peer',lockTick,releaseTick,actualPeer:true,own,other,rotated,energy:view.me.energy,hp:view.me.hp,sameRoot:true,actualRelease:true}))
+ console.log('ROTLINE_ACTUAL_Q11_GRIP '+JSON.stringify({uid,arm:1,target:target===id?'first':'peer',lockTick,releaseTick,actualPeer:true,own,other,rotated,energy:view.me.energy,hpBefore:preHp,hp:view.me.hp,energyBefore:preEnergy,actualLockedAt:actualLock.lockedAt,savedReleaseTick:actualRelease.t,sameRoot:true,actualRelease:true}))
 })

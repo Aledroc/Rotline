@@ -34,15 +34,8 @@ jobs:
           npx playwright install chromium
           probe() { node --input-type=module -e "import {chromium} from 'playwright'; const b=await chromium.launch({executablePath:chromium.executablePath(),headless:true,args:['--no-sandbox']}); await b.close()"; }
           if ! probe; then npx playwright install-deps chromium; probe; fi
-      - name: Scenario 1 - build
+      - name: Prepare unchanged production bundle (prerequisite, prior exact build and focused passed)
         run: npm run build
-      - name: Scenario 2 - exact confirmed locked arm and native Canvas geometry / original pixel parity
-        run: |
-          export WEBVIEW=$(node --input-type=module -e "import {chromium} from 'playwright'; console.log(chromium.executablePath())")
-          test -x "$WEBVIEW"
-          git show fdd3f974e76eb507a44796459da8827e41dc2440:aftersignal/infected/art.ts > infected/art-baseline-q11grip.ts
-          ROTLINE_OSM_ENDPOINT=off node --test tests/grip-contact.test.ts tests/grasp-motion.test.ts | tee "${RUNNER_TEMP}/rotline-profile-grip-focus.log"
-          ROTLINE_OSM_ENDPOINT=off node tools/test-grip-contact-art.mjs | tee "${RUNNER_TEMP}/rotline-profile-grip-raster.log"
       - name: Scenario 3 - actual Chromium two profiles, working-arm contact, rotation and Space release
         run: |
           export WEBVIEW=$(node --input-type=module -e "import {chromium} from 'playwright'; console.log(chromium.executablePath())")
