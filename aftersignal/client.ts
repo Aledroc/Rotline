@@ -1,3 +1,4 @@
+import {ownBikeBasis,previewBicycle,bicycleCorrectionSafe,type BikeVisualPose} from './network/preview-bicycle.ts'
 import {bicyclePhysics,bicycleSpeed,ridingBicycle} from './worldgen/bicycle-state.ts'
 import {paintBicycle} from './worldgen/bicycle-art.ts'
 import {roadClassPrototype,vanClassSpec,usesGddVehicleClasses} from './worldgen/road-prototypes.ts'
@@ -187,7 +188,7 @@ const poseEnabled=presentationProfile.get('pose')==='1'&&!flowEnabled&&!interest
 const columnsEnabled=presentationProfile.get('columns')==='1'&&!poseEnabled&&!flowEnabled&&!interestEnabled
 const predictor=localPrediction(),immediate=continuousPrediction()
 const roadPredictor=roadPrediction(),roadPredictionEnabled=predictionEnabled&&!grantPrediction
-let roadContext:ReturnType<typeof ownRoadBasis>,localRoadPose:VanPose|undefined,localRoadPainted=false
+let roadContext:ReturnType<typeof ownRoadBasis>|ReturnType<typeof ownBikeBasis>,localRoadPose:VanPose|undefined,localRoadPainted=false
 const shownRoadProof=()=>localRoadPainted?localRoadPose:undefined
 const localPredictor=grantPrediction?predictor:immediate
 const steerArt=vehicleSteering(),treadArt=vehicleTreads()
@@ -228,9 +229,9 @@ function canPredictRoad(){
 function renderPoint(q:VisualPoint){
  const view=visuals.pose(q,pictureAt,q===w.players[id]&&aiming)
  if(roadContext&&(q===w.players[id]||q===roadContext.car)&&canPredictRoad()){
-  const {car,basis}=roadContext
-  const pose=roadPredictor.pose(pictureAt,(from,control,ms)=>previewRoad(scene!,w,car,basis,from,control,ms),(from,to)=>roadCorrectionSafe(scene!,w,car,basis,from,to))
-  if(pose){localRoadPose=pose;return {x:pose.x,y:pose.y,motion:{yaw:pose.yaw,step:0,pace:Math.abs(pose.speed),crouch:0}}}
+  const ctx=roadContext,bike='bike' in ctx
+  const pose=bike?roadPredictor.pose(pictureAt,(from,control,ms)=>previewBicycle(scene!,w,ctx.car,ctx.basis,from,control,ms),(from,to)=>bicycleCorrectionSafe(scene!,w,ctx.car,ctx.basis,from,to)):roadPredictor.pose(pictureAt,(from,control,ms)=>previewRoad(scene!,w,ctx.car,ctx.basis,from,control,ms),(from,to)=>roadCorrectionSafe(scene!,w,ctx.car,ctx.basis,from,to))
+  if(pose){localRoadPose=pose;return {x:pose.x,y:pose.y,motion:{yaw:pose.yaw,step:bike?(pose as BikeVisualPose).pedal??w.players[id].motion.step:0,pace:Math.abs(pose.speed),crouch:0}}}
  }
  if(q!==w.players[id]||!predictionEnabled)return view
  const confirmed=visuals.pose(q,pictureAt,true)
@@ -298,7 +299,7 @@ function captureVisual(){
   return traversable(scene,w,a,b,spec.kind==='cart'?'cart':'walk')
  })
  if(roadPredictionEnabled){
-  roadContext=ownRoadBasis(w,id,scene,w.roadMotion)
+  roadContext=ownRoadBasis(w,id,scene,w.roadMotion)??ownBikeBasis(w,id,scene,localGraspMode)
   roadPredictor.accept(roadContext?{basis:roadContext.basis,serial:motionSerial,life:p.vital.life,topology}:undefined,w.inputAck,capturedAt)
  }
  if(predictionEnabled){
@@ -1233,7 +1234,7 @@ function drawFrame(updateHud:boolean){
   const body=(g:CanvasRenderingContext2D)=>{paintBicycle(g,bx,by,k*1.225*1.75,turn,phase);if(figure&&bikeActor)paintPerson(g,bx,by,k*1.225*1.75,bikeActor.profile.look,bikeActor.clothing,figure)}
   const hull=orientedBox(pose,{x:Math.cos(yaw),y:Math.sin(yaw)},bicyclePhysics.halfLength,bicyclePhysics.halfWidth),front=frontDepthPoint(hull,xy)
   addVehicleActorMask(vehicleActorLayers,actualBike,bx,by,k*1.15,body)
-  queue(front,()=>{const paint=()=>{oval(bx,by,k*.9,k*.26,'#10191777');body(c)};const hidden=self?(paint(),false):roofDepth.draw(c,boxRoofProjection({...actualBike,x:pose.x,y:pose.y},yaw,bicyclePhysics.halfLength,bicyclePhysics.halfWidth,figure?1.8:1.10,xy),paint)
+  queue(front,()=>{if(roadContext?.car===actualBike&&localRoadPose)localRoadPainted=true;const paint=()=>{oval(bx,by,k*.9,k*.26,'#10191777');body(c)};const hidden=self?(paint(),false):roofDepth.draw(c,boxRoofProjection({...actualBike,x:pose.x,y:pose.y},yaw,bicyclePhysics.halfLength,bicyclePhysics.halfWidth,figure?1.8:1.10,xy),paint)
    if(!hidden&&(self||dist(p,actualBike)<4||keys.has('AltLeft')))label(bx,by-k*(figure?2.45:1.52),self?'Велосипед · '+Math.round(actualBike.speed*3.6)+' км/ч':mounted?bikeActor!.profile.call+' · велосипед':'Велосипед','#e3c28a')
    if(profile&&!hidden){if(performance.getEntriesByName('rotline.bicycle').length>3000)performance.clearMarks('rotline.bicycle');performance.mark('rotline.bicycle',{detail:{rider:actualBike.rider,turn,phase,speed:actualBike.speed,x:pose.x,y:pose.y,tick:w.t}})}
   })

@@ -83,13 +83,19 @@ export function bicycleInteraction(w:World,id:string):(PrimaryTicket&{run:()=>un
   setLid(w,cargo,false);b.rider=id;b.revision++;Object.assign(p,position(b));p.aiming=false;p.motion.yaw=b.yaw;p.motion.pace=0;p.motion.crouch=0;p.motion.quiet=false;return true
  }}
 }
+/** The same actual ground sweep, target speed, coast and brake for server
+ * ticks or disposable short presentation poses. Conditions/permission and
+ * energy mutation remain with the authoritative caller. */
+export function advanceBicyclePose(w:World,scene:Scene,from:VanPose,d:Point&{resist?:boolean},pedalling:boolean,winded:boolean,tiles?:RegionStream,hz=20){
+ return advanceVan(from,pedalling?d:{x:0,y:0},(a,c)=>bicycleSurface(w,scene,a,c,tiles),bicycleSpeed,hz,1,undefined,bicyclePhysics,{accel:1,brake:1,steer:1,targetSpeed:winded?.55:1},undefined,!!d.resist,true,true)
+}
 /** No fictitious engine, fuel or ordinary sprint/footsteps. Actual successful
  * pedal travel alone consumes the separate existing energy metabolism path. */
 export function driveBicycle(w:World,id:string,d:Point&{resist?:boolean},tiles?:RegionStream,hz=20){
  const b=w.bicycle,p=w.players[id],scene=sceneOf(w);if(!b||b.rider!==id||!p||!scene)return false
  if(held(w,id)){parkBicycle(w,id);return false}
  const pedalling=!!(d.x||d.y)&&!d.resist&&p.energy>1&&p.water>0&&Math.max(...p.body.slice(6).map(v=>v.trauma))<45
- const from={...b},q=advanceVan(b,pedalling?d:{x:0,y:0},(a,c)=>bicycleSurface(w,scene,a,c,tiles),bicycleSpeed,hz,1,undefined,bicyclePhysics,{accel:1,brake:1,steer:1,targetSpeed:p.winded?.55:1},undefined,!!d.resist,true,true),metres=distance(from,q)
+ const from={...b},q=advanceBicyclePose(w,scene,b,d,pedalling,p.winded,tiles,hz),metres=distance(from,q)
  Object.assign(b,position(q),{yaw:q.yaw,speed:q.speed});Object.assign(p,position(b));p.aiming=false;p.motion.yaw=b.yaw;p.motion.pace=metres*hz;p.motion.crouch=0;p.motion.quiet=false
  if(metres>0&&pedalling)p.motion.step=(p.motion.step+metres/1.7)%1
  return metres>1e-6&&pedalling
