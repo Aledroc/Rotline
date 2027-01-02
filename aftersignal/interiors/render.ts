@@ -271,7 +271,7 @@ function model(w:World,v:Fixture,f:Interior,highlight:boolean,tools:DistrictTool
    face(.08,.19,.92,high-.17,'#35585d');for(let i=0;i<3;i++){const z=.30+i*.42;face(.10,z,.90,z+.04,'#92b9b0');if(!empty)for(let j=0;j<3;j++)face(.15+j*.22,z+.08,.29+j*.22,z+.23,['#c9c6a2','#a6b198','#d5a273'][(i+j)%3])}
    if(shape!=='glass-single')face(.47,.19,.53,high-.17,'#a5c5ba');face(.87,.67,.92,.91,'#d1d9c4')
   }
-  if(!medFridge&&state?.coldPower){
+  if(state?.coldPower){
    const power=state.coldPower
    solid(.08,.10,.67,.76,high,high+.24,'#a18e64','#6d674b','#4a5146')
    solid(.23,.22,.51,.55,high+.24,high+.275,'#51645a','#354540','#293b37')
