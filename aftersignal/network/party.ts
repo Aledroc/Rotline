@@ -4,6 +4,7 @@ import type {IncomingMessage,ServerResponse} from 'node:http'
 import type {WebSocket} from 'ws'
 import {proofDigest} from './profile-auth.ts'
 import {validProof} from './profile-proof.ts'
+import {partyChatText,partyChatRate,partyChatWindowMs,type PartyChatRead} from './party-chat.ts'
 
 /** Ephemeral group membership and a distinct single-use invitation. The
  * existing profile proof remains the actual game identity. A preview is
@@ -19,12 +20,12 @@ const validId=(v:unknown):v is string=>typeof v==='string'&&/^[a-f0-9-]{36}$/.te
 const validTicket=(v:unknown):v is string=>typeof v==='string'&&/^[a-f0-9]{32}$/.test(v)
 function newCode(){return Array.from(randomBytes(10),n=>alphabet[n&31]).join('')}
 export type PartyMember={id:string,name:string,call:string,online:boolean}
-export type PartyState={code:string,region:string,leader:string,members:PartyMember[],serverNow:number,inviteUntil?:number,invitePending?:boolean}
+export type PartyState={code:string,region:string,leader:string,members:PartyMember[],serverNow:number,inviteUntil?:number,invitePending?:boolean,chatChannel?:string}
 export type PartyPreview={preview:true,code:string,ticket:string,region:string,leader:string,members:PartyMember[],serverNow:number,acceptUntil:number,inviteUntil:number}
 type Pending={key:string,ticket:string,until:number}
 type Invitation={raw:string,until:number,pending?:Pending}
-type Member={key:string,id:string,name:string,call:string,joined:boolean,until:number,socket?:WebSocket,acceptTicket?:string}
-type Party={raw:string,region:string,leader:string,until:number,members:Map<string,Member>,invite?:Invitation,lastInvite?:string,leaderOfflineUntil?:number,handoverTimer?:ReturnType<typeof setTimeout>}
+type Member={key:string,id:string,name:string,call:string,joined:boolean,until:number,socket?:WebSocket,acceptTicket?:string,chatTimes?:number[],chatErrorAt?:number}
+type Party={raw:string,region:string,leader:string,until:number,members:Map<string,Member>,invite?:Invitation,lastInvite?:string,leaderOfflineUntil?:number,handoverTimer?:ReturnType<typeof setTimeout>,chatChannel:string,chatSeq:number}
 export type PartyAdmission={party:Party,member:Member}
 type Result={status:number,body:PartyState|PartyPreview|{error:string}|{ok:true}}
 const error=(status:number,error:string):Result=>({status,body:{error}})
@@ -40,7 +41,7 @@ export class Parties{
  private roster(p:Party):PartyMember[]{return [...p.members.values()].map(m=>({id:m.id,name:m.name||(m.key===p.leader?'Организатор':'Участник'),call:m.call,online:online(m)}))}
  private state(p:Party,key:string,members=this.roster(p)):PartyState{
   const invite=key===p.leader?p.invite:undefined,t=this.now()
-  return {code:invite&&invite.until>t?publicCode(invite.raw):'',region:p.region,leader:p.members.get(p.leader)?.id??'',members,serverNow:t,...(invite&&invite.until>t?{inviteUntil:invite.until,invitePending:!!invite.pending}:{})}
+  return {code:invite&&invite.until>t?publicCode(invite.raw):'',region:p.region,leader:p.members.get(p.leader)?.id??'',members,serverNow:t,chatChannel:p.chatChannel,...(invite&&invite.until>t?{inviteUntil:invite.until,invitePending:!!invite.pending}:{})}
  }
  private preview(p:Party):PartyPreview{const invite=p.invite!,pending=invite.pending!;return {preview:true,code:publicCode(invite.raw),ticket:pending.ticket,region:p.region,leader:p.members.get(p.leader)?.id??'',members:this.roster(p),serverNow:this.now(),acceptUntil:pending.until,inviteUntil:invite.until}}
  private send(ws:WebSocket|undefined,packet:object){if(ws?.readyState===1)try{ws.send(JSON.stringify(packet))}catch{/* close listener retains authoritative status */}}
@@ -126,7 +127,7 @@ export class Parties{
    if(held)return error(409,'Сначала отмените ожидающее приглашение')
    if(this.groups.size>=maxParties||this.memberships.size>=maxMembers)return error(503,'Сервис групп временно заполнен')
    let raw=newCode();while(this.groups.has(raw)||this.invites.has(raw))raw=newCode()
-   const p:Party={raw,region:q.region,leader:key,members:new Map(),until:this.now()+TTL}
+   const p:Party={raw,region:q.region,leader:key,members:new Map(),until:this.now()+TTL,chatChannel:randomBytes(12).toString('hex'),chatSeq:0}
    this.groups.set(raw,p);this.reserve(p,q.id,digest);this.issue(p)
    return {status:200,body:this.state(p,key)}
   }
@@ -203,6 +204,28 @@ export class Parties{
   this.sockets.delete(ws);delete a.member.socket;a.member.until=this.now()+TTL;a.party.until=a.member.until
   const p=a.party;if(p.leader===a.member.key){this.clearHandover(p);p.leaderOfflineUntil=this.now()+leaderGraceMs;this.armHandover(p);this.broadcast(p,'Лидер отключился · передача через 30 секунд, если он не вернётся.')}
   else this.broadcast(p)
+ }
+ /** A chat message is transient, group-only and never put into a world
+  * frame, save or replay buffer. The opaque channel is presentation-only,
+  * not an authority: only the exact current protected member socket sends. */
+ chat(ws:WebSocket,raw:unknown){
+  const a=this.sockets.get(ws);if(!a)return false
+  const {party:p,member:m}=a
+  if(this.groups.get(p.raw)!==p||this.memberships.get(m.key)!==p||p.members.get(m.key)!==m||m.socket!==ws||!m.joined||!online(m))return false
+  const now=this.now(),error=(reason:string)=>{if((m.chatErrorAt===undefined||now-m.chatErrorAt>=500)&&ws.bufferedAmount<=65536){m.chatErrorAt=now;this.send(ws,{partyChatError:reason})}return false}
+  // The actual member retains these three timestamps across a transport
+  // reconnect. Malformed attempts count too; no per-tick/window timers.
+  const times=m.chatTimes=(m.chatTimes??[]).filter(t=>now-t<partyChatWindowMs)
+  if(times.length>=partyChatRate)return error('Слишком часто · до 3 сообщений за 2 секунды')
+  times.push(now)
+  const text=partyChatText(raw);if(!text)return error('Введите текст до 160 символов без управляющих знаков')
+  const targets:WebSocket[]=[]
+  for(const other of p.members.values())if(other.joined&&online(other)&&this.memberships.get(other.key)===p){const socket=other.socket!,receipt=this.sockets.get(socket);if(receipt?.party===p&&receipt.member===other)targets.push(socket)}
+  if(!targets.includes(ws)||targets.some(socket=>socket.bufferedAmount>65536)||p.chatSeq>=Number.MAX_SAFE_INTEGER)return error('Связь группы занята · попробуйте позже')
+  const message:PartyChatRead={channel:p.chatChannel,seq:++p.chatSeq,from:m.id,call:(m.call||m.name||'Участник').slice(0,256),text}
+  // Serialize once; no messages to unjoined/reserved/other-group sockets.
+  const packet=JSON.stringify({partyChat:message});for(const socket of targets)if(socket.readyState===1)try{socket.send(packet)}catch{/* a closed connection cannot receive history */}
+  return true
  }
  leaveSocket(ws:WebSocket){const a=this.sockets.get(ws);if(a)this.remove(a.party,a.member);else this.send(ws,{party:null})}
  missing(ws:WebSocket){this.send(ws,{party:null,partyNotice:'Группа не найдена · сохранённый герой не перемещён'})}
