@@ -14,7 +14,11 @@ export function deckSpacingFixture(ids:readonly string[],count=6){
  assert.ok(target,'actual farther dry-bank reachable player')
  const positions:{x:number,y:number,level:number}[]=[target]
  for(const id of ids.slice(1)){
-  const p:{x:number,y:number,level:number}|undefined=[.75,-.75,1,-1].map(n=>({...offset(target,side,n),level:0})).find((p):boolean=>clear(w,p)&&!planAt(scene,p)&&traversable(scene,w,target,p)&&positions.every(q=>distance(p,q)>.55))
+  let p:{x:number,y:number,level:number}|undefined
+  for(const n of [.75,-.75,1,-1]){
+   const q:{x:number,y:number,level:number}={...offset(target,side,n),level:0}
+   if(clear(w,q)&&!planAt(scene,q)&&traversable(scene,w,target,q)&&positions.every((v):boolean=>distance(q,v)>.55)){p=q;break}
+  }
   assert.ok(p,'actual adjacent reachable dry-bank peer');positions.push(p)
  }
  for(const [i,id] of ids.entries())Object.assign(w.players[id],positions[i],{track:undefined})
