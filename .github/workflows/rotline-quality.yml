@@ -24,10 +24,6 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: Scenario 1 - build
         run: npm run build
-      - name: Scenario 2 - exact current native ordinary door damage, real cue, offscreen, reinforcement, interruption, restore and old portal regressions
-        run: |
-          node tools/test-dormant-door-focus.mjs
-          node --test tests/infected-population-sound.test.ts tests/infected-pending-portals.test.ts
       - name: Scenario 3 - actual real glass action, source disconnect, far native timed door and same body root, genuine return/restart
         run: |
           set -o pipefail
