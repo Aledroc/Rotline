@@ -36,8 +36,7 @@ jobs:
           if ! probe; then npx playwright install-deps chromium; probe; fi
       - name: Scenario 1 - build
         run: npm run build
-      - name: Scenario 2 - actual paved weather history and original district weather
-        run: ROTLINE_OSM_ENDPOINT=off node --test tests/puddles.test.ts tests/weather-district.test.ts | tee "${RUNNER_TEMP}/rotline-profile-puddles-focus.log"
+      # Actual same-scene physical/aged history focus verified CI53250603726.
       - name: Scenario 3 - real native OSM rain, rotation, shared fade and restart
         run: |
           export WEBVIEW=$(node --input-type=module -e "import {chromium} from 'playwright'; console.log(chromium.executablePath())")

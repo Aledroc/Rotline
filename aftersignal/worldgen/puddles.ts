@@ -57,7 +57,7 @@ const grid=3,tile=12,ring=2,tileBudget=48,patchBudget=64
 export type Puddle={key:string,centre:XY,radius:number,rank:number,points:readonly XY[],glint:readonly XY[]}
 function cellPuddle(scene:Scene,seed:string,i:number,j:number):Puddle|undefined{
  const key=i+','+j,rand=stream(seed,'puddle-ground-v1',key)
- if(rand()>.74)return
+ if(rand()>.48)return
  const centre={x:(i+.2+.6*rand())*grid,y:(j+.2+.6*rand())*grid},radius=.48+.51*rand(),rank=.07+.30*rand()
  if(!puddleGround(scene,centre,radius))return
  const yaw=rand()*Math.PI*2,ratio=.55+.35*rand(),cos=Math.cos(yaw),sin=Math.sin(yaw),points:XY[]=[]
@@ -100,7 +100,7 @@ export function makePuddleArt(){
   let drawn=0
   c.save()
   for(const p of row.patches){
-   const alpha=smooth((amount-p.rank)/.32)
+   const alpha=smooth((amount-p.rank)/.32)*amount
    if(alpha<=.005)continue
    const [u,v]=xy(p.centre.x,p.centre.y),pad=p.radius*k*2+2
    if(u+pad<0||u-pad>width||v+pad<0||v-pad>height)continue

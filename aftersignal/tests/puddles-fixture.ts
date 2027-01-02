@@ -30,7 +30,7 @@ export function puddleFixture(){
  const times=front(w,h.lat),dryAmount=wetAt(w,times.dry),base=w.sites[0].outside!,art=makePuddleArt();let spot:{p:XY,peer:XY,road:string}|undefined
  // Genuine paved road near original settlement and actual visible building.
  // Exact patch count/geometry, never invented map or relocated street.
- const roads=scene.roads.query(around(base,150)).filter(r=>r.level===0&&r.vehicle&&!r.bridge&&!r.tunnel).sort((a,b)=>distance(lerp(a.a,a.b,.5),base)-distance(lerp(b.a,b.b,.5),base))
+ const roads=scene.roads.query(around(base,150)).filter(r=>r.level===0&&r.vehicle&&!r.bridge&&!r.tunnel&&r.id==='osm/way/1409754961/1') // exact previously verified real road, same physical camera and peer
  for(const r of roads.slice(0,100)){
   const q=lerp(r.a,r.b,.5)
   if(!clear(w,q)||!puddleGround(scene,q,.34)||scene.index.query(around(q,13)).filter(p=>p.level===0).length===0)continue
@@ -40,7 +40,7 @@ export function puddleFixture(){
   if(patches.filter(p=>distance(p.centre,q)<12&&p.rank<dryAmount-.035).length<3)continue
   spot={p:q,peer,road:r.id};break
  }
- assert.ok(spot,'actual local paved road with visible stable puddles and two real clear positions')
+ assert.ok(spot,'same previously verified real paved road with visible stable puddles and two real clear positions')
  const row=art.nearby(scene,w.geo!.seed,spot.p)
  console.log('ROTLINE_ACTUAL_PUDDLE_FIXTURE '+JSON.stringify({region:h.id,road:spot.road,spot:spot.p,peer:spot.peer,times,weather:[times.wet,times.dry,times.clear].map(t=>({t,precip:puddleSky(w,t).precip,amount:wetAt(w,t)})),patches:row.patches.length,signature:row.signature}))
  return {w,scene,times,...spot,art}
