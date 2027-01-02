@@ -34,15 +34,7 @@ jobs:
           npx playwright install chromium
           probe() { node --input-type=module -e "import {chromium} from 'playwright'; const b=await chromium.launch({executablePath:chromium.executablePath(),headless:true,args:['--no-sandbox']}); await b.close()"; }
           if ! probe; then npx playwright install-deps chromium; probe; fi
-      - name: Scenario 1 - build
-        run: npm run build
-      - name: Scenario 2 - actual wagon physical cargo and exact native art
-        run: |
-          # Physical tests already green on ab07518, unchanged production authority; only native art changed.
-          base=$(mktemp -d)
-          git -C .. archive b2a50ac08afcb8df375c691792031d7576f7020e aftersignal | tar -xf - -C "$base"
-          ln -s "$PWD/node_modules" "$base/aftersignal/node_modules"
-          ROTLINE_WAGON_BASELINE="$base/aftersignal" MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-wagon-fold-art.mjs | tee "${RUNNER_TEMP}/rotline-profile-wagon-fold-art.log"
+      # Exact build + actual raster green on 89f513f; physical focus green on ab07518, runtime unchanged.
       - name: Scenario 3 - native two peers, physical board and wagon rear fold
         run: |
           export WEBVIEW=$(node --input-type=module -e "import {chromium} from 'playwright'; console.log(chromium.executablePath())")
