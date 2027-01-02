@@ -1,3 +1,4 @@
+import {recordRoadPreview,wantsRoadPreview} from '../network/road-driver-basis.ts'
 import {recordConvoyDrive} from '../community/convoy.ts'
 import {impactCargoRear} from '../inventory/cargo-damage.ts'
 import {clearVehicleBelt,beltExitReason} from './vehicle-belts.ts'
@@ -8,7 +9,7 @@ import {beginTowMotion,towInput,otherCableBlocks} from './towing.ts'
 import {initializeRoadHardware,wearFlatHardware} from './wheel-hardware.ts'
 import {hardwareSpeedFactor,liftedVehicle} from './wheel-hardware-state.ts'
 import {stressWornTyres,impactTyreCorners} from './tyre-pressure.ts'
-import {initializeRoadShocks,roadPayload,payloadFuel,roughVehicleSurface,suspensionHandling,accumulateShockTravel,impactShocks,flushShockWear,shockKey} from './vehicle-suspension.ts'
+import {initializeRoadShocks,roadPayload,payloadFuel,roughVehicleSurface,vehicleGroundSurface,suspensionHandling,accumulateShockTravel,impactShocks,flushShockWear,shockKey} from './vehicle-suspension.ts'
 import {initializeRoadMufflers,exhaustRearImpact,impactRoadExhaust} from './vehicle-exhaust.ts'
 import {fuelLineNoseImpact,validFuelLine} from './fuel-line.ts'
 import {intakeTraction,intakeFuel} from './engine-air-spec.ts'
@@ -277,15 +278,21 @@ export function driveRoad(w:World,id:string,v:RoadVehicle,d:Point&{resist?:boole
  const tow=beginTowMotion(w,v.id,id,tiles,hz);if(towLeader(w,v.id)&&!tow){parkRoad(v);notify(w,id,'Буксируемая машина недоступна · остановка');return}if(tow&&!tow.ready){parkRoad(v);tow.finish(0);return}
  const model=roadPrototype(v.kind),bounds=model.bounds,reach=radius(v),start=position(v),air=roadIntakeDeficit(w,v),load=roadPayload(w,v),shocks=w.store?.roadShocks?.[v.id],rough=roughVehicleSurface(scene,v),traction=vehicleTraction(w,scene,v,v.kind),handling=suspensionHandling(load,shocks?.min??100,rough);let impact=0,occupantLoss=0,frontSolid=false,rearSolid=false,tyreImpact:VanPose|undefined
  const limit=model.speed*Math.max(.28,v.condition/100)*roadWheelFactor(w,v)*hardwareSpeedFactor(w,v)*roadCoolingFactor(w,v)*roadOilFactor(w,v)*roadFeedFactor(w,v)*intakeTraction(air)*traction.speed
+ // The existing exact coefficients are reused for a short own-driver
+ // display basis only where the actual native sweep is ordinary ground.
+ const preview=wantsRoadPreview(w,id)&&!tow&&!v.track&&!Object.keys(w.store?.tows??{}).length
+ const surface=preview?vehicleGroundSurface(scene,v):undefined,brake=roadBrakeFactor(w,v)
+ let blocked=false
+ const stop=()=>{blocked=true;return undefined}
  const next=advanceVan(v,towInput(d,v.yaw,!!tow),(from,to)=>{
-  if(tiles&&!canAdvance(tiles,to,reach))return
-  const track=nextSurface(scene,w,from,to,true,bounds.halfWidth);if(track===null)return
-  if(track){const lane=streetsOf(scene).byLane.get(track.lane);if(!lane||!onMap(scene,to,reach)||!vanFitsLane(to,lane,model.physics))return}
-  else {const blocked=carObstruction(scene,to,{x:Math.cos(to.yaw),y:Math.sin(to.yaw)},roadBounds(v).halfLength,roadBounds(v).halfWidth);if(blocked){if(blocked==='solid'){tyreImpact=to;impact=to.speed;frontSolid=fuelLineNoseImpact(scene,to,bounds);rearSolid=exhaustRearImpact(scene,to,bounds);if(Math.abs(to.speed)>6)occupantLoss=solidOccupantLoss(scene,from,to,bounds)}return}}
-  const checked={...to,track};if((tow?.follow.id!=='van'&&hullOverlap(checked,bounds,w.sites[1],vanPhysics))||(w.roadVehicles??[]).some(q=>q!==v&&q.id!==tow?.follow.id&&(hullOverlap(checked,bounds,q,roadBounds(q))||roadDoorBlocksHull(q,checked,bounds)))){impact=to.speed;if(Math.abs(to.speed)>6)occupantLoss=vehicleOccupantLoss(w,v.id,from,checked,bounds,tow?.follow.id);return}
-  if(otherCableBlocks(w,v.id,checked,bounds)||tow&&!tow.step(from,checked))return
+  if(tiles&&!canAdvance(tiles,to,reach))return stop()
+  const track=nextSurface(scene,w,from,to,true,bounds.halfWidth);if(track===null)return stop()
+  if(track){const lane=streetsOf(scene).byLane.get(track.lane);if(!lane||!onMap(scene,to,reach)||!vanFitsLane(to,lane,model.physics))return stop()}
+  else {const blocked=carObstruction(scene,to,{x:Math.cos(to.yaw),y:Math.sin(to.yaw)},roadBounds(v).halfLength,roadBounds(v).halfWidth);if(blocked){if(blocked==='solid'){tyreImpact=to;impact=to.speed;frontSolid=fuelLineNoseImpact(scene,to,bounds);rearSolid=exhaustRearImpact(scene,to,bounds);if(Math.abs(to.speed)>6)occupantLoss=solidOccupantLoss(scene,from,to,bounds)}return stop()}}
+  const checked={...to,track};if((tow?.follow.id!=='van'&&hullOverlap(checked,bounds,w.sites[1],vanPhysics))||(w.roadVehicles??[]).some(q=>q!==v&&q.id!==tow?.follow.id&&(hullOverlap(checked,bounds,q,roadBounds(q))||roadDoorBlocksHull(q,checked,bounds)))){impact=to.speed;if(Math.abs(to.speed)>6)occupantLoss=vehicleOccupantLoss(w,v.id,from,checked,bounds,tow?.follow.id);return stop()}
+  if(otherCableBlocks(w,v.id,checked,bounds)||tow&&!tow.step(from,checked))return stop()
   return {level:from.level??0,track}
- },tow?Math.min(limit,towSpeedCap):limit,hz,roadBrakeFactor(w,v),energy=>wearRoadBrakes(w,v,energy),model.physics,handling,traction,!!d.resist,v.kind==='sedan')
+ },tow?Math.min(limit,towSpeedCap):limit,hz,brake,energy=>wearRoadBrakes(w,v,energy),model.physics,handling,traction,!!d.resist,v.kind==='sedan')
  Object.assign(v,next);recordConvoyDrive(w,v,start,!!tow);if(tow)tow.finish(v.speed);Object.assign(p,position(v))
  for(let seat=1;seat<model.seats.length;seat++){const rider=roadSeatOccupant(v,seat);if(rider&&w.players[rider]?.online){const q=w.players[rider];Object.assign(q,position(v));q.motion.pace=0;q.aiming=false}}
  if(Math.abs(impact)>=3){impactRoadBody(w,v,impact,frontSolid);impactRoadExhaust(w,v,impact,rearSolid);impactCargoRear(w,v,impact,rearSolid);impactShocks(w,shocks,shockKey(v.id),impact,frontSolid,rearSolid);impactTyreCorners(w,scene,tyreImpact,v)}
@@ -294,6 +301,7 @@ export function driveRoad(w:World,id:string,v:RoadVehicle,d:Point&{resist?:boole
  const remainder=v.fuelRemainder??0,idle=model.idleMl/hz,travel=meters*model.travelMl*payloadFuel(load),use=air?remainder+(idle+travel)*intakeFuel(air):remainder+idle+travel,amount=Math.floor(use)
  v.fuelRemainder=use-amount;v.fuelMl=Math.max(0,v.fuelMl-amount)
  if(!v.fuelMl||!v.condition){parkRoad(v);if(!v.fuelMl)v.fuelRemainder=0}
+ if(preview&&!blocked&&!v.track&&roadRunning(v))recordRoadPreview(w,id,v,limit,brake,handling,traction,surface)
 }
 /** The save contains plain per-ID data. Legacy worlds have no array and
  * keep the original van only. A restart releases all operators and parks. */
