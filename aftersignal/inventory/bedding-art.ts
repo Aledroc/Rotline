@@ -38,9 +38,13 @@ export function paintBlanket(c:CanvasRenderingContext2D,v:BedPose,xy:Project){
 }
 /** Reuse the original actor rig without weapon or walking pose. Orient its
  * actual image along the physical bed, lie on top rather than standing. */
-export function paintBedSleeper(c:CanvasRenderingContext2D,v:BedPose,xy:Project,look:Look,gear:Clothing,time:number){
- const {p}=drawing(c,v,xy),{l,h}=bedSpecs[v.bedding.kind],head=p(-l*.84,0,h+.09),foot=p(l*.80,0,h+.075),dx=head[0]-foot[0],dy=head[1]-foot[1]
+export function paintRestingPerson(c:CanvasRenderingContext2D,head:number[],foot:number[],look:Look,gear:Clothing,time:number){
+ const dx=head[0]-foot[0],dy=head[1]-foot[1]
  const kit={...gear};delete kit.back;delete kit.waist
  c.save();c.translate(foot[0],foot[1]);c.rotate(Math.atan2(dx,-dy));paintPerson(c,0,0,Math.hypot(dx,dy),look,kit,{turn:0,time,step:0,walk:0,crouch:0});c.restore()
+}
+export function paintBedSleeper(c:CanvasRenderingContext2D,v:BedPose,xy:Project,look:Look,gear:Clothing,time:number){
+ const {p}=drawing(c,v,xy),{l,h}=bedSpecs[v.bedding.kind],head=p(-l*.84,0,h+.09),foot=p(l*.80,0,h+.075)
+ paintRestingPerson(c,head,foot,look,gear,time)
  if(v.bedding.blanket)paintBlanket(c,v,xy)
 }

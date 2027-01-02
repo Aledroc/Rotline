@@ -12,12 +12,15 @@ import {approachFor,entrySign,paintApproach,paintFacadeDetail,paintRoofDetail} f
 import {floraForView,isCanopy,canopyHeight,paintCanopy,paintGroundFlora} from './district-flora.ts'
 import {paintStorage} from './inventory/storage-art.ts'
 import type {GroundItem} from './inventory/model.ts'
+import type {Look,Clothing} from './characters/catalog.ts'
 import {appendShadow,canopyShadow,groundSun,shadowOffset,sweptShadow} from './worldgen/shadows.ts'
 import {weatherSampler} from './survival/weather.ts'
 import {solarSampler} from './worldgen/solar.ts'
 import {makePuddleArt,puddleSampler} from './worldgen/puddles.ts'
 
+export type CotSleeper={key:string,look:Look,gear:Clothing,call?:string,mask?:(q:XY,yaw:number,l:number,b:number,h:number,paint:()=>void)=>boolean}
 export type DistrictTools={
+ cotSleepers?:ReadonlyMap<string,CotSleeper>,queuedCots?:Set<string>,
  groundTreads?:(c:CanvasRenderingContext2D,matrix:readonly [number,number,number,number,number,number],area:Bounds)=>void,
  profile?:boolean,occupiedVehicleReveal?:()=>VehicleGhostReveal,highlight?:boolean,mountedShelves?:ReadonlyMap<string,GroundItem[]>,vehicleOccluders?:ExteriorLayer[],
  c:CanvasRenderingContext2D,k:number,rad:number,

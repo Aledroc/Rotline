@@ -1,5 +1,6 @@
 import type {World} from '../sim.ts'
-import type {DistrictTools} from '../district-view.ts'
+import type {DistrictTools,CotSleeper} from '../district-view.ts'
+import {paintRestingPerson} from '../inventory/bedding-art.ts'
 import {distance,stream,type XY} from '../worldgen/spatial.ts'
 import {outlinePath} from '../worldgen/shape.ts'
 import {isOpen,pointOf,sceneOf,siteFor,traversable,type Plan,type Position} from '../worldgen/scene.ts'
@@ -23,8 +24,9 @@ function line(c:CanvasRenderingContext2D,color:string,w:number,a:number[],b:numb
 }
 /** Depth-sorted furniture uses its actual oriented footprint. Coordinates below are fractions
  * across a model and from front to back. Height is in metres. */
-function model(w:World,v:Fixture,f:Interior,highlight:boolean,tools:DistrictTools){
+function model(w:World,v:Fixture,f:Interior,highlight:boolean,tools:DistrictTools,resting?:CotSleeper){
  const {c,xy,k,glow}=tools
+ let hidden=false
  const {bounds:b,front:n,kind}=v
  const state=w.geo?.changes[v.id]
  const high=palette[kind].height
@@ -107,6 +109,13 @@ function model(w:World,v:Fixture,f:Interior,highlight:boolean,tools:DistrictTool
   else if(look.detail===2){for(const x of [.39,.60,.81])mark(x,.07,x+.035,.93,high+.025,blanket[1]);mark(.29,.45,.96,.50,high+.025,blanket[0])}
   else {mark(.32,.07,.38,.94,high+.025,blanket[0]);mark(.85,.07,.91,.94,high+.025,blanket[2])}
   solid(.035,.14,.225,.86,high,high+.09,'#f4efd6','#b9bca6','#9b9f8a')
+  // Same actual projected mattress coordinates as its pillow and blanket.
+  // Paint native body before the existing head/footboards and safety rails.
+  if(resting){
+   const paint=()=>paintRestingPerson(c,project(.12,.5,high+.11),project(.90,.5,high+.075),resting.look,resting.gear,w.t*.05)
+   const yaw=Math.atan2(n.y*f.frame.right.y-n.x*f.frame.up.y,n.y*f.frame.right.x-n.x*f.frame.up.x)
+   if(resting.mask)hidden=resting.mask(v.centre,yaw,span/2,thick/2,high+.18,paint);else paint()
+  }
   if(iron){
    for(const x of [.02,.98]){for(const y of [.07,.93])solid(x-.015,y-.025,x+.015,y+.025,.22,high+.20,...metal);line(c,metal[0],k*.055,project(x,.07,high+.18),project(x,.93,high+.18));for(const y of [.27,.50,.73])line(c,metal[1],k*.045,project(x,y,high-.05),project(x,y,high+.17))}
   }else if(shape==='slatted-bed'){
@@ -338,7 +347,7 @@ function model(w:World,v:Fixture,f:Interior,highlight:boolean,tools:DistrictTool
    c.beginPath();c.ellipse(u,vv,k*.36,k*.19,0,0,7);c.stroke()
   }
  }
- c.restore()
+ c.restore();return hidden
 }
 
 type FloorMark={x:number,y:number,w:number,d:number,colour:string}
@@ -495,8 +504,14 @@ export function paintRooms(w:World,id:string,plan:Plan,f:Interior,tools:District
   const highlight=!!tools.highlight&&distance(p,v.face)<=1.4&&traversable(s,w,p,v.face,'hand',v.id)||p.job?.subject===v.id
   const [x,y]=project(v.centre)
   if(x<-4*k||x>c.canvas.width+4*k||y<-2*k||y>c.canvas.height+k*5)continue
+  const resting=v.kind==='cot'?tools.cotSleepers?.get(v.id):undefined
+  if(resting)tools.queuedCots?.add(resting.key)
   queue(v.centre,()=>{
-   model(w,v,f,highlight,tools)
+   const hidden=model(w,v,f,highlight,tools,resting)
+   if(resting){
+    if(!hidden&&resting.call)label(x,y-k*(palette.cot.height+.9),resting.call+' · сон','#d3cba8')
+    if(tools.profile){performance.mark('rotline.authoredCot',{detail:{bed:v.id,actor:resting.key,tick:w.t,hidden}});if(performance.getEntriesByName('rotline.authoredCot').length>3000)performance.clearMarks('rotline.authoredCot')}
+   }
    if(v.kind==='steps'&&(tools.highlight||distance(p,v.stand)<4))
     label(x,y-k*3,v.link?.some(next=>(s.plans.get(next)?.level??0)>f.level)?f.level?'↕  Лестница':'↑  Лестница':'↓  Лестница','#b5ffe1')
   })

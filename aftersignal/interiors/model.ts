@@ -62,5 +62,5 @@ export type RoomJob={
  subject:string,op:string,rev:number,until:number,start:number,origin:Position,damage:number
 }
 export type IndoorHero={
- accessKeys:string[],job?:RoomJob,notice?:{text:string,until:number}
+ accessKeys:string[],job?:RoomJob,notice?:{text:string,until:number},sleepCot?:string
 }
