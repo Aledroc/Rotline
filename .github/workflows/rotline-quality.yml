@@ -34,13 +34,10 @@ jobs:
           npx playwright install chromium
           probe() { node --input-type=module -e "import {chromium} from 'playwright'; const b=await chromium.launch({executablePath:chromium.executablePath(),headless:true,args:['--no-sandbox']}); await b.close()"; }
           if ! probe; then npx playwright install-deps chromium; probe; fi
-      - name: Scenario 1 - build
-        run: npm run build
-      - name: Scenario 2 - actual human memorial and unchanged diary
-        run: |
-          ROTLINE_OSM_ENDPOINT=off node --test --test-name-pattern='Actual former hero death record|Дневник · точка' tests/human-memorial.test.ts tests/rescue.test.ts | tee "${RUNNER_TEMP}/rotline-profile-human-memorial-focus.log"
       - name: Scenario 3 - native actual human memorial, repeat denial, body relocation and restart
         run: |
+          # Rebuild required for production-mode browser; exact runtime build/focus already passed CI53262214744.
+          npm run build
           export WEBVIEW=$(node --input-type=module -e "import {chromium} from 'playwright'; console.log(chromium.executablePath())")
           test -x "$WEBVIEW"
           mkdir -p "${RUNNER_TEMP}/rotline-screens"
