@@ -1,4 +1,5 @@
 import {randomBytes} from 'node:crypto'
+import {clearTimeout,setTimeout} from 'node:timers'
 import type {IncomingMessage,ServerResponse} from 'node:http'
 import type {WebSocket} from 'ws'
 import {proofDigest} from './profile-auth.ts'
@@ -9,7 +10,7 @@ import {validProof} from './profile-proof.ts'
  * never an admission, player reservation, or spawn capability. */
 const alphabet='23456789ABCDEFGHJKLMNPQRSTUVWXYZ'
 const TTL=2*60*60*1000,maxParties=512,maxMembers=4096
-export const invitationTTL=15*60*1000,acceptanceTTL=60*1000
+export const invitationTTL=15*60*1000,acceptanceTTL=60*1000,leaderGraceMs=30*1000
 const online=(m:Member)=>m.socket?.readyState===1
 const keyFor=(id:string,digest:string)=>id+':'+digest
 const publicCode=(raw:string)=>raw.slice(0,5)+'-'+raw.slice(5)
@@ -23,7 +24,7 @@ export type PartyPreview={preview:true,code:string,ticket:string,region:string,l
 type Pending={key:string,ticket:string,until:number}
 type Invitation={raw:string,until:number,pending?:Pending}
 type Member={key:string,id:string,name:string,call:string,joined:boolean,until:number,socket?:WebSocket,acceptTicket?:string}
-type Party={raw:string,region:string,leader:string,until:number,members:Map<string,Member>,invite?:Invitation,lastInvite?:string}
+type Party={raw:string,region:string,leader:string,until:number,members:Map<string,Member>,invite?:Invitation,lastInvite?:string,leaderOfflineUntil?:number,handoverTimer?:ReturnType<typeof setTimeout>}
 export type PartyAdmission={party:Party,member:Member}
 type Result={status:number,body:PartyState|PartyPreview|{error:string}|{ok:true}}
 const error=(status:number,error:string):Result=>({status,body:{error}})
@@ -43,21 +44,50 @@ export class Parties{
  }
  private preview(p:Party):PartyPreview{const invite=p.invite!,pending=invite.pending!;return {preview:true,code:publicCode(invite.raw),ticket:pending.ticket,region:p.region,leader:p.members.get(p.leader)?.id??'',members:this.roster(p),serverNow:this.now(),acceptUntil:pending.until,inviteUntil:invite.until}}
  private send(ws:WebSocket|undefined,packet:object){if(ws?.readyState===1)try{ws.send(JSON.stringify(packet))}catch{/* close listener retains authoritative status */}}
- private broadcast(p:Party){const roster=this.roster(p),leader={party:this.state(p,p.leader,roster)},member={party:this.state(p,'',roster)};for(const m of p.members.values())this.send(m.socket,m.key===p.leader?leader:member)}
+ private broadcast(p:Party,notice?:string){const roster=this.roster(p),extra=notice?{partyNotice:notice}:{},leader={party:this.state(p,p.leader,roster),...extra},member={party:this.state(p,'',roster),...extra};for(const m of p.members.values())this.send(m.socket,m.key===p.leader?leader:member)}
  private unhold(p:Party){const i=p.invite;if(i?.pending){this.pending.delete(i.pending.key);delete i.pending}}
  private revoke(p:Party){if(!p.invite)return;this.unhold(p);this.invites.delete(p.invite.raw);delete p.invite}
  private issue(p:Party){this.revoke(p);let raw=newCode();while(raw===p.lastInvite||this.groups.has(raw)||this.invites.has(raw))raw=newCode();p.lastInvite=raw;p.invite={raw,until:this.now()+invitationTTL};p.until=this.now()+TTL;const leader=p.members.get(p.leader);if(leader)leader.until=p.until;this.invites.set(raw,p)}
+ /** This deadline belongs to the actual group's current leader socket,
+  * not to a world/character owner. One unref timer per group, no sim tick
+  * polling, no persistence of a socket, timer or invitation. */
+ private clearHandoverTimer(p:Party){if(p.handoverTimer){clearTimeout(p.handoverTimer);delete p.handoverTimer}}
+ private clearHandover(p:Party){this.clearHandoverTimer(p);delete p.leaderOfflineUntil}
+ private armHandover(p:Party){
+  const deadline=p.leaderOfflineUntil,leader=p.leader;if(deadline===undefined||p.handoverTimer)return
+  const timer=setTimeout(()=>{
+   if(p.handoverTimer!==timer||this.groups.get(p.raw)!==p||p.leader!==leader||p.leaderOfflineUntil!==deadline)return
+   delete p.handoverTimer
+   // A delayed callback never grants early authority; if the clock moved
+   // backwards, re-arm its remaining interval. No online successor means
+   // no more timers until an actual member activation/request reconciles.
+   const next=this.promote(p);if(next)this.broadcast(p,this.handoverNotice(next))
+  },Math.max(1,deadline-this.now()));p.handoverTimer=timer;timer.unref()
+ }
+ private handoverNotice(m:Member){return 'Лидер группы сменился · '+(m.call||m.name||'Участник')+'. Старые приглашения отменены.'}
+ private promote(p:Party):Member|undefined{
+  const deadline=p.leaderOfflineUntil;if(deadline===undefined)return
+  const former=p.members.get(p.leader);if(former&&online(former)){this.clearHandover(p);return}
+  if(this.now()<deadline){this.armHandover(p);return}
+  this.clearHandoverTimer(p)
+  // Map order is the existing accepted-membership order, not preview
+  // order, last packet time or reconnection order. Only an established,
+  // genuinely live world socket is eligible (including a returning hero).
+  const next=[...p.members.values()].find(m=>m.key!==p.leader&&m.joined&&online(m));if(!next)return
+  this.revoke(p);p.leader=next.key;this.clearHandover(p);return next
+ }
  private remove(p:Party,m:Member,notice?:string){
   p.members.delete(m.key);this.memberships.delete(m.key)
   if(m.socket){this.sockets.delete(m.socket);this.send(m.socket,{party:null,...(notice?{partyNotice:notice}:{})});delete m.socket}
-  if(p.leader===m.key){this.revoke(p);p.leader=[...p.members.values()].find(x=>online(x))?.key??p.members.keys().next().value??''}
-  if(!p.members.size){this.revoke(p);this.groups.delete(p.raw)}else this.broadcast(p)
+  if(p.leader===m.key){this.clearHandover(p);this.revoke(p);p.leader=[...p.members.values()].find(x=>online(x))?.key??p.members.keys().next().value??''}
+  if(!p.members.size){this.clearHandover(p);this.revoke(p);this.groups.delete(p.raw)}else this.broadcast(p)
  }
  private sweep(){
   const now=this.now()
   for(const p of this.groups.values()){
    if(p.invite&&p.invite.until<=now)this.revoke(p)
    else if(p.invite?.pending&&p.invite.pending.until<=now)this.unhold(p)
+   const next=this.promote(p);if(next)this.broadcast(p,this.handoverNotice(next))
    if(p.until<=now&&![...p.members.values()].some(online)){for(const m of [...p.members.values()])this.remove(p,m);continue}
    for(const m of [...p.members.values()])if(!online(m)&&m.until<=now)this.remove(p,m)
   }
@@ -102,6 +132,7 @@ export class Parties{
   }
   if(q.action==='invite'){
    if(!previous||previous.leader!==key)return error(403,'Только лидер группы создаёт приглашение')
+   if(previous.leaderOfflineUntil!==undefined&&this.now()>=previous.leaderOfflineUntil)return error(409,'Лидер отключён · сначала вернитесь в мир')
    this.issue(previous);this.broadcast(previous);return {status:200,body:this.state(previous,key)}
   }
   if(q.action==='resolve'){
@@ -155,8 +186,12 @@ export class Parties{
   const {party:p,member:m}=a
   if(this.memberships.get(m.key)!==p||p.members.get(m.key)!==m)return false
   if(m.socket&&m.socket!==ws&&online(m))return false
+  // At/after the exact deadline, an already-online oldest eligible member
+  // succeeds before the former leader is marked reconnected. If nobody
+  // is online, the first genuinely established activation may succeed.
+  const prior=this.promote(p),returning=p.leader===m.key&&p.leaderOfflineUntil!==undefined
   m.name=profile.name;m.call=profile.call;m.joined=true;m.socket=ws;m.until=this.now()+TTL;p.until=m.until
-  this.sockets.set(ws,a);this.broadcast(p);return true
+  this.sockets.set(ws,a);if(returning)this.clearHandover(p);const next=prior??this.promote(p);this.broadcast(p,next?this.handoverNotice(next):returning?'Лидер вернулся · группа сохранена.':undefined);return true
  }
  refresh(ws:WebSocket,id:string,digest:string|undefined,region:string,profile:{name:string,call:string}){
   const a=this.admission(id,digest,region)
@@ -165,7 +200,9 @@ export class Parties{
  }
  disconnect(ws:WebSocket){
   const a=this.sockets.get(ws);if(!a||a.member.socket!==ws)return
-  this.sockets.delete(ws);delete a.member.socket;a.member.until=this.now()+TTL;a.party.until=a.member.until;this.broadcast(a.party)
+  this.sockets.delete(ws);delete a.member.socket;a.member.until=this.now()+TTL;a.party.until=a.member.until
+  const p=a.party;if(p.leader===a.member.key){this.clearHandover(p);p.leaderOfflineUntil=this.now()+leaderGraceMs;this.armHandover(p);this.broadcast(p,'Лидер отключился · передача через 30 секунд, если он не вернётся.')}
+  else this.broadcast(p)
  }
  leaveSocket(ws:WebSocket){const a=this.sockets.get(ws);if(a)this.remove(a.party,a.member);else this.send(ws,{party:null})}
  missing(ws:WebSocket){this.send(ws,{party:null,partyNotice:'Группа не найдена · сохранённый герой не перемещён'})}
