@@ -147,5 +147,7 @@ export function bleed(w:World,id:string){
  if(p.packing)p.packing.hp-=loss
  if(p.job)p.job.damage-=loss
  if(b.job)b.job.hp-=loss
+ // Existing gradual blood loss is not a new impact during the 8-tick restraint action.
+ if(p.vehicleBeltWork)p.vehicleBeltWork.hp-=loss
  if(!p.hp)b.deathReason='Кровопотеря'
 }

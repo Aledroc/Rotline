@@ -7,7 +7,7 @@ import {brakeFixture} from './van-brake-fixture.ts'
 import {boardRoad,driveRoad,switchRoadSeat,leaveRoad,roadDoorPoint} from '../worldgen/road-control.ts'
 import {roadSeat,roadSeatCount} from '../worldgen/road-vehicle-state.ts'
 import {boardVan,boardPassenger} from '../worldgen/van-control.ts'
-import {beltPrompt,advanceVehicleBelt} from '../worldgen/vehicle-belts.ts'
+import {beltPrompt} from '../worldgen/vehicle-belts.ts'
 import {available,startAid,advanceAid,incomingAid,healthView} from '../survival/aid.ts'
 import {cabinAidGate} from '../survival/cabin-aid.ts'
 import {wound} from '../survival/trauma.ts'
@@ -42,8 +42,15 @@ test('actual road seats: adjacent stopped passenger uses finite dressing, privat
  const inputs=new Map<string,Input>([[helper,{...idle}],[patient,{...idle,...route}],[observer,{...idle}]])
  tick(w,inputs);assert.ok(distance(v,before)>0&&Math.abs(v.speed)>.05);assert.ok(!h.vital.job);assert.equal(units(),count);assert.equal(p.body[3].loss,initialLoss);assert.match(available(w,helper,patient,3)[0].reason!,/остановки/)
  for(let i=0;i<60&&v.speed!==0;i++)driveRoad(w,patient,v,{x:0,y:0,resist:true},undefined,20);assert.equal(v.speed,0)
- begin(w,helper,patient);const unchanged=select(w,helper,patient).key;assert.ok(beltPrompt(w,patient)!.run());advanceAid(w,helper,false);assert.ok(!h.vital.job);assert.equal(units(),count);w.t+=8;assert.ok(advanceVehicleBelt(w,patient));assert.match(available(w,helper,patient,3)[0].reason!,/отстегнуть/);assert.ok(!startAid(w,helper,patient,3,unchanged))
- assert.ok(beltPrompt(w,patient)!.run());w.t+=8;assert.ok(advanceVehicleBelt(w,patient))
+ begin(w,helper,patient);const unchanged=select(w,helper,patient).key;assert.ok(beltPrompt(w,patient)!.run());advanceAid(w,helper,false);assert.ok(!h.vital.job);assert.equal(units(),count)
+ // A continuing actual wound is not a new hit. Eight real ticks of blood
+ // loss permit fastening; new trauma still interrupts the reverse action.
+ const still=new Map<string,Input>([[helper,{...idle}],[patient,{...idle}],[observer,{...idle}]]),beltHp=p.hp
+ for(let i=0;i<8;i++)tick(w,still)
+ const knownBleed=beltHp-p.hp;assert.ok(knownBleed>0&&p.vehicleBelt?.seat===0&&!p.vehicleBeltWork)
+ assert.match(available(w,helper,patient,3)[0].reason!,/отстегнуть/);assert.ok(!startAid(w,helper,patient,3,unchanged))
+ assert.ok(beltPrompt(w,patient)!.run());wound(w,patient,6,1,'bruise');tick(w,still);assert.ok(p.vehicleBelt&&!p.vehicleBeltWork)
+ assert.ok(beltPrompt(w,patient)!.run());for(let i=0;i<8;i++)tick(w,still);assert.ok(!p.vehicleBelt&&!p.vehicleBeltWork)
  begin(w,helper,patient);assert.ok(switchRoadSeat(w,patient,v,0,3,v.revision));advanceAid(w,helper,false);assert.ok(!h.vital.job);assert.equal(units(),count);assert.ok(switchRoadSeat(w,patient,v,3,0,v.revision))
  begin(w,helper,patient);wound(w,patient,6,1,'bruise');advanceAid(w,helper,false);assert.ok(!h.vital.job);assert.equal(units(),count)
  begin(w,helper,patient);const resumed=restore(JSON.parse(JSON.stringify(w)),w.region,scene);assert.equal(resumed.players[helper].vital.job,undefined);assert.equal(resumed.store!.items[dressing.id].count,count)
@@ -55,7 +62,7 @@ test('actual road seats: adjacent stopped passenger uses finite dressing, privat
  const bus=w.roadVehicles!.find(a=>a.kind==='minibus')!;assert.equal(roadSeatCount(bus),8);assert.ok(leaveRoad(w,helper,true));assert.ok(leaveRoad(w,observer,true))
  for(const id of [helper,observer]){Object.assign(w.players[id],roadDoorPoint(bus,2));assert.ok(clear(w,w.players[id])&&visible(w,w.players[id],bus,false))}
  assert.ok(boardRoad(w,helper,bus,2,bus.revision));assert.ok(boardRoad(w,observer,bus,3,bus.revision));assert.ok(switchRoadSeat(w,observer,bus,3,7,bus.revision));assert.match(available(w,helper,observer,3)[0].reason!,/слишком далеко/)
- console.log('ROTLINE_REAL_CABIN_AID '+JSON.stringify({vehicle:v.id,helperSeat:2,patientSeat:0,loss:[initialLoss,completedLoss],refusalNoDebit:true,exactCompletionTickMotion:actualMotion,beltSeatNewWoundDisconnect:true,farBusDenied:true,unitsConsumed:1,privateIncoming:true,restartDressing:true,noHpGrant:true}))
+ console.log('ROTLINE_REAL_CABIN_AID '+JSON.stringify({vehicle:v.id,helperSeat:2,patientSeat:0,loss:[initialLoss,completedLoss],refusalNoDebit:true,exactCompletionTickMotion:actualMotion,beltSeatNewWoundDisconnect:true,ongoingBeltBleed:knownBleed,newBeltWoundInterrupted:true,farBusDenied:true,unitsConsumed:1,privateIncoming:true,restartDressing:true,noHpGrant:true}))
 })
 
 test('actual original van: passenger beside driver can dress, rear diagonal and driver helper denied; same physical item and no magic HP',()=>{
