@@ -12,14 +12,16 @@ import {freeHands} from '../survival/model.ts'
 import {waterSupply} from '../survival/conditions.ts'
 import {findStoragePlacement,validStoragePlacement} from './storage.ts'
 import {isBedBase} from './bedding-shape.ts'
+import {campKit,campBound,type CampPlan} from './camp-claim-shape.ts'
+import {prepareCamp,validCampPlan,campReport,validSavedCamp} from './camp-claim.ts'
 import {baseBoardRoot,baseRoleLabel,type BaseClaim,type BaseClaimOption,type BaseRole} from './base-claim-state.ts'
 import type {Thing} from './model.ts'
 
 const sameGround=(p:Position)=>!p.track&&(p.level??0)===0
 const protectedBuilding=(w:World,s:Scene,p:Plan)=>w.sites.some(v=>v.plan&&s.plans.get(v.plan)?.building===p.building)||s.map.spawn.some(v=>planAt(s,v)?.building===p.building)
-function slots(w:World,id:string,role:BaseRole,p:Plan){
+function slots(w:World,id:string,role:BaseRole,p?:Plan){
  const rows=Object.values(w.store!.baseClaims??{}),main=rows.find(c=>c.role==='main')
- if(rows.some(c=>c.building===p.building))return 'Этот дом уже относится к постоянному убежищу'
+ if(p&&rows.some(c=>c.building===p.building))return 'Этот дом уже относится к постоянному убежищу'
  if(role==='main'&&main)return 'Главная база уже назначена'
  if(role==='post'&&main?.owner!==id)return 'Сначала назначьте свою главную базу'
  if(role==='post'&&rows.filter(c=>c.role==='post').length>=2)return 'Уже назначены два поста'
@@ -86,13 +88,30 @@ export function registerBase(w:World,id:string,v:Thing,role:BaseRole){
  ;(s.baseClaims??={})[v.id]=claim;touch(s,v);wear(s,tool,1);refresh(w,id);rollDrops(w)
  return {code:'',message:baseRoleLabel(role)+(role==='main'?' назначена':' назначен')+' · настоящая доска закреплена, место и выход проверены'}
 }
+function registerCamp(w:World,id:string,v:Thing,role:BaseRole,expected?:CampPlan){
+ const s=w.store!,actor=w.players[id],scene=sceneOf(w)
+ if(!scene||!w.geo||scene.map.header.terrain==='training'||v.definitionId!==campKit||v.bound||v.storage||v.durability<=0||v.count!==1||rootOf(s,v).owner!==id)return {code:'Нужен свой исправный комплект колышков'}
+ if(!sameGround(actor)||freeHands(actor)<1)return {code:'Нужна открытая площадка и свободная рука'}
+ const limit=slots(w,id,role);if(limit)return {code:limit}
+ const tool=hammer(w,id);if(!tool)return {code:'Нужен обычный молоток в личных вещах'}
+ const prepared=expected?{code:'',plan:expected}:prepareCamp(w,id),plan=prepared.plan
+ if(!plan)return {code:prepared.code}
+ if(!validCampPlan(w,id,plan))return {code:'Положение палатки, ящика или участка изменилось · проверьте условия'}
+ const root=addRoot(s,'g/'+(++s.serial).toString(36),'ground','Колышки лагеря · '+baseRoleLabel(role),{where:plan.anchor,object:baseBoardRoot}),moved=move(s,v,root)
+ if(moved.code){delete s.roots[root.id];return {code:moved.code}}
+ v.bound=campBound
+ const claim:BaseClaim={board:v.id,owner:id,role,rev:1,camp:plan.camp}
+ ;(s.baseClaims??={})[v.id]=claim;touch(s,v);wear(s,tool,1);refresh(w,id);rollDrops(w)
+ return {code:'',message:baseRoleLabel(role)+(role==='main'?' назначена':' назначен')+' · четыре настоящих колышка, палатка, ящик и проход проверены'}
+}
 function ownedBoard(w:World,id:string,v:Thing){
  const s=w.store!,actor=w.players[id],c=s.baseClaims?.[v.id],r=rootOf(s,v)
- if(!c||c.owner!==id||r.object!==baseBoardRoot||!r.where||v.storage?.kind!=='board'||!sameGround(actor)||distance(actor,r.where)>1.4||!visible(w,actor,r.where,false))return
+ if(!c||c.owner!==id||r.object!==baseBoardRoot||!r.where||(c.camp?v.definitionId!==campKit||v.bound!==campBound:v.storage?.kind!=='board')||!sameGround(actor)||distance(actor,r.where)>1.4||!visible(w,actor,r.where,false))return
  return {c,r}
 }
 function report(w:World,id:string,v:Thing){
- const found=ownedBoard(w,id,v),s=sceneOf(w);if(!found||!s)return {code:'Только владелец доски может осматривать это убежище'}
+ const found=ownedBoard(w,id,v),s=sceneOf(w);if(!found||!s)return {code:v.definitionId===campKit?'Только владелец колышков может осматривать это убежище':'Только владелец доски может осматривать это убежище'}
+ if(found.c.camp){const status=campReport(w,found.c.camp),text=baseRoleLabel(found.c.role)+' · '+(status.ready?'Лагерь готов':'Лагерь неполный')+' · '+status.text;const actor=w.players[id];actor.notes=[...(actor.notes??[]),text].slice(-30);return {code:'',message:text}}
  const p=s.plans.get(found.c.plan);if(!p)return {code:'План убежища недоступен'}
  const fit=inspectBaseFloor(w,id,s,p),label=baseRoleLabel(found.c.role)
  const e=(floorOf(s,p)?.facade??p.walls).find(e=>e.id===found.c.exit),outside=e?.normal?{...offset(pointOf(e),e.normal,-.8),level:0}:undefined
@@ -102,21 +121,22 @@ function report(w:World,id:string,v:Thing){
 }
 function release(w:World,id:string,v:Thing){
  const s=w.store!,actor=w.players[id],found=ownedBoard(w,id,v)
- if(!found)return {code:'Только владелец может снять доску убежища'}
- if(found.c.role==='main'&&Object.values(s.baseClaims??{}).some(c=>c.role==='post'))return {code:'Сначала снимите доски обслуживаемых постов'}
+ if(!found)return {code:v.definitionId===campKit?'Только владелец может снять колышки убежища':'Только владелец может снять доску убежища'}
+ if(found.c.role==='main'&&Object.values(s.baseClaims??{}).some(c=>c.role==='post'))return {code:found.c.camp?'Сначала снимите метки обслуживаемых постов':'Сначала снимите доски обслуживаемых постов'}
  const tool=hammer(w,id);if(!tool||freeHands(actor)<1)return {code:'Нужен молоток и свободная рука'}
  delete s.baseClaims![v.id];if(!Object.keys(s.baseClaims!).length)delete s.baseClaims
- delete v.storage;delete v.bound;delete found.r.object;found.r.label='Снятая доска объявлений · на земле';touch(s,v);wear(s,tool,1);refresh(w,id);rollDrops(w)
- return {code:'',message:'Убежище снято с учёта · та же физическая доска и все вещи сохранены'}
+ delete v.storage;delete v.bound;delete found.r.object;found.r.label=found.c.camp?'Снятые колышки · на земле':'Снятая доска объявлений · на земле';touch(s,v);wear(s,tool,1);refresh(w,id);rollDrops(w)
+ return {code:'',message:found.c.camp?'Убежище снято с учёта · тот же комплект колышков, палатка и ящик не изменены':'Убежище снято с учёта · та же физическая доска и все вещи сохранены'}
 }
-export function baseBoardAction(w:World,id:string,v:Thing,option:BaseClaimOption){
- if(option==='base-main'||option==='base-post')return registerBase(w,id,v,option==='base-main'?'main':'post')
+export function baseBoardAction(w:World,id:string,v:Thing,option:BaseClaimOption,expected?:CampPlan){
+ if(option==='base-main'||option==='base-post')return v.definitionId===campKit?registerCamp(w,id,v,option==='base-main'?'main':'post',expected):registerBase(w,id,v,option==='base-main'?'main':'post')
  return option==='base-inspect'?report(w,id,v):release(w,id,v)
 }
 /** Validate durable ownership against immutable same-version OSM geometry;
  * damaged furniture or blocked exits never make a valid save unreadable. */
 export function validateBaseClaimWorld(w:World,s?:Scene){
  for(const c of Object.values(w.store?.baseClaims??{})){
+  if(c.camp){if(!s||!validSavedCamp(s,c.camp))throw Error('Повреждён участок лагеря');continue}
   const p=s?.plans.get(c.plan),f=p&&s?floorOf(s,p):undefined,v=w.store!.items[c.board],r=v&&w.store!.roots[v.parent]
   if(!s||!p||!f||p.building!==c.building||p.level!==0||!r?.where||planAt(s,r.where)?.id!==p.id||!f.zones.some(z=>z.id===c.room)||!(f.facade??p.walls).some(e=>e.id===c.exit&&(e.kind==='door'||e.kind==='arch'))||![...f.walls,...(f.facade??p.walls)].some(e=>e.id===v.storage?.wall&&['inside','wall'].includes(e.kind)))throw Error('Повреждён участок убежища')
  }

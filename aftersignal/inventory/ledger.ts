@@ -171,7 +171,7 @@ export function move(s:Ledger,v:Thing,dest:Root|Thing,count=v.count,options:Allo
  if(!src||bin(s,dest.id)!==dest||item(s,v.id)!==v||!src.contents.includes(v.id))return {code:'NOT_FOUND'}
  if(!Number.isSafeInteger(count)||count<=0||count>v.count||src===dest&&count===v.count)return {code:'BAD_COUNT'}
  if(!options.internal&&(!isItem(src)&&(src.solar||src.id.startsWith(solarPowerPrefix))||!isItem(dest)&&(dest.solar||dest.id.startsWith(solarPowerPrefix))))return {code:'RESERVED'}
- if(v.storage?.wall||!isItem(src)&&(src.tentYaw!==undefined||src.bedYaw!==undefined&&!(options.internal&&isBedAccessory(v.definitionId)&&!isItem(dest)&&dest.kind==='ground'&&!dest.object)))return {code:'RESERVED'} // unmount empty shelf before transport
+ if(v.storage?.wall||!isItem(src)&&(src.object===baseBoardRoot||src.tentYaw!==undefined||src.bedYaw!==undefined&&!(options.internal&&isBedAccessory(v.definitionId)&&!isItem(dest)&&dest.kind==='ground'&&!dest.object)))return {code:'RESERVED'} // unmount empty shelf before transport
  if(!isItem(dest)&&dest.bedYaw!==undefined&&!(options.internal&&isBedAccessory(v.definitionId)))return {code:'NO_SLOT'}
  if(!isItem(dest)&&['built-storage','rain-collector','camp-shelter',baseBoardRoot].includes(dest.object??'')&&dest.contents.length)return {code:'NO_SLOT'}
  const chain=line(s,dest)

@@ -89,7 +89,7 @@ export function view(w:World,id:string):InventoryView{
  const s=w.store!,p=w.players[id],{roots,allowed,contacts}=reachables(w,id)
  const boardIds:string[]=[]
  const items=roots.flatMap(b=>inside(s,b)).filter(v=>allowed.has(v.id)).map(v=>{
-  if(v.definitionId==='home_11')boardIds.push(v.id)
+  if(v.definitionId==='home_11'||v.definitionId==='camp_16')boardIds.push(v.id)
   const {source,...fields}=v
   return {...fields,contents:v.sealed?[]:v.contents.slice()}
  })

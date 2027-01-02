@@ -30,7 +30,7 @@ test('LOOT-01 · 100 000 полных участков по расширенно
   assert.ok(usableTable(p),id)
   for(const c of p.choices)for(const d of c.ids)coverage.add(d)
  }
- assert.deepEqual([...catalog.keys()].filter(k=>!coverage.has(k)).sort(),['pocket_02'])
+ assert.deepEqual([...catalog.keys()].filter(k=>!coverage.has(k)).sort(),['camp_16','pocket_02'])
  for(const profile of Object.keys(profiles).slice(0,10) as Profile[]){
   const p=profiles[profile]
   let full=0,slots=0

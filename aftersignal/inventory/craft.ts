@@ -117,6 +117,10 @@ export function finishCraft(w:World,id:string,plan:CraftPlan,allowed:Set<string>
  // All identities, counts, ownership, freshness and heat are valid before spending.
  for(const {part,v} of materials)if(!consume(s,v!,part.count))throw Error('Craft reservation changed inside transaction')
  for(const {lot,v} of water)if(!drain(s,v!,lot.ml))throw Error('Craft liquid reservation changed inside transaction')
+ if(plan.recipe==='campStakes'){
+  const output=grant(w,id,'camp_16');wear(s,tool,1);practice(w,id,{skill:'building',op:'construct-camp-stakes',object:output.id,source:recipe.name});rollDrops(w)
+  return {code:'',id:output.id,message:'Четыре колышка лагеря · '+(rootOf(s,output).owner===id?'в личных вещах':'на земле у ног')}
+ }
  if(plan.recipe==='baseBoard'||plan.recipe==='rainTank'){
   const output=grant(w,id,plan.recipe==='baseBoard'?'home_11':'camp_15');wear(s,tool,1);practice(w,id,{skill:'building',op:plan.recipe==='baseBoard'?'construct-base-board':'construct-rain-tank',object:output.id,source:recipe.name});rollDrops(w)
   return {code:'',id:output.id,message:(plan.recipe==='baseBoard'?'Доска объявлений готова · ':'Бак 80 л готов · ')+(rootOf(s,output).owner===id?'в личных вещах':'на земле у ног')}

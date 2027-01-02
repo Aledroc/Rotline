@@ -654,16 +654,18 @@ export function inventoryPanel(send:(packet:object)=>void,toggleCode=()=> 'KeyI'
   if(v.ration)attr('Порции',v.ration+' / 2 · +24 сытости каждая')
   const bedBase=root.bedYaw!==undefined?state.items.find(x=>x.parent===root.id&&isBedBase(x.definitionId)):undefined
   const bedding=bedBase&&isBedBase(bedBase.definitionId)?{kind:bedBase.definitionId,yaw:root.bedYaw!,blanket:root.contents.some(id=>items.get(id)?.definitionId==='camp_14'),pillow:root.contents.some(id=>items.get(id)?.definitionId==='home_02')}:undefined
-  if(d.id==='home_11'&&v.storage?.kind==='board'){
+  if(d.id==='home_11'&&v.storage?.kind==='board'||d.id==='camp_16'&&v.bound==='mounted-camp-stakes'){
+   const camp=d.id==='camp_16'
    const claim=state.baseClaims?.boards[v.id],own=claim?.own===true,label=claim?.role==='main'?'Главная база':'Пост'
-   detail.append(node('p',label+' · '+(own?'Ваша доска':'Доска другого владельца')+'. Право регистрации не закрывает двери и не делает стены неуязвимыми.','hint'))
-   const blocked=own?'':'Только владелец доски',inspect=button('Проверить спальные места, выход и запас воды',()=>act('UseItem',{option:'base-inspect'}),'full primary');inspect.id='kitUse';inspect.disabled=!own;detail.append(contextControl(inspect,'primary',true,'',blocked))
-   const release=button('Снять доску убежища · 2,5 с',()=>act('UseItem',{option:'base-release'}),'full secondary');release.dataset.baseClaim='release';const releaseReason=blocked||claim?.releaseBlocked||(!state.items.some(t=>t.definitionId==='tools_01'&&t.durability>0&&rootFor(t).owner)||state.carry.hands>=2?'Нужны молоток и свободная рука':'');release.disabled=!!releaseReason;detail.append(contextControl(release,'base-release',true,'',releaseReason));if(releaseReason)detail.append(node('p',releaseReason,'hint'))
+   detail.append(node('p',label+' · '+(camp?(own?'Ваши колышки':'Колышки другого владельца')+'. Граница не является стеной и не запирает вещи.':(own?'Ваша доска':'Доска другого владельца')+'. Право регистрации не закрывает двери и не делает стены неуязвимыми.'),'hint'))
+   if(camp&&claim?.camp)detail.append(node('p',(claim.camp.tent&&claim.camp.crate?'Палатка и ящик на месте':'Лагерь неполный')+' · '+(!claim.camp.tent?'нет палатки ':'')+(!claim.camp.crate?'нет ящика':''),'hint'))
+   const blocked=own?'':camp?'Только владелец колышков':'Только владелец доски',inspect=button(camp?'Проверить палатку, ящик и проход':'Проверить спальные места, выход и запас воды',()=>act('UseItem',{option:'base-inspect'}),'full primary');inspect.id='kitUse';inspect.disabled=!own;detail.append(contextControl(inspect,'primary',true,'',blocked))
+   const release=button(camp?'Снять колышки лагеря · 2,5 с':'Снять доску убежища · 2,5 с',()=>act('UseItem',{option:'base-release'}),'full secondary');release.dataset.baseClaim='release';const releaseReason=blocked||claim?.releaseBlocked||(!state.items.some(t=>t.definitionId==='tools_01'&&t.durability>0&&rootFor(t).owner)||state.carry.hands>=2?'Нужны молоток и свободная рука':'');release.disabled=!!releaseReason;detail.append(contextControl(release,'base-release',true,'',releaseReason));if(releaseReason)detail.append(node('p',releaseReason,'hint'))
    for(const text of state.alerts.slice(-2))detail.append(node('div',hint(text),'hint'));detail.scrollTop=y;return
   }
-  if(self&&d.id==='home_11'){
+  if(self&&['home_11','camp_16'].includes(d.id)){
    const claims=state.baseClaims,hammer=state.items.some(t=>t.definitionId==='tools_01'&&t.durability>0&&rootFor(t).owner),common=!hammer?'Нужен обычный молоток':state.carry.hands>=2?'Освободите руку':''
-   detail.append(node('p','Постоянное убежище: доступная закрываемая спальня с настоящей постелью, проход наружу и свободная стена. Общее место появления и сюжетные здания нельзя присваивать.','hint'))
+   detail.append(node('p',d.id==='camp_16'?'Лагерь: поставленный ящик 65 л и развёрнутая палатка рядом. Подойдите к углу открытого места вдали от дорог, зданий, воды и общих мест.':'Постоянное убежище: доступная закрываемая спальня с настоящей постелью, проход наружу и свободная стена. Общее место появления и сюжетные здания нельзя присваивать.','hint'))
    const mainReason=common||(claims?.main?'Главная база уже назначена':''),main=button('Назначить главную базу · 4 с',()=>act('UseItem',{option:'base-main'}),'full secondary');main.dataset.baseClaim='main';main.disabled=!!mainReason;detail.append(contextControl(main,'base-main',true,'',mainReason))
    const postReason=common||(!claims?.ownMain?'Сначала назначьте свою главную базу':(claims.posts>=2?'Оба поста уже назначены':'')),post=button('Назначить пост · 4 с',()=>act('UseItem',{option:'base-post'}),'full secondary');post.dataset.baseClaim='post';post.disabled=!!postReason;detail.append(contextControl(post,'base-post',true,'',postReason));if(mainReason||postReason)detail.append(node('p',[mainReason,postReason].filter(Boolean).join(' · '),'hint'))
   }
@@ -775,7 +777,7 @@ export function inventoryPanel(send:(packet:object)=>void,toggleCode=()=> 'KeyI'
    button(root.rain?(d.id==='camp_15'?'Сложить и забрать тот же бак':'Поднять ведро'):v.storage?.kind==='crate'?'Поднять ящик целиком':'Забрать',()=>act('Retrieve',{count:amount()}),'full primary')
   if(self&&isBedAccessory(d.id)){primary.disabled=!beds.length;for(const target of beds.slice(1))detail.append(contextControl(addToBed(target),'bed/'+target.id,true,'','',String(target.rev)));detail.append(node('p','Одна физическая принадлежность каждого вида на постель.','hint'))}
   if(self&&isBedBase(d.id))detail.append(node('p','Разложите на свободном полу или под палаткой. Сон использует настоящую постель, без мгновенного бонуса.','hint'))
-  if(self&&(d.action==='barter'||d.id===cartWheel||d.id==='camp_15'))primary.hidden=true
+  if(self&&(d.action==='barter'||d.id===cartWheel||['camp_15','camp_16'].includes(d.id)))primary.hidden=true
   if(d.id===cartId){
    const jump=(recipe:RecipeId)=>{craftTarget=v.id;change(3);choose(recipe,true)}
    if(cartFloor(v,root)){
@@ -921,7 +923,7 @@ export function inventoryPanel(send:(packet:object)=>void,toggleCode=()=> 'KeyI'
   }
   bind(contextControl(button(state.pinned.includes(v.id)?'★ Снять':'☆ Важное',()=>act('Pin'),''),'pin'),
    contextControl(button(compare===v.id?'Отменить сравнение':'Сравнить',()=>{compare=compare===v.id?'':v.id;details()},''),'compare',true))
-  if(self&&d.id!==cartId&&d.id!==cartWheel&&!v.contents.length&&!v.magRounds&&!v.fluid&&!['salvage','fresh','snack','pantry','cans'].includes(d.tag)&&d.massG>=40){
+  if(self&&d.id!==cartId&&d.id!==cartWheel&&d.id!=='camp_16'&&!v.contents.length&&!v.magRounds&&!v.fluid&&!['salvage','fresh','snack','pantry','cans'].includes(d.tag)&&d.massG>=40){
    const key='scrap/'+v.id
    detail.append(contextControl(button(confirm===key?'Подтвердить разбор':'Разобрать вещь',()=>{
     if(confirm!==key){confirm=key;details();return}

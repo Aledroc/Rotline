@@ -8,7 +8,9 @@ export type Table={nonEmpty:number,min:number,max:number,choices:Choice[]}
 // The original seeded auto tables retain precisely their existing order;
 // the new physical glass stock uses a separate additive stream at first search.
 const oldAuto=group('auto').filter(id=>definition(id).number<=20)
-const choice=(weight:number,...sources:string[]):Choice=>({weight,ids:sources.flatMap(x=>x.includes('_')?[x]:x==='auto'?oldAuto:group(x))})
+// Craft-only outdoor claim kit must not change any original seeded draws.
+const oldCamp=group('camp').filter(id=>id!=='camp_16')
+const choice=(weight:number,...sources:string[]):Choice=>({weight,ids:sources.flatMap(x=>x.includes('_')?[x]:x==='auto'?oldAuto:x==='camp'?oldCamp:group(x))})
 const table=(nonEmpty:number,min:number,max:number,...choices:Choice[]):Table=>({nonEmpty,min,max,choices})
 const hands=['tools_02','tools_03','tools_04','tools_13','tools_14']
 const paper=['paper_01','paper_05','paper_06','paper_14','pocket_09','pocket_10']

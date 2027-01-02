@@ -343,6 +343,7 @@ export function layers(d){
  if(id==='camp_08')return waterFilter()
  if(id==='camp_09')return waterCartridge()
  if(id==='camp_15')return three(P('M13 16Q32 6 51 16V52Q32 62 13 52Z','#5d7777',ink,2.4),P('M13 16Q32 7 51 16Q32 27 13 16Z','#a7b3a5',ink,1.3)+L('M14 30Q32 39 50 30M14 45Q32 54 50 45','#354b4c',3)+L('M19 24V44','#8ba499',2.2),R(27,10,10,6,2,steel)+L('M46 47V52H56V56',steel,4)+R(49,46,8,4,1,amber))
+ if(id==='camp_16')return three(repeat(4,i=>G('translate('+(-10+i*8)+' '+(i%2*3)+')',P('M19 11L24 9L46 49L45 56L39 52Z','#ac8965',ink,2))),repeat(4,i=>G('translate('+(-10+i*8)+' '+(i%2*3)+')',L('M23 13L43 50','#d6b287',1.8))),P('M13 25L39 17L45 24L19 32Z','#6e6f4f',ink,1.3)+L('M17 27L40 20','#b6ab79',1.4)+P('M22 35L46 28L50 34L27 42Z','#6e6f4f',ink,1.3)+L('M26 37L47 31','#b6ab79',1.4))
  if(tag==='auto'&&n>=21&&n<=23){
   // Native laminated windshields in three real compatibility sizes: a wide
   // tapered pane and black bonding rim, cold glass reflections and curvature.
