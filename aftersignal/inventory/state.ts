@@ -18,7 +18,8 @@ import {initializeRoadCooling} from '../worldgen/road-cooling.ts'
 import {initializeVanBrakes} from '../worldgen/van-brakes.ts'
 import {initializeRoadBrakes} from '../worldgen/road-brakes.ts'
 import {initializeRoadWheels} from '../worldgen/road-wheels.ts'
-import {initializeRoadCargo} from './road-cargo.ts'
+import {initializeRoadCargo,migrateVanClassCargo} from './road-cargo.ts'
+import {usesGddVehicleClasses,vanClassSpec} from '../worldgen/road-prototypes.ts'
 import {initializeRoadElectrical} from '../worldgen/road-electrical.ts'
 import {initializeVanWindows} from '../worldgen/van-windows.ts'
 import {initializeWheels} from '../worldgen/van-wheels.ts'
@@ -62,7 +63,7 @@ function initialSupplies(w:World,s:Ledger){
  s.equipment.auto_01=battery.id
  if(w.geo){ensureVanPart(s,'auto_03');ensureVanPart(s,'auto_04');ensureVanPart(s,'auto_05');ensureVanPart(s,'auto_08');ensureVanPart(s,'auto_11');initializeVanBrakes(w);s.van.engineCondition??=100;s.van.frontBody??=100;initializeWheels(s);initializeVanWindows(s)}
  addRoot(s,'van/glove','vehicle','Бардачок',{capacityMl:7000,lengthMm:400,searchMs:600})
- const trunk=addRoot(s,'van/trunk','vehicle','Багажник',{capacityMl:540000,lengthMm:1900,maxLoadG:500000,searchMs:2400})
+ const trunk=addRoot(s,'van/trunk','vehicle','Багажник',{...vanClassSpec(w).cargo,searchMs:2400})
  if(w.geo){issue(s,trunk,'garage_01');issue(s,trunk,'garage_02')}
  const base=addRoot(s,'home/power','installed','Малый контур')
  if(w.power){
@@ -85,7 +86,7 @@ export function legacyRemains(w:World,body:World['dead'][number]){
 }
 export function initialize(w:World,secret?:string,legacy=false){
  if(!w.store){
-  w.store=ledger(secret??newId())
+  w.store=ledger(secret??newId());if(usesGddVehicleClasses(w))w.store.vehicleClassVersion=1
   initialSupplies(w,w.store)
   initializeRoadCargo(w,legacy);initializeRoadElectrical(w);initializeRoadWheels(w);initializeRoadBrakes(w);initializeRoadCooling(w);initializeRoadOil(w);initializeRoadWindows(w);initializeRoadLocks(w);initializeRoadFrontGlass(w);initializeRoadRearGlass(w);initializeRoadHeadlights(w);initializeVanHeadlights(w);initializeRoadFeed(w);initializeVanFeed(w);initializeRoadFans(w);initializeRoadIntake(w);initializeVanAir(w);initializeRoadMufflers(w);initializeVanMuffler(w);initializeRoadShocks(w);initializeVanShocks(w);initializeRoadHardware(w);initializeVanHardware(w)
  }
@@ -110,7 +111,8 @@ function ensureVanPart(s:Ledger,def:string){
 export function restoreInventory(w:World,legacySedans?:ReadonlySet<string>){
  if(w.store)verify(w.store,legacySedans)
  const s=initialize(w,undefined,true)
- initializeRoadCargo(w,true);initializeRoadElectrical(w);initializeRoadWheels(w);initializeRoadBrakes(w);initializeRoadCooling(w);initializeRoadOil(w);initializeRoadWindows(w,legacySedans);initializeRoadLocks(w);initializeRoadFrontGlass(w);initializeRoadRearGlass(w);initializeRoadHeadlights(w);initializeVanHeadlights(w);initializeRoadFeed(w);initializeVanFeed(w);initializeRoadFans(w);initializeRoadIntake(w);initializeVanAir(w);initializeRoadMufflers(w);initializeVanMuffler(w);initializeRoadShocks(w);initializeVanShocks(w);initializeRoadHardware(w);initializeVanHardware(w)
+ if(!usesGddVehicleClasses(w)&&s.vehicleClassVersion!==undefined)throw Error('Классы разных районов')
+ initializeRoadCargo(w,true);migrateVanClassCargo(w);if(usesGddVehicleClasses(w))s.vehicleClassVersion=1;initializeRoadElectrical(w);initializeRoadWheels(w);initializeRoadBrakes(w);initializeRoadCooling(w);initializeRoadOil(w);initializeRoadWindows(w,legacySedans);initializeRoadLocks(w);initializeRoadFrontGlass(w);initializeRoadRearGlass(w);initializeRoadHeadlights(w);initializeVanHeadlights(w);initializeRoadFeed(w);initializeVanFeed(w);initializeRoadFans(w);initializeRoadIntake(w);initializeVanAir(w);initializeRoadMufflers(w);initializeVanMuffler(w);initializeRoadShocks(w);initializeVanShocks(w);initializeRoadHardware(w);initializeVanHardware(w)
  if(w.geo&&!w.driver){delete s.van.electricalLocked;delete s.van.oilLocked;delete s.van.feedLocked}
  if(w.geo){ensureVanPart(s,'auto_03');ensureVanPart(s,'auto_04');ensureVanPart(s,'auto_05');ensureVanPart(s,'auto_08');ensureVanPart(s,'auto_11');initializeVanBrakes(w);s.van.engineCondition??=100;s.van.frontBody??=100;initializeWheels(s);initializeVanWindows(s)}
  // Repair old first-section-only empty flags using already saved roots.

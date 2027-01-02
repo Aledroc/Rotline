@@ -1,3 +1,4 @@
+import {vanClassSpec} from '../worldgen/road-prototypes.ts'
 import {hubPart,rimPart} from '../worldgen/wheel-hardware.ts'
 import {removedWheel,liftedWheel,rimCondition,isSpare} from '../worldgen/wheel-hardware-state.ts'
 import {tyrePressure,tyrePressureBand} from '../worldgen/tyre-pressure-state.ts'
@@ -64,7 +65,7 @@ export function vehicleWorkshopView(w:World,id:string):VanWorkshopView|undefined
  const brakes:WorkshopRow[]=(['front','rear'] as const).map(axle=>{const n=brakeCondition(s,axle);return {key:'brake-'+axle,label:axle==='front'?'Передние тормоза':'Задние тормоза',kind:'brake',value:n===undefined?undefined:clamp(n),symptom:n!==undefined&&n<65?'Удлинён тормозной путь · общее усилие '+Math.round(brakeFactor(w)*100)+'%':undefined}})
  rows.splice(known.length-1,0,{key:'engine',label:'Двигатель',kind:'engine',value:Math.floor(engineHealth(w)),symptom:oilFailure(w)==='engine'?'Не запускается':engineHealth(w)<65?'Ограничивает скорость':undefined},...wheels,...vanWindowSides.map(side=>{const row=vanWindowRead(w,side);return {key:'glass-'+side,label:vanWindowLabel[side],kind:'window' as const,open:row.open,value:row.condition,symptom:row.condition===0?'Разбито':row.open?'Открыто · ветер':row.condition<65?'Трещины':undefined}}),{key:'front-body',label:'Передняя часть кузова',kind:'body',value:Math.floor(frontBody(w)),symptom:bodySpeedFactor(w)<1?'Ограничение скорости '+Math.round(bodySpeedFactor(w)*100)+'%':undefined},...brakes)
  rows.push({key:'fuel-line',label:'Топливная линия',kind:'fuel-line',value:fuelLineCondition(v.fuelLine),option:vanHoodOpen(w)?vanFuelLineToken(w):undefined,symptom:fuelLineLeakRate(v.fuelLine)?'Течь · '+fuelLineLeakRate(v.fuelLine)+' мл/с даже на стоянке':undefined},
-  {key:'garage_08',label:'Бензин',kind:'fluid',value:v.fuel,maximum:55000,payloadPct:Math.round(vanPayload(w)*100)},
+  {key:'garage_08',label:'Бензин',kind:'fluid',value:v.fuel,maximum:vanClassSpec(w).tank,payloadPct:Math.round(vanPayload(w)*100)},
   {key:'garage_10',label:'Моторное масло',kind:'fluid',value:v.oil,maximum:4500,symptom:oilPressure(w)<.6?'Низкое давление масла':oilLeakRate(w)>0?'Течь масла':undefined},
   {key:'garage_11',label:'Охлаждающая жидкость',kind:'fluid',value:v.coolant,maximum:6000})
  const headlights=v.headlights?vanHeadlightRead(w):undefined

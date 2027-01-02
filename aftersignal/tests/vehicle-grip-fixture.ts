@@ -5,7 +5,7 @@ import {readyActor} from '../inventory/state.ts'
 import {ground,rollDrops} from '../inventory/actors.ts'
 import {move,touch} from '../inventory/ledger.ts'
 import {roadDoorPoint} from '../worldgen/road-control.ts'
-import {roadBounds,hullOverlap,type RoadVehicle} from '../worldgen/road-vehicle-state.ts'
+import {roadBounds,hullOverlap,type RoadVehicle,type RoadVehicleKind} from '../worldgen/road-vehicle-state.ts'
 import {carObstruction,traversable,type Scene,type Position} from '../worldgen/scene.ts'
 import {nextSurface} from '../worldgen/transport.ts'
 import {normalizeYaw,vanPhysics,type VanPose} from '../worldgen/van-dynamics.ts'
@@ -28,10 +28,10 @@ export function gripGuard(w:World,scene:Scene,v:RoadVehicle,from:VanPose,to:VanP
  * metre and checked native rotated hull/other cars. Test-only initial poses
  * on genuine imported geometry. No runtime teleport, mocked surface/force
  * or artificial road. Empty healthy car is the supplied GDD reference. */
-export function gripFixture(ids:readonly [string,string],wet=false,length=48){
+export function gripFixture(ids:readonly [string,string],wet=false,length=48,kind:RoadVehicleKind='sedan'){
  const {world:w,scene}=naturalFleet();w.mobs=[];delete w.settlement.day;w.t=realWeather(w,wet)
  for(const [i,id] of ids.entries()){w.players[id]=spawnHero(w,i?'medic':'mechanic',i);readyActor(w,id)}
- const v=w.roadVehicles!.find(v=>v.kind==='sedan')!,s=w.store!,p=w.players[ids[0]],other=w.players[ids[1]],home={...v};assert.ok(v)
+ const v=w.roadVehicles!.find(v=>v.kind===kind)!,s=w.store!,p=w.players[ids[0]],other=w.players[ids[1]],home={...v};assert.ok(v)
  v.condition=100;v.fuelMl=12000;v.fuelRemainder=0;delete v.locked
  for(const name of ['battery','starter','belt','plugs','pump','airFilter'] as const){const part=roadElectricalPart(s,v,name);assert.ok(part);part.durability=100;if(name==='battery')part.charge=80;touch(s,part)}
  const cargo=s.roots[roadCargoKey(v)],floor=ground(s,p);for(const id of cargo.contents.slice())assert.equal(move(s,s.items[id],floor).code,'');rollDrops(w);assert.equal(roadPayload(w,v),0);assert.equal(roadIntakeDeficit(w,v),0);assert.ok(!roadStartupReason(w,v))

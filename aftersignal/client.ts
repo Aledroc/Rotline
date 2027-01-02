@@ -1,3 +1,4 @@
+import {roadClassPrototype,vanClassSpec} from './worldgen/road-prototypes.ts'
 import {crateDrop,crateRaised} from './inventory/crate-carry.ts'
 import {belted,beltedAt} from './worldgen/vehicle-belts.ts'
 import {towFor,towBody,towHitch} from './worldgen/tow-state.ts'
@@ -263,7 +264,7 @@ function captureVisual(){
  const nearby=(q:VisualPoint)=>dist(p,q)<rad&&(p.level??0)===(q.level??0)&&(p.track?.deck??0)===(q.track?.deck??0)
  for(const [key,a] of Object.entries(w.players))if(key===id||a.online&&nearby(a)&&visualVisible(a)){
   const car=inAnyVehicle(w,key),road=roadSeat(w,key)
-  items.push({key:'p:'+key,entity:a,local:key===id,kind:car?'vehicle':a.carry?.cart?'cart':'walk',maxSpeed:car?(road?roadPrototype(road.vehicle.kind).speed:12):6,
+  items.push({key:'p:'+key,entity:a,local:key===id,kind:car?'vehicle':a.carry?.cart?'cart':'walk',maxSpeed:car?(road?roadClassPrototype(w,road.vehicle.kind).speed:vanClassSpec(w).speed):6,
    identity:[a.vital.life,!!a.vital.down,a.vital.deceased,a.online,road?road.vehicle.id+'/'+road.seat:vanSeat(w,key)].join('/'),motion:a.motion,allowExtra:!car&&!a.vital.down&&!a.vital.deceased&&!a.vital.drag})
  }
  const infectedCone=ownInfectedCone(p),capturedInfected=profile?[] as string[]:undefined
@@ -275,12 +276,12 @@ function captureVisual(){
  if(resident&&nearby(resident)&&visualVisible(resident))items.push({key:'resident:'+resident.home,entity:resident,
   kind:'walk',maxSpeed:residentSpeed,identity:resident.home,motion:resident.motion,allowExtra:false})
  const rescue=w.fourthBed;if(rescue&&nearby(rescue)&&visualVisible(rescue))items.push({key:'fourth-bed',entity:rescue,kind:'walk',maxSpeed:rescueSpeed,identity:'fourth-bed',motion:rescue.motion,allowExtra:false})
- const van=w.sites[1];if(van&&(inVan(w,id)||nearby(van)))items.push({key:'van',entity:van,kind:'vehicle',local:w.driver===id,maxSpeed:12,identity:w.driver,
+ const van=w.sites[1];if(van&&(inVan(w,id)||nearby(van)))items.push({key:'van',entity:van,kind:'vehicle',local:w.driver===id,maxSpeed:vanClassSpec(w).speed,identity:w.driver,
   motion:{yaw:van.yaw??0,step:0,pace:Math.abs(van.speed??0),crouch:0}})
- for(const v of w.roadVehicles??[])if(roadSeat(w,id)?.vehicle===v||nearby(v))items.push({key:v.id,entity:v,kind:'vehicle',local:v.driver===id,maxSpeed:roadPrototype(v.kind).speed,identity:v.driver,motion:{yaw:v.yaw,step:0,pace:Math.abs(v.speed),crouch:0}})
+ for(const v of w.roadVehicles??[])if(roadSeat(w,id)?.vehicle===v||nearby(v))items.push({key:v.id,entity:v,kind:'vehicle',local:v.driver===id,maxSpeed:roadClassPrototype(w,v.kind).speed,identity:v.driver,motion:{yaw:v.yaw,step:0,pace:Math.abs(v.speed),crouch:0}})
  const steering:TreadPose[]=[]
- if(van&&(inVan(w,id)||nearby(van)))steering.push({key:'van',x:van.x,y:van.y,yaw:van.yaw??0,speed:van.speed??0,level:van.level??0,deck:van.track?.deck??0,driver:w.driver,maxSpeed:12,tyre:vehicleTyreContact('van')})
- for(const v of w.roadVehicles??[])if(roadSeat(w,id)?.vehicle===v||nearby(v))steering.push({key:v.id,x:v.x,y:v.y,yaw:v.yaw,speed:v.speed,level:v.level??0,deck:v.track?.deck??0,driver:v.driver,maxSpeed:roadPrototype(v.kind).speed,maxYawRate:roadPrototype(v.kind).physics.maxYawRate,tyre:vehicleTyreContact(v.kind)})
+ if(van&&(inVan(w,id)||nearby(van)))steering.push({key:'van',x:van.x,y:van.y,yaw:van.yaw??0,speed:van.speed??0,level:van.level??0,deck:van.track?.deck??0,driver:w.driver,maxSpeed:vanClassSpec(w).speed,tyre:vehicleTyreContact('van')})
+ for(const v of w.roadVehicles??[])if(roadSeat(w,id)?.vehicle===v||nearby(v))steering.push({key:v.id,x:v.x,y:v.y,yaw:v.yaw,speed:v.speed,level:v.level??0,deck:v.track?.deck??0,driver:v.driver,maxSpeed:roadClassPrototype(w,v.kind).speed,maxYawRate:roadPrototype(v.kind).physics.maxYawRate,tyre:vehicleTyreContact(v.kind)})
  const weather=skySample(w.t,w.region,w.geo?.seed,w.geo?.climateProfile,w.geo?.calendarStart),treadScene=scene
  treadArt.update(steerArt,steering,w.t,q=>treadScene?groundTreadSurface(treadScene,q,weather):undefined)
  // A door/topology change invalidates every interpolation segment in this view.

@@ -1,4 +1,5 @@
-import {nearRoadHull,roadPrototype,type RoadVehicle} from '../worldgen/road-vehicle-state.ts'
+import {roadClassPrototype,vanClassSpec} from '../worldgen/road-prototypes.ts'
+import {nearRoadHull,type RoadVehicle} from '../worldgen/road-vehicle-state.ts'
 import {allowsLiquid,definition} from './catalog.ts'
 import {freeHands,awake} from '../survival/model.ts'
 import {fluid,isItem,limits,line,load,rootOf,item,touch} from './ledger.ts'
@@ -55,7 +56,7 @@ export function vanPumpReason(w:World,id:string,s:FuelStation){
  if(!nearVanHull(w,s,1.9)||!nearVanHull(w,p,2.2)||!traversable(scene,w,p,van,'hand')||
   !traversable(scene,w,s,van,'hand'))return 'Подгоните остановленный фургон к колонке'
  const status=w.store?vanStatus(w):w.vehicleStatus
- if((status?.fuelMl??0)>=55000)return 'Бак заполнен'
+ if((status?.fuelMl??0)>=vanClassSpec(w).tank)return 'Бак заполнен'
  return ''
 }
 export function refuelParkedVan(w:World,id:string,s:FuelStation){
@@ -63,7 +64,7 @@ export function refuelParkedVan(w:World,id:string,s:FuelStation){
  if(!ledger||!reachablePumps(w,id).includes(s))return 'Колонка недоступна'
  const reason=vanPumpReason(w,id,s)
  if(reason)return reason
- const amount=Math.min(stationStock(w,s,'petrol'),55000-ledger.van.fuel,5000)
+ const amount=Math.min(stationStock(w,s,'petrol'),vanClassSpec(w).tank-ledger.van.fuel,5000)
  if(!amount)return 'NO_VOLUME'
  spend(w,s,'petrol',amount);ledger.van.fuel+=amount
  // Trigger the existing critical save and invalidate inventory views.
@@ -80,13 +81,13 @@ export function roadPumpReason(w:World,id:string,s:FuelStation,v:RoadVehicle){
  if(!freeHands(p)||inAnyVehicle(w,id))return 'Выйдите и освободите руку'
  if(v.driver||Math.abs(v.speed)>.05)return 'Остановите машину и выйдите'
  if(!nearRoadHull(v,s,1.9)||!nearRoadHull(v,p,2.2)||!traversable(scene,w,p,v,'hand')||!traversable(scene,w,s,v,'hand'))return 'Подгоните машину к колонке'
- if(v.fuelMl>=roadPrototype(v.kind).tank)return 'Бак заполнен'
+ if(v.fuelMl>=roadClassPrototype(w,v.kind).tank)return 'Бак заполнен'
  return ''
 }
 export function refuelParkedRoad(w:World,id:string,s:FuelStation,v:RoadVehicle){
  if(!w.store||!reachablePumps(w,id).includes(s))return 'Колонка недоступна'
  const reason=roadPumpReason(w,id,s,v);if(reason)return reason
- const amount=Math.min(stationStock(w,s,'petrol'),roadPrototype(v.kind).tank-v.fuelMl,5000)
+ const amount=Math.min(stationStock(w,s,'petrol'),roadClassPrototype(w,v.kind).tank-v.fuelMl,5000)
  if(!amount)return 'NO_VOLUME'
  spend(w,s,'petrol',amount);v.fuelMl+=amount;v.revision++;w.store.rev++
  return ''

@@ -2,7 +2,7 @@ import {validBodyMud} from '../worldgen/vehicle-mud.ts'
 import {solarObject,solarPowerRoot,solarPowerPrefix,solarCapacityWh,validSolarMount} from './solar-panel-state.ts'
 import {filterCapacityMl,validFilterResource} from './water-filter-state.ts'
 import {validBaseClaims,baseBoardRoot} from './base-claim-state.ts'
-import {cargoUsableVolume,validCargoBlock} from './cargo-volume.ts'
+import {cargoUsableVolume,validCargoBlock,legacyCargoEnvelope} from './cargo-volume.ts'
 import {validTowLedger} from '../worldgen/tow-state.ts'
 import {validSpareCondition} from '../worldgen/wheel-hardware-state.ts'
 import {validRoadHardware,validVanHardware} from '../worldgen/wheel-hardware.ts'
@@ -79,6 +79,7 @@ export function touch(s:Ledger,...bins:(Root|Thing)[]){
  const changed=new Set(bins.flatMap(b=>line(s,b)))
  for(const b of changed){
   if(isItem(b))syncCells(s,b)
+  else if(b.legacyCargo&&!limits(s,b))delete b.legacyCargo
   b.rev++
  }
  s.rev++
@@ -239,12 +240,12 @@ export function pour(s:Ledger,a:Thing,b:Thing,ml:number,limit=gramLimit){
  if(next>d.liquidMl)return 'NO_VOLUME'
  const paths=[...line(s,a),...line(s,b)]
  if(paths.some(v=>isItem(v)&&v.sealed))return 'SEALED'
- const owner=rootOf(s,b).owner,prior=owner?load(s,owner):0
+ const sourceRoot=rootOf(s,a),targetRoot=rootOf(s,b),owner=targetRoot.owner,prior=owner?load(s,owner):0
  const average=(k:'quality'|'tempC'|'warm')=>(f[k]*ml+(g?.[k]??0)*(g?.ml??0))/next
  b.fluid={type:f.type,ml:next,quality:average('quality'),tempC:average('tempC'),warm:Math.max(f.warm,g?.warm??0)}
  if(f.ml===ml)delete a.fluid
  else a.fluid={...f,ml:f.ml-ml}
- const error=paths.map(x=>limits(s,x)).find(Boolean)||(owner&&load(s,owner)>Math.max(limit,prior)?'OVERLOAD':'')
+ const error=paths.map(x=>{const old=x===sourceRoot&&sourceRoot!==targetRoot&&sourceRoot.legacyCargo&&legacyCargoEnvelope(sourceRoot);return limits(s,old?{...sourceRoot,...old}:x)}).find(Boolean)||(owner&&load(s,owner)>Math.max(limit,prior)?'OVERLOAD':'')
  if(error){
   a.fluid=f
   if(g)b.fluid=g
@@ -259,7 +260,7 @@ export function pour(s:Ledger,a:Thing,b:Thing,ml:number,limit=gramLimit){
 export function verify(s:Ledger,legacySedans?:ReadonlySet<string>){
  const valid=(n:number)=>Number.isFinite(n)&&n>=0
  const integer=(n:number)=>valid(n)&&Number.isSafeInteger(n)
- if(!s.seed||s.version!==balanceVersion||!integer(s.rev)||!integer(s.serial))throw Error('Несовместимый склад')
+ if(!s.seed||s.version!==balanceVersion||!integer(s.rev)||!integer(s.serial)||s.vehicleClassVersion!==undefined&&s.vehicleClassVersion!==1)throw Error('Несовместимый склад')
  const seen=new Set<string>()
  const walk=(b:Root|Thing,id:string,depth:number)=>{
   if(!b||b.id!==id||seen.has(id)||!integer(b.rev)||!Array.isArray(b.contents))throw Error('Дубль или пропуск '+id)
@@ -292,7 +293,7 @@ export function verify(s:Ledger,legacySedans?:ReadonlySet<string>){
     !Number.isFinite(f.tempC)||!valid(f.warm)||!valid(f.quality)||f.quality>100))throw Error('Жидкость '+id)
   }else{
    if(![b.capacityMl,b.lengthMm,b.maxLoadG].every(integer))throw Error('Ёмкость '+id)
-   if(!validCargoBlock(b))throw Error('Повреждён грузовой отсек '+id)
+   if(!validCargoBlock(b)||b.legacyCargo!==undefined&&(b.legacyCargo!==true||s.vehicleClassVersion!==1||!legacyCargoEnvelope(b)))throw Error('Повреждён грузовой отсек '+id)
    if(b.bedYaw!==undefined){const rows=children(s,b);if(!Number.isFinite(b.bedYaw)||b.kind!=='ground'||b.object!=='portable-bed'||!b.where||b.where.track||!rows[0]||!isBedBase(rows[0].definitionId)||rows.length>3||rows.some((v,i)=>!v||v.bound!=='deployed-bed'||i>0&&!isBedAccessory(v.definitionId))||new Set(rows.map(v=>v.definitionId)).size!==rows.length)throw Error('Разложенная постель '+id)}
    if(b.tentYaw!==undefined){const v=s.items[b.contents[0]];if(!Number.isFinite(b.tentYaw)||b.kind!=='ground'||b.object!=='camp-shelter'||!b.where||b.where.level||b.where.track||b.contents.length!==1||v?.definitionId!=='camp_01'||v?.bound!=='deployed-tent')throw Error('Развёрнутая палатка '+id)}
    if(b.solar){const r=b.solar,v=s.items[b.contents[0]];if(b.kind!=='ground'||b.object!==solarObject||!b.where||b.where.level||b.where.track||b.contents.length!==1||v?.definitionId!=='power_16'||v.bound!=='deployed-solar'||!validSolarMount(r))throw Error('Солнечный модуль '+id)}
@@ -304,8 +305,8 @@ export function verify(s:Ledger,legacySedans?:ReadonlySet<string>){
    if(!v||v.parent!==id||v.slot!==slot(v,b))throw Error('Связь '+key)
    walk(v,key,depth+1)
   }
-  const problem=limits(s,b)
-  if(problem)throw Error('Нарушена вместимость '+id+' · '+problem)
+  const problem=limits(s,b),old=!isItem(b)&&b.legacyCargo&&legacyCargoEnvelope(b)
+  if(problem&&(!old||limits(s,{...b,...old})))throw Error('Нарушена вместимость '+id+' · '+problem)
  }
  for(const [id,b] of Object.entries(s.roots))walk(b,id,0)
  if(seen.size!==Object.keys(s.items).length+Object.keys(s.roots).length)throw Error('Предмет без владельца')

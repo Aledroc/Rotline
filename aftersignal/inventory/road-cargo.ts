@@ -5,8 +5,8 @@ import {inAnyVehicle} from '../worldgen/van-seats.ts'
 import type {Position} from '../worldgen/scene.ts'
 import {addRoot,children,limits,touch,used} from './ledger.ts'
 import {definition} from './catalog.ts'
-import {cargoUsableVolume} from './cargo-volume.ts'
-import {roadCargoDimensions} from '../worldgen/road-prototypes.ts'
+import {cargoUsableVolume,exactCargoDimensions,legacyCargoEnvelope} from './cargo-volume.ts'
+import {roadCargoDimensions,roadClassCargoDimensions,usesGddVehicleClasses,vanClassSpec,vanHistoricalCargo} from '../worldgen/road-prototypes.ts'
 import {freeHands} from '../survival/model.ts'
 import type {Ledger,Root} from './model.ts'
 import {setLid} from './climate.ts'
@@ -29,13 +29,21 @@ export function roadCargoPoint(w:World,id:string,v:RoadVehicle):Position|undefin
 }
 /** Called only after validated vehicle state on restore, or normal fresh
  * district creation. Older saves receive empty already-rolled storage only;
- * no old bins, inventory, positions, fuel or seats are rewritten. */
+ * exact historical mapped dimensions migrate in place; no item/position/
+ * seed/fuel/seat is rewritten here. */
 export function initializeRoadCargo(w:World,legacy=false){
- const s=w.store!
+ const s=w.store!,upgrade=usesGddVehicleClasses(w)&&s.vehicleClassVersion===undefined
  for(const v of w.roadVehicles??[]){
-  const key=roadCargoKey(v),p=roadPrototype(v.kind),c=p.cargo,dimensions=roadCargoDimensions(v.kind,!!v.rearFolded),old=s.roots[key]
+  const key=roadCargoKey(v),p=roadPrototype(v.kind),c=p.cargo,dimensions=roadClassCargoDimensions(w,v.kind,!!v.rearFolded),old=s.roots[key]
   if(old){
-   if(old.kind!=='vehicle'||old.owner||old.where||old.capacityMl!==dimensions.capacityMl||old.lengthMm!==dimensions.lengthMm||old.maxLoadG!==dimensions.maxLoadG||old.profile!==c.profile||old.tableVersion!==2||!!old.open!==!!v.cargoOpen||old.open&&!old.opened)throw Error('Повреждён грузовой отсек '+key)
+   const expected=upgrade?roadCargoDimensions(v.kind,!!v.rearFolded,true):dimensions
+   if(old.kind!=='vehicle'||old.owner||old.where||!exactCargoDimensions(old,expected)||old.profile!==c.profile||old.tableVersion!==2||!!old.open!==!!v.cargoOpen||old.open&&!old.opened)throw Error('Повреждён грузовой отсек '+key)
+   if(upgrade&&!exactCargoDimensions(old,dimensions)){
+    // The full old ledger has already passed verify before this migration.
+    Object.assign(old,dimensions)
+    if(limits(s,old)){const envelope=legacyCargoEnvelope(old);if(!envelope||limits(s,{...old,...envelope}))throw Error('Невозможно сохранить прежний груз '+key);old.legacyCargo=true}
+    touch(s,old)
+   }else if(old.legacyCargo&&!limits(s,old))touch(s,old)
    continue
   }
   if(v.cargoOpen||v.rearFolded)throw Error('Потерян изменённый грузовой отсек '+key)
@@ -43,6 +51,9 @@ export function initializeRoadCargo(w:World,legacy=false){
   if(legacy){b.tableVersion=2;b.profile=c.profile;touch(s,b)}
   else seedVehicleStore(w,b,c.profile)
  }
+ // A legacy envelope must belong to the actual known vehicle, not just
+ // a syntactically matching cargo ID in a malformed durable ledger.
+ if(legacy){const actual=new Set((w.roadVehicles??[]).map(roadCargoKey));for(const root of Object.values(s.roots))if(root.legacyCargo&&!actual.has(root.id))throw Error('Повреждён прежний груз '+root.id)}
 }
 export function openRoadCargo(w:World,v:RoadVehicle){
  if(v.cargoOpen)return
@@ -58,9 +69,9 @@ export function closeRoadCargo(w:World,v:RoadVehicle){
 
 type FoldBlock='long'|'volume'
 const foldMemo=new WeakMap<Root,{rev:number,blocked?:FoldBlock}>()
-const upright=()=>roadCargoDimensions('wagon')
-function unfoldBlock(s:Ledger,b:Root):FoldBlock|undefined{
- const size=upright()
+const upright=(w:World)=>roadClassCargoDimensions(w,'wagon')
+function unfoldBlock(w:World,s:Ledger,b:Root):FoldBlock|undefined{
+ const size=upright(w)
  if(children(s,b).some(v=>definition(v.definitionId).lengthMm>size.lengthMm))return 'long'
  if(used(s,b)>cargoUsableVolume({...b,...size}))return 'volume'
 }
@@ -73,7 +84,7 @@ export function wagonFoldRead(w:World,v:RoadVehicle):{revision:number,blocked?:F
  const root=w.store.roots[roadCargoKey(v)];if(!root?.opened||!root.open)return
  if(!v.rearFolded)return {revision:root.rev}
  let memo=foldMemo.get(root)
- if(!memo||memo.rev!==root.rev){memo={rev:root.rev,blocked:unfoldBlock(w.store,root)};foldMemo.set(root,memo)}
+ if(!memo||memo.rev!==root.rev){memo={rev:root.rev,blocked:unfoldBlock(w,w.store,root)};foldMemo.set(root,memo)}
  return {revision:root.rev,blocked:memo.blocked}
 }
 export function wagonFoldReason(w:World,id:string,v:RoadVehicle){
@@ -92,12 +103,22 @@ export function setWagonRearFold(w:World,id:string,v:RoadVehicle,revision:number
  const s=w.store,root=s?.roots[roadCargoKey(v)]
  if(!s||!root||!w.roadVehicles?.includes(v)||v.revision!==revision||root.rev!==rootRevision||fold===!!v.rearFolded)return 'Автомобиль или груз изменились · выберите снова'
  const reason=wagonFoldReason(w,id,v);if(reason)return reason
- const prior=roadCargoDimensions(v.kind,!!v.rearFolded),target=roadCargoDimensions(v.kind,fold)
+ const prior=roadClassCargoDimensions(w,v.kind,!!v.rearFolded),target=roadClassCargoDimensions(w,v.kind,fold)
  if(root.capacityMl!==prior.capacityMl||root.lengthMm!==prior.lengthMm||root.maxLoadG!==prior.maxLoadG)return 'Грузовой отсек недоступен'
  // Re-evaluate the exact physical ledger, not the cached UI reason.
- if(!fold){const blocked=unfoldBlock(s,root);if(blocked)return blocked==='long'?'Разгрузите длинные предметы':'Разгрузите лишний объём'}
+ if(!fold){const blocked=unfoldBlock(w,s,root);if(blocked)return blocked==='long'?'Разгрузите длинные предметы':'Разгрузите лишний объём'}
  if(limits(s,{...root,...target}))return 'Разгрузите грузовой отсек'
  Object.assign(root,target)
  if(fold)v.rearFolded=true;else delete v.rearFolded
  v.revision++;touch(s,root);return ''
+}
+
+/** The original mapped van has a larger GDD cargo bay. No replacement
+ * trunk, item, capacity reroll or new stock on restore. Training unchanged. */
+export function migrateVanClassCargo(w:World){
+ if(!usesGddVehicleClasses(w))return
+ const s=w.store!,root=s.roots['van/trunk'],spec=vanClassSpec(w),target=spec.cargo,upgrade=s.vehicleClassVersion===undefined,old=upgrade?vanHistoricalCargo:target
+ const fuel=s.van.fuel,rem=s.van.fuelRemainder;if(!Number.isSafeInteger(fuel)||fuel<0||fuel>(upgrade?55000:spec.tank)||rem!==undefined&&(!Number.isFinite(rem)||rem<0||rem>=1))throw Error('Повреждён бак фургона')
+ if(!root||root.kind!=='vehicle'||root.owner||root.where||!exactCargoDimensions(root,old))throw Error('Повреждён грузовой отсек фургона')
+ if(!exactCargoDimensions(root,target)){Object.assign(root,target);touch(s,root)}
 }
