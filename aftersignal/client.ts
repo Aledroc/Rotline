@@ -103,6 +103,7 @@ import {solarSampler} from './worldgen/solar.ts'
 import {roadHeadlightRead,roadLampSides,roadHeadlightStrength} from './worldgen/road-headlights.ts'
 import {makeRoadHeadlightArt,makeVehicleHeadlightArt} from './worldgen/road-headlight-art.ts'
 import {makeFlashlightArt} from './worldgen/flashlight-art.ts'
+import {livingViewCone,inLivingView,type LivingViewCone} from './infected/view-cone.ts'
 import {outlinePath,orientedBox} from './worldgen/shape.ts'
 import {corners,world as interiorWorld} from './interiors/geometry.ts'
 import {infectedRenderer,activeSpriteTouchesViewport} from './infected/art.ts'
@@ -183,12 +184,19 @@ const residentLook={...defaultLook,build:2,face:2,hair:0,beard:2,skin:2,hairColo
 const residentClothes={coat:'wear_07',shirt:'wear_02',pants:'wear_12',feet:'guard_10'}
 const rescueLook={...defaultLook,build:1,face:1,hair:2,beard:0,skin:3,hairColor:2,topColor:4,pantsColor:4},rescueClothes={coat:'wear_06',shirt:'wear_03',pants:'wear_11',feet:'guard_10'}
 let visibleCache=new WeakMap<object,boolean>()
+let shownInfectedYaw:number|undefined
 let routeFrame:{goal:ReturnType<typeof target>,names:ReturnType<typeof localNames>,f:ReturnType<typeof floorAt>,course:ReturnType<typeof guideTo>|undefined}|undefined
 function visualVisible(q:Point){
  const value=visibleCache.get(q)
  if(value!==undefined)return value
  const result=visible(w,w.players[id],q);visibleCache.set(q,result);return result
 }
+/** The camera rotation is not a turn of the survivor. Local on-foot
+ * presentation can use the actual already displayed yaw, but the origin
+ * and every LOS remain the latest confirmed authoritative actor. Cabin
+ * occupants preserve their previous visibility until their own review. */
+function ownInfectedCone(p:World['players'][string],yaw=p.motion.yaw){return inAnyVehicle(w,id)?undefined:livingViewCone(p,yaw,aiming)}
+function livingInfectedVisible(q:World['mobs'][number],cone:LivingViewCone|undefined){return (!cone||inLivingView(cone,q))&&visualVisible(q)}
 function canPredictLocal(){
  return predictionEnabled&&!!w&&!inAnyVehicle(w,id)&&(grantPrediction?!!scene?.warm:!w.geo||!!scene?.warm)&&!document.hidden&&(!grantPrediction||!aiming)&&!bag&&!showMap&&
    !actions.visible()&&!reloadChoices.visible()&&!quickWheel.shown()&&!workshopShown()&&!pack.interactionActive()&&!health.shown()&&!career.shown()
@@ -212,6 +220,7 @@ function renderPoint(q:VisualPoint){
  return view
 }
 function resetPresentation(){
+ shownInfectedYaw=undefined
  if(visualFrame)cancelAnimationFrame(visualFrame)
  fieldZoom.cancel()
  pendingHood=undefined;localFootMode=undefined;localDragBody=undefined;visualFrame=0;hudDirty=forcePaint=false;localVisualMotion=undefined;visuals.reset();infectedArt.reset();steerArt.reset();treadArt.reset();localPredictor.invalidate();routeFrame=undefined;shownOrigin=undefined;lastPaintAt=-Infinity
@@ -229,9 +238,11 @@ function captureVisual(){
   items.push({key:'p:'+key,entity:a,local:key===id,kind:car?'vehicle':a.carry?.cart?'cart':'walk',maxSpeed:car?(road?roadPrototype(road.vehicle.kind).speed:12):6,
    identity:[a.vital.life,!!a.vital.down,a.vital.deceased,a.online,road?road.vehicle.id+'/'+road.seat:vanSeat(w,key)].join('/'),motion:a.motion,allowExtra:!car&&!a.vital.down&&!a.vital.deceased&&!a.vital.drag})
  }
+ const infectedCone=ownInfectedCone(p),capturedInfected=profile?[] as string[]:undefined
  for(const m of w.mobs){const key=m.uid??m.remains
-  if(key&&nearby(m)&&visualVisible(m))items.push({key:'z:'+key,entity:m,kind:'mob',maxSpeed:3.6,identity:[m.form,m.fallUntil!==undefined,!!m.grab].join('/'),allowExtra:!m.fallUntil&&!m.grab&&!m.strike})
+  if(key&&nearby(m)&&livingInfectedVisible(m,infectedCone)){items.push({key:'z:'+key,entity:m,kind:'mob',maxSpeed:3.6,identity:[m.form,m.fallUntil!==undefined,!!m.grab].join('/'),allowExtra:!m.fallUntil&&!m.grab&&!m.strike});capturedInfected?.push(key)}
  }
+ if(profile){performance.mark('rotline.infectedCapture',{detail:{tick:w.t,yaw:p.motion.yaw,aiming,ids:capturedInfected}});if(performance.getEntriesByName('rotline.infectedCapture').length>256)performance.clearMarks('rotline.infectedCapture')}
  const resident=residentAt(w)
  if(resident&&nearby(resident)&&visualVisible(resident))items.push({key:'resident:'+resident.home,entity:resident,
   kind:'walk',maxSpeed:residentSpeed,identity:resident.home,motion:resident.motion,allowExtra:false})
@@ -636,18 +647,20 @@ function setProjectionMatrix(){
  matrix.set(k*(cs+sn),k*(cs-sn)/2,k*(cs-sn),-k*(cs+sn)/2,0,0)
 }
 function vector(x:number,y:number){setProjectionMatrix();return matrix.applyInverse({x,y})}
-function aimZone(){
+function aimZone(cone=ownInfectedCone(w.players[id],shownInfectedYaw??w.players[id].motion.yaw)){
  setProjectionMatrix()
  const p=w.players[id]
- let best=Infinity,match:{x:number,y:number,zone:HitZone,dx:number,dy:number,r:number,viewX:number,viewY:number}|undefined
+ let best=Infinity,match:{x:number,y:number,zone:HitZone,dx:number,dy:number,r:number,viewX:number,viewY:number,uid?:string}|undefined
  for(const m of w.mobs){
+ if(cone&&!inLivingView(cone,m))continue
  const x=m.x-p.x,y=m.y-p.y
  const pose=renderPoint(m),origin=shownOrigin??p
+ if(cone&&!inLivingView(cone,m,pose.x,pose.y))continue
  const screen=matrix.apply({x:pose.x-origin.x,y:pose.y-origin.y})
  for(const part of infectedArt.parts(m,w.t,angle)){
  const delta=Math.hypot(mouse.x-innerWidth/2-screen.x-part.x*zoom,mouse.y-innerHeight/2-screen.y-part.y*zoom)/(part.r*zoom)
  if(delta<best&&delta<1&&visualVisible(m)){
- best=delta;match={x,y,zone:part.zone,dx:part.x,dy:part.y,r:part.r,viewX:pose.x,viewY:pose.y}
+ best=delta;match={x,y,zone:part.zone,dx:part.x,dy:part.y,r:part.r,viewX:pose.x,viewY:pose.y,uid:m.uid??m.remains}
  }
  }
  }
@@ -1063,7 +1076,8 @@ function drawFrame(updateHud:boolean){
  const a=Math.PI*angle/2,cs=Math.cos(a),sn=Math.sin(a)
  matrix.set(k*(cs+sn),k*(cs-sn)/2,k*(cs-sn),-k*(cs+sn)/2,0,0)
  const camera=renderPoint(p)
- shownOrigin={x:camera.x,y:camera.y}
+ shownOrigin={x:camera.x,y:camera.y};shownInfectedYaw=camera.motion?.yaw??p.motion.yaw
+ const infectedCone=ownInfectedCone(p,shownInfectedYaw)
  function xy(x:number,y:number,h=0){
  const v=matrix.apply({x:x-camera.x,y:y-camera.y});return [W/2+v.x,H/2+v.y-h*k]
  }
@@ -1402,19 +1416,22 @@ function drawFrame(updateHud:boolean){
   const body=(g:CanvasRenderingContext2D)=>paintPerson(g,x,y,k*1.225*1.75,rescueLook,rescueClothes,{turn,time:w.t*.05,step:m.step,walk:Math.min(1,m.pace/rescueSpeed),crouch:m.crouch})
   addVehicleActorMask(vehicleActorLayers,rescue,x,y,k*.9,body);queue(rescue,()=>{const hidden=roofDepth.draw(c,actorRoofProjection(x,y,k),()=>{oval(x,y,k*.7,k*.28,'#10191788');body(c)});if(!hidden&&(dist(p,rescue)<3.8||keys.has('AltLeft')))label(x,y-k*2.35,(rescue.found?'Искра':'Выживший')+' · '+rescueActivity(rescue),'#e1d3aa')})
  }
- let activeEligible=0,activeOffscreen=0
+ let activeEligible=0,activeOffscreen=0,drawnInfected=profile?[] as string[]:undefined
  // Scene projection uses actual backing pixels. If a browser/context ever
  // supplies a different transform (e.g. DPR scaling), conservatively draw
  // the old path rather than assume CSS coordinates match the raster.
  const nativeViewport=typeof c.getTransform==='function'&&c.getTransform().isIdentity===true
- for(const z of w.mobs)if(dist(p,z)<rad&&visualVisible(z)){
-  const [x,y]=actorXY(z)
+ for(const z of w.mobs)if(dist(p,z)<rad&&livingInfectedVisible(z,infectedCone)){
+  const pose=renderPoint(z)
+  if(infectedCone&&!inLivingView(infectedCone,z,pose.x,pose.y))continue
+  const [x,y]=xy(pose.x,pose.y)
   const outside=nativeViewport&&!activeSpriteTouchesViewport(x,y,k,c.canvas.width,c.canvas.height)
   if(profile){activeEligible++;activeOffscreen+=Number(outside)}
   // A wholly clipped native tile, shadow and caller ring have zero visible
   // pixels; their vehicle silhouette mask cannot affect the visible raster.
   // Never cull a partial overlap, observation/history, hit or AI state.
   if(outside&&!legacyActiveViewport)continue
+  const uid=z.uid??z.remains;if(uid)drawnInfected?.push(uid)
   addVehicleActorMask(vehicleActorLayers,z,x,y,k*1.15,g=>infectedArt.paintMask(g,z,x,y,k,w.t,angle,health.privacy()))
   queue(z,()=>roofDepth.draw(c,actorRoofProjection(x,y,k,z.form==='crawling'),()=>infectedArt.paint(c,z,x,y,k,w.t,angle,health.privacy())))
  }
@@ -1489,7 +1506,7 @@ function drawFrame(updateHud:boolean){
   c.beginPath();c.moveTo(tx,ty);c.lineTo(x,y);c.stroke();c.restore()
  }
  if((aiming||p.ammo>0)&&p.weaponSpread!==undefined){
-  const look=aimZone()??vector(mouse.x-W/2,mouse.y-H/2),distance=Math.min(12,Math.hypot(look.x,look.y))
+  const look=aimZone(infectedCone)??vector(mouse.x-W/2,mouse.y-H/2),distance=Math.min(12,Math.hypot(look.x,look.y))
   if(distance>.1){
    const intended=Math.atan2(look.y,look.x),center=aiming?p.weaponYaw:intended,spread=p.weaponSpread*Math.PI/180
    const [sx,sy]=xy(p.x,p.y,1.15)
@@ -1509,7 +1526,8 @@ function drawFrame(updateHud:boolean){
    c.restore()
   }
  }
- const hit=aimZone()
+ const hit=aimZone(infectedCone)
+ if(profile){performance.mark('rotline.infectedCone',{detail:{tick:w.t,yaw:shownInfectedYaw,aiming,angle,zoom:k,camera:{x:camera.x,y:camera.y},ids:drawnInfected,hover:hit?.uid??null}});if(performance.getEntriesByName('rotline.infectedCone').length>256)performance.clearMarks('rotline.infectedCone')}
  if(hit){
  const [x,y]=xy(hit.viewX,hit.viewY)
  const ax=x+hit.dx*zoom,ay=y+hit.dy*zoom
