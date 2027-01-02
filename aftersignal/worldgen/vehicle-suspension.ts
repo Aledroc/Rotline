@@ -8,6 +8,7 @@ import {streetsOf} from './transport.ts'
 import type {Scene,Position} from './scene.ts'
 import type {VehicleHandling} from './van-dynamics.ts'
 import {emit} from '../sound/events.ts'
+import {level} from '../characters/growth.ts'
 
 export type ShockMount={mounted:Record<WheelSlot,string>,generation:Record<WheelSlot,number>,min:number,wear:number}
 export const shockKey=(id:string)=>id+'/suspension-installed'
@@ -99,9 +100,13 @@ export function flushShockWear(s:Ledger,r:ShockMount|undefined,key:string){
  if(changed)touch(s,...changed);syncShockMin(s,r,key)
 }
 const clunks=new WeakMap<object,{distance:number,last:number}>()
-export function accumulateShockTravel(w:World,v:Position&{speed?:number},r:ShockMount|undefined,key:string,metres:number,rough:boolean,load:number){
+export function accumulateShockTravel(w:World,v:Position&{speed?:number},r:ShockMount|undefined,key:string,metres:number,rough:boolean,load:number,driver?:string){
  const s=w.store;if(!s||!r||!Number.isFinite(metres)||metres<=0)return
- r.wear+=metres*(rough?.005:.001)*(1+load);if(r.wear>=.1)flushShockWear(s,r,key)
+ // Direct drive callers already checked actual driver identity. A trained
+ // driver reduces only the cargo surcharge. A towed body has no driver
+ // argument, and base terrain wear/impacts/handling always stay identical.
+ const extra=load&&driver&&w.players[driver]&&level(w.players[driver],'driving')>=7?load*.25:load
+ r.wear+=metres*(rough?.005:.001)*(1+extra);if(r.wear>=.1)flushShockWear(s,r,key)
  if(!rough||r.min>=65||Math.abs(v.speed??0)<1.5){clunks.delete(v);return}
  let t=clunks.get(v);if(!t)clunks.set(v,t={distance:0,last:-Infinity});t.distance+=metres
  if(t.distance>=4&&w.t-t.last>=20){t.distance=0;t.last=w.t;emit(w,{x:v.x,y:v.y,level:v.level,track:v.track,t:w.t,type:'suspension',radius:8})}

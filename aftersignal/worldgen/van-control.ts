@@ -79,7 +79,7 @@ export function driveVan(w:World,id:string,d:Point&{resist?:boolean},tiles:Regio
  if(Math.abs(impact)>6)impactShocks(w,shocks,'van/installed',impact,frontSolid,rearSolid)
  impactTyreCorners(w,scene,tyreImpact)
  if(occupantLoss>6)impactOccupants(w,undefined,occupantLoss)
- const metres=Math.hypot(van.x-start.x,van.y-start.y);accumulateShockTravel(w,van,shocks,'van/installed',metres,rough,load);stressWornTyres(w,scene,van,metres);wearFlatHardware(w,van,metres)
+ const metres=Math.hypot(van.x-start.x,van.y-start.y);accumulateShockTravel(w,van,shocks,'van/installed',metres,rough,load,id);stressWornTyres(w,scene,van,metres);wearFlatHardware(w,van,metres)
 }
 function driverReady(w:World){return !liftedVehicle(w)&&!towFollower(w,'van')&&!(w.geo?batteryFailure(w):!w.fixed)&&vanHasFuel(w)&&!starterFailed(w)&&!vanHeatLocked(w)&&!electricalStalled(w)&&!oilFailure(w)&&!oilStalled(w)&&!vanFeedRead(w).feedFault&&!vanFeedStalled(w)}
 function takeDriver(w:World,id:string){
