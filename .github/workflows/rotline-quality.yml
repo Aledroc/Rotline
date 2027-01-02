@@ -1,7 +1,7 @@
 name: Rotline quality gate
 on:
   push:
-    branches: [gdd/worldgen]
+    branches: [q21-deck-spacing-native]
     paths:
       - 'aftersignal/**'
       - '.github/workflows/rotline-quality.yml'
@@ -9,7 +9,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: rotline-quality-gdd-worldgen
+  group: rotline-quality-q21-deck-spacing-native
   cancel-in-progress: true
 jobs:
   quality:
@@ -36,15 +36,25 @@ jobs:
           if ! probe; then npx playwright install-deps chromium; probe; fi
       - name: Scenario 1 - build
         run: npm run build
-      - name: Scenario 2 - exact UTF-8 native text bytes (paired fleet already measured in CI53207746723)
+      - name: Scenario 2 - exact current local real six-body bridge spacing and unchanged single/connector
         run: |
-          ROTLINE_OSM_ENDPOINT=off node --test tests/shared-utf8-frames.test.ts
-      - name: Scenario 3 - actual native UTF-8 text mixed transports, refresh and peer control
+          base="${RUNNER_TEMP}/rotline-deck-before"
+          git -C .. worktree add --detach "$base" c58a3d7b7882d9bf64669f4add3a026f2f74890a
+          ln -s "$PWD/node_modules" "$base/aftersignal/node_modules"
+          cp tests/infected-deck-spacing-fixture.ts "$base/aftersignal/tests/"
+          cp tools/profile-deck-spacing.mjs "$base/aftersignal/tools/"
+          (
+            cd "$base/aftersignal"
+            ROTLINE_OSM_ENDPOINT=off ROTLINE_DECK_VARIANT=before ROTLINE_DECK_REPORT="${RUNNER_TEMP}/deck-before.json" node tools/profile-deck-spacing.mjs
+          ) | tee "${RUNNER_TEMP}/rotline-profile-deck-before.log"
+          ROTLINE_OSM_ENDPOINT=off node --test tests/infected-deck-spacing.test.ts | tee "${RUNNER_TEMP}/rotline-profile-deck-guards.log"
+          ROTLINE_OSM_ENDPOINT=off ROTLINE_DECK_VARIANT=after ROTLINE_DECK_BEFORE="${RUNNER_TEMP}/deck-before.json" ROTLINE_DECK_REPORT="${RUNNER_TEMP}/deck-after.json" node tools/profile-deck-spacing.mjs | tee "${RUNNER_TEMP}/rotline-profile-deck-after.log"
+      - name: Scenario 3 - actual two native peer views six living infected on the genuine bridge
         run: |
           export WEBVIEW=$(node --input-type=module -e "import {chromium} from 'playwright'; console.log(chromium.executablePath())")
           test -x "$WEBVIEW"
           mkdir -p "${RUNNER_TEMP}/rotline-screens"
-          NODE_ENV=production ROTLINE_OSM_ENDPOINT=off ROTLINE_UTF8_FRAME=1 ROTLINE_COLUMN_VECTOR=1 ROTLINE_POSE_VECTOR=1 ROTLINE_PLAYTEST_LATENCY=150 MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-sparse-columns-browser.mjs | tee "${RUNNER_TEMP}/rotline-profile-utf8-browser.log"
+          NODE_ENV=production ROTLINE_OSM_ENDPOINT=off MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-deck-spacing-browser.mjs | tee "${RUNNER_TEMP}/rotline-profile-deck-native.log"
       - name: Preserve tracked development source for recovery
         run: git -C .. archive --format=zip --output="${RUNNER_TEMP}/rotline-source.zip" HEAD aftersignal AGENTS.md .agents/skills
       - uses: actions/upload-artifact@v4

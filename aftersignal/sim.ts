@@ -37,7 +37,7 @@ import {advanceGrasp,beginGrasp,clearGrasp,held,type Grasp} from './infected/gra
 import {falling,hitBody,type HitZone} from './infected/body.ts'
 import {populationDeath,populationStep,preparePopulation,type GroupGoal,type Population} from './infected/population.ts'
 import {search as searchLastSeen,reachedSound,searchHeard} from './infected/search.ts'
-import {crowdGrid,crowdHeading,type CrowdGrid} from './infected/crowd.ts'
+import {crowdGrid,crowdHeading,crowdDeckSpacing,type CrowdGrid} from './infected/crowd.ts'
 import {alertGroup} from './infected/alert.ts'
 import {advanceStair,cancelStair} from './infected/stairs.ts'
 import {soundRoute} from './infected/sound-route.ts'
@@ -963,12 +963,14 @@ export function tick(w:World,inputs:Map<string,Input>,detail?:SimDetail){
   const pathStart=detail?performance.now():0
   const heading=infectedDirection(w,z,q)
   if(heading){
-   // Build once, only when ordinary movement needs the local neighborhood.
-   // Physical window/stair/door routes, tracked lanes and single bodies retain
-   // the original heading; dynamic crowd spacing never changes their state.
+   // Build once per pass when either ordinary free movement or a real
+   // ongoing tracked bridge route can use a local neighborhood. Ground and
+   // all physical connector/door/window/stair paths keep their prior rules.
    const separate=w.geo&&w.mobs.length>1&&!z.track&&!followingDeckRoute(z)&&!passage?.point&&!(z.heard?.gate&&z.heard.until>w.t)
-   if(separate)crowd??=crowdGrid(w.mobs)
-   move(w,z,separate&&crowd?crowdHeading(w,crowd,z,heading):heading,pace(w,z,!!p))
+   const deck=w.geo&&w.mobs.length>1&&!!z.track&&followingDeckRoute(z)&&!passage?.point&&!(z.heard?.gate&&z.heard.until>w.t)
+   if(separate||deck)crowd??=crowdGrid(w.mobs)
+   const spacing=deck&&crowd?crowdDeckSpacing(w,crowd,z,heading):undefined
+   move(w,z,spacing?.heading??(separate&&crowd?crowdHeading(w,crowd,z,heading):heading),pace(w,z,!!p)*(spacing?.speed??1))
   }
   if(detail)detail.mobMove+=performance.now()-pathStart
   const stockStart=detail?performance.now():0
