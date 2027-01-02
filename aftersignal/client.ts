@@ -1262,7 +1262,7 @@ function drawFrame(updateHud:boolean){
   }
   const patient=v.stretcherPatient?w.players[v.stretcherPatient]:undefined,stretcher=hasStretcherPatient(v)?{occupied:true as const,...(patient?.vital.down&&!patient.vital.deceased?{patient:{look:patient.profile.look,clothing:patient.clothing}}:{})}:undefined
   if(roadContext?.car===v&&localRoadPose)localRoadPainted=true
-  vehicleActorArt.paint(c,localDepth,g=>paintRoadVehicle(g,vx,vy,k,angle,v.kind,{yaw,powered:roadRunning(v),condition:v.condition,bodyMudBand:v.bodyMudBand,cargoBlocked:v.cargoBlocked,rearFolded:!!v.rearFolded,cargoOpen:!!v.cargoOpen,serviceOpen:!!v.serviceOpen,wheelLooks:v.wheelLooks,radiatorFault:!!v.cooling?.radiatorFault,oilFilterFault:!!v.oil?.filterFault,windows:v.windows,frontGlass:v.frontGlass,rearGlass:v.rearGlass,headlights,openDoors:v.openDoors,steer:steerArt.look(v.id),occupants,stretcher}))
+  vehicleActorArt.paint(c,localDepth,g=>paintRoadVehicle(g,vx,vy,k,angle,v.kind,{yaw,powered:roadRunning(v),condition:v.condition,burned:v.burned,bodyMudBand:v.bodyMudBand,cargoBlocked:v.cargoBlocked,rearFolded:!!v.rearFolded,cargoOpen:!!v.cargoOpen,serviceOpen:!!v.serviceOpen,wheelLooks:v.wheelLooks,radiatorFault:!!v.cooling?.radiatorFault,oilFilterFault:!!v.oil?.filterFault,windows:v.windows,frontGlass:v.frontGlass,rearGlass:v.rearGlass,headlights,openDoors:v.openDoors,steer:steerArt.look(v.id),occupants,stretcher}))
   // Translucent steam is not part of the physical vehicle/body mask. Keep
   // the existing actual exterior clip and native depth queue in force.
   const steam=roadSteamAmount(v.cooling)

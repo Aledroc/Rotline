@@ -174,6 +174,7 @@ function boardingReason(w:World,id:string,v:RoadVehicle,seat:number|undefined){
  return seat===0?roadDriverStartReason(w,v):''
 }
 function roadDriverStartReason(w:World,v:RoadVehicle){
+ if(v.burned&&!v.condition)return 'Выгоревший кузов · двигатель не работает'
  if(!v.fuelMl)return 'Нет топлива'
  if(!v.condition)return 'Двигатель не работает'
  if(v.heatLocked)return 'Двигатель перегрет · дайте остыть'
@@ -368,6 +369,7 @@ export function restoreRoadVehicles(w:World,scene?:Scene){
   if(typeof v.id!=='string'||!new RegExp('^road/'+v.kind+'/[1-9][0-9]?$').test(v.id)||ids.has(v.id)||![v.x,v.y,v.yaw,v.speed,v.condition,v.fuelMl,v.revision].every(Number.isFinite)||!onMap(scene,v,radius(v))||v.level!==0||!Number.isSafeInteger(v.revision)||v.revision<0||!Number.isInteger(v.condition)||v.condition<0||v.condition>100||!Number.isInteger(v.fuelMl)||v.fuelMl<0||v.fuelMl>model.tank&&!permittedSurplus||v.fuelRemainder!==undefined&&(!Number.isFinite(v.fuelRemainder)||v.fuelRemainder<0||v.fuelRemainder>=1)||v.feedLocked!==undefined&&v.feedLocked!==true||v.electricalLocked!==undefined&&v.electricalLocked!==true||v.heatLocked!==undefined&&v.heatLocked!==true||v.oilLocked!==undefined&&v.oilLocked!==true||typeof v.driver!=='string'||typeof v.passenger!=='string'||rear>0&&(!Array.isArray(v.rearPassengers)||v.rearPassengers.length!==rear||!v.rearPassengers.every(id=>typeof id==='string'))||rear===0&&v.rearPassengers!==undefined)throw Error('Повреждён транспорт '+v.id)
   if(v.rearFolded&&v.rearPassengers?.some(Boolean))throw Error('Пассажиры в сложенном ряду '+v.id)
   if(!validFuelLine(v.fuelLine))throw Error('Некорректная топливная линия '+v.id)
+  if(v.burned!==undefined&&(v.burned!==true||!mappedClasses))throw Error('Некорректный след пожара '+v.id)
   if(!validBodyMud(v.bodyMud))throw Error('Некорректная грязь кузова '+v.id)
   if(w.store&&liftedVehicle(w,v)&&(roadCount(v)||Math.abs(v.speed)>.05))throw Error('Автомобиль на домкрате не может двигаться '+v.id)
   if(!validRoadDoorState(v))throw Error('Повреждены боковые двери '+v.id)
