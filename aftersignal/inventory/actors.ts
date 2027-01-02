@@ -79,7 +79,7 @@ export function refresh(w:World,id:string){
  const carry:Hero['carry']={massG:load(s,id)+(p.vital.crateGrip?.shareG??0),comfortG:capacityOf(p),
   hands:(p.vital.crateGrip?2:0)+held.reduce((n,v)=>n+pickupHands(v)-(mag&&v.id===p.gunId&&pickupHands(v)===2?1:0),cart?1:0)+Number(!!mag),packed:true}
  if(cart){carry.cart=true;carry.cartCondition=cart.durability}
- if(held[0])carry.held=held[0].definitionId
+ if(held[0]){carry.held=held[0].definitionId;if(carry.held==='home_05'&&held[0].contents.length)carry.heldCrateFilled=true}
  if(mag)carry.support=mag.definitionId
  if(p.gunId&&(!item(s,p.gunId)||rootOf(s,s.items[p.gunId]).owner!==id))delete p.gunId
  const heldGun=held.find(v=>definition(v.definitionId).tag==='ranged')

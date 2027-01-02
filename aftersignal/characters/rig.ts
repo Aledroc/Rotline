@@ -1,7 +1,8 @@
+import {paintNativeCrate,crateHeight,crateHalfWidth} from '../inventory/crate-art.ts'
 import {palette,type Look,type Clothing} from './catalog.ts'
 import {shapes} from './shapes.ts'
 export const directions=['Юг','Юго-восток','Восток','Северо-восток','Север','Северо-запад','Запад','Юго-запад']
-export type Pose={turn:number,time:number,step:number,walk:number,crouch:number,hold?:string,aim?:number,action?:number,push?:number,swing?:number,hurt?:number[],sick?:boolean,down?:boolean,activity?:'parts'|'work'|'office',vehicleSeat?:'driver'|'passenger',vehicleSteer?:-1|0|1,vehicleBelt?:-1|1}
+export type Pose={turn:number,time:number,step:number,walk:number,crouch:number,hold?:string,crateFilled?:true,aim?:number,action?:number,push?:number,swing?:number,hurt?:number[],sick?:boolean,down?:boolean,activity?:'parts'|'work'|'office',vehicleSeat?:'driver'|'passenger',vehicleSteer?:-1|0|1,vehicleBelt?:-1|1}
 export type Piece={id:string,x:number,y:number,rotation:number,sx:number,sy:number}
 type Joint={x:number,y:number}
 export const vertical=132
@@ -40,6 +41,16 @@ export function cameraTurn(yaw:number,camera:number,last?:number){
 
 const round=(v:number)=>Math.round(v*1000)/1000
 const tau=2*Math.PI
+// Same native isometric metre projection; a native world actor height is
+// 1.225*1.75 world pixels per metre. The crate rotates with the eight-way
+// body, its longer axis fore/aft for a natural one-hand side carry.
+const rigMetre=vertical/(1.225*1.75)
+export function heldCratePoint(turn:number,x:number,y:number,z=0){
+ const angle=turn*Math.PI/4,fx=Math.sin(angle),forward=Math.cos(angle)
+ return [rigMetre*Math.SQRT2*(fx*x+forward*y),rigMetre*(Math.SQRT1_2*(forward*x-fx*y)-z)]
+}
+export const heldCrateGrip=(turn:number,wrist:number)=>heldCratePoint(turn,-.08,-wrist*crateHalfWidth,crateHeight-.018)
+
 /** All lateral offsets use the actor's left/right sides. Only a local face or prop is flipped. */
 export function figure(a:Look,gear:Clothing,q:Pose){
  const result:Piece[]=[]
@@ -48,6 +59,7 @@ export function figure(a:Look,gear:Clothing,q:Pose){
  const gait=q.walk,step=q.step*tau,breath=Math.sin(q.time*tau/3.6),bend=q.crouch,high=hold?.startsWith('ranged_')
  const boxed=['power_05','auto_01','clinic_05'].includes(hold??'')
  const wrist=a.hand===0?-1:1
+ const soloCrate=hold==='home_05'&&!q.down&&!q.vehicleSeat&&!q.push&&!q.swing
  const seated=q.vehicleSeat,driving=seated==='driver'
  const far=side,near=-side
  const hipX=96+Math.sin(step)*gait*1.6-fx*bend*8
@@ -57,6 +69,12 @@ export function figure(a:Look,gear:Clothing,q:Pose){
  const bodyY=hipY+breath*.8+forward*lean*.32
  const bodyX=hipX+fx*lean
  const chestWidth=build*(.72+.28*depth)
+ // The physical catalogue uses one hand. Carry at the dominant hip and
+ // grip the inner long rim; the other hand retains its ordinary gait.
+ const crateSide=wrist*20*build,crateForward=12,crateFront=forward*crateForward-fx*crateSide>=0
+ const crateAnchor=soloCrate?{x:bodyX+forward*crateSide+fx*crateForward,y:bodyY+12-fx*crateSide*.35+forward*crateForward*.4}:undefined
+ const earlyNear=!!crateAnchor&&!crateFront&&wrist===near
+
  const wheel=driving?{x:bodyX+fx*19,y:bodyY-30+forward*5,sx:.38+.62*depth,sy:.80,rotation:(q.vehicleSteer??0)*.44*(forward<0?-1:1)}:undefined
  const shirt=gear.coat||gear.mid||gear.shirt
  const sleeves=shirt&&shirt!=='wear_01'
@@ -150,6 +168,7 @@ export function figure(a:Look,gear:Clothing,q:Pose){
   const lateral=j*(boxed?14:high?2.75:working?(activity==='parts'?15+gesture*3:12.5):18)*build
   let tx=bodyX+forward*lateral+fx*extend
   let ty=(bodyY-(thrust?15+thrust*18:boxed?11:high?29:working?10+gesture*2.5:use?12:0))-fx*lateral*.35+forward*extend*.4-Math.abs(sw)*5
+  if(crateAnchor&&j===wrist){const [x,y]=heldCrateGrip(turn,wrist);tx=crateAnchor.x+x;ty=crateAnchor.y+y}
   if(wheel){
    // Both hands are planted on the same rotated/projected steering ring.
    const gx=j*(forward<0?-1:1)*10.4*wheel.sx,gy=-4.4*wheel.sy,cs=Math.cos(wheel.rotation),sn=Math.sin(wheel.rotation)
@@ -200,9 +219,11 @@ export function figure(a:Look,gear:Clothing,q:Pose){
  leg(far);leg(near)
  if(front)rucksack()
  if(!front&&boxed)place('box',bodyX+fx*15,bodyY-9+forward*6,.68+depth*.32)
- const overlap=driving&&front||facing&&(boxed||high||hold&&far===wrist)
+ if(crateAnchor&&!crateFront)place('heldCrate',crateAnchor.x,crateAnchor.y)
+ const overlap=driving&&front||facing&&(boxed||high||hold&&far===wrist)&&(!crateAnchor||crateFront||far!==wrist)
  if(wheel&&!front)place('steeringWheel',wheel.x,wheel.y,wheel.sx,wheel.sy,wheel.rotation)
  if(!overlap)arm(far)
+ if(earlyNear)arm(near)
  place('hips',hipX,hipY,chestWidth)
  place('neck',bodyX,bodyY)
  const torso=(key:string,shift=0)=>place(key,hipX+forward*shift*build,bodyY-fx*shift*.24,chestWidth,1,rotated)
@@ -219,10 +240,11 @@ export function figure(a:Look,gear:Clothing,q:Pose){
  if(q.hurt?.includes(1))place('cut',hipX,bodyY-15)
  if(!front)rucksack()
  if(front&&boxed)place('box',bodyX+fx*15,bodyY-9+forward*6,.68+depth*.32)
+ if(crateAnchor&&crateFront)place('heldCrate',crateAnchor.x,crateAnchor.y)
  head()
  if(wheel&&front)place('steeringWheel',wheel.x,wheel.y,wheel.sx,wheel.sy,wheel.rotation)
  if(overlap)arm(far)
- arm(near)
+ if(!earlyNear)arm(near)
  return result
 }
 
@@ -239,6 +261,11 @@ export function paintPerson(c:CanvasRenderingContext2D,x:number,y:number,height:
   c.translate(part.x,part.y)
   if(part.rotation)c.rotate(part.rotation)
   c.scale(part.sx,part.sy)
+  if(part.id==='heldCrate'){
+   const project=(x:number,y:number,z=0)=>heldCratePoint(pose.turn,x,y,z)
+   paintNativeCrate(c,project,project,pose.crateFilled,false,1/Math.max(.05,k))
+   c.restore();continue
+  }
   for(const [color,d,border] of shapes[part.id]){
    let path=cache.get(d)
    if(!path){path=new Path2D(d);cache.set(d,path)}

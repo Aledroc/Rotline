@@ -1403,9 +1403,9 @@ function drawFrame(updateHud:boolean){
   const thrust=shove?Math.max(0,elapsed<=4?elapsed/4:1-(elapsed-4)/(shove.duration-4)):0
   const swing=actor.swing,phase=swing?Math.max(0,w.t-swing.start):0
   const swingPose=swing?Math.max(0,Math.min(1,phase/swing.windup,(swing.duration-phase)/Math.max(1,swing.duration-swing.windup))):0
-  const hold=thrust||carried?undefined:swing?.weaponDef??(actor.ammo?actor.carry.held?.startsWith('ranged_')?actor.carry.held:'ranged_01':actor.carry.held)
+  const hold=thrust||carried?undefined:swing?.weaponDef??(actor.carry.held==='home_05'?'home_05':actor.ammo?actor.carry.held?.startsWith('ranged_')?actor.carry.held:'ranged_01':actor.carry.held)
   const body=(g:CanvasRenderingContext2D)=>paintPerson(g,x,y,k*1.225*1.75,actor.profile.look,actor.clothing,{
-   turn,time:w.t*.05,step:m.step,walk:Math.min(1,m.pace/1.65),crouch:m.crouch,hold,
+   turn,time:w.t*.05,step:m.step,walk:Math.min(1,m.pace/1.65),crouch:m.crouch,hold,...(hold==='home_05'&&actor.carry.heldCrateFilled?{crateFilled:true as const}:{}),
    down:!!actor.vital.down,push:thrust,swing:swingPose,action:actor.job||actor.packing||actor.vital.job||carried?1:0,hurt:health.privacy()?[]:actor.body.flatMap((b,i)=>b.loss>0?[i]:[])
   })
   addVehicleActorMask(vehicleActorLayers,actor,x,y,k*1.05,body)
@@ -1419,6 +1419,7 @@ function drawFrame(updateHud:boolean){
    // Own actor retains the exact existing ghost/cutaway visibility. Only
    // other bodies behind actual opaque roofs are physically occluded.
    if(self)paint();else hidden=roofDepth.draw(c,actorRoofProjection(x,y,k,!!actor.vital.down),paint)
+   if(profile&&!hidden&&hold==='home_05'&&!actor.vital.down){if(performance.getEntriesByName('rotline.heldCrate').length>3000)performance.clearMarks('rotline.heldCrate');performance.mark('rotline.heldCrate',{detail:{key,turn,filled:!!actor.carry.heldCrateFilled,tick:w.t}})}
    if(!hidden&&actor.vital.down)label(x,y-k*1.45,'SOS · '+Math.ceil((actor.vital.down.until-w.t)/20)+' с','#ffc59f')
    else if(!hidden&&(!self||keys.has('AltLeft')))label(x,y-k*2.35,actor.profile.call,self?'#ffcc7c':'#a0ebd4')
   })
