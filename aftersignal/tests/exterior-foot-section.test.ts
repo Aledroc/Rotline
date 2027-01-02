@@ -5,6 +5,7 @@ import {footSection,footLayerObstructs,footReveal,sectionOccluder,sectionSurface
 import {projectionBounds,occupiedGhostSection} from '../district-cut.ts'
 import {surface,inShape,type Shape} from '../worldgen/shape.ts'
 import {around,type XY} from '../worldgen/spatial.ts'
+import {landingAnchor} from '../worldgen/landing.ts'
 import type {Scene,Position} from '../worldgen/scene.ts'
 import {camera,highSectionWorld,lowSectionWorld,ids} from './exterior-foot-section-fixture.ts'
 function actualLayers(scene:Scene,p:Position,k:number,quadrant:number){
@@ -17,7 +18,21 @@ function actualLayers(scene:Scene,p:Position,k:number,quadrant:number){
 }
 test('actual lower exterior mass for real old ghosts, opaque caps are only actual shared slab, ordinary opposite and parked presence',()=>{
  const low=lowSectionWorld(),p=low.world.players[ids[0]],rows=actualLayers(low.scene,p,35,0),cut=rows.filter(v=>v.cut)
- assert(cut.length,'real prior Vaduz parked scene contains an actual old broad ghost');assert(cut.some(v=>v.f.frontier-v.f.minimum<3),'actual small building obstruction, not only tower');assert(cut.some(v=>v.cut!.local||v.cut!.omitted>0))
+ assert(cut.length,'real prior Vaduz parked scene contains an actual old broad ghost');assert(cut.some(v=>v.cut!.local||v.cut!.omitted>0))
+ // The actual parked mud location's blocking family is taller than three
+ // floors. Verify the genuinely separate short-house case at an existing
+ // safe native approach rather than mislabeling the parked screenshot.
+ let short:{id:string,storeys:number,point:Position,angle:number,cut:ReturnType<typeof footSection>}|undefined
+ scan:for(const family of exteriorFamilies(low.scene,low.scene.map.header.bounds)){
+  const storeys=family.frontier-family.minimum+1;if(family.minimum!==0||storeys>3)continue
+  const ground=family.plans.find(p=>p.level===0&&p.usable),at=ground&&landingAnchor(low.scene,ground.id);if(!at)continue
+  for(const angle of [0,1,2,3]){
+   const project=camera(at,35,angle),signs={x:Math.sign(project(1,0)[1]-project(0,0)[1]),y:Math.sign(project(0,1)[1]-project(0,0)[1])},layers=family.plans.map(p=>exteriorLayer(low.scene,family,p,0))
+   const old=layers.some(l=>{const cover=(h:number)=>inShape({x:at.x+signs.x*h,y:at.y+signs.y*h},l.plan.shape);return cover(l.top)||(storeys>1&&(cover(l.base)||cover((l.base+l.top)/2)))})
+   const candidate=old?footSection(layers,at,0,signs):undefined;if(candidate){short={id:family.id,storeys,point:at,angle,cut:candidate};break scan}
+  }
+ }
+ assert(short?.cut&&short.storeys<=3,'actual distinct low OSM house, real legal approach and old ghost matched');assert(short.cut.local||short.cut.omitted>0)
  const high=highSectionWorld(),data=actualLayers(high.scene,high.anchor,21,0),towers=data.filter(v=>v.f.frontier-v.f.minimum+1===24&&v.cut?.omitted),before=JSON.stringify(towers.map(t=>t.f.plans))
  assert(towers.length,'same current actual 24-floor obstruction');for(const v of [...cut,...towers]){
   const f=v.cut!;assert(f.layers.length>0&&f.omitted===v.layers.length-f.layers.length);assert(f.layers.every(l=>l.plan.level<=f.cutAt));assert(f.layers.every(l=>v.layers.some(o=>o===l||o.plan===l.plan)))
@@ -26,7 +41,7 @@ test('actual lower exterior mass for real old ghosts, opaque caps are only actua
  }
  assert.equal(JSON.stringify(towers.map(t=>t.f.plans)),before,'no changes to actual tower geometry');const opposite=actualLayers(high.scene,high.anchor,21,2)
  assert(towers.some(v=>!opposite.find(o=>o.f.id===v.f.id)?.cut),'opposite real view does not cut same tower');assert(low.world.players[ids[1]]&&low.world.roadVehicles!.length===11&&low.world.roadVehicles!.every(v=>!v.driver),'genuine parked vehicles+peer remain')
- console.log('ROTLINE_Q13_ACTUAL_SECTION_GEOMETRY '+JSON.stringify({vaduz:cut.map(v=>({id:v.f.id,...pick(v.cut!)})),krasnodar:towers.map(v=>({id:v.f.id,...pick(v.cut!)})),unchangedMap:true}))
+ console.log('ROTLINE_Q13_ACTUAL_SECTION_GEOMETRY '+JSON.stringify({vaduz:cut.map(v=>({id:v.f.id,storeys:v.f.frontier-v.f.minimum+1,...pick(v.cut!)})),short:{id:short.id,storeys:short.storeys,point:short.point,angle:short.angle,...pick(short.cut)},krasnodar:towers.map(v=>({id:v.f.id,...pick(v.cut!)})),unchangedMap:true}))
 })
 function pick(c:NonNullable<ReturnType<typeof footSection>>){return {first:c.firstBlocked,cutAt:c.cutAt,local:c.local,kept:c.layers.length,omitted:c.omitted}}
 test('geometry guard: courtyard remains a hole, true lower/upper intersection and terrace, unsupported levels/no lower fail closed',()=>{
