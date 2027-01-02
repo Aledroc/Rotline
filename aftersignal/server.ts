@@ -87,7 +87,7 @@ const server=createServer(async (req,res)=>{
   }catch(error){console.error('Не загружены правила мира',error);res.writeHead(503).end()}
   return
  }
- if(url.pathname==='/region-preview'){
+ if(url.pathname==='/region-preview'||url.pathname==='/api/region-preview'){
   const key=url.searchParams.get('region')||''
   const spot=identify(key)
   if(!spot||!validPlace(key)){res.writeHead(404).end();return}

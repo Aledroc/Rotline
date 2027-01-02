@@ -51,7 +51,7 @@ export function globe(){
  let lastCity:CityView|undefined,automatic=''
  let adjacent:{key:string,point:LonLat,zoom:number,quarter:number,cityZoom:number}|undefined
  const failedAuto=new Set<string>()
- let entering=''
+ let entering='',downloadKey=''
  const fast=$('fastSpawn') as HTMLButtonElement
  function launch(){
   if(!pending||!dialog.open||accept.disabled)return
@@ -171,7 +171,9 @@ export function globe(){
   }
   if(data.header.kind==='osm'&&identify(pending)?.dynamic&&!next&&(!chosenLanding||point[1]!==data.header.lat||point[0]!==data.header.lon)){
    const target=projector(data.header).project({lat:point[1],lon:point[0]})
-   chosenLanding=undefined;let nearest=150
+   chosenLanding=chooseLanding(data,target)
+   if(chosenLanding?.id.startsWith('game/'))chosenLanding=undefined
+   let nearest=chosenLanding?0:150
    for(const v of data.landings){
     if(v.id.startsWith('game/'))continue
     const d=Math.hypot(target.x-v.near.x,target.y-v.near.y)
@@ -201,7 +203,7 @@ export function globe(){
   // Opt in only for dynamic real districts. The legacy direct GET still
   // works for operators and local known maps. Short 202 polls never start
   // another import for the same selected key/ticket.
-  const url='/region-preview?region='+encodeURIComponent(key)+(dynamic?(original?'&preview=':'&area=check&preview=')+newId():'')
+  let url='/region-preview?region='+encodeURIComponent(key)+(dynamic?(original?'&preview=':'&area=check&preview=')+newId():'')
   let released=false
   const release=()=>{if(dynamic&&!released){released=true;void fetch(url,{method:'DELETE',keepalive:true,cache:'no-store'}).catch(()=>{})}}
   if(dynamic)work.signal.addEventListener('abort',release,{once:true})
@@ -211,12 +213,24 @@ export function globe(){
    const timer=setTimeout(()=>{work.signal.removeEventListener('abort',abort);resolve()},ms)
    work.signal.addEventListener('abort',abort,{once:true})
   })
-  let downloading=false
+  let downloading=!original&&explicit&&downloadKey===key
+  const reportDownload=()=>{$('details').textContent='Сервер загружает район OpenFreeMap и готовит вход. Контуры OSM упрощены.'}
+  if(downloading)reportDownload()
+  let alternate=false
   try{
    for(;;){
-    const res=await fetch(url,{signal:work.signal,...(downloading?{method:'POST',headers:{'X-Rotline-Area':'download'}}:{}),...(dynamic?{cache:'no-store'}:{})})
+    const res=await fetch(url,{signal:work.signal,headers:{Accept:'application/json',...(downloading?{'X-Rotline-Area':'download'}:{})},...(downloading?{method:'POST'}:{}),...(dynamic?{cache:'no-store'}:{})})
+    if(!res.ok){const body=await res.json().catch(()=>({}));throw Error(typeof body.error==='string'?body.error:'Предпросмотр недоступен · HTTP '+res.status) }
+    const body=await res.json().catch(()=>{
+     if(work.signal.aborted)throw work.signal.reason
+     if(!alternate)return undefined
+     throw Error(res.headers.get('content-type')?.includes('html')?'Вместо карты сервер вернул страницу HTML. Проверьте адрес игрового сервера.':'Сервер вернул неполные данные карты. Повторите вход.')
+    })
+    // Some hosts serve the SPA shell on unrecognised routes. Retry once
+    // with the same ticket and method, never upgrade a browse to a download.
+    if(body===undefined){alternate=true;url='/api'+url;continue}
     if(dynamic&&res.status===202){
-     const state=await res.json().catch(()=>{throw Error('Не удалось прочитать статус подготовки OSM.')})
+     const state=body
      if(state?.status!=='queued'&&state?.status!=='building')throw Error('Сервер вернул неизвестный статус подготовки OSM.')
      if(seq!==request||pending!==key||!previews.current(work)||work.signal.aborted)return
      const waiting=state.status==='queued'
@@ -224,17 +238,17 @@ export function globe(){
      $('details').textContent=waiting?'Другой район уже загружается. Этот район 2 × 2 км начнётся автоматически, когда освободится очередь.':'Сервер получает или собирает реальные данные OpenStreetMap для района 2 × 2 км.'
      await pause(Math.max(1000,Math.min(3000,Number(state.retryMs)||previewPollMs)));continue
     }
-    if(!res.ok){const body=await res.json().catch(()=>({}));throw Error(typeof body.error==='string'?body.error:'Предпросмотр недоступен.') }
-    const data:LandingPreview=await res.json().catch(()=>{throw Error('Не удалось прочитать карту.')})
+    const data:LandingPreview=body
     if(data&&typeof data==='object'&&'download' in data&&data.download===true&&!downloading){
      if(seq!==request||pending!==key||!dialog.open||work.signal.aborted)return
      if(entering===key||explicit){
       downloading=true
-      $('details').textContent='Загружаем векторную карту OpenFreeMap для игры без сети. Контуры OSM упрощены.'
+      reportDownload()
       continue
      }
      $('details').textContent='OpenFreeMap · район 2 × 2 км. Упрощённые контуры OSM сохранятся на сервере.'
      $('mapHelp').textContent='Можно войти сразу или сначала выбрать здание.'
+     downloadKey=key
      fast.textContent='Скачать район и войти →'
      accept.textContent='Выбрать район →'
      $('zoomDistrict').hidden=false
@@ -253,7 +267,7 @@ export function globe(){
    if(identify(key)?.dynamic){
     accept.disabled=true;accept.textContent='Выбрать район →'
     $('details').textContent='Карта OSM недоступна. '+$('mapHelp').textContent
-    $('details').textContent+=downloading?'\nМожно запросить исходные данные через Overpass.':'\nПопробуйте соседнюю точку или готовый снимок.'
+    $('details').textContent+=downloading?'\nМожно запросить исходные данные через Overpass.':'\nПовторите вход в выбранной точке.'
     $('retryDistrict').textContent=downloading?'Запросить исходные данные OSM':'Повторить загрузку OSM'
     recovery(true)
    }
@@ -285,6 +299,7 @@ export function globe(){
   else $('pinlist').before(snapshots)
  }
  function clear(keepCity=false){
+  downloadKey=''
   request++;cancelPreview();automatic=''
   if(!keepCity){city.hide();lastCity=undefined;adjacent=undefined}
   $('zoomDistrict').textContent=keepCity?'Загрузить выбранный район 2 × 2 км':'Приблизить район до домов'
