@@ -15,7 +15,7 @@ import {roadWheelPart} from '../worldgen/road-wheels.ts'
 import {wheelSlots} from '../worldgen/van-wheels.ts'
 import {tyrePressure} from '../worldgen/tyre-pressure-state.ts'
 import {roadDoorPoint,boardRoad,leaveRoad,parkRoad} from '../worldgen/road-control.ts'
-import {roadRunning} from '../worldgen/road-vehicle-state.ts'
+import {roadRunning,type RoadVehicle} from '../worldgen/road-vehicle-state.ts'
 import {setRoadServicePanel} from '../inventory/road-service-panel.ts'
 import {roadElectricalServiceView,serviceRoadElectrical} from '../inventory/road-electrical-service.ts'
 import {removeRoadFrontGlass} from '../inventory/road-front-glass-service.ts'
@@ -30,7 +30,7 @@ test('Two genuinely bundled mapped districts: only fresh ordinary mounted parts 
  const seen=new Set<string>(),records:unknown[]=[];let story=0
  for(const key of stockRegions){const {w,scene}=freshStock(key),s=w.store!,old=district(key,scene),before=old.store!,fleet=w.roadVehicles!,ordinary=fleet.filter(v=>v.id!==w.campaign.convoy?.vehicle),starter=ordinary.find(v=>v.id.endsWith('/1'))??ordinary[0];assert.ok(starter&&old.roadVehicles?.length===fleet.length)
   assert.deepEqual(s.roadLocks,before.roadLocks,'independent existing exact key/lock identities');assert.deepEqual(s.equipment,before.equipment,'ordinary road generation cannot alter original van');assert.deepEqual(s.van,before.van)
-  for(const v of fleet){const prior=old.roadVehicles!.find(p=>p.id===v.id)!;assert.ok(prior&&prior.x===v.x&&prior.y===v.y&&prior.yaw===v.yaw,'same legal native poses and identities');for(const k of roadServiceSlots)assert.equal(roadElectricalPart(s,v,k)!.id,roadElectricalPart(before,prior,k)!.id);assert.deepEqual(s.roadElectrical![v.id],before.roadElectrical![v.id]);assert.equal(s.roadFrontGlass![v.id].part,before.roadFrontGlass![v.id].part)
+  for(const v of fleet){const prior:RoadVehicle=old.roadVehicles!.find(p=>p.id===v.id)!;assert.ok(prior&&prior.x===v.x&&prior.y===v.y&&prior.yaw===v.yaw,'same legal native poses and identities');for(const k of roadServiceSlots)assert.equal(roadElectricalPart(s,v,k)!.id,roadElectricalPart(before,prior,k)!.id);assert.deepEqual(s.roadElectrical![v.id],before.roadElectrical![v.id]);assert.equal(s.roadFrontGlass![v.id].part,before.roadFrontGlass![v.id].part)
    if(v.id===w.campaign.convoy?.vehicle){story++;assert.ok(!v.burned&&v.fuelMl===prior.fuelMl&&v.condition===prior.condition&&roadStartupReason(w,v)===''&&roadOilFailure(w,v)===undefined);assert.equal(w.campaign.convoy.rows.length,6);assert.ok(w.campaign.convoy.rows.every(r=>s.items[r.crate].contents.includes(r.payload)));continue}
    const draw=roadStockDraw(w.geo!.seed,v.id),bucket=v===starter?'starter':roadStockBucket(draw);seen.add(bucket);const physical=actualStartupFaults(w,v);records.push({key,id:v.id,draw,bucket,physical,condition:v.condition,engine:s.roadOil![v.id].engine,fuel:v.fuelMl,wheels:s.roadWheels![v.id].looks})
    if(bucket==='starter'||bucket==='ready'){assert.equal(v.condition,prior.condition);assert.equal(v.fuelMl,prior.fuelMl);assert.deepEqual(physical,[]);assert.ok(!v.burned)}

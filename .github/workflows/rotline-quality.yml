@@ -15,7 +15,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 2
+          fetch-depth: 4
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
@@ -30,7 +30,7 @@ jobs:
         run: |
           set -o pipefail
           node --test tests/road-stock.test.ts tests/road-electrical.test.ts
-          git -C .. show HEAD^:aftersignal/worldgen/vehicle-art.ts > worldgen/vehicle-art-baseline-stock.ts
+          git -C .. show 6e6435364999d27d977ccd55b731bbf18ba06015:aftersignal/worldgen/vehicle-art.ts > worldgen/vehicle-art-baseline-stock.ts
           node tools/test-road-stock-art.mjs
           rm worldgen/vehicle-art-baseline-stock.ts
       - name: Scenario 3 - real native generated startup repair/drive, same physical burned vehicle and restart

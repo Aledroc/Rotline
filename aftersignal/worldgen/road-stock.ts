@@ -19,7 +19,9 @@ import {setTyrePressure} from './tyre-pressure-state.ts'
  * probabilities; a finite district need not contain every category. */
 export const roadStockBucket=(draw:number)=>draw<12?'ready':draw<40?'simple':draw<75?'repair':draw<95?'donor':'burned'
 export const roadStockDraw=(seed:string,id:string)=>Math.floor(stream(seed,'road-condition',id)()*100)
-const simpleFaults=['fuel','starter','charge'] as const
+// A simple ordinary fault is genuinely serviceable at the parked car;
+// portable road refuelling is not yet a native action.
+const simpleFaults=['starter','charge'] as const
 const repairFaults=['fuel','charge','starter','plugs','pump','oil'] as const
 export type RoadStockFault=typeof repairFaults[number]
 export function roadStockFaults(seed:string,id:string,category:'simple'|'repair'):RoadStockFault[]{
