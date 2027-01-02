@@ -10,19 +10,21 @@ import {children,rootOf,touch,verify} from '../inventory/ledger.ts'
 import {draw,profileOf,type Pick} from '../inventory/profiles.ts'
 import {traversable,type Plan,type Position} from '../worldgen/scene.ts'
 import type {Fixture,Interior} from '../interiors/model.ts'
-/** Actual existing archived Vaduz clinical fixture; no geometry alteration,
+/** Actual existing archived Schellenberg small hospital fixture; no geometry alteration,
  * no new stock tables. A deterministic isolated test seed chooses a real
  * already-defined first shelf lot. The existing physical key is retrieved
  * from its generated source before the test starts. */
 export function pharmacyFridgeFixture(ids:string[]){
- const scene=buildScene('osm-47.141,9.521~map'),world=district(scene.map.header.id,scene),s=world.store!
+ const scene=buildScene('osm-47.231,9.546~map'),world=district(scene.map.header.id,scene),s=world.store!
  // Residual cold naturally elapsed before the players arrived. The existing
  // unopened shelf will be materialized once, on actual access.
  world.t=7000;world.mobs=[]
- const preferred=scene.plans.get('osm/way/408835086@0/0/0')
+ const preferred=scene.plans.get('osm/way/979391060@0/0/0')
  const clinics=new Set(['clinic','hospital','pharmacy','doctors']),candidates=[...(preferred?[preferred]:[]),...scene.plans.values()].filter((p,i,all)=>p.level===0&&p.usable&&p.id!==world.sites[0].plan&&(p===preferred||clinics.has(p.uses[0]?.kind??p.kind)||clinics.has(p.kind))&&all.indexOf(p)===i).slice(0,32)
+ const diagnostics:unknown[]=[]
  let found:{plan:Plan,f:Interior,fridge:Fixture,donor:Fixture,peer:Position}|undefined
  for(const plan of candidates){const f=floorOf(scene,plan);if(!f)continue
+  diagnostics.push({id:plan.id,area:plan.area,small:f.program.small,pharmacy:f.fixtures.filter(v=>v.kind==='pharmacy').map(v=>({id:v.id,key:!!v.key,binding:v.binding,actualDonor:f.fixtures.some(d=>d.grants===v.key&&!!v.key)}))})
   for(const fridge of f.fixtures.filter(v=>v.kind==='pharmacy'&&!v.binding&&v.key&&profileOf(f,v)==='cold_store')){
    const donor=f.fixtures.find(v=>v.grants===fridge.key&&!v.binding&&!v.key)
    if(!donor||!traversable(scene,world,donor.stand,donor.stand,'walk')||!nearbyFixtures(world,donor.stand).includes(donor)||!traversable(scene,world,fridge.stand,fridge.stand,'walk')||!nearbyFixtures(world,fridge.stand).includes(fridge))continue
@@ -30,7 +32,7 @@ export function pharmacyFridgeFixture(ids:string[]){
    if(peer){found={plan,f,fridge,donor,peer};break}
   }if(found)break
  }
- assert.ok(found,'actual existing reachable keyed pharmacy refrigerator and generated key source');const {plan,f,fridge,donor,peer}=found
+ assert.ok(found,'actual existing reachable keyed pharmacy refrigerator and generated key source '+JSON.stringify(diagnostics));const {plan,f,fridge,donor,peer}=found
  const [owner,partner]=ids;world.players[owner]=spawnHero(world,'mechanic',0);world.players[partner]=spawnHero(world,'medic',1);readyActor(world,owner);readyActor(world,partner)
  Object.assign(world.players[owner],donor.stand);Object.assign(world.players[partner],peer)
  const ctx=fixtureStockContext(world,f,fridge);let seed='',expected:Pick[]=[]
