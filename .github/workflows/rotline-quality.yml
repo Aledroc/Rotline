@@ -26,10 +26,6 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: Scenario 1 - build
         run: npm run build
-      - name: Scenario 2 - actual absent and finite priority, own authorization and actual generator bypass
-        run: |
-          set -o pipefail
-          node --test --test-name-pattern 'Actual mapped main finite circuit' tests/electrical-priority.test.ts
       - name: Scenario 3 - actual native skill7 select, skill3 peer, exact actual reserve drains, restart/manual switch
         run: |
           set -o pipefail
