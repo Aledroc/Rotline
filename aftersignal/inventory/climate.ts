@@ -35,6 +35,11 @@ function chill(w:World,v:Thing){
 export function closeCase(w:World,v:Thing){
  if(v.definitionId!=='clinic_05')return 'INCOMPATIBLE'
  v.sealed=!v.sealed
+ // Inventory completion already decays through this exact latch tick
+ // before changing the lid. Starting the next interval here prevents
+ // the old open interval from draining the finite ordinary cold cell.
+ // The campaign sample still follows its own w.cold clock.
+ if(v.bound!=='lamp')v.cooled=w.t
  touch(w.store!,v)
  return ''
 }
