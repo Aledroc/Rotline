@@ -1,3 +1,4 @@
+import {validatePowerPriority} from './inventory/power-priority.ts'
 import {validateTippedTables} from './interiors/table-work.ts'
 import {validateBicycle} from './worldgen/bicycle-control.ts'
 import {validateConvoy} from './community/convoy.ts'
@@ -181,7 +182,8 @@ if(scene){
  if(w.geo!.calendarStart!==undefined&&(!validCalendarStart(w.geo!.calendarStart)||scene.map.header.terrain==='training'))throw Error('Повреждена дата игрового календаря')
  if(w.geo!.climateProfile!==undefined&&(!validCalendarStart(w.geo!.calendarStart)||!matchesClimateProfile(w.geo!.climateProfile,scene.map.header)))throw Error('Повреждён профиль игрового климата')
  scene=bindScene(w,scene)
- for(const patch of Object.values(w.geo!.changes)){
+ for(const [id,patch] of Object.entries(w.geo!.changes)){
+  validatePowerPriority(w,scene,id,patch)
   if(patch.windowBoards!==undefined&&(!Number.isInteger(patch.windowBoards)||patch.windowBoards<0||patch.windowBoards>80))throw Error('Повреждено укрепление окна')
   if(patch.stoveUntil!==undefined&&(!Number.isSafeInteger(patch.stoveUntil)||patch.stoveUntil<0||patch.stoveUntil>w.t+6000))throw Error('Повреждён срок работы кухонной печи')
  }

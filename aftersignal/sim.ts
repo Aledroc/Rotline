@@ -1,3 +1,4 @@
+import {circuitLoad,shedPower} from './inventory/power-priority.ts'
 import {ridingBicycle,type Bicycle} from './worldgen/bicycle-state.ts'
 import {prepareRoadStock} from './worldgen/road-stock.ts'
 import {bicycleInteraction,driveBicycle,spawnBicycle} from './worldgen/bicycle-control.ts'
@@ -178,7 +179,7 @@ export function move(w:World,p:Position,d:Point,speed:number,car=false,tiles?:Re
 }
 export const caseSpot=(w:World)=>sceneOf(w)?.map.case??({x:w.sites[4].x+3,y:w.sites[4].y})
 export const serviceSpot=(w:World)=>sceneOf(w)?.map.service??w.sites[4]
-export const loadWatts=(w:World)=>(w.fridge?48:0)+(w.radio?8:0)+(w.lamps?16:0)
+export const loadWatts=circuitLoad
 export const cooling=(w:World)=>w.power&&w.fridge&&w.charge>0
 export const ready=(w:World)=>cooling(w)&&w.radio
 export function target(w:World,id?:string){
@@ -720,6 +721,7 @@ export function tick(w:World,inputs:Map<string,Input>,detail?:SimDetail){
  const prepareStart=detail?performance.now():0,prepareRev=detail?w.store?.rev??0:0
  const supplied=w.geo&&w.store?.equipment.power_15?advanceGenerator(w,w.power?loadWatts(w):0):false
  if(w.power&&!supplied){
+ shedPower(w)
  w.charge-=loadWatts(w)/(3000*.9)
  if(w.charge<1e-8)w.charge=0
  }
