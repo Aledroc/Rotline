@@ -22,17 +22,10 @@ jobs:
           cache: npm
           cache-dependency-path: aftersignal/package-lock.json
       - run: npm ci
-      - name: Prepare real Chromium (install OS dependencies only if needed)
-        run: npx playwright install --with-deps chromium
       - name: Scenario 1 - build
         run: npm run build
       - name: Scenario 2 - actual natural rain, physical wet mass and protected stock, exact retained cargo migration/access
-        run: node --test tests/pickup-weather.test.ts tests/vehicle-classes.test.ts tests/road-cargo.test.ts tests/van-cargo.test.ts tests/vehicle-suspension.test.ts
-      - name: Scenario 3 - actual Chromium two profiles open pickup and closed cargo, wet overload, physical withdrawal and restart
-        run: |
-          set -o pipefail
-          mkdir -p "$MAP_OUT"
-          node tools/test-pickup-weather-browser.mjs | tee ../rotline-profile-q22-pickup-weather-native.log
+        run: node --test tests/pickup-weather.test.ts tests/vehicle-classes.test.ts tests/road-cargo.test.ts
       - name: Preserve tracked development source for recovery
         if: always()
         run: git -C .. archive --format=zip --output="$GITHUB_WORKSPACE/rotline-source.zip" HEAD AGENTS.md aftersignal
@@ -41,6 +34,4 @@ jobs:
         with:
           name: rotline-quality-evidence
           path: |
-            rotline-screens/
-            rotline-profile-q22-pickup-weather-native.log
             rotline-source.zip

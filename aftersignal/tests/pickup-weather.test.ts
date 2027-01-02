@@ -32,6 +32,7 @@ test('Actual natural rain wets direct exposed pickup stock independent of search
  const total=mass(s,root),raw=JSON.parse(JSON.stringify(w)),restored=restore(raw,w.region,scene),rs=restored.store!,rr=rs.roots[key]
  assert.equal(rs.items[coat.id].wet,coat.wet);assert.equal(mass(rs,rr),total);assert.deepEqual(rr.contents,f.originalContents);assert.equal(rr.legacyCargo,undefined);assert.ok(verify(rs));assert.ok(total>root.maxLoadG)
  const oldMarker=structuredClone(restored);oldMarker.store!.roots[key].legacyCargo=true;assert.ok(verify(oldMarker.store!));const clearMarker=restore(oldMarker,w.region,scene);assert.equal(clearMarker.store!.roots[key].legacyCargo,undefined);assert.equal(mass(clearMarker.store!,clearMarker.store!.roots[key]),total);
+ const detached=structuredClone(restored),det=detached.store!,actual=det.roots[key],fakeId='road/pickup/99/cargo';det.roots[fakeId]={...actual,id:fakeId,contents:[...actual.contents]};actual.contents=[];for(const id of det.roots[fakeId].contents)det.items[id].parent=fakeId;assert.ok(verify(det),'pure ledger has no vehicle roster, world restore must check it');assert.throws(()=>restore(detached,w.region,scene),/Повреждён прежний груз/);
  const bad=structuredClone(restored);issue(bad.store!,bad.store!.roots[key],'salvage_11');assert.throws(()=>verify(bad.store!),/Нарушена вместимость/)
  const before=JSON.stringify(s);assert.equal(move(s,deposit,root).code,'TOO_HEAVY');assert.equal(move(s,deposit,bag).code,'TOO_HEAVY');assert.equal(JSON.stringify(s),before)
  // One outward ml preserves the still overloaded existing source; reverse
@@ -42,7 +43,7 @@ test('Actual natural rain wets direct exposed pickup stock independent of search
  // interval dries only the remaining actually exposed items, no offline gap.
  const dry=restore(raw,w.region,scene),ds=dry.store!,dcoat=ds.items[coat2.id],dryBefore=dcoat.wet;dry.t=naturalPickupWeather(dry,false,w.t+1000);for(const id of [owner,peer])dry.players[id].online=true
  for(let i=0;i<120;i++)tick(dry,input);close(dcoat.wet,Math.max(0,dryBefore-2*100/3000));assert.equal(ds.items[nested.id].wet,0);assert.equal(ds.items[protectedCoat.id].wet,0);assert.ok(verify(ds))
- console.log('ROTLINE_ACTUAL_PICKUP_WET '+JSON.stringify({vehicle:v.id,protectedVehicle:f.closed.id,actualNaturalRain:conditions(w).rain,initialDryG:f.dryMass,firstWetG:firstMass,wetG:total,wetPct:wet,protectedNested:0,protectedClosed:0,realSameIds:true,searchIndependent:true,private:true,overloadPersisted:true,strictDirectNestedDeposit:true,strictPour:true,oldDryMarkerClears:true,actualOutwardCoat:coat.id,fitAndDeposit:true,dryAt:dry.t,dryBefore,dryAfter:dcoat.wet,restart:true}))
+ console.log('ROTLINE_ACTUAL_PICKUP_WET '+JSON.stringify({vehicle:v.id,protectedVehicle:f.closed.id,actualNaturalRain:conditions(w).rain,initialDryG:f.dryMass,firstWetG:firstMass,wetG:total,wetPct:wet,protectedNested:0,protectedClosed:0,realSameIds:true,searchIndependent:true,private:true,overloadPersisted:true,strictDirectNestedDeposit:true,strictPour:true,oldDryMarkerClears:true,detachedWetRootRejected:true,actualOutwardCoat:coat.id,fitAndDeposit:true,dryAt:dry.t,dryBefore,dryAfter:dcoat.wet,restart:true}))
 })
 test('Actual indexed roof and road-deck exclusions, no new weather while unknown/frozen or across a simulation gap',()=>{
  const f=pickupWeatherFixture(['owner','peer']),{world:w,scene,v,coat}=f
