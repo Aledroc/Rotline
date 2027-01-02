@@ -11,7 +11,7 @@ type Pair=[number,number]
 type Motion={x:number,y:number,level:number,yaw:number,travel:number,speed:number,seed:number,t:number}
 type Outfit='civilian'|'shopper'|'medical'|'patient'|'technician'|'officer'|'visitor'
 type Shape={form:Form,outfit:Outfit,coat:string,edge:string,pants:string,detail:number,build:number,scar:number}
-type Pose={shape:Shape,dir:number,phase:number,gait:number,ground:number,reach:number,call:boolean,attack:boolean,wound:number,private:boolean}
+type Pose={shape:Shape,dir:number,phase:number,gait:number,ground:number,reach:number,call:boolean,attack:boolean,wound:number,private:boolean,windup?:boolean}
 type Joint={hip:Pair,chest:Pair,head:Pair,shoulder:Pair[],elbow:Pair[],hand:Pair[],knee:Pair[],foot:Pair[],side:number,sideScale:number,depth:number,forward:number}
 type Surface=CanvasRenderingContext2D|OffscreenCanvasRenderingContext2D
 const TAU=Math.PI*2,ink='#1b282c',skin='#b3aa8d',shadowSkin='#7b806b',hair='#443e39'
@@ -70,16 +70,20 @@ function pose(m:Mob,v:Motion,t:number,camera:number,privacy:boolean):Pose{
  const reach=m.grab?3:elapsed<0?m.bashing?2:0:elapsed<7?1:elapsed<13?3:elapsed<20?2:0
  const level=(d:number)=>d>=45?2:d>0?1:0
  const wound=level(m.arms?.[0]??0)+3*level(m.arms?.[1]??0)+9*level(m.legs?.[0]??0)+27*level(m.legs?.[1]??0)
- return {shape,dir,phase,gait,ground,reach,call:!!m.callAt,attack:!!m.bashing||elapsed>=0&&elapsed<13,wound,private:privacy}
+ const windup=m.form==='fresh'&&shape.form==='fresh'&&typeof m.rushWindupUntil==='number'&&m.rushWindupUntil>t&&!rush&&ground===0&&!reach&&!m.callAt&&elapsed<0&&!m.bashing
+ const p:Pose={shape,dir,phase,gait,ground,reach,call:!!m.callAt,attack:!!m.bashing||elapsed>=0&&elapsed<13,wound,private:privacy};if(windup)p.windup=true;return p
 }
 function joints(p:Pose):Joint{
  const a=p.dir*Math.PI/4,s=Math.sin(a),d=Math.cos(a),ground=p.ground/4,limp=p.shape.form==='limping',heavy=p.shape.form==='heavy',fresh=p.shape.form==='fresh',caller=p.shape.form==='caller'
  const step=Math.sin(p.phase*Math.PI/4)*(p.gait?1:0),swing=step*(p.gait===2?5:3)
  const sway=(limp?1.1:.55)*step,bob=Math.abs(step)*(p.gait===2?1.6:.8)
  const hip:Pair=[sway-s*5*ground,-17.5+12*ground-bob]
- const lean=(heavy?2.45:limp?3.1:fresh?4.3:caller?1.5:2.05)+(p.gait===2?2.45:0)+ground*8+p.reach*.5
+ const warning=p.windup===true&&fresh&&ground===0&&p.reach===0&&!p.call&&!p.attack
+ const lean0=(heavy?2.45:limp?3.1:fresh?4.3:caller?1.5:2.05)+(p.gait===2?2.45:0)+ground*8+p.reach*.5
+ const lean=warning?lean0+.9:lean0
  const chest:Pair=[hip[0]+s*lean,hip[1]-10.5+(heavy?1.5:0)+ground*6+d*ground*1.6]
  const head:Pair=[chest[0]+s*(1.8+ground*4),chest[1]-8+(p.call?-1:0)+ground*4+d*ground*1.6]
+ if(warning)head[1]+=.9 // tuck head between raised shoulders before the real burst
  const shoulder:Pair[]=[],elbow:Pair[]=[],hand:Pair[]=[],knee:Pair[]=[],foot:Pair[]=[]
  for(let i=0;i<2;i++){
   const h=i?-1:1,sd=h*d,fo=d*step,hipSide=h*3.1
@@ -90,6 +94,9 @@ function joints(p:Pose):Joint{
   const armReach=2.3+p.reach*2.7+(p.gait===2?2:0)+(fresh?1.7:caller?.8:0),back=p.reach?0:swing*h
   const el:Pair=[sh[0]+sd*1.8+s*(armReach*.48-back*.45),sh[1]+6.2-Math.abs(back)*.3-ground*.9+d*armReach*.18]
   const ha:Pair=[el[0]+s*(armReach-back)+sd*.45,el[1]+4.3-p.reach*1.7-(p.call?3:0)+d*armReach*.20+ground*1.2]
+  // One discrete anticipatory pose, not a new loop/ring or wider sprite.
+  // Severe arm overrides below still own its actual slack relative to shoulder.
+  if(warning){sh[1]-=2.2;el[1]-=3;ha[1]-=3.8;el[0]+=s*.2;ha[0]+=s*.5}
   // A severe limb is disabled by the already-authoritative damage model
   // (45), not severed. Preserve the opposite joint and healthy ink exactly.
   // The disabled leg trails low through the actual fall and prone crawl;
@@ -290,7 +297,7 @@ export function infectedRenderer(reuseActiveTiles=true,diagnose=false,canonicalP
  }
  function tile(p:Pose){
   const sh=p.shape,phase=canonicalPhase&&p.gait?(phaseClasses[p.phase]??p.phase):p.phase
-  const key=[sh.form,sh.outfit,sh.coat,sh.scar,p.dir,phase,p.gait,p.ground,p.reach,+p.call,+p.attack,p.wound,+(p.private&&p.wound>0)].join('|')
+  const key=[sh.form,sh.outfit,sh.coat,sh.scar,p.dir,phase,p.gait,p.ground,p.reach,+p.call,+p.attack,p.wound,+(p.private&&p.wound>0)].join('|')+(p.windup?'|windup':'')
   let b=frames.get(key)
   if(b){if(diagnose&&b.phase!==p.phase)phaseAliasHits++;return b}
   if(diagnose)activeMisses++
@@ -327,7 +334,7 @@ export function infectedRenderer(reuseActiveTiles=true,diagnose=false,canonicalP
   c.restore()
  }
  function paint(c:CanvasRenderingContext2D,m:Mob,x:number,y:number,k:number,t:number,camera:number,privacy:boolean){
-  const p=get(m,t,camera,privacy);if(p){if(diagnose)activePaints++;paintPose(c,p,x,y,k)}
+  const p=get(m,t,camera,privacy);if(p){if(diagnose)activePaints++;paintPose(c,p,x,y,k);if(diagnose&&p.windup){performance.mark('rotline.freshWindup',{detail:{uid:m.uid,tick:t,dir:p.dir}});if(performance.getEntriesByName('rotline.freshWindup').length>512)performance.clearMarks('rotline.freshWindup')}}
  }
  /** Exact same native active body tile. For a proven earlier foreground
   * actor, erase only its actual silhouette from a temporary vehicle layer;
@@ -489,4 +496,45 @@ export function proveNativeLimbPose(previousUncropped:(p:Pose)=>Uint8ClampedArra
   variant++
  }
  return {arms,legs,phasePairs,pixels,inheritedEdges,outsidePixels,noNewOutsideInk:true,healthyOpposite:true}
+}
+
+/** Focused actual native ink proof for the one fresh warning pose. No raster
+ * capacity/geometry expansion and no new clipping at the old bitmap edge. */
+export function proveNativeFreshWindup(){
+ const outfits:Mob['origin'][]=['resident','shopper','medical','patient','technician','officer','visitor'],margin=16,width=(cell+2*margin)*density
+ const canvases=[new OffscreenCanvas(width,width),new OffscreenCanvas(width,width)].map(c=>c.getContext('2d',{willReadFrequently:true})!)
+ const same=(a:Pair,b:Pair)=>Math.abs(a[0]-b[0])<1e-8&&Math.abs(a[1]-b[1])<1e-8
+ const relative=(a:Pair,b:Pair):Pair=>[a[0]-b[0],a[1]-b[1]]
+ const raster=(p:Pose,i:number)=>{const c=canvases[i];c.reset();c.scale(density,density);c.translate(pivotX+margin,pivotY+margin);c.lineJoin='round';c.lineCap='round';inkBody(c,p,joints(p));return c.getImageData(0,0,width,width).data}
+ const shape=(i:number)=>kit({form:'fresh',appearanceForm:'fresh',origin:outfits[i%outfits.length],x:0,y:0,hp:100,cool:0},i%2)
+ let cases=0,raised=0,disabled=0,changedPixels=0,outsidePixels=0,phasePairs=0
+ const lo=margin*density,hi=(margin+cell)*density
+ for(let dir=0;dir<8;dir++)for(const phase of [0,1,2,6])for(const wound of [0,2,6]){
+  const p:Pose={shape:shape(cases),dir,phase,gait:1,ground:0,reach:0,call:false,attack:false,wound,private:!!(cases%2)},warn={...p,windup:true}
+  const a=joints(p),b=joints(warn)
+  for(const i of [0,1]){
+   if(Math.abs(b.shoulder[i][1]-a.shoulder[i][1]+2.2)>1e-8||!same(a.knee[i],b.knee[i])||!same(a.foot[i],b.foot[i]))throw Error('fresh warning must raise actual shoulders without moving legs')
+   raised++
+   if(Math.floor(wound/(i?3:1))%3===2){
+    if(!same(relative(a.elbow[i],a.shoulder[i]),relative(b.elbow[i],b.shoulder[i]))||!same(relative(a.hand[i],a.shoulder[i]),relative(b.hand[i],b.shoulder[i])))throw Error('fresh warning must not activate disabled arm')
+    disabled++
+   }
+  }
+  if(Math.abs(b.head[1]-a.head[1]-.9)>1e-8)throw Error('actual tuck')
+  const before=raster(p,0),after=raster(warn,1);let difference=0
+  for(let y=0;y<width;y++)for(let x=0;x<width;x++){
+   const k=(y*width+x)*4
+   if(x<lo||x>=hi||y<lo||y>=hi){if(after[k+3]>before[k+3])throw Error('new fresh warning ink outside existing tile');outsidePixels++}
+   if(before[k]!==after[k]||before[k+1]!==after[k+1]||before[k+2]!==after[k+2]||before[k+3]!==after[k+3])difference++
+  }
+  if(!difference)throw Error('fresh warning has no visible native difference')
+  changedPixels+=difference;cases++
+ }
+ for(let dir=0;dir<8;dir++)for(const [a,b] of [[0,4],[1,3],[5,7]]){
+  const p:Pose={shape:shape(dir),dir,phase:a,gait:1,ground:0,reach:0,call:false,attack:false,wound:dir%3===1?2:dir%3===2?6:0,private:!!(dir%2),windup:true}
+  const x=raster(p,0),y=raster({...p,phase:b},1)
+  for(let i=0;i<x.length;i++)if(x[i]!==y[i])throw Error('fresh warning exact phase alias')
+  phasePairs++
+ }
+ return {cases,raised,disabled,changedPixels,outsidePixels,phasePairs,existingTileExact:true}
 }

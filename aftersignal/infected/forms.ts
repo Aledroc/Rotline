@@ -8,14 +8,44 @@ export function chooseForm(seed:string,id:string):Form{
  const r=stream(seed,'infected-form',id)()
  return r<.56?'ordinary':r<.70?'fresh':r<.82?'limping':r<.90?'heavy':r<.96?'crawling':'caller'
 }
-/** Rush has a three-second active window and a five-second recovery. */
-export function pace(w:World,m:Mob,chasing:boolean){
+/** Pending fresh warning is a real contiguous chase, not an old memory.
+ * A mob decision pass takes the previous receipt before any early return;
+ * only a subsequent actual eligible movement can publish a new receipt. */
+export function cancelRushWindup(m:Mob){
+ if(m.rushWindupUntil!==undefined)delete m.rushWindupUntil
+ if(m.rushWindupTick!==undefined)delete m.rushWindupTick
+}
+export function takeRushWindup(w:World,m:Mob):number|undefined{
+ const until=m.rushWindupUntil,seen=m.rushWindupTick;cancelRushWindup(m)
+ return m.form==='fresh'&&typeof until==='number'&&Number.isSafeInteger(until)&&until>=w.t&&until<=w.t+10&&(seen===w.t-1||seen===w.t)?until:undefined
+}
+/** The actual native movement kernel determines whether a warning survived.
+ * Cancel a blocked tell or the first attempted new burst only, never an old
+ * saved/active rush. Restoring the old optional timers is exact. */
+export function finishRushMotion(w:World,m:Mob,moved:number,oldRush?:{until?:number,ready?:number}){
+ if(moved>.001)return
+ if(m.rushWindupUntil!==undefined)cancelRushWindup(m)
+ if(oldRush&&m.rushUntil===w.t+60&&m.rushReady===w.t+160){
+  if(oldRush.until===undefined)delete m.rushUntil;else m.rushUntil=oldRush.until
+  if(oldRush.ready===undefined)delete m.rushReady;else m.rushReady=oldRush.ready
+ }
+}
+/** Ten eligible movement ticks at normal pace before the original
+ * three-second rush, followed by its unchanged five-second recovery. */
+export function pace(w:World,m:Mob,chasing:boolean,priorWindup?:number){
  switch(m.form){
-  case 'fresh':
-   if(chasing&&w.t>=(m.rushReady??0)){
-    m.rushUntil=w.t+60;m.rushReady=w.t+160
+  case 'fresh':{
+   const previous=priorWindup??takeRushWindup(w,m)
+   // A saved/legacy already-active rush retains its actual end and speed
+   // even when sight is subsequently lost; only a pending tell cancels.
+   if(w.t<(m.rushUntil??0))return 2.7
+   if(chasing&&m.hp>0&&w.t>=(m.rushReady??0)){
+    const until=previous??w.t+10
+    if(w.t>=until){m.rushUntil=w.t+60;m.rushReady=w.t+160;return 2.7}
+    m.rushWindupUntil=until;m.rushWindupTick=w.t
    }
-   return w.t<(m.rushUntil??0)?2.7:1.35
+   return 1.35
+  }
   case 'limping':return .85
   case 'heavy':return 1.05
   case 'crawling':return .65
