@@ -26,6 +26,7 @@ import {roadPumpReason,refuelParkedRoad} from '../inventory/fuel-station.ts'
 import {inVan,vanSeat,seatOccupant,seatRevision,vanSeatLabel,type VanSeat} from '../worldgen/van-seats.ts'
 import {switchVanSeat,switchVanSeatReason} from '../worldgen/van-control.ts'
 import {wound} from '../survival/trauma.ts'
+import {stretcherCorpseChoice,unloadStretcherCorpse} from '../survival/stretcher.ts'
 import {armPain,freeHands} from '../survival/model.ts'
 import {emit} from '../sound/events.ts'
 import {electrical} from '../characters/work.ts'
@@ -370,6 +371,8 @@ export function roadCargoOptions(w:World,id:string){
   const spec=roadPrototype(v.kind).cargo,key=roadCargoKey(v)
   const pick=choice(w,p,{id:'workshop/road-cargo/'+v.id+'/'+v.revision},roadVehicleLabel(v)+' · '+spec.label,q)
   list.push(pick('road-cargo-close:'+v.id,spec.bedEnd===undefined?'Закрыть грузовой отсек':'Завершить доступ к кузову',.5,()=>{if(canReachVehicleBay(w,id,key))closeRoadCargo(w,v)},{manual:true}))
+  const corpse=stretcherCorpseChoice(w,id,v)
+  if(corpse){const select=choice(w,p,{id:corpse.subject},'Носилки · '+roadVehicleLabel(v),q);list.push(select('stretcher-remains-unload','Снять тело с носилок',2,()=>{if(!unloadStretcherCorpse(w,id,v,corpse.subject))note(w,p,'Освободите безопасный выход сзади')},{manual:true,hands:2,reason:corpse.reason}))}
   const fold=wagonFoldRead(w,v)
   if(fold){const revision=v.revision,back=!!v.rearFolded,select=choice(w,p,{id:'workshop/wagon-fold/'+v.id+'/'+revision+'/'+fold.revision},'Задний ряд · '+roadVehicleLabel(v),q)
    list.push(select('wagon-rear-fold',back?'Разложить задний ряд':'Сложить задний ряд',1,()=>{const reason=setWagonRearFold(w,id,v,revision,fold.revision,!back);if(reason)note(w,p,reason)},{manual:true,hands:2,tool:back?'4 места · 620 л · длина 1,55 м':'2 места · 1000 л · длина 2,20 м',reason:wagonFoldReason(w,id,v)||undefined}))

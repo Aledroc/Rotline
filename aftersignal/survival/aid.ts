@@ -1,3 +1,5 @@
+import {stretcherPermissionChoice,setStretcherPermission,stretcherLoadChoice,loadStretcher,stretcherAidAccess,stretcherRearAccess,unloadStretcher,revokeStretcherPermission,stretcherLoadActive} from './stretcher.ts'
+import {roadStretcher} from '../worldgen/road-vehicle-state.ts'
 import {leaveMemorial,memorialCandidate,usableChalk} from './memorial.ts'
 import {cabinAidGate,sameCabinAid} from './cabin-aid.ts'
 import {caseSpot,dist,visible,type World} from '../sim.ts'
@@ -21,8 +23,7 @@ import {syncFixtureStock} from '../inventory/fixture-stock.ts'
 
 export type CareChoice={key:string,op:Procedure,title:string,ms:number,reason?:string,item?:string,source?:'station',sourceLabel?:string}
 type Option=CareChoice & {subject?:string,rev?:number}
-const canSee=(w:World,a:Hero,q:Hero)=>a===q||a.hp>0&&
- (q.online||q.vital.down)&&!q.vital.deceased&&dist(a,q)<=1.4&&visible(w,a,q,false)
+const canSee=(w:World,id:string,who:string)=>{const a=w.players[id],q=w.players[who];return !!a&&!!q&&(a===q||a.hp>0&&(q.online||q.vital.down)&&!q.vital.deceased&&(roadStretcher(w,who)?!!stretcherRearAccess(w,id,who):dist(a,q)<=1.4&&visible(w,a,q,false)))}
 const base=(w:World,p:Hero)=>dist(p,w.sites[0])<2&&visible(w,p,w.sites[0],false)
 export function atClinic(w:World,p:Hero){
  if(w.campaign.clinic)return clinicReady(w)&&clinicReach(w,p)
@@ -43,7 +44,7 @@ export function urgent(p:Hero){
 }
 export function available(w:World,id:string,who=id,zone=1):Option[]{
  const p=w.players[id],q=w.players[who],options:Option[]=[],s=w.store!
- if(!p?.online||p.vital.deceased||!q||!canSee(w,p,q)||!Number.isInteger(zone)||!q.body[zone])return options
+ if(!p?.online||p.vital.deceased||!q||!canSee(w,id,who)||!Number.isInteger(zone)||!q.body[zone])return options
  if(p.vital.crateGrip||q.vital.crateGrip)return [{key:'crate-denied/'+who+'/'+zone,op:'treat',title:'Первая помощь',ms:0,reason:'Сначала поставьте ящик'}]
  const gate=cabinAidGate(w,id,who)
  if(gate&&'reason' in gate)return [{key:'cabin-denied/'+who+'/'+zone,op:'treat',title:'Первая помощь в салоне',ms:0,reason:gate.reason}]
@@ -62,14 +63,22 @@ export function available(w:World,id:string,who=id,zone=1):Option[]{
   if(self){
    const kit=fallen.loadout.kit?item(s,fallen.loadout.kit):undefined
    add('signal','Тихо позвать на помощь',0,(fallen.signal??-60)>w.t-60?'Подождите 3 с':undefined)
+   const permission=stretcherPermissionChoice(w,id);if(permission)add('stretcher-permission',permission.label,0,undefined,undefined,permission.subject)
+   if(roadStretcher(w,id))return options // no self-revival in a moving/closed berth
    add('self','Самопомощь',10000,strict||(b.selfUsed?'Уже использовано в этой вылазке':
     !kit||rootOf(s,kit).id!==fallen.root?'Заранее отметьте комплект стабилизации звёздочкой в рюкзаке':undefined),kit)
    if(w.rules.mode==='first'&&(w.region==='training'||!w.region))add('neighbour','Вызвать соседей · долг 1 порция галет',6000,
     strict||(b.neighbour?'Соседи уже помогали':Object.values(w.players).some(a=>a!==p&&a.online&&!a.vital.deceased)?'Только в одиночном обучении':undefined))
   }else{
-   const kit=find('clinic_07')
-   add('help','Стабилизировать · комплект',workTime(p,'medicine',6000)*(level(p,'medicine')>=7?.8:1),
-    strict||(!kit?'Нужен комплект стабилизации':!freeHands(p)?'Освободите руки':undefined),kit)
+   const kit=find('clinic_07'),mounted=roadStretcher(w,who),duration=workTime(p,'medicine',6000)*(level(p,'medicine')>=7?.8:1)
+   if(mounted){const a=stretcherAidAccess(w,id,who);if(a){
+    const hands=freeHands(p)<2?'Освободите обе руки':undefined
+    add('help','Стабилизировать и снять с носилок · комплект',duration,strict||a.reason||hands||(!kit?'Нужен комплект стабилизации':undefined),kit,a.subject)
+    add('stretcher-unload','Снять с носилок',2000,a.reason||hands,undefined,a.subject)
+   }}else {
+    add('help','Стабилизировать · комплект',duration,strict||(!kit?'Нужен комплект стабилизации':!freeHands(p)?'Освободите руки':undefined),kit)
+    const load=stretcherLoadChoice(w,id,who);if(load)add('stretcher-load','Погрузить на носилки',2000,load.reason,undefined,load.subject)
+   }
   }
   return options
  }
@@ -140,7 +149,7 @@ export function incomingAid(w:World,id:string){
  for(const [helper,a] of Object.entries(w.players)){
   const j=a.vital.job
   if(helper===id||!a.online||!j||j.who!==id||j.victimLife!==p.vital.life||
-     (j.op!=='help'&&j.op!=='treat')||!canSee(w,a,p)||!sameCabinAid(w,helper,id,j.cabin))continue
+     (j.op!=='help'&&j.op!=='treat'&&j.op!=='stretcher-load'&&j.op!=='stretcher-unload')||!canSee(w,helper,id)||!sameCabinAid(w,helper,id,j.cabin))continue
   active.push({helper,call:a.profile.call,label:j.label,zone:j.zone!,start:j.start,until:j.until,
    key:declineKey(id,helper,j)})
  }
@@ -150,6 +159,7 @@ function declineAid(w:World,id:string,key:string){
  const selected=incomingAid(w,id).find(x=>x.key===key)
  if(!selected)return false
  const a=w.players[selected.helper]
+ if(a.vital.job?.op==='stretcher-load')revokeStretcherPermission(w,id,false)
  delete a.vital.job;a.vital.revision++;w.settlement.changes++
  notify(w,selected.helper,w.players[id].profile.call+' · отказ от помощи')
  notify(w,id,'Помощь отклонена · предмет не потрачен')
@@ -157,7 +167,7 @@ function declineAid(w:World,id:string,key:string){
 }
 export function healthView(w:World,id:string,who?:string,index=-1){
  const p=w.players[id]
- const people=Object.keys(w.players).filter(k=>canSee(w,p,w.players[k]))
+ const people=Object.keys(w.players).filter(k=>canSee(w,id,k))
  const target=who&&people.includes(who)?who:id,q=w.players[target]
  const zone=Number.isInteger(index)&&q.body[index]?index:urgent(q)
  const list=available(w,id,target,zone)
@@ -179,7 +189,7 @@ export function startAid(w:World,id:string,who:string,zone:number,key:string){
  const cabin=gate&&'cabin' in gate?gate.cabin:undefined
  const q=w.players[who]
  const choice=available(w,id,who,zone).find(o=>o.key===key)
- if(!choice||choice.reason){notify(w,id,choice?.reason??'Условия помощи изменились');return false}
+ if(!choice||choice.reason){notify(w,id,choice?.op.startsWith('stretcher-')?'Условия помощи изменились':choice?.reason??'Условия помощи изменились');return false}
  const {op,title,item:instance,rev,ms,subject}=choice
  const v=instance?item(w.store!,instance):undefined
  const job:Treatment={op,label:title,who,zone,item:instance,rev,object:subject,from:v?.parent,
@@ -194,7 +204,7 @@ export function startAid(w:World,id:string,who:string,zone:number,key:string){
 function complete(w:World,id:string,r:Treatment){
  const p=w.players[id],s=w.store!,b=p.vital,who=r.who!,q=w.players[who],zone=r.zone!,target=q.body[zone]
  if(b.life!==r.life||q.vital.life!==r.victimLife||q.vital.down?.at!==r.downAt||
-  b.revision!==r.revision||r.episode!==target.episode||!canSee(w,p,q)||!sameCabinAid(w,id,who,r.cabin))return 'NO_ACCESS'
+  b.revision!==r.revision||r.episode!==target.episode||!canSee(w,id,who)||!sameCabinAid(w,id,who,r.cabin))return 'NO_ACCESS'
  const v=r.item?item(s,r.item):undefined
  if(r.item&&(!v||r.rev!==v.rev||v.parent!==r.from))return 'STALE_CONTAINER'
  const ok=available(w,id,who,zone).find(a=>a.op===r.op&&a.item===r.item&&a.subject===r.object)
@@ -209,7 +219,11 @@ function complete(w:World,id:string,r:Treatment){
     a.mark={...onFoot(p),label:'Нужна помощь · '+p.profile.call,until:w.t+160}
    emit(w,{...onFoot(p),type:'radio',radius:4,t:w.t})
    break
+  case 'stretcher-permission':if(!setStretcherPermission(w,id,r.object!))return 'Условия погрузки изменились';break
+  case 'stretcher-load':if(!loadStretcher(w,id,who,r.object!))return 'Условия погрузки изменились';break
+  case 'stretcher-unload':if(!unloadStretcher(w,id,who,r.object!))return 'Освободите безопасный выход сзади';break
   case 'neighbour':case 'self':case 'help':{
+   if(r.op==='help'&&roadStretcher(w,who)&&!unloadStretcher(w,id,who,r.object!))return 'Освободите безопасный выход сзади'
    if(r.op==='neighbour'){b.neighbour=true;w.settlement.debt++}
    else useUnit(s,v!)
    if(r.op==='self')b.selfUsed=true
@@ -249,7 +263,7 @@ function complete(w:World,id:string,r:Treatment){
    delete b.syndrome;p.fever=0
    break
  }
- emit(w,{...onFoot(p),type:'use',action:r.op==='treat'&&v?definition(v.definitionId).action:r.op,radius:2,t:w.t})
+ if(r.op!=='stretcher-permission')emit(w,{...onFoot(p),type:'use',action:r.op==='treat'&&v?definition(v.definitionId).action:r.op,radius:2,t:w.t})
  updateCarry(w)
  return ''
 }
@@ -257,11 +271,11 @@ export function advanceAid(w:World,id:string,moving:boolean){
  const p=w.players[id],b=p.vital,job=b.job
  if(!job)return
  const q=w.players[job.who!]
- const interrupted=!sameCabinAid(w,id,job.who!,job.cabin)?'Помощь прервана · движение или места изменились':q&&job.patientPose?patientInterrupted(job,q):''
- if(!interrupted&&!moving&&p.online&&p.hp>=job.hp-.01&&dist(p,job.origin)<=.12&&job.origin.level===p.level&&q&&canSee(w,p,q)){
+ const interrupted=job.op==='stretcher-load'&&!stretcherLoadActive(w,id,job.who!,job.object!)?'Помощь прервана · условия изменились':!sameCabinAid(w,id,job.who!,job.cabin)?'Помощь прервана · движение или места изменились':q&&job.patientPose?patientInterrupted(job,q):''
+ if(!interrupted&&!moving&&p.online&&p.hp>=job.hp-.01&&dist(p,job.origin)<=.12&&job.origin.level===p.level&&q&&canSee(w,id,job.who!)){
   if(w.t<job.until)return
   const error=complete(w,id,job)
-  notify(w,id,error||job.label+' · готово')
+  if(job.op!=='stretcher-permission')notify(w,id,error||job.label+' · готово')
   if(error&&job.who!==id)notify(w,job.who!,'Помощь не завершена')
  }else{
   notify(w,id,interrupted||'Помощь прервана')

@@ -1,3 +1,5 @@
+import {expireStretcher} from './stretcher.ts'
+import {roadStretcher} from '../worldgen/road-vehicle-state.ts'
 import {validMemorialMark} from './memorial.ts'
 import {releaseCrateGrip} from '../inventory/crate-carry.ts'
 import {clearVehicleBelt} from '../worldgen/vehicle-belts.ts'
@@ -23,7 +25,7 @@ import {clamp,type Memorial,type Remains} from './model.ts'
 import {planAt,sceneOf,traversable,type Position} from '../worldgen/scene.ts'
 import {emit} from '../sound/events.ts'
 
-export function movable(b:Remains){return !b.down&&!b.converted&&!b.carrier}
+export function movable(b:Remains){return !b.down&&!b.converted&&!b.carrier&&!b.stretcher}
 export function attach(w:World,b:Remains,where:Position){
  const pos=onFoot(where)
  Object.assign(b,{track:undefined},pos)
@@ -85,7 +87,7 @@ export function collapse(w:World,id:string){
 }
 export function revive(w:World,id:string,hp=20){
  const p=w.players[id],s=w.store!,state=p.vital,d=state.down
- if(!d)return false
+ if(!d||roadStretcher(w,id))return false
  const root=s.roots[d.root],bag=d.loadout
  if(!root?.unavailable)throw Error('Утрачена привязка снаряжения')
  for(const [key,source] of bag.places){
@@ -144,11 +146,12 @@ export function expire(w:World,id:string,turn=false){
   reason:turn?'Обращение':state.deathReason??'Тяжёлая травма',best,turn,diary:diary.id}
  w.settlement.records.push(record)
  w.settlement.knowledge=Array.from(new Set([...w.settlement.knowledge,...(p.knowledge??[])]))
+ expireStretcher(w,id,b,turn)
  delete b.down;b.record=key
  delete state.down;delete state.job
  state.deceased=key
  root.label='Вещи · '+p.profile.call
- root.unavailable=turn
+ root.unavailable=turn||!!b.stretcher
  if(turn)convert(w,b)
  updateCarry(w)
  for(const q of Object.values(w.players))if(q!==p&&!q.vital.deceased)q.morale=clamp((q.morale??60)-8)
@@ -251,7 +254,7 @@ export function validateLives(w:World){
  }
  for(const b of w.dead){
   if(!b.root||!s.roots[b.root]||seen.has(b.root)||
-     !!s.roots[b.root].unavailable!==!!(b.down||b.carrier||b.converted)||
+     !!s.roots[b.root].unavailable!==!!(b.down||b.carrier||b.converted||b.stretcher)||
      b.carrier&&w.players[b.carrier]?.vital.drag!==b.root||b.down&&w.players[b.down]?.vital.down?.root!==b.root||
      b.converted&&!w.mobs.some(z=>z.uid===b.converted&&z.remains===b.root))
    throw Error('Неверная привязка тела')

@@ -49,14 +49,14 @@ export function vital(life=1,t=0):Vital{
  return {life,revision:0,wet:0,cold:0,heat:0,falls:0,selfUsed:false,saved:false,neighbour:false,
   exposures:[],jumps:{},unsafeUntil:0,drain:[],waterCost:0,lastSample:t,waterSampleTicks:0}
 }
-export const operations=['pressure','release','help','self','signal','neighbour','clinic','medic','treat','drag','drop','wash','settle','memorial'] as const
+export const operations=['pressure','release','help','self','signal','neighbour','clinic','medic','treat','drag','drop','wash','settle','memorial','stretcher-permission','stretcher-load','stretcher-unload'] as const
 export type Procedure=typeof operations[number]
 export type AidRequest={op:Procedure,who?:string,zone?:number,item?:string,life:number,count?:number,revision:number,episode?:number}
 export type Treatment=AidRequest & {
  start:number,until:number,origin:Position,hp:number,label:string,from?:string,rev?:number,
  downAt?:number,victimLife:number,object?:string,patientPose?:PatientPose,cabin?:CabinAidContext
 }
-export type Remains=Position & {root?:string,bag:Record<string,number>,accessKeys?:string[],
+export type Remains=Position & {root?:string,bag:Record<string,number>,accessKeys?:string[],stretcher?:string,
  down?:string,record?:string,converted?:string,carrier?:string}
 export type Memorial={key:string,owner:string,name:string,call:string,at:number,last:Position,reason:string,
  best:Skill[],turn:boolean,diary:string,read?:string,marked?:{where:Position,at:number,by:string}}

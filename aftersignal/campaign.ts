@@ -82,8 +82,8 @@ export function mission(w:World,id:string){
  })
  const holder=Object.values(w.players).find(a=>a.online&&a.bag[key]>0)
  if(holder)return goal(-1,'Попросить у напарника '+titles[n]+' · он передаёт через Tab → P','',undefined,holder)
- const locked=w.dead.find(a=>a.bag[key]>0&&(a.down||a.converted||a.carrier))
- if(locked)return goal(-1,locked.down?'Помочь напарнику с грузом · H':locked.converted?'Груз у обращённого':'Тело с грузом перемещают','',undefined,locked)
+ const locked=w.dead.find(a=>a.bag[key]>0&&(a.down||a.converted||a.carrier||a.stretcher))
+ if(locked)return goal(-1,locked.down?'Помочь напарнику с грузом · H':locked.converted?'Груз у обращённого':locked.stretcher?'Груз на носилках · снять тело сзади':'Тело с грузом перемещают','',undefined,locked)
  const pack=w.dead.find(a=>a.bag[key]>0)||
    Object.values(w.players).find(a=>!a.online&&a.bag[key]>0)
  if(pack)return goal(-1,'Забрать '+titles[n]+' из оставленной сумки','',undefined,pack)

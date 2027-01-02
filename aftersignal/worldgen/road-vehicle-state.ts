@@ -12,7 +12,10 @@ import type {Position} from './scene.ts'
 export const roadVehicleLimit=12
 import {roadPrototype,type RoadVehicleKind} from './road-prototypes.ts'
 export {sedanBounds,sedanPhysics,sedanTank,sedanMaxSpeed,roadPrototype,roadKinds,validRoadKind,type RoadVehicleKind} from './road-prototypes.ts'
-export type RoadVehicle=Position&{bodyMud?:number,bodyMudBand?:1|2,id:string,kind:RoadVehicleKind,yaw:number,speed:number,driver:string,passenger:string,rearPassengers?:string[],rearFolded?:true,cargoRevision?:number,rearFoldBlock?:'long'|'volume',cargoOpen?:true,openDoors?:number[],gloveOpen?:true,locked?:true,serviceOpen?:true,feedLocked?:true,electricalLocked?:true,electrical?:RoadElectricalRead,wheelLooks?:VanWheelLooks,tyrePressureLow?:true,brakeWeak?:true,heatLocked?:true,cooling?:RoadCoolingRead,oilLocked?:true,oil?:RoadOilRead,windows?:RoadWindowsRead,frontGlass?:RoadFrontGlassRead,rearGlass?:RoadRearGlassRead,headlights?:RoadHeadlightRead,revision:number,payloadPct?:number,shockWeak?:true,exhaustNoise?:number,fuelLine?:number,fuelLeak?:true,fuelMl:number,fuelRemainder?:number,condition:number,cargoBlocked?:number}
+// Fixed real rear medical bay geometry (metres), shared with the native art.
+export const stretcherX=-1.60,stretcherLength=1.90,stretcherWidth=.64
+export type StretcherLink={actor:string,life:number,downAt:number,root:string,dead?:true}
+export type RoadVehicle=Position&{stretcher?:StretcherLink,stretcherOccupied?:true,stretcherPatient?:string,bodyMud?:number,bodyMudBand?:1|2,id:string,kind:RoadVehicleKind,yaw:number,speed:number,driver:string,passenger:string,rearPassengers?:string[],rearFolded?:true,cargoRevision?:number,rearFoldBlock?:'long'|'volume',cargoOpen?:true,openDoors?:number[],gloveOpen?:true,locked?:true,serviceOpen?:true,feedLocked?:true,electricalLocked?:true,electrical?:RoadElectricalRead,wheelLooks?:VanWheelLooks,tyrePressureLow?:true,brakeWeak?:true,heatLocked?:true,cooling?:RoadCoolingRead,oilLocked?:true,oil?:RoadOilRead,windows?:RoadWindowsRead,frontGlass?:RoadFrontGlassRead,rearGlass?:RoadRearGlassRead,headlights?:RoadHeadlightRead,revision:number,payloadPct?:number,shockWeak?:true,exhaustNoise?:number,fuelLine?:number,fuelLeak?:true,fuelMl:number,fuelRemainder?:number,condition:number,cargoBlocked?:number}
 export type RoadVehicleWorld={roadVehicles?:readonly RoadVehicle[]}
 export const roadBounds=(v:RoadVehicle)=>roadPrototype(v.kind).bounds
 export const roadSeatCount=(v:RoadVehicle)=>roadPrototype(v.kind).seats.length
@@ -31,7 +34,12 @@ export function roadSeat(w:RoadVehicleWorld,id:string):{vehicle:RoadVehicle,seat
 export function roadDriver(w:RoadVehicleWorld,id:string){const s=roadSeat(w,id);return s?.seat===0?s.vehicle:undefined}
 export const roadVehicleNumber=(v:RoadVehicle)=>v.id.split('/').at(-1)!.padStart(2,'0')
 export const roadVehicleLabel=(v:RoadVehicle)=>roadPrototype(v.kind).label+' '+roadVehicleNumber(v)
-export const roadCount=(v:RoadVehicle)=>Number(!!v.driver)+Number(!!v.passenger)+(v.rearPassengers?.reduce((n,id)=>n+Number(!!id),0)??0)
+export const hasStretcherPatient=(v:RoadVehicle)=>v.kind==='ambulance'&&!!(v.stretcher||v.stretcherOccupied)
+export const stretcherActor=(v:RoadVehicle)=>v.kind==='ambulance'?(v.stretcher&&!v.stretcher.dead?v.stretcher.actor:v.stretcherPatient):undefined
+export const roadStretcher=(w:RoadVehicleWorld,id:string)=>id?w.roadVehicles?.find(v=>stretcherActor(v)===id):undefined
+export function inRoadVehicle(w:RoadVehicleWorld,id:string){if(!id)return false;for(const v of w.roadVehicles??[])if(v.driver===id||v.passenger===id||v.rearPassengers?.includes(id)||stretcherActor(v)===id)return true;return false}
+export const roadSeatOccupants=(v:RoadVehicle)=>Number(!!v.driver)+Number(!!v.passenger)+(v.rearPassengers?.reduce((n,id)=>n+Number(!!id),0)??0)
+export const roadCount=(v:RoadVehicle)=>roadSeatOccupants(v)+Number(hasStretcherPatient(v))
 export const roadRunning=(v:RoadVehicle)=>!!v.driver&&v.fuelMl>0&&v.condition>0&&!v.electricalLocked&&!v.heatLocked&&!v.oilLocked&&!v.feedLocked
 export const sameDeck=(a:Position,b:Position)=>(a.level??0)===(b.level??0)&&(a.track?.deck??0)===(b.track?.deck??0)
 /** OBB separating-axis test with broadphase. Ground-car and bridge-car

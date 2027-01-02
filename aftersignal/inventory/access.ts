@@ -177,7 +177,7 @@ export function refreshStorage(w:World){
  const s=w.store!
  syncAllFixtureStock(w)
  for(const body of w.dead.slice()){
-  if(body.root&&!body.down&&!body.converted&&!body.carrier&&!s.roots[body.root].contents.length){
+  if(body.root&&!body.down&&!body.converted&&!body.carrier&&!body.stretcher&&!s.roots[body.root].contents.length){
    delete s.roots[body.root];w.dead.splice(w.dead.indexOf(body),1)
   }
  }
