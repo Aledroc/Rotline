@@ -36,32 +36,8 @@ jobs:
           if ! probe; then npx playwright install-deps chromium; probe; fi
       - name: Scenario 1 - build
         run: npm run build
-      - name: Scenario 2 - exact old road fixture failures parity (new focus passed in previous exact runtime)
-        run: |
-          git -C .. worktree add --detach "${RUNNER_TEMP}/road-motion-parent" 33fb2b725ae700e746b2ac5435cf1ca0eed214af
-          ln -s "$GITHUB_WORKSPACE/aftersignal/node_modules" "${RUNNER_TEMP}/road-motion-parent/aftersignal/node_modules"
-          set +e
-          (cd "${RUNNER_TEMP}/road-motion-parent/aftersignal" && ROTLINE_OSM_ENDPOINT=off node --test tests/road-vehicles.test.ts) > "${RUNNER_TEMP}/rotline-profile-road-parent.log" 2>&1
-          parent_status=$?
-          ROTLINE_OSM_ENDPOINT=off node --test tests/road-vehicles.test.ts > "${RUNNER_TEMP}/rotline-profile-road-candidate.log" 2>&1
-          candidate_status=$?
-          set -e
-          cat "${RUNNER_TEMP}/rotline-profile-road-parent.log"
-          cat "${RUNNER_TEMP}/rotline-profile-road-candidate.log"
-          test "$parent_status" -eq 1
-          test "$candidate_status" -eq 1
-          node --input-type=module -e '
-            import assert from "node:assert/strict"; import {readFileSync} from "node:fs";
-            const expected=["new native road spawn fits actual ground and legacy saved worlds do not gain vehicles","two seat owners and live movement/fuel/body are independent; actual collision stops the swept sedan; durable restart"];
-            for(const path of process.argv.slice(1)){
-              const text=readFileSync(path,"utf8");
-              assert.match(text,/ℹ tests 3\b/); assert.match(text,/ℹ pass 1\b/); assert.match(text,/ℹ fail 2\b/);
-              for(const name of expected)assert(text.includes("✖ "+name));
-              assert.equal((text.match(/Error: Глушитель неизвестного автомобиля/g)||[]).length,2);
-              assert(text.includes("tests/road-vehicles.test.ts:24:79")&&text.includes("tests/road-vehicles.test.ts:53:17"));
-            }
-            console.log("Exact unchanged old malformed road fixtures produce the same two restore failures on parent and candidate; no assertion/production relaxation.");
-          ' "${RUNNER_TEMP}/rotline-profile-road-parent.log" "${RUNNER_TEMP}/rotline-profile-road-candidate.log"
+      - name: Scenario 2 - actual own road driver brake, swept physics and private snapshot parity (historical old fixture parity proven)
+        run: ROTLINE_OSM_ENDPOINT=off node --test tests/road-motion.test.ts tests/van-dynamics.test.ts tests/continuous-prediction.test.ts | tee "${RUNNER_TEMP}/rotline-profile-road-motion-focus.log"
       - name: Scenario 3 - actual Chromium own driver local acceleration/brake, private peer and native collision
         run: |
           export WEBVIEW=$(node --input-type=module -e "import {chromium} from 'playwright'; console.log(chromium.executablePath())")

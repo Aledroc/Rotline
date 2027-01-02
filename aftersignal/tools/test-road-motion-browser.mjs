@@ -72,7 +72,7 @@ await playtest({world,port:5497,production:true},async({open,read})=>{
  for(const k of key.keys.slice().reverse())await kb.up(k)
  await kb.down('Space');await page.waitForTimeout(185)
  const brakeRun=await mark(brakeStart)
- assert(brakeRun.marks.length>=4,'real local braking frames independent of snapshots')
+ assert(brakeRun.marks.length>=4,'real local braking frames independent of snapshots '+JSON.stringify({frames:brakeRun.marks.length,marks:brakeRun.marks.map(m=>({speed:m.speed,tick:m.tick,x:m.x,y:m.y}))}))
  const b0=brakeRun.marks[0],b1=brakeRun.marks.at(-1)
  assert.equal(new Set(brakeRun.marks.map(m=>m.tick)).size,1)
  assert(b0.speed>1&&b1.speed>=0&&b1.speed<b0.speed-.2&&distance(b0,b1)>.08&&cameraExact(brakeRun.marks),'actual coast/brake moves and slows before authority '+JSON.stringify({b0:b0.speed,b1:b1.speed,travel:distance(b0,b1)}))

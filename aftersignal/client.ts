@@ -753,7 +753,15 @@ function submitContext(ticket:PrimaryTicket){
 }
 function send(key='',ticket?:PrimaryTicket){
  if(ws?.readyState!==1||!w||$('hud').hidden)return
- if(key&&predictionEnabled){localPredictor.suspend(performance.now());roadPredictor.suspend(performance.now());schedulePresentation(true)}
+ if(key&&predictionEnabled){
+  const now=performance.now();localPredictor.suspend(now)
+  // Space remains a legacy discrete packet plus the continuous held
+  // service brake. On the confirmed own road driver the server's action
+  // is a no-op; don't discard the valid local brake basis before the
+  // immediately following held-control packet. All other actions fence.
+  if(key!=='Space'||!canPredictRoad())roadPredictor.suspend(now)
+  schedulePresentation(true)
+ }
  const held=(s:string)=>+keys.has(s)
  const zone=key==='hit'?aimZone():undefined
  const a=zone??(key?vector(mouse.x-innerWidth/2,mouse.y-innerHeight/2):vector(held('KeyD')-held('KeyA'),held('KeyS')-held('KeyW')))
