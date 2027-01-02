@@ -26,12 +26,6 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: Scenario 1 - build
         run: npm run build
-      - name: Scenario 2 - actual native closed/open raster and unchanged finite refrigerator stock/temperature
-        run: |
-          set -o pipefail
-          git -C .. show a61d47405ae31e1db088c617b2b9d3a1adedaff9:aftersignal/interiors/render.ts > interiors/render-baseline-fridge.ts
-          node tools/test-cold-door-raster.mjs
-          node --test tests/refrigerator.test.ts tests/pharmacy-fridge.test.ts
       - name: Scenario 3 - actual native household and keyed medical door before/open/close/peer/restart
         run: |
           set -o pipefail

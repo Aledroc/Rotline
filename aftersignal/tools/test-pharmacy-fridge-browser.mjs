@@ -4,8 +4,9 @@ import {pharmacyFridgeFixture} from '../tests/pharmacy-fridge-fixture.ts'
 import {coldPowerRoot} from '../inventory/refrigerator.ts'
 import {verify} from '../inventory/ledger.ts'
 import {playtest} from './playtest.mjs'
-import {frontDoor,zoomDoor} from './cold-door-proof.mjs'
-const ids=[randomUUID(),randomUUID()],{world,fridge,key,block,control,owner,partner,expected}=pharmacyFridgeFixture(ids)
+import {frontDoor,zoomDoor,doorStandPair} from './cold-door-proof.mjs'
+const ids=[randomUUID(),randomUUID()],fixture=pharmacyFridgeFixture(ids),{world,fridge,key,block,control,owner,partner,expected}=fixture
+doorStandPair(fixture,0) // actual focused raster q0, strongest front
 const choice=(view,op)=>view.page.locator('#actions button[data-choice^='+JSON.stringify(JSON.stringify([fridge.id,op]).slice(0,-1)+',')+']')
 await playtest({world,production:true,port:5487,viewport:{width:1280,height:720}},async({open,read,restart})=>{
  let [a,b]=await Promise.all(ids.map((id,i)=>open('pharmacy-fridge-'+i,id)));await b.page.setViewportSize({width:800,height:600})
