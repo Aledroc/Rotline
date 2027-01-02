@@ -180,6 +180,7 @@ const columnsEnabled=presentationProfile.get('columns')==='1'&&!poseEnabled&&!fl
 const predictor=localPrediction(),immediate=continuousPrediction()
 const roadPredictor=roadPrediction(),roadPredictionEnabled=predictionEnabled&&!grantPrediction
 let roadContext:ReturnType<typeof ownRoadBasis>,localRoadPose:VanPose|undefined,localRoadPainted=false
+const shownRoadProof=()=>localRoadPainted?localRoadPose:undefined
 const localPredictor=grantPrediction?predictor:immediate
 const steerArt=vehicleSteering(),treadArt=vehicleTreads()
 let motionSerial=0,localFootMode:string|undefined,localDragBody:World['dead'][number]|undefined
@@ -1045,8 +1046,9 @@ function paintPresentation(updateHud:boolean){
    performance.mark('rotline.predicted',{detail:{x:shownOrigin.x,y:shownOrigin.y,authoritativeX:p.x,authoritativeY:p.y,ack:w.inputAck,seq:controlSeq,tick:w.t,motion:localVisualMotion,grant:!!w.motionGrant}})
    if(performance.getEntriesByName('rotline.predicted').length>3000)performance.clearMarks('rotline.predicted')
   }
-  if(localRoadPose&&localRoadPainted&&roadContext&&shownOrigin){
-   const b=roadContext.basis,q=localRoadPose
+  const paintedRoad=shownRoadProof()
+  if(paintedRoad&&roadContext&&shownOrigin){
+   const b=roadContext.basis,q=paintedRoad
    performance.mark('rotline.localRoadPose',{detail:{vehicle:b.vehicle,tick:w.t,ack:w.inputAck,seq:controlSeq,x:q.x,y:q.y,yaw:q.yaw,speed:q.speed,cameraX:shownOrigin.x,cameraY:shownOrigin.y,authoritativeX:b.pose.x,authoritativeY:b.pose.y,authoritativeYaw:b.pose.yaw,authoritativeSpeed:b.pose.speed}})
    if(performance.getEntriesByName('rotline.localRoadPose').length>3000)performance.clearMarks('rotline.localRoadPose')
   }

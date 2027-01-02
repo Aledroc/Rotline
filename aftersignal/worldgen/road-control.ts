@@ -280,14 +280,14 @@ export function driveRoad(w:World,id:string,v:RoadVehicle,d:Point&{resist?:boole
  const limit=model.speed*Math.max(.28,v.condition/100)*roadWheelFactor(w,v)*hardwareSpeedFactor(w,v)*roadCoolingFactor(w,v)*roadOilFactor(w,v)*roadFeedFactor(w,v)*intakeTraction(air)*traction.speed
  // The existing exact coefficients are reused for a short own-driver
  // display basis only where the actual native sweep is ordinary ground.
- const preview=wantsRoadPreview(w,id)&&!tow&&!v.track&&!Object.keys(w.store?.tows??{}).length
+ const preview=wantsRoadPreview(w,id)&&!tow&&!v.track&&(!w.store?.tows||!Object.keys(w.store.tows).length)
  const surface=preview?vehicleGroundSurface(scene,v):undefined,brake=roadBrakeFactor(w,v)
- let blocked=false
+ let blocked=false,tracked=false
  const stop=()=>{blocked=true;return undefined}
  const next=advanceVan(v,towInput(d,v.yaw,!!tow),(from,to)=>{
   if(tiles&&!canAdvance(tiles,to,reach))return stop()
   const track=nextSurface(scene,w,from,to,true,bounds.halfWidth);if(track===null)return stop()
-  if(track){const lane=streetsOf(scene).byLane.get(track.lane);if(!lane||!onMap(scene,to,reach)||!vanFitsLane(to,lane,model.physics))return stop()}
+  if(track){tracked=true;const lane=streetsOf(scene).byLane.get(track.lane);if(!lane||!onMap(scene,to,reach)||!vanFitsLane(to,lane,model.physics))return stop()}
   else {const blocked=carObstruction(scene,to,{x:Math.cos(to.yaw),y:Math.sin(to.yaw)},roadBounds(v).halfLength,roadBounds(v).halfWidth);if(blocked){if(blocked==='solid'){tyreImpact=to;impact=to.speed;frontSolid=fuelLineNoseImpact(scene,to,bounds);rearSolid=exhaustRearImpact(scene,to,bounds);if(Math.abs(to.speed)>6)occupantLoss=solidOccupantLoss(scene,from,to,bounds)}return stop()}}
   const checked={...to,track};if((tow?.follow.id!=='van'&&hullOverlap(checked,bounds,w.sites[1],vanPhysics))||(w.roadVehicles??[]).some(q=>q!==v&&q.id!==tow?.follow.id&&(hullOverlap(checked,bounds,q,roadBounds(q))||roadDoorBlocksHull(q,checked,bounds)))){impact=to.speed;if(Math.abs(to.speed)>6)occupantLoss=vehicleOccupantLoss(w,v.id,from,checked,bounds,tow?.follow.id);return stop()}
   if(otherCableBlocks(w,v.id,checked,bounds)||tow&&!tow.step(from,checked))return stop()
@@ -301,7 +301,7 @@ export function driveRoad(w:World,id:string,v:RoadVehicle,d:Point&{resist?:boole
  const remainder=v.fuelRemainder??0,idle=model.idleMl/hz,travel=meters*model.travelMl*payloadFuel(load),use=air?remainder+(idle+travel)*intakeFuel(air):remainder+idle+travel,amount=Math.floor(use)
  v.fuelRemainder=use-amount;v.fuelMl=Math.max(0,v.fuelMl-amount)
  if(!v.fuelMl||!v.condition){parkRoad(v);if(!v.fuelMl)v.fuelRemainder=0}
- if(preview&&!blocked&&!v.track&&roadRunning(v))recordRoadPreview(w,id,v,limit,brake,handling,traction,surface)
+ if(preview&&!blocked&&!tracked&&!v.track&&roadRunning(v))recordRoadPreview(w,id,v,limit,brake,handling,traction,surface)
 }
 /** The save contains plain per-ID data. Legacy worlds have no array and
  * keep the original van only. A restart releases all operators and parks. */
