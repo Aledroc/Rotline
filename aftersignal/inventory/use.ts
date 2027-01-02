@@ -1,3 +1,4 @@
+import {roadCanFuelOption,serviceRoadCanFuel} from './road-can-fuel.ts'
 import {baseClaimOption} from './base-claim-state.ts'
 import {baseBoardAction} from './base-claim.ts'
 import {cargoRepairOption,repairCargoVolume} from './cargo-damage-service.ts'
@@ -105,6 +106,7 @@ export function applyItem(w:World,id:string,v:Thing,other:Thing|undefined,c:Requ
  if(tyrePressureOption(c.option))return serviceTyrePressure(w,id,v,c.option)
  if(vanWheelOption(c.option)){const code=wheelService(w,id,v,c.option);return {code,message:code?undefined:'Конкретное колесо фургона обслужено'}}
  if(roadWheelOption(c.option)){const code=serviceRoadWheel(w,id,v,c.option);return {code,message:code?undefined:'Конкретное колесо обслужено'}}
+ if(roadCanFuelOption(c.option))return serviceRoadCanFuel(w,id,v,c.option)
  if(roadElectricalOption(c.option)){const code=serviceRoadElectrical(w,id,v,c.option);return {code,message:code?undefined:'Пусковые узлы автомобиля обслужены'}}
  if(c.option==='van-body-service'){const code=serviceVanFront(w,id,v);return {code,message:code?undefined:'Кузов восстановлен · израсходован металл и крепёж'}}
  if(c.option==='van-engine-service'){const code=serviceVanEngine(w,id,v);return {code,message:code?undefined:'Двигатель обслужен · израсходованы прокладка, смазка и масло'}}
