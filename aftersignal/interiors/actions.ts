@@ -45,7 +45,7 @@ import type {Fixture,Interior} from './model.ts'
 import {freeHands as clinicHands} from '../survival/model.ts'
 import {clinicKey,supplyKey,clinicCap,clinicSpeech,nearClinic,donateClinic,openClinic,type Supply} from '../community/clinic.ts'
 import {residentAt,residentKey,nearResident,talkResident} from '../community/resident.ts'
-import {rescueAt,fourthBedKey,nearFourthBed,fourthBedSpeech,followFourthBed,pauseFourthBed,rescueOptions,assignFourthBed,introduceFourthBed,rescueBedReserved} from '../community/fourth-bed.ts'
+import {rescueAt,fourthBedKey,nearFourthBed,fourthBedSpeech,followFourthBed,pauseFourthBed,rescueOptions,assignFourthBed,introduceFourthBed,rescueBedReserved,rescueWaterOffer,giveRescueWater} from '../community/fourth-bed.ts'
 import {bindWindowJob,finishWindowJob,reserveWindow,windowOp,windowReason,windowStrength,boltGain,boardRecovery} from './window-work.ts'
 import {kitchenStove,stoveTicks,stoveReason,stoveStatus,reserveStove,bindStoveJob,finishStove,extinguishStove} from '../inventory/stove.ts'
 import {ordinaryFridge,mountColdPower,switchColdPower,removeColdPower} from '../inventory/refrigerator.ts'
@@ -547,6 +547,12 @@ export function roomOptions(w:World,id:string){
  if(rescue&&nearFourthBed(w,id)){
   const r=rescue,rev=r.rev,pick=choice(w,p,{id:fourthBedKey+'/'+rev},'Искра · Четвёртая кровать',r),say=(f:()=>string)=>{const result=f();note(w,p,result||'Искра: Договорились.',8)}
   list.push(pick('fourth-talk','Поговорить с Искрой',0,()=>say(()=>fourthBedSpeech(w,id)),{hands:0}))
+  if(r.phase==='settled'){
+   const water=durableRescue?rescueWaterOffer(w,id,durableRescue):w.fourthBed?.water
+   if(water){const give=choice(w,p,{id:water.subject},'Искра · вода',r)
+    list.push(give('fourth-water','Передать питьевую воду · 500 мл',1.5,()=>say(()=>giveRescueWater(w,id,water.subject)),{manual:true,hands:1,tool:water.tool,reason:water.reason}))
+   }
+  }
   if(r.phase==='waiting'&&(durableRescue?durableRescue.found!==undefined:w.fourthBed?.found))list.push(pick('fourth-follow','Сопровождать Искру',0,()=>say(()=>followFourthBed(w,id,rev)),{hands:0,manual:true}))
   if(r.phase==='escorting'&&(durableRescue?durableRescue.leader===id:w.fourthBed?.ownEscort)){const options=durableRescue?rescueOptions(w,id)!:{bedWhy:w.fourthBed?.bedWhy,neighbor:w.fourthBed?.neighbor,neighborWhy:w.fourthBed?.neighborWhy};list.push(pick('fourth-bed','Предложить свободную койку',0,()=>say(()=>assignFourthBed(w,id,rev)),{hands:0,manual:true,reason:options.bedWhy||undefined}));list.push(pick('fourth-neighbor','Передать Искру Льву',0,()=>say(()=>introduceFourthBed(w,id,rev)),{hands:0,manual:true,reason:options.neighbor?undefined:options.neighborWhy||'Сопроводите к настоящему Льву в мастерскую'}));list.push(pick('fourth-pause','Попросить подождать',0,()=>say(()=>pauseFourthBed(w,id,rev)),{hands:0,manual:true}))}
   if(r.phase==='to-bed'&&(durableRescue?w.store?.baseClaims?.[durableRescue.target!.board]?.owner===id:w.fourthBed?.canPause))list.push(pick('fourth-pause','Отменить назначение койки',0,()=>say(()=>pauseFourthBed(w,id,rev)),{hands:0,manual:true}))

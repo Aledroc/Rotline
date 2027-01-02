@@ -17,15 +17,29 @@ import {isBedBase} from '../inventory/bedding-shape.ts'
 import {movementHz} from '../worldgen/locomotion.ts'
 import {activateHistory} from '../interiors/supplies.ts'
 import {emit} from '../sound/events.ts'
+import {calendarAt,scenarioCalendarStart} from '../worldgen/solar.ts'
+import {definition,waterTypes} from '../inventory/catalog.ts'
+import {freshness} from '../inventory/climate.ts'
+import {inside,line} from '../inventory/ledger.ts'
+import {personal,refresh} from '../inventory/actors.ts'
+import {drain} from '../inventory/care.ts'
+import type {Ledger,Root} from '../inventory/model.ts'
+import {freeHands} from '../survival/model.ts'
+import {baseBoardRoot} from '../inventory/base-claim-state.ts'
 
 export const fourthBedKey='community/fourth-bed',fourthBedName='Искра',rescueSpeed=1.65
 export type RescuePhase='waiting'|'escorting'|'to-bed'|'settled'
 type Motion={yaw:number,step:number,pace:number,crouch:number}
 type BedTarget={board:string,plan:string,bed:string,stand:Position,path:Position[],next:number}
-export type Rescue=Position&{level:0,origin:string,rev:number,created:number,found?:number,phase:RescuePhase,motion:Motion,leader?:string,trail:Position[],target?:BedTarget,blockedSince?:number,helpAt?:number,retryAt:number,accepted?:number,completed?:number}
-export type RescuePublic=Position&{level:0,rev:number,phase:RescuePhase,motion:Motion,waiting:boolean,found:boolean,ownEscort:boolean,bedWhy?:string,neighbor?:boolean,neighborWhy?:string,canPause:boolean,bed?:string}
+// Bounded latest real gift memory, shared NPC personal trust (not
+// settlement/market relation), never a renewable inventory source.
+type WaterMemory={at:number,by:string,trust:number}
+export const rescueWaterMl=500,rescueWaterTrust=2
+export type RescueWaterOffer={subject:string,needMl:number,trust:number,tool?:string,reason?:string}
+export type Rescue=Position&{level:0,origin:string,rev:number,created:number,found?:number,phase:RescuePhase,motion:Motion,leader?:string,trail:Position[],target?:BedTarget,blockedSince?:number,helpAt?:number,retryAt:number,accepted?:number,completed?:number,water?:WaterMemory}
+export type RescuePublic=Position&{level:0,rev:number,phase:RescuePhase,motion:Motion,waiting:boolean,found:boolean,ownEscort:boolean,bedWhy?:string,neighbor?:boolean,neighborWhy?:string,canPause:boolean,bed?:string,water?:RescueWaterOffer}
 export const rescueAt=(w:World)=>w.campaign.fourthBed
-export function rescuePublic(w:World,id:string,r:Rescue):RescuePublic{const ownEscort=r.phase==='escorting'&&r.leader===id,near=ownEscort&&nearFourthBed(w,id);return {x:r.x,y:r.y,level:0,rev:r.rev,phase:r.phase,motion:r.motion,waiting:r.blockedSince!==undefined,found:r.found!==undefined,ownEscort,canPause:ownEscort||r.phase==='to-bed'&&w.store?.baseClaims?.[r.target!.board]?.owner===id,...(near?{bedWhy:bedReason(w,id,r),neighbor:false,neighborWhy:neighborReason(w)}:{}),...(r.target?{bed:r.target.bed}:{})}}
+export function rescuePublic(w:World,id:string,r:Rescue):RescuePublic{const ownEscort=r.phase==='escorting'&&r.leader===id,near=ownEscort&&nearFourthBed(w,id);return {x:r.x,y:r.y,level:0,rev:r.rev,phase:r.phase,motion:r.motion,waiting:r.blockedSince!==undefined,found:r.found!==undefined,ownEscort,canPause:ownEscort||r.phase==='to-bed'&&w.store?.baseClaims?.[r.target!.board]?.owner===id,...(near?{bedWhy:bedReason(w,id,r),neighbor:false,neighborWhy:neighborReason(w)}:{}),...(r.target?{bed:r.target.bed}:{}),...(r.phase==='settled'?{water:rescueWaterOffer(w,id,r)}:{})}}
 const onGround=(q:Position)=>!q.level&&!q.track
 const position=(q:Position):Position=>({x:q.x,y:q.y,level:0})
 const live=(w:World,id:string)=>{const p=w.players[id];return p?.online&&p.hp>0&&!p.vital.down&&!p.vital.deceased&&!inAnyVehicle(w,id)?p:undefined}
@@ -37,7 +51,8 @@ function durable(r:Rescue,s:Scene){
  return finitePoint(r)&&r.level===0&&text(r.origin)&&s.plans.has(r.origin)&&Number.isSafeInteger(r.rev)&&r.rev>=1&&Number.isSafeInteger(r.created)&&r.created>=0&&
   ['waiting','escorting','to-bed','settled'].includes(r.phase)&&r.motion&&[r.motion.yaw,r.motion.step,r.motion.pace,r.motion.crouch].every(Number.isFinite)&&Array.isArray(r.trail)&&r.trail.length<=28&&r.trail.every(finitePoint)&&
   (!r.target||text(r.target.board)&&text(r.target.plan)&&text(r.target.bed)&&finitePoint(r.target.stand)&&Array.isArray(r.target.path)&&r.target.path.length>=2&&r.target.path.length<=128&&r.target.path.every(finitePoint)&&Number.isSafeInteger(r.target.next)&&r.target.next>=1&&r.target.next<=r.target.path.length)&&
-  (r.phase==='settled'||r.phase==='to-bed'?!!r.target:!r.target)
+  (r.phase==='settled'||r.phase==='to-bed'?!!r.target:!r.target)&&
+  (r.water===undefined||!!r.water&&Number.isSafeInteger(r.water.at)&&r.water.at>=r.created&&text(r.water.by)&&Number.isSafeInteger(r.water.trust)&&r.water.trust>=0&&r.water.trust<=100)
 }
 /** Same exact existing base/board checks before offering this story. This
  * read-only geometric preflight uses position arguments, never a fake player
@@ -58,7 +73,7 @@ export function rescueCandidateClaim(w:World,s:Scene,plan:Plan){const f=floorOf(
 export function prepareFourthBed(w:World){
  const s=sceneOf(w);if(!s||!w.geo?.interiors||s.map.header.kind!=='osm'||s.map.header.terrain==='training')return
  const old=rescueAt(w)
- if(old){if(!durable(old,s))throw Error('Повреждена история «Четвёртая кровать»');old.motion.pace=0;if(old.phase==='escorting')stop(old);return}
+ if(old){if(!durable(old,s)||old.water&&old.water.at>w.t)throw Error('Повреждена история «Четвёртая кровать»');old.motion.pace=0;if(old.phase==='escorting')stop(old);return}
  const start=w.sites[0].outside??w.sites[0],protectedBuildings=new Set([...w.sites.flatMap(v=>v.plan?[s.plans.get(v.plan)?.building]:[]),...s.map.spawn.map(v=>planAt(s,v)?.building)])
  const candidates=s.map.plans.filter(p=>p.level===0&&['house','detached','terrace','residential','apartments'].includes(p.kind)&&p.area>=85&&p.area<=500&&!protectedBuildings.has(p.building)).sort((a,b)=>distance(a.anchor,start)-distance(b.anchor,start)||byId(a,b))
  for(const plan of candidates.slice(0,48)){const candidate=rescueCandidateClaim(w,s,plan);if(!candidate)continue
@@ -77,10 +92,64 @@ function targetBed(w:World,r:Rescue){const s=sceneOf(w),t=r.target,claim=t&&w.st
  const fixture=f.fixtures.find(v=>v.id===t.bed&&v.kind==='cot'&&!w.geo?.changes[v.id]?.broken&&bedroom(f,w,v.room));if(fixture&&distance(fixture.stand,t.stand)<.05)return true
  const root=w.store!.roots[t.bed],v=root&&w.store!.items[root.contents[0]];return !!root&&root.bedYaw!==undefined&&!!root.where&&onGround(root.where)&&planAt(s,root.where)?.id===p.id&&!!v&&v.durability>0&&isBedBase(v.definitionId)&&bedroom(f,w,zoneAt(f,root.where).id)&&distance(root.where,t.stand)<.05
 }
+/** Use the actual saved area's local clock dayOffset, not a calendar
+ * year number that wraps or the real computer clock. Legacy worlds use the
+ * same existing game clock offset without asserting a real calendar date. */
+export function rescueWaterDay(w:World,t=w.t){
+ return calendarAt(t,w.geo?.calendarStart??scenarioCalendarStart).dayOffset
+}
+function needWater(w:World,r:Rescue){return !r.water||rescueWaterDay(w,r.water.at)<rescueWaterDay(w)}
+function settledWaterHome(w:World,r:Rescue){
+ const s=w.store,t=r.target,c=t&&s?.baseClaims?.[t.board],v=c&&s?.items[c.board],root=v&&s?.roots[v.parent],scene=sceneOf(w)
+ return r.phase==='settled'&&!!s&&!!t&&!!c&&!c.camp&&c.role==='main'&&c.plan===t.plan&&!!v&&v.definitionId==='home_11'&&v.durability>0&&
+  v.bound==='mounted-base-board'&&v.storage?.kind==='board'&&!!v.storage.wall&&!w.geo?.changes[v.storage.wall]?.broken&&
+  !!root&&!root.unavailable&&!root.owner&&root.object===baseBoardRoot&&root.contents.length===1&&root.contents[0]===v.id&&!!root.where&&
+  !!scene&&planAt(scene,root.where)?.id===c.plan&&!!targetBed(w,r)
+}
+type SourceCache={store:Ledger,roots:{root:Root,rev:number}[],ids:string[]}
+const waterSources=new WeakMap<World['players'][string],SourceCache>()
+const personalWaterRoots=['pocket','belt','body','hands','sling','overflow'] as const
+function waterSource(w:World,id:string){
+ const s=w.store,p=w.players[id];if(!s||!p)return
+ const roots=personalWaterRoots.flatMap(kind=>{const root=personal(s,id,kind);return root?.owner===id&&!root.unavailable?[{root,rev:root.rev}]:[]})
+ let cached=waterSources.get(p)
+ if(!cached||cached.store!==s||cached.roots.length!==roots.length||cached.roots.some((v,i)=>v.root!==roots[i].root||v.rev!==roots[i].rev)){
+  // Bounded personal containers already mounted on this actor only. No
+  // scan of district roots or other profiles on a proximity frame.
+  cached={store:s,roots,ids:roots.flatMap(({root})=>inside(s,root).filter(v=>definition(v.definitionId).liquidMl>0).map(v=>v.id))}
+  waterSources.set(p,cached)
+ }
+ for(const key of cached.ids){
+  const v=s.items[key];if(!v||v.count!==1||v.durability<=0||v.bound||v.ration||v.keyOwner||!v.fluid||!waterTypes.includes(v.fluid.type)||v.fluid.ml<rescueWaterMl||v.fluid.quality<80||freshness(v)==='spoiled')continue
+  const path=line(s,v),root=path.at(-1) as Root
+  if(root.owner===id&&!root.unavailable&&roots.some(o=>o.root===root)&&!path.some(n=>'sealed' in n&&n.sealed))return {v,root}
+ }
+}
+/** Only the nearby recipient's own actual source is in the existing private
+ * fourthBed suffix. Exact day + NPC + source + ancestor rev form the native
+ * E action subject; no all-player inventory or raw memory in common state. */
+function waterOffer(w:World,id:string,r:Rescue){
+ if(r.phase!=='settled'||!nearFourthBed(w,id))return
+ const p=w.players[id],trust=r.water?.trust??0,need=needWater(w,r),base=fourthBedKey+'/water/'+r.rev+'/'+rescueWaterDay(w),home=settledWaterHome(w,r),source=need&&home?waterSource(w,id):undefined
+ const reason=!home?'Убежище или койка больше не доступны':!need?'Сегодня питьевая вода уже принята':!freeHands(p)?'Освободите руку':!text(p.profile.call)?'Позывной недоступен':!source?'Нужно 500 мл чистой питьевой воды в личной ёмкости':undefined
+ const subject=base+(source?'/'+source.v.id+'/'+source.v.rev+'/'+source.root.id+'/'+source.root.rev:'/none')
+ const tool=source?definition(source.v.definitionId).name+' · '+source.v.fluid!.ml+' мл · доверие '+trust+'/100':'Доверие Искры к группе '+trust+'/100'+(!need&&r.water?' · воду передал '+r.water.by:'')
+ return {view:{subject,needMl:need?rescueWaterMl:0,trust,tool,...(reason?{reason}:{})} satisfies RescueWaterOffer,source}
+}
+export const rescueWaterOffer=(w:World,id:string,r:Rescue)=>waterOffer(w,id,r)?.view
+export function giveRescueWater(w:World,id:string,subject:string){
+ const r=rescueAt(w),offer=r&&waterOffer(w,id,r)
+ if(!r||!offer||offer.view.subject!==subject)return 'Предложение изменилось · выберите снова'
+ if(offer.view.reason||!offer.source)return offer.view.reason??'Нужна питьевая вода'
+ const p=w.players[id],oldTrust=r.water?.trust??0,trust=Math.min(100,oldTrust+rescueWaterTrust)
+ if(!drain(w.store!,offer.source.v,rescueWaterMl))return 'Предложение изменилось · выберите снова'
+ r.water={at:w.t,by:p.profile.call,trust};r.rev++;refresh(w,id)
+ return 'Искра: Спасибо за воду · 500 мл · доверие '+trust+'/100'+(trust>oldTrust?' (+'+(trust-oldTrust)+')':'')
+}
 function notify(w:World,id:string,msg:string){const p=w.players[id];if(p)p.notice={text:msg,until:w.t+8*movementHz}}
 export function fourthBedSpeech(w:World,id:string){const r=rescueAt(w);if(!r||!nearFourthBed(w,id))return ''
  if(r.found===undefined){r.found=w.t;r.rev++}
- if(r.phase==='settled'&&r.target){const c=w.store!.baseClaims?.[r.target.board],s=sceneOf(w),plan=c&&!c.camp?s?.plans.get(c.plan):undefined,f=plan&&s?floorOf(s,plan):undefined,edge=f&&(f.facade??plan!.walls).find(e=>e.id===c!.exit);if(!c||!plan||!edge)return 'Искра: Убежище больше не закреплено.';const outside=edge.normal?{...offset(pointOf(edge),edge.normal,-.8),level:0}:undefined;const water=waterSupply(w,{home:{...plan.anchor,plan:plan.id,level:0,outside},owner:c.owner});return 'Искра: Принял дежурство. Выход '+(w.geo?.changes[edge.id]?.broken?'повреждён':isOpen(w,edge,s)?'открыт':'закрыт')+' · местный запас питьевой воды '+(water.ml/1000).toFixed(2)+' л.'}
+ if(r.phase==='settled'&&r.target){if(!settledWaterHome(w,r))return 'Искра: Убежище или койка больше не доступны.';const c=w.store!.baseClaims?.[r.target.board],s=sceneOf(w),plan=c&&!c.camp?s?.plans.get(c.plan):undefined,f=plan&&s?floorOf(s,plan):undefined,edge=f&&(f.facade??plan!.walls).find(e=>e.id===c!.exit);if(!c||!plan||!edge)return 'Искра: Убежище больше не закреплено.';const outside=edge.normal?{...offset(pointOf(edge),edge.normal,-.8),level:0}:undefined;const water=waterSupply(w,{home:{...plan.anchor,plan:plan.id,level:0,outside},owner:c.owner});return 'Искра: Принял дежурство. Выход '+(w.geo?.changes[edge.id]?.broken?'повреждён':isOpen(w,edge,s)?'открыт':'закрыт')+' · местный запас питьевой воды '+(water.ml/1000).toFixed(2)+' л · '+(needWater(w,r)?'нужны 500 мл воды сегодня':'воду сегодня передал '+r.water!.by)+' · доверие '+(r.water?.trust??0)+'/100.'}
  if(r.phase==='to-bed')return r.blockedSince!==undefined?'Искра: Проход к койке закрыт. Помогите открыть дверь.':'Искра: Койка закреплена. Иду туда по доступному проходу.'
  if(r.phase==='escorting')return r.leader===id?'Искра: Иду за вами. Не отрывайтесь дальше трёх метров. Можно привести к свободной койке в убежище.':'Искра: Сейчас меня сопровождает другой человек.'
  return 'Искра: Ночлега нет. Нужна свободная койка в убежище. Пойдём пешком?'
