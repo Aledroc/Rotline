@@ -1,4 +1,4 @@
-/** Fictional Rotline local household appliance, not real electrical advice.
+/** Fictional Rotline local appliance, not real electrical or clinical advice.
  * A physical reserve block powers one existing fridge and stock only.
  * The campaign fridge, generator and global base energy remain unchanged. */
 import type {World} from '../sim.ts'
@@ -19,7 +19,11 @@ export const coldPowerRoot=(id:string)=>'cold-power/'+id
 const closedWatts=48,openWatts=72,efficiency=.9
 const rootsOf=(w:World,id:string)=>(w.store!.searched[id]??[]).map(k=>w.store!.roots[k]).filter((b):b is Root=>!!b&&b.kind==='fridge'&&b.object===id&&!b.unavailable)
 export function ordinaryFridge(w:World,f:Interior,v:Fixture){
- return v.kind==='cold'&&!v.binding&&f.id!==w.sites[0].plan&&!w.geo?.changes[v.id]?.broken
+ const state=w.geo?.changes[v.id]
+ // Already generated pharmacy refrigerators use the same physical fridge
+ // roots. A keyed medical cabinet must first be opened by its existing
+ // game lock workflow; installing power cannot materialize locked stock.
+ return (v.kind==='cold'||v.kind==='pharmacy'&&(!v.key||state?.unlocked===true))&&!v.binding&&f.id!==w.sites[0].plan&&!state?.broken
 }
 function installed(w:World,id:string){
  const s=w.store,mount=s?.refrigerators?.[id],root=mount?s!.roots[mount.root]:undefined
