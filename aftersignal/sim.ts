@@ -20,6 +20,7 @@ import {tentAt} from './inventory/tent-shape.ts'
 import {vanDoorSeat} from './worldgen/van-seat-door.ts'
 import {inAnyVehicle,inMobVehicle,initialMobVehicleOccupants,inVan,passengerSeat,vanSeatLabel,seatRevision,vanCount,type VanPassengers} from './worldgen/van-seats.ts'
 import {advanceAid} from './survival/aid.ts'
+import {revokeStretcherPermission} from './survival/stretcher.ts'
 import {attach,collapse,endOfLife,followTurned,movable,releaseDrag} from './survival/lifecycle.ts'
 import {canSprint,grip,metabolism,conditions,sheltered} from './survival/conditions.ts'
 import {startRestSanitation} from './survival/rest-sanitation.ts'
@@ -95,7 +96,7 @@ import {advanceVanCooling,vanHeatLocked} from './worldgen/van-cooling.ts'
 import {advanceSeatSwaps,type SeatSwapRead} from './worldgen/seat-swap.ts'
 import {boardVan,boardPassenger,passengerReason,driveVan,leaveVan,parkVan,vanExitPoint,vanCrankToken,vanCrankPrompt} from './worldgen/van-control.ts'
 import {driveRoad,parkRoad,roadInteraction,spawnRoadVehicles,roadCrankToken,roadCrankPrompt} from './worldgen/road-control.ts'
-import {roadSeat,type RoadVehicle} from './worldgen/road-vehicle-state.ts'
+import {roadSeat,roadStretcher,type RoadVehicle} from './worldgen/road-vehicle-state.ts'
 import {roleName} from './worldgen/roles.ts'
 import {stream} from './worldgen/spatial.ts'
 import type {RegionStream} from './worldgen/sync.ts'
@@ -200,7 +201,7 @@ export function target(w:World,id?:string){
  const left=w.lost?.[needed]
  if(left)return {i,p:left,text:'Забрать '+title(needed)+' · I → Рядом или Груз'}
  const locked=w.dead.find(b=>b.bag[needed]&&!movable(b))
- if(locked)return {i,p:locked,text:locked.down?'Помочь напарнику с грузом · H':locked.converted?'Груз у обращённого':'Тело с грузом перемещают'}
+ if(locked)return {i,p:locked,text:locked.down?'Помочь напарнику с грузом · H':locked.converted?'Груз у обращённого':locked.stretcher?'Груз на носилках · снять тело сзади':'Тело с грузом перемещают'}
  const pack=w.dead.find(b=>b.bag[needed])||Object.values(w.players).find(a=>!a.online&&a.bag[needed])
  if(pack)return {i,p:pack,text:'Забрать груз из рюкзака'}
  if(Object.values(w.players).some(a=>a.bag[needed]))return {i,p:s,text:'Груз у напарника'}
@@ -736,8 +737,7 @@ export function tick(w:World,inputs:Map<string,Input>,detail?:SimDetail){
  if(p.hp<=0){
   if(!p.vital.down)collapse(w,id)
   const {x,y}=p
-  move(w,p,d,.25,false,d.tiles)
-  trackProgress(w,id,x,y,false,false,true)
+  if(!roadStretcher(w,id)){move(w,p,d,.25,false,d.tiles);trackProgress(w,id,x,y,false,false,true);if(x!==p.x||y!==p.y)revokeStretcherPermission(w,id)}else {p.motion.pace=0;p.aiming=false}
   if(p.vital.job)advanceAid(w,id,!!(d.x||d.y))
   continue
  }

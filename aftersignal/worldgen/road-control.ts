@@ -1,3 +1,4 @@
+import {followStretcher,stretcherReady,validateStretchers} from '../survival/stretcher.ts'
 import {advanceBodyMud,validBodyMud} from './vehicle-mud.ts'
 import {conditions} from '../survival/conditions.ts'
 import {recordRoadPreview,wantsRoadPreview} from '../network/road-driver-basis.ts'
@@ -281,7 +282,7 @@ export function roadBlocksVan(w:World,pose:VanPose,exclude?:string){return !!w.r
  * finite tank, condition and seat ownership. No campaign ledger mutation. */
 export function driveRoad(w:World,id:string,v:RoadVehicle,d:Point&{resist?:boolean},tiles:RegionStream|undefined,hz:number){
  const scene=sceneOf(w),p=w.players[id];if(!scene||!p||v.driver!==id)return
- if(!roadRunning(v)||liftedVehicle(w,v)||towFollower(w,v.id)){parkRoad(v);return}
+ if(!roadRunning(v)||liftedVehicle(w,v)||towFollower(w,v.id)||!stretcherReady(w,v)){parkRoad(v);return}
  const tow=beginTowMotion(w,v.id,id,tiles,hz);if(towLeader(w,v.id)&&!tow){parkRoad(v);notify(w,id,'Буксируемая машина недоступна · остановка');return}if(tow&&!tow.ready){parkRoad(v);tow.finish(0);return}
  const model=roadPrototype(v.kind),bounds=model.bounds,reach=radius(v),start=position(v),air=roadIntakeDeficit(w,v),load=roadPayload(w,v),shocks=w.store?.roadShocks?.[v.id],rough=roughVehicleSurface(scene,v),traction=vehicleTraction(w,scene,v,v.kind),handling=suspensionHandling(load,shocks?.min??100,rough);let impact=0,occupantLoss=0,frontSolid=false,rearSolid=false,tyreImpact:VanPose|undefined
  const limit=model.speed*Math.max(.28,v.condition/100)*roadWheelFactor(w,v)*hardwareSpeedFactor(w,v)*roadCoolingFactor(w,v)*roadOilFactor(w,v)*roadFeedFactor(w,v)*intakeTraction(air)*traction.speed
@@ -300,7 +301,7 @@ export function driveRoad(w:World,id:string,v:RoadVehicle,d:Point&{resist?:boole
   if(otherCableBlocks(w,v.id,checked,bounds)||tow&&!tow.step(from,checked))return stop()
   return {level:from.level??0,track}
  },tow?Math.min(limit,towSpeedCap):limit,hz,brake,energy=>wearRoadBrakes(w,v,energy),model.physics,handling,traction,!!d.resist,v.kind==='sedan')
- Object.assign(v,next);recordConvoyDrive(w,v,start,!!tow);if(tow)tow.finish(v.speed);Object.assign(p,position(v))
+ Object.assign(v,next);recordConvoyDrive(w,v,start,!!tow);if(tow)tow.finish(v.speed);Object.assign(p,position(v));if(v.stretcher)followStretcher(w,v)
  for(let seat=1;seat<model.seats.length;seat++){const rider=roadSeatOccupant(v,seat);if(rider&&w.players[rider]?.online){const q=w.players[rider];Object.assign(q,position(v));q.motion.pace=0;q.aiming=false}}
  if(Math.abs(impact)>=3){impactRoadBody(w,v,impact,frontSolid);impactRoadExhaust(w,v,impact,rearSolid);impactCargoRear(w,v,impact,rearSolid);impactShocks(w,shocks,shockKey(v.id),impact,frontSolid,rearSolid);impactTyreCorners(w,scene,tyreImpact,v)}
  if(occupantLoss>6)impactOccupants(w,v,occupantLoss)
@@ -313,7 +314,7 @@ export function driveRoad(w:World,id:string,v:RoadVehicle,d:Point&{resist?:boole
 /** The save contains plain per-ID data. Legacy worlds have no array and
  * keep the original van only. A restart releases all operators and parks. */
 export function restoreRoadVehicles(w:World,scene?:Scene){
- if(w.roadVehicles===undefined)return
+ if(w.roadVehicles===undefined){validateStretchers(w);return}
  if(!scene||!Array.isArray(w.roadVehicles)||w.roadVehicles.length>roadVehicleLimit)throw Error('Повреждены дорожные машины')
  const ids=new Set<string>(),actors=new Set<string>(),checked:RoadVehicle[]=[],legacySedans=new Set<string>(),legacyAmbulances=new Set<string>()
  for(const v of w.roadVehicles){
@@ -358,6 +359,7 @@ export function restoreRoadVehicles(w:World,scene?:Scene){
  // two-seat car before releasing actors or clearing their saved belt work.
  const folded=new Set(checked.filter(v=>v.rearFolded).map(v=>v.id))
  if(legacySedans.size||legacyAmbulances.size||folded.size)for(const p of Object.values(w.players))for(const b of [p.vehicleBelt,p.vehicleBeltWork])if(b&&(legacySedans.has(b.vehicle)||legacyAmbulances.has(b.vehicle)||folded.has(b.vehicle))&&b.seat!==0&&b.seat!==1)throw Error('Повреждены недоступные места автомобиля '+b.vehicle)
+ validateStretchers(w)
  for(const id of actors)leaveRoad(w,id,true)
  return legacySedans
 }

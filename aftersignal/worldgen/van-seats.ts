@@ -1,4 +1,4 @@
-import {roadSeat,type RoadVehicleWorld} from './road-vehicle-state.ts'
+import {inRoadVehicle,stretcherActor,type RoadVehicleWorld} from './road-vehicle-state.ts'
 /** Shared, constant-size vehicle seating state. Driver remains the existing
  * authoritative controller; passenger IDs are actual actors, not inventories. */
 export const vanCapacity=3
@@ -22,7 +22,7 @@ export function freePassengerSeat(w:Seats):1|2|undefined{return !w.vanPassengers
 export const vanCount=(w:Seats)=>Number(!!w.driver)+Number(!!w.vanPassengers?.[0])+Number(!!w.vanPassengers?.[1])
 
 /** Generic cabin protection/access. Original van-specific operations keep inVan. */
-export const inAnyVehicle=(w:Seats&RoadVehicleWorld,id:string)=>inVan(w,id)||!!roadSeat(w,id)
+export const inAnyVehicle=(w:Seats&RoadVehicleWorld,id:string)=>inVan(w,id)||inRoadVehicle(w,id)
 
 /** The synchronous infected pass starts AFTER all native vehicle/actor
  * commands. No infected action can board a new occupant; injuries can remove
@@ -37,6 +37,7 @@ export function initialMobVehicleOccupants(w:Seats&RoadVehicleWorld){
   if(v.driver)ids.add(v.driver)
   if(v.passenger)ids.add(v.passenger)
   for(const id of v.rearPassengers??[])if(id)ids.add(id)
+  const patient=stretcherActor(v);if(patient)ids.add(patient)
  }
  return ids
 }

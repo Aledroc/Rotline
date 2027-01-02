@@ -7,7 +7,7 @@ import {roadDoor,roadDoorPanel} from './worldgen/road-door-geometry.ts'
 import {vehicleActorCompositor,vehicleActorLayer,addVehicleActorMask,type VehicleActorLayer} from './vehicle-actor-depth.ts'
 import {anyRoadPanelToken} from './inventory/road-service-panel.ts'
 import {roadCargoPoint} from './inventory/road-cargo.ts'
-import {roadSeat,roadCount,roadRunning,roadVehicleLabel,roadBounds,roadPrototype,roadSeats,roadAvailableSeatCount,sameDeck} from './worldgen/road-vehicle-state.ts'
+import {roadSeat,roadStretcher,roadSeatOccupants,hasStretcherPatient,roadRunning,roadVehicleLabel,roadBounds,roadPrototype,roadSeats,roadAvailableSeatCount,sameDeck} from './worldgen/road-vehicle-state.ts'
 import {nearRoadVehicle} from './worldgen/road-control.ts'
 import {bedAt,bedSpecs} from './inventory/bedding-shape.ts'
 import {paintBedding,paintBedSleeper} from './inventory/bedding-art.ts'
@@ -1170,7 +1170,7 @@ function drawFrame(updateHud:boolean){
  }
  // Genuine own cabin only. Use its same interpolated native pose and
  // ground hull, never create a cutout around a merely nearby parked car.
- const ownRoad=roadSeat(w,id)?.vehicle,ownVehicle=ownRoad??(inVan(w,id)?w.sites[1]:undefined),ownBounds=ownRoad?roadBounds(ownRoad):vanBounds
+ const ownRoad=roadSeat(w,id)?.vehicle??(p.vital.down?roadStretcher(w,id):undefined),ownVehicle=ownRoad??(inVan(w,id)?w.sites[1]:undefined),ownBounds=ownRoad?roadBounds(ownRoad):vanBounds
  const reveal=scene&&ownVehicle?()=>{const q=renderPoint(ownVehicle),yaw=q.motion?.yaw??ownVehicle.yaw??0;return occupiedVehicleReveal(q,yaw,ownBounds.halfLength,ownBounds.halfWidth,ownBounds.height,xy,k)}:undefined
  // Only actual awake/standing art is replaced when the exact authorized
  // cot is queued by its own visible room. Preserve the old fallback if
@@ -1236,8 +1236,9 @@ function drawFrame(updateHud:boolean){
   const [vx,vy]=xy(x,y);c.save()
   const clipped=clipVehicleBehindExteriors(c,vehicleOccluders,xy,{x:vx,y:vy,frontDepth:xy(front.x,front.y)[1]},k)
   const occupants=Object.fromEntries(roadSeats(v).flatMap((key,seat)=>{const a=w.players[key];return a?.online&&!a.vital.deceased?[[seat,{look:a.profile.look,clothing:a.clothing,...(beltedAt(w,key,v.id,seat)?{belt:roadPrototype(v.kind).seats[seat].windowSide}:{})}]]:[]}))
+  const patient=v.stretcherPatient?w.players[v.stretcherPatient]:undefined,stretcher=hasStretcherPatient(v)?{occupied:true as const,...(patient?.vital.down&&!patient.vital.deceased?{patient:{look:patient.profile.look,clothing:patient.clothing}}:{})}:undefined
   if(roadContext?.car===v&&localRoadPose)localRoadPainted=true
-  vehicleActorArt.paint(c,localDepth,g=>paintRoadVehicle(g,vx,vy,k,angle,v.kind,{yaw,powered:roadRunning(v),condition:v.condition,bodyMudBand:v.bodyMudBand,cargoBlocked:v.cargoBlocked,rearFolded:!!v.rearFolded,cargoOpen:!!v.cargoOpen,serviceOpen:!!v.serviceOpen,wheelLooks:v.wheelLooks,radiatorFault:!!v.cooling?.radiatorFault,oilFilterFault:!!v.oil?.filterFault,windows:v.windows,frontGlass:v.frontGlass,rearGlass:v.rearGlass,headlights,openDoors:v.openDoors,steer:steerArt.look(v.id),occupants}))
+  vehicleActorArt.paint(c,localDepth,g=>paintRoadVehicle(g,vx,vy,k,angle,v.kind,{yaw,powered:roadRunning(v),condition:v.condition,bodyMudBand:v.bodyMudBand,cargoBlocked:v.cargoBlocked,rearFolded:!!v.rearFolded,cargoOpen:!!v.cargoOpen,serviceOpen:!!v.serviceOpen,wheelLooks:v.wheelLooks,radiatorFault:!!v.cooling?.radiatorFault,oilFilterFault:!!v.oil?.filterFault,windows:v.windows,frontGlass:v.frontGlass,rearGlass:v.rearGlass,headlights,openDoors:v.openDoors,steer:steerArt.look(v.id),occupants,stretcher}))
   // Translucent steam is not part of the physical vehicle/body mask. Keep
   // the existing actual exterior clip and native depth queue in force.
   const steam=roadSteamAmount(v.cooling)
@@ -1245,8 +1246,8 @@ function drawFrame(updateHud:boolean){
    if(profile&&count){performance.mark('rotline.coolingSteam',{detail:{id:v.id,kind:v.kind,amount:steam,count,tick:w.t,bodyHidden:clipped.hidesBody,angle}});if(performance.getEntriesByName('rotline.coolingSteam').length>3000)performance.clearMarks('rotline.coolingSteam')}
   }
   c.restore()
-  const own=roadSeat(w,id)?.vehicle===v,[u,z]=xy(x,y,roadBounds(v).height+.63)
-  if((!clipped.hidesBody||own)&& (own||dist(p,v)<8||keys.has('AltLeft')))label(u,z,(own?(v.driver===id?'Водитель':'Пассажир')+' · '+Math.round(Math.abs(v.speed)*3.6)+' км/ч':roadVehicleLabel(v))+' · '+roadCount(v)+'/'+roadAvailableSeatCount(v),'#ffc373')
+  const own=ownRoad===v,[u,z]=xy(x,y,roadBounds(v).height+.63)
+  if((!clipped.hidesBody||own)&& (own||dist(p,v)<8||keys.has('AltLeft')))label(u,z,(own?(v.driver===id?'Водитель':v.stretcherPatient===id?'На носилках':'Пассажир')+' · '+Math.round(Math.abs(v.speed)*3.6)+' км/ч':roadVehicleLabel(v))+' · '+roadSeatOccupants(v)+'/'+roadAvailableSeatCount(v)+(hasStretcherPatient(v)?' · носилки заняты':''),'#ffc373')
  })
  }
  w.sites.forEach((s,i)=>{
@@ -1777,7 +1778,7 @@ function drawFrame(updateHud:boolean){
  if(status.length)$('taskInfo').append((f?'':'\n')+bindings.hints(status.join('\n')))
  const near=nearContext??readContext(),busy=p.job??p.packing??p.vital.job??p.vehicleBeltWork
  $('use').classList.toggle('seated-context',inAnyVehicle(w,id))
- if(p.vital.down)usePrompt.message('H  Помощь · WASD ползти · осталось '+Math.max(0,Math.ceil((p.vital.down.until-w.t)/20))+' с')
+ if(p.vital.down)usePrompt.message('H  Помощь · '+(roadStretcher(w,id)?'На носилках':'WASD ползти')+' · осталось '+Math.max(0,Math.ceil((p.vital.down.until-w.t)/20))+' с')
  else if(p.vital.deceased)usePrompt.message('H  Создать нового героя')
  else if(busy){
   const label=p.job?roomPhase(p.job.op):p.packing?.label??p.vital.job?.label??p.vehicleBeltWork?.label??'Действие'
