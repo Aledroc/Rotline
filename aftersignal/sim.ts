@@ -714,7 +714,7 @@ export function tick(w:World,inputs:Map<string,Input>,detail?:SimDetail){
  if(detail)detail.campaign+=performance.now()-campaignStart
  if(detail){detail.prepare+=performance.now()-prepareStart;detail.ledgerPrepareRevAdds+=(w.store?.rev??0)-prepareRev}
  const playerStart=detail?performance.now():0,playersRev=detail?w.store?.rev??0:0
- let beltJobs:string[]|undefined
+ let beltJobs:string[]|undefined,cabinAidJobs:{id:string,moving:boolean}[]|undefined
  for(const [id,d] of inputs){
  const p=w.players[id],road=roadSeat(w,id),car=w.driver===id||road?.seat===0,passenger=passengerSeat(w,id)!==undefined||!!road&&road.seat>0
  if(p.vehicleBeltWork)(beltJobs??=[]).push(id)
@@ -846,7 +846,7 @@ export function tick(w:World,inputs:Map<string,Input>,detail?:SimDetail){
  if(!p.aiming||p.swing||p.push||car)p.weaponYaw=p.motion.yaw
  if(p.packing)advanceInventory(w,id,moving||!!(d.x||d.y))
  if(p.job)workRoom(w,id,moving||!!(d.x||d.y))
- if(p.vital.job)advanceAid(w,id,moving||!!(d.x||d.y))
+ if(p.vital.job){const interrupted=moving||!!(d.x||d.y);if(p.vital.job.cabin)(cabinAidJobs??=[]).push({id,moving:interrupted});else advanceAid(w,id,interrupted)}
  if(p.lightUntil&&p.lightUntil<=w.t){
   p.light=false;delete p.lightUntil
   if(p.torchId&&w.store?.items[p.torchId]){w.store.items[p.torchId].active=false;delete p.torchId}
@@ -866,6 +866,7 @@ export function tick(w:World,inputs:Map<string,Input>,detail?:SimDetail){
  }
  stopTowPairs(w)
  if(beltJobs)for(const id of beltJobs)advanceVehicleBelt(w,id)
+ if(cabinAidJobs)for(const job of cabinAidJobs)advanceAid(w,job.id,job.moving)
  if(detail){detail.players+=performance.now()-playerStart;detail.ledgerPlayersRevAdds+=(w.store?.rev??0)-playersRev}
  const mobStart=detail?performance.now():0,mobsRev=detail?w.store?.rev??0:0
  // The synchronous mob loop cannot add or remove a player; keep ordered actor references.

@@ -1,5 +1,6 @@
 import type {Position} from '../worldgen/scene.ts'
 import type {PatientPose} from './care-session.ts'
+import type {CabinAidContext} from './cabin-aid.ts'
 import type {Skill,Clothing} from '../characters/catalog.ts'
 import type {weapon} from '../reload.ts'
 
@@ -52,7 +53,7 @@ export type Procedure=typeof operations[number]
 export type AidRequest={op:Procedure,who?:string,zone?:number,item?:string,life:number,count?:number,revision:number,episode?:number}
 export type Treatment=AidRequest & {
  start:number,until:number,origin:Position,hp:number,label:string,from?:string,rev?:number,
- downAt?:number,victimLife:number,object?:string,patientPose?:PatientPose
+ downAt?:number,victimLife:number,object?:string,patientPose?:PatientPose,cabin?:CabinAidContext
 }
 export type Remains=Position & {root?:string,bag:Record<string,number>,accessKeys?:string[],
  down?:string,record?:string,converted?:string,carrier?:string}
