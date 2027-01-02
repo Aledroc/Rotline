@@ -7,6 +7,7 @@ import {collectRain} from './rain-collector.ts'
 import {advanceSolar} from './solar-panel.ts'
 import {advanceLocalFridges,localColdRunning} from './refrigerator.ts'
 import {driedHours} from './preservation.ts'
+import {cookedSolid,coolCooked,hotMealReady} from './cooked-heat.ts'
 
 export const lifeOf=(v:Thing)=>v.preserved==='dried'?driedHours:v.cooked?30:definition(v.fluid?.type??v.definitionId).life
 export function freshness(v:Thing){
@@ -38,7 +39,7 @@ export function closeCase(w:World,v:Thing){
 }
 function age(v:Thing,temp:number,ticks:number){
  if(ticks<=0)return
- v.tempC=temp
+ v.tempC=cookedSolid(v)?coolCooked(v.tempC,temp,ticks):temp
  const warm=ticks*shelfLife(temp)
  if(v.fluid){
   v.fluid.tempC=temp
@@ -58,7 +59,7 @@ export function ageStock(w:World,b:Root,to=w.t,temp=roomTemp(w),forcePowered?:bo
  const update=(v:Thing)=>{
   const ticks=to-v.aged
   if(ticks<=0)return
-  const old=freshness(v)
+  const old=freshness(v),wasHot=hotMealReady(v)
   const cold=Math.min(ticks,Math.max(0,from+cooling-v.aged))
   const portable=v.definitionId==='clinic_12'||lifeOf(v)?chill(w,v):undefined
   const protectedLot=v.bound==='lamp/sample'
@@ -68,7 +69,7 @@ export function ageStock(w:World,b:Root,to=w.t,temp=roomTemp(w),forcePowered?:bo
    v.warm=w.spoiled?6*tickHour:w.caseTaken?Math.max(0,6*tickHour-w.cold):0
    if(!w.caseTaken||cold===ticks||portable)v.tempC=4
   }
-  if(old!==freshness(v))touch(s,v)
+  if(old!==freshness(v)||wasHot!==hotMealReady(v))touch(s,v)
   for(const child of children(s,v))update(child)
  }
  for(const v of children(s,b))update(v)
