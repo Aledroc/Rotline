@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict'
-import {district,spawnHero,clear} from '../sim.ts'
+import {district,spawnHero,clear,type World} from '../sim.ts'
 import {buildScene} from '../worldgen/loader.ts'
 import {floorOf} from '../interiors/layout.ts'
 import {readyActor} from '../inventory/state.ts'
 import {grant} from '../inventory/actors.ts'
-import {change,localWalls,planAt,pointOf,blocking,type Position,type Plan,type Piece} from '../worldgen/scene.ts'
+import {change,localWalls,planAt,pointOf,blocking,type Position,type Plan,type Piece,type Scene} from '../worldgen/scene.ts'
 import {axis,inShape,leftNormal,offset} from '../worldgen/shape.ts'
 import {distance} from '../worldgen/spatial.ts'
 import {camera} from './exterior-foot-section-fixture.ts'
@@ -15,14 +15,17 @@ type Fixture={plan:Plan,pane:Piece,start:Position,peer:Position,quarter:number,y
 /** Actual V10 floor/physical pane from the existing mapped buildings.
  * Seek true world fan + real projected floor inside the existing pane,
  * and an actual native reachable unique physical curtain target. */
-export function windowPeekFixture(){
+type Selection={plan:string,pane:string,start:Position,quarter:number}
+type Candidate={world:World,scene:Scene,route:Omit<Fixture,'curtain'>}
+export function windowPeekFixture(verify?:(v:Candidate)=>boolean,selected?:Selection){
  const scene=buildScene('osm-47.141,9.521~map'),world=district(scene.map.header.id,scene);world.mobs=[]
  for(const [i,id] of ids.entries()){world.players[id]=spawnHero(world,'mechanic',i);readyActor(world,id)}
  const p=world.players[ids[0]],other=world.players[ids[1]],peek=makeWindowPeek()
  let picked:Omit<Fixture,'curtain'>|undefined
  scan:for(const way of ['1056616220','1057614982','243055679','1057614987']){
   const plan=scene.plans.get('osm/way/'+way+'@0/0/0'),floor=floorOf(scene,plan);if(!plan||floor?.architecture!==10)continue
-  for(const pane of floor.facade??plan.walls){
+  paneLoop:for(const pane of floor.facade??plan.walls){
+   let attempts=0
    if(pane.kind!=='window'||pane.interior||blocking(world,pane,'vision',scene)||distance(pane.a,pane.b)<.7)continue
    const mid=pointOf(pane),n=leftNormal(axis(pane.a,pane.b)),left=inShape(offset(mid,n,.15),plan.shape),right=inShape(offset(mid,n,-.15),plan.shape);if(left===right)continue
    const inward=left?n:{x:-n.x,y:-n.y}
@@ -39,7 +42,10 @@ export function windowPeekFixture(){
      if(peek(scene,world,p,cameraSigns((quarter+2)%4)))continue
      const old=world.geo!.changes[pane.id],prior=old?{...old}:undefined;change(world,pane.id,{curtain:true});const covered=peek(scene,world,p,cameraSigns(quarter));change(world,pane.id,{curtain:false});if(prior)world.geo!.changes[pane.id]=prior;else delete world.geo!.changes[pane.id]
      if(covered)continue
-     picked={plan,pane:view.pane,start:q,peer,quarter,yaw,area,view};break scan
+     const route={plan,pane:view.pane,start:q,peer,quarter,yaw,area,view}
+     if(selected&&(selected.plan!==plan.id||selected.pane!==view.pane.id||selected.start.x!==q.x||selected.start.y!==q.y||selected.quarter!==quarter))continue
+     if(verify&&!verify({world,scene,route})){if(++attempts>=2)continue paneLoop;continue}
+     picked=route;break scan
     }
    }
   }

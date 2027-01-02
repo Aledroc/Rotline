@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
 import {playtest} from './playtest.mjs'
 import {windowPeekFixture,ids} from '../tests/window-peek-fixture.ts'
 import {distance} from '../worldgen/spatial.ts'
 const variant=process.env.ROTLINE_WINDOW_VARIANT??'after',after=variant==='after'
-const {world,scene,route}=windowPeekFixture()
+const {world,scene,route}=windowPeekFixture(undefined,process.env.WINDOW_PICK?JSON.parse(readFileSync(process.env.WINDOW_PICK,'utf8')):undefined)
 await playtest({world,port:5494,production:true},async({open,read})=>{
  const a=await open('q13-window-viewer',ids[0]),b=await open('q13-window-peer',ids[1]),page=a.page,kb=page.keyboard
  await a.wait((m,w)=>distance(m,route.start)<.015&&w.players[ids[1]]?.online,'actual same saved real window and peer');await page.bringToFront();await page.mouse.move(640,350);for(let n=0;n<7;n++)await page.mouse.wheel(0,-100);await page.waitForFunction(()=>performance.getEntriesByName('rotline.cameraZoom').some(e=>e.detail.zoom===35&&e.detail.settled))

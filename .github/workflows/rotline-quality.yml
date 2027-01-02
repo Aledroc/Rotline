@@ -39,16 +39,16 @@ jobs:
       - name: Scenario 2 - actual projected real window and exact outside raster
         run: |
           git show 0518dde6566de935714962652e52e89a947bdc8f:aftersignal/district-view.ts > district-view-baseline-window.ts
-          ROTLINE_OSM_ENDPOINT=off node tools/test-window-peek-raster.mjs | tee "${RUNNER_TEMP}/rotline-profile-q13-window-focus.log"
+          WINDOW_PICK="${RUNNER_TEMP}/window-pick.json" MAP_OUT="${RUNNER_TEMP}/rotline-screens" ROTLINE_OSM_ENDPOINT=off node tools/test-window-peek-raster.mjs | tee "${RUNNER_TEMP}/rotline-profile-q13-window-focus.log"
       - name: Scenario 3 - actual same native window before/after, physical curtain and peer
         run: |
           export WEBVIEW=$(node --input-type=module -e "import {chromium} from 'playwright'; console.log(chromium.executablePath())")
           test -x "$WEBVIEW"
           mkdir -p "${RUNNER_TEMP}/rotline-screens"
-          NODE_ENV=production ROTLINE_OSM_ENDPOINT=off ROTLINE_WINDOW_VARIANT=after MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-window-peek-browser.mjs | tee "${RUNNER_TEMP}/rotline-profile-q13-window-native-after.log"
+          WINDOW_PICK="${RUNNER_TEMP}/window-pick.json" NODE_ENV=production ROTLINE_OSM_ENDPOINT=off ROTLINE_WINDOW_VARIANT=after MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-window-peek-browser.mjs | tee "${RUNNER_TEMP}/rotline-profile-q13-window-native-after.log"
           git show 0518dde6566de935714962652e52e89a947bdc8f:aftersignal/district-view.ts > district-view.ts
           npx vite build && node tools/package-data.mjs
-          NODE_ENV=production ROTLINE_OSM_ENDPOINT=off ROTLINE_WINDOW_VARIANT=before MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-window-peek-browser.mjs | tee "${RUNNER_TEMP}/rotline-profile-q13-window-native-before.log"
+          WINDOW_PICK="${RUNNER_TEMP}/window-pick.json" NODE_ENV=production ROTLINE_OSM_ENDPOINT=off ROTLINE_WINDOW_VARIANT=before MAP_OUT="${RUNNER_TEMP}/rotline-screens" node tools/test-window-peek-browser.mjs | tee "${RUNNER_TEMP}/rotline-profile-q13-window-native-before.log"
       - name: Preserve tracked development source for recovery
         run: git -C .. archive --format=zip --output="${RUNNER_TEMP}/rotline-source.zip" HEAD aftersignal AGENTS.md .agents/skills
       - uses: actions/upload-artifact@v4
