@@ -10,13 +10,13 @@ import {thermalOutfit,thermalLabel} from './thermal.ts'
 export const remaining=(until:number,t:number)=>fmt(Math.max(0,Math.ceil((until-t)/2))/10,1)+' с'
 const gameTime=(end:number,t:number)=>fmt(Math.max(0,end-t)/hour,1)+' игр. ч'
 const stat=(key:string,value:number)=>key+' '+Math.ceil(value)
-export function readings(p:Hero){
+export function readings(p:Hero,rest?:string){
  const b=p.vital
  const pain=Math.max(...p.body.map(z=>z.pain)),gear=thermalOutfit(p.clothing),clothing=thermalLabel(gear)
  return [
   ['Вода',p.water,false,p.water<30?'Жажда замедляет возврат сил. Выпейте воду.':'100 мл воды восполняют 4 ед.'],
   ['Сытость',p.food,false,p.food<25?'Комфортная нагрузка −10%. Съешьте порцию.':'Еда восполняет 12–28 ед.'],
-  ['Бодрость',p.alertness,false,p.alertness<25?'Недосып мешает целиться. Отдохните на кровати.':'На кровати можно поспать до 4 ч.'],
+  ['Бодрость',p.alertness,false,rest?rest+'. Уберите источник из места отдыха.':p.alertness<25?'Недосып мешает целиться. Отдохните на кровати.':'На кровати можно поспать до 4 ч.'],
   ['Силы',p.energy,false,p.winded?'Тяжёлое дыхание. Передохните до 30 ед.':'Спринт расходует силы. Остановитесь для отдыха.'],
   ['Мораль',p.morale??60,false,(p.morale??60)<25?'Меньше опыта за сложную работу. Поешьте вместе.':'Общий горячий ужин даёт +4 раз в сутки.'],
   ['Боль',pain,true,pain?'Проверьте раны и доступный уход.':'Нет болевых ощущений.'],

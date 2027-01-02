@@ -21,6 +21,7 @@ import {inAnyVehicle,inMobVehicle,initialMobVehicleOccupants,inVan,passengerSeat
 import {advanceAid} from './survival/aid.ts'
 import {attach,collapse,endOfLife,followTurned,movable,releaseDrag} from './survival/lifecycle.ts'
 import {canSprint,grip,metabolism,conditions,sheltered} from './survival/conditions.ts'
+import {startRestSanitation} from './survival/rest-sanitation.ts'
 import type {SimDetail} from './profiling/sim-detail.ts'
 import {body,zones,vital,settlement,defaultRules,type Remains,type Rules} from './survival/model.ts'
 import {wound,bleed} from './survival/trauma.ts'
@@ -449,7 +450,7 @@ export function canSleep(w:World,p:Hero){
  return p.hp>0&&!p.vital.drag&&!p.vital.crateGrip&&site&&!p.body.some(b=>b.loss)&&p.food>5&&p.water>5&&
  !w.mobs.some(z=>dist(z,p)<10&&visible(w,z,p))&&!w.campaign.carrier
 }
-export function beginSleep(w:World,id:string){const p=w.players[id];if(!p||!canSleep(w,p))return false;p.wake=w.t+4*hour;return true}
+export function beginSleep(w:World,id:string){const p=w.players[id];if(!p||!canSleep(w,p))return false;p.wake=w.t+4*hour;startRestSanitation(w,p);return true}
 export function action(w:World,id:string,key:string,aim:Point,head=false,zone?:HitZone,random=Math.random,reloadChoice?:unknown,expectedContext?:unknown){
  const p=readyActor(w,id)
  if(key==='Escape'&&cancelBeltWork(w,id))return
