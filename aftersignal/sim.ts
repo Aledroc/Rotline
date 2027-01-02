@@ -31,7 +31,7 @@ import {hear,type SoundStep} from './sound/propagation.ts'
 import {scenarioCalendarStart} from './worldgen/solar.ts'
 import {mappedClimateProfile} from './survival/geographic-climate.ts'
 import {direction as infectedDirection,followingDeckRoute} from './infected/navigation.ts'
-import {detect,createSenseRoster,infectedSightRange,type Sight} from './infected/perception.ts'
+import {detect,createSenseRoster,infectedSightRange,createBacklitSight,type Sight} from './infected/perception.ts'
 import {followStock,populate,releaseStock,type Origin} from './infected/origin.ts'
 import {call,pace,takeRushWindup,finishRushMotion,type Form} from './infected/forms.ts'
 import {bashHeardDoor} from './infected/barrier.ts'
@@ -896,6 +896,7 @@ export function tick(w:World,inputs:Map<string,Input>,detail?:SimDetail){
  const visionScene=w.geo&&typeof process!=='undefined'&&process.env.ROTLINE_VISION_EXACT!=='0'?sceneOf(w):undefined
  const visionGeometry=visionScene?newVisionMemo(visionScene,playerEntries.map(([,p])=>p),process.env.ROTLINE_VISION_TIGHT_RAY!=='0'):undefined
  const sightRange=w.geo?infectedSightRange(w):undefined
+ const backlit=typeof sightRange==='number'?createBacklitSight(w,sightRange):undefined
  let crowd:CrowdGrid|undefined
  for(const z of w.mobs){
  // Consume only an already existing warning receipt. Any early decision
@@ -947,7 +948,7 @@ export function tick(w:World,inputs:Map<string,Input>,detail?:SimDetail){
  z.strike=undefined
  }
  const perceptionStart=detail?performance.now():0
- let focus=w.geo?detect(w,z,playerEntries,senseRoster,visionGeometry,sightRange,initialOccupants):undefined
+ let focus=w.geo?detect(w,z,playerEntries,senseRoster,visionGeometry,sightRange,initialOccupants,backlit):undefined
  if(!w.geo){
   let nearest=13
   for(const [id,a] of playerEntries){

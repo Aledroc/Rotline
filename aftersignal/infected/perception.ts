@@ -1,7 +1,11 @@
 import {inMobVehicle} from '../worldgen/van-seats.ts'
 import {dist,visible,type Mob,type World} from '../sim.ts'
 import {solarSampler} from '../worldgen/solar.ts'
-import {sceneOf,geometryRevision,type Scene,type Position,type VisionMemo} from '../worldgen/scene.ts'
+import {sceneOf,geometryRevision,blocking,onMap,planAt,pointOf,traversable,type Scene,type Position,type VisionMemo,type Piece} from '../worldgen/scene.ts'
+import {floorOf} from '../interiors/layout.ts'
+import {axis,distance2,inShape,leftNormal,offset} from '../worldgen/shape.ts'
+import {around,distance,type XY} from '../worldgen/spatial.ts'
+import {conditions} from '../survival/conditions.ts'
 
 /** The same native centre-first/shoulder-fallback checks now retain which
  * actual ray succeeded, without adding a third ray or changing geometry. */
@@ -87,22 +91,93 @@ export type Sight={yaw:number,progress:Record<string,number>,last?:Position & {u
 const sunByWorld=new WeakMap<World,ReturnType<typeof solarSampler>>()
 /** The simulation computes this once per tick for the entire infected set.
  * Old no-calendar worlds retain the exact historical clock threshold. */
+function sightSun(w:World){
+ if(w.geo?.calendarStart===undefined)return
+ const scene=sceneOf(w);if(!scene)return
+ let sample=sunByWorld.get(w);if(!sample){sample=solarSampler();sunByWorld.set(w,sample)}
+ return sample(w.t,scene.map.header.lat,w.geo.calendarStart)
+}
 export function infectedSightRange(w:World){
- if(w.geo?.calendarStart!==undefined){
-  const scene=sceneOf(w)
-  if(scene){let sample=sunByWorld.get(w);if(!sample){sample=solarSampler();sunByWorld.set(w,sample)}
-   const sun=sample(w.t,scene.map.header.lat,w.geo.calendarStart);if(sun)return sun.daylight?24:8}
- }
+ const sun=sightSun(w);if(sun)return sun.daylight?24:8
  const minutes=(1100+Math.floor(w.t/50))%1440
  return minutes<360||minutes>=1200?8:24
 }
+
+/** GDD §09: a bright actual exterior pane can make a target distinguishable
+ * slightly farther away. This is a conservative gameplay cue, not a full
+ * luminance simulation. Every extra detection still requires the original
+ * centre ray and view cone. The ordinary range and shoulder ray stay exact. */
+export const backlitRange=1.12
+const backgroundReach=3,skyDepth=4
+type BrightPane={piece:Piece}
+type BacklitRow={x:number,y:number,panes:BrightPane[]}
+const cross=(a:XY,b:XY)=>a.x*b.y-a.y*b.x
+/** Exact direction from observer through the actual target to a real inset
+ * aperture segment BEHIND it. No near-target window proximity shortcut. */
+function paneBehind(target:Position,ray:XY,pane:Piece){
+ const a={x:pane.a.x-target.x,y:pane.a.y-target.y},v={x:pane.b.x-pane.a.x,y:pane.b.y-pane.a.y},den=cross(ray,v)
+ if(Math.abs(den)<1e-8)return
+ const t=cross(a,v)/den,u=cross(a,ray)/den
+ return t>.2&&t<=backgroundReach&&u>=.08&&u<=.92?t:undefined
+}
+/** One bounded lazy target context for a synchronous mob pass. Only actors
+ * outside the original radius in an eligible cone request it. Revalidate on
+ * actual geometry revision even if another body damaged a door in this pass.
+ * No global pane scan, persistent sight result or new player/network state. */
+export function createBacklitSight(w:World,range:number){
+ const scene=sceneOf(w),sun=sightSun(w)
+ if(range!==24||!scene||!w.geo?.interiors||!sun?.daylight||sun.altitude<5)return
+ const weather=conditions(w);if(weather.rain>=.5||weather.tempC<=0)return
+ const light={x:-sun.shadowX,y:-sun.shadowY};if(Math.hypot(light.x,light.y)<.9)return
+ let revision=geometryRevision(w)
+ const rows=new WeakMap<Position,BacklitRow>()
+ // A revision clears logical reuse without retaining any prior player rows.
+ let current=rows
+ function read(p:Position){
+  const rev=geometryRevision(w);if(rev!==revision){current=new WeakMap();revision=rev}
+  const cached=current.get(p);if(cached?.x===p.x&&cached.y===p.y)return cached.panes
+  const panes:BrightPane[]=[];current.set(p,{x:p.x,y:p.y,panes})
+  if(p.track||(p.level??0)!==0||!onMap(scene!,p,backgroundReach+skyDepth+.1))return panes
+  const plan=planAt(scene!,p);if(!plan)return panes
+  const raw=scene!.walls.query(around(p,backgroundReach)).filter(e=>e.owner===plan.id&&e.level===0&&e.kind==='window'&&distance2(p,e.a,e.b)<=backgroundReach**2)
+  if(!raw.length||raw.length>8)return panes
+  const floor=floorOf(scene!,plan);if(!floor)return panes
+  const facade=floor.facade??plan.walls;if(facade.length>512)return panes
+  const ids=new Set(raw.map(e=>e.id))
+  for(const piece of facade){
+   if(!ids.has(piece.id)||piece.kind!=='window'||piece.interior||piece.shared||piece.court||blocking(w,piece,'vision',scene!)||distance(piece.a,piece.b)<.65||distance2(p,piece.a,piece.b)>backgroundReach**2)continue
+   const q=pointOf(piece),n=leftNormal(axis(piece.a,piece.b)),left=inShape(offset(q,n,.15),plan.shape),right=inShape(offset(q,n,-.15),plan.shape)
+   if(left===right)continue
+   const outward=left?{x:-n.x,y:-n.y}:n
+   if(outward.x*light.x+outward.y*light.y<=.45)continue
+   const outside={...offset(q,outward,2),level:0},sky={...offset(q,light,skyDepth),level:0}
+   if(!onMap(scene!,outside)||!onMap(scene!,sky)||planAt(scene!,outside)||planAt(scene!,sky)||!traversable(scene!,w,outside,sky,'vision'))continue
+   if(panes.length>=8){panes.length=0;break} // unknown/oversized context is ordinary-only
+   panes.push({piece})
+  }
+  return panes
+ }
+ return (m:Position,p:Position,d:number,dx:number,dy:number)=>{
+  if(m.track||p.track||(m.level??0)!==0||(p.level??0)!==0||!Number.isFinite(d)||d<=0)return false
+  const ray={x:dx/d,y:dy/d}
+  for(const {piece} of read(p)){
+   const t=paneBehind(p,ray,piece);if(t===undefined)continue
+   const outside={...offset(p,ray,t+2),level:0}
+   // Actual continuation through the selected current pane: opaque wall,
+   // curtain, boards, neighboring plan or closed interior route deny.
+   return onMap(scene!,outside)&&!planAt(scene!,outside)&&traversable(scene!,w,p,outside,'vision')
+  }
+  return false
+ }
+}
+export type BacklitSight=NonNullable<ReturnType<typeof createBacklitSight>>
 /** Detection and last-seen position belong to this body, including across saves. */
-export function detect(w:World,m:Mob,players=Object.entries(w.players),roster?:SenseRoster,geometry?:VisionMemo,range=infectedSightRange(w),initialOccupants?:ReadonlySet<string>){
+export function detect(w:World,m:Mob,players=Object.entries(w.players),roster?:SenseRoster,geometry?:VisionMemo,range=infectedSightRange(w),initialOccupants?:ReadonlySet<string>,backlit?:BacklitSight){
  geometry?.actors.add(m)
  const state=m.sight??={yaw:0,progress:{}}
  const facingX=Math.cos(state.yaw),facingY=Math.sin(state.yaw),cone=Math.cos(55*Math.PI/180)
  let focus:string|undefined,nearest=Infinity
- const candidates=roster?.nearby(m,range)
+ const candidates=roster?.nearby(m,backlit?range*backlitRange:range)
  const memo=stationaryMemo(w,m)
  for(const [id,p] of candidates??players){
   if(!p.online||p.hp<=0||inMobVehicle(w,id,initialOccupants)){delete state.progress[id];continue}
@@ -114,12 +189,14 @@ export function detect(w:World,m:Mob,players=Object.entries(w.players),roster?:S
   // release), not held input. Keep existing frontal/LOS/memory/decay.
   const closeMoving=d<1.1&&Number.isFinite(p.motion.pace)&&p.motion.pace>.02
   const facing=closeMoving||dx*facingX+dy*facingY>=cone*d
-  // Shoulder ray is needed only if the centre is in range/cone but obscured.
+  // Original inside-range path, including the shoulder fallback, is exact.
+  // Only beyond that range may actual natural backlighting help, and then
+  // only with the original clear centre and cone; never an added shoulder.
   const cover=d<r&&facing?exactVisible(w,m,p,d,dx,dy,id,memo,geometry):0
+  const bright=!cover&&d>=r&&d<r*backlitRange&&facing&&backlit?.(m,p,d,dx,dy)&&visible(w,m,p,true,geometry)
   // GDD §09: partial cover reduces the already stance-adjusted range to
-  // 65%. A clear centre is exactly the original range; two blocked rays
-  // never accumulate. The existing detection/decay cadence is unchanged.
-  const effective=cover===1?r*partialCoverRange:r,seen=cover>0&&d<effective
+  // 65%. The original detection/decay cadence is unchanged.
+  const effective=cover===1?r*partialCoverRange:r,seen=!!bright||cover>0&&d<effective
   const previous=state.progress[id]??0
   const value=seen?Math.min(1,previous+1/(20*(.2+1.4*Math.min(1,d/r)))):Math.max(0,previous-1/60)
   if(value)state.progress[id]=value
