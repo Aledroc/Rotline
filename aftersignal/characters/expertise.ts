@@ -1,3 +1,5 @@
+import type {RoadElectricalServiceView} from '../inventory/road-electrical-service.ts'
+import {rootOf} from '../inventory/ledger.ts'
 import {convoyCrateInfo} from '../community/convoy.ts'
 import {memorialsNear} from '../survival/memorial.ts'
 import {restSanitationHint} from '../survival/rest-sanitation.ts'
@@ -75,17 +77,24 @@ export function fieldInsights(w:World,id:string):Insight{
  const memorials=memorialsNear(w,id)
  return {...(memorials?{memorials}:{}),hints,near:near?onFoot(near):undefined,streets:p.book.streets,...(rest?{rest}:{}),skills:[level(p,'medicine'),level(p,'stealth'),level(p,'building')]}
 }
-export function itemInsight(w:World,id:string,v:Thing){
+export function itemInsight(w:World,id:string,v:Thing,road?:RoadElectricalServiceView){
  const p=w.players[id],d=definition(v.definitionId),info:string[]=hygieneHint(d.id)
  const cargo=convoyCrateInfo(w,v);if(cargo)info.push(cargo)
  if(v.dirt>0&&washable(v))info.push('Отмыть водой · '+washItemMl(v)+' мл')
  if(d.id==='garage_04')info.push('Буксирный трос · две реальные точки крепления спереди/сзади', 'Буксировка до 15 км/ч · V между остановленными машинами')
  else if(isSpare(v))info.push('Цельная запаска M · только колёса M', 'Шина '+Math.floor(v.durability)+'% · '+tyrePressureBand(tyrePressure(v))+(v.tyrePunctured?' · прокол':''),'Диск '+Math.floor(rimCondition(v)!)+'% · одна физическая деталь')
  else if(d.tag==='auto'&&(p.role==='mechanic'||level(p,'mechanics')>=3)){
-  const size=['S','M','L'][d.number-14]
-  info.push(size?'Шина класса '+size+' · '+(w.store!.van.tyre===size?'подойдёт':'нужен другой размер'):'Деталь фургона')
-  const old=w.store!.items[w.store!.equipment[d.id]]
-  if(old&&level(p,'mechanics')>=3&&distance(p,w.sites[1])<3.2&&visible(w,p,w.sites[1]))info.push('Установлено · '+Math.floor(old.durability)+'% ресурса')
+  const size=['S','M','L'][d.number-14],skill=level(p,'mechanics'),own=rootOf(w.store!,v).owner===id
+  // This is the existing authorized, open, current service view of one
+  // actual nearby road car, built once per private inventory response.
+  const target=skill>=3&&own?road?.rows.find(r=>r.definitionId===d.id):undefined
+  info.push(size?'Шина класса '+size+' · '+(w.store!.van.tyre===size?'подойдёт':'нужен другой размер'):target?'Деталь автомобиля · '+target.label:'Деталь фургона')
+  if(target&&road){const donor=Math.floor(v.durability),delta=donor-target.value
+   info.push('Механика 3 · '+road.label+' / '+target.label+' · донор '+donor+'% / установлено '+target.value+'% · разница '+(delta>0?'+':'')+delta+' п.п.')
+  }else{const old=w.store!.items[w.store!.equipment[d.id]]
+   if(old&&skill>=3&&distance(p,w.sites[1])<3.2&&visible(w,p,w.sites[1]))info.push('Установлено · '+Math.floor(old.durability)+'% ресурса')
+  }
+  if(own&&skill>=7&&v.durability<(v.maxDurability??100))info.push('Механика 7 · при ремонте ручным инструментом до +6 п.п. сверх обычного восстановления, в пределах ресурса')
  }
  if(p.role==='tailor'&&['wear','guard','wash','carry'].includes(d.tag)){
   const material=definition('salvage_01')

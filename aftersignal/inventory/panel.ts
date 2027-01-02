@@ -1005,12 +1005,14 @@ export function inventoryPanel(send:(packet:object)=>void,toggleCode=()=> 'KeyI'
   // Comparing the selected quote against the previous snapshot avoids a
   // redundant DOM rebuild merely because the user just selected a row.
   const quoteChanged=JSON.stringify(current?.quotes?.[focus])!==JSON.stringify(snapshot.quotes?.[focus])||[...basket.keys()].some(id=>JSON.stringify(current?.quotes?.[id])!==JSON.stringify(snapshot.quotes?.[id]))
+  const comparison=(v:InventoryView|undefined)=>v?.sizes[focus]?.info?.find(line=>line.startsWith('Механика 3 ·'))
+  const insightChanged=comparison(current)!==comparison(snapshot)
   const opening=!current
   current=snapshot
   roots=new Map(snapshot.roots.map(r=>[r.id,r]))
   items=new Map(snapshot.items.map(v=>[v.id,v]))
   if(popup.shown()&&contextToken&&!sameItemContext(contextToken,itemContextToken(snapshot,contextToken.id))){popup.close(false);message('Предмет или отделение изменились · откройте меню снова',true)}
-  if(stamp===fingerprint&&!quoteChanged){refreshContext();return}
+  if(stamp===fingerprint&&!quoteChanged&&!insightChanged){refreshContext();return}
   fingerprint=stamp
   if(dragged){deferPaint=true;return}
   const active=document.activeElement as HTMLElement|undefined,quickFocus=active?.dataset.store,focusPrimary=active?.id==='kitUse',tradeFocus=['kitTradeCount','kitTradeAll','kitTrade','kitBasketAdd','kitBasketCommit','kitBasketClear'].includes(active?.id??'')?active?.id:undefined
