@@ -534,7 +534,7 @@ export function populationStep(w:World,inputs?:Map<string,Input>){
  const {active}=interest(players,scene.map.header.bounds,false)
  advanceGroups(w,population,active,nearScreen,nearSegment)
  // The old movement pass does not observe door mutations mid-iteration.
- advanceDormantDoors(w,population,active,nearScreen,nearSegment,applyGroupStimulus)
+ advanceDormantDoors(w,population,active,nearScreen,nearSegment)
  let changed=false
  const live:Mob[]=[]
  for(const mob of w.mobs){

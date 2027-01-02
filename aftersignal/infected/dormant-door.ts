@@ -57,7 +57,7 @@ function index(w:World,population:Population){
  * routine; one invocation can do at most one ordinary hit, never catch up.
  * No pending creature created, no abstract group damage, no movement. */
 export function advanceDormantDoors(w:World,population:Population,active:ReadonlySet<string>,nearScreen:(p:Position)=>boolean,
- nearSegment:(a:Position,b:Position)=>boolean,apply:(w:World,g:PopulationGroup,m:Mob)=>void){
+ nearSegment:(a:Position,b:Position)=>boolean){
  const rows=index(w,population),scene=sceneOf(w);if(!scene||!w.geo)return
  for(const [m,state] of rows){
   const g=state.group,goal=goalFor(w,m,g)
@@ -84,17 +84,20 @@ export function advanceDormantDoors(w:World,population:Population,active:Readonl
   if(nearScreen(q)||nearSegment(m,q)||cells(grow(between(m,q),.001)).some(k=>active.has(k))){
    pause(m,state,w.t,true);continue
   }
-  // A new own genuine group receipt may use the existing materialization
-  // stimulus helper; never renew this same expired hearing just to bash.
-  if(!m.heard||m.heard.seq<goal.seq!)apply(w,g,m)
-  if(!m.heard||m.heard.seq!==goal.seq||m.heard.gate!==door.id||m.heard.until<=w.t){
+  // Work from this genuine still-valid durable INDIVIDUAL group receipt.
+  // Never publish/overwrite native local heard memory while dormant: the
+  // existing real activation must still create its fresh local receipt.
+  // A newer local receipt or same sequence already advanced to another
+  // gate refuses this older barrier, even if the group route is valid.
+  if(m.heard&&(m.heard.seq>goal.seq!||m.heard.seq===goal.seq&&m.heard.gate!==door.id)){
    pause(m,state,w.t,false);rows.delete(m);continue
   }
+  const memory={...goal,seq:goal.seq!}
   const rev=w.geo.changes[door.id]?.rev??0
   const continuous=state.last===w.t-5&&state.gate===door.id&&state.seq===goal.seq&&state.x===m.x&&state.y===m.y&&state.rev===rev
   const oldHit=m.doorAttack?.id===door.id&&Number.isSafeInteger(m.doorAttack.hitAt)&&m.doorAttack.hitAt>w.t&&m.doorAttack.hitAt<=w.t+30?m.doorAttack.hitAt:undefined
   if(!continuous&&m.doorAttack?.id===door.id)delete m.doorAttack
-  if(!bashHeardDoor(w,m)){pause(m,state,w.t,false);rows.delete(m);continue}
+  if(!bashHeardDoor(w,m,memory)){pause(m,state,w.t,false);rows.delete(m);continue}
   // A reconnect/revision/position/observer gap starts a fresh native windup.
   // Never bring a legitimate already-scheduled future hit earlier.
   if(!continuous&&oldHit!==undefined&&m.doorAttack?.id===door.id)
