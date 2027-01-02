@@ -273,9 +273,44 @@ function model(w:World,v:Fixture,f:Interior,highlight:boolean,tools:DistrictTool
   }
  }else if(kind==='cold'||kind==='pharmacy'){
   const medFridge=kind==='pharmacy'
+  // Only the real ordinary opaque fridge/medical cabinet lid. This is
+  // native presentation of the existing authoritative state, not a new
+  // obstacle, item reveal, lock or cold-power rule. Retain the old closed
+  // raster and separate glass-display/campaign appliance.
+  const hinged=!v.binding&&v.semantic!=='cold-display',opened=hinged&&state?.open===true
+  const seam=shape==='lower-freezer'?.34:.65,whole=medFridge||shape==='single-fridge'
+  const lo=whole||shape!=='lower-freezer'?.13:high*(seam+.045),hi=whole||shape==='lower-freezer'?high-.10:high*(seam-.025)
+  const reach=opened?Math.min(.52,span*.86*.86):0
+  // Hinge and leaf stay in the authored front approach: actual horizontal
+  // width is preserved, travel bounded to .52m, never an oversized swing.
+  const paintLeaf=()=>{
+   const length=span*.86,along=Math.sqrt(Math.max(0,length*length-reach*reach))/span
+   const door=(x:number,z:number)=>project(.07+along*x,.015-reach/thick*x,z)
+   const leaf=medFridge?'#668985':'#9aada3'
+   rect(c,leaf,[door(0,lo),door(1,lo),door(1,hi),door(0,hi)],metal[2],Math.max(.5,k*.022))
+   rect(c,metal[0],[door(.06,lo+.045),door(.88,lo+.045),door(.88,hi-.055),door(.06,hi-.055)])
+   // Simple inner seal and fixed handle; no stock or item-specific imagery.
+   rect(c,medFridge?'#547773':'#80958d',[door(.12,lo+.09),door(.82,lo+.09),door(.82,hi-.095),door(.12,hi-.095)])
+   line(c,metal[2],Math.max(.65,k*.030),door(1,lo),door(1,hi))
+   const centreZ=(lo+hi)*.5
+   line(c,pale,Math.max(.65,k*.045),door(.90,centreZ-.12),door(.90,centreZ+.13))
+   if(medFridge){rect(c,'#dbe9c8',[door(.47,centreZ-.16),door(.57,centreZ-.16),door(.57,centreZ+.16),door(.47,centreZ+.16)]);rect(c,'#dbe9c8',[door(.34,centreZ-.045),door(.70,centreZ-.045),door(.70,centreZ+.055),door(.34,centreZ+.055)])}
+  }
+  if(opened&&!frontShown)paintLeaf()
   solid(0,0,1,1,0,high,...metal);face(.05,.13,.95,high-.1,medFridge?'#537c7b':'#9aada3')
-  if(shape==='single-fridge'){face(.07,high*.22,.93,high*.84,metal[0]);face(.75,high*.46,.82,high*.67,pale);face(.1,high*.15,.90,high*.19,metal[1])}
-  else {const seam=shape==='lower-freezer'?.34:.65;face(.06,high*seam,.94,high*(seam+.035),'#3b5755');face(.77,high*Math.max(.15,seam-.22),.83,high*(seam-.06),pale);face(.77,high*(seam+.09),.83,high*Math.min(.91,seam+.24),pale)}
+  if(!opened||!frontShown){
+   if(shape==='single-fridge'){face(.07,high*.22,.93,high*.84,metal[0]);face(.75,high*.46,.82,high*.67,pale);face(.1,high*.15,.90,high*.19,metal[1])}
+   else {const seam=shape==='lower-freezer'?.34:.65;face(.06,high*seam,.94,high*(seam+.035),'#3b5755');face(.77,high*Math.max(.15,seam-.22),.83,high*(seam-.06),pale);face(.77,high*(seam+.09),.83,high*Math.min(.91,seam+.24),pale)}
+  }else{
+   // True front cavity only; a rear camera cannot see through the body.
+   // Preserve the actual separate freezer face. Interior shading uses only
+   // the existing coarse known-empty flag, not contents, counts or item IDs.
+   if(!whole){face(.06,high*seam,.94,high*(seam+.035),'#3b5755',0)
+    if(shape==='lower-freezer')face(.77,high*Math.max(.15,seam-.22),.83,high*(seam-.06),pale,0)
+    else face(.77,high*(seam+.09),.83,high*Math.min(.91,seam+.24),pale,0)}
+   face(.075,lo,.925,hi,'#354e4a',0);face(.14,lo+.045,.86,hi-.055,empty?'#738981':'#536b66',0)
+   for(let j=1;j<=3;j++){const z=lo+(hi-lo)*j/4;face(.13,z-.035,.87,z+.015,'#9bafa3',0);face(.14,z+.015,.86,z+.035,'#475f5a',0)}
+  }
   for(let i=0;i<3;i++)face(.15+i*.23,.08,.28+i*.23,.13,'#354e4a')
   if(v.semantic==='cold-display'){
    face(.08,.19,.92,high-.17,'#35585d');for(let i=0;i<3;i++){const z=.30+i*.42;face(.10,z,.90,z+.04,'#92b9b0');if(!empty)for(let j=0;j<3;j++)face(.15+j*.22,z+.08,.29+j*.22,z+.23,['#c9c6a2','#a6b198','#d5a273'][(i+j)%3])}
@@ -288,7 +323,9 @@ function model(w:World,v:Fixture,f:Interior,highlight:boolean,tools:DistrictTool
    face(.13,high+.08,.28,high+.17,power.on?'#a9dd9e':power.wh?'#d8b36c':'#945b4b')
    face(.12,high*.80,.26,high*.88,power.on?'#b2d8ac':'#586761')
   }
-  if(medFridge){face(.12,.25,.68,high*.59,'#36545a');for(let i=0;i<3;i++){const z=.34+i*.27;face(.14,z,.65,z+.04,'#8baea5');if(!empty)face(.17,z+.06,.37,z+.18,i%2?'#c9d6c1':'#cfa986')};face(.34,high*.73,.52,high*.89,'#dbe9c8');face(.26,high*.79,.61,high*.83,'#dbe9c8')}
+  if(medFridge&&!opened){face(.12,.25,.68,high*.59,'#36545a');for(let i=0;i<3;i++){const z=.34+i*.27;face(.14,z,.65,z+.04,'#8baea5');if(!empty)face(.17,z+.06,.37,z+.18,i%2?'#c9d6c1':'#cfa986')};face(.34,high*.73,.52,high*.89,'#dbe9c8');face(.26,high*.79,.61,high*.83,'#dbe9c8')}
+  if(opened&&frontShown)paintLeaf()
+  if(tools.profile&&hinged){performance.mark('rotline.coldDoor',{detail:{fixture:v.id,kind,shape,frontShown,open:!!opened,reach,empty:!!empty,tick:w.t}});if(performance.getEntriesByName('rotline.coldDoor').length>3000)performance.clearMarks('rotline.coldDoor')}
  }else if(kind==='basket'||kind==='pallet'||kind==='pack'){
   if(kind==='pallet'){for(let i=0;i<3;i++)solid(.07+i*.31,.04,.19+i*.31,.96,0,.13,...wood);for(let i=0;i<4;i++)solid(.01,.04+i*.24,.99,.22+i*.24,.13,.20,...wood);if(!empty){solid(.1,.12,.49,.59,.20,high,...wood);solid(.53,.19,.91,.86,.20,high-.08,'#a7a48a','#726b52','#514b3c');mark(.25,.2,.34,.48,high+.001,pale)}}
   else if(kind==='basket'){solid(0,0,1,1,0,.12,...wood);for(const x of [.0,.94])solid(x,0,x+.06,1,.12,high,...wood);for(const y of [0,.94])solid(.06,y,.94,y+.06,.12,high,...wood);for(let i=0;i<3;i++)face(.08,.14+i*.11,.92,.19+i*.11,'#ba9b6b');if(!empty){solid(.18,.22,.46,.74,.12,high-.10,'#b6b09b','#776e57','#5b5542');solid(.51,.28,.8,.69,.12,high-.14,...metal)}}
