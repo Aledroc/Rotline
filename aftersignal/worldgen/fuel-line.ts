@@ -1,3 +1,4 @@
+import {settleLegacyRoadFuel} from './road-vehicle-state.ts'
 import type {World} from '../sim.ts'
 import type {RoadVehicle} from './road-vehicle-state.ts'
 import {carObstruction,type Scene} from './scene.ts'
@@ -32,7 +33,7 @@ export function impactVanFuelLine(w:World,speed:number,bodyDamage:number,frontSo
 }
 export function advanceRoadFuelLeak(v:RoadVehicle){
  const rate=fuelLineLeakRate(v.fuelLine);if(!rate||!v.fuelMl)return false
- v.fuelMl=Math.max(0,v.fuelMl-rate)
+ v.fuelMl=Math.max(0,v.fuelMl-rate);settleLegacyRoadFuel(v)
  if(!v.fuelMl){v.fuelRemainder=0;return true}return false
 }
 export function advanceVanFuelLeak(w:World){

@@ -1,3 +1,4 @@
+import {roadClassPrototype} from '../worldgen/road-prototypes.ts'
 import type {World} from '../sim.ts'
 import {carObstruction,onMap,type Scene} from '../worldgen/scene.ts'
 import {nextSurface} from '../worldgen/transport.ts'
@@ -21,7 +22,7 @@ export function ownRoadBasis(w:World,id:string,scene:Scene|undefined,raw:RoadMot
  const p=w.players[id],car=roadDriver(w,id),t=raw.traction,h=raw.handling
  if(!p?.online||p.hp<=0||p.vital.deceased||p.vital.down||p.track||p.job||p.packing||p.vital.job||p.vehicleBeltWork||p.vital.drag||p.vital.crateGrip||
   !car||car.id!==raw.vehicle||car.revision!==raw.revision||!roadRunning(car)||car.track||car.cargoOpen||car.serviceOpen||car.openDoors?.length||liftedVehicle(w,car)||w.towLinks?.length||
-  car.x!==raw.pose.x||car.y!==raw.pose.y||car.yaw!==raw.pose.yaw||car.speed!==raw.pose.speed||p.x!==car.x||p.y!==car.y||raw.limit>roadPrototype(car.kind).speed+.0001||
+  car.x!==raw.pose.x||car.y!==raw.pose.y||car.yaw!==raw.pose.yaw||car.speed!==raw.pose.speed||p.x!==car.x||p.y!==car.y||raw.limit>roadClassPrototype(w,car.kind).speed+.0001||
   !t||!['paved','gravel','earth','ice'].includes(t.terrain)||typeof t.wet!=='boolean'||![t.accel,t.brake,t.speed,t.coast].every(validScale)||!finite(t.lateral)||t.lateral<=0||t.lateral>10||
   h&&![h.accel,h.brake,h.targetSpeed,h.steer].every(validScale))return
  if(!knownPose(scene,w,car,raw,raw.pose,raw.pose))return

@@ -54,13 +54,13 @@ export type Thing=Bin & {
 export type RootKind='pocket'|'belt'|'body'|'hands'|'loaded'|'sling'|'overflow'|'site'|'ground'|'furniture'|
  'remains'|'stock'|'installed'|'vehicle'|'fridge'|'shipment'|'market'|'bed'
 export type Root=Bin & {
- kind:RootKind,label:string,capacityMl:number,lengthMm:number,maxLoadG:number,owner?:string,cargoBlocked?:number,
+ kind:RootKind,label:string,capacityMl:number,lengthMm:number,maxLoadG:number,owner?:string,cargoBlocked?:number,legacyCargo?:true,
  where?:Position,object?:string,slot?:string,opened?:boolean,open?:boolean,cold?:number,
  searchMs?:number,unavailable?:boolean,profile?:string,misses?:number[],tableVersion?:number,lastCold?:number,
  infectedCorpse?:CorpseLook,solar?:SolarMount,rain?:RainCatchment,tentYaw?:number,bedYaw?:number
 }
 export type Ledger={
- version:number,serial:number,rev:number,seed:string,roots:Record<string,Root>,items:Record<string,Thing>,
+ version:number,vehicleClassVersion?:1,serial:number,rev:number,seed:string,roots:Record<string,Root>,items:Record<string,Thing>,
  searched:Record<string,string[]>,receipts:Record<string,Receipt[]>,equipment:Record<string,string>,
  history:Record<string,string>,market?:{arrival:number,cash:number,trades:number,relation:number},van:{bodyMud?:number,hardware?:WheelHardware,shocks?:ShockMount,exhaustGeneration?:number,fuelLine?:number,airGeneration?:number,crankGeneration?:number,feedGeneration?:number,feedLocked?:true,headlights?:RoadHeadlightMounted,locked?:boolean,lockGeneration?:number,hoodOpen?:boolean,hoodGeneration?:number,tyre:'S'|'M'|'L',wheels?:Record<WheelSlot,string>,wheelGeneration?:Record<WheelSlot,number>,wheelMin?:number,wheelWear?:number,wheelPressureMin?:number,brakeGeneration?:number,brakeWear?:number,rearBrake?:BrakeMount,fuel:number,fuelRemainder?:number,diesel:number,oil:number,oilRemainder?:number,engineCondition?:number,frontBody?:number,windows?:Record<VanWindowSide,string>,windowOpen?:Record<VanWindowSide,boolean>,windowGeneration?:Record<VanWindowSide,number>,oilLocked?:boolean,coolant:number,engineTemp?:number,heatLocked?:boolean,electricalLocked?:boolean,service:number,tow:boolean},
  tows?:Record<string,TowLink>,roadHardware?:Record<string,WheelHardware>,roadShocks?:Record<string,ShockMount>,roadMufflers?:Record<string,MufflerMounted>,roadHeadlights?:Record<string,RoadHeadlightMounted>,roadRearGlass?:Record<string,RoadRearGlassInstalled>,roadFrontGlass?:Record<string,RoadFrontGlassInstalled>,roadLocks?:Record<string,string>,roadElectrical?:Record<string,RoadElectricalInstalled>,roadWheels?:Record<string,RoadWheelInstalled>,roadBrakes?:Record<string,RoadBrakeMounted>,roadCooling?:Record<string,RoadCoolingMounted>,roadOil?:Record<string,RoadOilMounted>,roadWindows?:Record<string,RoadWindowInstalled>,refrigerators?:Record<string,ColdMount>,plots?:Plot[],

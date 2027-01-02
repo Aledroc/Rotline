@@ -1,3 +1,4 @@
+import {vanClassSpec} from './road-prototypes.ts'
 import {bodyMudBand} from './vehicle-mud.ts'
 import {legacyTowCable} from './tow-state.ts'
 import {hardwareSpeedFactor,storedVanSpare} from './wheel-hardware-state.ts'
@@ -83,7 +84,7 @@ export function burnVanFuel(w:World,meters:number,hz:number){
  const van=s.van,old=van.fuel
  if(old<=0||vanHeatLocked(w)||electricalStalled(w)||oilStalled(w)||vanFeedStalled(w))return false
  const remainder=Number.isFinite(van.fuelRemainder)?Math.max(0,van.fuelRemainder!):0
- const air=vanIntakeDeficit(w),idle=.20/hz,travel=Math.max(0,meters)*.90*payloadFuel(vanPayload(w)),use=air?remainder+(idle+travel)*intakeFuel(air):remainder+idle+travel
+ const air=vanIntakeDeficit(w),idle=.20/hz,travel=Math.max(0,meters)*vanClassSpec(w).travelMl*payloadFuel(vanPayload(w)),use=air?remainder+(idle+travel)*intakeFuel(air):remainder+idle+travel
  const amount=Math.floor(use);van.fuelRemainder=use-amount
  if(amount)van.fuel=Math.max(0,old-amount)
  if(van.fuel===0){van.fuelRemainder=0;const root=s.roots['van/installed'];if(root)touch(s,root);return false}

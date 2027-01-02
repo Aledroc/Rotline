@@ -1,3 +1,4 @@
+import {roadClassCargoDimensions} from '../worldgen/road-prototypes.ts'
 import {certifyConvoyArrival,convoyRead,convoySpeech,deliverConvoy,nearConvoyDriver} from '../community/convoy.ts'
 import {crateDoorwayFree,crateDrop,crateGripReason,crateSide,gripCrate,nearCrateDrops,releaseCrateGrip} from '../inventory/crate-carry.ts'
 import {roadDiagnosticGroups,roadDiagnosticTitle,roadDiagnosticInspect,roadDiagnosticMeasure,roadDiagnosticSubject,roadDiagnosticTarget,roadDiagnosticOp,reserveRoadDiagnostic,bindRoadDiagnostic,finishRoadDiagnostic} from '../inventory/road-diagnostics.ts'
@@ -375,7 +376,7 @@ export function roadCargoOptions(w:World,id:string){
   if(corpse){const select=choice(w,p,{id:corpse.subject},'Носилки · '+roadVehicleLabel(v),q);list.push(select('stretcher-remains-unload','Снять тело с носилок',2,()=>{if(!unloadStretcherCorpse(w,id,v,corpse.subject))note(w,p,'Освободите безопасный выход сзади')},{manual:true,hands:2,reason:corpse.reason}))}
   const fold=wagonFoldRead(w,v)
   if(fold){const revision=v.revision,back=!!v.rearFolded,select=choice(w,p,{id:'workshop/wagon-fold/'+v.id+'/'+revision+'/'+fold.revision},'Задний ряд · '+roadVehicleLabel(v),q)
-   list.push(select('wagon-rear-fold',back?'Разложить задний ряд':'Сложить задний ряд',1,()=>{const reason=setWagonRearFold(w,id,v,revision,fold.revision,!back);if(reason)note(w,p,reason)},{manual:true,hands:2,tool:back?'4 места · 620 л · длина 1,55 м':'2 места · 1000 л · длина 2,20 м',reason:wagonFoldReason(w,id,v)||undefined}))
+   list.push(select('wagon-rear-fold',back?'Разложить задний ряд':'Сложить задний ряд',1,()=>{const reason=setWagonRearFold(w,id,v,revision,fold.revision,!back);if(reason)note(w,p,reason)},{manual:true,hands:2,tool:(back?'4':'2')+' места · '+roadClassCargoDimensions(w,'wagon',!back).capacityMl/1000+' л · длина '+(back?'1,55':'2,20')+' м',reason:wagonFoldReason(w,id,v)||undefined}))
   }
  }
  return list

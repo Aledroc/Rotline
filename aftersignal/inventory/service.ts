@@ -1,3 +1,4 @@
+import {vanClassSpec} from '../worldgen/road-prototypes.ts'
 import {mufflerDefs} from '../worldgen/vehicle-exhaust.ts'
 import {rearGlassDefs} from '../worldgen/road-rear-glass.ts'
 import {frontGlassDefs} from '../worldgen/road-front-glass.ts'
@@ -191,7 +192,7 @@ export function garage(w:World,id:string,v:Thing,option?:string):string|undefine
    const kind=['fuel','diesel','oil','coolant'][fuelTypes.indexOf(f.type)] as 'fuel'|'diesel'|'oil'|'coolant'
    if(kind==='diesel'||!kind)return 'Фургон принимает бензин'
    if(w.geo&&(kind==='coolant'||kind==='oil')&&coolingTemperature(w)>=95)return 'Мотор горячий · дайте ему остыть'
-   const capacity={fuel:55000,oil:4500,coolant:6000}[kind]
+   const capacity={fuel:vanClassSpec(w).tank,oil:4500,coolant:6000}[kind]
    const amount=Math.min(f.ml,1000,Math.max(0,capacity-van[kind]))
    if(!amount||!drain(s,v,amount))return 'NO_VOLUME'
    van[kind]+=amount;return ''

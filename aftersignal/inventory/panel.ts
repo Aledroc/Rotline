@@ -447,10 +447,11 @@ export function inventoryPanel(send:(packet:object)=>void,toggleCode=()=> 'KeyI'
   const head=node('div',title,'sectionHead')
   const damaged=isRoot(b)&&!!b.cargoBlocked,cap=isRoot(b)?cargoUsableVolume(b):definition(b.definitionId).capacityMl
   const used=isRoot(b)?current!.sizes[b.id]?.volumeMl??0:b.contents.reduce((n,id)=>n+(current!.sizes[id]?.volumeMl??0),0)
-  if(cap>0&&(cap<=600000||damaged))head.append(node('div',litres(used)+' / '+litres(cap)))
+  if(cap>0&&(cap<=600000||damaged||isRoot(b)&&b.legacyCargo))head.append(node('div',litres(used)+' / '+litres(cap)))
   if(eligibleTarget(b))dropTarget(head,b.id)
   body.append(head)
   if(damaged&&isRoot(b))body.append(node('div','Смят грузовой отсек · заблокировано '+litres(cargoBlockedVolume(b))+(used>cap?' · переполнено на '+litres(used-cap)+'. Вещи можно выгрузить.':' · можно выгружать и ремонтировать.'),'cargo-block-warning'))
+  if(isRoot(b)&&b.legacyCargo){const grams=current!.sizes[b.id]?.massG??0;body.append(node('div','Старый груз сохранён · '+(grams/1000).toFixed(1)+' / '+b.maxLoadG/1000+' кг · освободите место перед загрузкой','cargo-block-warning'))}
   if(!b.contents.length)body.append(node('div','Пусто','hint'))
   if(isRoot(b)){const actual=b.object==='built-storage'?items.get(b.contents[0])??b:b
    if(!b.owner&&b.kind!=='market'&&!b.rain&&!b.solar&&b.object!=='base-board'&&b.tentYaw===undefined&&b.bedYaw===undefined&&actual.contents.length){

@@ -1,3 +1,5 @@
+import {roadClassPrototype,usesGddVehicleClasses} from './road-prototypes.ts'
+import {settleLegacyRoadFuel} from './road-vehicle-state.ts'
 import {followStretcher,stretcherReady,validateStretchers} from '../survival/stretcher.ts'
 import {advanceBodyMud,validBodyMud} from './vehicle-mud.ts'
 import {conditions} from '../survival/conditions.ts'
@@ -284,7 +286,7 @@ export function driveRoad(w:World,id:string,v:RoadVehicle,d:Point&{resist?:boole
  const scene=sceneOf(w),p=w.players[id];if(!scene||!p||v.driver!==id)return
  if(!roadRunning(v)||liftedVehicle(w,v)||towFollower(w,v.id)||!stretcherReady(w,v)){parkRoad(v);return}
  const tow=beginTowMotion(w,v.id,id,tiles,hz);if(towLeader(w,v.id)&&!tow){parkRoad(v);notify(w,id,'Буксируемая машина недоступна · остановка');return}if(tow&&!tow.ready){parkRoad(v);tow.finish(0);return}
- const model=roadPrototype(v.kind),bounds=model.bounds,reach=radius(v),start=position(v),air=roadIntakeDeficit(w,v),load=roadPayload(w,v),shocks=w.store?.roadShocks?.[v.id],rough=roughVehicleSurface(scene,v),traction=vehicleTraction(w,scene,v,v.kind),handling=suspensionHandling(load,shocks?.min??100,rough);let impact=0,occupantLoss=0,frontSolid=false,rearSolid=false,tyreImpact:VanPose|undefined
+ const model=roadClassPrototype(w,v.kind),bounds=model.bounds,reach=radius(v),start=position(v),air=roadIntakeDeficit(w,v),load=roadPayload(w,v),shocks=w.store?.roadShocks?.[v.id],rough=roughVehicleSurface(scene,v),traction=vehicleTraction(w,scene,v,v.kind),handling=suspensionHandling(load,shocks?.min??100,rough);let impact=0,occupantLoss=0,frontSolid=false,rearSolid=false,tyreImpact:VanPose|undefined
  const limit=model.speed*Math.max(.28,v.condition/100)*roadWheelFactor(w,v)*hardwareSpeedFactor(w,v)*roadCoolingFactor(w,v)*roadOilFactor(w,v)*roadFeedFactor(w,v)*intakeTraction(air)*traction.speed
  // The existing exact coefficients are reused for a short own-driver
  // display basis only where the actual native sweep is ordinary ground.
@@ -307,7 +309,7 @@ export function driveRoad(w:World,id:string,v:RoadVehicle,d:Point&{resist?:boole
  if(occupantLoss>6)impactOccupants(w,v,occupantLoss)
  const meters=Math.hypot(v.x-start.x,v.y-start.y);if(meters>0&&!tow&&start.level===0&&!start.track&&v.level===0&&!v.track)advanceBodyMud(v,meters,traction,conditions(w),true);accumulateRoadWheelWear(w,v,meters);accumulateShockTravel(w,v,shocks,shockKey(v.id),meters,rough,load,id);stressWornTyres(w,scene,v,meters,v);wearFlatHardware(w,v,meters,v)
  const remainder=v.fuelRemainder??0,idle=model.idleMl/hz,travel=meters*model.travelMl*payloadFuel(load),use=air?remainder+(idle+travel)*intakeFuel(air):remainder+idle+travel,amount=Math.floor(use)
- v.fuelRemainder=use-amount;v.fuelMl=Math.max(0,v.fuelMl-amount)
+ v.fuelRemainder=use-amount;v.fuelMl=Math.max(0,v.fuelMl-amount);settleLegacyRoadFuel(v)
  if(!v.fuelMl||!v.condition){parkRoad(v);if(!v.fuelMl)v.fuelRemainder=0}
  if(preview&&!blocked&&!tracked&&!v.track&&roadRunning(v))recordRoadPreview(w,id,v,limit,brake,handling,traction,surface)
 }
@@ -316,10 +318,15 @@ export function driveRoad(w:World,id:string,v:RoadVehicle,d:Point&{resist?:boole
 export function restoreRoadVehicles(w:World,scene?:Scene){
  if(w.roadVehicles===undefined){validateStretchers(w);return}
  if(!scene||!Array.isArray(w.roadVehicles)||w.roadVehicles.length>roadVehicleLimit)throw Error('Повреждены дорожные машины')
- const ids=new Set<string>(),actors=new Set<string>(),checked:RoadVehicle[]=[],legacySedans=new Set<string>(),legacyAmbulances=new Set<string>()
+ const ids=new Set<string>(),actors=new Set<string>(),checked:RoadVehicle[]=[],legacySedans=new Set<string>(),legacyAmbulances=new Set<string>(),mappedClasses=usesGddVehicleClasses(w),oldClasses=mappedClasses&&w.store?.vehicleClassVersion===undefined
  for(const v of w.roadVehicles){
   if(!validRoadKind(v.kind)||v.rearFolded!==undefined&&(v.rearFolded!==true||v.kind!=='wagon')||v.locked!==undefined&&v.locked!==true||v.gloveOpen!==undefined&&v.gloveOpen!==true||v.cargoOpen!==undefined&&v.cargoOpen!==true||v.serviceOpen!==undefined&&v.serviceOpen!==true)throw Error('Неизвестный тип автомобиля '+v.kind)
-  const model=roadPrototype(v.kind),bounds=model.bounds,rear=model.seats.length-2
+  const model=roadClassPrototype(w,v.kind),bounds=model.bounds,rear=model.seats.length-2,oldTank=roadPrototype(v.kind,true).tank
+  // Strict old one-time tank migration. Only the exact former SUV 70L
+  // may retain real surplus above its new 65L; no new refill above cap.
+  const surplus=v.fuelMl>model.tank,permittedSurplus=surplus&&mappedClasses&&v.kind==='suv'&&v.fuelMl<=oldTank
+  if(oldClasses){if(v.legacyFuelOverflow!==undefined||v.fuelMl>oldTank)throw Error('Повреждён прежний бак '+v.id);if(permittedSurplus)v.legacyFuelOverflow=true}
+  else if(v.legacyFuelOverflow!==undefined&&(v.legacyFuelOverflow!==true||!permittedSurplus)||surplus&&!v.legacyFuelOverflow)throw Error('Повреждён бак '+v.id)
   // Only the former exact two-seat sedan shape is an additive migration.
   // An existing rear array (including malformed arrays) must validate normally.
   if(v.kind==='sedan'){
@@ -336,7 +343,7 @@ export function restoreRoadVehicles(w:World,scene?:Scene){
     v.rearPassengers=[''];legacyAmbulances.add(v.id)
    }else if(!w.store?.roadWindows?.[v.id])throw Error('Потеряны пассажирские стёкла трёхместной скорой '+v.id)
   }
-  if(typeof v.id!=='string'||!new RegExp('^road/'+v.kind+'/[1-9][0-9]?$').test(v.id)||ids.has(v.id)||![v.x,v.y,v.yaw,v.speed,v.condition,v.fuelMl,v.revision].every(Number.isFinite)||!onMap(scene,v,radius(v))||v.level!==0||!Number.isSafeInteger(v.revision)||v.revision<0||!Number.isInteger(v.condition)||v.condition<0||v.condition>100||!Number.isInteger(v.fuelMl)||v.fuelMl<0||v.fuelMl>model.tank||v.fuelRemainder!==undefined&&(!Number.isFinite(v.fuelRemainder)||v.fuelRemainder<0||v.fuelRemainder>=1)||v.feedLocked!==undefined&&v.feedLocked!==true||v.electricalLocked!==undefined&&v.electricalLocked!==true||v.heatLocked!==undefined&&v.heatLocked!==true||v.oilLocked!==undefined&&v.oilLocked!==true||typeof v.driver!=='string'||typeof v.passenger!=='string'||rear>0&&(!Array.isArray(v.rearPassengers)||v.rearPassengers.length!==rear||!v.rearPassengers.every(id=>typeof id==='string'))||rear===0&&v.rearPassengers!==undefined)throw Error('Повреждён транспорт '+v.id)
+  if(typeof v.id!=='string'||!new RegExp('^road/'+v.kind+'/[1-9][0-9]?$').test(v.id)||ids.has(v.id)||![v.x,v.y,v.yaw,v.speed,v.condition,v.fuelMl,v.revision].every(Number.isFinite)||!onMap(scene,v,radius(v))||v.level!==0||!Number.isSafeInteger(v.revision)||v.revision<0||!Number.isInteger(v.condition)||v.condition<0||v.condition>100||!Number.isInteger(v.fuelMl)||v.fuelMl<0||v.fuelMl>model.tank&&!permittedSurplus||v.fuelRemainder!==undefined&&(!Number.isFinite(v.fuelRemainder)||v.fuelRemainder<0||v.fuelRemainder>=1)||v.feedLocked!==undefined&&v.feedLocked!==true||v.electricalLocked!==undefined&&v.electricalLocked!==true||v.heatLocked!==undefined&&v.heatLocked!==true||v.oilLocked!==undefined&&v.oilLocked!==true||typeof v.driver!=='string'||typeof v.passenger!=='string'||rear>0&&(!Array.isArray(v.rearPassengers)||v.rearPassengers.length!==rear||!v.rearPassengers.every(id=>typeof id==='string'))||rear===0&&v.rearPassengers!==undefined)throw Error('Повреждён транспорт '+v.id)
   if(v.rearFolded&&v.rearPassengers?.some(Boolean))throw Error('Пассажиры в сложенном ряду '+v.id)
   if(!validFuelLine(v.fuelLine))throw Error('Некорректная топливная линия '+v.id)
   if(!validBodyMud(v.bodyMud))throw Error('Некорректная грязь кузова '+v.id)
