@@ -58,7 +58,11 @@ export function work(w:World,id:string,v:Thing,other?:Thing):string|undefined{
   if(before<Math.min(35,Math.max(0,limit-5))&&!target.severeRepair){
    limit=Math.max(5,limit-5);target.maxDurability=limit;target.severeRepair=true
   }
-  target.durability=Math.min(limit,clamped(before+(a==='repair'?8:12)))
+  // Level seven restores extra resource only after a genuine ordinary
+  // tool repair of an actual auto part, not installation/mending or other
+  // items. The same finite tool wear and existing damage cap still apply.
+  const extra=a==='repair'&&definition(target.definitionId).tag==='auto'&&level(p,'mechanics')>=7?6:0
+  target.durability=Math.min(limit,clamped(before+(a==='repair'?8:12)+extra))
   repaired(w,id,target,before)
   if(target.durability>=Math.min(35,Math.max(0,limit-5)))delete target.severeRepair
   touch(s,target)
