@@ -16,10 +16,11 @@ import {quickOptions} from '../hud/quick-actions.ts'
 import {restore} from '../persistence.ts'
 import {definition} from '../inventory/catalog.ts'
 import type {Request,Root,Thing} from '../inventory/model.ts'
+const stableRoot=({lastCold,...r}:Root)=>r
 
 test('actual wagon rear configuration and exact existing cargo, timed stale protection, long and deformed volume denied on unfold, rear seats unavailable, strict restart',()=>{
  const {world:w,scene,v,key,root,floor,board}=wagonFoldFixture(['p','q']),s=w.store!,p=w.players.p,q=w.players.q
- const original=roadCargoDimensions('wagon'),expanded=roadCargoDimensions('wagon',true),oldIDs=root.contents.slice(),oldStore=structuredClone(s.roadWindows),van=structuredClone(s.roots['van/trunk'])
+ const original=roadCargoDimensions('wagon'),expanded=roadCargoDimensions('wagon',true),oldIDs=root.contents.slice(),oldStore=structuredClone(s.roadWindows),van=structuredClone(stableRoot(s.roots['van/trunk']))
  assert.deepEqual(original,{capacityMl:620000,lengthMm:1550,maxLoadG:250000});assert.deepEqual(expanded,{capacityMl:1000000,lengthMm:2200,maxLoadG:250000});assert.equal(definition(board.definitionId).lengthMm,1800)
  const legacy=restore(JSON.parse(JSON.stringify(w)),w.region,scene);assert.equal(legacy.roadVehicles!.find(x=>x.id===v.id)?.rearFolded,undefined);assert.equal(legacy.store!.roots[key].capacityMl,620000);assert.deepEqual(legacy.store!.roots[key].contents,oldIDs)
  let n=0
@@ -55,7 +56,7 @@ test('actual wagon rear configuration and exact existing cargo, timed stale prot
  const kept=root.contents.slice();assert.notEqual(setWagonRearFold(w,'p',v,v.revision,root.rev,false),'');assert.deepEqual(root.contents,kept)
  // Real unload only as much as required, retain every physical item ID.
  while(used(s,root)>target){const item=s.items[extra.pop()??root.contents.at(-1)!];assert.equal(move(s,item,floor).code,'')}
- assert.equal(wagonFoldRead(w,v)?.blocked,undefined);fold();assert.equal(v.rearFolded,undefined);assert.equal(root.capacityMl,620000);assert.equal(root.lengthMm,1550);assert.equal(root.maxLoadG,250000);assert.equal(roadAvailableSeatCount(v),4);assert.ok(oldIDs.every(id=>s.items[id]));assert.ok(s.items[board.id]);assert.deepEqual(s.roadWindows,oldStore);assert.deepEqual({...s.roots['van/trunk'],lastCold:van.lastCold},van)
+ assert.equal(wagonFoldRead(w,v)?.blocked,undefined);fold();assert.equal(v.rearFolded,undefined);assert.equal(root.capacityMl,620000);assert.equal(root.lengthMm,1550);assert.equal(root.maxLoadG,250000);assert.equal(roadAvailableSeatCount(v),4);assert.ok(oldIDs.every(id=>s.items[id]));assert.ok(s.items[board.id]);assert.deepEqual(s.roadWindows,oldStore);assert.deepEqual(stableRoot(s.roots['van/trunk']),van)
  closeRoadCargo(w,v);const closed=commonState(w).roadVehicles!.find(x=>x.id===v.id)!;assert.equal(closed.cargoRevision,undefined);assert.equal(closed.rearFoldBlock,undefined)
  Object.assign(q,roadDoorPoint(v,2));assert.ok(boardRoad(w,'q',v,2,v.revision));assert.equal(roadSeat(w,'q')?.seat,2);assert.ok(verify(s))
  console.log('ROTLINE_REAL_WAGON_FOLD '+JSON.stringify({vehicle:v.id,capacity:[620,1000,620],length:[1550,2200,1550],mass:250,boardLength:1800,oldTooLong:true,exactLongTransfer:true,staleRootDenied:true,occupiedDenied:true,rearSeatsRestored:true,damagePct:root.cargoBlocked,damagedUprightUsableL:target/1000,volumeDenied:true,allIDsRetained:true,foldedRestart:true,legacyUpright:true,invalidSavedStatesRejected:true,coarseProjectionOnly:true}))
