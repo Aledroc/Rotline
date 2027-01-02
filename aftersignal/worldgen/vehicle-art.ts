@@ -597,6 +597,24 @@ const civilBodies:Record<Exclude<RoadVehicleKind,'sedan'>,CivilBody>={
  boxtruck:{body:'#6d8a98',shade:'#4b626c',roof:'#a4b7b9',belt:'#334b51',bodyZ:1.20,axle:roadWheelAxles('boxtruck'),tyre:.48,cab:[.61,.80,1.88,2.83],windows:roadCivilWindows.boxtruck,cabHeight:2.27,doorCuts:[.74,2.68],handles:[1.28],loadBody:'box',highClearance:true},
  flatbed:{body:'#9c8c69',shade:'#6b6852',roof:'#bcb292',belt:'#4b5548',bodyZ:1.21,axle:roadWheelAxles('flatbed'),tyre:.48,cab:[.73,.91,2.02,2.95],windows:roadCivilWindows.flatbed,doorCuts:[.88,2.80],handles:[1.43],bed:true,loadBody:'flatbed',highClearance:true}
 }
+/** Visual steam emerges from the same native radiator/bonnet or cab-side
+ * service hatch geometry and exactly the same quantized body yaw projection.
+ * A far-facing cab hatch is conservatively occluded by its own cab. */
+export function vehicleCoolingVentLocal(kind:'van'|RoadVehicleKind,open=false):V{
+ if(kind==='van')return [2.22,0,open?1.10:1.074] // radiator block and closed bonnet seam
+ if(kind==='sedan')return [1.29+(2.07-1.29)*.90,0,.87+(.83-.87)*.90+(open?.076:.020)]
+ const d=civilBodies[kind],q=roadPrototype(kind),{halfLength:L,halfWidth:W}=q.bounds,Z=d.bodyZ
+ if(roadServiceAccess(kind)==='cab-side')return [q.seats[0].doorX-.61,W*.965+.018,Z-.12+(open?.035:.020)] // actual roadCabHatch top edge
+ const hinge=d.cab[3],tip=L-.125
+ return [hinge+(tip-hinge)*.90,0,Z-.06*.90+(open?.076:.020)]
+}
+export function vehicleCoolingVent(kind:'van'|RoadVehicleKind,yaw:number,camera:number,open=false){
+ if(!Number.isFinite(yaw)||!Number.isFinite(camera))return
+ const view=turnIndex(yaw,camera),a=view*tau/viewCount,s=Math.sin(a),c=Math.cos(a),vx=c-s,vy=-(s+c)
+ const [x,y,z]=vehicleCoolingVentLocal(kind,open)
+ return {x:(c+s)*x+(c-s)*y,y:(vx*x+vy*y)*.5-z,view,visible:kind==='van'||roadServiceAccess(kind)!=='cab-side'||vy>.015}
+}
+
 /** Native rear axle and actual rubber contact width, shared only with
  * transient ground tread presentation. No new physical dimensions. */
 const vanContact={axle:-1.47,side:.91,width:.24},sedanContact={axle:roadWheelAxles('sedan')[0],side:.838,width:.156}
