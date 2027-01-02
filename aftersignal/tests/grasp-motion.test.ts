@@ -30,9 +30,9 @@ test('actual native grasp deadline only confirmed public pending, unknown/multip
  for(let i=0;i<16;i++){w.t++;advanceGrasp(w,z,inputs)}
  assert(held(w,'a'));const locked=publicWorld(w)
  assert.equal(publicFootGrasp(locked,'a').mode,'blocked')
- assert.deepEqual(locked.mobs[0].grab,{target:'a',locked:true});assert(!publicFootEligible(locked,'a',client))
+ assert.deepEqual(locked.mobs[0].grab,{target:'a',locked:true,arm:0});assert(!publicFootEligible(locked,'a',client))
  const next=snapshots.capture(commonFrame(w),w.t,true)!,packet=JSON.parse(worldFrame(w,'a',next.compactFor(full.snapshotTick)??next.full,2)),decoded=read.read(packet)
- assert.deepEqual(decoded?.mobs[0].grab,{target:'a',locked:true})
+ assert.deepEqual(decoded?.mobs[0].grab,{target:'a',locked:true,arm:0})
  clearGrasp(w,z);w.t++
  assert.equal(publicFootGrasp(publicWorld(w),'a').mode,'none')
  // A raw legacy/forged presentation marker never gains a current deadline.
