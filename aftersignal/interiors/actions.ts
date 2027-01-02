@@ -1,3 +1,4 @@
+import {circuitWatts,priorityLines,priorityLabel,priorityBinding,powerPriority,mayConfigurePriority,priorityReason,priorityStatus,setPowerPriority,type PowerLine} from '../inventory/power-priority.ts'
 import {canTipTable,tableOp,reserveTable,bindTableJob,finishTableJob} from './table-work.ts'
 import {ridingBicycle} from '../worldgen/bicycle-state.ts'
 import {roadClassCargoDimensions} from '../worldgen/road-prototypes.ts'
@@ -223,6 +224,15 @@ function fixtureOptions(w:World,id:string,f:Interior,v:Fixture){
  const state=w.geo!.changes[v.id]??{}
  const def=palette[v.kind]
  const pick=choice(w,p,v,v.name,v.face)
+ if(priorityBinding(w,f,v)){
+  const priority=powerPriority(w),configure=mayConfigurePriority(w,id),reason=priorityReason(w)
+  if(priority||configure)list.push(pick('priority-info',priorityStatus(w),0,()=>note(w,p,priorityStatus(w),6),{hands:0,manual:true}))
+  if(configure){
+   const select=(line:PowerLine|undefined)=>()=>{const error=setPowerPriority(w,id,v.id,line);note(w,p,error||((line?'Приоритет: '+priorityLabel[line]+' · второстепенные отключаются при запасе меньше 1 игрового часа':'Приоритет снят · включайте линии вручную')),6)}
+   for(const line of priorityLines)list.push(pick('priority-'+line,'Приоритет: '+priorityLabel[line]+' · '+circuitWatts[line]+' Вт',.5,select(line),{hands:0,manual:true,reason:reason||(priority===line?'Уже выбран':undefined),tool:'Низкий запас · отключение второстепенных, без автовключения'}))
+   if(priority)list.push(pick('priority-off','Снять приоритет питания',.5,select(undefined),{hands:0,manual:true,reason}))
+  }
+ }
  if(canTipTable(f,v)){
   const reason=freeHands(p)<2?'Освободите обе руки':undefined
   if(state.tableTipped)return [pick('table-right','Поставить стол обратно',2,()=>{}, {noise:6,hands:2,manual:true,reason})]
