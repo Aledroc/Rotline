@@ -1,3 +1,4 @@
+import type {Convoy} from './community/convoy.ts'
 import {practice} from './characters/growth.ts'
 import {logistical} from './characters/work.ts'
 import {grant,remove} from './inventory/actors.ts'
@@ -10,7 +11,7 @@ import {advanceFourthBed,type Rescue} from './community/fourth-bed.ts'
 export const hour=3000
 export function campaign(){
  return {reserveUsed:false,antenna:false,aid:false,supplies:0,uptime:0,scheduled:0,deadline:0,
- carrier:'',cargo:null as Point|null,partial:0,won:false,attempts:0,clinic:undefined as ClinicEvent|undefined,resident:undefined as Resident|undefined,fourthBed:undefined as Rescue|undefined}
+ carrier:'',cargo:null as Point|null,partial:0,won:false,attempts:0,clinic:undefined as ClinicEvent|undefined,resident:undefined as Resident|undefined,fourthBed:undefined as Rescue|undefined,convoy:undefined as Convoy|undefined}
 }
 const distance=(a:Point,b:Point)=>Math.hypot(a.x-b.x,a.y-b.y)
 export const online=(w:World)=>w.power&&w.radio&&w.charge>0

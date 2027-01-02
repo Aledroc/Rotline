@@ -1,3 +1,4 @@
+import {convoyRead} from '../community/convoy.ts'
 import {wagonFoldRead} from './road-cargo.ts'
 import {authoredRest} from '../interiors/rest-pose.ts'
 import {seatSwapFor} from '../worldgen/seat-swap.ts'
@@ -31,8 +32,8 @@ import type {Root} from './model.ts'
 /** One shared frame, then per-client visibility, acknowledgments and private ledgers. */
 export function commonState(w:World,groupOwnerRoots=true){
  // Capability digests are authoritative persistence only, never included in either legacy or compact frames.
- const {store,drops,players,offers,traces,insights,settlement,dead,events,noise,mobs,population,projectiles,profileProofs,roadVehicles,towLinks,campaign,fourthBed:_,seatSwap:__,...state}=w
- const {fourthBed:privateStory,...publicCampaign}=campaign
+ const {store,drops,players,offers,traces,insights,settlement,dead,events,noise,mobs,population,projectiles,profileProofs,roadVehicles,towLinks,campaign,fourthBed:_,seatSwap:__,convoy:___,...state}=w
+ const {fourthBed:privateStory,convoy:privateConvoy,...publicCampaign}=campaign
  const entries=Object.entries(players),tow=towPublic(w)
  // This projection is read-only and synchronous. Group the existing roots
  // once, preserving insertion order, instead of scanning every corpse and
@@ -85,12 +86,12 @@ export function commonState(w:World,groupOwnerRoots=true){
 /** Existing public serialization contract; unchanged ordinary/legacy bytes. */
 export function commonFrame(w:World,groupOwnerRoots=true){return JSON.stringify(commonState(w,groupOwnerRoots)).slice(0,-1)}
 export function worldFrame(w:World,id:string,base=commonFrame(w),ack?:number,roomCapacity?:number,motion?:MotionGrant){
- const actor=w.players[id],swap=seatSwapFor(w,id)
+ const actor=w.players[id],swap=seatSwapFor(w,id),convoy=convoyRead(w,id)
  const drops=w.drops.filter(b=>dist(actor,b)<=45&&visible(w,actor,b))
  const blood=w.settlement.blood.filter(b=>w.t-b.at<3000&&dist(actor,b)<=18&&visible(w,actor,b))
  const projectiles=w.projectiles.filter(q=>(q.level??0)===(actor.level??0)&&(q.track?.deck??0)===(actor.track?.deck??0)&&dist(actor,q)<=45&&visible(w,actor,q)).map(({recoverable,...q})=>q)
  const npc=rescueAt(w),rescue=npc&&dist(actor,npc)<=45&&visible(w,actor,npc)?rescuePublic(w,id,npc):undefined
  const fires=w.store?.spots?.filter(q=>q.kind==='fire'&&q.until>w.t&&dist(actor,q)<=24&&visible(w,actor,q))??[]
- return base+(swap?',"seatSwap":'+JSON.stringify(swap):'')+(rescue?',"fourthBed":'+JSON.stringify(rescue):'')+',"projectiles":'+JSON.stringify(projectiles)+',"events":'+JSON.stringify(audible(w,id))+',"fires":'+JSON.stringify(fires)+',"blood":'+JSON.stringify(blood)+',"insights":'+JSON.stringify(fieldInsights(w,id))+',"drops":'+JSON.stringify(drops)+(ack===undefined?'':',"inputAck":'+ack)+(roomCapacity===undefined?'':',"roomCapacity":'+roomCapacity)+(motion?',"motionGrant":'+JSON.stringify(motion):'')+'}'
+ return base+(swap?',"seatSwap":'+JSON.stringify(swap):'')+(rescue?',"fourthBed":'+JSON.stringify(rescue):'')+(convoy?',"convoy":'+JSON.stringify(convoy):'')+',"projectiles":'+JSON.stringify(projectiles)+',"events":'+JSON.stringify(audible(w,id))+',"fires":'+JSON.stringify(fires)+',"blood":'+JSON.stringify(blood)+',"insights":'+JSON.stringify(fieldInsights(w,id))+',"drops":'+JSON.stringify(drops)+(ack===undefined?'':',"inputAck":'+ack)+(roomCapacity===undefined?'':',"roomCapacity":'+roomCapacity)+(motion?',"motionGrant":'+JSON.stringify(motion):'')+'}'
 }
 

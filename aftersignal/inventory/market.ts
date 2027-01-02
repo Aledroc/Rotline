@@ -1,3 +1,4 @@
+import {releaseConvoyMarket} from '../community/convoy.ts'
 import {practice} from '../characters/growth.ts'
 import {definition,tickHour} from './catalog.ts'
 import {addRoot,children,issue,move,rootOf,touch} from './ledger.ts'
@@ -28,6 +29,7 @@ export function caravan(w:World){
  }
  supplier.cash=Math.min(400,supplier.cash+160)
  supplier.arrival=day
+ releaseConvoyMarket(w,b,day)
  touch(s,b)
 }
 /** One current market inventory scan for all private item previews. */

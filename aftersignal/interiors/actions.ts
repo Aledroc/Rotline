@@ -1,3 +1,4 @@
+import {convoyRead,convoySpeech,deliverConvoy,nearConvoyDriver} from '../community/convoy.ts'
 import {crateDoorwayFree,crateDrop,crateGripReason,crateSide,gripCrate,nearCrateDrops,releaseCrateGrip} from '../inventory/crate-carry.ts'
 import {roadDiagnosticGroups,roadDiagnosticTitle,roadDiagnosticInspect,roadDiagnosticMeasure,roadDiagnosticSubject,roadDiagnosticTarget,roadDiagnosticOp,reserveRoadDiagnostic,bindRoadDiagnostic,finishRoadDiagnostic} from '../inventory/road-diagnostics.ts'
 import {roadElectricalPoint} from '../inventory/road-electrical-service.ts'
@@ -556,6 +557,14 @@ export function roomOptions(w:World,id:string){
   if(r.phase==='waiting'&&(durableRescue?durableRescue.found!==undefined:w.fourthBed?.found))list.push(pick('fourth-follow','Сопровождать Искру',0,()=>say(()=>followFourthBed(w,id,rev)),{hands:0,manual:true}))
   if(r.phase==='escorting'&&(durableRescue?durableRescue.leader===id:w.fourthBed?.ownEscort)){const options=durableRescue?rescueOptions(w,id)!:{bedWhy:w.fourthBed?.bedWhy,neighbor:w.fourthBed?.neighbor,neighborWhy:w.fourthBed?.neighborWhy};list.push(pick('fourth-bed','Предложить свободную койку',0,()=>say(()=>assignFourthBed(w,id,rev)),{hands:0,manual:true,reason:options.bedWhy||undefined}));list.push(pick('fourth-neighbor','Передать Искру Льву',0,()=>say(()=>introduceFourthBed(w,id,rev)),{hands:0,manual:true,reason:options.neighbor?undefined:options.neighborWhy||'Сопроводите к настоящему Льву в мастерскую'}));list.push(pick('fourth-pause','Попросить подождать',0,()=>say(()=>pauseFourthBed(w,id,rev)),{hands:0,manual:true}))}
   if(r.phase==='to-bed'&&(durableRescue?w.store?.baseClaims?.[durableRescue.target!.board]?.owner===id:w.fourthBed?.canPause))list.push(pick('fourth-pause','Отменить назначение койки',0,()=>say(()=>pauseFourthBed(w,id,rev)),{hands:0,manual:true}))
+ }
+ const convoy=w.campaign.convoy?convoyRead(w,id):w.convoy
+ if(convoy?.driver&&nearConvoyDriver(w,id,convoy.driver)){
+  const talk=choice(w,p,{id:'convoy/v17/driver'},'Водитель V17 · Хромая колонна',convoy.driver)
+  list.push(talk('convoy-talk','Поговорить с водителем V17',0,()=>note(w,p,convoySpeech(w,id),8),{hands:0,manual:true}))
+ }
+ if(convoy?.offer&&convoy.receiver){const offer=convoy.offer,deliver=choice(w,p,{id:offer.subject},'Мастерская · партия G4',convoy.receiver)
+  list.push(deliver('convoy-deliver',offer.label,1.5,()=>note(w,p,deliverConvoy(w,id,offer.subject),8),{hands:0,manual:true,reason:offer.reason,tool:'Целая исходная коробка · в руках или на тележке'}))
  }
  for(const wall of localWalls(w,p))list.push(...portalOptions(w,id,wall))
  list.push(...generatorOptions(w,id),...pumpOptions(w,id))
