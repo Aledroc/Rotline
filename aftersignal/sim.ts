@@ -60,7 +60,7 @@ import {drawReloadMagazine,extractReloadMagazine,reloadHand,stowReloadHand,suppo
 import {shotClear,traceShot} from './combat/raycast.ts'
 import {pelletDirections} from './combat/pellets.ts'
 import {accuracy,recoilAfterShot,recoverRecoil} from './combat/accuracy.ts'
-import {turnToward,weaponTurnStep} from './combat/turning.ts'
+import {turnToward,aimTurnStep} from './combat/turning.ts'
 import {advanceProjectiles,launchProjectile,type Projectile} from './combat/projectiles.ts'
 import {startSwing,advanceSwing} from './combat/melee.ts'
 import {attemptShot,firearm} from './combat/weapon-condition.ts'
@@ -843,7 +843,7 @@ export function tick(w:World,inputs:Map<string,Input>,detail?:SimDetail){
  if(!passenger)trackProgress(w,id,x,y,car,sprint,d.slow&&!p.vital.crateGrip)
  if(detail){detail.playerMove+=performance.now()-playerMoveStart;if(car)detail.ledgerVehicleMoveRevAdds+=(w.store?.rev??0)-vehicleMoveRev}
  if(p.aiming&&!p.swing&&!p.push&&!car){
-  p.weaponYaw=turnToward(p.weaponYaw??p.motion.yaw,p.aimYaw??p.motion.yaw,weaponTurnStep)
+  p.weaponYaw=turnToward(p.weaponYaw??p.motion.yaw,p.aimYaw??p.motion.yaw,aimTurnStep(p.alertness))
   p.motion.yaw=p.weaponYaw
  }
  if(p.swing){p.motion.yaw=p.swing.angle;advanceSwing(w,id)}

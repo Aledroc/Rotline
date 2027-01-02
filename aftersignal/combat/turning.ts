@@ -8,3 +8,7 @@ export function turnToward(current:number,target:number,maxStep:number){
 
 /** Provisional 360 degrees/second at the server's 20 Hz simulation rate. */
 export const weaponTurnStep=Math.PI/10
+
+/** GDD08: alertness below 25 slows only the existing fictional aiming pose
+ * turn. This is gameplay tuning, not input latency or a weapon parameter. */
+export const aimTurnStep=(alertness:number)=>Number.isFinite(alertness)&&alertness<25?weaponTurnStep*.7:weaponTurnStep
