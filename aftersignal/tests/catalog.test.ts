@@ -22,6 +22,7 @@ import {distance} from '../worldgen/spatial.ts'
 import {waterAt,planAt} from '../worldgen/scene.ts'
 import type {Request,Thing} from '../inventory/model.ts'
 import {cartFixture} from './cart-service-fixture.ts'
+import {outdoorCampFixture} from './outdoor-camp-fixture.ts'
 import {frontGlassDefs,roadFrontGlassPart,roadFrontGlassDef,damageRoadFrontGlass} from '../worldgen/road-front-glass.ts'
 import {roadFrontGlassFixture,frontGlassApproach} from './road-front-glass-fixture.ts'
 import {roadFrontGlassServiceView} from '../inventory/road-front-glass-service.ts'
@@ -44,6 +45,15 @@ function exercise(d:ReturnType<typeof definition>){
  const a=d.action
  // A physical repair part is a component of the real timed Craft action,
  // not a generic direct click on the item. Exercise its proper prerequisite.
+ if(d.id==='camp_16'){
+  const {w}=outdoorCampFixture(['me','peer']),s=w.store!,p=w.players.me,kit=grant(w,'me',d.id)
+  const before=state(w),request:Request={type:'UseItem',v:1,option:'base-main',itemId:kit.id,itemRev:kit.rev,from:ref(bin(s,kit.parent)!),commandId:'one',inputSeq:1}
+  const error=beginInventory(w,'me',request);if(error)return error.message
+  if(!p.packing)return 'Нет действия'
+  w.t=p.packing.until;const receipt=advanceInventory(w,'me',false)
+  if(receipt?.code!=='OK')return receipt?.message??'Нет подтверждения'
+  assert.ok(s.baseClaims?.[kit.id]?.camp);verify(s);return before===state(w)?'Нет эффекта':''
+ }
  if(d.id==='cartpart_01'){
   const {world:w,s,p,cart,fasteners}=cartFixture(['me','peer'])
   const wheel=grant(w,'me',d.id);wheel.durability=82;touch(s,wheel);refresh(w,'me')

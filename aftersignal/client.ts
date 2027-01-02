@@ -59,6 +59,7 @@ import {paintStorage} from './inventory/storage-art.ts'
 import {paintRainBucket,paintLargeRain,largeRainArtBounds} from './inventory/rain-art.ts'
 import {paintSolarPanel,solarArtBounds} from './inventory/solar-art.ts'
 import {paintTent} from './inventory/tent-art.ts'
+import {campCorners} from './inventory/camp-claim-shape.ts'
 import {tentAt,underTent,tentL,tentB,tentHeight,type TentPose} from './inventory/tent-shape.ts'
 import {paintInstalledGenerator} from './inventory/generator-art.ts'
 import {generatorPublic} from './inventory/generator-state.ts'
@@ -1289,7 +1290,20 @@ function drawFrame(updateHud:boolean){
   polygon('#ff963d',[x-k*.22,y],[x-k*.19,y-size],[x,y-size*.6],[x+k*.11,y-size*1.45],[x+k*.25,y])
   oval(x,y-size*.24,size*.24,size*.36,'#ffe693')
  }
- for(const drop of groundDrops)if(visible(w,p,drop))queue(drop,()=>{
+ for(const drop of groundDrops){
+  if(drop.camp){
+   // The one protected physical kit represents four separate visible stakes.
+   // Each has its actual position, native depth and opaque roof clipping.
+   for(const q of campCorners(drop.camp))if(dist(p,q)<rad+2&&visible(w,p,q))queue(q,()=>{
+    const [x,y]=xy(q.x,q.y),paint=()=>{oval(x,y,k*.12,k*.055,'#202e2777');box(q.x,q.y,.065,.065,.39,'#b49768','#665740','#88704e');box(q.x,q.y,.072,.072,.43,'#dcc18b','#9c8258','#b19666')}
+    const near=roofDepth.mightOverlap({left:x-k*.4,right:x+k*.4,top:y-k,bottom:y+k*.2})
+    const hidden=near?roofDepth.draw(c,boxRoofProjection(q,0,.08,.08,.44,xy),paint):(paint(),false)
+    if(!hidden&&keys.has('AltLeft')&&dist(q,drop)<.01)label(x,y-k*.7,'Колышки лагеря · '+bindings.label('KeyI'),'#99e4c4')
+   })
+   continue
+  }
+  if(!visible(w,p,drop))continue
+  queue(drop,()=>{
   const [x,y]=xy(drop.x,drop.y),bedding=drop.bedding&&bedSpecs[drop.bedding.kind],rain=largeRainArtBounds
   // Avoid allocating oriented shapes for the many drops nowhere near an opaque roof.
   const near=roofDepth.mightOverlap({left:x-3*k,right:x+3*k,top:y-3*k,bottom:y+2*k})
@@ -1311,6 +1325,7 @@ function drawFrame(updateHud:boolean){
   let hidden=false;if(projected)hidden=roofDepth.draw(c,projected,paint);else paint()
   if(!hidden&&keys.has('AltLeft'))label(x,y-k*1.6,(drop.bedding?'Разложенная постель':drop.tentYaw!==undefined?'Развёрнутая палатка':drop.rainYaw!==undefined?'Дождесборник · 80 л':drop.rain!==undefined?'Дождевое ведро':drop.meal==='stew'?'Овощная похлёбка':title(drop.definitionId))+' · '+bindings.label('KeyI'),'#99e4c4')
  })
+ }
  if(scene)for(const station of nearbyFuelStations(scene,p,rad))if(visible(w,p,station))queue(station,()=>{
   const petrol=stationStock(w,station,'petrol'),diesel=stationStock(w,station,'diesel')
   paintFuelPump(c,station,xy,box,k,!petrol&&!diesel)

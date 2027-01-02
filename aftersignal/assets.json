@@ -3998,5 +3998,15 @@
     "source": "tools/draw-items.mjs",
     "rights": "original",
     "sha256": "c09d08de45f4bb451b551d0d4e124607bf434a5caa6a413bc18c4ba7ff56f173"
+  },
+  "assets/svg/items/camp_16/icon/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "84ea652bcf17837b68e57b5c2825a213d3e4146a6eaafe776e99d64412a24bb5"
+  },
+  "assets/svg/items/camp_16/floor/main.svg": {
+    "source": "tools/draw-items.mjs",
+    "rights": "original",
+    "sha256": "663e598840154fd23f4cba792d40ba953dfd2bcdc30a043befb85ca127a5bff2"
   }
 }

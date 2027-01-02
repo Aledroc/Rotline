@@ -83,7 +83,7 @@ export function applyItem(w:World,id:string,v:Thing,other:Thing|undefined,c:Requ
  const p=w.players[id],s=w.store!
  const name=actionName(v),last=p.notes?.at(-1)
  if(solarAction(c.option)){const code=useSolar(w,id,v,c.option!,other);return {code,message:code?undefined:({ 'solar-deploy':'Модуль развёрнут · тот же предмет','solar-attach':'Подключён настоящий резервный блок','solar-detach':'Тот же блок отсоединён · заряд сохранён','solar-clean':'Стекло очищено от грязи и снега','solar-fold':'Модуль сложен · заберите тот же предмет'} as Record<string,string>)[c.option!]}}
- if(baseClaimOption(c.option))return baseBoardAction(w,id,v,c.option)
+ if(baseClaimOption(c.option))return baseBoardAction(w,id,v,c.option,p.packing?.camp)
  if(vanAirOption(c.option)){const code=serviceVanAir(w,id,v,c.option);return {code,message:code?undefined:'Конкретный вентилятор / фильтр заменён'}}
  if(vanFeedOption(c.option)){const code=serviceVanFeed(w,id,v,c.option);return {code,message:code?undefined:'Конкретный узел зажигания / подачи топлива заменён'}}
  if(vanHeadlightOption(c.option)){const code=serviceVanHeadlight(w,id,v,c.option);return {code,message:code?undefined:'Конкретная лампа фары фургона заменена'}}

@@ -30,6 +30,7 @@ function at(w:World,id:string,i:number){
 }
 export function salvage(w:World,id:string,v:Thing){
  if(v.definitionId===cartId)return 'Оставьте пустую тележку на земле и снимите колесо в ремесле'
+ if(v.definitionId==='camp_16')return 'Колышки предназначены для разметки лагеря'
  if(v.definitionId===cartWheel)return 'Колесо предназначено для ремонта тележки'
  if(v.ration)return 'Сначала съешьте или передайте походный набор'
  if(reservedWeapon(w,id,v)||v.contents.length||v.magRounds||v.fluid||v.bound||v.keyOwner||['signal_01','power_05','clinic_05','clinic_12','clinic_06','auto_01'].includes(v.definitionId))return 'RESERVED'
