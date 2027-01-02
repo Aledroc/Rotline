@@ -9,13 +9,17 @@ import {chooseForm} from './forms.ts'
 import {recordCorpse} from './corpses.ts'
 
 export type Origin='technician'|'officer'|'patient'|'medical'|'visitor'|'resident'|'shopper'
+/** GDD §09: only a newly materialized police-origin body uses this one
+ * existing seeded draw. Former materialized roles and their actual stock
+ * remain authoritative forever; no migration or reroll. */
+export const policeOrigin=(roll:number):Origin=>roll<.65?'officer':roll<.85?'visitor':'technician'
 
 /** Called once for the initial population of a new district. Existing saves
  * retain their existing inhabitants and do not receive a second stock. */
 export function populate(w:World,m:Mob,place:number|'resident'|'shopper'){
  const s=w.store!,id=identifyMob(w,m)
  const random=stream(s.seed,'infected',id)
- const role:Origin=place==='resident'?'resident':place==='shopper'?'shopper':place===2?'technician':place===3?(random()<.65?'officer':'visitor'):
+ const role:Origin=place==='resident'?'resident':place==='shopper'?'shopper':place===2?'technician':place===3?policeOrigin(random()):
   random()<.6?'patient':random()<.5?'medical':'visitor'
  const root=addRoot(s,'infected/'+id,'remains','Вещи заражённого',{
   where:onFoot(m),unavailable:true
