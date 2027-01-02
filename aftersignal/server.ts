@@ -100,7 +100,14 @@ const server=createServer(async (req,res)=>{
   const vector=spot.dynamic&&Math.abs(spot.lat)<85&&
    (process.env.ROTLINE_OSM_ENDPOINT??defaultOsmEndpoint)===defaultOsmEndpoint&&
    process.env.ROTLINE_VECTOR_MAP!=='off'&&!localOsmCentre(spot)&&!rooms.has(key)&&!loadSceneStatus(key)&&!existsSync(files(key).latest)
-  const download=req.method==='POST'&&ticket!==null&&req.headers['x-rotline-area']==='download'&&req.headers['sec-fetch-site']!=='cross-site'
+  // A read-only area request can pass through GET-only reverse proxies.
+  // Never treat a link, image embed or a speculative check as a download.
+  const areaRead=req.method==='GET'&&url.searchParams.get('area')==='download'
+  const marked=req.headers['x-rotline-area']==='download'
+  const localFetch=req.headers['sec-fetch-site']==='same-origin'&&req.headers['sec-fetch-mode']==='cors'&&req.headers['sec-fetch-dest']==='empty'
+  const download=ticket!==null&&req.headers['sec-fetch-site']!=='cross-site'&&
+   ((req.method==='POST'&&marked)||(areaRead&&(marked||localFetch)))
+  if(areaRead&&!download){res.writeHead(403,{'Cache-Control':'no-store'}).end();return}
   if(ticket!==null){
    if(!spot.dynamic||!previewTicketValid(ticket)){res.writeHead(400).end();return}
    const bundled=bundledOsmCentre(spot)
