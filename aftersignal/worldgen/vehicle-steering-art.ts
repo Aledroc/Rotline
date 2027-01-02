@@ -1,7 +1,12 @@
 /** Pure presentation from confirmed signed travel. No server/input/persistence
  * state and no invented steering for parked, teleported or stale vehicles. */
-import {normalizeYaw,vanPhysics} from './van-dynamics.ts'
+import {normalizeYaw,validWheelAngle,vanPhysics} from './van-dynamics.ts'
 export type SteerLook=-1|0|1
+/** Actual native front-wheel state, using the existing three raster
+ * bands; old snapshots keep the original confirmed-curvature fallback. */
+export function wheelSteerLook(angle:unknown,fallback:SteerLook):SteerLook{
+ return validWheelAngle(angle)?Math.abs(angle)>=.035?Math.sign(angle) as SteerLook:0:fallback
+}
 export type SteeringPose={key:string,x:number,y:number,yaw:number,speed:number,level:number,deck:number,driver?:string,maxSpeed:number,maxYawRate?:number}
 export type Captured=SteeringPose & {tick:number,look:SteerLook}
 export type ConfirmedTravel={metres:number,longitudinal:number,delta:number}

@@ -1,5 +1,5 @@
 /** Q2.2a directional arcade vehicle dynamics, fixed server tick.
- * No wheel/tire simulation, no lateral slide, no gameplay/client authority.
+ * Optional GDD native wheel-angle steering; no lateral slide yet or client authority.
  * The caller validates every small swept pose against the existing world. */
 import type {Position} from './scene.ts'
 import type {Track} from './transport.ts'
@@ -13,8 +13,13 @@ const clamp=(v:number,lo:number,hi:number)=>Math.max(lo,Math.min(hi,v))
 export const normalizeYaw=(value:unknown)=>typeof value==='number'&&Number.isFinite(value)?((value+Math.PI)%tau+tau)%tau-Math.PI:0
 const approach=(value:number,target:number,delta:number)=>value+clamp(target-value,-delta,delta)
 export type VehicleHandling={accel:number,brake:number,targetSpeed:number,steer:number}
-export type VanMotion={yaw?:number,speed?:number}
-export type VanPose=Position&{yaw:number,speed:number}
+// GDD §11: a real front axle angle, capped by current longitudinal
+// speed, with a full-lock return in .35s. Legacy callers omit wheelbase.
+export const gddWheelLock=34*Math.PI/180,gddWheelReturn=.35
+export const gddWheelLimit=(speed:number)=>gddWheelLock-(23*Math.PI/180)*clamp(Math.abs(speed)*3.6/80,0,1)
+export const validWheelAngle=(v:unknown):v is number=>typeof v==='number'&&Number.isFinite(v)&&Math.abs(v)<=gddWheelLock+1e-9
+export type VanMotion={yaw?:number,speed?:number,wheelAngle?:number}
+export type VanPose=Position&{yaw:number,speed:number,wheelAngle?:number}
 export type VanSurface={level:number,track?:Track}
 /** Return only the validated deck. The kernel itself owns x/y/yaw and will
  * never accept a position supplied by a callback. */
@@ -33,7 +38,7 @@ export function vanVelocity(v:VanMotion):XY{
  const yaw=normalizeYaw(v.yaw),speed=Number.isFinite(v.speed)?v.speed!:0
  return {x:Math.cos(yaw)*speed,y:Math.sin(yaw)*speed}
 }
-export function advanceVan(state:Position&VanMotion,input:XY,guard:VanGuard,maxSpeed=12,hz=20,brakeFactor=1,onBraking?:(energy:number)=>void,physics:VehiclePhysics=vanPhysics,handling?:VehicleHandling,traction?:VehicleTraction,explicitBrake=false,freeCoast=false,forwardOnly=false):VanPose{
+export function advanceVan(state:Position&VanMotion,input:XY,guard:VanGuard,maxSpeed=12,hz=20,brakeFactor=1,onBraking?:(energy:number)=>void,physics:VehiclePhysics=vanPhysics,handling?:VehicleHandling,traction?:VehicleTraction,explicitBrake=false,freeCoast=false,forwardOnly=false,wheelbase?:number):VanPose{
  const corner=Math.hypot(physics.halfLength,physics.halfWidth)
  const dt=1/hz,maxReverse=Math.min(physics.maxReverse,maxSpeed*.45)
  let current:VanPose={x:state.x,y:state.y,level:state.level??0,track:state.track,
@@ -64,11 +69,23 @@ export function advanceVan(state:Position&VanMotion,input:XY,guard:VanGuard,maxS
  let speed=approach(current.speed,target,acceleration*dt)
  if(Math.abs(speed)<1e-7)speed=0
  const metres=(current.speed+speed)*dt*.5
- // Stationary cars cannot rotate in place; the turn radius couples yaw to
- // actual travel, even when backing up. Steering never changes lateral speed.
+ // Stationary cars cannot rotate in place; signed travel and real axle
+ // separation couple yaw to front-wheel angle, including reverse.
  const lateral=traction?traction.lateral*dt/Math.max(.3,Math.abs(current.speed),Math.abs(speed)):Infinity
  const limit=Math.min(physics.maxYawRate*dt,Math.abs(metres)/physics.minTurnRadius,lateral)*(handling?.steer??1)
- const delta=hasInput&&!changingGear?clamp(turn,-limit,limit):0
+ let delta=hasInput&&!changingGear?clamp(turn,-limit,limit):0
+ if(wheelbase!==undefined&&Number.isFinite(wheelbase)&&wheelbase>0){
+  const maxAngle=gddWheelLimit(Math.max(Math.abs(current.speed),Math.abs(speed)))
+  const old=validWheelAngle(state.wheelAngle)?state.wheelAngle:0
+  // Existing input is a world direction, not a steering axis. Aim for
+  // the curvature that would close its angular error; the wheels take
+  // time to reach that angle. During gear change/release they centre.
+  const goal=hasInput&&!changingGear?clamp(Math.atan(turn*wheelbase/Math.max(1e-8,Math.abs(metres)))*Math.sign(metres),-maxAngle,maxAngle):0
+  const wheelAngle=clamp(approach(old,goal,gddWheelLock*dt/gddWheelReturn),-maxAngle,maxAngle)
+  current.wheelAngle=Math.abs(wheelAngle)<1e-10?0:wheelAngle
+  const yawLimit=Math.min(physics.maxYawRate*dt,lateral)*(handling?.steer??1)
+  delta=clamp(metres/wheelbase*Math.tan(current.wheelAngle),-yawLimit,yawLimit)
+ }
  if(Math.abs(metres)<1e-8&&Math.abs(delta)<1e-8)return {...current,speed}
  // The existing wall clearance is .09m. Bound the maximum travel of any
  // hull corner to .12m per sampled pose (<= .06m from one neighbouring
@@ -79,7 +96,7 @@ export function advanceVan(state:Position&VanMotion,input:XY,guard:VanGuard,maxS
   const next:VanPose={...current,x:current.x+Math.cos(half)*step,y:current.y+Math.sin(half)*step,
    yaw:normalizeYaw(current.yaw+delta/count),speed}
   const surface=guard(current,next)
-  if(!surface)return {...current,speed:0}
+  if(!surface)return {...current,speed:0,...(current.wheelAngle!==undefined?{wheelAngle:0}:{})}
   current={...next,level:surface.level,track:surface.track}
  }
  // Apply pad wear only for a completed, deliberately braked sweep. Hard
