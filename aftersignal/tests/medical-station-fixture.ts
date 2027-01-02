@@ -5,8 +5,8 @@ import {floorOf,zoneAt} from '../interiors/layout.ts'
 import {nearbyFixtures} from '../interiors/actions.ts'
 import {materialize} from '../interiors/supplies.ts'
 import {initialize,readyActor} from '../inventory/state.ts'
-import {grant,updateCarry} from '../inventory/actors.ts'
-import {rootOf} from '../inventory/ledger.ts'
+import {grant,ground,rollDrops,updateCarry} from '../inventory/actors.ts'
+import {children,move,rootOf} from '../inventory/ledger.ts'
 import {wound} from '../survival/trauma.ts'
 import {traversable} from '../worldgen/scene.ts'
 /** Use an actual distinct tagged clinic, not the campaign doctor's cot.
@@ -30,7 +30,17 @@ export function medicalFixture(ids:string[]){
   Object.assign(world.players[patient],q);break
  }
  assert.ok(nearbyFixtures(world,world.players[patient]).includes(fixture))
- const root=materialize(world,f,fixture)[0];assert.ok(root&&!root.contents.length&&!root.opened)
+ const root=materialize(world,f,fixture)[0];assert.ok(root&&!root.opened)
+ // district() already created the random ledger before initialize(secret).
+ // This isolated donated-stock scenario starts with an empty unopened
+ // trolley. Keep all naturally rolled items; move any to a separate actual
+ // reserve, rather than deleting, rerolling or changing the world seed.
+ if(root.contents.length){
+  const s=world.store!,reserve=ground(s,world.sites[0],'Прежний запас клиники · тест')
+  for(const thing of children(s,root))assert.equal(move(s,thing,reserve,thing.count,{internal:true}).code,'')
+  rollDrops(world)
+ }
+ assert.equal(root.contents.length,0)
  const dressing=grant(world,patient,'med_01')!;assert.equal(rootOf(world.store!,dressing).owner,patient)
  wound(world,patient,3,4,'cut');updateCarry(world)
  return {scene,world,plan,f,room,fixture,root,dressing,helper,patient}
