@@ -898,14 +898,29 @@ function paintCivilOccupants(c:CanvasRenderingContext2D,zoom:number,a:number,yaw
   c.globalAlpha=1;if(alpha<.95){c.fillStyle='#365d6038';c.fillRect(cent[0]-zoom,cent[1]-zoom,zoom*2,zoom*2)}c.restore()
  }
  const frontal=vx>.27&&vx>=Math.abs(vy)*.8
- if(frontal){const alpha=roadFrontGlassAlpha(frontGlass)??.87;bust(0,geometry.frontGlass(1),alpha);bust(1,geometry.frontGlass(-1),alpha)}
+ // The ambulance has one actual centre bench rider behind the two native
+ // windshield halves. The existing opaque centre strip must remain solid;
+ // draw a single rig through both real panes, before the outer occupants.
+ const middle=kind==='ambulance'?occupants[2]:undefined
+ function centerBust(polys:V[][],alpha:number,sideView=false){
+  if(!middle)return
+  const all=polys.flat(),center=all.reduce((q,p)=>[q[0]+p[0]/all.length,q[1]+p[1]/all.length,q[2]+p[2]/all.length] as V,[0,0,0] as V);if(sideView)center[1]=0
+  const [x,y]=project(center),h=zoom*1.35
+  c.save();c.beginPath();for(const poly of polys)poly.map(project).forEach(([a,b],i)=>i?c.lineTo(a,b):c.moveTo(a,b)),c.closePath();c.clip();c.globalAlpha=alpha
+  paintSeatedPerson(c,x,y,h,middle,turn,false,0)
+  // Keep the new centre contribution strictly to the actual rider, not
+  // another tint over the full old glass background.
+  c.restore()
+ }
+ if(frontal){const alpha=roadFrontGlassAlpha(frontGlass)??.87;if(middle)centerBust([geometry.frontGlass(1),geometry.frontGlass(-1)],alpha);bust(0,geometry.frontGlass(1),alpha);bust(1,geometry.frontGlass(-1),alpha)}
+ else if(middle&&Math.abs(vy)>.18&&!(vx<-.27&&-vx>=Math.abs(vy)*.8)&&!occupants[side===1?0:1]){const index=roadWindowPaneIndex(kind,0),poly=index===undefined?undefined:geometry.panes[index];if(poly)centerBust([geometry.pane(poly,side,.009)],roadWindowLook(windows,roadWindowSlot(0,side))>=2?.98:.87,true)}
  // Only actual rear passengers in a genuine visible rear aperture. Original
  // intact art stays identical; no fake passenger in medical cargo/empty seats.
  const rearward=vx<-.27&&-vx>=Math.abs(vy)*.8&&geometry.backPane&&roadFrontGlassLook(rearGlass?.center)>=3,backRow=model.seats.at(-1)!.row
  if(rearward&&backRow>0){const poly=geometry.backPane!,lo=poly[0],lm=poly[1],rm=poly[2],hi=poly[3],topMid:V=[(lo[0]+hi[0])/2,0,(lo[2]+hi[2])/2],floorMid:V=[(lm[0]+rm[0])/2,0,(lm[2]+rm[2])/2];for(const [seat,spec] of model.seats.entries())if(spec.row===backRow)bust(seat,spec.windowSide>0?[topMid,floorMid,rm,hi]:[lo,lm,floorMid,topMid],.98)}
  if(Math.abs(vy)>.18){
   for(const [seat,spec] of model.seats.entries()){
-   if(spec.windowSide!==side||spec.row===0&&frontal||rearward&&spec.row===backRow)continue
+   if(spec.center||spec.windowSide!==side||spec.row===0&&frontal||rearward&&spec.row===backRow)continue
    const index=roadWindowPaneIndex(kind,spec.row),poly=index===undefined?undefined:geometry.panes[index];if(poly)bust(seat,geometry.pane(poly,side,.009),roadWindowLook(windows,roadWindowSlot(spec.row,side))>=2?.98:.87)
   }
  }

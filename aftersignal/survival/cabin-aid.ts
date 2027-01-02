@@ -2,7 +2,7 @@
  * the server hull centre, so proximity alone cannot authorize an actor on
  * another car or the opposite end of the bus. No moving cabin treatment. */
 import type {World} from '../sim.ts'
-import {roadSeat,roadPrototype} from '../worldgen/road-vehicle-state.ts'
+import {roadSeat,roadPrototype,roadSeatOccupant} from '../worldgen/road-vehicle-state.ts'
 import {vanSeat,seatRevision} from '../worldgen/van-seats.ts'
 export type CabinAidContext={vehicle:string,helperSeat:number,patientSeat:number,revision:number,helperBelt:number,patientBelt:number,x:number,y:number,yaw:number,level:number,lane?:string,deck?:number}
 type Gate={cabin:CabinAidContext}|{reason:string}
@@ -20,6 +20,7 @@ export function cabinAidGate(w:World,id:string,who:string):Gate|undefined{
  if(a.seat===0)return {reason:'Водитель не оказывает помощь · смените место'}
  // Adjacent across one row or directly front/back on the same side.
  if(a.row!==b.row&&(Math.abs(a.row-b.row)!==1||a.side!==b.side))return {reason:'Пациент слишком далеко · пересядьте ближе'}
+ const road=roadSeat(w,id);if(road?.vehicle.kind==='ambulance'&&a.seat!==2&&b.seat!==2&&roadSeatOccupant(road.vehicle,2))return {reason:'Между вами занято среднее место · пересядьте ближе'}
  const p=w.players[id],q=w.players[who],v=a.body
  if(!p?.online||!q?.online||p.hp<=0||q.hp<=0||p.vital.down||q.vital.down||p.vital.deceased||q.vital.deceased)return {reason:'Нужны живые пассажиры в салоне'}
  if(!Number.isFinite(v.speed??0)||Math.abs(v.speed??0)>.05)return {reason:'Дождитесь полной остановки автомобиля'}

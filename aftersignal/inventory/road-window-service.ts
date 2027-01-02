@@ -1,7 +1,7 @@
 import type {World} from '../sim.ts'
 import {visible} from '../sim.ts'
 import {nearRoadVehicle} from '../worldgen/road-control.ts'
-import {roadSeat,roadCount,roadPrototype,type RoadVehicle} from '../worldgen/road-vehicle-state.ts'
+import {roadSeat,roadCount,roadPrototype,roadSeatOccupant,type RoadVehicle} from '../worldgen/road-vehicle-state.ts'
 import {nearRoadWindow,roadWindowPoint,roadWindowPart,roadWindowKey,roadWindowRead,roadWindowSlot,roadWindowLabel,roadWindowChanged,type RoadWindowSlot} from '../worldgen/road-windows.ts'
 import type {Thing} from './model.ts'
 import {rootOf,move} from './ledger.ts'
@@ -10,7 +10,7 @@ import {practice} from '../characters/growth.ts'
 import {contextId} from '../interiors/context.ts'
 export function reachableRoadWindow(w:World,id:string,inside=true):{vehicle:RoadVehicle,slot:RoadWindowSlot,seated:boolean}|undefined{
  const p=w.players[id];if(!p?.online||p.hp<=0||p.vital.down||p.vital.deceased||p.carry.cart)return
- const seat=roadSeat(w,id);if(seat){if(!inside)return;const spec=roadPrototype(seat.vehicle.kind).seats[seat.seat];return {vehicle:seat.vehicle,slot:roadWindowSlot(spec.row,spec.windowSide),seated:true}}
+ const seat=roadSeat(w,id);if(seat){if(!inside)return;const spec=roadPrototype(seat.vehicle.kind).seats[seat.seat];if(spec.center&&roadSeatOccupant(seat.vehicle,1))return;return {vehicle:seat.vehicle,slot:roadWindowSlot(spec.row,spec.windowSide),seated:true}}
  const v=nearRoadVehicle(w,id),slot=v&&nearRoadWindow(v,p);if(!v||!slot||!visible(w,p,roadWindowPoint(v,slot),false))return
  return {vehicle:v,slot,seated:false}
 }
