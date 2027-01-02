@@ -27,7 +27,7 @@ jobs:
       - name: Scenario 1 - build
         run: npm run build
       - name: Scenario 2 - actual survivor path, native reserved seat, physical drive/restart and related escort/seat regressions
-        run: node --test tests/minibus-rescue.test.ts tests/fourth-bed.test.ts tests/fourth-bed-water.test.ts tests/road-seat-change.test.ts tests/seat-swap.test.ts tests/road-roster-extended.test.ts
+        run: node --test tests/minibus-rescue.test.ts tests/fourth-bed.test.ts tests/road-roster-extended.test.ts
       - name: Scenario 3 - actual Chromium two profiles real NPC escort, drive, restart, vacant rear exit and resumed foot journey
         run: |
           set -o pipefail

@@ -30,7 +30,7 @@ await playtest({world,production:true,port:5507,viewport:{width:1280,height:720}
  const relation=read().store.market.relation;assert.equal(a.world.campaign.fourthBed,undefined);await a.page.bringToFront();await zoom(a);await a.shot('actual-minibus-survivor-original')
  await act(a,'Поговорить с Искрой');await a.wait((_,w)=>w.fourthBed?.found,'actual original story discovery');await act(a,'Сопровождать Искру');await a.wait((_,w)=>w.fourthBed?.ownEscort,'actual voluntary escort')
  const seen=story(read).found
- await steer(a,f.sideStart,read);await steer(a,f.end,read);await a.wait(()=>distance(a.me,story(read))<1.65,'actual same NPC catches leader beside native shared door',18000);await steer(a,f.near,read,.11)
+ for(const q of f.approachPath.slice(1))await steer(a,q,read);await steer(a,f.end,read);await a.wait(()=>distance(a.me,story(read))<1.65,'actual same NPC catches leader beside native shared door',18000);await steer(a,f.near,read,.11)
  await a.wait((_,w)=>w.fourthBed?.transport?.kind==='board'&&!w.fourthBed.transport.reason,'actual NPC and helper both real rear door contact',12000)
  const nearNpc={...story(read)},walked=distance(origin,nearNpc);assert.ok(walked>1);assert.ok(roadDoorCandidates(car(a.world),nearNpc).some(n=>n>=2));await a.shot('actual-minibus-escort-at-real-door')
  await act(a,'Предложить Искре заднее место');await a.wait((_,w)=>w.fourthBed?.phase==='riding'&&car(w).rescueSeat!==undefined,'actual voluntary NPC boards real rear seat')

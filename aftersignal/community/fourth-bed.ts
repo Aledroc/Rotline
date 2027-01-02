@@ -27,8 +27,8 @@ import type {Ledger,Root} from '../inventory/model.ts'
 import {freeHands} from '../survival/model.ts'
 import {baseBoardRoot} from '../inventory/base-claim-state.ts'
 import {roadDoorCandidates,roadDoorPoint,rescueRearExitPoint} from '../worldgen/road-control.ts'
-import {roadSeatTaken,roadSeatOccupant,roadHullContains,type RoadVehicle} from '../worldgen/road-vehicle-state.ts'
-import {roadDoorBlocksMove} from '../worldgen/road-door-geometry.ts'
+import {roadSeatTaken,roadSeatOccupant,roadHullContains,roadBounds,type RoadVehicle} from '../worldgen/road-vehicle-state.ts'
+import {roadDoorBlocksMove,panelHitsHull} from '../worldgen/road-door-geometry.ts'
 import {towFollower,towLeader} from '../worldgen/tow-state.ts'
 import {liftedVehicle} from '../worldgen/wheel-hardware-state.ts'
 import {usesGddVehicleClasses} from '../worldgen/road-prototypes.ts'
@@ -188,6 +188,13 @@ function blocked(w:World,r:Rescue,why:string){r.motion.pace=0;r.blockedSince??=w
  const helper=r.leader??(r.target?w.store?.baseClaims?.[r.target.board]?.owner:undefined)
  if(w.t-r.blockedSince>=5*movementHz&&helper&&(r.helpAt===undefined||w.t-r.helpAt>=5*movementHz)){r.helpAt=w.t;notify(w,helper,'Искра: '+why+' · вернитесь, помогите пройти')}
 }
+/** Existing real escort shortcuts must also miss the same actual parked
+ * road hulls/door leaves as the native one-step walker. Without an intersected
+ * body the previous geometry/path order is exact; no new search. */
+export function rescueWalkClear(w:World,s:Scene,a:Position,b:Position,kind:'walk'|'unlocked'='walk'){
+ if(!traversable(s,w,a,b,kind))return false
+ return !(w.roadVehicles??[]).some(v=>roadDoorBlocksMove(v,a,b,.32)||panelHitsHull({a,b},v,roadBounds(v),.32)&&(!roadHullContains(v,a,.32)||distance(b,v)<=distance(a,v)))
+}
 function advanceTo(w:World,s:Scene,r:Rescue,end:Position){
  const d=distance(r,end);if(d<.015)return true
  if(w.t<r.retryAt){r.motion.pace=0;return false}
@@ -276,13 +283,13 @@ export function advanceFourthBed(w:World){const r=rescueAt(w),s=sceneOf(w);if(!r
  if(!onGround(p)){blocked(w,r,'Я не могу идти по другому этажу или в машине');return}
  const d=distance(p,r);if(d>4.5){blocked(w,r,'Вы слишком далеко');return}
  const last=r.trail.at(-1),q=position(p)
- if((!last||distance(last,q)>=.45)&&(!last||traversable(s,w,last,q,'unlocked'))){if(r.trail.length<28)r.trail.push(q)}
+ if((!last||distance(last,q)>=.45)&&(!last||rescueWalkClear(w,s,last,q,'unlocked'))){if(r.trail.length<28)r.trail.push(q)}
  while(r.trail.length&&distance(r,r.trail[0])<.13)r.trail.shift()
  if(d<=1.55){r.motion.pace=0;delete r.blockedSince;delete r.helpAt;return}
- if(traversable(s,w,r,q,'walk')){r.trail=[q];advanceTo(w,s,r,q);return}
+ if(rescueWalkClear(w,s,r,q)){r.trail=[q];advanceTo(w,s,r,q);return}
  // Follow the earliest accepted player footprint. Shortcut only if an exact
  // native route is already traversable; never invent hidden destination.
- let end=r.trail[0];for(let i=Math.min(3,r.trail.length-1);i>0;i--)if(traversable(s,w,r,r.trail[i],'walk')){r.trail.splice(0,i);end=r.trail[0];break}
- if(!end){if(traversable(s,w,r,q,'walk'))end=q;else{blocked(w,r,'Проход закрыт');return}}
+ let end=r.trail[0];for(let i=Math.min(3,r.trail.length-1);i>0;i--)if(rescueWalkClear(w,s,r,r.trail[i])){r.trail.splice(0,i);end=r.trail[0];break}
+ if(!end){if(rescueWalkClear(w,s,r,q))end=q;else{blocked(w,r,'Проход закрыт');return}}
  if(advanceTo(w,s,r,end)&&end===r.trail[0])r.trail.shift()
 }

@@ -15,7 +15,7 @@ test('eight distinct road bodies plus campaign van naturally fit real OSM roads;
  assert.ok(roadKinds.length>=8);assert.ok(roadKinds.slice(0,8).every(k=>vehicles.some(v=>v.kind===k)),vehicles.map(v=>v.kind).join(','));assert.equal(roadPrototype('minivan').seats.length,6);assert.equal(roadPrototype('minibus').seats.length,8)
  for(const [i,v] of vehicles.entries()){const bounds=roadBounds(v);assert.equal(carObstruction(scene,v,{x:Math.cos(v.yaw),y:Math.sin(v.yaw)},bounds.halfLength,bounds.halfWidth),undefined);for(let n=0;n<roadSeatCount(v);n++){const p=roadDoorPoint(v,n);assert.ok(roadDoorCandidates(v,p).includes(n));assert.ok(traversable(scene,w,v,p,'walk'))}for(const q of vehicles.slice(0,i))assert.ok(!hullOverlap(v,bounds,q,roadBounds(q)));assert.ok(!hullOverlap(v,bounds,w.sites[1],vanPhysics))}
  const chosen=newKinds.map(kind=>{const rows=vehicles.filter(v=>v.kind===kind).flatMap(v=>{const dir=probeDirection(w,scene,v,v);return dir?[{v,dir}]:[]});assert.ok(rows.length,kind+' actual drive path');return {...rows[0],id:'driver-'+kind}})
- const van=structuredClone(w.sites[1]),starts=chosen.map(q=>({v:q.v,pose:{x:q.v.x,y:q.v.y},fuel:q.v.fuelMl})),parked=vehicles.filter(v=>!chosen.some(q=>q.v===v)).map(v=>structuredClone(v)),inputs=new Map<string,Input>()
+ const van=structuredClone(w.sites[1]),starts=chosen.map(q=>({v:q.v,pose:{x:q.v.x,y:q.v.y},fuel:q.v.fuelMl-(q.v.fuelRemainder??0)})),parked=vehicles.filter(v=>!chosen.some(q=>q.v===v)).map(v=>structuredClone(v)),inputs=new Map<string,Input>()
  let index=0
  function board(id:string,v:(typeof vehicles)[number],seat:number){const p=w.players[id]=spawnHero(w,index%2?'medic':'mechanic',index++);Object.assign(p,roadDoorPoint(v,seat));readyActor(w,id);assert.equal(roadDoorSeat(v,p),seat);const a=interaction(w,id)!;assert.ok(a&&!a.reason,v.id+' '+seat+' '+a?.reason);assert.notEqual(action(w,id,'KeyE',{x:0,y:0},false,undefined,Math.random,undefined,a.context),false);assert.equal(roadSeat(w,id)?.seat,seat);inputs.set(id,{x:0,y:0,run:false,slow:false});return p}
  for(const q of chosen){board(q.id,q.v,0);inputs.set(q.id,{...q.dir,run:false,slow:false})}
@@ -26,7 +26,7 @@ test('eight distinct road bodies plus campaign van naturally fit real OSM roads;
  const blocked=w.players['blocked']=spawnHero(w,'medic',index);Object.assign(blocked,roadDoorPoint(bus,2));readyActor(w,'blocked');assert.match(interaction(w,'blocked')!.reason??'',/занято/)
  for(let t=0;t<20;t++)tick(w,inputs)
  assert.ok(chosen.every(q=>Math.abs(q.v.speed)>1.5),'four new bodies independently moving in one actual world tick')
- for(const s of starts){assert.ok(distance(s.pose,s.v)>1);assert.ok(s.v.fuelMl<s.fuel)}
+ for(const s of starts){assert.ok(distance(s.pose,s.v)>1);assert.ok(s.v.fuelMl-(s.v.fuelRemainder??0)<s.fuel)}
  for(const q of passengers){assert.equal(w.players[q.id].x,q.v.x);assert.equal(w.players[q.id].y,q.v.y)}
  assert.deepEqual(w.sites[1],van);for(const v of parked)assert.deepEqual(vehicles.find(q=>q.id===v.id),v)
  for(const q of chosen)parkRoad(q.v)
