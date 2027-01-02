@@ -495,7 +495,7 @@ export function roomOptions(w:World,id:string){
  if(road){
   const v=road.vehicle,from=road.seat,revision=v.revision,pick=choice(w,p,{id:'vehicle/road-seats/'+v.id+'/'+revision},'Места · '+roadVehicleLabel(v),v)
   return [...swapOptions(w,id,v.id,v,roadVehicleLabel(v)),...roadPrototype(v.kind).seats.map((spec,seat)=>{
-   const occupant=roadSeatOccupant(v,seat),title=seat===0?'Водительское':spec.row===0?'Переднее правое':('Ряд '+(spec.row+1)+' · '+(spec.windowSide===1?'слева':'справа')),name=occupant?w.players[occupant]?.profile.call??'Занято':v.rearFolded&&seat>=2?'Сложено':'Свободно'
+   const occupant=roadSeatOccupant(v,seat),title=seat===0?'Водительское':spec.center?'Переднее среднее':spec.row===0?'Переднее правое':('Ряд '+(spec.row+1)+' · '+(spec.windowSide===1?'слева':'справа')),name=occupant?w.players[occupant]?.profile.call??'Занято':v.rearFolded&&seat>=2?'Сложено':'Свободно'
    if(occupant&&occupant!==id)return swapOfferOption(w,id,v.id,from,seat,occupant,revision,title,name,'Места · '+roadVehicleLabel(v),v)
    return pick('road-seat-'+seat,title+' · '+name,0,()=>{if(!switchRoadSeat(w,id,v,from,seat,revision))note(w,p,'Место изменилось · выберите снова')},{hands:0,manual:true,reason:switchRoadSeatReason(w,id,v,from,seat)||undefined})
   }),...roadWindowOptions(w,id),...roadHeadlightOptions(w,id)]

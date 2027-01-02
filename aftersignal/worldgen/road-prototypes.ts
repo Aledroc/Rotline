@@ -5,7 +5,7 @@ import {gddDryBrake,gddSedanCeiling} from './vehicle-driving-spec.ts'
 export const sedanBounds={halfLength:2.20,halfWidth:.92,height:1.46} as const
 export const sedanPhysics={halfLength:sedanBounds.halfLength,halfWidth:sedanBounds.halfWidth,maxReverse:4.7,accel:8.6,brake:gddDryBrake,idleBrake:3.5,minTurnRadius:2.5,maxYawRate:2.1,sweep:.12} as const
 export const sedanTank=45000,sedanMaxSpeed=gddSedanCeiling
-export type SeatPrototype={doorX:number,side:-1|1,windowSide:-1|1,row:number}
+export type SeatPrototype={doorX:number,side:-1|1,windowSide:-1|1,row:number,center?:true}
 type Bounds={halfLength:number,halfWidth:number,height:number}
 type Physics={ [K in keyof typeof sedanPhysics]:number }
 type CargoSpec={lengthMm:number,maxLoadG:number,profile:Profile,label:string,bedEnd?:number,searchMs:number}
@@ -30,7 +30,7 @@ export const roadPrototypes={
  // One actual wide passenger entrance on right. Six rear positions, with
  // independent left/right glazing, board through this common door.
  minibus:prototype('Микроавтобус',{halfLength:2.93,halfWidth:1.07,height:2.43},{tank:80000,speed:9.6,idleMl:.33,travelMl:1.16,impact:.16,seats:[...front(.98),...row(-.12,1,-1),...row(-.12,2,-1),...row(-.12,3,-1)],cargoLitres:580,cargo:cargo(1350,420000,'service'),minRoadWidth:5.7,physics:{maxReverse:3.9,accel:5.8,brake:16,idleBrake:19,minTurnRadius:3.5,maxYawRate:1.6}}),
- ambulance:prototype('Скорая помощь',{halfLength:2.78,halfWidth:1.10,height:2.58},{tank:75000,speed:10.0,idleMl:.32,travelMl:1.06,impact:.17,seats:front(1.18),cargoLitres:1250,cargo:cargo(2200,700000,'infirmary','Медицинский отсек',undefined,3000),minRoadWidth:5.9,physics:{maxReverse:4.1,accel:6.6,brake:17.5,idleBrake:20,minTurnRadius:3.4,maxYawRate:1.65}}),
+ ambulance:prototype('Скорая помощь',{halfLength:2.78,halfWidth:1.10,height:2.58},{tank:75000,speed:10.0,idleMl:.32,travelMl:1.06,impact:.17,seats:[...front(1.18),{doorX:1.18,side:-1,windowSide:-1,row:0,center:true}],cargoLitres:1250,cargo:cargo(2200,700000,'infirmary','Медицинский отсек',undefined,3000),minRoadWidth:5.9,physics:{maxReverse:4.1,accel:6.6,brake:17.5,idleBrake:20,minTurnRadius:3.4,maxYawRate:1.65}}),
  boxtruck:prototype('Фургон-грузовик',{halfLength:3.13,halfWidth:1.18,height:2.95},{tank:105000,speed:9.0,idleMl:.40,travelMl:1.45,impact:.13,seats:front(1.90),cargoLitres:3350,cargo:cargo(3000,1500000,'warehouse_bulk','Грузовой отсек',undefined,3200),minRoadWidth:6.3,physics:{maxReverse:3.6,accel:5.1,brake:15.5,idleBrake:18,minTurnRadius:4.1,maxYawRate:1.45}}),
  flatbed:prototype('Бортовой грузовик',{halfLength:3.28,halfWidth:1.18,height:2.35},{tank:100000,speed:9.3,idleMl:.38,travelMl:1.32,impact:.14,seats:front(2.04),cargoLitres:4100,cargo:cargo(3200,1800000,'hardware_bulk','Открытый кузов',.58,2600),minRoadWidth:6.2,physics:{maxReverse:3.7,accel:5.6,brake:16,idleBrake:18,minTurnRadius:3.9,maxYawRate:1.5}})
 } satisfies Record<string,RoadPrototype>
@@ -64,7 +64,7 @@ export const roadCivilWindows:Record<Exclude<RoadVehicleKind,'sedan'>,[number,nu
 const actualRowPanes:Partial<Record<RoadVehicleKind,readonly number[]>>={wagon:[2,1],suv:[2,1],minivan:[2,1,0],minibus:[3,2,1,0]}
 export function roadWindowPaneIndex(kind:RoadVehicleKind,row:number){
  if(kind==='sedan')return row===0?1:row===1?0:undefined
- const bands=roadCivilWindows[kind],mapping=actualRowPanes[kind]??(roadPrototype(kind).seats.length>2?[bands.length-1,0]:[bands.length-1]);return mapping[row]
+ const bands=roadCivilWindows[kind],mapping=actualRowPanes[kind]??(roadPrototype(kind).seats.some(s=>s.row>0)?[bands.length-1,0]:[bands.length-1]);return mapping[row]
 }
 export function roadWindowCenterX(kind:RoadVehicleKind,row:number){
  const index=roadWindowPaneIndex(kind,row);if(index===undefined)return

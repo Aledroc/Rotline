@@ -40,7 +40,7 @@ test('old exact two-seat/two-glass saves migrate only two installed physical pan
  const noRecord=structuredClone(old);for(const id of noRecord.store!.roots[roadWindowKey(v.id)].contents)delete noRecord.store!.items[id];delete noRecord.store!.roots[roadWindowKey(v.id)];delete noRecord.store!.roadWindows![v.id];assert.throws(()=>restore(noRecord,w.region,scene),/стёкла/)
  const modernNoRecord=structuredClone(noRecord);modernNoRecord.roadVehicles!.find(x=>x.id===v.id)!.rearPassengers=['',''];assert.throws(()=>restore(modernNoRecord,w.region,scene),/стёкла/)
  // Actual pre-part save had no side-glass ledger at all; still additive.
- const preParts=structuredClone(old);for(const car of preParts.roadVehicles!){for(const id of preParts.store!.roots[roadWindowKey(car.id)].contents)delete preParts.store!.items[id];delete preParts.store!.roots[roadWindowKey(car.id)]}delete preParts.store!.roadWindows
+ const preParts=structuredClone(old);for(const car of preParts.roadVehicles!){if(car.kind==='ambulance')delete car.rearPassengers;for(const id of preParts.store!.roots[roadWindowKey(car.id)].contents)delete preParts.store!.items[id];delete preParts.store!.roots[roadWindowKey(car.id)]}delete preParts.store!.roadWindows
  const migratedPre=restore(preParts,w.region,scene);assert.ok(verify(migratedPre.store!));assert.equal(migratedPre.store!.roots[roadWindowKey(v.id)].contents.length,4)
 
  const prior=structuredClone(old),restored=restore(old,w.region,scene),r=restored.store!,car=restored.roadVehicles!.find(x=>x.id===v.id)!,record=r.roadWindows![v.id],newIDs=Object.keys(r.items).filter(k=>!known.has(k))
