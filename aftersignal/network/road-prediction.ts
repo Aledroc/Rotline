@@ -3,7 +3,10 @@ import type {RoadMotionBasis} from './road-driver-basis.ts'
 import {roadPreviewHorizon,roadPreviewLead,type RoadControl} from './preview-road.ts'
 /** Short own-car display clock. The real server receives controls only.
  * A release runs the same native coast/brake law, not an instant stop. */
-type Authority={basis:RoadMotionBasis,serial:number,life:number,topology:string}
+// The display clock only consumes these shared anchor fields; the motor's
+// private coefficients stay in its existing preview adapter.
+export type VisualVehicleBasis=Pick<RoadMotionBasis,'v'|'tick'|'vehicle'|'revision'|'pose'|'surface'>
+type Authority={basis:VisualVehicleBasis,serial:number,life:number,topology:string}
 type Command={seq:number,at:number,control?:RoadControl}
 type Basis={meta:Authority,received:number,at:number,point:VanPose,control:RoadControl,cursor:number}
 type Advance=(p:VanPose,c:RoadControl,ms:number)=>VanPose|undefined
