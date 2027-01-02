@@ -3,9 +3,9 @@ import {visible} from '../sim.ts'
 import {localVehiclePoint,roadBounds,roadPrototype,roadVehicleLabel,sameDeck,type RoadVehicle} from '../worldgen/road-vehicle-state.ts'
 import {inAnyVehicle} from '../worldgen/van-seats.ts'
 import type {Position} from '../worldgen/scene.ts'
-import {addRoot,children,limits,touch,used} from './ledger.ts'
+import {addRoot,children,limits,touch,used,legacyCargoStillNeeded} from './ledger.ts'
 import {definition} from './catalog.ts'
-import {cargoUsableVolume,exactCargoDimensions,legacyCargoEnvelope} from './cargo-volume.ts'
+import {cargoUsableVolume,exactCargoDimensions,legacyCargoEnvelope,mappedPickupCargo} from './cargo-volume.ts'
 import {roadCargoDimensions,roadClassCargoDimensions,usesGddVehicleClasses,vanClassSpec,vanHistoricalCargo} from '../worldgen/road-prototypes.ts'
 import {freeHands} from '../survival/model.ts'
 import type {Ledger,Root} from './model.ts'
@@ -43,7 +43,7 @@ export function initializeRoadCargo(w:World,legacy=false){
     Object.assign(old,dimensions)
     if(limits(s,old)){const envelope=legacyCargoEnvelope(old);if(!envelope||limits(s,{...old,...envelope}))throw Error('Невозможно сохранить прежний груз '+key);old.legacyCargo=true}
     touch(s,old)
-   }else if(old.legacyCargo&&!limits(s,old))touch(s,old)
+   }else if(old.legacyCargo&&!legacyCargoStillNeeded(s,old))touch(s,old)
    continue
   }
   if(v.cargoOpen||v.rearFolded)throw Error('Потерян изменённый грузовой отсек '+key)
@@ -53,7 +53,7 @@ export function initializeRoadCargo(w:World,legacy=false){
  }
  // A legacy envelope must belong to the actual known vehicle, not just
  // a syntactically matching cargo ID in a malformed durable ledger.
- if(legacy){const actual=new Set((w.roadVehicles??[]).map(roadCargoKey));for(const root of Object.values(s.roots))if(root.legacyCargo&&!actual.has(root.id))throw Error('Повреждён прежний груз '+root.id)}
+ if(legacy){const actual=new Set((w.roadVehicles??[]).map(roadCargoKey));for(const root of Object.values(s.roots))if(!actual.has(root.id)&&(root.legacyCargo||mappedPickupCargo(root)&&limits(s,root)==='TOO_HEAVY'))throw Error('Повреждён прежний груз '+root.id)}
 }
 export function openRoadCargo(w:World,v:RoadVehicle){
  if(v.cargoOpen)return

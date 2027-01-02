@@ -1,6 +1,6 @@
 import {solarMaxW,solarCapacityWh} from './solar-panel-state.ts'
 import {conditionResource,filterCapacityMl,filterDurationMs,filterReason,filterRemaining,isFilterSupply} from './water-filter-state.ts'
-import {cargoUsableVolume,cargoBlockedVolume} from './cargo-volume.ts'
+import {cargoUsableVolume,cargoBlockedVolume,mappedPickupCargo} from './cargo-volume.ts'
 import {roadKeyLabel} from './road-lock.ts'
 import {bedComfort,bedWarmth,isBedBase,isBedAccessory} from './bedding-shape.ts'
 import {newId} from '../uuid.ts'
@@ -450,6 +450,11 @@ export function inventoryPanel(send:(packet:object)=>void,toggleCode=()=> 'KeyI'
   if(cap>0&&(cap<=600000||damaged||isRoot(b)&&b.legacyCargo))head.append(node('div',litres(used)+' / '+litres(cap)))
   if(eligibleTarget(b))dropTarget(head,b.id)
   body.append(head)
+  if(isRoot(b)&&mappedPickupCargo(b)){
+   body.append(node('div','Открытый кузов · одежда и снаряжение намокают под дождём','hint'))
+   const grams=current!.sizes[b.id]?.massG??0
+   if(!b.legacyCargo&&grams>b.maxLoadG){const extra=grams-b.maxLoadG;body.append(node('div','Мокрый груз тяжелее нормы · +'+(extra<1000?extra+' г':(extra/1000).toFixed(2)+' кг')+' сверх '+b.maxLoadG/1000+' кг · освободите место перед загрузкой','cargo-block-warning'))}
+  }
   if(damaged&&isRoot(b))body.append(node('div','Смят грузовой отсек · заблокировано '+litres(cargoBlockedVolume(b))+(used>cap?' · переполнено на '+litres(used-cap)+'. Вещи можно выгрузить.':' · можно выгружать и ремонтировать.'),'cargo-block-warning'))
   if(isRoot(b)&&b.legacyCargo){const grams=current!.sizes[b.id]?.massG??0;body.append(node('div','Старый груз сохранён · '+(grams/1000).toFixed(1)+' / '+b.maxLoadG/1000+' кг · освободите место перед загрузкой','cargo-block-warning'))}
   if(!b.contents.length)body.append(node('div','Пусто','hint'))

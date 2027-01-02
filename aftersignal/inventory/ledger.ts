@@ -2,7 +2,7 @@ import {validBodyMud} from '../worldgen/vehicle-mud.ts'
 import {solarObject,solarPowerRoot,solarPowerPrefix,solarCapacityWh,validSolarMount} from './solar-panel-state.ts'
 import {filterCapacityMl,validFilterResource} from './water-filter-state.ts'
 import {validBaseClaims,baseBoardRoot} from './base-claim-state.ts'
-import {cargoUsableVolume,validCargoBlock,legacyCargoEnvelope} from './cargo-volume.ts'
+import {cargoUsableVolume,validCargoBlock,legacyCargoEnvelope,mappedPickupCargo} from './cargo-volume.ts'
 import {validTowLedger} from '../worldgen/tow-state.ts'
 import {validSpareCondition} from '../worldgen/wheel-hardware-state.ts'
 import {validRoadHardware,validVanHardware} from '../worldgen/wheel-hardware.ts'
@@ -31,7 +31,7 @@ import {validBrakeState} from '../worldgen/van-brakes.ts'
 import {validOilState} from '../worldgen/van-oil.ts'
 import {validInstalledWheels} from '../worldgen/van-wheels.ts'
 import {isBedBase,isBedAccessory} from './bedding-shape.ts'
-import {allowsLiquid,balanceVersion,catalog,definition,fuelTypes,liquidMass} from './catalog.ts'
+import {allowsLiquid,balanceVersion,catalog,definition,fuelTypes,liquidMass,type Definition} from './catalog.ts'
 import {validPreserved} from './preservation.ts'
 import {magazineSpec} from './magazine-spec.ts'
 import type {Ledger,Root,RootKind,Bin,Thing,Fluid} from './model.ts'
@@ -79,7 +79,7 @@ export function touch(s:Ledger,...bins:(Root|Thing)[]){
  const changed=new Set(bins.flatMap(b=>line(s,b)))
  for(const b of changed){
   if(isItem(b))syncCells(s,b)
-  else if(b.legacyCargo&&!limits(s,b))delete b.legacyCargo
+  else if(b.legacyCargo&&!legacyCargoStillNeeded(s,b))delete b.legacyCargo
   b.rev++
  }
  s.rev++
@@ -112,6 +112,10 @@ export function consume(s:Ledger,v:Thing,n=1){
  }else touch(s,v)
  return true
 }
+/** The existing wettable tags and exact rounded water-mass rule.
+ * Reuse them for exposed pickup cargo and its derived retained load. */
+export const wettableCargo=(v:Thing,d:Definition=definition(v.definitionId))=>['wear','wash','guard','carry'].includes(d.tag)
+const wetMassG=(v:Thing,d:Definition=definition(v.definitionId))=>wettableCargo(v,d)?Math.round(d.massG*v.wet*.003):0
 export function mass(s:Ledger,b:Root|Thing):number{
  let total=0
  if(isItem(b)){
@@ -120,7 +124,7 @@ export function mass(s:Ledger,b:Root|Thing):number{
   if(b.magRounds)total+=definition(magazineSpec(b.definitionId)!.round).massG*b.magRounds
   if(b.fluid)total+=liquidMass(b.fluid.type,b.fluid.ml)
   if(b.ration)total+=175*b.ration
-  if(['wear','wash','guard','carry'].includes(d.tag))total+=Math.round(d.massG*b.wet*.003)
+  total+=wetMassG(b,d)
  }
  for(const v of children(s,b))total+=mass(s,v)
  return total
@@ -156,6 +160,22 @@ export function limits(s:Ledger,b:Root|Thing){
  }
  return ''
 }
+/** Existing goods can passively gain the existing rounded wet mass in a
+ * real mapped open pickup bed. No new allowance is stored: only the water
+ * mass of exposed DIRECT items may explain excess over the lawful dry
+ * envelope. Nested/protected wet mass still counts normally. New deposits
+ * continue to call strict limits(), not this retained-goods check. */
+function retainedCargoLimits(s:Ledger,root:Root){
+ const old=root.legacyCargo&&legacyCargoEnvelope(root),envelope=old?{...root,...old}:root
+ const code=limits(s,envelope)
+ if(code!=='TOO_HEAVY'||s.vehicleClassVersion!==1||!mappedPickupCargo(root))return code
+ const water=children(s,root).reduce((n,v)=>n+(v.sealed?0:wetMassG(v)),0)
+ return water?limits(s,{...envelope,maxLoadG:envelope.maxLoadG+water}):code
+}
+/** A former dry-envelope marker never survives simply because the now
+ * lawful existing cargo absorbed water. Clear once the new dry envelope
+ * alone accounts for its contents; never re-create it through weather. */
+export const legacyCargoStillNeeded=(s:Ledger,root:Root)=>!!retainedCargoLimits(s,{...root,legacyCargo:undefined})
 export function personalRoots(s:Ledger,owner:string){
  return Object.values(s.roots).filter(r=>r.owner===owner)
 }
@@ -245,7 +265,7 @@ export function pour(s:Ledger,a:Thing,b:Thing,ml:number,limit=gramLimit){
  b.fluid={type:f.type,ml:next,quality:average('quality'),tempC:average('tempC'),warm:Math.max(f.warm,g?.warm??0)}
  if(f.ml===ml)delete a.fluid
  else a.fluid={...f,ml:f.ml-ml}
- const error=paths.map(x=>{const old=x===sourceRoot&&sourceRoot!==targetRoot&&sourceRoot.legacyCargo&&legacyCargoEnvelope(sourceRoot);return limits(s,old?{...sourceRoot,...old}:x)}).find(Boolean)||(owner&&load(s,owner)>Math.max(limit,prior)?'OVERLOAD':'')
+ const error=paths.map(x=>x===sourceRoot&&sourceRoot!==targetRoot?retainedCargoLimits(s,sourceRoot):limits(s,x)).find(Boolean)||(owner&&load(s,owner)>Math.max(limit,prior)?'OVERLOAD':'')
  if(error){
   a.fluid=f
   if(g)b.fluid=g
@@ -305,8 +325,8 @@ export function verify(s:Ledger,legacySedans?:ReadonlySet<string>){
    if(!v||v.parent!==id||v.slot!==slot(v,b))throw Error('Связь '+key)
    walk(v,key,depth+1)
   }
-  const problem=limits(s,b),old=!isItem(b)&&b.legacyCargo&&legacyCargoEnvelope(b)
-  if(problem&&(!old||limits(s,{...b,...old})))throw Error('Нарушена вместимость '+id+' · '+problem)
+  const problem=limits(s,b)
+  if(problem&&(isItem(b)||retainedCargoLimits(s,b)))throw Error('Нарушена вместимость '+id+' · '+problem)
  }
  for(const [id,b] of Object.entries(s.roots))walk(b,id,0)
  if(seen.size!==Object.keys(s.items).length+Object.keys(s.roots).length)throw Error('Предмет без владельца')
