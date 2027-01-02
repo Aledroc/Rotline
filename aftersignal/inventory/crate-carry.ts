@@ -9,6 +9,7 @@ import {roadHullContains} from '../worldgen/road-vehicle-state.ts'
 import {roadDoorBlocksMove} from '../worldgen/road-door-geometry.ts'
 import {inAnyVehicle} from '../worldgen/van-seats.ts'
 import {distance} from '../worldgen/spatial.ts'
+import {distance2} from '../worldgen/shape.ts'
 import {armPain,freeHands} from '../survival/model.ts'
 import {mass,load,touch} from './ledger.ts'
 import {refresh,limit,notify} from './actors.ts'
@@ -35,6 +36,13 @@ export function nearCrateDrops(w:World,p:Position,r=1.4):GroundItem[]{
  const x0=Math.floor((p.x-r)/2),x1=Math.floor((p.x+r)/2),y0=Math.floor((p.y-r)/2),y1=Math.floor((p.y+r)/2)
  for(let x=x0;x<=x1;x++)for(let y=y0;y<=y1;y++)for(const q of i.cells.get(x+'/'+y)??[])if(distance(q,p)<=r)result.push(q)
  return result
+}
+/** Actual placed/raised crate prevents a door being closed through its
+ * physical conservative radius, using only nearby already indexed cells. */
+export function crateDoorwayFree(w:World,p:{a:{x:number,y:number},b:{x:number,y:number},level:number}){
+ if(p.level!==0)return true
+ const mid={x:(p.a.x+p.b.x)/2,y:(p.a.y+p.b.y)/2,level:0},r=distance(p.a,p.b)*.5+.54
+ return !nearCrateDrops(w,mid,r).some(q=>onGround(q)&&distance2(q,p.a,p.b)<.54**2)
 }
 export function crateDrop(w:World,root:string){return w.store?projected.get(w)?.ids.get(root):w.drops.find(v=>v.id===root&&v.crate)}
 export function crateReserved(w:World,root:string){return !!pairs.get(w)?.has(root)}

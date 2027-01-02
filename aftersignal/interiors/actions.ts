@@ -1,4 +1,4 @@
-import {crateDrop,crateGripReason,crateSide,gripCrate,nearCrateDrops,releaseCrateGrip} from '../inventory/crate-carry.ts'
+import {crateDoorwayFree,crateDrop,crateGripReason,crateSide,gripCrate,nearCrateDrops,releaseCrateGrip} from '../inventory/crate-carry.ts'
 import {roadDiagnosticGroups,roadDiagnosticTitle,roadDiagnosticInspect,roadDiagnosticMeasure,roadDiagnosticSubject,roadDiagnosticTarget,roadDiagnosticOp,reserveRoadDiagnostic,bindRoadDiagnostic,finishRoadDiagnostic} from '../inventory/road-diagnostics.ts'
 import {roadElectricalPoint} from '../inventory/road-electrical-service.ts'
 import {towNear,towDetachReason} from '../worldgen/towing.ts'
@@ -119,7 +119,7 @@ export function portalOptions(w:World,id:string,e:Piece){
   const open=isOpen(w,e)
   const key=lockFor(w,p,e)
   const resident=residentAt(w),rescue=rescueAt(w)??w.fourthBed
-  const canClose=doorwayFree(e,[...Object.values(w.players),...w.mobs,...(resident?[resident]:[]),...(rescue?[rescue]:[])])
+  const canClose=doorwayFree(e,[...Object.values(w.players),...w.mobs,...(resident?[resident]:[]),...(rescue?[rescue]:[])])&&crateDoorwayFree(w,e)
   const toggle=()=>{
    if(!e.interior&&!open){
     const plan=s.plans.get(e.owner)!

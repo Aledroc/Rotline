@@ -1,4 +1,4 @@
-import {advanceCrateGrip,releaseCrateGrip} from './inventory/crate-carry.ts'
+import {advanceCrateGrip,crateDoorwayFree,releaseCrateGrip} from './inventory/crate-carry.ts'
 import {beltPrompt,beltToken,advanceVehicleBelt,cancelBeltWork,beltExitReason,type SeatBelt,type SeatBeltWork} from './worldgen/vehicle-belts.ts'
 import {stopTowPairs} from './worldgen/towing.ts'
 import {towFollower,type TowRead} from './worldgen/tow-state.ts'
@@ -347,7 +347,7 @@ export function interaction(w:World,id:string,options?:Option[]):(PrimaryTicket 
    }
    const open=isOpen(w,entry)
    return {context:contextId('portal',entry.id,open,w.geo.changes[entry.id]?.rev??0),label:open?'Закрыть дверь':'Открыть дверь',run:()=>{
-    if(isOpen(w,entry)!==open||open&&!doorwayFree(entry,[...Object.values(w.players),...w.mobs]))return
+    if(isOpen(w,entry)!==open||open&&(!doorwayFree(entry,[...Object.values(w.players),...w.mobs])||!crateDoorwayFree(w,entry)))return
     setOpen(w,entry,!open)
    }}
   }
