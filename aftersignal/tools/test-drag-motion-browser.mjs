@@ -83,10 +83,10 @@ await playtest({world,port:5488,production:true},async({open,read})=>{
  await kb.down(key)
  try{
   await page.waitForTimeout(250);await a.shot('actual-drag-native-motion')
-  await a.wait(p=>distance(p,fixture.wall)<.55,'real drag route reaches actual solid wall',18000)
+  await a.wait(p=>distance(p,fixture.wall)<.10,'real drag route reaches exact drag-speed terminal solid wall',18000)
   const t=a.world.t;await a.wait((_,w)=>w.t>=t+14,'real held drag at obstruction')
   const blocked={...a.me},n=a.world.t;await a.wait((p,w)=>w.t>=n+12&&linked(w),'real second blocked motion window')
-  assert(distance(a.me,blocked)<.06,'native wall cannot be bypassed with body')
+  assert(distance(a.me,blocked)<.035,'native wall cannot be bypassed with body '+JSON.stringify({blocked:{x:blocked.x,y:blocked.y},actual:{x:a.me.x,y:a.me.y},terminal:fixture.wall}))
   await page.waitForFunction(()=>{const e=performance.getEntriesByName('rotline.localPose').at(-1)?.detail;return e&&e.motion.pace===0&&Math.hypot(e.x-e.authoritativeX,e.y-e.authoritativeY)<.13},undefined,{timeout:3500})
  }finally{await kb.up(key)}
  await a.wait((_,w)=>linked(w),'same body at physical stop')
