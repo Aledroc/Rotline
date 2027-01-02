@@ -42,7 +42,7 @@ export function renderBudgetFixture(ids:[string,string,string]){
  assert(fan,'actual current mapped ground has 120 separated, visible, reachable forward infected and real movement corridor')
  p.motion.yaw=fan.yaw;p.weaponYaw=fan.yaw;p.aimYaw=fan.yaw
  for(const [i,m] of w.mobs.entries()){
-  const q=fan.points[i];assert(q&&m.uid&&m.hp>0)
+  const q:Position=fan.points[i];assert(q&&m.uid&&m.hp>0)
   Object.assign(m,q);followStock(w,m);m.sight={yaw:Math.atan2(origin.y-m.y,origin.x-m.x),progress:{}};m.heard={...origin,until:w.t+1000,seq:0}
  }
  assert.equal(new Set(w.mobs.map(m=>m.uid)).size,120)
