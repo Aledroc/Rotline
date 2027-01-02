@@ -48,7 +48,7 @@ test('Свежий · existing actual wall denies motion, warning and just-attem
   if(wall.kind!=='wall'||Math.hypot(wall.a.x-wall.b.x,wall.a.y-wall.b.y)<2||Math.abs(wall.a.x-wall.b.x)>.00001&&Math.abs(wall.a.y-wall.b.y)>.00001)continue
   const n=leftNormal(axis(wall.a,wall.b)),mid=lerp(wall.a,wall.b,.5)
   for(const sign of [-1,1]){
-   const at={...offset(mid,n,.34*sign),level:0},d={x:-n.x*sign,y:-n.y*sign}
+   const at={...offset(mid,n,.43*sign),level:0},d={x:-n.x*sign,y:-n.y*sign}
    if(planAt(scene,at)||!clear(w,at))continue
    const probe={...at};move(w,probe,d,1.35)
    if(Math.hypot(probe.x-at.x,probe.y-at.y)<=.001){chosen={at,d};break find}

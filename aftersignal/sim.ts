@@ -972,7 +972,11 @@ export function tick(w:World,inputs:Map<string,Input>,detail?:SimDetail){
    // the original heading; dynamic crowd spacing never changes their state.
    const separate=w.geo&&w.mobs.length>1&&!z.track&&!followingDeckRoute(z)&&!passage?.point&&!(z.heard?.gate&&z.heard.until>w.t)
    if(separate)crowd??=crowdGrid(w.mobs)
-   move(w,z,separate&&crowd?crowdHeading(w,crowd,z,heading):heading,pace(w,z,!!p,priorRushWindup))
+   // A visible target can still be reached by the real deck navigator. Do
+   // not announce a new rush on its connector/track route; current active
+   // timers retain their exact prior pace inside pace().
+   const eligibleChase=!!p&&(z.form!=='fresh'||!z.track&&!followingDeckRoute(z)&&!passage?.point)
+   move(w,z,separate&&crowd?crowdHeading(w,crowd,z,heading):heading,pace(w,z,eligibleChase,priorRushWindup))
   }
   if(detail)detail.mobMove+=performance.now()-pathStart
   const stockStart=detail?performance.now():0
