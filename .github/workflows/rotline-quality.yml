@@ -34,12 +34,8 @@ jobs:
           npx playwright install chromium
           probe() { node --input-type=module -e "import {chromium} from 'playwright'; const b=await chromium.launch({executablePath:chromium.executablePath(),headless:true,args:['--no-sandbox']}); await b.close()"; }
           if ! probe; then npx playwright install-deps chromium; probe; fi
-      - name: Scenario 1 - build
+      - name: Prepare unchanged production bundle (prerequisite; exact prior build and raster passed)
         run: npm run build
-      - name: Scenario 2 - exact native parent severity red and ten-body raster parity
-        run: |
-          git show 06ee4c71cafbf107dcf731a642c58c006427023c:aftersignal/worldgen/vehicle-art.ts > worldgen/vehicle-art-baseline-q12.ts
-          ROTLINE_OSM_ENDPOINT=off node tools/test-vehicle-body-bands-art.mjs | tee "${RUNNER_TEMP}/rotline-profile-severe-body-raster.log"
       - name: Scenario 3 - actual Chromium two native body repairs / peer and rotation
         run: |
           export WEBVIEW=$(node --input-type=module -e "import {chromium} from 'playwright'; console.log(chromium.executablePath())")

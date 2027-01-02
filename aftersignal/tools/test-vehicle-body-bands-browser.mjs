@@ -29,7 +29,17 @@ assert(verify(s));const state=(w,v)=>w.roadVehicles.find(o=>o.id===v.id)
 async function zoom(a){for(let i=0;i<7;i++)await a.page.mouse.wheel(0,-100);await a.page.waitForFunction(()=>performance.getEntriesByName('rotline.cameraZoom').some(e=>e.detail.zoom===35&&e.detail.settled))}
 function bestAngle(yaw){const dist=a=>Math.abs(Math.atan2(Math.sin(a),Math.cos(a)));return [0,-1,-2,-3].reduce((a,b)=>dist(yaw+a*Math.PI/2)<=dist(yaw+b*Math.PI/2)?a:b)}
 async function rotate(a,key){await a.page.keyboard.press(key);await a.page.waitForTimeout(100)}
-async function openService(a,v){await a.page.keyboard.press('v');const menu=a.page.locator('#quickWheel');await menu.locator('[data-quick="road-panel"][aria-disabled="false"]').click();await a.wait((_,w)=>state(w,v).serviceOpen,'actual parked panel open');await a.page.keyboard.press('v');await menu.locator('[data-quick="road-body"][aria-disabled="false"]').waitFor();await menu.locator('[data-quick="road-workshop"][aria-disabled="false"]').click();const panel=a.page.locator('#roadWorkshop');await panel.locator('[data-part="body"]').click();return panel}
+// The actual cab-side service point overlaps the native front tyre's
+// contextual wheel menu. Open the existing real Other actions submenu only
+// when the requested enabled native option is not on its first page.
+async function roadAction(a,action,open=true){
+ if(open)await a.page.keyboard.press('v')
+ const menu=a.page.locator('#quickWheel'),direct=menu.locator('[data-quick="'+action+'"][aria-disabled="false"]'),other=menu.locator('[data-quick="road-wheel-other"][aria-disabled="false"]')
+ await direct.or(other).first().waitFor()
+ if(!await direct.count()&&await other.count())await other.click()
+ await direct.waitFor();return direct
+}
+async function openService(a,v){await (await roadAction(a,'road-panel')).click();await a.wait((_,w)=>state(w,v).serviceOpen,'actual parked panel open');await roadAction(a,'road-body');await (await roadAction(a,'road-workshop',false)).click();const panel=a.page.locator('#roadWorkshop');await panel.locator('[data-part="body"]').click();return panel}
 await playtest({world,port:5487,production:true,viewport:{width:1280,height:720}},async({open,read})=>{
  const views=[await open('q12-severe-bonnet',ids[0]),await open('q12-severe-cab',ids[1])]
  await views[0].wait((_,w)=>w.players[ids[1]].online&&chosen.every(o=>state(w,o.v).condition===35),'actual two live profiles and native severe bodies')
@@ -57,7 +67,7 @@ await playtest({world,port:5487,production:true,viewport:{width:1280,height:720}
   assert(after.store.items[o.hammer.id].durability<o.hammer.durability&&after.store.items[o.key.id].durability<o.key.durability,'physical tool wear')
   assert(verify(after.store))
   await a.page.bringToFront();await panel.locator('[data-part="body"]').filter({hasText:'53%'}).waitFor();await a.shot('actual-q12-'+v.kind+'-mild-panel')
-  await a.page.keyboard.press('Escape');await panel.waitFor({state:'hidden'});await a.page.keyboard.press('v');await a.page.locator('#quickWheel [data-quick="road-panel"][aria-disabled="false"]').click();await a.wait((_,w)=>!state(w,v).serviceOpen,'actual close after repair')
+  await a.page.keyboard.press('Escape');await panel.waitFor({state:'hidden'});await (await roadAction(a,'road-panel')).click();await a.wait((_,w)=>!state(w,v).serviceOpen,'actual close after repair')
   await a.shot('actual-q12-'+v.kind+'-mild');await rotate(a,'q');await a.shot('actual-q12-'+v.kind+'-mild-rotated')
   repairs.push({kind:v.kind,id:v.id,conditionBefore:35,conditionAfter:sv.condition,actualPose:o.pose,actualBounds:o.bounds,angle,peerConfirmed:true,metalUsed:true,fastenerUsed:true,sameMountedAndCargo:true})
  }
