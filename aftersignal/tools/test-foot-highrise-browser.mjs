@@ -25,8 +25,8 @@ assert.ok(move,'actual outdoor keyboard route')
 const results=[]
 await playtest({world,production:true,port:5481,viewport:{width:1280,height:720}},async({open})=>{
  const a=await open('foot-highrise',id,{enter:false,region}),p=a.page
- const closes=[],errors=[]
- p.on('websocket',ws=>{if(new URL(ws.url()).pathname==='/play'){ws.on('close',()=>closes.push('closed'));ws.on('socketerror',e=>errors.push(String(e)))}})
+ const closes=[],errors=[];let lastSeq=0,releaseAfter,releaseSeq
+ p.on('websocket',ws=>{if(new URL(ws.url()).pathname==='/play'){ws.on('close',()=>closes.push('closed'));ws.on('socketerror',e=>errors.push(String(e)));ws.on('framesent',({payload})=>{const frame=JSON.parse(payload.toString());if(!Number.isSafeInteger(frame.inputSeq))return;lastSeq=Math.max(lastSeq,frame.inputSeq);if(releaseAfter!==undefined&&releaseSeq===undefined&&frame.inputSeq>releaseAfter&&frame.x===0&&frame.y===0)releaseSeq=frame.inputSeq})}})
  // Prewarm the genuine existing scene in the native server before entering a
  // saved profile; no external provider, no modified geometry/loader.
  const preview=await p.request.get(new URL('/region-preview?region='+encodeURIComponent(region),p.url()).href,{timeout:65000})
@@ -63,12 +63,16 @@ await playtest({world,production:true,port:5481,viewport:{width:1280,height:720}
   await a.shot('actual-highrise-'+variant+'-angle'+angle);results.push({angle,...m});console.log('ROTLINE_ACTUAL_HIGHRISE '+JSON.stringify({variant,angle,...m,start,family}))
  }
  const n=a.frames
- await p.keyboard.down(move[0]);try{await a.wait(me=>Math.hypot(me.x-start.x,me.y-start.y)>.28,'real native walk',6000)}finally{await p.keyboard.up(move[0])}
- const released={x:a.me.x,y:a.me.y},releaseTick=a.world.t
+ await p.keyboard.down(move[0]);try{await a.wait(me=>Math.hypot(me.x-start.x,me.y-start.y)>.28,'real native walk',6000)}finally{releaseAfter=lastSeq;await p.keyboard.up(move[0])}
+ // A drawn or previously received actor is not the authoritative release
+ // boundary. Match the first actual zero-control keyup packet sequence.
+ await a.wait(()=>releaseSeq!==undefined&&a.world.inputAck>=releaseSeq,'actual zero keyup packet ACK',8000)
+ const released={x:a.me.x,y:a.me.y},releaseTick=a.world.t,acked=a.world.inputAck
  await a.wait(()=>a.world.t>=releaseTick+8&&a.frames>n,'authoritative release/fresh ticks',8000)
- assert.ok(Math.hypot(a.me.x-released.x,a.me.y-released.y)<.25,'real release stops');assert.equal(a.me.level,0);assert.ok(!planAt(scene,a.me)&&clear(world,a.me),'actual collision/level unchanged')
+ const afterRelease=Math.hypot(a.me.x-released.x,a.me.y-released.y),walkDistance=Math.hypot(a.me.x-start.x,a.me.y-start.y)
+ console.log('ROTLINE_ACTUAL_HIGHRISE_WALK '+JSON.stringify({variant,key:move[0],distance:walkDistance,releaseSeq,acked,releaseTick,finalTick:a.world.t,afterRelease,fresh:a.frames-n,closed:closes.length}))
+ assert.ok(walkDistance>.28&&afterRelease<=.10,'real walk and matched authoritative release stop');assert.equal(a.me.level,0);assert.ok(!planAt(scene,a.me)&&clear(world,a.me),'actual collision/level unchanged')
  assert.equal(closes.length,0);assert.equal(errors.length,0)
- console.log('ROTLINE_ACTUAL_HIGHRISE_WALK '+JSON.stringify({variant,key:move[0],distance:Math.hypot(a.me.x-start.x,a.me.y-start.y),afterRelease:Math.hypot(a.me.x-released.x,a.me.y-released.y),fresh:a.frames-n,closed:closes.length}))
  await a.shot('actual-highrise-'+variant+'-walk')
 })
 if(process.env.ROTLINE_HIGHRISE_REPORT)writeFileSync(process.env.ROTLINE_HIGHRISE_REPORT,JSON.stringify(results))
