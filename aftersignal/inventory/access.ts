@@ -46,6 +46,7 @@ export function adjacent(w:World,id:string){
  const near=nearbyFixtures(w,p)
  for(const v of near.filter(searchable)){
   const state=w.geo!.changes[v.id]??{},rev=state.rev??0
+  if(state.tableTipped)continue
   if(v.key&&!state.unlocked){
    contacts.push({id:v.id,rev,label:v.name,ms:0,reason:'Заперто · удерживайте E'})
    continue
@@ -129,7 +130,7 @@ export function search(w:World,id:string,intent:Request){
  const v=nearbyFixtures(w,p).find(a=>a.id===r.id),f=floorAt(w,p)
  const state=w.geo?.changes[r.id]??{}
  if((state.rev??0)!==r.rev)return 'STALE_CONTAINER'
- if(!f||!v||!searchable(v)||state.broken||v.key&&!state.unlocked)return 'NO_ACCESS'
+ if(!f||!v||!searchable(v)||state.broken||state.tableTipped||v.key&&!state.unlocked)return 'NO_ACCESS'
  if(intent.type==='Dismantle'){
   if(s.refrigerators?.[v.id])return 'Сначала выключите холодильник и снимите резервный блок'
   if(intent.option!=='spill'||!s.searched[v.id]?.some(key=>s.roots[key]?.opened))return 'NO_ACCESS'

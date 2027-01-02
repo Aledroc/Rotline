@@ -37,7 +37,7 @@ export type DistrictMap={
  header:Header,plans:Plan[],masks:Mask[],roads:Road[],places:Landmark[],missing?:MissingPoint[],fuelStations?:FuelStation[],
  cot:XY,case:XY,service?:XY,spawn:XY[],routes:XY[][],overview:Overview
 }
-export type Patch={cleaned?:boolean,curtain?:boolean,windowBoards?:number,windowMounted?:boolean,strength?:number,doorDamage?:number,doorWarning?:number,open?:boolean,broken?:boolean,empty?:boolean,stockSection?:number,rev?:number,unlocked?:boolean,water?:number,read?:boolean,lit?:boolean,stoveUntil?:number,coldPower?:ColdPowerPublic,generator?:GeneratorPublic,fuel?:FuelStock}
+export type Patch={tableTipped?:true,cleaned?:boolean,curtain?:boolean,windowBoards?:number,windowMounted?:boolean,strength?:number,doorDamage?:number,doorWarning?:number,open?:boolean,broken?:boolean,empty?:boolean,stockSection?:number,rev?:number,unlocked?:boolean,water?:number,read?:boolean,lit?:boolean,stoveUntil?:number,coldPower?:ColdPowerPublic,generator?:GeneratorPublic,fuel?:FuelStock}
 export type GeoState={
  version:number,id:string,seed:string,source:string,changes:Record<string,Patch>,blocked:string[],interiors?:number,legacyHalls?:string[],calendarStart?:number,climateProfile?:GeographicClimate
 }

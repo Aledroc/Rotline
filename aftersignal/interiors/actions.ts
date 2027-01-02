@@ -1,3 +1,4 @@
+import {canTipTable,tableOp,reserveTable,bindTableJob,finishTableJob} from './table-work.ts'
 import {ridingBicycle} from '../worldgen/bicycle-state.ts'
 import {roadClassCargoDimensions} from '../worldgen/road-prototypes.ts'
 import {certifyConvoyArrival,convoyRead,convoySpeech,deliverConvoy,nearConvoyDriver} from '../community/convoy.ts'
@@ -222,6 +223,11 @@ function fixtureOptions(w:World,id:string,f:Interior,v:Fixture){
  const state=w.geo!.changes[v.id]??{}
  const def=palette[v.kind]
  const pick=choice(w,p,v,v.name,v.face)
+ if(canTipTable(f,v)){
+  const reason=freeHands(p)<2?'Освободите обе руки':undefined
+  if(state.tableTipped)return [pick('table-right','Поставить стол обратно',2,()=>{}, {noise:6,hands:2,manual:true,reason})]
+  if(state.open)list.push(pick('table-overturn','Опрокинуть стол',2.5,()=>{}, {noise:12,hands:2,manual:true,reason}))
+ }
  if(kitchenStove(f,v)){
   const on=stoveTicks(w,v.id)>0,stove=choice(w,p,v,'Кухонная печь',v.face)
   if(on)list.push(stove('stove-stop','Погасить печь',.8,()=>{const code=extinguishStove(w,id,v.id);if(code)note(w,p,code)}, {noise:2,manual:true,reason:stoveReason(w,id,v.id,false)||undefined}))
@@ -611,12 +617,15 @@ export function useRoom(w:World,id:string,intent:Intent){
  if(typeof diagnosis==='string'){note(w,p,diagnosis);return true}
  const stovePlan=option.op==='stove-start'?reserveStove(w,id,option.subject):undefined
  if(typeof stovePlan==='string'){note(w,p,stovePlan);return true}
+ const tablePlan=tableOp(option.op)?reserveTable(w,id,option.op,option.subject):undefined
+ if(typeof tablePlan==='string'){note(w,p,tablePlan);return true}
  const {x,y,level}=p
  if(option.seconds){
   p.job={...intentOf(option),until:w.t+Math.ceil(option.seconds*20),start:w.t,origin:{x,y,level},damage:p.hp}
   if(intent.choice!==undefined)selectedJobs.set(p.job,intent.choice)
   if(reservation&&typeof reservation!=='string')bindWindowJob(p.job,reservation)
   if(stovePlan)bindStoveJob(p.job,stovePlan)
+  if(tablePlan)bindTableJob(p.job,tablePlan)
   if(diagnosis)bindRoadDiagnostic(p.job,diagnosis)
   if(option.op==='force')event(w,p,'scrape',option.noise)
  }else{
@@ -643,6 +652,7 @@ export function workRoom(w:World,id:string,moving:boolean){
   delete p.job;event(w,option.point,'use',option.noise,option.op==='window'?(option.label.startsWith('Закрыть')?'window-close':'window-open'):option.op);return true
  }
  if(roadDiagnosticOp(job.op)){const code=finishRoadDiagnostic(w,id,job);if(code){cancelRoomJob(w,p,code);return true}delete p.job;event(w,option.point,'use',option.noise,option.op);return true}
+ if(tableOp(job.op)){const code=finishTableJob(w,id,job);if(code){cancelRoomJob(w,p,code);return true}delete p.job;event(w,option.point,'use',option.noise,option.op);return true}
  if(job.op==='stove-start'){
   const code=finishStove(w,id,job)
   if(code){cancelRoomJob(w,p,code);return true}

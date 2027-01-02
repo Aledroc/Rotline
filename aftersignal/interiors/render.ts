@@ -220,6 +220,17 @@ function model(w:World,v:Fixture,f:Interior,highlight:boolean,tools:DistrictTool
   for(const x of [.13,.28,.44])face(x,.692,x+.055,.735,on?'#e1b37b':'#303f3c')
   if(shape!=='cooker-frame'){face(.62,.13,.95,.63,wood[1]);face(.72,.52,.88,.555,'#dcc9a5')}
   if(!empty){mark(.64,.18,.84,.62,high+.012,pale);solid(.85,.48,.94,.75,high,high+.10,...metal)}
+ }else if(kind==='table'&&state?.tableTipped===true){
+  // The actual tabletop lies at the floor; existing supports point upward.
+  // Same authored footprint/height and native wood/metal tones, no contents.
+  solid(0,0,1,1,0,.15,wood[1],wood[2],wood[2])
+  solid(.035,.035,.965,.965,.14,.155,wood[0],wood[1],wood[2])
+  if(shape==='pedestal'){
+   solid(.40,.37,.60,.63,.15,high-.06,...metal);solid(.14,.13,.86,.87,high-.09,high,...metal)
+  }else if(shape==='trestle'){
+   solid(.18,.44,.82,.54,high-.29,high-.24,...wood)
+   for(const x of [.10,.83]){for(const y of [.15,.78])solid(x,y,x+.07,y+.07,.15,high-.04,...wood);line(c,wood[1],k*.065,project(x,.17,high-.12),project(x,.80,.15));solid(x,.10,x+.07,.90,high-.09,high-.04,...wood)}
+  }else for(const i of [.04,.9])for(const j of [.02,.87])solid(i,j,i+.065,j+.1,.15,high,...wood)
  }else if(['table','desk','workbench','duty','till','log','tray','maintenance','trolley','radio','light'].includes(kind)){
   const cart=['maintenance','trolley'].includes(kind)
   const base=kind==='radio'?.77:kind==='light'?.45:high
@@ -385,6 +396,7 @@ function model(w:World,v:Fixture,f:Interior,highlight:boolean,tools:DistrictTool
    c.beginPath();c.ellipse(u,vv,k*.36,k*.19,0,0,7);c.stroke()
   }
  }
+ if(tools.profile&&kind==='table'){performance.mark('rotline.tableTip',{detail:{fixture:v.id,shape,tipped:state?.tableTipped===true,tick:w.t}});if(performance.getEntriesByName('rotline.tableTip').length>3000)performance.clearMarks('rotline.tableTip')}
  c.restore();return hidden
 }
 
