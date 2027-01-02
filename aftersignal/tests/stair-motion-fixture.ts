@@ -20,10 +20,11 @@ export function stairMotionFixture(ids:[string,string]){
  let route:Route|undefined
  for(const plan of plans){
   const floor=floorOf(scene,plan)
-  for(const ground of floor.fixtures.filter(v=>v.kind==='steps'&&v.link?.length>1)){
+  if(!floor)continue
+  for(const ground of floor.fixtures.filter(v=>v.kind==='steps'&&(v.link?.length??0)>1)){
    const other=scene.map.plans.find(v=>ground.link!.includes(v.id)&&v.level===1)
    if(!other)continue
-   const upper=floorOf(scene,other).fixtures.find(v=>v.link?.includes(ground.owner)&&distance(v.stand,ground.stand)<.01)
+   const upper=floorOf(scene,other)?.fixtures.find(v=>v.link?.includes(ground.owner)&&distance(v.stand,ground.stand)<.01)
    if(!upper||!clear(world,upper.stand))continue
    Object.assign(p,upper.stand)
    if(!roomOptions(world,ids[0]).some(v=>v.subject===upper.id&&v.op==='down'&&!v.reason))continue
