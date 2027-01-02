@@ -30,7 +30,7 @@ import {mappedClimateProfile} from './survival/geographic-climate.ts'
 import {direction as infectedDirection,followingDeckRoute} from './infected/navigation.ts'
 import {detect,createSenseRoster,infectedSightRange,type Sight} from './infected/perception.ts'
 import {followStock,populate,releaseStock,type Origin} from './infected/origin.ts'
-import {call,pace,type Form} from './infected/forms.ts'
+import {call,pace,takeRushWindup,finishRushMotion,type Form} from './infected/forms.ts'
 import {bashHeardDoor} from './infected/barrier.ts'
 import {advanceWindow,cancelWindow} from './infected/window-route.ts'
 import {advanceGrasp,beginGrasp,clearGrasp,held,type Grasp} from './infected/grapple.ts'
@@ -112,7 +112,7 @@ export function hero(role:string,build=baseProfile(roles.includes(role as Role)?
  return {...character(build,now),...carry,...indoor,x:900,y:915,level:0,track:undefined as Track|undefined,role,hp:100,body:body(),vital:vital(1,now),vehicleBelt:undefined as SeatBelt|undefined,vehicleBeltWork:undefined as SeatBeltWork|undefined,beltRevision:undefined as number|undefined,...needs(),bag:{drink_01:1,pantry_07:1,carry_01:1,tools_04:role==='mechanic'?1:0,med_01:role==='medic'?3:1} as Record<string,number>,...weapon(),cool:0,light:false,online:true,aiming:false,recoil:0,weaponYaw:-Math.PI/2,aimYaw:-Math.PI/2}
 }
 export type Mob=Position & {
- hp:number,cool:number,uid?:string,remains?:string,origin?:Origin,lootRoot?:string,populationGroup?:string,populationSlot?:number,remoteGoal?:GroupGoal,remoteConsumed?:number,form?:Form,appearanceForm?:Form,rushUntil?:number,rushReady?:number,callAt?:number,callReady?:number,bashing?:boolean,doorAttack?:{id:string,hitAt:number},grasp?:Grasp,grab?:{target:string,locked:boolean},arms?:[number,number],legs?:[number,number],fallUntil?:number,stagger?:number,heardSeq?:number,heard?:Position & {until:number,seq:number,gate?:string,cost?:number,loss?:number,nextLevel?:number,steps?:SoundStep[],finishPortal?:SoundStep},sight?:Sight,strike?:{start:number,target:string,x:number,y:number,hit:boolean}
+ hp:number,cool:number,uid?:string,remains?:string,origin?:Origin,lootRoot?:string,populationGroup?:string,populationSlot?:number,remoteGoal?:GroupGoal,remoteConsumed?:number,form?:Form,appearanceForm?:Form,rushUntil?:number,rushReady?:number,rushWindupUntil?:number,rushWindupTick?:number,callAt?:number,callReady?:number,bashing?:boolean,doorAttack?:{id:string,hitAt:number},grasp?:Grasp,grab?:{target:string,locked:boolean},arms?:[number,number],legs?:[number,number],fallUntil?:number,stagger?:number,heardSeq?:number,heard?:Position & {until:number,seq:number,gate?:string,cost?:number,loss?:number,nextLevel?:number,steps?:SoundStep[],finishPortal?:SoundStep},sight?:Sight,strike?:{start:number,target:string,x:number,y:number,hit:boolean}
 }
 export function fresh(){
  return {rules:defaultRules(''),settlement:settlement(),blood:undefined as (Position & {at:number})[]|undefined,fires:undefined as Position[]|undefined,nextMob:0,traces:[] as Trace[],insights:undefined as Insight|undefined,lost:{} as Record<string,Position>,store:undefined as Ledger|undefined,drops:[] as GroundItem[],exchange:0,offers:[] as {from:string,to:string,item:string,instance?:string,itemRev?:number,until:number,serial:number}[],campaign:campaign(),fourthBed:undefined as RescuePublic|undefined,region:"",version:cfg.version,t:0,players:{} as Record<string,ReturnType<typeof hero>>,profileProofs:undefined as Record<string,string>|undefined,driver:'',roadVehicles:undefined as RoadVehicle[]|undefined,towLinks:undefined as TowRead[]|undefined,vanPassengers:undefined as VanPassengers|undefined,vanSeatRevision:0,fixed:false,vehicleStatus:undefined as VanStatus|undefined,power:false,sent:false,caseTaken:false,stored:false,spoiled:false,cold:18000,charge:0,fridge:false,lamps:false,radio:false,
@@ -880,6 +880,9 @@ export function tick(w:World,inputs:Map<string,Input>,detail?:SimDetail){
  const sightRange=w.geo?infectedSightRange(w):undefined
  let crowd:CrowdGrid|undefined
  for(const z of w.mobs){
+ // Consume only an already existing warning receipt. Any early decision
+ // (lost path, attack, fall, stagger, grasp, portal) leaves it cancelled.
+ const priorRushWindup=z.rushWindupUntil!==undefined||z.rushWindupTick!==undefined?takeRushWindup(w,z):undefined
  const stockStart=detail?performance.now():0
  if(z.lootRoot)followStock(w,z)
  if(detail)detail.stock+=performance.now()-stockStart
@@ -960,6 +963,7 @@ export function tick(w:World,inputs:Map<string,Input>,detail?:SimDetail){
  z.strike={start:w.t,target:focus!,x:len?dx/len:1,y:len?dy/len:0,hit:false}
  }else if(dist(z,q)>(passage?.point===q ? .16 : .85)||((z.level??0)===(q.level??0)&&(z.track?.deck??0)!==(q.track?.deck??0))){
   const beforeX=z.x,beforeY=z.y
+  const oldRush=priorRushWindup===w.t&&z.form==='fresh'?{until:z.rushUntil,ready:z.rushReady}:undefined
   const pathStart=detail?performance.now():0
   const heading=infectedDirection(w,z,q)
   if(heading){
@@ -968,13 +972,18 @@ export function tick(w:World,inputs:Map<string,Input>,detail?:SimDetail){
    // the original heading; dynamic crowd spacing never changes their state.
    const separate=w.geo&&w.mobs.length>1&&!z.track&&!followingDeckRoute(z)&&!passage?.point&&!(z.heard?.gate&&z.heard.until>w.t)
    if(separate)crowd??=crowdGrid(w.mobs)
-   move(w,z,separate&&crowd?crowdHeading(w,crowd,z,heading):heading,pace(w,z,!!p))
+   // A visible target can still be reached by the real deck navigator. Do
+   // not announce a new rush on its connector/track route; current active
+   // timers retain their exact prior pace inside pace().
+   const eligibleChase=!!p&&(z.form!=='fresh'||!z.track&&!followingDeckRoute(z)&&!passage?.point)
+   move(w,z,separate&&crowd?crowdHeading(w,crowd,z,heading):heading,pace(w,z,eligibleChase,priorRushWindup))
   }
   if(detail)detail.mobMove+=performance.now()-pathStart
   const stockStart=detail?performance.now():0
   if(z.lootRoot)followStock(w,z)
   if(detail)detail.stock+=performance.now()-stockStart
   const moved=Math.hypot(z.x-beforeX,z.y-beforeY)
+  if(moved<=.001&&(z.rushWindupUntil!==undefined||oldRush))finishRushMotion(w,z,moved,oldRush)
   if(z.sight&&moved>.001)z.sight.yaw=Math.atan2(z.y-beforeY,z.x-beforeX)
   if(w.t%20===0&&moved>.02)recordTrace(w,z)
  }
