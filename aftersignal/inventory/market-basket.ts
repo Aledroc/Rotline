@@ -1,14 +1,14 @@
 import type {World} from '../sim.ts'
 import type {Ledger,Request,Root,Thing} from './model.ts'
 import {market,marketPreview,marketStock} from './market.ts'
-import {basketLimit,quoteBasket,type BasketValuation} from './market-price.ts'
-import {bin,inside,item,move,personalRoots} from './ledger.ts'
+import {basketLimit,quoteDeal,mixedOption,type BasketValuation} from './market-price.ts'
+import {addRoot,bin,inside,item,move,personalRoots} from './ledger.ts'
 import {limit,refresh,reservedWeapon,stow} from './actors.ts'
 import {definition} from './catalog.ts'
 import {practice} from '../characters/growth.ts'
 
-type BasketRow={v:Thing,count:number}
-type BasketPlan={market:Root,buy:boolean,value:number,rows:BasketRow[]}
+type BasketRow={v:Thing,count:number,buy:boolean}
+type BasketPlan={market:Root,buy:boolean,value:number,mixed:boolean,net:number,rows:BasketRow[]}
 type BasketReady={code:string,plan?:BasketPlan}
 /** Validation is cheap and revisioned; no shadow ledger is allocated during
  * private view or continuously while the user is composing a basket. */
@@ -27,16 +27,16 @@ export function prepareBasket(w:World,id:string,c:Request,allowed:Set<string>):B
   const basis=marketPreview(s,id,v,stock)
   if(!basis||basis.blocked)return {code:basis?.blocked??'NO_ACCESS'}
   if(reservedWeapon(w,id,v))return {code:'BUSY'}
-  rows.push({v,count:row.count});values.push({definitionId:v.definitionId,basis,count:row.count})
+  rows.push({v,count:row.count,buy:basis.buy});values.push({definitionId:v.definitionId,basis,count:row.count})
  }
- const total=quoteBasket(values)
- if(!total)return {code:'BAD_COMMAND'}
- if(total.value!==Number(c.option))return {code:'STALE_CONTAINER'}
- if(total.value<=0||total.value>(total.buy?p.marketCredit??0:m.cash))return {code:'INSUFFICIENT'}
+ const total=quoteDeal(values)
+ if(!total||total.mixed!==mixedOption(c.option))return {code:'BAD_COMMAND'}
+ if(total.mixed?total.option!==c.option:total.value!==Number(c.option))return {code:'STALE_CONTAINER'}
+ if(!total.mixed&&total.value<=0||total.net>0&&total.net>(p.marketCredit??0)||total.net<0&&-total.net>m.cash)return {code:'INSUFFICIENT'}
  // Stable physically constrained-first placement for purchases; a given
  // basket's placement must not depend on the order of its UI clicks.
- rows.sort((a,b)=>{if(total.buy){const d=definition(a.v.definitionId),e=definition(b.v.definitionId),n=e.lengthMm-d.lengthMm||e.volumeMl*b.count-d.volumeMl*a.count;if(n)return n}return a.v.id.localeCompare(b.v.id,'en')})
- return {code:'',plan:{market:counter,rows,buy:total.buy,value:total.value}}
+ rows.sort((a,b)=>{if(a.buy!==b.buy)return Number(a.buy)-Number(b.buy);if(a.buy){const d=definition(a.v.definitionId),e=definition(b.v.definitionId),n=e.lengthMm-d.lengthMm||e.volumeMl*b.count-d.volumeMl*a.count;if(n)return n}return a.v.id.localeCompare(b.v.id,'en')})
+ return {code:'',plan:{market:counter,rows,buy:total.buy,value:total.value,mixed:total.mixed,net:total.net}}
 }
 /** All actual market + own storage descendants are readable, but only the
  * player's own graph, the market root and selected market items are cloned.
@@ -58,7 +58,24 @@ export function finishBasket(w:World,id:string,plan:BasketPlan){
  for(const v of inside(s,plan.market))items[v.id]=selected.has(v.id)?structuredClone(v):v
  const originalIds=new Set(Object.keys(items))
  const shadow:Ledger={...s,roots,items},actor=structuredClone(p),sim:World={...w,store:shadow,players:{...w.players,[id]:actor}}
- for(const row of plan.rows){
+ if(plan.mixed){
+  // Both actual sides first remove their selected outgoing portions from
+  // the scoped shadow. This permits simultaneous exchanges when both the
+  // market and actor are full. The escrow never exists in the live ledger,
+  // has no serial/owner/world position, and is destroyed empty before commit.
+  const escrowID='trade/escrow';if(bin(s,escrowID)||bin(shadow,escrowID))return {code:'STALE_CONTAINER'}
+  const escrow=addRoot(shadow,escrowID,'ground','',{capacityMl:Number.MAX_SAFE_INTEGER,maxLoadG:Number.MAX_SAFE_INTEGER,lengthMm:Number.MAX_SAFE_INTEGER}),outgoing:{id:string,buy:boolean}[]=[]
+  for(const row of plan.rows){const v=item(shadow,row.v.id);if(!v)return {code:'STALE_CONTAINER'}
+   const r=move(shadow,v,escrow,row.count);if(r.code||!r.id)return {code:r.code||'STALE_CONTAINER'};outgoing.push({id:r.id,buy:row.buy})
+  }
+  refresh(sim,id)
+  for(const row of outgoing){const v=item(shadow,row.id);if(!v||v.parent!==escrow.id)return {code:'STALE_CONTAINER'}
+   const r=row.buy?stow(shadow,id,v,v.count,limit(actor),false,actor):move(shadow,v,roots[market],v.count)
+   if(r.code)return {code:r.code};refresh(sim,id)
+  }
+  if(escrow.contents.length)return {code:'STALE_CONTAINER'}
+  delete roots[escrowID]
+ }else for(const row of plan.rows){
   const v=item(shadow,row.v.id);if(!v)return {code:'STALE_CONTAINER'}
   const r=plan.buy?stow(shadow,id,v,row.count,limit(actor),false,actor):move(shadow,v,roots[market],row.count)
   if(r.code)return {code:r.code}
@@ -78,7 +95,7 @@ export function finishBasket(w:World,id:string,plan:BasketPlan){
   else if(old!==v&&old.rev!==v.rev)Object.assign(old,v)
  }
  s.rev=shadow.rev;s.serial=shadow.serial
- p.marketCredit=(p.marketCredit??0)+(plan.buy?-plan.value:plan.value);m.cash+=plan.buy?plan.value:-plan.value;m.trades++
- practice(w,id,{skill:'trade',op:'caravan',object:String(m.arrival),source:plan.buy?'Покупка у каравана':'Поставка каравану'})
- return {code:'',message:(plan.buy?'Куплено':'Продано')+' · позиций: '+plan.rows.length+' · '+plan.value+' очк.'}
+ p.marketCredit=(p.marketCredit??0)-plan.net;m.cash+=plan.net;m.trades++
+ practice(w,id,{skill:'trade',op:'caravan',object:String(m.arrival),source:plan.mixed?'Обмен с караваном':plan.buy?'Покупка у каравана':'Поставка каравану'})
+ return {code:'',message:(plan.mixed?'Обменяно':plan.buy?'Куплено':'Продано')+' · позиций: '+plan.rows.length+' · '+(plan.mixed?(plan.net>0?'Доплата '+plan.value+' очк.':plan.net<0?'Получено '+plan.value+' очк.':'Без доплаты'):plan.value+' очк.')}
 }
