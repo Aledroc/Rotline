@@ -102,6 +102,7 @@ import {makeAmbientLight,ambientDarkness,type Beam} from './worldgen/daylight.ts
 import {solarSampler} from './worldgen/solar.ts'
 import {roadHeadlightRead,roadLampSides,roadHeadlightStrength} from './worldgen/road-headlights.ts'
 import {makeRoadHeadlightArt,makeVehicleHeadlightArt} from './worldgen/road-headlight-art.ts'
+import {makeFlashlightArt} from './worldgen/flashlight-art.ts'
 import {outlinePath,orientedBox} from './worldgen/shape.ts'
 import {corners,world as interiorWorld} from './interiors/geometry.ts'
 import {infectedRenderer,activeSpriteTouchesViewport} from './infected/art.ts'
@@ -142,7 +143,7 @@ $('scale').onclick=()=>textSize(!document.body.classList.contains('large'))
 const slot=new URLSearchParams(location.search).get('player')
 const id=slot?(localStorage['after-'+slot]??=newId()):(sessionStorage.player??=newId())
 const bindings=inputBindings(id,localStorage)
-const skySample=weatherSampler(),solarSky=solarSampler(),precipitation=makePrecipitation(),paintAmbient=makeAmbientLight(),vehicleHeadlightArt=makeVehicleHeadlightArt(),roadHeadlightArt=makeRoadHeadlightArt(vehicleHeadlightArt)
+const skySample=weatherSampler(),solarSky=solarSampler(),precipitation=makePrecipitation(),paintAmbient=makeAmbientLight(),vehicleHeadlightArt=makeVehicleHeadlightArt(),roadHeadlightArt=makeRoadHeadlightArt(vehicleHeadlightArt),flashlightArt=makeFlashlightArt()
 let w:World&{roomCapacity?:number,inputAck?:number,motionGrant?:MotionGrant},ws:WebSocket,ac:AudioContext,angle=0,bag=false,zoom=21
 const fieldZoom=fieldCameraZoom(zoom)
 const fieldViewRadius=()=>Math.SQRT2*Math.hypot(innerWidth/2,innerHeight)/fieldZoom.conservative+5
@@ -1457,8 +1458,28 @@ function drawFrame(updateHud:boolean){
  for(const q of headlightPoses)for(const side of roadLampSides){const beam=roadHeadlightArt(scene,w,q.vehicle,side,q.read,xy);if(beam)beams.push(beam)}
  if(vanLightPose&&vanLightRead)for(const side of roadLampSides){const yaw=vanLightPose.motion?.yaw??vanSite.yaw??0,origin=vanHeadlightPoint({...vanSite,x:vanLightPose.x,y:vanLightPose.y,yaw},side),beam=vehicleHeadlightArt(scene,w,'van/'+side,origin,yaw,roadHeadlightStrength(vanLightRead,side),xy);if(beam)beams.push(beam)}
  }
- paintAmbient(c,w.t,sky.precip,p.light?{x:W/2,y:H/2,radius:k*8,clip:clipOccupied||clipOutdoor||undefined}:undefined,
-  occupiedPlan&&occupiedPlan.id===w.sites[0].plan&&w.lamps&&w.charge>0?{clip:g=>{outlinePath(g,occupiedPlan.shape,xy);g.clip('evenodd')}}:undefined,beams,solar)
+ // Only this mapped on-foot player's real active portable light receives
+ // the new fan. Legacy/no-geo, cabin and deck light stay as before. Do not
+ // brighten an unknown room or another opaque projected roof merely because
+ // the floor ray lies behind it on screen.
+ const directional=!!(scene&&w.geo?.interiors&&p.light&&(p as typeof p & {directionalLight?:true}).directionalLight===true&&!p.track&&!inAnyVehicle(w,id))
+ let torch:ReturnType<typeof flashlightArt.project>
+ if(directional&&scene&&ambientDarkness(w.t,sky.precip,solar)>.004){
+  const start=profile?performance.now():0,pose={x:camera.x,y:camera.y,level:p.level},same=planAt(scene,pose)===occupiedPlan,origin=same?pose:p,yaw=same?(camera.motion?.yaw??p.motion.yaw):p.motion.yaw
+  torch=flashlightArt.project(scene,w,origin,yaw,xy)
+  if(torch){
+   const pts=[torch.beam.origin,...torch.beam.ends],b={left:Math.min(...pts.map(q=>q[0])),right:Math.max(...pts.map(q=>q[0])),top:Math.min(...pts.map(q=>q[1])),bottom:Math.max(...pts.map(q=>q[1]))}
+   const roofs=vehicleOccluders.filter(layer=>layer.top>0&&layer.roofs.length&&(!layer.screen||layer.screen.left<b.right&&layer.screen.right>b.left&&layer.screen.top<b.bottom&&layer.screen.bottom>b.top))
+   if(roofs.reduce((n,layer)=>n+layer.roofs.length,0)>32)torch=undefined
+   else if(roofs.length)torch.beam.clip=g=>{
+    // Independent complements form a union, never cancel overlapping opaque roofs.
+    for(const layer of roofs)for(const shape of layer.roofs){g.beginPath();g.rect(0,0,W,H);for(const ring of shape){ring.forEach(([x,y],i)=>{const [sx,sy]=xy(x,y,layer.top);if(i)g.lineTo(sx,sy);else g.moveTo(sx,sy)});g.closePath()}g.clip('evenodd')}
+   }
+  }
+  if(profile){performance.measure('rotline.flashlight',{start,end:performance.now(),detail:torch?{tick:w.t,x:origin.x,y:origin.y,yaw:torch.yaw,centreReach:torch.centreReach,rays:torch.rays,wallCount:torch.wallCount,core:torch.core,peripheral:torch.peripheral,range:torch.range,basis:torch.beam.basis}:null});if(performance.getEntriesByName('rotline.flashlight').length>256)performance.clearMeasures('rotline.flashlight')}
+ }
+ paintAmbient(c,w.t,sky.precip,p.light&&!directional?{x:W/2,y:H/2,radius:k*8,clip:clipOccupied||clipOutdoor||undefined}:undefined,
+  occupiedPlan&&occupiedPlan.id===w.sites[0].plan&&w.lamps&&w.charge>0?{clip:g=>{outlinePath(g,occupiedPlan.shape,xy);g.clip('evenodd')}}:undefined,beams,solar,torch?.beam)
  if(profile)performance.measure('rotline.environmentPaint',{start:environmentStart})
  paintLabels()
  for(const shot of w.projectiles??[]){

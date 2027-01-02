@@ -20,6 +20,7 @@ import type {MotionGrant} from '../network/local-prediction.ts'
 import {fieldInsights} from '../characters/expertise.ts'
 import {definition} from './catalog.ts'
 import {owned} from './actors.ts'
+import {rootOf} from './ledger.ts'
 import {magazineSpec} from './magazine-spec.ts'
 import {guns} from './loadout.ts'
 import {accuracy} from '../combat/accuracy.ts'
@@ -52,7 +53,12 @@ export function commonState(w:World,groupOwnerRoots=true){
   return ownerRoots.get(id)??[]
  }
  const roster=Object.fromEntries(entries.map(([k,p])=>{
-  const {packing,notes,pinned,knowledge,gunId,reloadMag,clearJam,cycleWeapon,singleLoad,longReload,magPrep,swing,book,skills,vital,body,...hero}=p
+  const {packing,notes,pinned,knowledge,gunId,reloadMag,clearJam,cycleWeapon,singleLoad,longReload,magPrep,swing,book,skills,vital,body,directionalLight:discardedLightMarker,...hero}=p as typeof p & {directionalLight?:true}
+  // A positive coarse presentation marker only for the actual active and
+  // charged owned directional torch. A desk lamp, consumed glow stick,
+  // legacy or unknown light retains the existing diffuse radial art.
+  const lamp=p.light&&p.torchId?store?.items[p.torchId]:undefined
+  const directionalLight=lamp?.active&&lamp.charge>0&&(lamp.definitionId==='power_13'||lamp.definitionId==='power_14')&&rootOf(store!,lamp)?.owner===k?true:undefined
   const hands=store?.roots['p/'+k+'/hands']
   const heldGun=hands?.contents.map(item=>store!.items[item]).find(item=>item&&definition(item.definitionId).tag==='ranged')
   const gun=gunId?store?.items[gunId]:heldGun
@@ -67,7 +73,7 @@ export function commonState(w:World,groupOwnerRoots=true){
   const symptom=syndrome&&w.t>=syndrome.symptoms?syndrome:undefined
   const health={...status,...(crateGrip?{crateGrip}:{}),syndrome:symptom,down:down?{at:down.at,until:down.until,signal:down.signal}:undefined,
    job:job?{label:job.label,start:job.start,until:job.until}:undefined}
-  return [k,{...hero,weaponLoad:singleLoad?{start:singleLoad.start,until:singleLoad.until,kind:singleLoad.kind}:longReload?{start:longReload.start,until:longReload.until,kind:'magazine'}:magPrep?{start:magPrep.start,until:magPrep.until,kind:'packing'}:undefined,weaponFault,weaponCycle,weaponDef,weaponAmmo,weaponSpread,weaponReserve,swing:swing?{start:swing.start,windup:swing.windup,duration:swing.duration,angle:swing.angle,weaponDef:store?.items[swing.weapon]?.definitionId}:undefined,clothing:down?.loadout.clothing??p.clothing,vital:health,
+  return [k,{...hero,...(directionalLight===true?{directionalLight:true as const}:{}),weaponLoad:singleLoad?{start:singleLoad.start,until:singleLoad.until,kind:singleLoad.kind}:longReload?{start:longReload.start,until:longReload.until,kind:'magazine'}:magPrep?{start:magPrep.start,until:magPrep.until,kind:'packing'}:undefined,weaponFault,weaponCycle,weaponDef,weaponAmmo,weaponSpread,weaponReserve,swing:swing?{start:swing.start,windup:swing.windup,duration:swing.duration,angle:swing.angle,weaponDef:store?.items[swing.weapon]?.definitionId}:undefined,clothing:down?.loadout.clothing??p.clothing,vital:health,
    body:body.map(({contaminated,healedAt,recovery,...z})=>z),
    packing:packing?{label:packing.label,start:packing.start,until:packing.until}:undefined}]
  }))

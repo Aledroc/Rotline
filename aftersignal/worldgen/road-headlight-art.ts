@@ -4,7 +4,7 @@ import {blocking,type Scene,type GeoWorld,type Position} from './scene.ts'
 import {roadHeadlightPoint,roadHeadlightStrength,type RoadLampSide,type RoadHeadlightRead} from './road-headlights.ts'
 import type {RoadVehicle} from './road-vehicle-state.ts'
 import type {Beam} from './daylight.ts'
-type RayWall={a:XY,b:XY,id:string}
+export type RayWall={a:XY,b:XY,id:string}
 type Origin=XY&{height:number}
 export type RoadBeam={origin:Origin,ends:XY[],far:XY,strength:number}
 const spread=.27,rad=Math.PI*2
@@ -13,7 +13,12 @@ const cross=(ax:number,ay:number,bx:number,by:number)=>ax*by-ay*bx
 /** Bounded actual ray-to-wall intersection. Include blocking wall
  * corner directions, not only a fixed triangle that leaks behind edges. */
 export function traceHeadlight(origin:Origin,yaw:number,strength:number,walls:readonly RayWall[]):RoadBeam{
- const range=13+7*strength,angles=[-spread,-spread*.75,-spread*.50,-spread*.25,0,spread*.25,spread*.50,spread*.75,spread],edgeAngles:number[]=[]
+ return traceLightFan(origin,yaw,13+7*strength,spread,strength,walls)
+}
+/** Same bounded native ray kernel; configurable only for the player light.
+ * Headlights keep exactly the historical arithmetic, angle order and result. */
+export function traceLightFan(origin:Origin,yaw:number,range:number,spread:number,strength:number,walls:readonly RayWall[]):RoadBeam{
+ const angles=[-spread,-spread*.75,-spread*.50,-spread*.25,0,spread*.25,spread*.50,spread*.75,spread],edgeAngles:number[]=[]
  for(const w of walls)for(const p of [w.a,w.b]){const a=relative(Math.atan2(p.y-origin.y,p.x-origin.x),yaw);if(Math.abs(a)<spread){edgeAngles.push(Math.max(-spread,a-.0002),a,Math.min(spread,a+.0002))}}
  // Rare dense wall cluster: conservative nearest-wall range instead of an
  // unbounded visibility polygon or skipping opaque wall corners.
