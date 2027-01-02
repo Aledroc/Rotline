@@ -3,7 +3,7 @@
  * untouched. Never generate an unseen neighbouring interior for lighting. */
 import {around,between,touches,type Bounds,type XY} from './spatial.ts'
 import {distance2,edges} from './shape.ts'
-import {blocking,geometryRevision,onMap,type Scene,type GeoWorld,type Position,type Plan} from './scene.ts'
+import {blocking,geometryRevision,onMap,planAt,type Scene,type GeoWorld,type Position,type Plan} from './scene.ts'
 import {layoutMap} from '../interiors/layout.ts'
 import {corners,unproject} from '../interiors/geometry.ts'
 import {palette} from '../interiors/presets.ts'
@@ -49,7 +49,7 @@ export function makeFlashlightArt(){
    const area=around({x:(i+.5)*cell,y:(j+.5)*cell},windowRadius)
    near={scene,level,key,plans:scene.index.query(area).filter(q=>q.level===level),walls:scene.walls.query(area).filter(q=>q.level===level)}
   }
-  const area=around(p,flashlightRange+.1),rows:RayWall[]=[],known=new Set<string>(),state=w.geo?.interiors?layoutMap(scene):undefined
+  const area=around(p,flashlightRange+.1),rows:RayWall[]=[],known=new Set<string>(),state=w.geo?.interiors?layoutMap(scene):undefined,home=planAt(scene,p)
   const within=(a:XY,b:XY)=>distance2(p,a,b)<=(flashlightRange+.1)**2
   const add=(e:RayWall)=>{if(within(e.a,e.b))rows.push(e);return rows.length<=maxWalls}
   const finish=(beam?:RoadBeam)=>{previous={scene,w,rev,x:p.x,y:p.y,level,yaw,cast:beam,wallCount:rows.length};return beam?{cast:beam,wallCount:rows.length}:undefined}
@@ -59,9 +59,9 @@ export function makeFlashlightArt(){
    if(!touches(plan.bounds,area))continue
    const f=state?.results.get(plan.id)?.floor,interior=f&&rowsFor(f)
    if(interior){known.add(plan.id);for(const row of interior){if(touches(row.bounds,area)&&interiorBlocks(w,row)&&!add(row.wall))return finish()}}
-   else {const walls=opaqueUnknown(plan);if(!walls)return finish();for(const e of walls)if(!add(e))return finish()}
+   else {if(plan===home)return finish();const walls=opaqueUnknown(plan);if(!walls)return finish();for(const e of walls)if(!add(e))return finish()}
   }
-  for(const e of near.walls){if(touches(e.bounds,area)&&known.has(e.owner)&&blocking(w,e,'vision',scene)&&!add(e))return finish()}
+  for(const e of near.walls){if(touches(e.bounds,area)&&(!scene.plans.has(e.owner)||known.has(e.owner)&&blocking(w,e,'vision',scene))&&!add(e))return finish()}
   return finish(traceLightFan({...p,height:0},yaw,flashlightRange,flashlightSpread,1,rows))
  }
  function project(scene:Scene,w:GeoWorld,p:Position,yaw:number,xy:(x:number,y:number,h?:number)=>number[]){

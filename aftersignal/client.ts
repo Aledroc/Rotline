@@ -1462,7 +1462,7 @@ function drawFrame(updateHud:boolean){
  // the new fan. Legacy/no-geo, cabin and deck light stay as before. Do not
  // brighten an unknown room or another opaque projected roof merely because
  // the floor ray lies behind it on screen.
- const directional=!!(scene&&p.light&&!p.track&&!inAnyVehicle(w,id))
+ const directional=!!(scene&&w.geo?.interiors&&p.light&&(p as typeof p & {directionalLight?:true}).directionalLight===true&&!p.track&&!inAnyVehicle(w,id))
  let torch:ReturnType<typeof flashlightArt.project>
  if(directional&&scene&&ambientDarkness(w.t,sky.precip,solar)>.004){
   const start=profile?performance.now():0,pose={x:camera.x,y:camera.y,level:p.level},same=planAt(scene,pose)===occupiedPlan,origin=same?pose:p,yaw=same?(camera.motion?.yaw??p.motion.yaw):p.motion.yaw

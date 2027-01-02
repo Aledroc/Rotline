@@ -12,7 +12,7 @@ import {roomOptions} from '../interiors/actions.ts'
 import type {Partition} from '../interiors/model.ts'
 /** Actual current bundled Vaduz V10 floor, two real adjacent reachable
  * rooms, natural night. Isolated prior save, no door or pose code changed. */
-export function flashlightFixture(ids:string[]){
+export function flashlightFixture(ids:string[],lights:readonly string[]=[]){
  const scene=buildScene('osm-47.141,9.521~map'),w=district(scene.map.header.id,scene)
  w.mobs=[];delete w.settlement.day;w.t=(60-1100+1440)%1440*50
  assert.equal(scene.map.header.kind,'osm');assert.ok(!scene.map.header.testFixture)
@@ -45,7 +45,7 @@ export function flashlightFixture(ids:string[]){
  const {origin,peer,yaw,peerYaw,door}=picked,batteries:string[]=[],torches:string[]=[]
  for(const [i,id] of ids.entries()){
   const p=w.players[id]=spawnHero(w,'mechanic',i);Object.assign(p,i?peer:origin);p.motion.yaw=i?peerYaw:yaw;p.weaponYaw=p.aimYaw=p.motion.yaw;readyActor(w,id)
-  const torch=grant(w,id,'power_13'),cell=issue(w.store!,torch,'power_01');cell.charge=100;torch.charge=100;batteries.push(cell.id);torches.push(torch.id);assert.ok(clear(w,p))
+  const kind=lights[i]??'power_13',battery=kind==='power_12'?'power_03':kind==='power_14'?'power_02':'power_01',torch=grant(w,id,kind),cell=issue(w.store!,torch,battery);cell.charge=100;torch.charge=100;batteries.push(cell.id);torches.push(torch.id);assert.ok(clear(w,p))
  }
  assert.ok(roomOptions(w,ids[0]).some(v=>v.subject===door.id&&v.op==='open'&&!v.reason),'actual authorized existing E door')
  console.log('ROTLINE_ACTUAL_FLASHLIGHT_FIXTURE '+JSON.stringify({...picked,door:door.id,region:w.region,tick:w.t,batteries,torches}))
